@@ -1,0 +1,24 @@
+commit=669a8529a4d434616b6ddca2514efba8f621c52b
+label=cpu
+backend=cpu
+side=cpu process=cpu.lanes-526c1333
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=4
+host=Linux 7.0.0-1018-aws x86_64 ip-10-0-135-82
+date=2026-12-02T02:35:00Z
+dirty_tracked=none
+installed_wheels=mojolearn_core-0.9.1.dev0+669a8529a4d4-py3-none-manylinux_2_35_x86_64.whl:d64af68ad057be887ea9b762a6ec52d2cc45be392d9de22f66cc1841257313ac
+run_device=Intel(R) Xeon(R) 6975P-C
+run_device_count=4 cpu threads
+run_driver=glibc=2.39
+run_mojo=null
+run_python=3.12.16
+run_started_utc=2026-12-02T02:32:20Z
+run_finished_utc=2026-12-02T02:35:00Z
+run_seconds_total=159.894
+run_seconds_per_lane=cross-val:0.936,et-clf:1.033,et-clf-entropy-bestfirst:0.738,et-clf-methods:0.532,et-clf-weighted:0.902,et-reg:1.323,et-reg-bootstrap-parallel:0.504,et-reg-weighted:1.563,fn-catboost-auto-learning-rate:0.009,gbdt-adapter-clf:1.087,gbdt-adapter-reg:1.744,gbdt-adapter-score-weighted:0.417,gbdt-bfa-quantile:3.595,gbdt-binary-columns:2.359,gbdt-border-types:6.327,gbdt-catboost-defaults:1.311,gbdt-categorical-ctr:2.898,gbdt-class-weights:2.121,gbdt-depthwise:3.841,gbdt-eval-gaps:1.72,gbdt-exact-mae:2.223,gbdt-feature-freq:0.308,gbdt-interaction:0.499,gbdt-lossguide:3.385,gbdt-lossguide-newtoncosine:0.646,gbdt-max-delta-step:0.335,gbdt-multiclass:1.784,gbdt-multiclass-defaults:2.284,gbdt-multiclass-offgrid:1.772,gbdt-nan-modes:1.678,gbdt-onevsall:1.734,gbdt-ordered:3.616,gbdt-ordered-bayesian-noise:3.836,gbdt-ordered-rmse:4.209,gbdt-pair-logit:2.322,gbdt-pair-logit-pointwise:2.123,gbdt-pointwise-l2-bayesian-eval:1.368,gbdt-query-rmse:1.935,gbdt-query-rmse-pointwise:1.357,gbdt-query-softmax:0.246,gbdt-rank-categorical-eval:0.176,gbdt-rank-grouped-ctr:0.194,gbdt-ranking-defaults:2.652,gbdt-reg-alpha:0.368,gbdt-rmse:1.924,gbdt-scale-pos-weight:0.315,gbdt-stochastic-arms:9.035,gbdt-symmetric:2.07,gbdt-symmetric-eval:3.378,gbdt-tensor-ctr-tables:0.458,gbdt-yeti-rank:1.371,gbdt-yeti-rank-pointwise:2.26,m-et-reg-methods:0.325,m-gbdt-readbacks:0.83,m-gridsearch-methods:0.3,m-huber-score:0.024,psd-cross-val:5.013,trees-et-deviance:1.016,trees-gbdt-importances:3.667,trees-gbdt-multirmse:2.358,x-ard:0.055,x-ard-score:0.035,x-bayes-ridge:0.046,x-bayes-ridge-score:0.027,x-bayes-ridge-sw:0.045,x-enet-cv:0.112,x-enet-cv-score:0.091,x-glm-gamma:0.295,x-glm-gamma-score:0.515,x-glm-poisson:0.293,x-glm-poisson-score:0.517,x-glm-poisson-sw:0.3,x-glm-tweedie:0.294,x-glm-tweedie-score:0.515,x-huber:0.064,x-huber-sw:0.07,x-isotonic:0.038,x-isotonic-fit-transform:0.018,x-isotonic-methods:0.041,x-lars:0.049,x-lars-score:0.029,x-lasso-cv:0.109,x-lasso-cv-pos:0.108,x-lasso-cv-score:0.086,x-lasso-lars:0.049,x-lasso-lars-pos:0.049,x-lasso-lars-score:0.029,x-logistic-cv:0.393,x-logistic-cv-score:0.377,x-logistic-cv-w:0.401,x-metrics-search:0.343,x-metrics-splitters:0.236,x-pa-clf:0.074,x-pa-clf-score:0.056,x-pa-reg:0.072,x-pa-reg-score:0.047,x-perceptron:0.099,x-perceptron-score:0.09,x-quantile:0.097,x-quantile-score:0.078,x-quantile-sw:0.115,x-ridge-clf:0.053,x-ridge-clf-score:0.034,x-ridge-clf-w:0.054,x-ridge-cv:0.083,x-ridge-cv-score:0.063,x-ridge-cv-sw:0.09,x-sgd-clf:0.071,x-sgd-clf-score:0.051,x-sgd-clf-w:0.122,x-sgd-ocsvm:0.065,x-sgd-ocsvm-score-samples:0.065,x-sgd-reg:0.067,x-sgd-reg-score:0.045,x-sgd-reg-sw:0.083
+run_wheels=mojolearn_core-0.9.1.dev0+669a8529a4d4-py3-none-manylinux_2_35_x86_64.whl:d64af68ad057be887ea9b762a6ec52d2cc45be392d9de22f66cc1841257313ac:0.9.1.dev0+669a8529a4d4
+run_box=github:46795664938/1/wheel-column-trees-0of1
+run_host=Linux 7.0.0-1018-aws x86_64 b260164346e966cd
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=cee981a50cceb4cbed20d64d7ed21d499151ccaa4bb6cbcf8bd1f0597dfab45b

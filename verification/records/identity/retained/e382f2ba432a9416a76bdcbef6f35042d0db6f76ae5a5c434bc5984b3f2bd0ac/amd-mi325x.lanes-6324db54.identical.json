@@ -1,0 +1,4603 @@
+{
+ "mode": "identical",
+ "repeats": 1,
+ "platform": "Linux-6.8.0-59-generic-x86_64-with-glibc2.39",
+ "vendor": "amd-mi325x",
+ "side": "gpu",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "commit_source": "git rev-parse HEAD",
+ "heldout_seed": 1,
+ "fixtures": {
+  "base": {
+   "X": "b5b0a0005efa3788",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "308c22120b664e5b"
+  },
+  "ties": {
+   "X": "186fe2109fc34ad5",
+   "y_clf": "f33cf521f758ae3c",
+   "y_reg": "047d4652a4d56bc3"
+  },
+  "hashed": {
+   "X": "c93497b26fe65cda",
+   "y_clf": "d104ead2f62bdd03",
+   "y_reg": "ce4959d8070bb069"
+  },
+  "wide": {
+   "X": "35f6a8481e649eb8",
+   "y_clf": "276ebacc29267948",
+   "y_reg": "611fc5dd6367bef5"
+  },
+  "denormal": {
+   "X": "752323c375a1cbf5",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "denormal_ftz": {
+   "X": "34c156b0d0e8a891",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "dupes": {
+   "X": "9d9d9db7c7785a14",
+   "y_clf": "d390ee2944b13e1d",
+   "y_reg": "135ce10f2a0817fe"
+  },
+  "odd": {
+   "X": "93d9611a09107bb9",
+   "y_clf": "273a388a705a4f40",
+   "y_reg": "25f3d126c81ca0ec"
+  },
+  "negative": {
+   "X": "08106ffff3256313",
+   "y_clf": "294ce4d7dadaf0bb",
+   "y_reg": "ce1914d5f78f5707"
+  }
+ },
+ "heldout": {
+  "base": {
+   "X": "d4de6b4eb682c465"
+  },
+  "ties": {
+   "X": "d1ba686494256660"
+  },
+  "hashed": {
+   "X": "9dc786ade4574aff"
+  },
+  "wide": {
+   "X": "d52a1af18a3c2f1c"
+  },
+  "denormal": {
+   "X": "5061056b118d07d0"
+  },
+  "denormal_ftz": {
+   "X": "a8c3d1a560b5cabb"
+  },
+  "dupes": {
+   "X": "e4b16c115962dfcd"
+  },
+  "odd": {
+   "X": "32ea0bbed60b8e6c"
+  },
+  "negative": {
+   "X": "45b539a3f66ce25d"
+  }
+ },
+ "cells": {
+  "kde-exponential-chebyshev/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "cfc5cf4211c3777f"
+   ],
+   "parts": [
+    {
+     "scores": "b2a8551cb6edb237"
+    }
+   ],
+   "infer": [
+    "128fc6e72fa05595"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "a8b0414787a34254"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "128fc6e72fa05595"
+   ],
+   "batch": [
+    "b1be771c56fc10d6"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.8266633959999581,
+    "stages": {
+     "repeat=1/train": 0.774977272000001,
+     "repeat=1/infer-save-reload": 0.022291046000020742,
+     "repeat=1/batch": 0.02784506799986275,
+     "repeat=1/batch-harness": 0.0008525910001253578,
+     "repeat=1/batchgrad": 0.00011720999998487969,
+     "repeat=1/batchscale": 0.0001579400000082387,
+     "repeat=1/ragged": 6.1020000032385724e-05,
+     "repeat=1/stepfull": 5.449000002499815e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "92b0a7e1656cc899"
+   ],
+   "parts": [
+    {
+     "scores": "8aaadbc88d770f3a"
+    }
+   ],
+   "infer": [
+    "5e8c9f8e494bbe32"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "3d563f03a2174bfd"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "5e8c9f8e494bbe32"
+   ],
+   "batch": [
+    "0e20453a3f35c6e1"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05707843599998341,
+    "stages": {
+     "repeat=1/train": 0.024196325999980672,
+     "repeat=1/infer-save-reload": 0.005114540999954897,
+     "repeat=1/batch": 0.025083234999897286,
+     "repeat=1/batch-harness": 0.0003686120001020754,
+     "repeat=1/batchgrad": 7.164999999531574e-05,
+     "repeat=1/batchscale": 0.0019005999999990308,
+     "repeat=1/ragged": 6.466000002092187e-05,
+     "repeat=1/stepfull": 3.096999995477745e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "a9051bdb9e059788"
+   ],
+   "parts": [
+    {
+     "scores": "c073821864831e3b"
+    }
+   ],
+   "infer": [
+    "35d1c6c11ef10433"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "d48316c91334687f"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "35d1c6c11ef10433"
+   ],
+   "batch": [
+    "171cebbb0892dc63"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03629361999998082,
+    "stages": {
+     "repeat=1/train": 0.0014446200000293175,
+     "repeat=1/infer-save-reload": 0.013202883000019483,
+     "repeat=1/batch": 0.021001656999942497,
+     "repeat=1/batch-harness": 0.00037130900005877265,
+     "repeat=1/batchgrad": 5.9550999992552534e-05,
+     "repeat=1/batchscale": 2.438000001347973e-05,
+     "repeat=1/ragged": 2.259000001458844e-05,
+     "repeat=1/stepfull": 2.119999999194988e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c111e180739203d9"
+   ],
+   "parts": [
+    {
+     "scores": "8311ba1c7349cede"
+    }
+   ],
+   "infer": [
+    "5016ce48ee9ba730"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "1c0a8729f2bc4f0f"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "5016ce48ee9ba730"
+   ],
+   "batch": [
+    "2b2dcd27b191d705"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.030524279000019305,
+    "stages": {
+     "repeat=1/train": 0.0014229010000121889,
+     "repeat=1/infer-save-reload": 0.006595602000004419,
+     "repeat=1/batch": 0.021923281000113093,
+     "repeat=1/batch-harness": 0.0002916159999131196,
+     "repeat=1/batchgrad": 5.5480000014540565e-05,
+     "repeat=1/batchscale": 2.6190000028236682e-05,
+     "repeat=1/ragged": 2.3020000014639663e-05,
+     "repeat=1/stepfull": 2.1670000023732428e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c1489b0a69077450"
+   ],
+   "parts": [
+    {
+     "scores": "3c4c1f8c4bcedcd7"
+    }
+   ],
+   "infer": [
+    "f10f9f8e8181e415"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "9f7c5f16c0d7cbed"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "f10f9f8e8181e415"
+   ],
+   "batch": [
+    "9e8fe327a161600c"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.04866046299997606,
+    "stages": {
+     "repeat=1/train": 0.00387250099998937,
+     "repeat=1/infer-save-reload": 0.021770005000007586,
+     "repeat=1/batch": 0.022400839999988875,
+     "repeat=1/batch-harness": 0.00034985700000333964,
+     "repeat=1/batchgrad": 5.585000002383822e-05,
+     "repeat=1/batchscale": 2.7100000011159864e-05,
+     "repeat=1/ragged": 2.27510000172515e-05,
+     "repeat=1/stepfull": 2.175999998144107e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c1489b0a69077450"
+   ],
+   "parts": [
+    {
+     "scores": "3c4c1f8c4bcedcd7"
+    }
+   ],
+   "infer": [
+    "f10f9f8e8181e415"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "52dce22419081c4d"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "f10f9f8e8181e415"
+   ],
+   "batch": [
+    "9e8fe327a161600c"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.09492704600000934,
+    "stages": {
+     "repeat=1/train": 0.0015793499999858795,
+     "repeat=1/infer-save-reload": 0.033839108999984546,
+     "repeat=1/batch": 0.058974615000124686,
+     "repeat=1/batch-harness": 0.000284580999903028,
+     "repeat=1/batchgrad": 3.515999998171537e-05,
+     "repeat=1/batchscale": 2.0930000005137117e-05,
+     "repeat=1/ragged": 2.291999999215477e-05,
+     "repeat=1/stepfull": 1.991000004863963e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "cfc5cf4211c3777f"
+   ],
+   "parts": [
+    {
+     "scores": "b2a8551cb6edb237"
+    }
+   ],
+   "infer": [
+    "128fc6e72fa05595"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "a8b0414787a34254"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "128fc6e72fa05595"
+   ],
+   "batch": [
+    "b1be771c56fc10d6"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.09025203400000237,
+    "stages": {
+     "repeat=1/train": 0.013098323999997774,
+     "repeat=1/infer-save-reload": 0.01639936399999442,
+     "repeat=1/batch": 0.06022984299983136,
+     "repeat=1/batch-harness": 0.00027148300017643123,
+     "repeat=1/batchgrad": 3.7529999985963514e-05,
+     "repeat=1/batchscale": 2.02900000090267e-05,
+     "repeat=1/ragged": 2.01500000116539e-05,
+     "repeat=1/stepfull": 1.9370000018170686e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c0220044b562df20"
+   ],
+   "parts": [
+    {
+     "scores": "d6b1eaa8089359e1"
+    }
+   ],
+   "infer": [
+    "2112d8647bbea78c"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "c1bced417f68c522"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "2112d8647bbea78c"
+   ],
+   "batch": [
+    "216da0bcc598f6c2"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.10535092900005338,
+    "stages": {
+     "repeat=1/train": 0.018340905000002294,
+     "repeat=1/infer-save-reload": 0.032765908999977,
+     "repeat=1/batch": 0.05371097300007932,
+     "repeat=1/batch-harness": 0.00028836099994578035,
+     "repeat=1/batchgrad": 3.0179999953361403e-05,
+     "repeat=1/batchscale": 1.4990000011039228e-05,
+     "repeat=1/ragged": 1.8699999998261774e-05,
+     "repeat=1/stepfull": 1.4149999969959026e-05
+    }
+   }
+  },
+  "kde-exponential-chebyshev/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c320706a289a89bf"
+   ],
+   "parts": [
+    {
+     "scores": "9475e250b637f749"
+    }
+   ],
+   "infer": [
+    "a9b31e1119eb882e"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "d27288eaf1e531e3"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "a9b31e1119eb882e"
+   ],
+   "batch": [
+    "0b979d9944fddc02"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05638566599998285,
+    "stages": {
+     "repeat=1/train": 0.004156340999998065,
+     "repeat=1/infer-save-reload": 0.014426212999978816,
+     "repeat=1/batch": 0.03715208000005532,
+     "repeat=1/batch-harness": 0.00029892099991002397,
+     "repeat=1/batchgrad": 8.564000000887972e-05,
+     "repeat=1/batchscale": 2.2160000014537218e-05,
+     "repeat=1/ragged": 2.0450000022265158e-05,
+     "repeat=1/stepfull": 1.9440000016857084e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "1512a3c713c8d33e"
+   ],
+   "parts": [
+    {
+     "fit_predict": "02ca572ae936a2fa"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.118640312000025,
+    "stages": {
+     "repeat=1/train": 0.11832010300003049,
+     "repeat=1/infer-save-reload": 5.250000015166734e-06,
+     "repeat=1/batch": 6.676900000002206e-05,
+     "repeat=1/batchgrad": 3.637000003209323e-05,
+     "repeat=1/batchscale": 2.8680000013991958e-05,
+     "repeat=1/ragged": 2.7339999974174134e-05,
+     "repeat=1/stepfull": 2.4559999985740433e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "2757ebbb84e052d9"
+   ],
+   "parts": [
+    {
+     "fit_predict": "8033ec9dd0710431"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.01980054599999903,
+    "stages": {
+     "repeat=1/train": 0.019549745999995594,
+     "repeat=1/infer-save-reload": 4.100000012385863e-06,
+     "repeat=1/batch": 3.2480000015766564e-05,
+     "repeat=1/batchgrad": 2.5059999984478054e-05,
+     "repeat=1/batchscale": 2.1389999972143414e-05,
+     "repeat=1/ragged": 2.1659999958956178e-05,
+     "repeat=1/stepfull": 2.031000002489236e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "79acf63852186d47"
+   ],
+   "parts": [
+    {
+     "fit_predict": "aaece24b8cbb8e59"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03201715899996316,
+    "stages": {
+     "repeat=1/train": 0.03175248900004135,
+     "repeat=1/infer-save-reload": 3.830000025573099e-06,
+     "repeat=1/batch": 4.734999998845524e-05,
+     "repeat=1/batchgrad": 3.2889999999952124e-05,
+     "repeat=1/batchscale": 2.9449999999542342e-05,
+     "repeat=1/ragged": 2.70799999952942e-05,
+     "repeat=1/stepfull": 2.5779999987207702e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "233372550b004b31"
+   ],
+   "parts": [
+    {
+     "fit_predict": "a8045fdbd2a5e09e"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.014286923999975443,
+    "stages": {
+     "repeat=1/train": 0.014040604000001622,
+     "repeat=1/infer-save-reload": 4.230000001825829e-06,
+     "repeat=1/batch": 4.198000004862479e-05,
+     "repeat=1/batchgrad": 2.31399999961468e-05,
+     "repeat=1/batchscale": 2.0200000051318057e-05,
+     "repeat=1/ragged": 2.062999999452586e-05,
+     "repeat=1/stepfull": 1.9629999997050618e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "bfc22f418e840ec4"
+   ],
+   "parts": [
+    {
+     "fit_predict": "04ec0c85878ee8d2"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.1155746409999665,
+    "stages": {
+     "repeat=1/train": 0.11525940100000298,
+     "repeat=1/infer-save-reload": 4.820000015115511e-06,
+     "repeat=1/batch": 8.662999999842214e-05,
+     "repeat=1/batchgrad": 2.9170000004796748e-05,
+     "repeat=1/batchscale": 2.2279999996044353e-05,
+     "repeat=1/ragged": 2.1720000006553164e-05,
+     "repeat=1/stepfull": 2.077999999983149e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "bfc22f418e840ec4"
+   ],
+   "parts": [
+    {
+     "fit_predict": "04ec0c85878ee8d2"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05729384599999321,
+    "stages": {
+     "repeat=1/train": 0.057076826000013625,
+     "repeat=1/infer-save-reload": 3.879999951550417e-06,
+     "repeat=1/batch": 3.772999997408988e-05,
+     "repeat=1/batchgrad": 2.3899999973764352e-05,
+     "repeat=1/batchscale": 2.1010000011756347e-05,
+     "repeat=1/ragged": 2.1140000001196313e-05,
+     "repeat=1/stepfull": 2.0450000022265158e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "1512a3c713c8d33e"
+   ],
+   "parts": [
+    {
+     "fit_predict": "02ca572ae936a2fa"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.037431021000031706,
+    "stages": {
+     "repeat=1/train": 0.03711256100001492,
+     "repeat=1/infer-save-reload": 4.9999999873762135e-06,
+     "repeat=1/batch": 7.143099998074831e-05,
+     "repeat=1/batchgrad": 3.737100001899307e-05,
+     "repeat=1/batchscale": 2.875999996376777e-05,
+     "repeat=1/ragged": 2.8480000025865593e-05,
+     "repeat=1/stepfull": 2.7540000019143918e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "8e738c984aa40b9a"
+   ],
+   "parts": [
+    {
+     "fit_predict": "76a7293606971988"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.009280633000003036,
+    "stages": {
+     "repeat=1/train": 0.00907017200000837,
+     "repeat=1/infer-save-reload": 3.579999997782579e-06,
+     "repeat=1/batch": 3.286000003299705e-05,
+     "repeat=1/batchgrad": 2.1140000001196313e-05,
+     "repeat=1/batchscale": 2.175999998144107e-05,
+     "repeat=1/ragged": 2.216999996562663e-05,
+     "repeat=1/stepfull": 2.095999997209219e-05
+    }
+   }
+  },
+  "agglomerative-fit-predict/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "1a23eb55eb0ed661"
+   ],
+   "parts": [
+    {
+     "fit_predict": "e11ebe209aaca7a0"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.012569513000016741,
+    "stages": {
+     "repeat=1/train": 0.00827768199997081,
+     "repeat=1/infer-save-reload": 4.599999954280065e-06,
+     "repeat=1/batch": 8.122999997794977e-05,
+     "repeat=1/batchgrad": 2.716000000191343e-05,
+     "repeat=1/batchscale": 2.2400000034394907e-05,
+     "repeat=1/ragged": 2.2309999962999427e-05,
+     "repeat=1/stepfull": 2.14500000197404e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "dcfc63c13df14189"
+   ],
+   "parts": [
+    {
+     "fit_predict": "632036728f6accfe"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.11189349999995102,
+    "stages": {
+     "repeat=1/train": 0.11158394000000271,
+     "repeat=1/infer-save-reload": 4.509999996571423e-06,
+     "repeat=1/batch": 6.190999999944324e-05,
+     "repeat=1/batchgrad": 3.351999998812971e-05,
+     "repeat=1/batchscale": 2.926000001934881e-05,
+     "repeat=1/ragged": 2.6719999993929378e-05,
+     "repeat=1/stepfull": 2.4159999952644284e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "1bf60185643eba19"
+   ],
+   "parts": [
+    {
+     "fit_predict": "3db49f494a12bc96"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.004103691000011622,
+    "stages": {
+     "repeat=1/train": 0.0037087110000015855,
+     "repeat=1/infer-save-reload": 4.5500000283027475e-06,
+     "repeat=1/batch": 4.4980000041050516e-05,
+     "repeat=1/batchgrad": 5.3349999973306694e-05,
+     "repeat=1/batchscale": 6.176999994522703e-05,
+     "repeat=1/ragged": 5.288999994945698e-05,
+     "repeat=1/stepfull": 3.139000000373926e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "aa8cac72abd90516"
+   ],
+   "parts": [
+    {
+     "fit_predict": "1f6fbd85ac2efbda"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.010794053000040549,
+    "stages": {
+     "repeat=1/train": 0.01047503299997743,
+     "repeat=1/infer-save-reload": 5.2199999913682404e-06,
+     "repeat=1/batch": 8.764000000383021e-05,
+     "repeat=1/batchgrad": 2.822000004698566e-05,
+     "repeat=1/batchscale": 2.2309999962999427e-05,
+     "repeat=1/ragged": 2.160000002504603e-05,
+     "repeat=1/stepfull": 2.8100000008635106e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "aa8cac72abd90516"
+   ],
+   "parts": [
+    {
+     "fit_predict": "1f6fbd85ac2efbda"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.28156822699997974,
+    "stages": {
+     "repeat=1/train": 0.281206037000004,
+     "repeat=1/infer-save-reload": 5.010999984733644e-06,
+     "repeat=1/batch": 6.134000000201922e-05,
+     "repeat=1/batchgrad": 4.949100002704654e-05,
+     "repeat=1/batchscale": 3.25999999972737e-05,
+     "repeat=1/ragged": 2.9768999979751243e-05,
+     "repeat=1/stepfull": 2.8428999996776838e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3f2b460b5b84a564"
+   ],
+   "parts": [
+    {
+     "fit_predict": "093efe02f069ce64"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.07522986999998693,
+    "stages": {
+     "repeat=1/train": 0.0749172710000039,
+     "repeat=1/infer-save-reload": 4.5500000283027475e-06,
+     "repeat=1/batch": 5.8169999988422205e-05,
+     "repeat=1/batchgrad": 3.815000002305169e-05,
+     "repeat=1/batchscale": 3.264000002900502e-05,
+     "repeat=1/ragged": 3.156000002491055e-05,
+     "repeat=1/stepfull": 3.0609999953412625e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3f2b460b5b84a564"
+   ],
+   "parts": [
+    {
+     "fit_predict": "093efe02f069ce64"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.08340021300000444,
+    "stages": {
+     "repeat=1/train": 0.08308586299995113,
+     "repeat=1/infer-save-reload": 4.740000008496281e-06,
+     "repeat=1/batch": 6.066999998211031e-05,
+     "repeat=1/batchgrad": 3.765999997540348e-05,
+     "repeat=1/batchscale": 3.197999996018552e-05,
+     "repeat=1/ragged": 2.9799999992974335e-05,
+     "repeat=1/stepfull": 2.9159999996863917e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "dcfc63c13df14189"
+   ],
+   "parts": [
+    {
+     "fit_predict": "632036728f6accfe"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.030341129000021283,
+    "stages": {
+     "repeat=1/train": 0.030065807999960725,
+     "repeat=1/infer-save-reload": 4.670999999234482e-06,
+     "repeat=1/batch": 3.915099995310811e-05,
+     "repeat=1/batchgrad": 2.699099997016674e-05,
+     "repeat=1/batchscale": 2.264900001591741e-05,
+     "repeat=1/ragged": 2.2468999986813287e-05,
+     "repeat=1/stepfull": 2.126900000121168e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "4cf0289f870fbe9d"
+   ],
+   "parts": [
+    {
+     "fit_predict": "de115f464b11504b"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03273192899996502,
+    "stages": {
+     "repeat=1/train": 0.0324957290000043,
+     "repeat=1/infer-save-reload": 4.349999983332964e-06,
+     "repeat=1/batch": 4.3340000047464855e-05,
+     "repeat=1/batchgrad": 2.3819999967145122e-05,
+     "repeat=1/batchscale": 2.077999999983149e-05,
+     "repeat=1/ragged": 2.0030000030146766e-05,
+     "repeat=1/stepfull": 1.909000002342509e-05
+    }
+   }
+  },
+  "dbscan-fit-predict/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f081083f96c70529"
+   ],
+   "parts": [
+    {
+     "fit_predict": "b3a4860bfd8d6647"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.047443213999997624,
+    "stages": {
+     "repeat=1/train": 0.047147442999971645,
+     "repeat=1/infer-save-reload": 4.369000009774027e-06,
+     "repeat=1/batch": 7.911100004776017e-05,
+     "repeat=1/batchgrad": 2.485999999635169e-05,
+     "repeat=1/batchscale": 2.2199999989425123e-05,
+     "repeat=1/ragged": 2.1800000013172394e-05,
+     "repeat=1/stepfull": 2.154000003429246e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "2637e4256f60ee1a"
+   ],
+   "parts": [
+    {
+     "fit_predict": "967732ec6a7cd63a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.10703697899998588,
+    "stages": {
+     "repeat=1/train": 0.10672299899999871,
+     "repeat=1/infer-save-reload": 4.579999995257822e-06,
+     "repeat=1/batch": 7.284999998091735e-05,
+     "repeat=1/batchgrad": 3.51300000147603e-05,
+     "repeat=1/batchscale": 2.251000000796921e-05,
+     "repeat=1/ragged": 2.1500000002561137e-05,
+     "repeat=1/stepfull": 2.1010000011756347e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "9147bc8e50157c79"
+   ],
+   "parts": [
+    {
+     "fit_predict": "14a6b2fc40254204"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.043246552000027805,
+    "stages": {
+     "repeat=1/train": 0.04294003199998997,
+     "repeat=1/infer-save-reload": 4.679999960899295e-06,
+     "repeat=1/batch": 7.957000002534187e-05,
+     "repeat=1/batchgrad": 2.6240000011057418e-05,
+     "repeat=1/batchscale": 2.4900000028083014e-05,
+     "repeat=1/ragged": 2.4929999995038088e-05,
+     "repeat=1/stepfull": 1.957000000629705e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "16b333e3b79e5797"
+   ],
+   "parts": [
+    {
+     "fit_predict": "ae7caee6dff2946f"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.061099407000028805,
+    "stages": {
+     "repeat=1/train": 0.06080422599995927,
+     "repeat=1/infer-save-reload": 4.81000000718268e-06,
+     "repeat=1/batch": 6.206000000474887e-05,
+     "repeat=1/batchgrad": 2.3039999973661907e-05,
+     "repeat=1/batchscale": 2.0091000010324933e-05,
+     "repeat=1/ragged": 1.9710999993094447e-05,
+     "repeat=1/stepfull": 1.964900002349168e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e1dad171161598f9"
+   ],
+   "parts": [
+    {
+     "fit_predict": "8c662a05de2cd1ac"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.07510758099999748,
+    "stages": {
+     "repeat=1/train": 0.07480968100003338,
+     "repeat=1/infer-save-reload": 4.7800000402276055e-06,
+     "repeat=1/batch": 6.306000000222411e-05,
+     "repeat=1/batchgrad": 2.3759999976391555e-05,
+     "repeat=1/batchscale": 2.02900000090267e-05,
+     "repeat=1/ragged": 2.0179999978608976e-05,
+     "repeat=1/stepfull": 1.99700000393932e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e176eeb787976c8a"
+   ],
+   "parts": [
+    {
+     "fit_predict": "989853200dd440a7"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.04568149300001778,
+    "stages": {
+     "repeat=1/train": 0.0454377030000046,
+     "repeat=1/infer-save-reload": 4.369000009774027e-06,
+     "repeat=1/batch": 4.4231000003946974e-05,
+     "repeat=1/batchgrad": 2.8179999958410917e-05,
+     "repeat=1/batchscale": 2.0490999986577663e-05,
+     "repeat=1/ragged": 2.005999999710184e-05,
+     "repeat=1/stepfull": 1.9869000027483708e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e176eeb787976c8a"
+   ],
+   "parts": [
+    {
+     "fit_predict": "989853200dd440a7"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.10592380899998943,
+    "stages": {
+     "repeat=1/train": 0.10562408900000264,
+     "repeat=1/infer-save-reload": 9.519999991880468e-06,
+     "repeat=1/batch": 6.383000004461792e-05,
+     "repeat=1/batchgrad": 2.8400000019246363e-05,
+     "repeat=1/batchscale": 2.2599999965677853e-05,
+     "repeat=1/ragged": 2.184999999599313e-05,
+     "repeat=1/stepfull": 2.110999997739782e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "2637e4256f60ee1a"
+   ],
+   "parts": [
+    {
+     "fit_predict": "967732ec6a7cd63a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.06096271600000591,
+    "stages": {
+     "repeat=1/train": 0.06064553599998135,
+     "repeat=1/infer-save-reload": 4.639999986011389e-06,
+     "repeat=1/batch": 6.030999998074549e-05,
+     "repeat=1/batchgrad": 3.241999996816958e-05,
+     "repeat=1/batchscale": 3.7289999966105825e-05,
+     "repeat=1/ragged": 2.6549999972758087e-05,
+     "repeat=1/stepfull": 2.4750000022777385e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "5d02aabfe319c10d"
+   ],
+   "parts": [
+    {
+     "fit_predict": "c53edb19d2a9da4f"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.046069002999956865,
+    "stages": {
+     "repeat=1/train": 0.045792392999999265,
+     "repeat=1/infer-save-reload": 5.0999999530176865e-06,
+     "repeat=1/batch": 4.408999996030616e-05,
+     "repeat=1/batchgrad": 1.9129999998312996e-05,
+     "repeat=1/batchscale": 1.524999998991916e-05,
+     "repeat=1/ragged": 1.4990000011039228e-05,
+     "repeat=1/stepfull": 1.4560000010988006e-05
+    }
+   }
+  },
+  "x-cluster-affinity-propagation-fit-predict/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "380073dc9c8b19c9"
+   ],
+   "parts": [
+    {
+     "fit_predict": "20b72f367fbf2afd"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05739011599996502,
+    "stages": {
+     "repeat=1/train": 0.05714016599995375,
+     "repeat=1/infer-save-reload": 4.289999992579396e-06,
+     "repeat=1/batch": 4.393000000391112e-05,
+     "repeat=1/batchgrad": 2.4690000032023818e-05,
+     "repeat=1/batchscale": 3.0369999990398355e-05,
+     "repeat=1/ragged": 2.193000000261236e-05,
+     "repeat=1/stepfull": 2.1020000019689178e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ddd4d5a8bdb1d010"
+   ],
+   "parts": [
+    {
+     "a": "7f0da99621129559",
+     "b": "283e042329a16368",
+     "proba": "a57b3e6be8978c19",
+     "log_proba": "22b7165329fcb663",
+     "m_a": "d3d8c6edfadb70b8",
+     "m_b": "359bc03e571885f4",
+     "m_proba": "220419d112eb3487",
+     "s_a": "f69c893f153f66b0",
+     "s_proba": "b57f35b37d8f0114"
+    }
+   ],
+   "infer": [
+    "7e5686196b45372d"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "347add8a91832823"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "7e5686196b45372d"
+   ],
+   "batch": [
+    "80962eccac1e432c"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 1.0795754760000023,
+    "stages": {
+     "repeat=1/train": 0.9543879819999574,
+     "repeat=1/infer-save-reload": 0.021941825999988396,
+     "repeat=1/batch": 0.10258919499995045,
+     "repeat=1/batch-harness": 0.00033779300002834134,
+     "repeat=1/batchgrad": 5.4409999961535505e-05,
+     "repeat=1/batchscale": 3.349999997226405e-05,
+     "repeat=1/ragged": 3.0100000003585592e-05,
+     "repeat=1/stepfull": 2.804999996897095e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "b30ae7b4982b638e"
+   ],
+   "parts": [
+    {
+     "a": "464218c8a5ffc788",
+     "b": "fcd4b3b02f1c6742",
+     "proba": "acaa0189b5db8981",
+     "log_proba": "14affe87f65c2870",
+     "m_a": "60f05a50e0c6da5a",
+     "m_b": "3f2178c898d7162a",
+     "m_proba": "c8699602a1d9673e",
+     "s_a": "39c4e175925721f3",
+     "s_proba": "3e9749d6bc07358a"
+    }
+   ],
+   "infer": [
+    "6d12609095177fd3"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "871d28b85b003ab5"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "6d12609095177fd3"
+   ],
+   "batch": [
+    "a68c5a134fa65ba2"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.9736664559999895,
+    "stages": {
+     "repeat=1/train": 0.7468002840000167,
+     "repeat=1/infer-save-reload": 0.02877676700001075,
+     "repeat=1/batch": 0.19729035400007433,
+     "repeat=1/batch-harness": 0.0004898299999354094,
+     "repeat=1/batchgrad": 6.0949999976855906e-05,
+     "repeat=1/batchscale": 3.7550000001829176e-05,
+     "repeat=1/ragged": 2.088000002231638e-05,
+     "repeat=1/stepfull": 1.9870000016908307e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "5a11062e959330e4"
+   ],
+   "parts": [
+    {
+     "a": "0fc8f6890b4c1782",
+     "b": "36d80e6ac24d2c3d",
+     "proba": "777804c80271500b",
+     "log_proba": "8b9326751cdc4394",
+     "m_a": "2572120a13e4b35b",
+     "m_b": "5c74b0675a134ee9",
+     "m_proba": "8bbd9777a0dba7ca",
+     "s_a": "b91ec522e6c29946",
+     "s_proba": "4753bb4284a6dd50"
+    }
+   ],
+   "infer": [
+    "143ee817897cb549"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "e7afc898ddd1964e"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "143ee817897cb549"
+   ],
+   "batch": [
+    "1c0340580fad739e"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.5316968849999739,
+    "stages": {
+     "repeat=1/train": 0.42665800700001455,
+     "repeat=1/infer-save-reload": 0.031567438999957176,
+     "repeat=1/batch": 0.0728713290000087,
+     "repeat=1/batch-harness": 0.0003323309999814228,
+     "repeat=1/batchgrad": 4.239999998389976e-05,
+     "repeat=1/batchscale": 2.15200000184268e-05,
+     "repeat=1/ragged": 2.0599999970727367e-05,
+     "repeat=1/stepfull": 1.9790000010289077e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e4620b096e0330ee"
+   ],
+   "parts": [
+    {
+     "a": "fe1ebb394c862968",
+     "b": "4b3a5c46d8cce786",
+     "proba": "a61c6c52e97e11af",
+     "log_proba": "f0e0d6f63f2c7d8b",
+     "m_a": "c61220ad7c7cd254",
+     "m_b": "89587f20ea941339",
+     "m_proba": "f7adaad3bf9fb38a",
+     "s_a": "cf00271297ffff5e",
+     "s_proba": "f983bccd35d7c879"
+    }
+   ],
+   "infer": [
+    "f7adaad3bf9fb38a"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "1e38ba906699b9f7"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "f7adaad3bf9fb38a"
+   ],
+   "batch": [
+    "de4ad6c318daa27d"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.26186411200001203,
+    "stages": {
+     "repeat=1/train": 0.23024687200000926,
+     "repeat=1/infer-save-reload": 0.01573725299999751,
+     "repeat=1/batch": 0.015283055999930184,
+     "repeat=1/batch-harness": 0.0002839390000985986,
+     "repeat=1/batchgrad": 5.348000001959008e-05,
+     "repeat=1/batchscale": 2.8799999995499093e-05,
+     "repeat=1/ragged": 2.0819999974719394e-05,
+     "repeat=1/stepfull": 1.972999996269209e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "da7577eb317faa02"
+   ],
+   "parts": [
+    {
+     "a": "94772086415e48c5",
+     "b": "82506e6ebd7fa097",
+     "proba": "69f624aed73594fd",
+     "log_proba": "d6f40201b7ee801f",
+     "m_a": "ed593988cb931b9c",
+     "m_b": "adfa135fcbfd88fd",
+     "m_proba": "d81026c37c553b25",
+     "s_a": "6926f2205537d9b7",
+     "s_proba": "58cd188b235bb976"
+    }
+   ],
+   "infer": [
+    "8efae1db7baef49b"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "6e332d65a549773f"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "8efae1db7baef49b"
+   ],
+   "batch": [
+    "248eb9ee92d8f236"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.6022345339999902,
+    "stages": {
+     "repeat=1/train": 0.4962345260000234,
+     "repeat=1/infer-save-reload": 0.033863058999997975,
+     "repeat=1/batch": 0.07136791199980053,
+     "repeat=1/batch-harness": 0.0004375680001658111,
+     "repeat=1/batchgrad": 6.017999999130552e-05,
+     "repeat=1/batchscale": 3.032999995866703e-05,
+     "repeat=1/ragged": 2.1909999986746698e-05,
+     "repeat=1/stepfull": 2.7189999968868506e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "da7577eb317faa02"
+   ],
+   "parts": [
+    {
+     "a": "94772086415e48c5",
+     "b": "82506e6ebd7fa097",
+     "proba": "69f624aed73594fd",
+     "log_proba": "d6f40201b7ee801f",
+     "m_a": "ed593988cb931b9c",
+     "m_b": "adfa135fcbfd88fd",
+     "m_proba": "d81026c37c553b25",
+     "s_a": "6926f2205537d9b7",
+     "s_proba": "58cd188b235bb976"
+    }
+   ],
+   "infer": [
+    "8efae1db7baef49b"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "7cc69264fedb39cd"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "8efae1db7baef49b"
+   ],
+   "batch": [
+    "248eb9ee92d8f236"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.5282024140000203,
+    "stages": {
+     "repeat=1/train": 0.43513058899998214,
+     "repeat=1/infer-save-reload": 0.015905833999966035,
+     "repeat=1/batch": 0.07648541900010741,
+     "repeat=1/batch-harness": 0.000354851999929906,
+     "repeat=1/batchgrad": 6.0770000004595204e-05,
+     "repeat=1/batchscale": 2.982999995992941e-05,
+     "repeat=1/ragged": 2.3540000029242947e-05,
+     "repeat=1/stepfull": 2.2690000037073332e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "b511bd999d1c0197"
+   ],
+   "parts": [
+    {
+     "a": "c787e666f2b82012",
+     "b": "a4a02ab92a091c59",
+     "proba": "679ac4e5bf3f5e07",
+     "log_proba": "61028964ca28256c",
+     "m_a": "20ee2f206fc84d52",
+     "m_b": "80af7fda56a30b6f",
+     "m_proba": "0c00ff17e2ff315a",
+     "s_a": "f24c21e26339ee5c",
+     "s_proba": "630d04417e125fbb"
+    }
+   ],
+   "infer": [
+    "014057885cf6102b"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "03957db5b47b1e11"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "014057885cf6102b"
+   ],
+   "batch": [
+    "e635a55e7c9407eb"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 1.1141721039999766,
+    "stages": {
+     "repeat=1/train": 0.8918553439999641,
+     "repeat=1/infer-save-reload": 0.03476029999995944,
+     "repeat=1/batch": 0.18681658300010895,
+     "repeat=1/batch-harness": 0.00038981899990631064,
+     "repeat=1/batchgrad": 5.9059999955479725e-05,
+     "repeat=1/batchscale": 3.0029000015474594e-05,
+     "repeat=1/ragged": 2.4580000001606095e-05,
+     "repeat=1/stepfull": 2.3050999971019337e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "02ce4e12420a411d"
+   ],
+   "parts": [
+    {
+     "a": "10d401bca61885bd",
+     "b": "b6380d24d51cacfa",
+     "proba": "94d5d46e58d840ca",
+     "log_proba": "38c34f49b3140c83",
+     "m_a": "95478d2958fff30d",
+     "m_b": "165a5b300a64b42d",
+     "m_proba": "2ee91ce5d0b8f3b8",
+     "s_a": "827e2dd60b2106f2",
+     "s_proba": "297de89ca42d6b21"
+    }
+   ],
+   "infer": [
+    "0082a7ed9c9f8c22"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "fda1a500d4324338"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "0082a7ed9c9f8c22"
+   ],
+   "batch": [
+    "29897daae1add7cf"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.6250344499999869,
+    "stages": {
+     "repeat=1/train": 0.4596399850000239,
+     "repeat=1/infer-save-reload": 0.0520262750000029,
+     "repeat=1/batch": 0.11258523099996864,
+     "repeat=1/batch-harness": 0.0005154390000825515,
+     "repeat=1/batchgrad": 4.5290000002751185e-05,
+     "repeat=1/batchscale": 1.859099995726865e-05,
+     "repeat=1/ragged": 1.5769000015097845e-05,
+     "repeat=1/stepfull": 1.4051000050585571e-05
+    }
+   }
+  },
+  "x-neighbors-svc-probability/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3e769626e460c5b5"
+   ],
+   "parts": [
+    {
+     "a": "346aeefa49ba0704",
+     "b": "71768ef16c512792",
+     "proba": "87351ad5daed84f1",
+     "log_proba": "f7a1aebc128555b2",
+     "m_a": "0a52c4006286c515",
+     "m_b": "b7f2e311d6f640bd",
+     "m_proba": "8004db892bebb0c0",
+     "s_a": "f04ac79298ae25b7",
+     "s_proba": "4b729dd40abd845e"
+    }
+   ],
+   "infer": [
+    "01cf735b9302319f"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "3327a33c3aaff487"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "01cf735b9302319f"
+   ],
+   "batch": [
+    "2e67ca889cf53680"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.293729140000039,
+    "stages": {
+     "repeat=1/train": 0.23280853400001433,
+     "repeat=1/infer-save-reload": 0.015774614999997993,
+     "repeat=1/batch": 0.04444651099998964,
+     "repeat=1/batch-harness": 0.0003527000000076441,
+     "repeat=1/batchgrad": 8.561999999301406e-05,
+     "repeat=1/batchscale": 2.3620000035862176e-05,
+     "repeat=1/ragged": 2.117999997608422e-05,
+     "repeat=1/stepfull": 2.0080000012967503e-05
+    }
+   }
+  }
+ },
+ "complete": true,
+ "skipped": [],
+ "batch_protocol": {
+  "alone": 16,
+  "split": [
+   1,
+   8,
+   "n"
+  ],
+  "prefix": "1,7,full-1",
+  "enabled": true
+ },
+ "batch_sabotage": false,
+ "rlpair_protocol": {
+  "seqs": 5,
+  "prompt": 4,
+  "decode": 8,
+  "trainer_split": [
+   2,
+   "n"
+  ],
+  "joiner": 4,
+  "join_at": 3,
+  "join_row": 2,
+  "leaver": 1,
+  "leave_after": 5,
+  "block_vocab": 48,
+  "logprob": "training.cross_entropy(reduction='none')",
+  "enabled": true
+ },
+ "rlpair_sabotage": false,
+ "par_driver_sabotage": false,
+ "lane_revisions": {
+  "nn-ep-samba-inference": "explicit-inference-weights-1",
+  "linalg-eigh": "fixed-order-gram-1",
+  "x-metrics-regression": "metrics-undefined-weighted-score-1",
+  "trees-dart-options": "tree-shap-zero-cover-path-1",
+  "trees-shap-tree": "tree-shap-zero-cover-path-1",
+  "x-glm-poisson": "portable-positive-target-exp-1",
+  "x-glm-gamma": "portable-positive-target-exp-1",
+  "x-glm-tweedie": "portable-positive-target-exp-1",
+  "x-glm-poisson-sw": "portable-positive-target-exp-1",
+  "tokenizer": "arms-all-api-4-20261201-1",
+  "gbdt-parametric-losses": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-nan-modes": "rows-1500-nan-in-split-columns-2",
+  "gbdt-lossguide-newtoncosine": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-pair-logit": "rows-1500-1",
+  "hdbscan": "rows-4000-1",
+  "hdbscan-leaf": "rows-2000-1",
+  "spectral": "rows-512-r17-lanczos-20261201-1",
+  "holtwinters": "obs-128-estimated-init-2",
+  "holtwinters-multiplicative": "estimated-init-1",
+  "byte-lm": "steps-2-diverge-state-20261201-1",
+  "nn-tr-byte-lm": "arms-all-api-4-20261201-1",
+  "neural-scvi": "diverge-state-20261201-1",
+  "byte-lm-host-train": "weight-decay-default-0.01-1",
+  "byte-lm-resident": "diverge-state-20261201-1",
+  "samba": "steps-1-verify-light-20261128-2",
+  "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
+  "mamba2-dtlimit": "seqlen-8-verify-light-20261128-2",
+  "mamba3": "norms-near-one-two-chunk-backward-2",
+  "transformer": "norms-near-one-1",
+  "transformer-window": "verify-light-20261128-2",
+  "tsvd": "explained-variance-train-contract-1",
+  "umap": "r17-lanczos-20261201-1",
+  "gmm": "classic-kmeanspp-init-1",
+  "gmm-sample": "classic-kmeanspp-init-1",
+  "x-prep-da-solvers": "rows-4500-1",
+  "x-prep-nb-weights": "rows-4500-1",
+  "x-prep-rfe": "rows-4500-1",
+  "x-prep-score-edges": "rows-4500-1",
+  "x-prep-priors": "rows-4500-1",
+  "x-cluster-hdbscan-epsilon": "rows-1000-1",
+  "sequence-ets": "obs-48-1",
+  "x-metrics-permutation-test-score": "perms-4-20261105-1",
+  "x-decomp-eigh-wide-linalg": "light-fixture-20261105-1",
+  "x-decomp-eigh-wide-fastica": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-rotation": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-factor-analysis": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-mincovdet": "verify-light-20261128-2",
+  "m-robust-cov-methods": "verify-strength-20261128-1",
+  "x-sgd-clf-w": "verify-strength-20261128-1",
+  "x-sgd-reg-sw": "verify-strength-20261128-1",
+  "x-decomp-umap-options": "r17-lanczos-20261201-1",
+  "x-decomp-manifold": "verify-light-20261128-2",
+  "x-decomp-factor-analysis": "verify-light-20261128-2",
+  "trees-calibrated": "light-fixture-20261105-1",
+  "trees-stacking-clf": "lacking-fold-20261124-1",
+  "trees-voting-clf": "light-fixture-20261105-1",
+  "gbdt-symmetric": "light-fixture-20261105-1",
+  "gbdt-symmetric-eval": "noisy-eval-labels-20261108-1",
+  "gbdt-class-weights": "light-fixture-20261105-1",
+  "gbdt-multiclass-offgrid": "r17-gbdt-importance-20261201-1",
+  "gbdt-ordered": "light-fixture-20261105-1",
+  "gbdt-ordered-bayesian-noise": "light-fixture-20261105-1",
+  "gbdt-binary-columns": "fixtures-light-20261129-2",
+  "gbdt-catboost-defaults": "light-fixture-20261105-1",
+  "gbdt-stochastic-arms": "light-fixture-20261105-1",
+  "gbdt-multiclass": "light-fixture-20261105-1",
+  "gbdt-onevsall": "r17-gbdt-importance-20261201-1",
+  "gbdt-multiclass-defaults": "light-fixture-20261105-1",
+  "gbdt-pointwise-l2-bayesian-eval": "light-fixture-20261105-1",
+  "gbdt-adapter-clf": "light-fixture-20261105-1",
+  "gbdt-yeti-rank": "light-fixture-20261105-1",
+  "kmeans-random": "rows-8192-1",
+  "kmeans-sqrt": "rows-8192-1",
+  "dbscan-weighted": "rows-2000-1",
+  "arima-seasonal-c": "obs-128-1",
+  "arima-exog-seasonal": "obs-128-1",
+  "saved-model-host-infer": "rows-4096-1",
+  "rf-reg-gamma-ig": "rows-2048-1",
+  "bootstrap": "light-fixture-20261105-1",
+  "generic-attrs-trees": "integrate-20261201-3",
+  "generic-pickle-trees": "pickle-explainers-20261201-1",
+  "generic-digest-trees": "integrate-20261201-3",
+  "check-generic-trees": "integrate-20261201-3",
+  "generic-attrs-linear": "r17-wave3-20261202-1",
+  "generic-pickle-linear": "r17-cpu-side-20261201-1",
+  "generic-digest-linear": "r17-wave3-20261202-1",
+  "check-generic-linear": "r17-cpu-side-20261201-1",
+  "generic-attrs-decomp": "diverge-recipes-20261201-1",
+  "generic-pickle-decomp": "diverge-recipes-20261201-1",
+  "generic-digest-decomp": "verify-light-20261128-2",
+  "check-generic-decomp": "class-recipes-20261130-1",
+  "generic-attrs-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-pickle-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-digest-neighbors": "r17-ivf-coarse-20261201-1",
+  "check-generic-neighbors": "r17-ivf-coarse-20261201-1",
+  "ivf": "r17-ivf-coarse-20261201-1",
+  "ivf-euclidean": "r17-ivf-coarse-20261201-1",
+  "ivf-extend": "r17-ivf-coarse-20261201-1",
+  "ivf-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-pq": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-sq": "r17-ivf-coarse-20261201-1",
+  "x-ann-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-rabitq": "r17-ivf-coarse-20261201-1",
+  "x-ann-knn-graph-ivf": "r17-ivf-coarse-20261201-1",
+  "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
+  "gbdt-cat-rmse": "fixtures-light-20261129-2",
+  "gbdt-cat-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-cat-noise": "fixtures-light-20261129-2",
+  "gbdt-cat-ordered": "fixtures-light-20261129-2",
+  "gbdt-cat-rest": "fixtures-light-20261129-2",
+  "gbdt-cat-nonsym": "r17-gbdt-importance-20261201-1",
+  "gbdt-weighted-symmetric": "verify-light-20261128-2",
+  "gbdt-weighted-nonsym": "verify-light-20261128-2",
+  "gbdt-weighted-rank": "fixtures-light-20261129-2",
+  "gbdt-eval-gaps": "verify-light-20261128-2",
+  "gbdt-weighted-rest": "verify-light-20261128-2",
+  "gbdt-weighted-special": "fixtures-light-20261129-2",
+  "gbdt-shape-gaps": "verify-light-20261128-2",
+  "gbdt-rest-gaps": "verify-light-20261128-2",
+  "gbdt-pointwise-arms": "verify-light-20261128-2",
+  "gbdt-pointwise-rest": "verify-light-20261128-2",
+  "gbdt-ordered-weights": "fixtures-light-20261129-2",
+  "gbdt-nonsym-rest": "verify-light-20261128-2",
+  "gbdt-symmetric-rest": "verify-light-20261128-2",
+  "gbdt-multi-walk": "verify-light-20261128-2",
+  "gbdt-pointwise-multiclass": "verify-light-20261128-2",
+  "gbdt-simple-leaves": "verify-light-20261128-2",
+  "x-decomp-robust-cov": "fixtures-light-20261129-2",
+  "x-decomp-pls": "verify-light-20261128-2",
+  "x-decomp-fastica": "verify-light-20261128-2",
+  "x-decomp-dict-learning": "verify-light-20261128-2",
+  "x-decomp-pca-randomized": "verify-light-20261128-2",
+  "generic-attrs-prep": "diverge-recipes-20261201-1",
+  "generic-pickle-prep": "diverge-recipes-20261201-1",
+  "generic-digest-prep": "verify-light-20261128-2",
+  "check-generic-prep": "class-recipes-20261130-1",
+  "generic-attrs-cluster": "r17-lanczos-20261201-1",
+  "generic-pickle-cluster": "r17-lanczos-20261201-1",
+  "generic-digest-cluster": "r17-lanczos-20261201-1",
+  "check-generic-cluster": "r17-lanczos-20261201-1",
+  "generic-attrs-sequence": "arms-all-api-4-20261201-1",
+  "generic-pickle-sequence": "smoke4-recipes-20261201-2",
+  "generic-digest-sequence": "smoke4-recipes-20261201-2",
+  "check-generic-sequence": "smoke4-recipes-20261201-1",
+  "generic-attrs-other": "arms-all-api-4-20261201-1",
+  "generic-pickle-other": "arms-all-api-4-20261201-1",
+  "generic-digest-other": "diverge-recipes-20261201-1",
+  "check-generic-other": "diverge-recipes-20261201-1",
+  "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
+  "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-rank-leaves": "fixtures-light-20261129-2",
+  "gbdt-rank-pointwise-arms": "fixtures-light-20261129-2",
+  "gbdt-rank-pairs": "fixtures-light-20261129-2",
+  "gbdt-adapter-score-weighted": "verify-light-20261128-2",
+  "mamba1-int8w": "verify-light-20261128-2",
+  "mamba2-bf16w": "verify-light-20261128-2",
+  "transformer-bf16w": "verify-light-20261128-2",
+  "x-ann-tsne-pca": "fixtures-light-20261129-2",
+  "cross-val": "verify-light-20261128-2",
+  "numeric-profile-parts": "verify-light-20261128-2",
+  "x-metrics-search": "verify-light-20261128-2",
+  "x-cluster-gmm-options": "verify-light-20261128-2",
+  "x-cluster-bgmm-covtypes": "verify-light-20261128-2",
+  "x-cluster-agglo-connectivity": "verify-light-20261128-2",
+  "fn-msel-permutation-test-score": "verify-light-20261128-2",
+  "x-logistic-cv-proba": "verify-light-20261128-2",
+  "x-cluster-harmony": "fixtures-light-20261129-1",
+  "cross-vendor-fold": "state-hash-20261130-1",
+  "generic-params-sequence": "diverge-recipes-20261201-1",
+  "generic-params-trees": "integrate-20261201-3",
+  "generic-params-other": "diverge-recipes-20261201-1",
+  "psd-byte-lm": "arms-all-api-4-20261201-1",
+  "nlme": "passes-20261201-2",
+  "nlme-saem": "passes-20261201-2",
+  "nlme-nmtran": "passes-20261201-2",
+  "fn-survival-km": "diverge-survival-20261201-1",
+  "x-neighbors-spatial-autocorr": "diverge-survival-20261201-1",
+  "generic-params-cluster": "diverge-recipes-20261201-1",
+  "generic-params-decomp": "diverge-recipes-20261201-1",
+  "generic-params-linear": "diverge-recipes-20261201-1",
+  "generic-params-neighbors": "diverge-recipes-20261201-1",
+  "generic-params-prep": "diverge-recipes-20261201-1",
+  "ops-layer-losses": "diverge-recipes-20261201-1",
+  "ops-layer-ctc": "diverge-recipes-20261201-1",
+  "ops-scatter-segment": "diverge-recipes-20261201-1",
+  "fn-survival-metrics": "diverge-recipes-20261201-1",
+  "fn-survival-cox": "diverge-20261201-2",
+  "fn-stats-fdr": "diverge-recipes-20261201-1",
+  "bpe-trainer": "arms-all-api-4-20261201-1",
+  "nn-tr-small-mlp": "arms-all-api-4-20261201-1",
+  "holtwinters-methods": "arms-all-api-4-20261201-1",
+  "m-gridsearch-methods": "arms-all-api-4-20261201-1",
+  "public-randomized-search": "arms-all-api-4-20261201-1",
+  "gbdt-monotone": "r17-wave3-20261202-1",
+  "gbdt-interaction": "columns-diverge-20261201-1",
+  "gbdt-reg-alpha": "columns-diverge-20261201-1",
+  "gbdt-max-delta-step": "columns-diverge-20261201-1",
+  "gbdt-scale-pos-weight": "r17-gbdt-importance-20261201-1",
+  "gbdt-depthwise": "r17-gbdt-importance-20261201-1",
+  "gbdt-exact-mae": "r17-gbdt-importance-20261201-1",
+  "x-neighbors-phenograph": "columns-diverge-20261201-1",
+  "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
+  "x-cnn-trainer": "r17-session-cnn-20261201-1",
+  "spectral-precomputed": "r17-lanczos-20261201-1",
+  "spectral-embedding": "r17-lanczos-20261201-1",
+  "spectral-fit-predict": "r17-lanczos-20261201-1",
+  "fn-spectral-embedding": "r17-lanczos-20261201-1",
+  "fn-refine": "r17-lanczos-20261201-1",
+  "x-cluster-spectral-affinities": "r17-lanczos-20261201-1",
+  "x-decomp-spectral-rbf": "r17-lanczos-20261201-1",
+  "umap-fit-transform": "r17-lanczos-20261201-1",
+  "umap-supplied-graph": "r17-lanczos-20261201-1",
+  "psd-graph-umap": "r17-lanczos-20261201-1"
+ },
+ "batch_revisions": {
+  "et-clf-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-class-weights": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-multiclass-offgrid": "weighted-trees-batch-2026-10-20-v1",
+  "et-reg-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "optim-maximize": "expansion-batch-2026-09-28-v1",
+  "x-cluster-harmony": "expansion-batch-2026-09-28-v1",
+  "x-cnn-dropout2d": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gcn": "expansion-batch-2026-09-28-v1",
+  "x-cnn-sage": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-options": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-disabled-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-umap-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-spectral-rbf": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lu": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lstsq-rsvd": "expansion-batch-2026-09-28-v1",
+  "x-decomp-nmf": "nmf-inverse-batch-2026-09-28-v2",
+  "x-decomp-als": "expansion-batch-2026-09-28-v1",
+  "x-isotonic": "expansion-batch-2026-09-28-v1",
+  "x-metrics-classification": "expansion-batch-2026-09-28-v1",
+  "x-metrics-regression": "expansion-batch-2026-09-28-v1",
+  "x-metrics-ranking": "expansion-batch-2026-09-28-v1",
+  "x-metrics-cluster": "expansion-batch-2026-09-28-v1",
+  "x-metrics-splitters": "expansion-batch-2026-09-28-v1",
+  "x-metrics-search": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-metrics": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-pagerank": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-connected-components": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-louvain": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-leiden": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-snn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-paga": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-neighbors": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-autocorr": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-ripley": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-nhood": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint-knn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-gp-cov": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-svm-precomputed": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-encoder": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer-multilabel": "expansion-batch-2026-09-28-v1",
+  "x-prep-multilabel-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-mutual-info": "expansion-batch-2026-09-28-v1",
+  "x-prep-mi-discrete": "expansion-batch-2026-09-28-v1",
+  "x-prep-priors": "expansion-batch-2026-09-28-v1",
+  "resample-bca": "bca-distribution-batch-2026-09-28-v2",
+  "resample-unpaired": "bca-distribution-batch-2026-09-28-v2",
+  "resample-perm-samples": "expansion-batch-2026-09-28-v1",
+  "resample-utils": "expansion-batch-2026-09-28-v1",
+  "sequence-lstm": "expansion-batch-2026-09-28-v1",
+  "sequence-gru": "expansion-batch-2026-09-28-v1",
+  "sequence-rnn": "expansion-batch-2026-09-28-v1",
+  "sequence-mlp": "expansion-batch-2026-09-28-v1",
+  "sequence-layernorm": "layernorm-batch-width-2026-09-28-v2",
+  "sequence-moe": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor-maximize": "expansion-batch-2026-09-28-v1",
+  "sequence-lamb": "expansion-batch-2026-09-28-v1",
+  "sequence-autoarima": "expansion-batch-2026-09-28-v1",
+  "sequence-var": "expansion-batch-2026-09-28-v1",
+  "sequence-theta": "expansion-batch-2026-09-28-v1",
+  "sequence-croston": "expansion-batch-2026-09-28-v1",
+  "sequence-ets": "expansion-batch-2026-09-28-v1",
+  "sequence-garch": "expansion-batch-2026-09-28-v1",
+  "sequence-prophet": "expansion-batch-2026-09-28-v1",
+  "sequence-stl": "expansion-batch-2026-09-28-v1",
+  "sequence-lr-schedulers": "expansion-batch-2026-09-28-v1",
+  "sequence-rmsprop": "expansion-batch-2026-09-28-v1",
+  "sequence-adagrad": "expansion-batch-2026-09-28-v1",
+  "sequence-lion": "expansion-batch-2026-09-28-v1",
+  "sequence-adamax": "expansion-batch-2026-09-28-v1",
+  "sequence-nadam": "expansion-batch-2026-09-28-v1"
+ },
+ "parts_collected": [
+  "batch",
+  "batchgrad",
+  "batchscale",
+  "ragged",
+  "rlpair",
+  "stepfull"
+ ],
+ "parts_omitted": [],
+ "partial_column": false,
+ "gpu_slot": "FREE (run not serialised)",
+ "batchgrad_protocol": {
+  "rows": {
+   "alone": 16,
+   "split": [
+    1,
+    8,
+    "n"
+   ]
+  },
+  "accum_splits": [
+   2,
+   4,
+   8
+  ],
+  "uneven_split": "n/a:split 1,7,rest (optimizer contract clause 9.2: three unequal pieces, A = 3 is not a power of two (condition 4) and the pieces are not complete subtrees (condition 3))",
+  "carry_splits": [
+   [
+    1,
+    8,
+    "n"
+   ],
+   "every 16"
+  ],
+  "seq": [
+   8,
+   64
+  ]
+ },
+ "batchgrad_sabotage": false,
+ "batchscale_protocol": {
+  "batches": [
+   1,
+   17,
+   64,
+   256
+  ],
+  "whole": 1024,
+  "seq_whole": 128,
+  "long_l": 300,
+  "prefixes": [
+   1,
+   7,
+   63,
+   64,
+   65,
+   127,
+   128,
+   129,
+   255,
+   256,
+   257,
+   299
+  ]
+ },
+ "batchscale_sabotage": false,
+ "ragged_protocol": {
+  "lengths": [
+   16,
+   1,
+   7,
+   9,
+   16,
+   3,
+   12,
+   15
+  ],
+  "long_lengths": [
+   300,
+   1,
+   65,
+   129,
+   257,
+   128
+  ],
+  "padding": "nan/vocab+7"
+ },
+ "ragged_sabotage": false,
+ "stepfull_protocol": {
+  "rows": 2,
+  "length": 16,
+  "full": "forward(x) from a zero state, one pass",
+  "stepped": "allocate_state then step(x_t, state) at every position",
+  "compared": "bitwise, position by position"
+ },
+ "stepfull_sabotage": false,
+ "package": {
+  "version": "0.9.0",
+  "package_dir": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn",
+  "side": "gpu",
+  "loaded_backend": "hip",
+  "numpy": "2.5.5",
+  "python": "3.12.3",
+  "par_devices": "0",
+  "binding_provenance_protocol": "loaded-native-v2",
+  "bindings": [
+   {
+    "module": "mojolearn._host._mojolearn_arima_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_core_host",
+    "sha256": "3db55c4038f7249dba738d0707b9534b95062b9b5e07f207fc3aa7e31e3a701d",
+    "size": 1882961,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_decomp_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_density_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_infer_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_estimators_host",
+    "sha256": "6a4bad7ffdb4b8244c4b4abab5d2ab7760a6f7547b083f78925725eae739ce02",
+    "size": 1526249,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_forecast_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_infer_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_infer_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_iforest_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_search_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_kernel_methods_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linalg_host",
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linkage_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_metrics_host",
+    "sha256": "e5f6a3ff092830ab2ef32d06e6f08729a889f83d2bb376a455939035476c0a8a",
+    "size": 772545,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_infer_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_neural_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_ext_host",
+    "sha256": "2eaacb6c69f3241b6f338ea2aeb495bc25588ee4039bdcc6aba19319b75e137c",
+    "size": 2504921,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_nlme_ext_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_host",
+    "sha256": "a8bed7a7650946bd8ddeafc63a3abb8937f7b2f4119efa374ca58606f679f9e3",
+    "size": 6113825,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_nlme_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_preprocessing_host",
+    "sha256": "5e6717a8f801c4c4c9c82be5876f91eca98faccda73d6a873f905c559b91d7bf",
+    "size": 1219537,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_resample_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_byte_trainer_host",
+    "sha256": "25ba0d36d3d838e1a93f6f0904a757d06f0574ebb000282f3475853c60bad212",
+    "size": 6966025,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_byte_trainer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_catalog_host",
+    "sha256": "a5dd059731d52a3dbb6975b9a85a3debb60f9398294eeefa2d952c6846a71ef6",
+    "size": 4197345,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_catalog_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_classical_host",
+    "sha256": "d064fcc81289644e562d440072d705142a201b858a8e8a960ac0c14a243dfcce",
+    "size": 9210649,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_cluster_host",
+    "sha256": "61863867f0439886225b39d8df66b7d69c080cb92b2bb0dc23db2e92f4a5dbe0",
+    "size": 12773977,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_composition_host",
+    "sha256": "e3ab7cfe72bbb23cbd81389f861ec1406e2dfeb6104bd2a79dd8b23931525ee3",
+    "size": 30759825,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_composition_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_decomp_host",
+    "sha256": "3989b30364359512e9148bf4c871675f9197755998cfaf1e0ecf385f27d4deac",
+    "size": 11848337,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_family_host",
+    "sha256": "8069045617f95e5b2be5d71378b5c55afef28b6e213deb5d185e9a64a578bed5",
+    "size": 9869913,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_family_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linalg_host",
+    "sha256": "ffde427e0004b2a6c5914f8eac524cbbd4159ce7e9e0a39bf439f886e73795b0",
+    "size": 8206937,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linear_host",
+    "sha256": "0a371c72d5e70828e36246b2ac83eb1a99449e8b37d21ad018c183634a5743a6",
+    "size": 7080569,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_manifold_host",
+    "sha256": "06c36887308508a22a65ce7ddc2684af7f4b7fd6075ab850d2b32e40cc89e433",
+    "size": 5757521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_manifold_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_metrics_host",
+    "sha256": "2b329eb131ffdc7a7a03e3414876a7bb39403ba25e8627bd0516f1e9ca48817d",
+    "size": 6203961,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_model_selection_host",
+    "sha256": "414846f9982a79c41523dfdcfa163fb90e90ef4724e3daa1b5cb867743e27a6b",
+    "size": 22343041,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_orchestration_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_neural_host",
+    "sha256": "e1147e214cc74d3a6c47975f95364664635caaa4a09df3f9a901d1a1b948f642",
+    "size": 11029049,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_doors_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_parallel_host",
+    "sha256": "493f5fa02374cefb05f7ec9d5a0077779a9a195fe8de1206e8780784b2413d9c",
+    "size": 32021913,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_parallel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_prep_host",
+    "sha256": "df02d585368387abb81760d5fdedec19dd15fcc25e307c8d7be5553cd9c51a9a",
+    "size": 12688209,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_trees_host",
+    "sha256": "c5622e9ba0f05f333b9e637eb29e3ed1a342ee69953fa48d8fae65cff65a7ae3",
+    "size": 11868761,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_trees_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_xseq_host",
+    "sha256": "3d6333ed7986760bd0532f915036dccbf5efa088ee6d234c1143ba00fc38912e",
+    "size": 13507385,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_xseq_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_score_host",
+    "sha256": "09791d0360b15d9e8b16663b962607eeef2feb6e691e38a06d68fe3bc9be886d",
+    "size": 526785,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_score_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_solver_host",
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_spectral_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_svm_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tokenizer_host",
+    "sha256": "64ac8d1d7497775e4d3db1ac4f361f0e78fc956ff13efad24d17eb9ca8eed7f9",
+    "size": 18194185,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_tokenizer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tsa_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_umap_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_ann_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_cluster_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_decomp_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_fft_host",
+    "sha256": "c5b51fce837cdf7259c039612622cf0f8d644aa0a52e718c94b01751f9fceb09",
+    "size": 3385857,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_fft_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_linear_host",
+    "sha256": "5fc64f82248d6ef305112f6e32557aab896e91dcce6a8fa5d488253f0de0189b",
+    "size": 1841753,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_metrics_host",
+    "sha256": "13c54ebc2dac838bb008f153da66f34cb5ed74329f6b1cc9d809f01b83de3616",
+    "size": 571881,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_neighbors_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_prep_host",
+    "sha256": "1815083a83216acfa7c110ae5ed96a81c64807a9f32c92c7ee88c12166c49842",
+    "size": 5798393,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_stats_host",
+    "sha256": "3c0f9719ac20f07396278001d7dbd09ce6d6cba7bb86310d9d0ab4003171b059",
+    "size": 3258969,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_stats_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_survival_host",
+    "sha256": "c215ca700e1971e43cb99f5b567ea4e955fc0d6aa8fce783acaca9b1954df816",
+    "size": 4446761,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_survival_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_trees_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn",
+    "sha256": "63e37e84972667ed4aa1963b98eedd99fb7b8ed79ebec3fad8388c3764307270",
+    "size": 8150985,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_arima",
+    "sha256": "bd31ec8de30ce3357477bbd9878f2a20bbe6a587c15bea627bfa0d2dff702c82",
+    "size": 3100153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_byte_lm",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_dart",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_decomp",
+    "sha256": "ab9e4dcd72f0deb59c5795a7e0226759cf53902fdf651a241689b1bfea1d774f",
+    "size": 11415505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_density",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_embedding",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_estimators",
+    "sha256": "1b83accaacc13f7b89611c97d535007fc28095b48cd438568c503f370e0c94c1",
+    "size": 7286321,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_gbdt",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_gp",
+    "sha256": "193580df30795a6e15a7de34b62707570f3847922a6e346efabf17073061048e",
+    "size": 6811297,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_hdbscan",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_iforest",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_ivf",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_kernel_methods",
+    "sha256": "193580df30795a6e15a7de34b62707570f3847922a6e346efabf17073061048e",
+    "size": 6811297,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_linalg",
+    "sha256": "492b0d5d0bfb31136649b66571eac0613b46044c39595760949b742e4f5ddbf4",
+    "size": 2969137,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_linkage",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_mamba",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_metrics",
+    "sha256": "270d09ee5329688d37c4966f217746ea30114964b5ff55f8e500d9b403bc6106",
+    "size": 3125025,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_mixture",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_nlme",
+    "sha256": "d84db5ee18fd8c2d5d5e7e297e39d9b5b9a23a0039fad0ea4c20e48465ffcf6f",
+    "size": 7584897,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_nlme.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_nlme_ext",
+    "sha256": "1b2a82689cdcda55e667be45d7b6e86320fea1be801dd512d8efeaf232f78ac0",
+    "size": 3123825,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_nlme_ext.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_pkpd",
+    "sha256": "b5327dd2951e96dd124c95f6d2e191039662f7b5a5c26295c82cf93c558247aa",
+    "size": 1014457,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_preprocessing",
+    "sha256": "eeef260d7c7987d04b36b04bdb2887ec546795b8e4d3883e682d834532227f0a",
+    "size": 6008313,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_resample",
+    "sha256": "bd31ec8de30ce3357477bbd9878f2a20bbe6a587c15bea627bfa0d2dff702c82",
+    "size": 3100153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_rf",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_score",
+    "sha256": "a1c79da6825c57ba06ac793784b34d2618a9aff7e72eb259c6a0128d9bee32c8",
+    "size": 503033,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_score.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_solver",
+    "sha256": "492b0d5d0bfb31136649b66571eac0613b46044c39595760949b742e4f5ddbf4",
+    "size": 2969137,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_spectral",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_svm",
+    "sha256": "193580df30795a6e15a7de34b62707570f3847922a6e346efabf17073061048e",
+    "size": 6811297,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_training",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_transformer",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_trees",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_tsa",
+    "sha256": "bd31ec8de30ce3357477bbd9878f2a20bbe6a587c15bea627bfa0d2dff702c82",
+    "size": 3100153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_umap",
+    "sha256": "ab9e4dcd72f0deb59c5795a7e0226759cf53902fdf651a241689b1bfea1d774f",
+    "size": 11415505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_ann",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_cluster",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_cnn",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_decomp",
+    "sha256": "ab9e4dcd72f0deb59c5795a7e0226759cf53902fdf651a241689b1bfea1d774f",
+    "size": 11415505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_fft",
+    "sha256": "49c0f933126afb8af1d28b7b0f32b73762ef7552735564b4761339efa1deb3e9",
+    "size": 3476841,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_fft.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_image",
+    "sha256": "373d398d7f7d91eb85ca9ab394a3f3ef772da1259562dddff328b92e8c19ac1c",
+    "size": 3554553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_image.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_linear",
+    "sha256": "1b83accaacc13f7b89611c97d535007fc28095b48cd438568c503f370e0c94c1",
+    "size": 7286321,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_metrics",
+    "sha256": "70be2f23af651d2710cef973be2631d37899b35587fcc7cd798b196fddc0ba83",
+    "size": 1923897,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_x_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_neighbors",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_pmx",
+    "sha256": "e52bf5aed706e281c872795223365d23a1bae4897af40b5879b6c4cc2ed34150",
+    "size": 682665,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_x_pmx.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_prep",
+    "sha256": "eeef260d7c7987d04b36b04bdb2887ec546795b8e4d3883e682d834532227f0a",
+    "size": 6008313,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_sequence",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_survival",
+    "sha256": "2924d89c403c4101a65a7bd588ef2ed9dbfcdbbc6c96c0d4232503e2ac113c8f",
+    "size": 846569,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_survival.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_tokenizer",
+    "sha256": "42778169e97eb220d4760451dac50797884718963d4d15db538d10b0920f9049",
+    "size": 1129137,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_trees",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn",
+    "sha256": "3775bf284bcdf8a755027e749376780b176ff5c7c058ca25b568282c5530264a",
+    "size": 4907473,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_arima",
+    "sha256": "c63fe8869981a0b7d5d613ecfff3e8c535bd8488c4ef14973bbc97b1909b0633",
+    "size": 2604489,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_dart",
+    "sha256": "e13f795a130ec1093febe694ff959544f54149e6c6fd043bbb2b9711980eece4",
+    "size": 23642233,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_decomp",
+    "sha256": "06b8be21289fd29cb1c90f02bc11869d0991f62c1824744c500ff59c58850592",
+    "size": 8938033,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_density",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_embedding",
+    "sha256": "6b4c835ce61797b48b9bf7d6aa3d842e0a00f2bab40f4ec96166d29fc59e4884",
+    "size": 32338969,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_estimators",
+    "sha256": "9c8bef7440c4af84d398ceb47a5e23a46fde87180d3592c1dc04410f871905ee",
+    "size": 5149185,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_gbdt",
+    "sha256": "e13f795a130ec1093febe694ff959544f54149e6c6fd043bbb2b9711980eece4",
+    "size": 23642233,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_gp",
+    "sha256": "808402a0f8b3029e2795a32c89514ad5a5d35e6fd7aac9564a2e4b52fc23912f",
+    "size": 5476977,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_hdbscan",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_iforest",
+    "sha256": "e13f795a130ec1093febe694ff959544f54149e6c6fd043bbb2b9711980eece4",
+    "size": 23642233,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_ivf",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_kernel_methods",
+    "sha256": "808402a0f8b3029e2795a32c89514ad5a5d35e6fd7aac9564a2e4b52fc23912f",
+    "size": 5476977,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_linalg",
+    "sha256": "fa25486ff3d25c799ad300697bb6eb9bf1b7f900e1816de88051fa5420ef562c",
+    "size": 2298249,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_linkage",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_metrics",
+    "sha256": "734e2a01e1b99dc2309a4e776f28cd12ea364a39e8b5fdb3e6ddc676cfd8059c",
+    "size": 1868081,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_mixture",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_pkpd",
+    "sha256": "b359ca334f0625e0e8f18e24fbbac751f9abf91e3d5469c9c4fc74b779113a19",
+    "size": 776881,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_preprocessing",
+    "sha256": "227539d571d42b82117eaa568e6a6141b95847200e6af7f8d4549890d1d63445",
+    "size": 5029361,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_resample",
+    "sha256": "c63fe8869981a0b7d5d613ecfff3e8c535bd8488c4ef14973bbc97b1909b0633",
+    "size": 2604489,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_rf",
+    "sha256": "e13f795a130ec1093febe694ff959544f54149e6c6fd043bbb2b9711980eece4",
+    "size": 23642233,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_score",
+    "sha256": "052a36ad8bcac47be610198e150f4cbb1d0d241f16f58a0bcad55b69d0bd2c72",
+    "size": 503025,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_score.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_solver",
+    "sha256": "fa25486ff3d25c799ad300697bb6eb9bf1b7f900e1816de88051fa5420ef562c",
+    "size": 2298249,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_spectral",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_svm",
+    "sha256": "808402a0f8b3029e2795a32c89514ad5a5d35e6fd7aac9564a2e4b52fc23912f",
+    "size": 5476977,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_training",
+    "sha256": "6b4c835ce61797b48b9bf7d6aa3d842e0a00f2bab40f4ec96166d29fc59e4884",
+    "size": 32338969,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_trees",
+    "sha256": "e13f795a130ec1093febe694ff959544f54149e6c6fd043bbb2b9711980eece4",
+    "size": 23642233,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_tsa",
+    "sha256": "c63fe8869981a0b7d5d613ecfff3e8c535bd8488c4ef14973bbc97b1909b0633",
+    "size": 2604489,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_umap",
+    "sha256": "06b8be21289fd29cb1c90f02bc11869d0991f62c1824744c500ff59c58850592",
+    "size": 8938033,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_ann",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_cluster",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_cnn",
+    "sha256": "6b4c835ce61797b48b9bf7d6aa3d842e0a00f2bab40f4ec96166d29fc59e4884",
+    "size": 32338969,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_decomp",
+    "sha256": "06b8be21289fd29cb1c90f02bc11869d0991f62c1824744c500ff59c58850592",
+    "size": 8938033,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_fft",
+    "sha256": "f87b34ed3f2a818fa12a2d0dd8b3809a8831ba74026a0cd3aad2e68aefe1f67c",
+    "size": 3468641,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_fft.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_image",
+    "sha256": "7b960e3cfc6d87183ba839fcc1705abc8c98b2e85d19d633c256c3af1d98420e",
+    "size": 3546353,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_image.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_linear",
+    "sha256": "9c8bef7440c4af84d398ceb47a5e23a46fde87180d3592c1dc04410f871905ee",
+    "size": 5149185,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_metrics",
+    "sha256": "a5acbf16265cace77a30e11c133d095036efa61b096e3191272f10946a67b0ac",
+    "size": 1887025,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_x_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_neighbors",
+    "sha256": "01e576efdd93171837503e55828a3530401e13bdcfa867bd75c96582a65f7940",
+    "size": 15657657,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_pmx",
+    "sha256": "73691dbf660a2f819eb63ed65b9ab2c7280f5df1da8891800eae5e7fdb6b4b12",
+    "size": 629409,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_x_pmx.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_prep",
+    "sha256": "227539d571d42b82117eaa568e6a6141b95847200e6af7f8d4549890d1d63445",
+    "size": 5029361,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_sequence",
+    "sha256": "6b4c835ce61797b48b9bf7d6aa3d842e0a00f2bab40f4ec96166d29fc59e4884",
+    "size": 32338969,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_survival",
+    "sha256": "b60874d8af1991034e386e7eec24320a73871772186789b28215d01a078000a9",
+    "size": 846561,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_survival.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_tokenizer",
+    "sha256": "a32f8dc6420ffcc65687c304842339e4e1a96bfd1611ccf177c863b47a9c3c36",
+    "size": 1129129,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_trees",
+    "sha256": "e13f795a130ec1093febe694ff959544f54149e6c6fd043bbb2b9711980eece4",
+    "size": 23642233,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn",
+    "sha256": "63e37e84972667ed4aa1963b98eedd99fb7b8ed79ebec3fad8388c3764307270",
+    "size": 8150985,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_arima",
+    "sha256": "bd31ec8de30ce3357477bbd9878f2a20bbe6a587c15bea627bfa0d2dff702c82",
+    "size": 3100153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_byte_lm",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_dart",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_decomp",
+    "sha256": "ab9e4dcd72f0deb59c5795a7e0226759cf53902fdf651a241689b1bfea1d774f",
+    "size": 11415505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_density",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_embedding",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_estimators",
+    "sha256": "1b83accaacc13f7b89611c97d535007fc28095b48cd438568c503f370e0c94c1",
+    "size": 7286321,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_gbdt",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_gp",
+    "sha256": "193580df30795a6e15a7de34b62707570f3847922a6e346efabf17073061048e",
+    "size": 6811297,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_hdbscan",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_iforest",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_ivf",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_kernel_methods",
+    "sha256": "193580df30795a6e15a7de34b62707570f3847922a6e346efabf17073061048e",
+    "size": 6811297,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_linalg",
+    "sha256": "492b0d5d0bfb31136649b66571eac0613b46044c39595760949b742e4f5ddbf4",
+    "size": 2969137,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_linkage",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_mamba",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_metrics",
+    "sha256": "270d09ee5329688d37c4966f217746ea30114964b5ff55f8e500d9b403bc6106",
+    "size": 3125025,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_mixture",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_nlme",
+    "sha256": "d84db5ee18fd8c2d5d5e7e297e39d9b5b9a23a0039fad0ea4c20e48465ffcf6f",
+    "size": 7584897,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_nlme.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_nlme_ext",
+    "sha256": "1b2a82689cdcda55e667be45d7b6e86320fea1be801dd512d8efeaf232f78ac0",
+    "size": 3123825,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_nlme_ext.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_pkpd",
+    "sha256": "b5327dd2951e96dd124c95f6d2e191039662f7b5a5c26295c82cf93c558247aa",
+    "size": 1014457,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_preprocessing",
+    "sha256": "eeef260d7c7987d04b36b04bdb2887ec546795b8e4d3883e682d834532227f0a",
+    "size": 6008313,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_resample",
+    "sha256": "bd31ec8de30ce3357477bbd9878f2a20bbe6a587c15bea627bfa0d2dff702c82",
+    "size": 3100153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_rf",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_score",
+    "sha256": "a1c79da6825c57ba06ac793784b34d2618a9aff7e72eb259c6a0128d9bee32c8",
+    "size": 503033,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_score.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_solver",
+    "sha256": "492b0d5d0bfb31136649b66571eac0613b46044c39595760949b742e4f5ddbf4",
+    "size": 2969137,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_spectral",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_svm",
+    "sha256": "193580df30795a6e15a7de34b62707570f3847922a6e346efabf17073061048e",
+    "size": 6811297,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_training",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_transformer",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_trees",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_tsa",
+    "sha256": "bd31ec8de30ce3357477bbd9878f2a20bbe6a587c15bea627bfa0d2dff702c82",
+    "size": 3100153,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_umap",
+    "sha256": "ab9e4dcd72f0deb59c5795a7e0226759cf53902fdf651a241689b1bfea1d774f",
+    "size": 11415505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_ann",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_cluster",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_cnn",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_decomp",
+    "sha256": "ab9e4dcd72f0deb59c5795a7e0226759cf53902fdf651a241689b1bfea1d774f",
+    "size": 11415505,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_fft",
+    "sha256": "49c0f933126afb8af1d28b7b0f32b73762ef7552735564b4761339efa1deb3e9",
+    "size": 3476841,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_fft.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_image",
+    "sha256": "373d398d7f7d91eb85ca9ab394a3f3ef772da1259562dddff328b92e8c19ac1c",
+    "size": 3554553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_image.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_linear",
+    "sha256": "1b83accaacc13f7b89611c97d535007fc28095b48cd438568c503f370e0c94c1",
+    "size": 7286321,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_metrics",
+    "sha256": "70be2f23af651d2710cef973be2631d37899b35587fcc7cd798b196fddc0ba83",
+    "size": 1923897,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_x_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_neighbors",
+    "sha256": "a71f9511a7a17cfc7612d150e57e9ca455e1a7473629e014f5c36a1e61385a19",
+    "size": 19511681,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_pmx",
+    "sha256": "e52bf5aed706e281c872795223365d23a1bae4897af40b5879b6c4cc2ed34150",
+    "size": 682665,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_x_pmx.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_prep",
+    "sha256": "eeef260d7c7987d04b36b04bdb2887ec546795b8e4d3883e682d834532227f0a",
+    "size": 6008313,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_sequence",
+    "sha256": "60c96e83c8a875016dc1b76880e676d1791a2fd3931c6e74cce4b9f04ca7188e",
+    "size": 38027521,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_survival",
+    "sha256": "2924d89c403c4101a65a7bd588ef2ed9dbfcdbbc6c96c0d4232503e2ac113c8f",
+    "size": 846569,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_survival.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_tokenizer",
+    "sha256": "42778169e97eb220d4760451dac50797884718963d4d15db538d10b0920f9049",
+    "size": 1129137,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_trees",
+    "sha256": "064fc2f8c68866182005a50402b31ebfda5c1eb6ffb2f2083409f9627679344d",
+    "size": 24039553,
+    "file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/hip_native/gfx942/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   }
+  ]
+ },
+ "resume_signature": {
+  "schema": 2,
+  "source_sha256": "01a6fb3246fae8bc8c89262a47fd4e99721f61a15af473d5014087097590202e",
+  "options": {
+   "require_backend": "hip",
+   "require_cpu": false,
+   "fail_on_refused": false,
+   "jobs": 1,
+   "lanes": "x-neighbors-svc-probability,dbscan-fit-predict,kde-exponential-chebyshev,agglomerative-fit-predict,x-cluster-affinity-propagation-fit-predict",
+   "skip": "",
+   "fixtures": "",
+   "repeats": 1,
+   "vendor": "amd-mi325x",
+   "side": "gpu",
+   "cpu_vendor": null,
+   "allow_fast": false,
+   "batch_alone": 16,
+   "partial_column": "",
+   "no_batch": false,
+   "no_rlpair": false,
+   "batch_grad": false,
+   "batch_scale": false,
+   "ragged": false,
+   "step_full": false,
+   "diff": null,
+   "require_columns": null,
+   "owed_json": "",
+   "merge": null,
+   "allow_separate_builds": false
+  },
+  "environment_sha256": "5a6404f7a4d4ceeb05ca29c0529bbdebdc74c4de331335576eab22cdfdcd94b1",
+  "environment_digests": {
+   "MOJOLEARN_PERSIST_TAG": "504380f6ac59c49abcc699cfa0cdb6e96ec4a59b74e041ae0a57a205fd698a6c",
+   "MOJOLEARN_BOX_PERSIST": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "NUMEXPR_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_THREAD_LIMIT": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "NUMEXPR_MAX_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_ALLOC_CORES": "f5ca38f748a1d6eaf726b8a42fb575c3c71f1864a8143301782de13da2d9202b",
+   "OPENBLAS_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_PERSIST_RUNNER": "d516d4a504366f801910d041fc720f06af57aace474bae32e3df78ec3a942c37",
+   "VECLIB_MAXIMUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_DYNAMIC": "4e523a5ae5b4636c75901b79fafbd3912e41dc7987414e688b09d4b436ff22b3",
+   "MOJOLEARN_CPU_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_NUMERIC_MODE": "319e2ba078f51cfad133ae161e413fb38dcfdd3b5348907aa82d909f8d86d800",
+   "MOJOLEARN_RESULTS_DIR": "75e4f7a19ee440a6b0c06749f9def41b7d47118969aa31e11866c572528ce81f",
+   "BLIS_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_MAX_ACTIVE_LEVELS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_PERSIST_JSON": "f8746a2c9fdec3f087b70de7c14ce24165aa95eeac666f0dd1cf08ebe31916e4",
+   "MKL_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE": "02bfbb85ecfba2af2b10666975b823977df19167dcc946edfe22dd22feb8f547"
+  },
+  "provenance": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "mode": "identical",
+   "vendor": "amd-mi325x",
+   "platform": "Linux-6.8.0-59-generic-x86_64-with-glibc2.39",
+   "python": "3.12.3",
+   "numpy": "2.5.5",
+   "fixtures": {
+    "base": {
+     "X": "b5b0a0005efa3788",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "308c22120b664e5b"
+    },
+    "ties": {
+     "X": "186fe2109fc34ad5",
+     "y_clf": "f33cf521f758ae3c",
+     "y_reg": "047d4652a4d56bc3"
+    },
+    "hashed": {
+     "X": "c93497b26fe65cda",
+     "y_clf": "d104ead2f62bdd03",
+     "y_reg": "ce4959d8070bb069"
+    },
+    "wide": {
+     "X": "35f6a8481e649eb8",
+     "y_clf": "276ebacc29267948",
+     "y_reg": "611fc5dd6367bef5"
+    },
+    "denormal": {
+     "X": "752323c375a1cbf5",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "denormal_ftz": {
+     "X": "34c156b0d0e8a891",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "dupes": {
+     "X": "9d9d9db7c7785a14",
+     "y_clf": "d390ee2944b13e1d",
+     "y_reg": "135ce10f2a0817fe"
+    },
+    "odd": {
+     "X": "93d9611a09107bb9",
+     "y_clf": "273a388a705a4f40",
+     "y_reg": "25f3d126c81ca0ec"
+    },
+    "negative": {
+     "X": "08106ffff3256313",
+     "y_clf": "294ce4d7dadaf0bb",
+     "y_reg": "ce1914d5f78f5707"
+    }
+   },
+   "heldout": {
+    "base": {
+     "X": "d4de6b4eb682c465"
+    },
+    "ties": {
+     "X": "d1ba686494256660"
+    },
+    "hashed": {
+     "X": "9dc786ade4574aff"
+    },
+    "wide": {
+     "X": "d52a1af18a3c2f1c"
+    },
+    "denormal": {
+     "X": "5061056b118d07d0"
+    },
+    "denormal_ftz": {
+     "X": "a8c3d1a560b5cabb"
+    },
+    "dupes": {
+     "X": "e4b16c115962dfcd"
+    },
+    "odd": {
+     "X": "32ea0bbed60b8e6c"
+    },
+    "negative": {
+     "X": "45b539a3f66ce25d"
+    }
+   }
+  }
+ },
+ "execution_leases": [
+  {
+   "kind": "mac_slot",
+   "token_present": false,
+   "token_sha256": null
+  }
+ ],
+ "run": {
+  "schema": 1,
+  "device": {
+   "kind": "gpu",
+   "backend": "hip",
+   "model": "AMD Instinct Mi325X VF",
+   "index": "0",
+   "arch": "gfx942",
+   "count_used": 1,
+   "unit": "devices"
+  },
+  "driver": {
+   "rocm": "7.2.3",
+   "amdgpu": "6.12.12",
+   "glibc": "2.39"
+  },
+  "mojo": null,
+  "python": {
+   "version": "3.12.3",
+   "implementation": "CPython"
+  },
+  "wheels": [
+   {
+    "name": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+    "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa",
+    "version": "0.9.0"
+   },
+   {
+    "name": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+    "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e",
+    "version": "0.9.0"
+   }
+  ],
+  "box": {
+   "provider": "digitalocean",
+   "id": "625605804",
+   "source": "IDENTITY_RECORD_BOX"
+  },
+  "host": {
+   "kernel": "Linux 6.8.0-59-generic x86_64",
+   "hostname_sha256": "c2111c871792d5a1"
+  },
+  "unavailable": {
+   "mojo": "no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)"
+  },
+  "started_utc": "2026-12-02T12:45:37Z",
+  "finished_utc": "2026-12-02T12:45:52Z",
+  "seconds_total": 15.613,
+  "attempts": 1,
+  "seconds_per_lane": {
+   "kde-exponential-chebyshev": 1.346,
+   "agglomerative-fit-predict": 0.417,
+   "dbscan-fit-predict": 0.677,
+   "x-cluster-affinity-propagation-fit-predict": 0.602,
+   "x-neighbors-svc-probability": 6.011
+  }
+ },
+ "timing_env": {
+  "schema": 1,
+  "harness_timing": 2,
+  "cpu_model": "AMD EPYC 9575F 64-Core Processor",
+  "arch": "x86_64",
+  "logical_cpus": 20,
+  "affinity_cpus": 20,
+  "cgroup_cpu_quota": null,
+  "threads": {
+   "MOJOLEARN_CPU_THREADS": "1",
+   "MOJOLEARN_VERIFY_CPU_THREADS": null,
+   "MOJOLEARN_BENCH_THREADS": null,
+   "MOJOLEARN_FOREST_ROW_THREADS": null,
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "VECLIB_MAXIMUM_THREADS": "1",
+   "NUMEXPR_NUM_THREADS": "1",
+   "BLIS_NUM_THREADS": "1"
+  },
+  "concurrency": null,
+  "other_identity_processes": 19,
+  "started_utc": "2026-12-02T12:45:37Z"
+ }
+}

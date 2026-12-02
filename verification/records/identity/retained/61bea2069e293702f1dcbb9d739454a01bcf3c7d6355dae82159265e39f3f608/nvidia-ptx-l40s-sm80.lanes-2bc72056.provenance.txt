@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-ptx-l40s-sm80
+backend=cuda
+side=gpu process=nvidia-ptx-l40s-sm80.lanes-2bc72056
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T13:02:13Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T13:00:30Z
+run_finished_utc=2026-12-02T13:02:12Z
+run_seconds_total=101.5
+run_seconds_per_lane=fn-select-features-by-iv:0.0,holtwinters-methods:0.695,m-dart-score:6.01,m-linear-ridge-score:0.666,psd-forecast-arima:9.291,psd-svm:1.3,public-scorer-factories:15.26,trees-bagging-clf-score:2.464,x-ann-ivf-sq:2.447,x-decomp-eigh-wide-kpca:5.615,x-decomp-fastica:0.73,x-decomp-pca-randomized:9.203,x-neighbors-knn-imputer:1.684,x-neighbors-knn-imputer-fit-transform:0.665,x-neighbors-ocsvm:2.245,x-neighbors-svgp-score:0.448,x-prep-encoder-categories-fit-transform:0.114,x-prep-iterative-options:2.797,x-prep-multilabel-binarizer-fit-calls:0.171,x-prep-score-edges-rfe-methods:3.334,x-prep-simple-imputer-indicator:0.213,x-prep-total-count-normalizer:0.369
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=61bea2069e293702f1dcbb9d739454a01bcf3c7d6355dae82159265e39f3f608

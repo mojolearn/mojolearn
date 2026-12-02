@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-fcf76da9
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:49:49Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:48:22Z
+run_finished_utc=2026-12-02T12:49:48Z
+run_seconds_total=86.778
+run_seconds_per_lane=cross-vendor-fold:0.125,gbdt-ordered-weights:4.709,gbdt-shape-gaps:4.254,generic-attrs-linear:3.971,generic-params-prep:0.555,generic-pickle-sequence:4.585,hf-causal-lm:6.413,ivf-distributed:15.775,m-prophet-add-seasonality:0.963,mamba2-bf16w:6.007,numeric-profile-parallel-default:20.74,ops-layer-ssm:0.09,ops-loss-fold-num-den:0.147,optim-maximize:5.152,public-residual-dropout:0.013,sequence-blocks-resnet1d:0.05,sequence-composed-conv1d:0.024,sequence-rnn:0.165,sequence-rnn-step-widths:1.015,x-cluster-agglo-connectivity:1.263,x-cnn-globalpool:0.216,x-neighbors-km-kernels:0.607
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=fc1e196f5ae9d5a758bd429ba9846293d53bce2414476b64be3fc965c14d0518

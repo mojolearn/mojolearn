@@ -1,0 +1,24 @@
+commit=d3871a85f1d31e6484f69448096cc7d441904b3c
+label=cpu
+backend=cpu
+side=cpu process=cpu.lanes-6828c5f5
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=4
+host=Linux 7.0.0-1020-azure x86_64 runnervm0j63q
+date=2026-12-02T08:20:16Z
+dirty_tracked=none
+installed_wheels=mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl:960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c
+run_device=AMD EPYC 7763 64-Core Processor
+run_device_count=4 cpu threads
+run_driver=glibc=2.39
+run_mojo=null
+run_python=3.12.16
+run_started_utc=2026-12-02T08:18:55Z
+run_finished_utc=2026-12-02T08:20:16Z
+run_seconds_total=80.656
+run_seconds_per_lane=dbscan:2.931,dbscan-brute-l1:2.007,dbscan-fit-predict:2.168,gmm-fit-predict:0.641,gmm-methods:0.753,gmm-random-init:0.332,gmm-random-init-sample:0.286,hdbscan-leaf:2.363,ivf-euclidean:0.767,kde:0.575,kde-cosine-minkowski:0.851,kde-exponential-chebyshev:0.299,kde-score:0.42,kde-tophat-sqeuclidean:0.768,kmeans-array:2.211,kmeans-classic-pp:2.073,knn:1.078,knn-cosine:0.33,knn-manhattan:0.159,knn-rbc:0.17,knn-reg-distance:0.387,linear-svc:0.594,linear-svc-score:0.52,linear-svr:0.722,m-kmeans-score:0.054,m-knn-reg-score:0.159,metrics:2.413,metrics-classification:3.029,psd-graph-agglomerative:0.0,psd-queries-kde:5.768,radius:0.488,radius-chebyshev:0.574,svc-linear:0.284,svr-linear:0.299,x-cluster-affinity-propagation:0.625,x-cluster-affinity-propagation-fit-predict:0.571,x-cluster-ap-precomputed:0.258,x-cluster-bisecting-kmeans-score:0.148,x-cluster-dbscan-metrics:1.099,x-cluster-flowsom:0.175,x-cluster-harmony:2.657,x-cluster-kmeans-init:0.462,x-cluster-meanshift:3.128,x-cluster-meanshift-binned:0.309,x-cluster-meanshift-fit-predict:3.047,x-cluster-minibatch-kmeans:0.218,x-cluster-minibatch-kmeans-fit-calls:0.094,x-cluster-minibatch-options:0.185,x-cluster-minibatch-partial:0.144,x-neighbors-svc-probability:0.695,x-neighbors-svm-precomputed:0.59,x-neighbors-svm-weights:0.647,x-neighbors-svr-kernels:0.664
+run_wheels=mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl:960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c:0.9.1.dev0+d3871a85f1d3
+run_box=github:46839974615/1/wheel-column-cluster-1of2
+run_host=Linux 7.0.0-1020-azure x86_64 edaa79b571601d9a
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=9e2cb7033ae5bef16f793981cfee1951366c0678269f98ef83de38c3fc5f0c66

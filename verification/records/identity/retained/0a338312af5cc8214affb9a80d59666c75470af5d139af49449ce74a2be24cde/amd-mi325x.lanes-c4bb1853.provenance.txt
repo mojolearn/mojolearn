@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-c4bb1853
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:49:11Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:48:22Z
+run_finished_utc=2026-12-02T12:49:11Z
+run_seconds_total=49.179
+run_seconds_per_lane=embedding:0.786,gbdt-cat-ordered:6.237,gbdt-weighted-special:6.297,generic-attrs-decomp:4.684,generic-pickle-cluster:4.118,nn-pg-causal-lm:1.531,ops-batch-source-resume:5.588,ops-gnn-mesh-block:0.341,psd-byte-lm-corpus:2.581,sequence-autocast-dense:0.308,sequence-composed-log-softmax-ctc:0.378,sequence-nnconv-pools:0.221,sequence-nnconv-transpose:0.216,sequence-onnx-import-ops:0.382,sequence-optimizer-state:0.161,tokenized-corpus:0.643,training-device-cross-entropy:0.287,training-param-groups-device:0.789,transformer-decode-session:2.118,x-cnn-gnn-disabled-options:0.52,x-cnn-trainer-options:0.714
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=0a338312af5cc8214affb9a80d59666c75470af5d139af49449ce74a2be24cde

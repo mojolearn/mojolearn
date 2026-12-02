@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-8906823c
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:47:58Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:47:01Z
+run_finished_utc=2026-12-02T12:47:58Z
+run_seconds_total=57.174
+run_seconds_per_lane=psd-boosting-reg:3.784,rf-reg-poisson:4.802,select-d:0.858,trees-random-embedding-fit-transform:0.761,trees-shap-kernel:4.543,trees-stacking-clf-score:10.499,umap-supplied-graph:4.455,x-ann-refine:0.867,x-decomp-srp:0.748,x-neighbors-louvain:3.021,x-neighbors-pagerank:1.107,x-neighbors-phenograph:6.226,x-prep-encoder-categories-fit-transform:0.283,x-prep-inverse-transforms-fit-transform:4.312,x-prep-log1p-transformer:0.325,x-prep-mutual-info:0.953
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=6f3e3f3af9cbc0dfe88b942d1a7a328a6846e22dece3ab7b43f7f153d5309aa8

@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-878f6917
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:48:43Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:48:22Z
+run_finished_utc=2026-12-02T12:48:43Z
+run_seconds_total=21.073
+run_seconds_per_lane=generic-attrs-prep:1.64,generic-digest-trees:7.752,nn-ep-mamba-blocks:2.087,ops-layer-norms:0.294,sequence-blocks-lstm-lengths:0.265,sequence-onnx-import:0.276,sequence-optim-lamb:0.527,x-cnn-pool-options:0.665
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=14a1b45d2f29806b424984b0f5ec78dc9afcfeaf7bdfe79f395660077a3ac9b6

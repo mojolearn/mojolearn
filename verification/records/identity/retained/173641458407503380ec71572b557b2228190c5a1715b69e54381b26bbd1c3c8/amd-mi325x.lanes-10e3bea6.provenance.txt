@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-10e3bea6
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:49:26Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:48:22Z
+run_finished_utc=2026-12-02T12:49:25Z
+run_seconds_total=63.785
+run_seconds_per_lane=classical-float16-sequences:0.851,gbdt-multi-walk:6.367,gbdt-parametric-losses:5.031,generic-attrs-cluster:2.093,mamba1-bf16w:9.564,mamba1-int8w:2.96,mamba2-dtlimit:3.252,nn-tr-seqopt-state:0.17,ops-layer-activations:0.095,ops-special-count:0.135,optim-resident-io:0.099,sequence-blocks-cnn1d:0.096,sequence-composed-unet3d:0.253,sequence-norms-resnet1d-gn:0.15,sequence-rmsprop:0.429,sequence-theta-forecast:0.451,training-chunked-lm-head:0.166,training-param-groups:0.784,transformer-int8w:20.7,x-cnn-pool:0.226,x-ridge-rank-deficient:0.342
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=173641458407503380ec71572b557b2228190c5a1715b69e54381b26bbd1c3c8

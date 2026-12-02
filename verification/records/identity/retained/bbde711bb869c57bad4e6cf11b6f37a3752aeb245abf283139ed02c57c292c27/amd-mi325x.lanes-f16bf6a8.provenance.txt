@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-f16bf6a8
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:49:11Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:48:22Z
+run_finished_utc=2026-12-02T12:49:11Z
+run_seconds_total=49.268
+run_seconds_per_lane=check-generic-cluster:6.664,check-generic-other:1.574,gbdt-pointwise-arms:3.482,gp-lml-theta:0.81,hf-checkpoint:0.351,hf-model-surface:0.531,mamba3-bf16w:16.683,nn-ep-cnn-fits:0.156,ops-flip:0.177,ops-param-groups-program-fit:0.509,ops-pool-adaptive:0.47,ops-scatter-segment:0.307,public-cnn-layer-fit:0.409,sequence-autocast-unet:2.012,sequence-croston-forecast:0.122,sequence-device-release:2.024,sequence-nnconv-pads:0.185,sequence-onnx-import-readers:0.379,sequence-optim-rmsprop:0.197,sequence-rnn-padding-labels:1.223,x-cnn-gnn-options:0.633
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=bbde711bb869c57bad4e6cf11b6f37a3752aeb245abf283139ed02c57c292c27

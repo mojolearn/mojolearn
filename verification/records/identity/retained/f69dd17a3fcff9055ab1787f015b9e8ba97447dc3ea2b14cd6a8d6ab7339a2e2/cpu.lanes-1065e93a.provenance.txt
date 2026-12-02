@@ -1,0 +1,24 @@
+commit=d3871a85f1d31e6484f69448096cc7d441904b3c
+label=cpu
+backend=cpu
+side=cpu process=cpu.lanes-1065e93a
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=4
+host=Linux 7.0.0-1018-aws x86_64 ip-10-0-140-151
+date=2026-12-02T08:20:18Z
+dirty_tracked=none
+installed_wheels=mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl:960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c
+run_device=Intel(R) Xeon(R) 6975P-C
+run_device_count=4 cpu threads
+run_driver=glibc=2.39
+run_mojo=null
+run_python=3.12.16
+run_started_utc=2026-12-02T08:18:49Z
+run_finished_utc=2026-12-02T08:20:17Z
+run_seconds_total=88.491
+run_seconds_per_lane=m-multioutput-clf-score:0.085,m-voting-clf-calls:0.202,permutation-test:2.569,psd-arima:2.039,psd-boosting:0.0,psd-cd:0.0,psd-cholesky:0.0,psd-dbscan:0.0,psd-feature-freq:0.0,psd-gmm:0.0,psd-gp:0.0,psd-gram:0.0,psd-graph-umap:0.0,psd-iforest:0.0,psd-nystroem:0.0,psd-scaler-minmax:5.956,public-scorer-factories:0.857,resample-unpaired:0.967,rf-clf:1.552,rf-clf-entropy-log2-noboot:1.286,rf-reg-poisson:1.26,rf-score-weighted:2.265,spectral:0.73,spectral-diffmap:0.3,spectral-embedding:2.773,spectral-fit-predict:0.61,trees-adaboost-clf:2.071,trees-bagging-clf:1.088,trees-bagging-clf-score:0.688,trees-calibrated:0.672,trees-calibrated-score:0.397,trees-dart-options:2.805,trees-dart-reg:2.427,trees-dt-reg:0.975,trees-import-model:0.09,trees-multioutput:0.671,trees-rf-weighted:1.262,trees-shap-gbdt:0.28,trees-shap-kernel:0.522,trees-stacking-clf:1.048,trees-stacking-clf-score:0.69,trees-voting-clf:0.553,trees-voting-reg-fit-transform:0.263,trees-voting-reg-methods:0.793,umap-neighbors-graph:4.709,umap-supplied-graph:0.774,x-ann-cagra-filter:0.397,x-ann-filter:0.372,x-ann-ivf-pq:0.249,x-ann-ivf-sq:0.229,x-ann-knn-graph:0.345,x-ann-knn-graph-ivf-all:2.919,x-ann-tsne-pca:1.894,x-cluster-spectral-affinities:0.976,x-decomp-eigh-wide-factor-analysis:1.099,x-decomp-eigh-wide-fastica:1.108,x-decomp-eigh-wide-kpca-fit:0.251,x-decomp-factor-analysis-score:0.172,x-decomp-fastica:0.365,x-decomp-lda-fit-calls:0.378,x-decomp-lda-perplexity:0.48,x-decomp-spectral-rbf:0.69,x-decomp-srp:0.06,x-neighbors-fingerprint:0.105,x-neighbors-label-propagation-score:0.133,x-neighbors-label-spreading:0.219,x-neighbors-leiden-fit-predict:0.034,x-neighbors-lof:0.639,x-neighbors-louvain:0.04,x-neighbors-nearest-centroid-score:0.08,x-neighbors-ocsvm:0.168,x-neighbors-ocsvm-score-samples:0.134,x-neighbors-pagerank:0.036,x-neighbors-poly-sketch:0.155,x-neighbors-poly-sketch-fit-transform:0.056,x-neighbors-skewed-chi2:0.07,x-neighbors-skewed-chi2-fit-transform:0.028,x-neighbors-snn:0.048,x-neighbors-spatial-autocorr:0.333,x-neighbors-spatial-nhood:0.057,x-neighbors-svgp:0.119,x-prep-rfe-no-round:0.388
+run_wheels=mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl:960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c:0.9.1.dev0+d3871a85f1d3
+run_box=github:46839974615/1/wheel-column-decomp-0of2
+run_host=Linux 7.0.0-1018-aws x86_64 1cb7a2e86d2d2872
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=f69dd17a3fcff9055ab1787f015b9e8ba97447dc3ea2b14cd6a8d6ab7339a2e2

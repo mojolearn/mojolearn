@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-ptx-l40s-sm80
+backend=cuda
+side=gpu process=nvidia-ptx-l40s-sm80.lanes-1182cdae
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T12:57:56Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T12:57:16Z
+run_finished_utc=2026-12-02T12:57:55Z
+run_seconds_total=38.537
+run_seconds_per_lane=fn-fft-c2c:1.683,fn-linalg-matmul-bf16:0.121,fn-linalg-qr:1.32,fn-metrics-adjusted-mutual-info-score:0.832,fn-metrics-d2-log-loss-score:0.233,fn-metrics-kl-divergence:0.068,fn-metrics-matthews-corrcoef:0.314,fn-metrics-mutual-info-score:0.133,fn-metrics-ndcg-score:0.17,fn-msel-cross-validate:1.417,fn-scorecard-points:0.623,fn-sparse-encode:0.407
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=2c842a34a33b93a99dbcf825af7cfeaa3fab8d967a3df3db2f25f1628c7e6106

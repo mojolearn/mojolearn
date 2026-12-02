@@ -1,0 +1,24 @@
+commit=d3871a85f1d31e6484f69448096cc7d441904b3c
+label=apple-m4
+backend=metal
+side=gpu process=apple-m4.lanes-cc14fb14
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Darwin 25.5.0 arm64 Mac
+date=2026-12-02T08:00:50Z
+dirty_tracked=docs/verification/latest/auto/identity-apple-m4.json verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3
+run_device=Apple M4
+run_device_count=1 devices
+run_driver=macos=26.5.2,metal=Metal 4
+run_mojo=null
+run_python=3.12.11
+run_started_utc=2026-12-02T07:53:44Z
+run_finished_utc=2026-12-02T08:00:49Z
+run_seconds_total=424.99
+run_seconds_per_lane=agglomerative:1.762,agglomerative-fit-predict:0.35,dbscan:9.081,dbscan-brute-l1:2.35,dbscan-fit-predict:7.618,dbscan-weighted:1.868,gmm:3.279,gmm-fit-predict:0.535,gmm-methods:1.068,gmm-random-init:1.243,gmm-random-init-sample:0.404,gmm-sample:0.723,hdbscan:5.652,hdbscan-fit-predict:0.877,hdbscan-leaf:16.972,ivf:1.737,ivf-euclidean:1.581,ivf-filter:1.965,kde:0.567,kde-cosine-minkowski:1.709,kde-epanechnikov-l1:0.657,kde-exponential-chebyshev:0.753,kde-linear-cosine:1.719,kde-score:0.503,kde-tophat-sqeuclidean:2.069,kde-weighted:0.743,kmeans:2.363,kmeans-array:2.599,kmeans-classic-pp:2.716,kmeans-random:3.677,kmeans-sqrt:2.417,kmeans-weighted:2.748,knn:2.681,knn-chebyshev:1.067,knn-clf-distance:4.675,knn-cosine:0.786,knn-manhattan:0.723,knn-minkowski-p3:0.794,knn-rbc:1.755,knn-reg:2.077,knn-reg-distance:2.558,knn-sqeuclidean:1.979,linear-svc:1.513,linear-svc-score:0.926,linear-svc-squared-hinge:1.615,linear-svr:1.374,linear-svr-score:1.228,linear-svr-squared:1.051,m-kmeans-fit-predict:0.359,m-kmeans-score:0.507,m-knn-reg-score:0.612,m-svr-gamma-scale-score:0.758,metrics:0.659,metrics-classification:3.831,psd-graph-agglomerative:1.178,psd-queries-kde:9.473,psd-queries-knn:9.532,psd-reference-proba:10.86,radius:3.86,radius-chebyshev:4.275,radius-manhattan:4.145,radius-minkowski-p3:7.952,svc:1.372,svc-linear:1.279,svc-poly:1.535,svr:0.731,svr-linear:0.748,x-cluster-affinity-propagation:2.28,x-cluster-affinity-propagation-fit-predict:0.681,x-cluster-agglo-linkages:11.819,x-cluster-ap-precomputed:0.426,x-cluster-bgmm:3.738,x-cluster-bgmm-fit-predict:1.583,x-cluster-bgmm-inits:2.276,x-cluster-bgmm-score:1.403,x-cluster-bisecting-kmeans:2.241,x-cluster-bisecting-kmeans-fit-calls:2.628,x-cluster-bisecting-kmeans-score:1.245,x-cluster-bisecting-options:2.303,x-cluster-dbscan-metrics:2.438,x-cluster-flowsom:1.149,x-cluster-gmm-options:3.244,x-cluster-harmony:23.941,x-cluster-hdbscan-epsilon:6.039,x-cluster-kmeans-init:1.342,x-cluster-meanshift:3.817,x-cluster-meanshift-binned:0.554,x-cluster-meanshift-fit-predict:0.498,x-cluster-minibatch-kmeans:1.045,x-cluster-minibatch-kmeans-fit-calls:0.606,x-cluster-minibatch-kmeans-score:0.399,x-cluster-minibatch-options:0.864,x-cluster-minibatch-partial:0.693,x-cluster-optics:5.718,x-cluster-optics-fit-predict:0.589,x-cluster-optics-metrics:1.354,x-cluster-som:0.972,x-neighbors-fingerprint-knn:4.64,x-neighbors-metrics:1.905,x-neighbors-radius-estimators:3.334,x-neighbors-svc-multiclass:11.344,x-neighbors-svc-multiclass-score:6.644,x-neighbors-svc-probability:15.93,x-neighbors-svc-sigmoid:2.066,x-neighbors-svm-precomputed:11.289,x-neighbors-svm-weights:2.675,x-neighbors-svr-kernels:1.207
+run_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3:0.9.0
+run_box=mac:8b3795aa25390811
+run_host=Darwin 25.5.0 arm64 8b3795aa25390811
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=ab05bfc4a2943617a6a0466811848046ef3a68b3f9638f78c4bae2964358c162

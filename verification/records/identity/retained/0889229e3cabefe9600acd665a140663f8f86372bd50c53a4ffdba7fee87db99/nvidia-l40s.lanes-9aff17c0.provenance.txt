@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-l40s
+backend=cuda
+side=gpu process=nvidia-l40s.lanes-9aff17c0
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T12:51:25Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T12:50:41Z
+run_finished_utc=2026-12-02T12:51:23Z
+run_seconds_total=41.535
+run_seconds_per_lane=gmm-random-init:1.954,hdbscan-leaf:2.807,kmeans-weighted:5.741,knn-reg-distance:2.181,psd-graph-agglomerative:0.247,x-cluster-agglo-linkages:0.853,x-cluster-bgmm-fit-predict:0.391,x-cluster-bisecting-kmeans:1.616,x-cluster-som:0.386
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=0889229e3cabefe9600acd665a140663f8f86372bd50c53a4ffdba7fee87db99

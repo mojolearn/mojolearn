@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-l40s
+backend=cuda
+side=gpu process=nvidia-l40s.lanes-d8ef52a7
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T13:05:25Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T13:02:39Z
+run_finished_utc=2026-12-02T13:05:24Z
+run_seconds_total=165.016
+run_seconds_per_lane=check-generic-sequence:14.647,cross-entropy-arms:2.065,gbdt-nonsym-rest:3.712,gbdt-pointwise-multiclass:2.94,gbdt-weighted-rank:1.605,generic-pickle-sequence:1.621,mamba2-bf16w:6.224,mamba3-bf16w:18.432,neighbors-reference-shard:67.1,nn-ep-embedding:0.045,nn-ep-sequential-dense:0.178,ops-gnn-dmpnn:0.129,ops-param-groups-program-fit:0.06,ops-per-step-weighted-embedding:0.078,optim-io-capability:0.035,public-theta-variants-forecast:0.032,sequence-adafactor-maximize:0.028,sequence-composed-conv3d:0.107,sequence-composed-log-softmax-ctc:0.065,sequence-optim-adagrad:0.147,sequence-resident-weights:0.154,sequence-rmsprop:0.703,sequential-param-groups:0.325,tokenized-corpus:0.38,training-param-groups-device:0.32,x-cluster-agglo-connectivity:0.19,x-decomp-rsvd-rank-deficient:0.616,x-neighbors-km-kernels:0.445
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=1f98ab5bbb67b6e63983be3c4aa1ff1a2930d7b354fa3c50d58bf7d07c3b3dc4

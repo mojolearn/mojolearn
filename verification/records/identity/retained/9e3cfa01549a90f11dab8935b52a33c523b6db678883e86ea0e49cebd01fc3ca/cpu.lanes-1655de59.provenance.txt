@@ -1,0 +1,24 @@
+commit=d3871a85f1d31e6484f69448096cc7d441904b3c
+label=cpu
+backend=cpu
+side=cpu process=cpu.lanes-1655de59
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=4
+host=Linux 7.0.0-1018-aws x86_64 ip-10-0-135-177
+date=2026-12-02T08:21:09Z
+dirty_tracked=none
+installed_wheels=mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl:960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c
+run_device=Intel(R) Xeon(R) 6975P-C
+run_device_count=4 cpu threads
+run_driver=glibc=2.39
+run_mojo=null
+run_python=3.12.16
+run_started_utc=2026-12-02T08:18:48Z
+run_finished_utc=2026-12-02T08:21:08Z
+run_seconds_total=140.615
+run_seconds_per_lane=check-generic-linear:0.585,check-generic-neighbors:0.286,check-generic-prep:2.74,check-generic-sequence:0.549,embedding-sort:0.064,fn-host-predict:0.066,gbdt-cat-noise:1.288,gbdt-cat-rest:1.453,gbdt-cat-rmse:1.198,gbdt-lambdarank:0.281,gbdt-multi-walk:0.813,gbdt-nonsym-rest:0.854,gbdt-pointwise-rest:0.801,gbdt-rank-bootstrap:0.693,gbdt-rank-pointwise-arms:0.743,gbdt-rest-gaps:0.782,gbdt-simple-leaves:0.925,gbdt-weighted-rank:0.718,gbdt-weighted-special:0.804,gbdt-weighted-symmetric:0.659,generic-attrs-linear:0.195,generic-attrs-neighbors:0.105,generic-attrs-prep:0.172,generic-attrs-sequence:0.34,generic-digest-linear:0.312,generic-digest-neighbors:0.152,generic-digest-prep:0.248,generic-digest-sequence:0.36,generic-params-linear:2.42,generic-params-neighbors:0.682,generic-params-prep:0.336,generic-params-sequence:1.783,generic-pickle-linear:0.554,generic-pickle-neighbors:0.314,generic-pickle-prep:0.499,generic-pickle-sequence:1.019,hf-causal-lm:1.513,ivf-extend:0.85,ivf-short-fill:0.031,knn-clf:0.731,knn-clf-score:0.215,mamba1-int8w:1.256,mamba2:13.935,mamba2-int8w:7.908,mamba3-decode-session:0.279,mamba3-int8w:3.904,neighbors-reference-shard:29.753,nn-ep-embedding:0.011,nn-ep-mamba-blocks:0.433,nn-ep-sequential-lm:0.603,nn-pg-imported-program:0.037,numeric-profile-parts:1.955,ops-attention-qkv:0.027,ops-composed-cases:13.371,ops-public-tensor-math:0.047,psd-causal-lm:0.0,public-numeric-metadata:0.017,saved-model-host-infer-trees:4.556,sequence-composed-activations:0.019,svc-gamma-scale:0.375,transformer:1.972,transformer-decode-session:0.252,transformer-int8w:1.949,transformer-window:0.594,trees-dt-clf:0.701,trees-dt-clf-methods:0.646,x-cluster-bgmm-covtypes:0.547,x-decomp-manifold:2.794
+run_wheels=mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl:960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c:0.9.1.dev0+d3871a85f1d3
+run_box=github:46839974615/1/wheel-column-neural-0of2
+run_host=Linux 7.0.0-1018-aws x86_64 fb6a3e19854cc5a5
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=9e3cfa01549a90f11dab8935b52a33c523b6db678883e86ea0e49cebd01fc3ca

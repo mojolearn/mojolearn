@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-8122ec97
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:49:23Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:48:22Z
+run_finished_utc=2026-12-02T12:49:23Z
+run_seconds_total=61.174
+run_seconds_per_lane=check-generic-sequence:11.19,gbdt-pointwise-multiclass:2.499,gbdt-rest-gaps:2.95,generic-digest-prep:1.628,generic-pickle-other:6.337,knn-clf:2.907,m-dt-reg-methods:0.903,mamba3-int8w:18.764,native-schedule-series:0.249,ops-conv-layers:0.564,ops-count-samplers:0.161,ops-scan-cell:0.523,ops-select-reduce:0.141,optim-io-capability:0.009,public-cnn-classifier-predict:0.259,sequence-composed-activations:0.155,sequence-composed-afno2d:0.316,sequence-nnconv-shuffle:0.12,sequence-rnn-weighted-steps:0.204,sequence-sliding-window:0.513,svc-gamma-scale:0.817
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=d4766933cdb8f575c3d5183554c76db4f1fc51ecaa372eff415f8be63a62f099

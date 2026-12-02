@@ -1,0 +1,6347 @@
+{
+ "mode": "identical",
+ "repeats": 1,
+ "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+ "vendor": "cpu-intel-r-xeon-r-6975p-c",
+ "side": "cpu",
+ "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+ "commit_source": "git rev-parse HEAD",
+ "heldout_seed": 1,
+ "fixtures": {
+  "base": {
+   "X": "b5b0a0005efa3788",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "308c22120b664e5b"
+  },
+  "ties": {
+   "X": "186fe2109fc34ad5",
+   "y_clf": "f33cf521f758ae3c",
+   "y_reg": "047d4652a4d56bc3"
+  },
+  "hashed": {
+   "X": "c93497b26fe65cda",
+   "y_clf": "d104ead2f62bdd03",
+   "y_reg": "ce4959d8070bb069"
+  },
+  "wide": {
+   "X": "35f6a8481e649eb8",
+   "y_clf": "276ebacc29267948",
+   "y_reg": "611fc5dd6367bef5"
+  },
+  "denormal": {
+   "X": "752323c375a1cbf5",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "denormal_ftz": {
+   "X": "34c156b0d0e8a891",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "dupes": {
+   "X": "9d9d9db7c7785a14",
+   "y_clf": "d390ee2944b13e1d",
+   "y_reg": "135ce10f2a0817fe"
+  },
+  "odd": {
+   "X": "93d9611a09107bb9",
+   "y_clf": "273a388a705a4f40",
+   "y_reg": "25f3d126c81ca0ec"
+  },
+  "negative": {
+   "X": "08106ffff3256313",
+   "y_clf": "294ce4d7dadaf0bb",
+   "y_reg": "ce1914d5f78f5707"
+  }
+ },
+ "heldout": {
+  "base": {
+   "X": "d4de6b4eb682c465"
+  },
+  "ties": {
+   "X": "d1ba686494256660"
+  },
+  "hashed": {
+   "X": "9dc786ade4574aff"
+  },
+  "wide": {
+   "X": "d52a1af18a3c2f1c"
+  },
+  "denormal": {
+   "X": "5061056b118d07d0"
+  },
+  "denormal_ftz": {
+   "X": "a8c3d1a560b5cabb"
+  },
+  "dupes": {
+   "X": "e4b16c115962dfcd"
+  },
+  "odd": {
+   "X": "32ea0bbed60b8e6c"
+  },
+  "negative": {
+   "X": "45b539a3f66ce25d"
+  }
+ },
+ "cells": {
+  "fn-connected-components/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3792eb2f6b4e988a"
+   ],
+   "parts": [
+    {
+     "undirected": "e7a535cde99141ff",
+     "weak": "e7a535cde99141ff",
+     "strong": "e7a535cde99141ff"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03629270800001905,
+    "stages": {
+     "repeat=1/train": 0.03317535700011831,
+     "repeat=1/infer-save-reload": 8.774999969318742e-06,
+     "repeat=1/batch": 0.0005568980000134616,
+     "repeat=1/batchgrad": 0.00011554799993973575,
+     "repeat=1/batchscale": 7.731400000920985e-05,
+     "repeat=1/ragged": 7.182900003499526e-05,
+     "repeat=1/stepfull": 6.962499992368976e-05
+    }
+   }
+  },
+  "fn-connected-components/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "5ab65dbb660c2c65"
+   ],
+   "parts": [
+    {
+     "undirected": "5c98e960b1964a6d",
+     "weak": "5c98e960b1964a6d",
+     "strong": "5c98e960b1964a6d"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.00223924400006581,
+    "stages": {
+     "repeat=1/train": 0.0015476839998882497,
+     "repeat=1/infer-save-reload": 8.037000043259468e-06,
+     "repeat=1/batch": 0.0001654140000937332,
+     "repeat=1/batchgrad": 8.524500003659341e-05,
+     "repeat=1/batchscale": 7.417899996653432e-05,
+     "repeat=1/ragged": 7.155499997679726e-05,
+     "repeat=1/stepfull": 7.035799990262603e-05
+    }
+   }
+  },
+  "fn-connected-components/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f025114f3e8c08a9"
+   ],
+   "parts": [
+    {
+     "undirected": "8311ceb81d1ee2ba",
+     "weak": "8311ceb81d1ee2ba",
+     "strong": "8311ceb81d1ee2ba"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0018677769999158045,
+    "stages": {
+     "repeat=1/train": 0.001249225999799819,
+     "repeat=1/infer-save-reload": 4.571000090436428e-06,
+     "repeat=1/batch": 0.00015959600000314822,
+     "repeat=1/batchgrad": 7.837700013624271e-05,
+     "repeat=1/batchscale": 7.228900017253181e-05,
+     "repeat=1/ragged": 7.199799983936828e-05,
+     "repeat=1/stepfull": 6.79360000503948e-05
+    }
+   }
+  },
+  "fn-connected-components/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f49dfb2b47d44591"
+   ],
+   "parts": [
+    {
+     "undirected": "ba2b33bf828942a9",
+     "weak": "ba2b33bf828942a9",
+     "strong": "ba2b33bf828942a9"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0018714340001224627,
+    "stages": {
+     "repeat=1/train": 0.0012617649999810965,
+     "repeat=1/infer-save-reload": 4.711999963546987e-06,
+     "repeat=1/batch": 0.0001239289999830362,
+     "repeat=1/batchgrad": 7.515600009355694e-05,
+     "repeat=1/batchscale": 7.23520001884026e-05,
+     "repeat=1/ragged": 8.108899987746554e-05,
+     "repeat=1/stepfull": 6.969900005060481e-05
+    }
+   }
+  },
+  "fn-connected-components/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3792eb2f6b4e988a"
+   ],
+   "parts": [
+    {
+     "undirected": "e7a535cde99141ff",
+     "weak": "e7a535cde99141ff",
+     "strong": "e7a535cde99141ff"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0019701260000601906,
+    "stages": {
+     "repeat=1/train": 0.0013120339999659336,
+     "repeat=1/infer-save-reload": 5.00200007991225e-06,
+     "repeat=1/batch": 0.0001544579999972484,
+     "repeat=1/batchgrad": 8.608699999967939e-05,
+     "repeat=1/batchscale": 7.780400005685806e-05,
+     "repeat=1/ragged": 7.849799999348761e-05,
+     "repeat=1/stepfull": 7.55690000460163e-05
+    }
+   }
+  },
+  "fn-connected-components/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3792eb2f6b4e988a"
+   ],
+   "parts": [
+    {
+     "undirected": "e7a535cde99141ff",
+     "weak": "e7a535cde99141ff",
+     "strong": "e7a535cde99141ff"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017020679999859567,
+    "stages": {
+     "repeat=1/train": 0.001120459000048868,
+     "repeat=1/infer-save-reload": 4.291999857741757e-06,
+     "repeat=1/batch": 0.0001227660000040487,
+     "repeat=1/batchgrad": 8.04979999884381e-05,
+     "repeat=1/batchscale": 7.334600013564341e-05,
+     "repeat=1/ragged": 7.048800011943968e-05,
+     "repeat=1/stepfull": 6.895999990774726e-05
+    }
+   }
+  },
+  "fn-connected-components/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3792eb2f6b4e988a"
+   ],
+   "parts": [
+    {
+     "undirected": "e7a535cde99141ff",
+     "weak": "e7a535cde99141ff",
+     "strong": "e7a535cde99141ff"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017160529998818674,
+    "stages": {
+     "repeat=1/train": 0.0011283940000339499,
+     "repeat=1/infer-save-reload": 4.349000164438621e-06,
+     "repeat=1/batch": 0.00012109499994039652,
+     "repeat=1/batchgrad": 7.550399982392264e-05,
+     "repeat=1/batchscale": 9.549800006425357e-05,
+     "repeat=1/ragged": 7.382900002994575e-05,
+     "repeat=1/stepfull": 6.984600008763664e-05
+    }
+   }
+  },
+  "fn-connected-components/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "16df157853d31379"
+   ],
+   "parts": [
+    {
+     "undirected": "8c3bd8b12e897d26",
+     "weak": "8c3bd8b12e897d26",
+     "strong": "8c3bd8b12e897d26"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0014487850000932667,
+    "stages": {
+     "repeat=1/train": 0.0010713330000271526,
+     "repeat=1/infer-save-reload": 4.491000026973779e-06,
+     "repeat=1/batch": 0.0001377609999053675,
+     "repeat=1/batchgrad": 3.3779999967009644e-05,
+     "repeat=1/batchscale": 2.544199992371432e-05,
+     "repeat=1/ragged": 2.3926000039864448e-05,
+     "repeat=1/stepfull": 2.3129000055632787e-05
+    }
+   }
+  },
+  "fn-connected-components/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "29d6aa5d6d9c71ad"
+   ],
+   "parts": [
+    {
+     "undirected": "1e75cf60fd34bdcb",
+     "weak": "1e75cf60fd34bdcb",
+     "strong": "1e75cf60fd34bdcb"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017592240001249593,
+    "stages": {
+     "repeat=1/train": 0.0011278560000391735,
+     "repeat=1/infer-save-reload": 1.0916000064753462e-05,
+     "repeat=1/batch": 0.00016542200000913,
+     "repeat=1/batchgrad": 7.719900008851255e-05,
+     "repeat=1/batchscale": 7.321799989767896e-05,
+     "repeat=1/ragged": 7.027800006653706e-05,
+     "repeat=1/stepfull": 6.857699986539956e-05
+    }
+   }
+  },
+  "fn-refine/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e60e9839aa464ab5"
+   ],
+   "parts": [
+    {
+     "sq": "bc13f16929de634b"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.002277246999938143,
+    "stages": {
+     "repeat=1/train": 0.0015992060000371566,
+     "repeat=1/infer-save-reload": 4.670999942391063e-06,
+     "repeat=1/batch": 0.00015812700007700187,
+     "repeat=1/batchgrad": 0.0001119690000450646,
+     "repeat=1/batchscale": 7.697099999859347e-05,
+     "repeat=1/ragged": 7.21989999874495e-05,
+     "repeat=1/stepfull": 7.034300006125704e-05
+    }
+   }
+  },
+  "fn-refine/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "2347c72e81bb692b"
+   ],
+   "parts": [
+    {
+     "sq": "aa32afb5140accab"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0018515439999191585,
+    "stages": {
+     "repeat=1/train": 0.0012401410001530166,
+     "repeat=1/infer-save-reload": 4.567999894788954e-06,
+     "repeat=1/batch": 0.00012549200005196326,
+     "repeat=1/batchgrad": 7.488799997190654e-05,
+     "repeat=1/batchscale": 7.171399988692428e-05,
+     "repeat=1/ragged": 0.00010593899992272782,
+     "repeat=1/stepfull": 7.235399993987812e-05
+    }
+   }
+  },
+  "fn-refine/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "bc34934c566f937d"
+   ],
+   "parts": [
+    {
+     "sq": "0ad0448db79a11f5"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017521119998491486,
+    "stages": {
+     "repeat=1/train": 0.001196608000100241,
+     "repeat=1/infer-save-reload": 4.655999873648398e-06,
+     "repeat=1/batch": 0.0001276780001262523,
+     "repeat=1/batchgrad": 7.863299993005057e-05,
+     "repeat=1/batchscale": 7.247999997161969e-05,
+     "repeat=1/ragged": 7.000000005064066e-05,
+     "repeat=1/stepfull": 6.882300021970877e-05
+    }
+   }
+  },
+  "fn-refine/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "864be466281b4e13"
+   ],
+   "parts": [
+    {
+     "sq": "c456ca400a57de0a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017262320000099862,
+    "stages": {
+     "repeat=1/train": 0.0011738369998965936,
+     "repeat=1/infer-save-reload": 4.4720000005327165e-06,
+     "repeat=1/batch": 0.00012701199989351153,
+     "repeat=1/batchgrad": 7.6454999998532e-05,
+     "repeat=1/batchscale": 7.16950000878569e-05,
+     "repeat=1/ragged": 7.110599995030498e-05,
+     "repeat=1/stepfull": 6.952400008231052e-05
+    }
+   }
+  },
+  "fn-refine/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "bb96d70fb77f83b5"
+   ],
+   "parts": [
+    {
+     "sq": "f33b165e938c03b6"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017519040000024688,
+    "stages": {
+     "repeat=1/train": 0.0011663489999591548,
+     "repeat=1/infer-save-reload": 4.172999979346059e-06,
+     "repeat=1/batch": 0.00012079699990863446,
+     "repeat=1/batchgrad": 7.590800009893428e-05,
+     "repeat=1/batchscale": 7.174900019890629e-05,
+     "repeat=1/ragged": 7.130599988158792e-05,
+     "repeat=1/stepfull": 6.878399995002837e-05
+    }
+   }
+  },
+  "fn-refine/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "bb96d70fb77f83b5"
+   ],
+   "parts": [
+    {
+     "sq": "f33b165e938c03b6"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017491199998858065,
+    "stages": {
+     "repeat=1/train": 0.0011518700000578974,
+     "repeat=1/infer-save-reload": 4.4690000322589185e-06,
+     "repeat=1/batch": 0.00012278000008336676,
+     "repeat=1/batchgrad": 0.00011064399996030261,
+     "repeat=1/batchscale": 7.633699988218723e-05,
+     "repeat=1/ragged": 7.188600011431845e-05,
+     "repeat=1/stepfull": 6.995199987613887e-05
+    }
+   }
+  },
+  "fn-refine/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e60e9839aa464ab5"
+   ],
+   "parts": [
+    {
+     "sq": "bc13f16929de634b"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017662029999883089,
+    "stages": {
+     "repeat=1/train": 0.0011816890000773128,
+     "repeat=1/infer-save-reload": 4.307999915909022e-06,
+     "repeat=1/batch": 0.0001209270001254481,
+     "repeat=1/batchgrad": 7.60630000513629e-05,
+     "repeat=1/batchscale": 9.439499990548939e-05,
+     "repeat=1/ragged": 7.448499991369317e-05,
+     "repeat=1/stepfull": 6.976600002417399e-05
+    }
+   }
+  },
+  "fn-refine/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "8afa5c927ad3860b"
+   ],
+   "parts": [
+    {
+     "sq": "3afed4d1707b3d04"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0014616900000419264,
+    "stages": {
+     "repeat=1/train": 0.0011068990002058854,
+     "repeat=1/infer-save-reload": 4.140000100960606e-06,
+     "repeat=1/batch": 0.00010114900010194106,
+     "repeat=1/batchgrad": 5.0661999921430834e-05,
+     "repeat=1/batchscale": 2.7982000119664008e-05,
+     "repeat=1/ragged": 2.3669999791309237e-05,
+     "repeat=1/stepfull": 2.290700012963498e-05
+    }
+   }
+  },
+  "fn-refine/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "bb0624a73f16c1f9"
+   ],
+   "parts": [
+    {
+     "sq": "ee4c27f7727e376a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0017459470000176225,
+    "stages": {
+     "repeat=1/train": 0.0011462750001101085,
+     "repeat=1/infer-save-reload": 4.471000011108117e-06,
+     "repeat=1/batch": 0.0001598369999555871,
+     "repeat=1/batchgrad": 7.803500011505093e-05,
+     "repeat=1/batchscale": 7.312699995054572e-05,
+     "repeat=1/ragged": 6.992699991315021e-05,
+     "repeat=1/stepfull": 6.90469998971821e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "79ec1e08b24963be"
+   ],
+   "parts": [
+    {
+     "norm": "bbbfba0844822645",
+     "raw": "8bec8d7baa6407fa"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.04093159200010632,
+    "stages": {
+     "repeat=1/train": 0.04015025000012429,
+     "repeat=1/infer-save-reload": 6.424000048355083e-06,
+     "repeat=1/batch": 0.00017903699995258648,
+     "repeat=1/batchgrad": 0.00012858300010520907,
+     "repeat=1/batchscale": 7.702299990341999e-05,
+     "repeat=1/ragged": 7.146300004023942e-05,
+     "repeat=1/stepfull": 7.00909999977739e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "40b4348ddb03fbbe"
+   ],
+   "parts": [
+    {
+     "norm": "2cac42bd80fadb0b",
+     "raw": "bfca23eb3e123d34"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03592688100002306,
+    "stages": {
+     "repeat=1/train": 0.035268558999860034,
+     "repeat=1/infer-save-reload": 5.747999921368319e-06,
+     "repeat=1/batch": 0.0001505929999439104,
+     "repeat=1/batchgrad": 9.457800001655414e-05,
+     "repeat=1/batchscale": 7.422599992423784e-05,
+     "repeat=1/ragged": 7.129999994504033e-05,
+     "repeat=1/stepfull": 6.936399995538522e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "9f4a83e1c9ae8b6e"
+   ],
+   "parts": [
+    {
+     "norm": "bce886b66cb8dccc",
+     "raw": "d7695be8b7f02a16"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.04180224700007784,
+    "stages": {
+     "repeat=1/train": 0.041070956000112346,
+     "repeat=1/infer-save-reload": 5.315999942467897e-06,
+     "repeat=1/batch": 0.00016786600008344976,
+     "repeat=1/batchgrad": 0.00010114699989571818,
+     "repeat=1/batchscale": 7.507600003009429e-05,
+     "repeat=1/ragged": 0.00010150699995392642,
+     "repeat=1/stepfull": 7.468800004062359e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "431b47a08b437c40"
+   ],
+   "parts": [
+    {
+     "norm": "007f7afa3c24b987",
+     "raw": "be76820bbb74ffdc"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03617833199996312,
+    "stages": {
+     "repeat=1/train": 0.03542770500007464,
+     "repeat=1/infer-save-reload": 6.545000132973655e-06,
+     "repeat=1/batch": 0.00017623400003685674,
+     "repeat=1/batchgrad": 0.000125410999999076,
+     "repeat=1/batchscale": 7.868700004109996e-05,
+     "repeat=1/ragged": 7.39709998924809e-05,
+     "repeat=1/stepfull": 7.215200002974598e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "8e8cb55bac5d2aa6"
+   ],
+   "parts": [
+    {
+     "norm": "70771eb64132b4fb",
+     "raw": "3382f1f1c4013038"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.026211326000066038,
+    "stages": {
+     "repeat=1/train": 0.02549931800012928,
+     "repeat=1/infer-save-reload": 5.517999852600042e-06,
+     "repeat=1/batch": 0.00015538799993919383,
+     "repeat=1/batchgrad": 9.606799994799076e-05,
+     "repeat=1/batchscale": 0.00010310300012861262,
+     "repeat=1/ragged": 7.550299983449804e-05,
+     "repeat=1/stepfull": 7.158199991863512e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "8e8cb55bac5d2aa6"
+   ],
+   "parts": [
+    {
+     "norm": "70771eb64132b4fb",
+     "raw": "3382f1f1c4013038"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0261625229998117,
+    "stages": {
+     "repeat=1/train": 0.02545285600012903,
+     "repeat=1/infer-save-reload": 6.061000021873042e-06,
+     "repeat=1/batch": 0.00014715299994350062,
+     "repeat=1/batchgrad": 0.00012024600005133834,
+     "repeat=1/batchscale": 7.687800007261103e-05,
+     "repeat=1/ragged": 7.315099992410978e-05,
+     "repeat=1/stepfull": 7.011100001363957e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "79ec1e08b24963be"
+   ],
+   "parts": [
+    {
+     "norm": "bbbfba0844822645",
+     "raw": "8bec8d7baa6407fa"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.039229828999850724,
+    "stages": {
+     "repeat=1/train": 0.03855907100000877,
+     "repeat=1/infer-save-reload": 5.950000058874139e-06,
+     "repeat=1/batch": 0.0001570709998759412,
+     "repeat=1/batchgrad": 9.916399994835956e-05,
+     "repeat=1/batchscale": 7.455299987668695e-05,
+     "repeat=1/ragged": 7.233500014081073e-05,
+     "repeat=1/stepfull": 7.09899998128094e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "9375937e900a9570"
+   ],
+   "parts": [
+    {
+     "norm": "64a469de746791e6",
+     "raw": "eec5eefedb69c6d3"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0353953910000655,
+    "stages": {
+     "repeat=1/train": 0.03498207499978889,
+     "repeat=1/infer-save-reload": 5.856999905518023e-06,
+     "repeat=1/batch": 0.0001188469998396613,
+     "repeat=1/batchgrad": 4.6418000010817195e-05,
+     "repeat=1/batchscale": 2.4921999965954456e-05,
+     "repeat=1/ragged": 2.4078000024019275e-05,
+     "repeat=1/stepfull": 2.3130000045057386e-05
+    }
+   }
+  },
+  "fn-spectral-embedding/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "0c3009fc49a73051"
+   ],
+   "parts": [
+    {
+     "norm": "a7f99f7a44af5f5a",
+     "raw": "4e969775509173d8"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03281203699998514,
+    "stages": {
+     "repeat=1/train": 0.03209434100017461,
+     "repeat=1/infer-save-reload": 5.682000164597412e-06,
+     "repeat=1/batch": 0.00016837999987728836,
+     "repeat=1/batchgrad": 9.867199992186215e-05,
+     "repeat=1/batchscale": 8.055900002545968e-05,
+     "repeat=1/ragged": 7.093299996085989e-05,
+     "repeat=1/stepfull": 9.896099982142914e-05
+    }
+   }
+  },
+  "fn-resample-bootstrap/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "737d016d1d3cdb63"
+   ],
+   "parts": [
+    {
+     "mean": "6b88af0e2a60bd94",
+     "median": "94ed04646e25a950",
+     "std_bca": "b2e9d6f179ecb635"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.014561906000153613,
+    "stages": {
+     "repeat=1/train": 0.013785797000082312,
+     "repeat=1/infer-save-reload": 5.351000027076225e-06,
+     "repeat=1/batch": 0.0002137269998456759,
+     "repeat=1/batchgrad": 0.0001189439999507158,
+     "repeat=1/batchscale": 7.328499987124815e-05,
+     "repeat=1/ragged": 7.070800006658828e-05,
+     "repeat=1/stepfull": 6.95880000876059e-05
+    }
+   }
+  },
+  "fn-resample-bootstrap/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "d218adda9dc9df41"
+   ],
+   "parts": [
+    {
+     "mean": "02fa3195bde82f7d",
+     "median": "d0db12a25fec39e5",
+     "std_bca": "fbb31f5df3e984cf"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.01597849699987819,
+    "stages": {
+     "repeat=1/train": 0.015304447000062282,
+     "repeat=1/infer-save-reload": 1.7616999912206666e-05,
+     "repeat=1/batch": 0.0001367540000956069,
+     "repeat=1/batchgrad": 9.193300002152682e-05,
+     "repeat=1/batchscale": 7.341900004576019e-05,
+     "repeat=1/ragged": 7.020499992904661e-05,
+     "repeat=1/stepfull": 0.00010624699984873587
+    }
+   }
+  },
+  "fn-resample-bootstrap/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "6ca2eae64aa5e85b"
+   ],
+   "parts": [
+    {
+     "mean": "6a0532207a768926",
+     "median": "8b0a744852ea6830",
+     "std_bca": "a1dde2073467ce49"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.013965633999987404,
+    "stages": {
+     "repeat=1/train": 0.013323869999794624,
+     "repeat=1/infer-save-reload": 5.223000016485457e-06,
+     "repeat=1/batch": 0.00015915799986032653,
+     "repeat=1/batchgrad": 9.385099997416546e-05,
+     "repeat=1/batchscale": 7.410500006699294e-05,
+     "repeat=1/ragged": 6.958199992368463e-05,
+     "repeat=1/stepfull": 6.796399998165725e-05
+    }
+   }
+  },
+  "fn-resample-bootstrap/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "5acc00fd1d837520"
+   ],
+   "parts": [
+    {
+     "mean": "f3294b6c9bce5cd0",
+     "median": "ca871c612074f35e",
+     "std_bca": "5056cddb1465c4a0"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.013435502999982418,
+    "stages": {
+     "repeat=1/train": 0.012788798999963547,
+     "repeat=1/infer-save-reload": 5.5670000165264355e-06,
+     "repeat=1/batch": 0.00012976700008948683,
+     "repeat=1/batchgrad": 7.987599997250072e-05,
+     "repeat=1/batchscale": 7.61160001729877e-05,
+     "repeat=1/ragged": 7.702900006734126e-05,
+     "repeat=1/stepfull": 0.00010791900012918632
+    }
+   }
+  },
+  "fn-resample-bootstrap/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "737d016d1d3cdb63"
+   ],
+   "parts": [
+    {
+     "mean": "6b88af0e2a60bd94",
+     "median": "94ed04646e25a950",
+     "std_bca": "b2e9d6f179ecb635"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.01701074100014921,
+    "stages": {
+     "repeat=1/train": 0.01638471399996888,
+     "repeat=1/infer-save-reload": 6.880000000819564e-06,
+     "repeat=1/batch": 0.0001268569999410829,
+     "repeat=1/batchgrad": 8.68129998252698e-05,
+     "repeat=1/batchscale": 7.356500009336742e-05,
+     "repeat=1/ragged": 9.305100002166e-05,
+     "repeat=1/stepfull": 7.480400017811917e-05
+    }
+   }
+  },
+  "fn-resample-bootstrap/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "737d016d1d3cdb63"
+   ],
+   "parts": [
+    {
+     "mean": "6b88af0e2a60bd94",
+     "median": "94ed04646e25a950",
+     "std_bca": "b2e9d6f179ecb635"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.013776040000038847,
+    "stages": {
+     "repeat=1/train": 0.013151755000080811,
+     "repeat=1/infer-save-reload": 5.498000064108055e-06,
+     "repeat=1/batch": 0.0001338249999207619,
+     "repeat=1/batchgrad": 9.052199993675458e-05,
+     "repeat=1/batchscale": 7.52469998133165e-05,
+     "repeat=1/ragged": 7.200800018836162e-05,
+     "repeat=1/stepfull": 7.989599998836638e-05
+    }
+   }
+  },
+  "fn-resample-bootstrap/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "737d016d1d3cdb63"
+   ],
+   "parts": [
+    {
+     "mean": "6b88af0e2a60bd94",
+     "median": "94ed04646e25a950",
+     "std_bca": "b2e9d6f179ecb635"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.016486912000118537,
+    "stages": {
+     "repeat=1/train": 0.015900514000122712,
+     "repeat=1/infer-save-reload": 5.139999984749011e-06,
+     "repeat=1/batch": 0.00012929800004712888,
+     "repeat=1/batchgrad": 8.662599998388032e-05,
+     "repeat=1/batchscale": 7.574999995085818e-05,
+     "repeat=1/ragged": 7.257299989760213e-05,
+     "repeat=1/stepfull": 7.148000008783129e-05
+    }
+   }
+  },
+  "fn-resample-bootstrap/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "11d72a265bf7f2fd"
+   ],
+   "parts": [
+    {
+     "mean": "39477d6712faeceb",
+     "median": "f175d4e486897445",
+     "std_bca": "3465a0d3c14a2072"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.013246465000065655,
+    "stages": {
+     "repeat=1/train": 0.012776679000126023,
+     "repeat=1/infer-save-reload": 5.077000196251902e-06,
+     "repeat=1/batch": 0.00020970999980818306,
+     "repeat=1/batchgrad": 4.024800000479445e-05,
+     "repeat=1/batchscale": 2.825699993991293e-05,
+     "repeat=1/ragged": 2.552099999775237e-05,
+     "repeat=1/stepfull": 2.5166999876091722e-05
+    }
+   }
+  },
+  "fn-resample-bootstrap/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "1dec4ac349250165"
+   ],
+   "parts": [
+    {
+     "mean": "958fd80d72a1716e",
+     "median": "3c4668e1c3dd4ece",
+     "std_bca": "902d1e0b15e22577"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.013314774000036778,
+    "stages": {
+     "repeat=1/train": 0.012695101999952385,
+     "repeat=1/infer-save-reload": 5.1119998261128785e-06,
+     "repeat=1/batch": 0.00014667400000689668,
+     "repeat=1/batchgrad": 8.280399993054743e-05,
+     "repeat=1/batchscale": 7.524400007241638e-05,
+     "repeat=1/ragged": 7.201700009318301e-05,
+     "repeat=1/stepfull": 7.530300013058877e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7b16078530e22089"
+   ],
+   "parts": [
+    {
+     "independent": "bf61770da79eb7d4",
+     "samples": "b61f32898e342697"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.013800612999830264,
+    "stages": {
+     "repeat=1/train": 0.013036009999950693,
+     "repeat=1/infer-save-reload": 5.3739997838420095e-06,
+     "repeat=1/batch": 0.0001826359998631233,
+     "repeat=1/batchgrad": 0.0001017330000649963,
+     "repeat=1/batchscale": 0.00010455900019223918,
+     "repeat=1/ragged": 7.952099986141548e-05,
+     "repeat=1/stepfull": 7.03709999925195e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ba18a381df582ca8"
+   ],
+   "parts": [
+    {
+     "independent": "47d15ece3c212990",
+     "samples": "a719bab84adc4ff4"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.01314213299997391,
+    "stages": {
+     "repeat=1/train": 0.01250284399998236,
+     "repeat=1/infer-save-reload": 5.128999873704743e-06,
+     "repeat=1/batch": 0.00015745700011393637,
+     "repeat=1/batchgrad": 8.366399993064988e-05,
+     "repeat=1/batchscale": 7.231400013552047e-05,
+     "repeat=1/ragged": 6.93289998707769e-05,
+     "repeat=1/stepfull": 6.83210000715917e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e004ed72f371f81a"
+   ],
+   "parts": [
+    {
+     "independent": "311274af9ff65037",
+     "samples": "8b5904e85aa6a801"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.014307473999906506,
+    "stages": {
+     "repeat=1/train": 0.013661823000120421,
+     "repeat=1/infer-save-reload": 6.610000127693638e-06,
+     "repeat=1/batch": 0.00016528900005141622,
+     "repeat=1/batchgrad": 8.912399994187581e-05,
+     "repeat=1/batchscale": 6.846099995527766e-05,
+     "repeat=1/ragged": 6.602600001315295e-05,
+     "repeat=1/stepfull": 6.468399988079909e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "cbd562b80e032c77"
+   ],
+   "parts": [
+    {
+     "independent": "e940df1b14f471eb",
+     "samples": "462c447e298ee1f0"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.014649673999883817,
+    "stages": {
+     "repeat=1/train": 0.014041858000155116,
+     "repeat=1/infer-save-reload": 5.182999984754133e-06,
+     "repeat=1/batch": 0.00015455299990208005,
+     "repeat=1/batchgrad": 7.533799998782342e-05,
+     "repeat=1/batchscale": 6.995100011408795e-05,
+     "repeat=1/ragged": 6.758799986528174e-05,
+     "repeat=1/stepfull": 6.691400017189153e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7b16078530e22089"
+   ],
+   "parts": [
+    {
+     "independent": "bf61770da79eb7d4",
+     "samples": "b61f32898e342697"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.012957975000063016,
+    "stages": {
+     "repeat=1/train": 0.012337185999967915,
+     "repeat=1/infer-save-reload": 5.110999836688279e-06,
+     "repeat=1/batch": 0.00013263100004223816,
+     "repeat=1/batchgrad": 0.00012097200010430242,
+     "repeat=1/batchscale": 6.985500021983171e-05,
+     "repeat=1/ragged": 6.852900014564511e-05,
+     "repeat=1/stepfull": 6.597700007660023e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7b16078530e22089"
+   ],
+   "parts": [
+    {
+     "independent": "bf61770da79eb7d4",
+     "samples": "b61f32898e342697"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.01273659299999963,
+    "stages": {
+     "repeat=1/train": 0.01212819500005935,
+     "repeat=1/infer-save-reload": 5.7100000958598685e-06,
+     "repeat=1/batch": 0.0001279020000310993,
+     "repeat=1/batchgrad": 7.892999997238803e-05,
+     "repeat=1/batchscale": 9.21209998523409e-05,
+     "repeat=1/ragged": 7.191200006673171e-05,
+     "repeat=1/stepfull": 6.891399993946834e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7b16078530e22089"
+   ],
+   "parts": [
+    {
+     "independent": "bf61770da79eb7d4",
+     "samples": "b61f32898e342697"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.019337731999939933,
+    "stages": {
+     "repeat=1/train": 0.018745593999938137,
+     "repeat=1/infer-save-reload": 5.396000005930546e-06,
+     "repeat=1/batch": 0.0001348260000213486,
+     "repeat=1/batchgrad": 8.483600004183245e-05,
+     "repeat=1/batchscale": 7.229800007735321e-05,
+     "repeat=1/ragged": 7.017299981271208e-05,
+     "repeat=1/stepfull": 6.838200010861328e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ba139b037eceaf15"
+   ],
+   "parts": [
+    {
+     "independent": "7827b7d128af2f77",
+     "samples": "39ce368fcb5ca724"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.013225293000004967,
+    "stages": {
+     "repeat=1/train": 0.012847921000002316,
+     "repeat=1/infer-save-reload": 4.893000095762545e-06,
+     "repeat=1/batch": 0.00011891799999830255,
+     "repeat=1/batchgrad": 4.519200001595891e-05,
+     "repeat=1/batchscale": 2.4709999934202642e-05,
+     "repeat=1/ragged": 2.3907000013423385e-05,
+     "repeat=1/stepfull": 2.346700011912617e-05
+    }
+   }
+  },
+  "fn-resample-permutation-test/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7c1242a29c21de2f"
+   ],
+   "parts": [
+    {
+     "independent": "eecc65245ffabfb5",
+     "samples": "f6f09053782128f1"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.01382452200004991,
+    "stages": {
+     "repeat=1/train": 0.013215441000056671,
+     "repeat=1/infer-save-reload": 5.7660001857584575e-06,
+     "repeat=1/batch": 0.0001408639998317085,
+     "repeat=1/batchgrad": 9.021999994729413e-05,
+     "repeat=1/batchscale": 6.95979999818519e-05,
+     "repeat=1/ragged": 6.906899989189696e-05,
+     "repeat=1/stepfull": 6.608200010305154e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "182d50ecf39436c1"
+   ],
+   "parts": [
+    {
+     "const": "cc6263be9311eb02",
+     "sum": "1b4b740b12a15bc5",
+     "product": "6ad28a9e914ceb82"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0036012820000905776,
+    "stages": {
+     "repeat=1/train": 0.0028811019999466225,
+     "repeat=1/infer-save-reload": 5.52899996364431e-06,
+     "repeat=1/batch": 0.0001616079998711939,
+     "repeat=1/batchgrad": 9.675100000094972e-05,
+     "repeat=1/batchscale": 7.293599992408417e-05,
+     "repeat=1/ragged": 0.00010468699997545627,
+     "repeat=1/stepfull": 7.414399988192599e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "8b52d17246e002f0"
+   ],
+   "parts": [
+    {
+     "const": "931806d1b5b9ed46",
+     "sum": "f4040770510110c1",
+     "product": "992c137798d8d52c"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.003215920999991795,
+    "stages": {
+     "repeat=1/train": 0.0026527449999775854,
+     "repeat=1/infer-save-reload": 4.771000021719374e-06,
+     "repeat=1/batch": 0.00012736500002574758,
+     "repeat=1/batchgrad": 7.411000001411594e-05,
+     "repeat=1/batchscale": 7.238400007736345e-05,
+     "repeat=1/ragged": 6.979600016165932e-05,
+     "repeat=1/stepfull": 6.784300012441236e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "15300600667e03ed"
+   ],
+   "parts": [
+    {
+     "const": "4cadde7972649f1d",
+     "sum": "bb3307c9b0bb2935",
+     "product": "ceef3684901b8f36"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0031174519999694894,
+    "stages": {
+     "repeat=1/train": 0.002557077000119534,
+     "repeat=1/infer-save-reload": 4.5110000428394414e-06,
+     "repeat=1/batch": 0.00012848699998357915,
+     "repeat=1/batchgrad": 7.583599995086843e-05,
+     "repeat=1/batchscale": 7.311600006687513e-05,
+     "repeat=1/ragged": 6.994699992901587e-05,
+     "repeat=1/stepfull": 6.872300014038046e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c9453bd435759483"
+   ],
+   "parts": [
+    {
+     "const": "2b6c08439064e41c",
+     "sum": "1bb7a09638005d4f",
+     "product": "93a0376c7b1ee331"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.003193991999978607,
+    "stages": {
+     "repeat=1/train": 0.002612796999983402,
+     "repeat=1/infer-save-reload": 4.4070000058127334e-06,
+     "repeat=1/batch": 0.0001406220001172187,
+     "repeat=1/batchgrad": 7.990900007825985e-05,
+     "repeat=1/batchscale": 7.266099987646157e-05,
+     "repeat=1/ragged": 7.035399994492764e-05,
+     "repeat=1/stepfull": 6.910699994477909e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "4c6fb249f6f9fdf5"
+   ],
+   "parts": [
+    {
+     "const": "5b15bd14f081a8f0",
+     "sum": "aeb8b942e7fd1ae3",
+     "product": "6562e4024418ba40"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0031460790000892302,
+    "stages": {
+     "repeat=1/train": 0.0025864249998903688,
+     "repeat=1/infer-save-reload": 4.682999815486255e-06,
+     "repeat=1/batch": 0.0001254129999779252,
+     "repeat=1/batchgrad": 7.43970001622074e-05,
+     "repeat=1/batchscale": 7.655299987163744e-05,
+     "repeat=1/ragged": 6.954400009817618e-05,
+     "repeat=1/stepfull": 6.869799995001813e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "4c6fb249f6f9fdf5"
+   ],
+   "parts": [
+    {
+     "const": "5b15bd14f081a8f0",
+     "sum": "aeb8b942e7fd1ae3",
+     "product": "6562e4024418ba40"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.003154255000026751,
+    "stages": {
+     "repeat=1/train": 0.0026013010001406656,
+     "repeat=1/infer-save-reload": 4.676999878938659e-06,
+     "repeat=1/batch": 0.00012443900004655006,
+     "repeat=1/batchgrad": 7.513900004596508e-05,
+     "repeat=1/batchscale": 7.252199998220021e-05,
+     "repeat=1/ragged": 7.002799998190312e-05,
+     "repeat=1/stepfull": 6.847999998171872e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "182d50ecf39436c1"
+   ],
+   "parts": [
+    {
+     "const": "cc6263be9311eb02",
+     "sum": "1b4b740b12a15bc5",
+     "product": "6ad28a9e914ceb82"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0031189289998110326,
+    "stages": {
+     "repeat=1/train": 0.002565963000051852,
+     "repeat=1/infer-save-reload": 4.542000169749372e-06,
+     "repeat=1/batch": 0.0001241320001099666,
+     "repeat=1/batchgrad": 7.720200005678635e-05,
+     "repeat=1/batchscale": 7.23189998552698e-05,
+     "repeat=1/ragged": 7.018199994490715e-05,
+     "repeat=1/stepfull": 6.85449999764387e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3ca97c0fff21994d"
+   ],
+   "parts": [
+    {
+     "const": "0bfcc99114518093",
+     "sum": "3333fd4453fd1ecb",
+     "product": "fbcd0d83af259a26"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.002835179999920001,
+    "stages": {
+     "repeat=1/train": 0.00248802600003728,
+     "repeat=1/infer-save-reload": 4.689000206781202e-06,
+     "repeat=1/batch": 0.00011182999992342957,
+     "repeat=1/batchgrad": 3.405899997233064e-05,
+     "repeat=1/batchscale": 2.572100015640899e-05,
+     "repeat=1/ragged": 2.317200005563791e-05,
+     "repeat=1/stepfull": 2.246300005026569e-05
+    }
+   }
+  },
+  "fn-resample-monte-carlo/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "224e8db85d48d90b"
+   ],
+   "parts": [
+    {
+     "const": "95d8eb24d1407af9",
+     "sum": "6b47a3434a654c1b",
+     "product": "7bb1039881e2e183"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:function (a public function over the whole input it is given; a row subset is another call, so there is no row-wise batch proposition)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.00312583300001279,
+    "stages": {
+     "repeat=1/train": 0.0025159929998608277,
+     "repeat=1/infer-save-reload": 4.118999868296669e-06,
+     "repeat=1/batch": 0.0001328929999999673,
+     "repeat=1/batchgrad": 7.57949999297125e-05,
+     "repeat=1/batchscale": 7.833899985598691e-05,
+     "repeat=1/ragged": 0.0001009729999168485,
+     "repeat=1/stepfull": 7.137400007195538e-05
+    }
+   }
+  },
+  "sequence-projected-lstm/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.015404840999963199,
+    "stages": {
+     "repeat=1/train": 0.014723258000003625,
+     "repeat=1/infer-save-reload": 5.275999910736573e-06,
+     "repeat=1/batch": 0.0001739920001000428,
+     "repeat=1/batchgrad": 0.00010138399989045865,
+     "repeat=1/batchscale": 7.872099990891002e-05,
+     "repeat=1/ragged": 6.971900006647047e-05,
+     "repeat=1/stepfull": 6.857700009277323e-05
+    }
+   }
+  },
+  "sequence-projected-lstm/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0029407279998849845,
+    "stages": {
+     "repeat=1/train": 0.002323982000007163,
+     "repeat=1/infer-save-reload": 4.942999794366187e-06,
+     "repeat=1/batch": 0.00012797299996236688,
+     "repeat=1/batchgrad": 7.653199986634718e-05,
+     "repeat=1/batchscale": 7.281600005626387e-05,
+     "repeat=1/ragged": 7.044299991321168e-05,
+     "repeat=1/stepfull": 0.00011223799992876593
+    }
+   }
+  },
+  "sequence-projected-lstm/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0028494170001067687,
+    "stages": {
+     "repeat=1/train": 0.0022506160000830278,
+     "repeat=1/infer-save-reload": 4.711999963546987e-06,
+     "repeat=1/batch": 0.00011964999998781423,
+     "repeat=1/batchgrad": 7.586700007777836e-05,
+     "repeat=1/batchscale": 7.294799979717936e-05,
+     "repeat=1/ragged": 7.100800007719954e-05,
+     "repeat=1/stepfull": 0.00010446400006003387
+    }
+   }
+  },
+  "sequence-projected-lstm/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.002551115000187565,
+    "stages": {
+     "repeat=1/train": 0.0019938640000418673,
+     "repeat=1/infer-save-reload": 4.598000032274285e-06,
+     "repeat=1/batch": 0.00012273600009393704,
+     "repeat=1/batchgrad": 7.75099999827944e-05,
+     "repeat=1/batchscale": 7.481900001948816e-05,
+     "repeat=1/ragged": 7.190800010903331e-05,
+     "repeat=1/stepfull": 7.13070000983862e-05
+    }
+   }
+  },
+  "sequence-projected-lstm/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0026513079999404,
+    "stages": {
+     "repeat=1/train": 0.0020961049999641546,
+     "repeat=1/infer-save-reload": 4.547000116872368e-06,
+     "repeat=1/batch": 0.00012851800011048908,
+     "repeat=1/batchgrad": 7.433299992953835e-05,
+     "repeat=1/batchscale": 7.145699987631815e-05,
+     "repeat=1/ragged": 6.896599984429486e-05,
+     "repeat=1/stepfull": 6.757999994988495e-05
+    }
+   }
+  },
+  "sequence-projected-lstm/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.002541381999890291,
+    "stages": {
+     "repeat=1/train": 0.001991365999856498,
+     "repeat=1/infer-save-reload": 4.2550000216579065e-06,
+     "repeat=1/batch": 0.00012628900003619492,
+     "repeat=1/batchgrad": 7.626000001437205e-05,
+     "repeat=1/batchscale": 7.392999987132498e-05,
+     "repeat=1/ragged": 7.159399979173031e-05,
+     "repeat=1/stepfull": 7.033400015643565e-05
+    }
+   }
+  },
+  "sequence-projected-lstm/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.002605728999924395,
+    "stages": {
+     "repeat=1/train": 0.001987187999930029,
+     "repeat=1/infer-save-reload": 4.279999984646565e-06,
+     "repeat=1/batch": 0.00015426799996021145,
+     "repeat=1/batchgrad": 7.86690000040835e-05,
+     "repeat=1/batchscale": 7.38689998343034e-05,
+     "repeat=1/ragged": 7.159000006140559e-05,
+     "repeat=1/stepfull": 9.146499996859347e-05
+    }
+   }
+  },
+  "sequence-projected-lstm/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0022488679999241867,
+    "stages": {
+     "repeat=1/train": 0.0019249639999543433,
+     "repeat=1/infer-save-reload": 4.405000026963535e-06,
+     "repeat=1/batch": 0.000104995000128838,
+     "repeat=1/batchgrad": 3.1691999993199715e-05,
+     "repeat=1/batchscale": 2.462900010868907e-05,
+     "repeat=1/ragged": 2.3662999865337042e-05,
+     "repeat=1/stepfull": 2.3274999875866342e-05
+    }
+   }
+  },
+  "sequence-projected-lstm/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f5791bab5f66eb92"
+   ],
+   "parts": [
+    {
+     "forward": "e71135f2c30b8176",
+     "backward": "f567e0a6fb48d714",
+     "reverse": "c3ce906c9538877a"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:training-step (the fixture hashes a backward pass or a seeded optimizer update)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.00260273200001393,
+    "stages": {
+     "repeat=1/train": 0.0019877259999248054,
+     "repeat=1/infer-save-reload": 4.193999984636321e-06,
+     "repeat=1/batch": 0.0001297310000154539,
+     "repeat=1/batchgrad": 7.628299999851151e-05,
+     "repeat=1/batchscale": 7.40140001198597e-05,
+     "repeat=1/ragged": 0.00011203999997633218,
+     "repeat=1/stepfull": 7.02629999977944e-05
+    }
+   }
+  }
+ },
+ "complete": true,
+ "skipped": [],
+ "batch_protocol": {
+  "alone": 16,
+  "split": [
+   1,
+   8,
+   "n"
+  ],
+  "prefix": "1,7,full-1",
+  "enabled": true
+ },
+ "batch_sabotage": false,
+ "rlpair_protocol": {
+  "seqs": 5,
+  "prompt": 4,
+  "decode": 8,
+  "trainer_split": [
+   2,
+   "n"
+  ],
+  "joiner": 4,
+  "join_at": 3,
+  "join_row": 2,
+  "leaver": 1,
+  "leave_after": 5,
+  "block_vocab": 48,
+  "logprob": "training.cross_entropy(reduction='none')",
+  "enabled": true
+ },
+ "rlpair_sabotage": false,
+ "par_driver_sabotage": false,
+ "lane_revisions": {
+  "nn-ep-samba-inference": "explicit-inference-weights-1",
+  "linalg-eigh": "fixed-order-gram-1",
+  "x-metrics-regression": "metrics-undefined-weighted-score-1",
+  "trees-dart-options": "tree-shap-zero-cover-path-1",
+  "trees-shap-tree": "tree-shap-zero-cover-path-1",
+  "x-glm-poisson": "portable-positive-target-exp-1",
+  "x-glm-gamma": "portable-positive-target-exp-1",
+  "x-glm-tweedie": "portable-positive-target-exp-1",
+  "x-glm-poisson-sw": "portable-positive-target-exp-1",
+  "tokenizer": "arms-all-api-4-20261201-1",
+  "gbdt-parametric-losses": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-nan-modes": "rows-1500-nan-in-split-columns-2",
+  "gbdt-lossguide-newtoncosine": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-pair-logit": "rows-1500-1",
+  "hdbscan": "rows-4000-1",
+  "hdbscan-leaf": "rows-2000-1",
+  "spectral": "rows-512-r17-lanczos-20261201-1",
+  "holtwinters": "obs-128-estimated-init-2",
+  "holtwinters-multiplicative": "estimated-init-1",
+  "byte-lm": "steps-2-diverge-state-20261201-1",
+  "nn-tr-byte-lm": "arms-all-api-4-20261201-1",
+  "neural-scvi": "diverge-state-20261201-1",
+  "byte-lm-host-train": "weight-decay-default-0.01-1",
+  "byte-lm-resident": "diverge-state-20261201-1",
+  "samba": "steps-1-verify-light-20261128-2",
+  "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
+  "mamba2-dtlimit": "seqlen-8-verify-light-20261128-2",
+  "mamba3": "norms-near-one-two-chunk-backward-2",
+  "transformer": "norms-near-one-1",
+  "transformer-window": "verify-light-20261128-2",
+  "tsvd": "explained-variance-train-contract-1",
+  "umap": "r17-lanczos-20261201-1",
+  "gmm": "classic-kmeanspp-init-1",
+  "gmm-sample": "classic-kmeanspp-init-1",
+  "x-prep-da-solvers": "rows-4500-1",
+  "x-prep-nb-weights": "rows-4500-1",
+  "x-prep-rfe": "rows-4500-1",
+  "x-prep-score-edges": "rows-4500-1",
+  "x-prep-priors": "rows-4500-1",
+  "x-cluster-hdbscan-epsilon": "rows-1000-1",
+  "sequence-ets": "obs-48-1",
+  "x-metrics-permutation-test-score": "perms-4-20261105-1",
+  "x-decomp-eigh-wide-linalg": "light-fixture-20261105-1",
+  "x-decomp-eigh-wide-fastica": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-rotation": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-factor-analysis": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-mincovdet": "verify-light-20261128-2",
+  "m-robust-cov-methods": "verify-strength-20261128-1",
+  "x-sgd-clf-w": "verify-strength-20261128-1",
+  "x-sgd-reg-sw": "verify-strength-20261128-1",
+  "x-decomp-umap-options": "r17-lanczos-20261201-1",
+  "x-decomp-manifold": "verify-light-20261128-2",
+  "x-decomp-factor-analysis": "verify-light-20261128-2",
+  "trees-calibrated": "light-fixture-20261105-1",
+  "trees-stacking-clf": "lacking-fold-20261124-1",
+  "trees-voting-clf": "light-fixture-20261105-1",
+  "gbdt-symmetric": "light-fixture-20261105-1",
+  "gbdt-symmetric-eval": "noisy-eval-labels-20261108-1",
+  "gbdt-class-weights": "light-fixture-20261105-1",
+  "gbdt-multiclass-offgrid": "r17-gbdt-importance-20261201-1",
+  "gbdt-ordered": "light-fixture-20261105-1",
+  "gbdt-ordered-bayesian-noise": "light-fixture-20261105-1",
+  "gbdt-binary-columns": "fixtures-light-20261129-2",
+  "gbdt-catboost-defaults": "light-fixture-20261105-1",
+  "gbdt-stochastic-arms": "light-fixture-20261105-1",
+  "gbdt-multiclass": "light-fixture-20261105-1",
+  "gbdt-onevsall": "r17-gbdt-importance-20261201-1",
+  "gbdt-multiclass-defaults": "light-fixture-20261105-1",
+  "gbdt-pointwise-l2-bayesian-eval": "light-fixture-20261105-1",
+  "gbdt-adapter-clf": "light-fixture-20261105-1",
+  "gbdt-yeti-rank": "light-fixture-20261105-1",
+  "kmeans-random": "rows-8192-1",
+  "kmeans-sqrt": "rows-8192-1",
+  "dbscan-weighted": "rows-2000-1",
+  "arima-seasonal-c": "obs-128-1",
+  "arima-exog-seasonal": "obs-128-1",
+  "saved-model-host-infer": "rows-4096-1",
+  "rf-reg-gamma-ig": "rows-2048-1",
+  "bootstrap": "light-fixture-20261105-1",
+  "generic-attrs-trees": "integrate-20261201-3",
+  "generic-pickle-trees": "pickle-explainers-20261201-1",
+  "generic-digest-trees": "integrate-20261201-3",
+  "check-generic-trees": "integrate-20261201-3",
+  "generic-attrs-linear": "r17-wave3-20261202-1",
+  "generic-pickle-linear": "r17-cpu-side-20261201-1",
+  "generic-digest-linear": "r17-wave3-20261202-1",
+  "check-generic-linear": "r17-cpu-side-20261201-1",
+  "generic-attrs-decomp": "diverge-recipes-20261201-1",
+  "generic-pickle-decomp": "diverge-recipes-20261201-1",
+  "generic-digest-decomp": "verify-light-20261128-2",
+  "check-generic-decomp": "class-recipes-20261130-1",
+  "generic-attrs-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-pickle-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-digest-neighbors": "r17-ivf-coarse-20261201-1",
+  "check-generic-neighbors": "r17-ivf-coarse-20261201-1",
+  "ivf": "r17-ivf-coarse-20261201-1",
+  "ivf-euclidean": "r17-ivf-coarse-20261201-1",
+  "ivf-extend": "r17-ivf-coarse-20261201-1",
+  "ivf-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-pq": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-sq": "r17-ivf-coarse-20261201-1",
+  "x-ann-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-rabitq": "r17-ivf-coarse-20261201-1",
+  "x-ann-knn-graph-ivf": "r17-ivf-coarse-20261201-1",
+  "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
+  "gbdt-cat-rmse": "fixtures-light-20261129-2",
+  "gbdt-cat-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-cat-noise": "fixtures-light-20261129-2",
+  "gbdt-cat-ordered": "fixtures-light-20261129-2",
+  "gbdt-cat-rest": "fixtures-light-20261129-2",
+  "gbdt-cat-nonsym": "r17-gbdt-importance-20261201-1",
+  "gbdt-weighted-symmetric": "verify-light-20261128-2",
+  "gbdt-weighted-nonsym": "verify-light-20261128-2",
+  "gbdt-weighted-rank": "fixtures-light-20261129-2",
+  "gbdt-eval-gaps": "verify-light-20261128-2",
+  "gbdt-weighted-rest": "verify-light-20261128-2",
+  "gbdt-weighted-special": "fixtures-light-20261129-2",
+  "gbdt-shape-gaps": "verify-light-20261128-2",
+  "gbdt-rest-gaps": "verify-light-20261128-2",
+  "gbdt-pointwise-arms": "verify-light-20261128-2",
+  "gbdt-pointwise-rest": "verify-light-20261128-2",
+  "gbdt-ordered-weights": "fixtures-light-20261129-2",
+  "gbdt-nonsym-rest": "verify-light-20261128-2",
+  "gbdt-symmetric-rest": "verify-light-20261128-2",
+  "gbdt-multi-walk": "verify-light-20261128-2",
+  "gbdt-pointwise-multiclass": "verify-light-20261128-2",
+  "gbdt-simple-leaves": "verify-light-20261128-2",
+  "x-decomp-robust-cov": "fixtures-light-20261129-2",
+  "x-decomp-pls": "verify-light-20261128-2",
+  "x-decomp-fastica": "verify-light-20261128-2",
+  "x-decomp-dict-learning": "verify-light-20261128-2",
+  "x-decomp-pca-randomized": "verify-light-20261128-2",
+  "generic-attrs-prep": "diverge-recipes-20261201-1",
+  "generic-pickle-prep": "diverge-recipes-20261201-1",
+  "generic-digest-prep": "verify-light-20261128-2",
+  "check-generic-prep": "class-recipes-20261130-1",
+  "generic-attrs-cluster": "r17-lanczos-20261201-1",
+  "generic-pickle-cluster": "r17-lanczos-20261201-1",
+  "generic-digest-cluster": "r17-lanczos-20261201-1",
+  "check-generic-cluster": "r17-lanczos-20261201-1",
+  "generic-attrs-sequence": "arms-all-api-4-20261201-1",
+  "generic-pickle-sequence": "smoke4-recipes-20261201-2",
+  "generic-digest-sequence": "smoke4-recipes-20261201-2",
+  "check-generic-sequence": "smoke4-recipes-20261201-1",
+  "generic-attrs-other": "arms-all-api-4-20261201-1",
+  "generic-pickle-other": "arms-all-api-4-20261201-1",
+  "generic-digest-other": "diverge-recipes-20261201-1",
+  "check-generic-other": "diverge-recipes-20261201-1",
+  "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
+  "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-rank-leaves": "fixtures-light-20261129-2",
+  "gbdt-rank-pointwise-arms": "fixtures-light-20261129-2",
+  "gbdt-rank-pairs": "fixtures-light-20261129-2",
+  "gbdt-adapter-score-weighted": "verify-light-20261128-2",
+  "mamba1-int8w": "verify-light-20261128-2",
+  "mamba2-bf16w": "verify-light-20261128-2",
+  "transformer-bf16w": "verify-light-20261128-2",
+  "x-ann-tsne-pca": "fixtures-light-20261129-2",
+  "cross-val": "verify-light-20261128-2",
+  "numeric-profile-parts": "verify-light-20261128-2",
+  "x-metrics-search": "verify-light-20261128-2",
+  "x-cluster-gmm-options": "verify-light-20261128-2",
+  "x-cluster-bgmm-covtypes": "verify-light-20261128-2",
+  "x-cluster-agglo-connectivity": "verify-light-20261128-2",
+  "fn-msel-permutation-test-score": "verify-light-20261128-2",
+  "x-logistic-cv-proba": "verify-light-20261128-2",
+  "x-cluster-harmony": "fixtures-light-20261129-1",
+  "cross-vendor-fold": "state-hash-20261130-1",
+  "generic-params-sequence": "diverge-recipes-20261201-1",
+  "generic-params-trees": "integrate-20261201-3",
+  "generic-params-other": "diverge-recipes-20261201-1",
+  "psd-byte-lm": "arms-all-api-4-20261201-1",
+  "nlme": "passes-20261201-2",
+  "nlme-saem": "passes-20261201-2",
+  "nlme-nmtran": "passes-20261201-2",
+  "fn-survival-km": "diverge-survival-20261201-1",
+  "x-neighbors-spatial-autocorr": "diverge-survival-20261201-1",
+  "generic-params-cluster": "diverge-recipes-20261201-1",
+  "generic-params-decomp": "diverge-recipes-20261201-1",
+  "generic-params-linear": "diverge-recipes-20261201-1",
+  "generic-params-neighbors": "diverge-recipes-20261201-1",
+  "generic-params-prep": "diverge-recipes-20261201-1",
+  "ops-layer-losses": "diverge-recipes-20261201-1",
+  "ops-layer-ctc": "diverge-recipes-20261201-1",
+  "ops-scatter-segment": "diverge-recipes-20261201-1",
+  "fn-survival-metrics": "diverge-recipes-20261201-1",
+  "fn-survival-cox": "diverge-20261201-2",
+  "fn-stats-fdr": "diverge-recipes-20261201-1",
+  "bpe-trainer": "arms-all-api-4-20261201-1",
+  "nn-tr-small-mlp": "arms-all-api-4-20261201-1",
+  "holtwinters-methods": "arms-all-api-4-20261201-1",
+  "m-gridsearch-methods": "arms-all-api-4-20261201-1",
+  "public-randomized-search": "arms-all-api-4-20261201-1",
+  "gbdt-monotone": "r17-wave3-20261202-1",
+  "gbdt-interaction": "columns-diverge-20261201-1",
+  "gbdt-reg-alpha": "columns-diverge-20261201-1",
+  "gbdt-max-delta-step": "columns-diverge-20261201-1",
+  "gbdt-scale-pos-weight": "r17-gbdt-importance-20261201-1",
+  "gbdt-depthwise": "r17-gbdt-importance-20261201-1",
+  "gbdt-exact-mae": "r17-gbdt-importance-20261201-1",
+  "x-neighbors-phenograph": "columns-diverge-20261201-1",
+  "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
+  "x-cnn-trainer": "r17-session-cnn-20261201-1",
+  "spectral-precomputed": "r17-lanczos-20261201-1",
+  "spectral-embedding": "r17-lanczos-20261201-1",
+  "spectral-fit-predict": "r17-lanczos-20261201-1",
+  "fn-spectral-embedding": "r17-lanczos-20261201-1",
+  "fn-refine": "r17-lanczos-20261201-1",
+  "x-cluster-spectral-affinities": "r17-lanczos-20261201-1",
+  "x-decomp-spectral-rbf": "r17-lanczos-20261201-1",
+  "umap-fit-transform": "r17-lanczos-20261201-1",
+  "umap-supplied-graph": "r17-lanczos-20261201-1",
+  "psd-graph-umap": "r17-lanczos-20261201-1"
+ },
+ "batch_revisions": {
+  "et-clf-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-class-weights": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-multiclass-offgrid": "weighted-trees-batch-2026-10-20-v1",
+  "et-reg-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "optim-maximize": "expansion-batch-2026-09-28-v1",
+  "x-cluster-harmony": "expansion-batch-2026-09-28-v1",
+  "x-cnn-dropout2d": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gcn": "expansion-batch-2026-09-28-v1",
+  "x-cnn-sage": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-options": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-disabled-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-umap-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-spectral-rbf": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lu": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lstsq-rsvd": "expansion-batch-2026-09-28-v1",
+  "x-decomp-nmf": "nmf-inverse-batch-2026-09-28-v2",
+  "x-decomp-als": "expansion-batch-2026-09-28-v1",
+  "x-isotonic": "expansion-batch-2026-09-28-v1",
+  "x-metrics-classification": "expansion-batch-2026-09-28-v1",
+  "x-metrics-regression": "expansion-batch-2026-09-28-v1",
+  "x-metrics-ranking": "expansion-batch-2026-09-28-v1",
+  "x-metrics-cluster": "expansion-batch-2026-09-28-v1",
+  "x-metrics-splitters": "expansion-batch-2026-09-28-v1",
+  "x-metrics-search": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-metrics": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-pagerank": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-connected-components": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-louvain": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-leiden": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-snn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-paga": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-neighbors": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-autocorr": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-ripley": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-nhood": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint-knn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-gp-cov": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-svm-precomputed": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-encoder": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer-multilabel": "expansion-batch-2026-09-28-v1",
+  "x-prep-multilabel-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-mutual-info": "expansion-batch-2026-09-28-v1",
+  "x-prep-mi-discrete": "expansion-batch-2026-09-28-v1",
+  "x-prep-priors": "expansion-batch-2026-09-28-v1",
+  "resample-bca": "bca-distribution-batch-2026-09-28-v2",
+  "resample-unpaired": "bca-distribution-batch-2026-09-28-v2",
+  "resample-perm-samples": "expansion-batch-2026-09-28-v1",
+  "resample-utils": "expansion-batch-2026-09-28-v1",
+  "sequence-lstm": "expansion-batch-2026-09-28-v1",
+  "sequence-gru": "expansion-batch-2026-09-28-v1",
+  "sequence-rnn": "expansion-batch-2026-09-28-v1",
+  "sequence-mlp": "expansion-batch-2026-09-28-v1",
+  "sequence-layernorm": "layernorm-batch-width-2026-09-28-v2",
+  "sequence-moe": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor-maximize": "expansion-batch-2026-09-28-v1",
+  "sequence-lamb": "expansion-batch-2026-09-28-v1",
+  "sequence-autoarima": "expansion-batch-2026-09-28-v1",
+  "sequence-var": "expansion-batch-2026-09-28-v1",
+  "sequence-theta": "expansion-batch-2026-09-28-v1",
+  "sequence-croston": "expansion-batch-2026-09-28-v1",
+  "sequence-ets": "expansion-batch-2026-09-28-v1",
+  "sequence-garch": "expansion-batch-2026-09-28-v1",
+  "sequence-prophet": "expansion-batch-2026-09-28-v1",
+  "sequence-stl": "expansion-batch-2026-09-28-v1",
+  "sequence-lr-schedulers": "expansion-batch-2026-09-28-v1",
+  "sequence-rmsprop": "expansion-batch-2026-09-28-v1",
+  "sequence-adagrad": "expansion-batch-2026-09-28-v1",
+  "sequence-lion": "expansion-batch-2026-09-28-v1",
+  "sequence-adamax": "expansion-batch-2026-09-28-v1",
+  "sequence-nadam": "expansion-batch-2026-09-28-v1"
+ },
+ "parts_collected": [
+  "batch",
+  "batchgrad",
+  "batchscale",
+  "ragged",
+  "rlpair",
+  "stepfull"
+ ],
+ "parts_omitted": [],
+ "partial_column": false,
+ "degenerate_lanes": [
+  "sequence-projected-lstm"
+ ],
+ "degenerate_column": "cpu-host",
+ "batchgrad_protocol": {
+  "rows": {
+   "alone": 16,
+   "split": [
+    1,
+    8,
+    "n"
+   ]
+  },
+  "accum_splits": [
+   2,
+   4,
+   8
+  ],
+  "uneven_split": "n/a:split 1,7,rest (optimizer contract clause 9.2: three unequal pieces, A = 3 is not a power of two (condition 4) and the pieces are not complete subtrees (condition 3))",
+  "carry_splits": [
+   [
+    1,
+    8,
+    "n"
+   ],
+   "every 16"
+  ],
+  "seq": [
+   8,
+   64
+  ]
+ },
+ "batchgrad_sabotage": false,
+ "batchscale_protocol": {
+  "batches": [
+   1,
+   17,
+   64,
+   256
+  ],
+  "whole": 1024,
+  "seq_whole": 128,
+  "long_l": 300,
+  "prefixes": [
+   1,
+   7,
+   63,
+   64,
+   65,
+   127,
+   128,
+   129,
+   255,
+   256,
+   257,
+   299
+  ]
+ },
+ "batchscale_sabotage": false,
+ "ragged_protocol": {
+  "lengths": [
+   16,
+   1,
+   7,
+   9,
+   16,
+   3,
+   12,
+   15
+  ],
+  "long_lengths": [
+   300,
+   1,
+   65,
+   129,
+   257,
+   128
+  ],
+  "padding": "nan/vocab+7"
+ },
+ "ragged_sabotage": false,
+ "stepfull_protocol": {
+  "rows": 2,
+  "length": 16,
+  "full": "forward(x) from a zero state, one pass",
+  "stepped": "allocate_state then step(x_t, state) at every position",
+  "compared": "bitwise, position by position"
+ },
+ "stepfull_sabotage": false,
+ "host": {
+  "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+  "arch": "x86_64",
+  "target_cpu": "unrecorded",
+  "mojo_version": "unrecorded",
+  "python": "3.12.16",
+  "column": "cpu",
+  "routed": {
+   "_mojolearn": "_mojolearn_core_host",
+   "_mojolearn_linalg": "_mojolearn_linalg_host",
+   "_mojolearn_estimators": "_mojolearn_estimators_host",
+   "_mojolearn_decomp": "_mojolearn_decomp_host",
+   "_mojolearn_density": "_mojolearn_density_host",
+   "_mojolearn_metrics": "_mojolearn_metrics_host",
+   "_mojolearn_score": "_mojolearn_score_host",
+   "_mojolearn_spectral": "_mojolearn_spectral_host",
+   "_mojolearn_umap": "_mojolearn_umap_host",
+   "_mojolearn_preprocessing": "_mojolearn_preprocessing_host",
+   "_mojolearn_tsa": "_mojolearn_tsa_host",
+   "_mojolearn_solver": "_mojolearn_solver_host",
+   "_mojolearn_linkage": "_mojolearn_linkage_host",
+   "_mojolearn_svm": "_mojolearn_svm_host",
+   "_mojolearn_iforest": "_mojolearn_iforest_host",
+   "_mojolearn_dart": "_mojolearn_dart_host",
+   "_mojolearn_trees": "_mojolearn_trees_host",
+   "_mojolearn_rf": "_mojolearn_rf_host",
+   "_mojolearn_gp": "_mojolearn_gp_host",
+   "_mojolearn_kernel_methods": "_mojolearn_kernel_methods_host",
+   "_mojolearn_mixture": "_mojolearn_mixture_host",
+   "_mojolearn_hdbscan": "_mojolearn_hdbscan_host",
+   "_mojolearn_gbdt": "_mojolearn_gbdt_host",
+   "_mojolearn_training": "_mojolearn_training_host",
+   "_mojolearn_resample": "_mojolearn_resample_host",
+   "_mojolearn_mamba": "_mojolearn_mamba_host",
+   "_mojolearn_arima": "_mojolearn_arima_host",
+   "_mojolearn_embedding": "_mojolearn_embedding_host",
+   "_mojolearn_ivf": "_mojolearn_ivf_host",
+   "_mojolearn_transformer": "_mojolearn_transformer_host",
+   "_mojolearn_nlme": "_mojolearn_nlme_host",
+   "_mojolearn_nlme_ext": "_mojolearn_nlme_ext_host",
+   "_mojolearn_pkpd": "_mojolearn_pkpd_host",
+   "_mojolearn_x_linear": "_mojolearn_x_linear_host",
+   "_mojolearn_x_cluster": "_mojolearn_x_cluster_host",
+   "_mojolearn_x_neighbors": "_mojolearn_x_neighbors_host",
+   "_mojolearn_x_decomp": "_mojolearn_x_decomp_host",
+   "_mojolearn_x_prep": "_mojolearn_x_prep_host",
+   "_mojolearn_x_sequence": "_mojolearn_x_sequence_host",
+   "_mojolearn_x_trees": "_mojolearn_x_trees_host",
+   "_mojolearn_x_cnn": "_mojolearn_x_cnn_host",
+   "_mojolearn_x_ann": "_mojolearn_x_ann_host",
+   "_mojolearn_x_metrics": "_mojolearn_x_metrics_host",
+   "_mojolearn_x_fft": "_mojolearn_x_fft_host",
+   "_mojolearn_x_image": "_mojolearn_x_image_host",
+   "_mojolearn_x_pmx": "_mojolearn_x_pmx_host",
+   "_mojolearn_x_survival": "_mojolearn_x_survival_host"
+  },
+  "surface": "python/mojolearn/host_surface.py",
+  "declared": [
+   "_mojolearn_byte_lm_host",
+   "_mojolearn_forest_host",
+   "_mojolearn_tokenizer_host",
+   "_mojolearn_neural_host",
+   "_mojolearn_core_host",
+   "_mojolearn_linalg_host",
+   "_mojolearn_estimators_host",
+   "_mojolearn_decomp_host",
+   "_mojolearn_density_host",
+   "_mojolearn_metrics_host",
+   "_mojolearn_score_host",
+   "_mojolearn_spectral_host",
+   "_mojolearn_umap_host",
+   "_mojolearn_preprocessing_host",
+   "_mojolearn_tsa_host",
+   "_mojolearn_solver_host",
+   "_mojolearn_linkage_host",
+   "_mojolearn_svm_host",
+   "_mojolearn_iforest_host",
+   "_mojolearn_dart_host",
+   "_mojolearn_trees_host",
+   "_mojolearn_rf_host",
+   "_mojolearn_gp_host",
+   "_mojolearn_kernel_methods_host",
+   "_mojolearn_mixture_host",
+   "_mojolearn_mixture_infer_host",
+   "_mojolearn_hdbscan_host",
+   "_mojolearn_gp_infer_host",
+   "_mojolearn_hdbscan_infer_host",
+   "_mojolearn_gbdt_host",
+   "_mojolearn_training_host",
+   "_mojolearn_resample_host",
+   "_mojolearn_mamba_host",
+   "_mojolearn_arima_host",
+   "_mojolearn_embedding_host",
+   "_mojolearn_embedding_infer_host",
+   "_mojolearn_ivf_host",
+   "_mojolearn_ivf_search_host",
+   "_mojolearn_forecast_host",
+   "_mojolearn_transformer_host",
+   "_mojolearn_runtime_classical_host",
+   "_mojolearn_runtime_trees_host",
+   "_mojolearn_runtime_family_host",
+   "_mojolearn_runtime_cluster_host",
+   "_mojolearn_runtime_metrics_host",
+   "_mojolearn_runtime_linalg_host",
+   "_mojolearn_runtime_prep_host",
+   "_mojolearn_runtime_composition_host",
+   "_mojolearn_runtime_decomp_host",
+   "_mojolearn_runtime_linear_host",
+   "_mojolearn_runtime_catalog_host",
+   "_mojolearn_runtime_xseq_host",
+   "_mojolearn_runtime_byte_trainer_host",
+   "_mojolearn_runtime_parallel_host",
+   "_mojolearn_runtime_neural_host",
+   "_mojolearn_runtime_sequential_host",
+   "_mojolearn_runtime_manifold_host",
+   "_mojolearn_runtime_model_selection_host",
+   "_mojolearn_nlme_host",
+   "_mojolearn_nlme_ext_host",
+   "_mojolearn_pkpd_host",
+   "_mojolearn_x_linear_host",
+   "_mojolearn_x_cluster_host",
+   "_mojolearn_x_neighbors_host",
+   "_mojolearn_x_decomp_host",
+   "_mojolearn_x_prep_host",
+   "_mojolearn_x_sequence_host",
+   "_mojolearn_x_trees_host",
+   "_mojolearn_x_cnn_host",
+   "_mojolearn_x_ann_host",
+   "_mojolearn_x_metrics_host",
+   "_mojolearn_x_fft_host",
+   "_mojolearn_x_image_host",
+   "_mojolearn_x_pmx_host",
+   "_mojolearn_x_survival_host",
+   "_mojolearn_x_stats_host"
+  ],
+  "covered_lanes": [
+   "kernel-ridge-poly",
+   "kernel-ridge-sigmoid",
+   "kernel-ridge-laplacian",
+   "nystroem-poly",
+   "nystroem-sigmoid",
+   "nystroem-laplacian",
+   "select-d",
+   "gemm-pinned",
+   "kde",
+   "holtwinters",
+   "lasso",
+   "elasticnet",
+   "svc",
+   "svc-gamma-scale",
+   "agglomerative",
+   "et-clf",
+   "et-reg",
+   "et-clf-weighted",
+   "et-reg-weighted",
+   "iforest",
+   "knn",
+   "knn-clf",
+   "knn-reg",
+   "pca",
+   "pca-whiten",
+   "tsvd",
+   "ols",
+   "ridge",
+   "dbscan",
+   "kmeans",
+   "metrics",
+   "spectral",
+   "standard-scaler",
+   "minmax-scaler",
+   "scaler-fit-transform",
+   "logistic",
+   "rf-clf",
+   "rf-reg",
+   "kmeans-random",
+   "kmeans-array",
+   "kmeans-weighted",
+   "standard-scaler-no-mean",
+   "standard-scaler-no-std",
+   "minmax-scaler-clip",
+   "spectral-precomputed",
+   "spectral-embedding",
+   "gp",
+   "gp-matern12",
+   "gp-matern32",
+   "gp-matern52-ard",
+   "gp-normalize-y",
+   "gp-optimize",
+   "gp-optimize-restarts",
+   "gp-lml-theta",
+   "gpc",
+   "gpc-multiclass",
+   "mamba1-decode-session",
+   "mamba2-decode-session",
+   "mamba3-decode-session",
+   "transformer-decode-session",
+   "transformer-decode-load-state",
+   "knn-sqeuclidean",
+   "knn-clf-distance",
+   "knn-reg-distance",
+   "gemm-transposed",
+   "linalg-qr",
+   "linalg-eigh",
+   "linalg-svdvals",
+   "safetensors-widen-f16",
+   "dbscan-brute-l1",
+   "kde-tophat-sqeuclidean",
+   "kde-epanechnikov-l1",
+   "kde-exponential-chebyshev",
+   "kde-linear-cosine",
+   "kde-cosine-minkowski",
+   "kde-weighted",
+   "ols-no-intercept",
+   "ols-weighted",
+   "ridge-no-intercept",
+   "logistic-unpenalized-no-intercept",
+   "elasticnet-l2end-no-intercept",
+   "holtwinters-multiplicative",
+   "svc-linear",
+   "svc-poly",
+   "iforest-tuned",
+   "knn-manhattan",
+   "knn-chebyshev",
+   "knn-cosine",
+   "knn-minkowski-p3",
+   "knn-rbc",
+   "radius",
+   "radius-manhattan",
+   "radius-chebyshev",
+   "radius-minkowski-p3",
+   "dbscan-weighted",
+   "logistic-l1",
+   "logistic-elasticnet",
+   "logistic-multiclass",
+   "linear-svc",
+   "linear-svc-squared-hinge",
+   "linear-svr",
+   "linear-svr-squared",
+   "qn-squared",
+   "qn-absolute",
+   "kpss",
+   "svr",
+   "svr-linear",
+   "pca-full-whiten",
+   "pca-inverse",
+   "pca-whiten-inverse",
+   "tsvd-inverse",
+   "metrics-classification",
+   "metrics-fowlkes-mallows",
+   "metrics-homogeneity-completeness",
+   "gbdt-adapter-score-weighted",
+   "rf-score-weighted",
+   "mlp",
+   "gbdt-symmetric",
+   "gbdt-rmse",
+   "gbdt-depthwise",
+   "gbdt-lossguide",
+   "gbdt-nan-modes",
+   "gbdt-adapter-clf",
+   "gbdt-adapter-reg",
+   "gbdt-parametric-losses",
+   "gbdt-exact-mae",
+   "gbdt-lossguide-newtoncosine",
+   "gbdt-multiclass",
+   "gbdt-multiclass-defaults",
+   "gbdt-class-weights",
+   "gbdt-multiclass-offgrid",
+   "gbdt-onevsall",
+   "gbdt-ordered-rmse",
+   "gbdt-border-types",
+   "gbdt-ordered",
+   "gbdt-ordered-bayesian-noise",
+   "gbdt-binary-columns",
+   "gbdt-bfa-quantile",
+   "gbdt-catboost-defaults",
+   "gbdt-stochastic-arms",
+   "gbdt-cat-rmse",
+   "gbdt-cat-bootstrap",
+   "gbdt-cat-noise",
+   "gbdt-cat-ordered",
+   "gbdt-rank-bootstrap",
+   "gbdt-rank-leaves",
+   "gbdt-rank-pointwise-arms",
+   "gbdt-rank-pairs",
+   "gbdt-lambdarank",
+   "gbdt-rank-xendcg",
+   "gbdt-query-softmax",
+   "gbdt-rank-categorical-eval",
+   "gbdt-rank-grouped-ctr",
+   "gbdt-weighted-symmetric",
+   "gbdt-weighted-nonsym",
+   "gbdt-weighted-rank",
+   "gbdt-eval-gaps",
+   "gbdt-weighted-rest",
+   "gbdt-weighted-special",
+   "gbdt-shape-gaps",
+   "gbdt-rest-gaps",
+   "gbdt-pointwise-arms",
+   "gbdt-ordered-weights",
+   "gbdt-nonsym-rest",
+   "gbdt-pointwise-rest",
+   "gbdt-symmetric-rest",
+   "gbdt-cat-rest",
+   "gbdt-cat-nonsym",
+   "gbdt-multi-walk",
+   "gbdt-simple-leaves",
+   "gbdt-pointwise-multiclass",
+   "gbdt-symmetric-eval",
+   "gbdt-feature-freq",
+   "gbdt-monotone",
+   "gbdt-interaction",
+   "gbdt-reg-alpha",
+   "gbdt-max-delta-step",
+   "gbdt-scale-pos-weight",
+   "gbdt-pointwise-l2-bayesian-eval",
+   "gbdt-categorical-ctr",
+   "gbdt-ranking-defaults",
+   "gbdt-query-rmse",
+   "gbdt-query-rmse-pointwise",
+   "gbdt-pair-logit-pointwise",
+   "gbdt-yeti-rank-pointwise",
+   "gbdt-pair-logit",
+   "gbdt-yeti-rank",
+   "arima",
+   "arima-011",
+   "arima-seasonal-c",
+   "arima-exog",
+   "arima-exog-seasonal",
+   "umap",
+   "kmeans-sqrt",
+   "kmeans-classic-pp",
+   "cross-val",
+   "bootstrap",
+   "permutation-test",
+   "monte-carlo",
+   "resample-bca",
+   "resample-unpaired",
+   "resample-perm-samples",
+   "resample-utils",
+   "native-schedule-series",
+   "optim-owner-lifecycle",
+   "optim-io-capability",
+   "optim-sgd",
+   "training-chunked-lm-head",
+   "training-mlp-sessions",
+   "public-residual-dropout",
+   "public-numeric-metadata",
+   "public-set-params",
+   "neural-trainer-unfused",
+   "samba-optimizer-state",
+   "samba-decode-session",
+   "optim-adam-clip",
+   "optim-maximize",
+   "cross-entropy-arms",
+   "training-primitives",
+   "ordered-gradient-sum",
+   "cholesky",
+   "rbf-sampler",
+   "kernel-ridge",
+   "nystroem",
+   "gmm",
+   "gmm-random-init",
+   "hdbscan",
+   "hdbscan-leaf",
+   "rf-clf-entropy-log2-noboot",
+   "rf-clf-balanced-parallel",
+   "rf-reg-poisson",
+   "rf-reg-gamma-ig",
+   "et-clf-entropy-bestfirst",
+   "et-reg-bootstrap-parallel",
+   "mamba2",
+   "mamba2-dtlimit",
+   "mamba1",
+   "mamba3",
+   "transformer",
+   "transformer-window",
+   "samba",
+   "samba-untied-dropout-accum",
+   "byte-lm-host-infer",
+   "byte-lm-host-infer-threaded",
+   "byte-lm-host-train",
+   "language-model-config",
+   "embedding",
+   "embedding-sort",
+   "ivf",
+   "ivf-euclidean",
+   "ivf-extend",
+   "ivf-short-fill",
+   "forest-shard",
+   "neighbors-reference-shard",
+   "ivf-distributed",
+   "x-ols-square",
+   "kernel-ridge-wide",
+   "x-ridge-rank-deficient",
+   "x-lasso-short",
+   "byte-lm",
+   "byte-lm-resident",
+   "gmm-sample",
+   "gmm-random-init-sample",
+   "gp-sample-y",
+   "gp-sample-y-normalize",
+   "tokenizer",
+   "bpe-trainer",
+   "bpe-vocabulary",
+   "tokenized-corpus",
+   "cross-vendor-fold",
+   "hf-checkpoint",
+   "hf-tokenizer",
+   "hf-causal-lm",
+   "hf-causal-lm-stream",
+   "hf-causal-lm-text",
+   "hf-model-surface",
+   "gbdt-categorical-ctr-tables",
+   "gbdt-tensor-ctr-tables",
+   "gemm-bf16",
+   "gemm-int8",
+   "gemm-int15",
+   "transformer-bf16w",
+   "transformer-int8w",
+   "mamba1-bf16w",
+   "mamba1-int8w",
+   "mamba2-bf16w",
+   "mamba2-int8w",
+   "mamba3-bf16w",
+   "mamba3-int8w",
+   "mlp-bf16w",
+   "mlp-int8w",
+   "samba-bf16w",
+   "samba-int8w",
+   "saved-model-host-infer",
+   "saved-model-host-infer-trees",
+   "classical-float64-admission",
+   "classical-float16-sequences",
+   "lowbit-conversions",
+   "grad-accumulation",
+   "agglomerative-fit-predict",
+   "check-function",
+   "cholesky-profile-jitter",
+   "dbscan-fit-predict",
+   "elasticnet-score",
+   "et-clf-methods",
+   "fn-catboost-auto-learning-rate",
+   "fn-host-predict",
+   "fn-kpss-test",
+   "fn-linalg-dequantize-int15",
+   "fn-linalg-dequantize-int8",
+   "fn-linalg-eigh",
+   "fn-linalg-from-bf16",
+   "fn-linalg-matmul",
+   "fn-linalg-matmul-bf16",
+   "fn-linalg-matmul-int15",
+   "fn-linalg-matmul-int8",
+   "fn-linalg-qr",
+   "fn-linalg-quantize-int15",
+   "fn-linalg-quantize-int8",
+   "fn-linalg-svd",
+   "fn-linalg-svdvals",
+   "fn-linalg-to-bf16",
+   "fn-metrics-accuracy-score",
+   "fn-metrics-adjusted-rand-score",
+   "fn-metrics-completeness-score",
+   "fn-metrics-confusion-matrix",
+   "fn-metrics-entropy",
+   "fn-metrics-f1-score",
+   "fn-metrics-fowlkes-mallows-score",
+   "fn-metrics-homogeneity-completeness-v-measure",
+   "fn-metrics-homogeneity-score",
+   "fn-metrics-kl-divergence",
+   "fn-metrics-log-loss",
+   "fn-metrics-mean-absolute-error",
+   "fn-metrics-mean-squared-error",
+   "fn-metrics-mutual-info-score",
+   "fn-metrics-precision-recall-curve",
+   "fn-metrics-precision-score",
+   "fn-metrics-r2-score",
+   "fn-metrics-rand-score",
+   "fn-metrics-recall-score",
+   "fn-metrics-roc-auc-score",
+   "fn-metrics-root-mean-squared-error",
+   "fn-metrics-silhouette-samples",
+   "fn-metrics-silhouette-score",
+   "fn-metrics-trustworthiness",
+   "fn-metrics-v-measure-score",
+   "fn-msel-scorers",
+   "fn-resample-bootstrap",
+   "fn-resample-indices",
+   "fn-resample-monte-carlo",
+   "fn-resample-permutation-test",
+   "fn-resample-resample",
+   "fn-select-d",
+   "fn-spectral-embedding",
+   "fn-training-accumulate-grads",
+   "fn-training-chunked-lm-head-loss",
+   "fn-training-clip-grad-norm",
+   "fn-training-cross-entropy",
+   "fn-training-embedding-backward",
+   "fn-training-embedding-forward",
+   "fn-training-linear-backward",
+   "fn-training-linear-forward",
+   "fn-training-mlp-inference-sessions",
+   "fn-training-residual-dropout",
+   "fn-training-residual-dropout-backward",
+   "fn-training-rms-norm-backward",
+   "fn-training-rms-norm-forward",
+   "gmm-fit-predict",
+   "gmm-methods",
+   "gp-score",
+   "gp-fingerprint",
+   "gpc-methods",
+   "hdbscan-fit-predict",
+   "holtwinters-methods",
+   "iforest-decision-function",
+   "iforest-fit-predict",
+   "kde-score",
+   "kernel-ridge-laplacian-fit-transform",
+   "kernel-ridge-score",
+   "knn-clf-score",
+   "lasso-score",
+   "linear-svc-score",
+   "linear-svr-score",
+   "m-et-reg-methods",
+   "m-gbdt-readbacks",
+   "m-kmeans-fit-predict",
+   "m-kmeans-score",
+   "m-knn-reg-score",
+   "m-linear-ridge-score",
+   "m-rf-methods",
+   "m-svr-gamma-scale-score",
+   "nn-ep-embedding",
+   "nn-ep-mamba-blocks",
+   "nn-ep-samba-inference",
+   "nn-ep-samba-stack",
+   "nn-ep-transformer-block",
+   "nn-pg-array",
+   "nn-pg-bpe-decode",
+   "nn-pg-causal-lm",
+   "numeric-profile-parts",
+   "nn-tr-byte-lm",
+   "nn-tr-generator",
+   "nn-tr-optim-state",
+   "nn-tr-small-mlp",
+   "psd-arima",
+   "psd-cross-val",
+   "psd-forecast-arima",
+   "psd-forecast-holtwinters",
+   "psd-gpc",
+   "psd-holtwinters",
+   "psd-neural-trainer-ckpt",
+   "psd-queries-kde",
+   "psd-queries-knn",
+   "psd-reference-proba",
+   "psd-scaler",
+   "psd-scaler-minmax",
+   "qn-absolute-score",
+   "rbf-sampler-fit-transform",
+   "spectral-embedding-fit-transform",
+   "spectral-diffmap",
+   "spectral-dpt",
+   "spectral-fit-predict",
+   "tsvd-inverse-fit-transform",
+   "umap-fit-transform",
+   "umap-neighbors-graph",
+   "umap-neighbors-graph-ivf",
+   "umap-supplied-graph",
+   "nlme",
+   "fn-pkpd-expm",
+   "fn-pkpd-expm-multiply",
+   "fn-pkpd-simulate-analytic",
+   "fn-pkpd-simulate-expm",
+   "fn-pkpd-simulate-rk45",
+   "fn-pkpd-simulate-bdf",
+   "nlme-saem",
+   "nlme-nmtran",
+   "x-sgd-clf",
+   "x-sgd-reg",
+   "x-glm-poisson",
+   "x-glm-gamma",
+   "x-glm-tweedie",
+   "x-huber",
+   "x-bayes-ridge",
+   "x-ard",
+   "x-lars",
+   "x-lasso-lars",
+   "x-quantile",
+   "x-perceptron",
+   "x-pa-clf",
+   "x-pa-reg",
+   "x-sgd-ocsvm",
+   "x-ridge-clf",
+   "x-ridge-cv",
+   "x-lasso-cv",
+   "x-enet-cv",
+   "x-logistic-cv",
+   "x-isotonic",
+   "x-glm-poisson-sw",
+   "x-huber-sw",
+   "x-quantile-sw",
+   "x-sgd-clf-w",
+   "x-sgd-reg-sw",
+   "x-ridge-clf-w",
+   "x-ridge-cv-sw",
+   "x-bayes-ridge-sw",
+   "x-logistic-cv-w",
+   "x-lasso-lars-pos",
+   "x-lasso-cv-pos",
+   "x-huber-outliers",
+   "x-sgd-clf-proba",
+   "x-logistic-cv-proba",
+   "x-ridge-cv-kfold",
+   "check-generic-linear",
+   "generic-attrs-linear",
+   "generic-digest-linear",
+   "generic-params-linear",
+   "generic-pickle-linear",
+   "m-huber-score",
+   "x-ard-score",
+   "x-bayes-ridge-score",
+   "x-enet-cv-score",
+   "x-glm-gamma-score",
+   "x-glm-poisson-score",
+   "x-glm-tweedie-score",
+   "x-isotonic-fit-transform",
+   "x-isotonic-methods",
+   "x-lars-score",
+   "x-lasso-cv-score",
+   "x-lasso-lars-score",
+   "x-logistic-cv-score",
+   "x-pa-clf-score",
+   "x-pa-reg-score",
+   "x-perceptron-score",
+   "x-quantile-score",
+   "x-ridge-clf-score",
+   "x-ridge-cv-score",
+   "x-sgd-clf-score",
+   "x-sgd-ocsvm-score-samples",
+   "x-sgd-reg-score",
+   "x-cluster-minibatch-kmeans",
+   "x-cluster-bisecting-kmeans",
+   "x-cluster-meanshift",
+   "x-cluster-optics",
+   "x-cluster-affinity-propagation",
+   "x-cluster-bgmm",
+   "x-cluster-harmony",
+   "x-cluster-som",
+   "x-cluster-flowsom",
+   "x-cluster-minibatch-options",
+   "x-cluster-bisecting-options",
+   "x-cluster-meanshift-binned",
+   "x-cluster-optics-metrics",
+   "x-cluster-ap-precomputed",
+   "x-cluster-bgmm-inits",
+   "x-cluster-bgmm-covtypes",
+   "x-cluster-minibatch-partial",
+   "x-cluster-gmm-options",
+   "x-cluster-dbscan-metrics",
+   "x-cluster-hdbscan-epsilon",
+   "x-cluster-kmeans-init",
+   "x-cluster-agglo-linkages",
+   "x-cluster-agglo-connectivity",
+   "x-cluster-spectral-affinities",
+   "check-generic-cluster",
+   "generic-attrs-cluster",
+   "generic-digest-cluster",
+   "generic-params-cluster",
+   "generic-pickle-cluster",
+   "x-cluster-affinity-propagation-fit-predict",
+   "x-cluster-bgmm-fit-predict",
+   "x-cluster-bgmm-score",
+   "x-cluster-bisecting-kmeans-fit-calls",
+   "x-cluster-bisecting-kmeans-score",
+   "x-cluster-meanshift-fit-predict",
+   "x-cluster-minibatch-kmeans-fit-calls",
+   "x-cluster-minibatch-kmeans-score",
+   "x-cluster-optics-fit-predict",
+   "x-neighbors-lof",
+   "x-neighbors-nearest-centroid",
+   "x-neighbors-ocsvm",
+   "x-neighbors-kpca",
+   "x-neighbors-poly-sketch",
+   "x-neighbors-additive-chi2",
+   "x-neighbors-skewed-chi2",
+   "x-neighbors-label-propagation",
+   "x-neighbors-label-spreading",
+   "x-neighbors-knn-imputer",
+   "x-neighbors-pagerank",
+   "x-neighbors-connected-components",
+   "x-neighbors-louvain",
+   "x-neighbors-leiden",
+   "x-neighbors-snn",
+   "x-neighbors-paga",
+   "x-neighbors-svgp",
+   "x-neighbors-fingerprint",
+   "x-neighbors-spatial-neighbors",
+   "x-neighbors-radius-estimators",
+   "x-neighbors-fingerprint-knn",
+   "x-neighbors-spatial-autocorr",
+   "x-neighbors-spatial-ripley",
+   "x-neighbors-spatial-nhood",
+   "x-neighbors-phenograph",
+   "x-neighbors-gamma-scale",
+   "x-neighbors-svm-weights",
+   "x-neighbors-svc-sigmoid",
+   "x-neighbors-svr-kernels",
+   "x-neighbors-svc-multiclass",
+   "x-neighbors-krr-options",
+   "x-neighbors-svm-precomputed",
+   "x-neighbors-km-kernels",
+   "x-neighbors-gp-cov",
+   "x-neighbors-metrics",
+   "x-neighbors-svc-probability",
+   "check-generic-neighbors",
+   "fn-connected-components",
+   "generic-attrs-neighbors",
+   "generic-digest-neighbors",
+   "generic-params-neighbors",
+   "generic-pickle-neighbors",
+   "x-decomp-eigh-wide-kpca-fit",
+   "x-neighbors-additive-chi2-fit-transform",
+   "x-neighbors-knn-imputer-fit-transform",
+   "x-neighbors-label-propagation-score",
+   "x-neighbors-label-spreading-score",
+   "x-neighbors-lof-decision-function",
+   "x-neighbors-louvain-fit-predict",
+   "x-neighbors-leiden-fit-predict",
+   "x-neighbors-nearest-centroid-score",
+   "x-neighbors-ocsvm-fit-predict",
+   "x-neighbors-ocsvm-score-samples",
+   "x-neighbors-poly-sketch-fit-transform",
+   "x-neighbors-skewed-chi2-fit-transform",
+   "x-neighbors-svc-multiclass-score",
+   "x-neighbors-svgp-score",
+   "public-sparse-encode",
+   "x-decomp-rsvd-rank-deficient",
+   "x-decomp-umap-options",
+   "x-decomp-pca-randomized",
+   "x-decomp-als",
+   "x-decomp-robust-cov",
+   "x-decomp-manifold",
+   "x-decomp-lda",
+   "x-decomp-sparse-pca",
+   "x-decomp-dict-learning",
+   "x-decomp-pls",
+   "x-decomp-lstsq-rsvd",
+   "x-decomp-lu",
+   "x-decomp-spectral-rbf",
+   "x-decomp-factor-analysis",
+   "x-decomp-fastica",
+   "x-decomp-nmf",
+   "x-decomp-ipca",
+   "x-decomp-grp",
+   "x-decomp-srp",
+   "x-decomp-eigh-wide-linalg",
+   "x-decomp-eigh-wide-fastica",
+   "x-decomp-eigh-wide-rotation",
+   "x-decomp-eigh-wide-factor-analysis",
+   "x-decomp-eigh-wide-mincovdet",
+   "x-decomp-eigh-wide-kpca",
+   "check-generic-decomp",
+   "fn-jl-min-dim",
+   "fn-lstsq",
+   "fn-lu-factor",
+   "fn-lu-solve",
+   "fn-randomized-svd",
+   "fn-solve",
+   "fn-sparse-encode",
+   "generic-attrs-decomp",
+   "generic-digest-decomp",
+   "generic-params-decomp",
+   "generic-pickle-decomp",
+   "m-isomap-reconstruction-error",
+   "m-robust-cov-methods",
+   "x-decomp-dict-learning-inverse",
+   "x-decomp-factor-analysis-score",
+   "x-decomp-ipca-fit-calls",
+   "x-decomp-lda-fit-calls",
+   "x-decomp-lda-perplexity",
+   "x-decomp-pls-fit-calls",
+   "x-decomp-robust-cov-fit-predict",
+   "x-decomp-sparse-pca-fit-calls",
+   "x-decomp-srp-fit-calls",
+   "x-decomp-pca-csr",
+   "x-prep-robust-scaler",
+   "x-prep-maxabs-scaler",
+   "x-prep-ordinal-encoder",
+   "x-prep-onehot-encoder",
+   "x-prep-target-encoder",
+   "x-prep-simple-imputer",
+   "x-prep-kbins",
+   "x-prep-gaussian-nb",
+   "x-prep-multinomial-nb",
+   "x-prep-bernoulli-nb",
+   "x-prep-lda",
+   "x-prep-qda",
+   "x-prep-quantile-transformer",
+   "x-prep-power-transformer",
+   "x-prep-normalizer",
+   "x-prep-total-count-normalizer",
+   "x-prep-log1p-transformer",
+   "x-prep-arcsinh-transformer",
+   "x-prep-clipped-standard-scaler",
+   "x-prep-highly-variable-genes",
+   "x-prep-regress-out",
+   "x-prep-scrublet",
+   "x-prep-polynomial-features",
+   "x-prep-spline-transformer",
+   "x-prep-binarizer",
+   "x-prep-label-encoder",
+   "x-prep-label-binarizer",
+   "x-prep-multilabel-binarizer",
+   "x-prep-iterative-imputer",
+   "x-prep-variance-threshold",
+   "x-prep-select-kbest",
+   "x-prep-mutual-info",
+   "x-prep-rfe",
+   "x-prep-rfe-no-round",
+   "x-prep-complement-nb",
+   "x-prep-categorical-nb",
+   "x-prep-priors",
+   "x-prep-robust-scaler-unit-variance",
+   "x-prep-simple-imputer-indicator",
+   "x-prep-inverse-transforms",
+   "x-prep-encoder-options",
+   "x-prep-da-solvers",
+   "x-prep-nb-weights",
+   "x-prep-encoder-categories",
+   "x-prep-user-objects",
+   "x-prep-label-binarizer-multilabel",
+   "x-prep-infrequent",
+   "x-prep-nb-partial",
+   "x-prep-kbins-methods",
+   "x-prep-score-edges",
+   "x-prep-mi-discrete",
+   "x-prep-kbins-weights",
+   "x-prep-spline-options",
+   "x-prep-iterative-options",
+   "x-prep-scaler-options",
+   "check-generic-prep",
+   "fn-chi2",
+   "fn-rank-genes-groups",
+   "fn-rank-genes-logreg",
+   "fn-woe-binning",
+   "fn-scorecard-points",
+   "fn-stability-index",
+   "fn-ks-2samp",
+   "fn-logistic-inference",
+   "fn-select-features-by-iv",
+   "fn-rankdata",
+   "fn-f-classif",
+   "fn-f-regression",
+   "fn-mutual-info-classif",
+   "fn-mutual-info-regression",
+   "fn-r-regression",
+   "generic-attrs-prep",
+   "generic-digest-prep",
+   "generic-params-prep",
+   "generic-pickle-prep",
+   "m-gridsearch-methods",
+   "x-prep-bernoulli-nb-methods",
+   "x-prep-binarizer-fit-transform",
+   "x-prep-categorical-nb-methods",
+   "x-prep-complement-nb-methods",
+   "x-prep-encoder-categories-fit-transform",
+   "x-prep-gaussian-nb-methods",
+   "x-prep-inverse-transforms-fit-transform",
+   "x-prep-iterative-imputer-fit",
+   "x-prep-label-encoder-inverse",
+   "x-prep-lda-methods",
+   "x-prep-maxabs-scaler-fit-transform",
+   "x-prep-mi-discrete-fit-transform",
+   "x-prep-multilabel-binarizer-fit-calls",
+   "x-prep-multinomial-nb-methods",
+   "x-prep-normalizer-fit-transform",
+   "x-prep-qda-methods",
+   "x-prep-robust-scaler-fit-transform",
+   "x-prep-score-edges-rfe-fit-transform",
+   "x-prep-score-edges-rfe-methods",
+   "x-prep-simple-imputer-fit-transform",
+   "x-prep-spline-options-fit-transform",
+   "x-prep-variance-threshold-fit-transform",
+   "sequence-lstm",
+   "sequence-gru",
+   "sequence-rmsprop",
+   "sequence-adagrad",
+   "sequence-autoarima",
+   "sequence-stl",
+   "sequence-var",
+   "sequence-mlp-classifier-partial",
+   "sequence-mlp-regressor-partial",
+   "sequence-mlp",
+   "sequence-rnn",
+   "sequence-lion",
+   "sequence-adafactor",
+   "sequence-adafactor-maximize",
+   "sequence-lamb",
+   "sequence-adamax",
+   "sequence-nadam",
+   "sequence-lr-schedulers",
+   "sequence-layernorm",
+   "sequence-theta",
+   "sequence-croston",
+   "sequence-ets",
+   "sequence-garch",
+   "sequence-prophet",
+   "sequence-moe",
+   "sequence-tape-sequential",
+   "sequence-tape-program",
+   "sequence-blocks-cnn1d",
+   "sequence-blocks-resnet1d",
+   "sequence-blocks-inceptiontime",
+   "sequence-blocks-gru-lengths",
+   "sequence-blocks-lstm-lengths",
+   "sequence-composed-transformer",
+   "sequence-composed-mamba1",
+   "sequence-composed-mamba2",
+   "sequence-composed-mamba3",
+   "sequence-composed-recurrent",
+   "sequence-composed-conv1d",
+   "sequence-composed-losses",
+   "sequence-composed-log-softmax-ctc",
+   "sequence-blocks-bigru-lengths",
+   "sequence-projected-lstm",
+   "sequence-blocks-projected-lstm",
+   "sequence-blocks-bilstm",
+   "sequence-rnn-weighted-steps",
+   "sequence-rnn-bidi-options",
+   "sequence-rnn-step-widths",
+   "sequence-rnn-padding-labels",
+   "sequence-rnn-partial-step",
+   "sequence-attention-encoder",
+   "sequence-attention-cross",
+   "sequence-nnconv-transpose",
+   "sequence-nnconv-pools",
+   "sequence-nnconv-pads",
+   "sequence-nnconv-upsample",
+   "sequence-nnconv-shuffle",
+   "sequence-composed-activations",
+   "sequence-norms-resnet1d-gn",
+   "sequence-norms-instance",
+   "sequence-composed-conv3d",
+   "sequence-composed-pool3d",
+   "sequence-composed-unet",
+   "sequence-autocast-unet",
+   "sequence-autocast-dense",
+   "sequence-autocast-conv1d",
+   "sequence-autocast-conv3d",
+   "sequence-autocast-sliding-window",
+   "sequence-resident-weights",
+   "sequence-composed-conv-transpose3d",
+   "sequence-composed-upsample3d",
+   "sequence-composed-layer-objects",
+   "sequence-composed-unet3d",
+   "sequence-composed-3d-flip",
+   "sequence-composed-afno2d",
+   "sequence-sliding-window",
+   "sequence-moe-backward",
+   "sequence-export-roundtrip",
+   "sequence-onnx-import",
+   "sequence-onnx-import-ops",
+   "sequence-onnx-import-readers",
+   "sequence-program-save-load",
+   "sequence-device-tensor",
+   "sequence-adafactor-device",
+   "sequence-lamb-device",
+   "sequence-optimizer-state",
+   "sequence-layernorm-backward",
+   "public-theta-variants",
+   "sequence-optim-rmsprop",
+   "sequence-optim-adagrad",
+   "sequence-optim-adafactor",
+   "sequence-optim-lamb",
+   "check-generic-sequence",
+   "fn-layer-norm-backward",
+   "fn-layer-norm-forward",
+   "generic-attrs-sequence",
+   "generic-digest-sequence",
+   "generic-params-sequence",
+   "generic-pickle-sequence",
+   "m-autoarima-predict",
+   "m-prophet-add-seasonality",
+   "nn-ep-layernorm",
+   "nn-ep-moe",
+   "nn-ep-rnn-state",
+   "nn-ep-sequential-conv",
+   "nn-ep-sequential-dense",
+   "nn-ep-sequential-lm",
+   "nn-pg-imported-program",
+   "nn-pg-program-decode",
+   "nn-pg-session-blocks",
+   "ops-per-step-weighted-embedding",
+   "ops-loss-fold-num-den",
+   "nn-tr-schedules",
+   "nn-tr-seqopt-state",
+   "ops-scan-cell",
+   "public-theta-variants-forecast",
+   "sequence-croston-forecast",
+   "sequence-ets-forecast",
+   "sequence-theta-forecast",
+   "ops-param-groups",
+   "ops-param-groups-program-fit",
+   "training-param-groups",
+   "sequential-param-groups",
+   "ops-scatter-segment",
+   "ops-attention-qkv",
+   "nn-cbw-custom-vjp",
+   "ops-batch-source-resume",
+   "ops-composed-cases",
+   "ops-resize",
+   "ops-conv-layers",
+   "ops-pool-window",
+   "ops-pool-adaptive",
+   "ops-layer-norms",
+   "ops-select-reduce",
+   "ops-special-count",
+   "ops-flip",
+   "ops-count-samplers",
+   "neural-scvi",
+   "ops-gnn-nn-conv",
+   "ops-gnn-dmpnn",
+   "ops-gnn-mesh-block",
+   "ops-scatter-nd-nms",
+   "ops-scatter-nd-grad",
+   "ops-spectral",
+   "ops-public-tensor-math",
+   "ops-public-control-graph",
+   "ops-layer-activations",
+   "ops-layer-attention",
+   "ops-layer-losses",
+   "ops-layer-ctc",
+   "ops-layer-ssm",
+   "trees-dt-clf",
+   "trees-dt-reg",
+   "trees-dt-random",
+   "trees-rf-weighted",
+   "trees-et-deviance",
+   "trees-gbdt-multirmse",
+   "trees-gbdt-importances",
+   "trees-bagging-clf",
+   "trees-bagging-reg",
+   "trees-adaboost-clf",
+   "trees-adaboost-reg",
+   "trees-dart-reg",
+   "trees-dart-clf",
+   "trees-dart-options",
+   "trees-random-embedding",
+   "trees-voting-clf",
+   "trees-voting-reg",
+   "trees-stacking-clf",
+   "trees-stacking-reg",
+   "trees-multioutput",
+   "trees-onevsrest",
+   "trees-calibrated",
+   "trees-oob-cv-link",
+   "trees-shap-tree",
+   "trees-shap-kernel",
+   "trees-shap-permutation",
+   "trees-import-model",
+   "trees-shap-interactions",
+   "trees-shap-gbdt",
+   "multioutput-ridge",
+   "check-generic-trees",
+   "generic-attrs-trees",
+   "generic-digest-trees",
+   "generic-params-trees",
+   "generic-pickle-trees",
+   "m-dart-score",
+   "m-dt-reg-methods",
+   "m-multioutput-clf-score",
+   "m-multioutput-ridge-score",
+   "m-stacking-reg-calls",
+   "m-voting-clf-calls",
+   "trees-adaboost-clf-methods",
+   "trees-adaboost-reg-score",
+   "trees-bagging-clf-score",
+   "trees-bagging-reg-score",
+   "trees-calibrated-score",
+   "trees-dt-clf-methods",
+   "trees-onevsrest-score",
+   "trees-random-embedding-fit-transform",
+   "trees-stacking-clf-fit-transform",
+   "trees-stacking-clf-score",
+   "trees-voting-reg-fit-transform",
+   "trees-voting-reg-methods",
+   "x-cnn-conv2d",
+   "x-cnn-conv1d",
+   "x-cnn-pool",
+   "x-cnn-trainer",
+   "x-cnn-batchnorm",
+   "x-cnn-dropout2d",
+   "x-cnn-globalpool",
+   "x-cnn-resnet-block",
+   "x-cnn-gcn",
+   "x-cnn-sage",
+   "x-cnn-conv-options",
+   "x-cnn-pool-options",
+   "x-cnn-bn-options",
+   "x-cnn-gnn-options",
+   "x-cnn-gnn-disabled-options",
+   "x-cnn-trainer-options",
+   "public-cnn-layer-fit",
+   "public-cnn-classifier-predict",
+   "nn-ep-cnn-fits",
+   "nn-ep-cnn-layers",
+   "x-ann-ivf-pq",
+   "x-ann-tsne",
+   "x-ann-tsne-pca",
+   "x-ann-cagra",
+   "x-ann-ivf-sq",
+   "x-ann-refine",
+   "x-ann-knn-graph",
+   "x-ann-knn-graph-ivf",
+   "x-ann-knn-graph-ivf-all",
+   "x-ann-filter",
+   "x-ann-ivf-rabitq",
+   "ivf-filter",
+   "x-ann-cagra-filter",
+   "x-ann-refine-euclidean",
+   "fn-refine",
+   "x-metrics-classification",
+   "x-metrics-regression",
+   "x-metrics-ranking",
+   "x-metrics-cluster",
+   "x-metrics-splitters",
+   "x-metrics-search",
+   "x-metrics-classification-report",
+   "x-metrics-permutation-test-score",
+   "public-scorer-factories",
+   "public-validation-learning-curves",
+   "public-randomized-search",
+   "check-generic-other",
+   "fn-metrics-adjusted-mutual-info-score",
+   "fn-metrics-auc",
+   "fn-metrics-average-precision-score",
+   "fn-metrics-balanced-accuracy-score",
+   "fn-metrics-brier-score-loss",
+   "fn-metrics-calinski-harabasz-score",
+   "fn-metrics-class-likelihood-ratios",
+   "fn-metrics-classification-report",
+   "fn-metrics-cohen-kappa-score",
+   "fn-metrics-contingency-matrix",
+   "fn-metrics-coverage-error",
+   "fn-metrics-d2-absolute-error-score",
+   "fn-metrics-d2-brier-score",
+   "fn-metrics-d2-log-loss-score",
+   "fn-metrics-d2-pinball-score",
+   "fn-metrics-d2-tweedie-score",
+   "fn-metrics-davies-bouldin-score",
+   "fn-metrics-dcg-score",
+   "fn-metrics-det-curve",
+   "fn-metrics-explained-variance-score",
+   "fn-metrics-fbeta-score",
+   "fn-metrics-hamming-loss",
+   "fn-metrics-hinge-loss",
+   "fn-metrics-jaccard-score",
+   "fn-metrics-label-ranking-average-precision-score",
+   "fn-metrics-label-ranking-loss",
+   "fn-metrics-matthews-corrcoef",
+   "fn-metrics-max-error",
+   "fn-metrics-mean-absolute-percentage-error",
+   "fn-metrics-mean-gamma-deviance",
+   "fn-metrics-mean-pinball-loss",
+   "fn-metrics-mean-poisson-deviance",
+   "fn-metrics-mean-squared-log-error",
+   "fn-metrics-mean-tweedie-deviance",
+   "fn-metrics-median-absolute-error",
+   "fn-metrics-multilabel-confusion-matrix",
+   "fn-metrics-ndcg-score",
+   "fn-metrics-normalized-mutual-info-score",
+   "fn-metrics-pair-confusion-matrix",
+   "fn-metrics-precision-recall-fscore-support",
+   "fn-metrics-roc-curve",
+   "fn-metrics-root-mean-squared-log-error",
+   "fn-metrics-top-k-accuracy-score",
+   "fn-metrics-zero-one-loss",
+   "fn-msel-check-cv",
+   "fn-msel-cross-val-predict",
+   "fn-msel-cross-val-score",
+   "fn-msel-cross-validate",
+   "fn-msel-default-folds",
+   "fn-msel-learning-curve",
+   "fn-msel-permutation-test-score",
+   "fn-msel-split-descriptor",
+   "fn-msel-train-test-split",
+   "fn-msel-validation-curve",
+   "generic-attrs-other",
+   "generic-digest-other",
+   "generic-params-other",
+   "generic-pickle-other",
+   "fn-fft-c2c",
+   "fn-fft-real",
+   "fn-fft-nd",
+   "fn-fft-helpers",
+   "fn-fft-sht",
+   "fn-image-resample",
+   "pmx-vpc",
+   "pmx-vpc-pc-blq",
+   "pmx-npde",
+   "pmx-npde-inverse",
+   "pmx-nlme-replicates",
+   "fn-survival-km",
+   "fn-survival-logrank",
+   "fn-survival-cox",
+   "fn-survival-metrics",
+   "fn-stats-rank",
+   "fn-stats-ttest",
+   "fn-stats-fdr"
+  ],
+  "families": {
+   "_mojolearn_arima_host": {
+    "loaded": false,
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097
+   },
+   "_mojolearn_byte_lm_host": {
+    "loaded": false,
+    "sha256": "a218233da8f855834102db6707985194b29a2115e1d6a14139ed91a9ad92c8b0",
+    "size": 1706489
+   },
+   "_mojolearn_core_host": {
+    "column": "cpu",
+    "sha256": "3db55c4038f7249dba738d0707b9534b95062b9b5e07f207fc3aa7e31e3a701d",
+    "size": 1882961,
+    "sabotage": false
+   },
+   "_mojolearn_dart_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   },
+   "_mojolearn_decomp_host": {
+    "loaded": false,
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729
+   },
+   "_mojolearn_density_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_embedding_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_embedding_infer_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_estimators_host": {
+    "loaded": false,
+    "sha256": "6a4bad7ffdb4b8244c4b4abab5d2ab7760a6f7547b083f78925725eae739ce02",
+    "size": 1526249
+   },
+   "_mojolearn_forecast_host": {
+    "loaded": false,
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097
+   },
+   "_mojolearn_forest_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   },
+   "_mojolearn_gbdt_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   },
+   "_mojolearn_gp_host": {
+    "loaded": false,
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505
+   },
+   "_mojolearn_gp_infer_host": {
+    "loaded": false,
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505
+   },
+   "_mojolearn_hdbscan_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_hdbscan_infer_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_iforest_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   },
+   "_mojolearn_ivf_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_ivf_search_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_kernel_methods_host": {
+    "loaded": false,
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505
+   },
+   "_mojolearn_linalg_host": {
+    "loaded": false,
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697
+   },
+   "_mojolearn_linkage_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_mamba_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_metrics_host": {
+    "loaded": false,
+    "sha256": "e5f6a3ff092830ab2ef32d06e6f08729a889f83d2bb376a455939035476c0a8a",
+    "size": 772545
+   },
+   "_mojolearn_mixture_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_mixture_infer_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_native_byte_lm_host": {
+    "loaded": false,
+    "sha256": "a218233da8f855834102db6707985194b29a2115e1d6a14139ed91a9ad92c8b0",
+    "size": 1706489
+   },
+   "_mojolearn_native_byte_trainer_host": {
+    "loaded": false,
+    "sha256": "25ba0d36d3d838e1a93f6f0904a757d06f0574ebb000282f3475853c60bad212",
+    "size": 6966025
+   },
+   "_mojolearn_native_catalog_host": {
+    "loaded": false,
+    "sha256": "a5dd059731d52a3dbb6975b9a85a3debb60f9398294eeefa2d952c6846a71ef6",
+    "size": 4197345
+   },
+   "_mojolearn_native_classical_cluster_host": {
+    "loaded": false,
+    "sha256": "61863867f0439886225b39d8df66b7d69c080cb92b2bb0dc23db2e92f4a5dbe0",
+    "size": 12773977
+   },
+   "_mojolearn_native_classical_decomp_host": {
+    "loaded": false,
+    "sha256": "3989b30364359512e9148bf4c871675f9197755998cfaf1e0ecf385f27d4deac",
+    "size": 11848337
+   },
+   "_mojolearn_native_classical_family_host": {
+    "loaded": false,
+    "sha256": "8069045617f95e5b2be5d71378b5c55afef28b6e213deb5d185e9a64a578bed5",
+    "size": 9869913
+   },
+   "_mojolearn_native_classical_host": {
+    "loaded": false,
+    "sha256": "d064fcc81289644e562d440072d705142a201b858a8e8a960ac0c14a243dfcce",
+    "size": 9210649
+   },
+   "_mojolearn_native_classical_linalg_host": {
+    "loaded": false,
+    "sha256": "ffde427e0004b2a6c5914f8eac524cbbd4159ce7e9e0a39bf439f886e73795b0",
+    "size": 8206937
+   },
+   "_mojolearn_native_classical_linear_host": {
+    "loaded": false,
+    "sha256": "0a371c72d5e70828e36246b2ac83eb1a99449e8b37d21ad018c183634a5743a6",
+    "size": 7080569
+   },
+   "_mojolearn_native_classical_metrics_host": {
+    "loaded": false,
+    "sha256": "2b329eb131ffdc7a7a03e3414876a7bb39403ba25e8627bd0516f1e9ca48817d",
+    "size": 6203961
+   },
+   "_mojolearn_native_classical_prep_host": {
+    "loaded": false,
+    "sha256": "df02d585368387abb81760d5fdedec19dd15fcc25e307c8d7be5553cd9c51a9a",
+    "size": 12688209
+   },
+   "_mojolearn_native_classical_trees_host": {
+    "loaded": false,
+    "sha256": "c5622e9ba0f05f333b9e637eb29e3ed1a342ee69953fa48d8fae65cff65a7ae3",
+    "size": 11868761
+   },
+   "_mojolearn_native_cluster_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_native_composition_host": {
+    "loaded": false,
+    "sha256": "e3ab7cfe72bbb23cbd81389f861ec1406e2dfeb6104bd2a79dd8b23931525ee3",
+    "size": 30759825
+   },
+   "_mojolearn_native_forest_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   },
+   "_mojolearn_native_host": {
+    "loaded": false,
+    "sha256": "3db55c4038f7249dba738d0707b9534b95062b9b5e07f207fc3aa7e31e3a701d",
+    "size": 1882961
+   },
+   "_mojolearn_native_image_host": {
+    "loaded": false,
+    "sha256": "276f801840fdf2b086f664ec7e7c0c57f21870ff45340307a42af4e2d10d91e4",
+    "size": 3475969
+   },
+   "_mojolearn_native_kernel_host": {
+    "loaded": false,
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505
+   },
+   "_mojolearn_native_linalg_host": {
+    "loaded": false,
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697
+   },
+   "_mojolearn_native_linear_host": {
+    "loaded": false,
+    "sha256": "6a4bad7ffdb4b8244c4b4abab5d2ab7760a6f7547b083f78925725eae739ce02",
+    "size": 1526249
+   },
+   "_mojolearn_native_manifold_host": {
+    "loaded": false,
+    "sha256": "06c36887308508a22a65ce7ddc2684af7f4b7fd6075ab850d2b32e40cc89e433",
+    "size": 5757521
+   },
+   "_mojolearn_native_metrics_host": {
+    "loaded": false,
+    "sha256": "e5f6a3ff092830ab2ef32d06e6f08729a889f83d2bb376a455939035476c0a8a",
+    "size": 772545
+   },
+   "_mojolearn_native_neural_doors_host": {
+    "loaded": false,
+    "sha256": "e1147e214cc74d3a6c47975f95364664635caaa4a09df3f9a901d1a1b948f642",
+    "size": 11029049
+   },
+   "_mojolearn_native_neural_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_native_nlme_ext_host": {
+    "loaded": false,
+    "sha256": "2eaacb6c69f3241b6f338ea2aeb495bc25588ee4039bdcc6aba19319b75e137c",
+    "size": 2504921
+   },
+   "_mojolearn_native_nlme_host": {
+    "loaded": false,
+    "sha256": "a8bed7a7650946bd8ddeafc63a3abb8937f7b2f4119efa374ca58606f679f9e3",
+    "size": 6113825
+   },
+   "_mojolearn_native_orchestration_host": {
+    "loaded": false,
+    "sha256": "414846f9982a79c41523dfdcfa163fb90e90ef4724e3daa1b5cb867743e27a6b",
+    "size": 22343041
+   },
+   "_mojolearn_native_parallel_host": {
+    "loaded": false,
+    "sha256": "493f5fa02374cefb05f7ec9d5a0077779a9a195fe8de1206e8780784b2413d9c",
+    "size": 32021913
+   },
+   "_mojolearn_native_pkpd_host": {
+    "loaded": false,
+    "sha256": "706f28d4c326fd0ae5f7dd4f48c9fda6f65a8bf23fdc2ea611b05042f0e71bdd",
+    "size": 4037113
+   },
+   "_mojolearn_native_prep_host": {
+    "loaded": false,
+    "sha256": "5e6717a8f801c4c4c9c82be5876f91eca98faccda73d6a873f905c559b91d7bf",
+    "size": 1219537
+   },
+   "_mojolearn_native_score_host": {
+    "loaded": false,
+    "sha256": "09791d0360b15d9e8b16663b962607eeef2feb6e691e38a06d68fe3bc9be886d",
+    "size": 526785
+   },
+   "_mojolearn_native_series_host": {
+    "loaded": false,
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097
+   },
+   "_mojolearn_native_tokenizer_host": {
+    "loaded": false,
+    "sha256": "64ac8d1d7497775e4d3db1ac4f361f0e78fc956ff13efad24d17eb9ca8eed7f9",
+    "size": 18194185
+   },
+   "_mojolearn_native_x_decomp_host": {
+    "loaded": false,
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729
+   },
+   "_mojolearn_native_x_fft_host": {
+    "loaded": false,
+    "sha256": "c5b51fce837cdf7259c039612622cf0f8d644aa0a52e718c94b01751f9fceb09",
+    "size": 3385857
+   },
+   "_mojolearn_native_x_host": {
+    "loaded": false,
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145
+   },
+   "_mojolearn_native_x_linear_host": {
+    "loaded": false,
+    "sha256": "5fc64f82248d6ef305112f6e32557aab896e91dcce6a8fa5d488253f0de0189b",
+    "size": 1841753
+   },
+   "_mojolearn_native_x_metrics_host": {
+    "loaded": false,
+    "sha256": "13c54ebc2dac838bb008f153da66f34cb5ed74329f6b1cc9d809f01b83de3616",
+    "size": 571881
+   },
+   "_mojolearn_native_x_pmx_host": {
+    "loaded": false,
+    "sha256": "8c0ea904c56249e8d2bafde979891a94f0744daebdc15aeb4b5a11edcae8a6a3",
+    "size": 4078081
+   },
+   "_mojolearn_native_x_prep_host": {
+    "loaded": false,
+    "sha256": "1815083a83216acfa7c110ae5ed96a81c64807a9f32c92c7ee88c12166c49842",
+    "size": 5798393
+   },
+   "_mojolearn_native_x_stats_host": {
+    "loaded": false,
+    "sha256": "3c0f9719ac20f07396278001d7dbd09ce6d6cba7bb86310d9d0ab4003171b059",
+    "size": 3258969
+   },
+   "_mojolearn_native_x_survival_host": {
+    "loaded": false,
+    "sha256": "c215ca700e1971e43cb99f5b567ea4e955fc0d6aa8fce783acaca9b1954df816",
+    "size": 4446761
+   },
+   "_mojolearn_native_xseq_host": {
+    "loaded": false,
+    "sha256": "3d6333ed7986760bd0532f915036dccbf5efa088ee6d234c1143ba00fc38912e",
+    "size": 13507385
+   },
+   "_mojolearn_neural_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_nlme_ext_host": {
+    "loaded": false,
+    "sha256": "2eaacb6c69f3241b6f338ea2aeb495bc25588ee4039bdcc6aba19319b75e137c",
+    "size": 2504921
+   },
+   "_mojolearn_nlme_host": {
+    "loaded": false,
+    "sha256": "a8bed7a7650946bd8ddeafc63a3abb8937f7b2f4119efa374ca58606f679f9e3",
+    "size": 6113825
+   },
+   "_mojolearn_pkpd_host": {
+    "loaded": false,
+    "sha256": "706f28d4c326fd0ae5f7dd4f48c9fda6f65a8bf23fdc2ea611b05042f0e71bdd",
+    "size": 4037113
+   },
+   "_mojolearn_preprocessing_host": {
+    "loaded": false,
+    "sha256": "5e6717a8f801c4c4c9c82be5876f91eca98faccda73d6a873f905c559b91d7bf",
+    "size": 1219537
+   },
+   "_mojolearn_resample_host": {
+    "loaded": false,
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097
+   },
+   "_mojolearn_rf_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   },
+   "_mojolearn_runtime_byte_trainer_host": {
+    "loaded": false,
+    "sha256": "25ba0d36d3d838e1a93f6f0904a757d06f0574ebb000282f3475853c60bad212",
+    "size": 6966025
+   },
+   "_mojolearn_runtime_catalog_host": {
+    "loaded": false,
+    "sha256": "a5dd059731d52a3dbb6975b9a85a3debb60f9398294eeefa2d952c6846a71ef6",
+    "size": 4197345
+   },
+   "_mojolearn_runtime_classical_host": {
+    "column": "cpu",
+    "sha256": "d064fcc81289644e562d440072d705142a201b858a8e8a960ac0c14a243dfcce",
+    "size": 9210649,
+    "sabotage": false
+   },
+   "_mojolearn_runtime_cluster_host": {
+    "loaded": false,
+    "sha256": "61863867f0439886225b39d8df66b7d69c080cb92b2bb0dc23db2e92f4a5dbe0",
+    "size": 12773977
+   },
+   "_mojolearn_runtime_composition_host": {
+    "loaded": false,
+    "sha256": "e3ab7cfe72bbb23cbd81389f861ec1406e2dfeb6104bd2a79dd8b23931525ee3",
+    "size": 30759825
+   },
+   "_mojolearn_runtime_decomp_host": {
+    "loaded": false,
+    "sha256": "3989b30364359512e9148bf4c871675f9197755998cfaf1e0ecf385f27d4deac",
+    "size": 11848337
+   },
+   "_mojolearn_runtime_family_host": {
+    "loaded": false,
+    "sha256": "8069045617f95e5b2be5d71378b5c55afef28b6e213deb5d185e9a64a578bed5",
+    "size": 9869913
+   },
+   "_mojolearn_runtime_linalg_host": {
+    "loaded": false,
+    "sha256": "ffde427e0004b2a6c5914f8eac524cbbd4159ce7e9e0a39bf439f886e73795b0",
+    "size": 8206937
+   },
+   "_mojolearn_runtime_linear_host": {
+    "loaded": false,
+    "sha256": "0a371c72d5e70828e36246b2ac83eb1a99449e8b37d21ad018c183634a5743a6",
+    "size": 7080569
+   },
+   "_mojolearn_runtime_manifold_host": {
+    "loaded": false,
+    "sha256": "06c36887308508a22a65ce7ddc2684af7f4b7fd6075ab850d2b32e40cc89e433",
+    "size": 5757521
+   },
+   "_mojolearn_runtime_metrics_host": {
+    "loaded": false,
+    "sha256": "2b329eb131ffdc7a7a03e3414876a7bb39403ba25e8627bd0516f1e9ca48817d",
+    "size": 6203961
+   },
+   "_mojolearn_runtime_model_selection_host": {
+    "loaded": false,
+    "sha256": "414846f9982a79c41523dfdcfa163fb90e90ef4724e3daa1b5cb867743e27a6b",
+    "size": 22343041
+   },
+   "_mojolearn_runtime_neural_host": {
+    "loaded": false,
+    "sha256": "e1147e214cc74d3a6c47975f95364664635caaa4a09df3f9a901d1a1b948f642",
+    "size": 11029049
+   },
+   "_mojolearn_runtime_parallel_host": {
+    "loaded": false,
+    "sha256": "493f5fa02374cefb05f7ec9d5a0077779a9a195fe8de1206e8780784b2413d9c",
+    "size": 32021913
+   },
+   "_mojolearn_runtime_prep_host": {
+    "loaded": false,
+    "sha256": "df02d585368387abb81760d5fdedec19dd15fcc25e307c8d7be5553cd9c51a9a",
+    "size": 12688209
+   },
+   "_mojolearn_runtime_sequential_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_runtime_trees_host": {
+    "loaded": false,
+    "sha256": "c5622e9ba0f05f333b9e637eb29e3ed1a342ee69953fa48d8fae65cff65a7ae3",
+    "size": 11868761
+   },
+   "_mojolearn_runtime_xseq_host": {
+    "loaded": false,
+    "sha256": "3d6333ed7986760bd0532f915036dccbf5efa088ee6d234c1143ba00fc38912e",
+    "size": 13507385
+   },
+   "_mojolearn_score_host": {
+    "loaded": false,
+    "sha256": "09791d0360b15d9e8b16663b962607eeef2feb6e691e38a06d68fe3bc9be886d",
+    "size": 526785
+   },
+   "_mojolearn_solver_host": {
+    "loaded": false,
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697
+   },
+   "_mojolearn_spectral_host": {
+    "loaded": false,
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793
+   },
+   "_mojolearn_svm_host": {
+    "loaded": false,
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505
+   },
+   "_mojolearn_tokenizer_host": {
+    "column": "cpu",
+    "sha256": "64ac8d1d7497775e4d3db1ac4f361f0e78fc956ff13efad24d17eb9ca8eed7f9",
+    "size": 18194185,
+    "sabotage": false
+   },
+   "_mojolearn_training_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_transformer_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_trees_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   },
+   "_mojolearn_tsa_host": {
+    "loaded": false,
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097
+   },
+   "_mojolearn_umap_host": {
+    "loaded": false,
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729
+   },
+   "_mojolearn_x_ann_host": {
+    "loaded": false,
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145
+   },
+   "_mojolearn_x_cluster_host": {
+    "loaded": false,
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145
+   },
+   "_mojolearn_x_cnn_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_x_decomp_host": {
+    "loaded": false,
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729
+   },
+   "_mojolearn_x_fft_host": {
+    "loaded": false,
+    "sha256": "c5b51fce837cdf7259c039612622cf0f8d644aa0a52e718c94b01751f9fceb09",
+    "size": 3385857
+   },
+   "_mojolearn_x_image_host": {
+    "loaded": false,
+    "sha256": "276f801840fdf2b086f664ec7e7c0c57f21870ff45340307a42af4e2d10d91e4",
+    "size": 3475969
+   },
+   "_mojolearn_x_linear_host": {
+    "loaded": false,
+    "sha256": "5fc64f82248d6ef305112f6e32557aab896e91dcce6a8fa5d488253f0de0189b",
+    "size": 1841753
+   },
+   "_mojolearn_x_metrics_host": {
+    "loaded": false,
+    "sha256": "13c54ebc2dac838bb008f153da66f34cb5ed74329f6b1cc9d809f01b83de3616",
+    "size": 571881
+   },
+   "_mojolearn_x_neighbors_host": {
+    "loaded": false,
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145
+   },
+   "_mojolearn_x_pmx_host": {
+    "loaded": false,
+    "sha256": "8c0ea904c56249e8d2bafde979891a94f0744daebdc15aeb4b5a11edcae8a6a3",
+    "size": 4078081
+   },
+   "_mojolearn_x_prep_host": {
+    "loaded": false,
+    "sha256": "1815083a83216acfa7c110ae5ed96a81c64807a9f32c92c7ee88c12166c49842",
+    "size": 5798393
+   },
+   "_mojolearn_x_sequence_host": {
+    "loaded": false,
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961
+   },
+   "_mojolearn_x_stats_host": {
+    "loaded": false,
+    "sha256": "3c0f9719ac20f07396278001d7dbd09ce6d6cba7bb86310d9d0ab4003171b059",
+    "size": 3258969
+   },
+   "_mojolearn_x_survival_host": {
+    "loaded": false,
+    "sha256": "c215ca700e1971e43cb99f5b567ea4e955fc0d6aa8fce783acaca9b1954df816",
+    "size": 4446761
+   },
+   "_mojolearn_x_trees_host": {
+    "loaded": false,
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153
+   }
+  }
+ },
+ "package": {
+  "version": "0.9.1.dev0+d3871a85f1d3",
+  "package_dir": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn",
+  "side": "cpu",
+  "loaded_backend": "cpu",
+  "numpy": "2.5.5",
+  "python": "3.12.16",
+  "par_devices": "0",
+  "binding_provenance_protocol": "loaded-native-v2",
+  "bindings": [
+   {
+    "module": "mojolearn._host._mojolearn_arima_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_byte_lm_host",
+    "sha256": "a218233da8f855834102db6707985194b29a2115e1d6a14139ed91a9ad92c8b0",
+    "size": 1706489,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_byte_lm_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_core_host",
+    "sha256": "3db55c4038f7249dba738d0707b9534b95062b9b5e07f207fc3aa7e31e3a701d",
+    "size": 1882961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_dart_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_decomp_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_density_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_infer_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_estimators_host",
+    "sha256": "6a4bad7ffdb4b8244c4b4abab5d2ab7760a6f7547b083f78925725eae739ce02",
+    "size": 1526249,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_forecast_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_forest_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gbdt_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_infer_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_infer_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_iforest_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_search_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_kernel_methods_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linalg_host",
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linkage_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mamba_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_metrics_host",
+    "sha256": "e5f6a3ff092830ab2ef32d06e6f08729a889f83d2bb376a455939035476c0a8a",
+    "size": 772545,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_infer_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_neural_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_ext_host",
+    "sha256": "2eaacb6c69f3241b6f338ea2aeb495bc25588ee4039bdcc6aba19319b75e137c",
+    "size": 2504921,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_nlme_ext_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_host",
+    "sha256": "a8bed7a7650946bd8ddeafc63a3abb8937f7b2f4119efa374ca58606f679f9e3",
+    "size": 6113825,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_nlme_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_preprocessing_host",
+    "sha256": "5e6717a8f801c4c4c9c82be5876f91eca98faccda73d6a873f905c559b91d7bf",
+    "size": 1219537,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_resample_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_rf_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_byte_trainer_host",
+    "sha256": "25ba0d36d3d838e1a93f6f0904a757d06f0574ebb000282f3475853c60bad212",
+    "size": 6966025,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_byte_trainer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_catalog_host",
+    "sha256": "a5dd059731d52a3dbb6975b9a85a3debb60f9398294eeefa2d952c6846a71ef6",
+    "size": 4197345,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_catalog_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_classical_host",
+    "sha256": "d064fcc81289644e562d440072d705142a201b858a8e8a960ac0c14a243dfcce",
+    "size": 9210649,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_cluster_host",
+    "sha256": "61863867f0439886225b39d8df66b7d69c080cb92b2bb0dc23db2e92f4a5dbe0",
+    "size": 12773977,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_composition_host",
+    "sha256": "e3ab7cfe72bbb23cbd81389f861ec1406e2dfeb6104bd2a79dd8b23931525ee3",
+    "size": 30759825,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_composition_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_decomp_host",
+    "sha256": "3989b30364359512e9148bf4c871675f9197755998cfaf1e0ecf385f27d4deac",
+    "size": 11848337,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_family_host",
+    "sha256": "8069045617f95e5b2be5d71378b5c55afef28b6e213deb5d185e9a64a578bed5",
+    "size": 9869913,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_family_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linalg_host",
+    "sha256": "ffde427e0004b2a6c5914f8eac524cbbd4159ce7e9e0a39bf439f886e73795b0",
+    "size": 8206937,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linear_host",
+    "sha256": "0a371c72d5e70828e36246b2ac83eb1a99449e8b37d21ad018c183634a5743a6",
+    "size": 7080569,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_manifold_host",
+    "sha256": "06c36887308508a22a65ce7ddc2684af7f4b7fd6075ab850d2b32e40cc89e433",
+    "size": 5757521,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_manifold_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_metrics_host",
+    "sha256": "2b329eb131ffdc7a7a03e3414876a7bb39403ba25e8627bd0516f1e9ca48817d",
+    "size": 6203961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_model_selection_host",
+    "sha256": "414846f9982a79c41523dfdcfa163fb90e90ef4724e3daa1b5cb867743e27a6b",
+    "size": 22343041,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_orchestration_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_neural_host",
+    "sha256": "e1147e214cc74d3a6c47975f95364664635caaa4a09df3f9a901d1a1b948f642",
+    "size": 11029049,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_doors_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_parallel_host",
+    "sha256": "493f5fa02374cefb05f7ec9d5a0077779a9a195fe8de1206e8780784b2413d9c",
+    "size": 32021913,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_parallel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_prep_host",
+    "sha256": "df02d585368387abb81760d5fdedec19dd15fcc25e307c8d7be5553cd9c51a9a",
+    "size": 12688209,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_trees_host",
+    "sha256": "c5622e9ba0f05f333b9e637eb29e3ed1a342ee69953fa48d8fae65cff65a7ae3",
+    "size": 11868761,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_trees_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_xseq_host",
+    "sha256": "3d6333ed7986760bd0532f915036dccbf5efa088ee6d234c1143ba00fc38912e",
+    "size": 13507385,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_xseq_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_score_host",
+    "sha256": "09791d0360b15d9e8b16663b962607eeef2feb6e691e38a06d68fe3bc9be886d",
+    "size": 526785,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_score_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_solver_host",
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_spectral_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_svm_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tokenizer_host",
+    "sha256": "64ac8d1d7497775e4d3db1ac4f361f0e78fc956ff13efad24d17eb9ca8eed7f9",
+    "size": 18194185,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_tokenizer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_training_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_transformer_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_trees_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tsa_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_umap_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_ann_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_cluster_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_cnn_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_decomp_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_fft_host",
+    "sha256": "c5b51fce837cdf7259c039612622cf0f8d644aa0a52e718c94b01751f9fceb09",
+    "size": 3385857,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_fft_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_linear_host",
+    "sha256": "5fc64f82248d6ef305112f6e32557aab896e91dcce6a8fa5d488253f0de0189b",
+    "size": 1841753,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_metrics_host",
+    "sha256": "13c54ebc2dac838bb008f153da66f34cb5ed74329f6b1cc9d809f01b83de3616",
+    "size": 571881,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_neighbors_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_prep_host",
+    "sha256": "1815083a83216acfa7c110ae5ed96a81c64807a9f32c92c7ee88c12166c49842",
+    "size": 5798393,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_sequence_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_stats_host",
+    "sha256": "3c0f9719ac20f07396278001d7dbd09ce6d6cba7bb86310d9d0ab4003171b059",
+    "size": 3258969,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_stats_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_survival_host",
+    "sha256": "c215ca700e1971e43cb99f5b567ea4e955fc0d6aa8fce783acaca9b1954df816",
+    "size": 4446761,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_survival_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_trees_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   }
+  ]
+ },
+ "resume_signature": {
+  "schema": 2,
+  "source_sha256": "baf22c65543f5301e504c447d6a42d9f37fe3fb89e12aa7af07c2f527f380ca0",
+  "options": {
+   "require_backend": null,
+   "require_cpu": false,
+   "fail_on_refused": false,
+   "jobs": 1,
+   "lanes": "fn-spectral-embedding,fn-resample-permutation-test,fn-resample-bootstrap,fn-resample-monte-carlo,sequence-projected-lstm,fn-connected-components,fn-refine",
+   "skip": "",
+   "fixtures": "",
+   "repeats": 1,
+   "vendor": null,
+   "side": "cpu",
+   "cpu_vendor": null,
+   "allow_fast": false,
+   "batch_alone": 16,
+   "partial_column": "",
+   "no_batch": false,
+   "no_rlpair": false,
+   "batch_grad": false,
+   "batch_scale": false,
+   "ragged": false,
+   "step_full": false,
+   "diff": null,
+   "require_columns": null,
+   "owed_json": "",
+   "merge": null,
+   "allow_separate_builds": false
+  },
+  "environment_sha256": "11acafb46175228eac9d7a5f1996bf5689bf41fd30fe943aba7190472b2b8e5f",
+  "environment_digests": {
+   "NUMEXPR_NUM_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "OMP_THREAD_LIMIT": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "NUMEXPR_MAX_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "OPENBLAS_NUM_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "MOJOLEARN_HOST_SURFACE": "dda6369408abfb998cf4709e62cc5bb7dcf3c20bbcb14683a14717f82bad8e70",
+   "VECLIB_MAXIMUM_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "OMP_DYNAMIC": "4e523a5ae5b4636c75901b79fafbd3912e41dc7987414e688b09d4b436ff22b3",
+   "MOJOLEARN_CPU_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "MOJOLEARN_NUMERIC_MODE": "319e2ba078f51cfad133ae161e413fb38dcfdd3b5348907aa82d909f8d86d800",
+   "BLIS_NUM_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "OMP_MAX_ACTIVE_LEVELS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_NUM_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+   "MKL_NUM_THREADS": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+  },
+  "provenance": {
+   "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+   "mode": "identical",
+   "vendor": "cpu-intel-r-xeon-r-6975p-c",
+   "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+   "python": "3.12.16",
+   "numpy": "2.5.5",
+   "fixtures": {
+    "base": {
+     "X": "b5b0a0005efa3788",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "308c22120b664e5b"
+    },
+    "ties": {
+     "X": "186fe2109fc34ad5",
+     "y_clf": "f33cf521f758ae3c",
+     "y_reg": "047d4652a4d56bc3"
+    },
+    "hashed": {
+     "X": "c93497b26fe65cda",
+     "y_clf": "d104ead2f62bdd03",
+     "y_reg": "ce4959d8070bb069"
+    },
+    "wide": {
+     "X": "35f6a8481e649eb8",
+     "y_clf": "276ebacc29267948",
+     "y_reg": "611fc5dd6367bef5"
+    },
+    "denormal": {
+     "X": "752323c375a1cbf5",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "denormal_ftz": {
+     "X": "34c156b0d0e8a891",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "dupes": {
+     "X": "9d9d9db7c7785a14",
+     "y_clf": "d390ee2944b13e1d",
+     "y_reg": "135ce10f2a0817fe"
+    },
+    "odd": {
+     "X": "93d9611a09107bb9",
+     "y_clf": "273a388a705a4f40",
+     "y_reg": "25f3d126c81ca0ec"
+    },
+    "negative": {
+     "X": "08106ffff3256313",
+     "y_clf": "294ce4d7dadaf0bb",
+     "y_reg": "ce1914d5f78f5707"
+    }
+   },
+   "heldout": {
+    "base": {
+     "X": "d4de6b4eb682c465"
+    },
+    "ties": {
+     "X": "d1ba686494256660"
+    },
+    "hashed": {
+     "X": "9dc786ade4574aff"
+    },
+    "wide": {
+     "X": "d52a1af18a3c2f1c"
+    },
+    "denormal": {
+     "X": "5061056b118d07d0"
+    },
+    "denormal_ftz": {
+     "X": "a8c3d1a560b5cabb"
+    },
+    "dupes": {
+     "X": "e4b16c115962dfcd"
+    },
+    "odd": {
+     "X": "32ea0bbed60b8e6c"
+    },
+    "negative": {
+     "X": "45b539a3f66ce25d"
+    }
+   }
+  }
+ },
+ "execution_leases": [
+  {
+   "kind": "mac_slot",
+   "token_present": false,
+   "token_sha256": null
+  }
+ ],
+ "run": {
+  "schema": 1,
+  "device": {
+   "kind": "cpu",
+   "backend": "cpu",
+   "model": "Intel(R) Xeon(R) 6975P-C",
+   "count_used": 4,
+   "unit": "cpu threads"
+  },
+  "driver": {
+   "glibc": "2.39"
+  },
+  "mojo": null,
+  "python": {
+   "version": "3.12.16",
+   "implementation": "CPython"
+  },
+  "wheels": [
+   {
+    "name": "mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl",
+    "sha256": "960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c",
+    "version": "0.9.1.dev0+d3871a85f1d3"
+   }
+  ],
+  "box": {
+   "provider": "github",
+   "id": "46839974615/1/wheel-column-stats-0of1",
+   "source": "IDENTITY_RECORD_BOX"
+  },
+  "host": {
+   "kernel": "Linux 7.0.0-1018-aws x86_64",
+   "hostname_sha256": "581d540a2e18838f"
+  },
+  "unavailable": {
+   "mojo": "no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)"
+  },
+  "started_utc": "2026-12-02T08:18:48Z",
+  "finished_utc": "2026-12-02T08:18:57Z",
+  "seconds_total": 8.977,
+  "attempts": 1,
+  "seconds_per_lane": {
+   "fn-connected-components": 0.051,
+   "fn-refine": 0.017,
+   "fn-spectral-embedding": 0.314,
+   "fn-resample-bootstrap": 0.131,
+   "fn-resample-permutation-test": 0.128,
+   "fn-resample-monte-carlo": 0.028,
+   "sequence-projected-lstm": 0.038
+  }
+ },
+ "timing_env": {
+  "schema": 1,
+  "harness_timing": 2,
+  "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+  "arch": "x86_64",
+  "logical_cpus": 4,
+  "affinity_cpus": 4,
+  "cgroup_cpu_quota": null,
+  "threads": {
+   "MOJOLEARN_CPU_THREADS": "4",
+   "MOJOLEARN_VERIFY_CPU_THREADS": null,
+   "MOJOLEARN_BENCH_THREADS": null,
+   "MOJOLEARN_FOREST_ROW_THREADS": null,
+   "OMP_NUM_THREADS": "4",
+   "MKL_NUM_THREADS": "4",
+   "OPENBLAS_NUM_THREADS": "4",
+   "VECLIB_MAXIMUM_THREADS": "4",
+   "NUMEXPR_NUM_THREADS": "4",
+   "BLIS_NUM_THREADS": "4"
+  },
+  "concurrency": null,
+  "other_identity_processes": 0,
+  "started_utc": "2026-12-02T08:18:48Z"
+ }
+}

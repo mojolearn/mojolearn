@@ -1,0 +1,5036 @@
+{
+ "mode": "identical",
+ "repeats": 1,
+ "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+ "vendor": "nvidia-l40s",
+ "side": "gpu",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "commit_source": "git rev-parse HEAD",
+ "heldout_seed": 1,
+ "fixtures": {
+  "base": {
+   "X": "b5b0a0005efa3788",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "308c22120b664e5b"
+  },
+  "ties": {
+   "X": "186fe2109fc34ad5",
+   "y_clf": "f33cf521f758ae3c",
+   "y_reg": "047d4652a4d56bc3"
+  },
+  "hashed": {
+   "X": "c93497b26fe65cda",
+   "y_clf": "d104ead2f62bdd03",
+   "y_reg": "ce4959d8070bb069"
+  },
+  "wide": {
+   "X": "35f6a8481e649eb8",
+   "y_clf": "276ebacc29267948",
+   "y_reg": "611fc5dd6367bef5"
+  },
+  "denormal": {
+   "X": "752323c375a1cbf5",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "denormal_ftz": {
+   "X": "34c156b0d0e8a891",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "dupes": {
+   "X": "9d9d9db7c7785a14",
+   "y_clf": "d390ee2944b13e1d",
+   "y_reg": "135ce10f2a0817fe"
+  },
+  "odd": {
+   "X": "93d9611a09107bb9",
+   "y_clf": "273a388a705a4f40",
+   "y_reg": "25f3d126c81ca0ec"
+  },
+  "negative": {
+   "X": "08106ffff3256313",
+   "y_clf": "294ce4d7dadaf0bb",
+   "y_reg": "ce1914d5f78f5707"
+  }
+ },
+ "heldout": {
+  "base": {
+   "X": "d4de6b4eb682c465"
+  },
+  "ties": {
+   "X": "d1ba686494256660"
+  },
+  "hashed": {
+   "X": "9dc786ade4574aff"
+  },
+  "wide": {
+   "X": "d52a1af18a3c2f1c"
+  },
+  "denormal": {
+   "X": "5061056b118d07d0"
+  },
+  "denormal_ftz": {
+   "X": "a8c3d1a560b5cabb"
+  },
+  "dupes": {
+   "X": "e4b16c115962dfcd"
+  },
+  "odd": {
+   "X": "32ea0bbed60b8e6c"
+  },
+  "negative": {
+   "X": "45b539a3f66ce25d"
+  }
+ },
+ "cells": {
+  "linear-svc/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "4884beef77cd9f50"
+   ],
+   "parts": [
+    {
+     "coef": "1578a9376d2ef69d",
+     "intercept": "e3c8fe3fb8a47ff2",
+     "decision": "87d28755f0132efe"
+    }
+   ],
+   "infer": [
+    "c38740d97b2684f4"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "03184fc189872898"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 4.296328219817951,
+    "stages": {
+     "repeat=1/train": 4.274507991038263,
+     "repeat=1/infer-save-reload": 0.0017139471601694822,
+     "repeat=1/batch": 0.017629899783059955,
+     "repeat=1/batch-harness": 0.0012607781682163477,
+     "repeat=1/batchgrad": 9.422795847058296e-05,
+     "repeat=1/batchscale": 6.707897409796715e-05,
+     "repeat=1/ragged": 6.733904592692852e-05,
+     "repeat=1/stepfull": 6.690900772809982e-05
+    }
+   }
+  },
+  "linear-svc/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c2aa3f983916641b"
+   ],
+   "parts": [
+    {
+     "coef": "fce48b426d0af602",
+     "intercept": "5587d65ef8285977",
+     "decision": "227714c8b4b3c149"
+    }
+   ],
+   "infer": [
+    "07be19f3ca2d17bc"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "45ba611938f7ad2b"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.038793443934991956,
+    "stages": {
+     "repeat=1/train": 0.018129579024389386,
+     "repeat=1/infer-save-reload": 0.0014702300541102886,
+     "repeat=1/batch": 0.017079734010621905,
+     "repeat=1/batch-harness": 0.0011104750446975231,
+     "repeat=1/batchgrad": 0.00012922799214720726,
+     "repeat=1/batchscale": 7.706903852522373e-05,
+     "repeat=1/ragged": 6.58789649605751e-05,
+     "repeat=1/stepfull": 6.84990081936121e-05
+    }
+   }
+  },
+  "linear-svc/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "8ac470a1ba0c2634"
+   ],
+   "parts": [
+    {
+     "coef": "5d8d0047f2417fca",
+     "intercept": "7ed525d2c3fa7a4c",
+     "decision": "71a19b5144db7226"
+    }
+   ],
+   "infer": [
+    "226f041f9989c6e3"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "99937c9c425bcd5d"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.025691968156024814,
+    "stages": {
+     "repeat=1/train": 0.00686497800052166,
+     "repeat=1/infer-save-reload": 0.001029816921800375,
+     "repeat=1/batch": 0.016014115186408162,
+     "repeat=1/batch-harness": 0.0009720188099890947,
+     "repeat=1/batchgrad": 0.00014281808398663998,
+     "repeat=1/batchscale": 8.963909931480885e-05,
+     "repeat=1/ragged": 7.642805576324463e-05,
+     "repeat=1/stepfull": 0.0001234789378941059
+    }
+   }
+  },
+  "linear-svc/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "643b26fabe5eb471"
+   ],
+   "parts": [
+    {
+     "coef": "c3879f2cb9714dfe",
+     "intercept": "7789519718f7249a",
+     "decision": "691aa0614dd05064"
+    }
+   ],
+   "infer": [
+    "248e7cc7cfba19a8"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "30bde5f0f4be54df"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.026421647984534502,
+    "stages": {
+     "repeat=1/train": 0.006431604968383908,
+     "repeat=1/infer-save-reload": 0.0013783618342131376,
+     "repeat=1/batch": 0.01673380588181317,
+     "repeat=1/batch-harness": 0.00107858725823462,
+     "repeat=1/batchgrad": 0.00011684908531606197,
+     "repeat=1/batchscale": 7.293908856809139e-05,
+     "repeat=1/ragged": 6.683915853500366e-05,
+     "repeat=1/stepfull": 8.299900218844414e-05
+    }
+   }
+  },
+  "linear-svc/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "60d801981a97d1cf"
+   ],
+   "parts": [
+    {
+     "coef": "32ebca568372a9b2",
+     "intercept": "4289668ee8f14e38",
+     "decision": "cc22c1ef69cb71f1"
+    }
+   ],
+   "infer": [
+    "1758c33df90e7801"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "5ad724bcd61bbb45"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.025979273952543736,
+    "stages": {
+     "repeat=1/train": 0.006762559991329908,
+     "repeat=1/infer-save-reload": 0.001020896015688777,
+     "repeat=1/batch": 0.016454290132969618,
+     "repeat=1/batch-harness": 0.0009660378564149141,
+     "repeat=1/batchgrad": 0.00016334699466824532,
+     "repeat=1/batchscale": 7.996894419193268e-05,
+     "repeat=1/ragged": 6.943894550204277e-05,
+     "repeat=1/stepfull": 6.755907088518143e-05
+    }
+   }
+  },
+  "linear-svc/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "60d801981a97d1cf"
+   ],
+   "parts": [
+    {
+     "coef": "32ebca568372a9b2",
+     "intercept": "4289668ee8f14e38",
+     "decision": "cc22c1ef69cb71f1"
+    }
+   ],
+   "infer": [
+    "1758c33df90e7801"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "5ad724bcd61bbb45"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.025052075972780585,
+    "stages": {
+     "repeat=1/train": 0.006831998936831951,
+     "repeat=1/infer-save-reload": 0.0010245160665363073,
+     "repeat=1/batch": 0.01547685218974948,
+     "repeat=1/batch-harness": 0.0009739887900650501,
+     "repeat=1/batchgrad": 0.00014331797137856483,
+     "repeat=1/batchscale": 7.871887646615505e-05,
+     "repeat=1/ragged": 7.060891948640347e-05,
+     "repeat=1/stepfull": 7.076910696923733e-05
+    }
+   }
+  },
+  "linear-svc/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7586abb447f5a1ac"
+   ],
+   "parts": [
+    {
+     "coef": "3580a50901ae9075",
+     "intercept": "8d8d62746cce0971",
+     "decision": "680a071684240c94"
+    }
+   ],
+   "infer": [
+    "c49680fa28df405a"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "d8743f7bbb40a3a5"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03934013703837991,
+    "stages": {
+     "repeat=1/train": 0.01179175404831767,
+     "repeat=1/infer-save-reload": 0.0015929487999528646,
+     "repeat=1/batch": 0.023623647866770625,
+     "repeat=1/batch-harness": 0.0013042411301285028,
+     "repeat=1/batchgrad": 0.00020805816166102886,
+     "repeat=1/batchscale": 8.953898213803768e-05,
+     "repeat=1/ragged": 7.758801802992821e-05,
+     "repeat=1/stepfull": 7.605901919305325e-05
+    }
+   }
+  },
+  "linear-svc/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "846bfe32b3725d4c"
+   ],
+   "parts": [
+    {
+     "coef": "475efd6209b5ab05",
+     "intercept": "ead340afa0e424db",
+     "decision": "1cfe3e5483a88368"
+    }
+   ],
+   "infer": [
+    "713692dfaa3db81a"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "48a8fd2c054b5102"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.027832529041916132,
+    "stages": {
+     "repeat=1/train": 0.008712974144145846,
+     "repeat=1/infer-save-reload": 0.0012401440180838108,
+     "repeat=1/batch": 0.015978389885276556,
+     "repeat=1/batch-harness": 0.0010504729580134153,
+     "repeat=1/batchgrad": 0.00012778793461620808,
+     "repeat=1/batchscale": 5.407887510955334e-05,
+     "repeat=1/ragged": 5.165906623005867e-05,
+     "repeat=1/stepfull": 5.0138914957642555e-05
+    }
+   }
+  },
+  "linear-svc/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "07e35795c96fad0c"
+   ],
+   "parts": [
+    {
+     "coef": "2ea4d6541bce00a1",
+     "intercept": "0b2758d4b7ffb3af",
+     "decision": "03cd7b1cbd8164ae"
+    }
+   ],
+   "infer": [
+    "17d649028b0b46f8"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "ddfe80acfef87e0d"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.028595030074939132,
+    "stages": {
+     "repeat=1/train": 0.009045259095728397,
+     "repeat=1/infer-save-reload": 0.0012447230983525515,
+     "repeat=1/batch": 0.016396215884014964,
+     "repeat=1/batch-harness": 0.0010610921308398247,
+     "repeat=1/batchgrad": 0.0001649979967623949,
+     "repeat=1/batchscale": 6.912904791533947e-05,
+     "repeat=1/ragged": 6.486894562840462e-05,
+     "repeat=1/stepfull": 6.380886770784855e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3ee8584aff157419"
+   ],
+   "parts": [
+    {
+     "centers": "c91041dee1035a3e",
+     "counts": "ef085f5bd5d7661d",
+     "labels": "8441719ed57beefe",
+     "inertia": "3154c6e9420ce2b7"
+    }
+   ],
+   "infer": [
+    "d243955ec4316a39"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "c73e840c6228376e"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.02886947593651712,
+    "stages": {
+     "repeat=1/train": 0.011062843026593328,
+     "repeat=1/infer-save-reload": 0.0010962150990962982,
+     "repeat=1/batch": 0.015466956188902259,
+     "repeat=1/batch-harness": 0.0005467408336699009,
+     "repeat=1/batchgrad": 0.00012081791646778584,
+     "repeat=1/batchscale": 7.442804053425789e-05,
+     "repeat=1/ragged": 7.305899634957314e-05,
+     "repeat=1/stepfull": 6.983894854784012e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "9af07d93ac5ba50a"
+   ],
+   "parts": [
+    {
+     "centers": "9a92b3ef529c7db9",
+     "counts": "9890fe29279a64ad",
+     "labels": "5869afd791c12467",
+     "inertia": "b0629108e9fc3f7b"
+    }
+   ],
+   "infer": [
+    "cb1d6635052bd3df"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "5e71e6f3db357d92"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.046646140050143,
+    "stages": {
+     "repeat=1/train": 0.019761296920478344,
+     "repeat=1/infer-save-reload": 0.0020648629870265722,
+     "repeat=1/batch": 0.023445958038792014,
+     "repeat=1/batch-harness": 0.0005521029233932495,
+     "repeat=1/batchgrad": 0.00018830690532922745,
+     "repeat=1/batchscale": 7.626996375620365e-05,
+     "repeat=1/ragged": 6.817909888923168e-05,
+     "repeat=1/stepfull": 6.645917892456055e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "602ba1cb6f924718"
+   ],
+   "parts": [
+    {
+     "centers": "49bde403ea37325c",
+     "counts": "707090f1f7f90311",
+     "labels": "a3955b874a85055e",
+     "inertia": "3ea4fffe977c071a"
+    }
+   ],
+   "infer": [
+    "5e9b4afd56150552"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "2437243f8c4ce491"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.02874740702100098,
+    "stages": {
+     "repeat=1/train": 0.011976141016930342,
+     "repeat=1/infer-save-reload": 0.0010164161212742329,
+     "repeat=1/batch": 0.014509158674627542,
+     "repeat=1/batch-harness": 0.0005367803387343884,
+     "repeat=1/batchgrad": 0.00013848906382918358,
+     "repeat=1/batchscale": 7.322896271944046e-05,
+     "repeat=1/ragged": 6.70489389449358e-05,
+     "repeat=1/stepfull": 6.590900011360645e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "bc19445c88c33b6e"
+   ],
+   "parts": [
+    {
+     "centers": "2ef468fb7774cc91",
+     "counts": "e17b7ff424c9ab3c",
+     "labels": "2fa4d315cc54c9ea",
+     "inertia": "1951e832b342c641"
+    }
+   ],
+   "infer": [
+    "607527cfadbc4adb"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "059fcd809691d054"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.03165686898864806,
+    "stages": {
+     "repeat=1/train": 0.013838506070896983,
+     "repeat=1/infer-save-reload": 0.0010229370091110468,
+     "repeat=1/batch": 0.015531152253970504,
+     "repeat=1/batch-harness": 0.0005186037160456181,
+     "repeat=1/batchgrad": 0.00014213798567652702,
+     "repeat=1/batchscale": 7.900898344814777e-05,
+     "repeat=1/ragged": 7.533887401223183e-05,
+     "repeat=1/stepfull": 7.543899118900299e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "1312fceeea30f080"
+   ],
+   "parts": [
+    {
+     "centers": "9076f16aaca49d55",
+     "counts": "360b45acae9dc8b0",
+     "labels": "928d11fe29a4756c",
+     "inertia": "a5b204c16c752cde"
+    }
+   ],
+   "infer": [
+    "8a73ea3667880ec3"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "a89e25d04358a972"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.06277606496587396,
+    "stages": {
+     "repeat=1/train": 0.031831766944378614,
+     "repeat=1/infer-save-reload": 0.0033552960958331823,
+     "repeat=1/batch": 0.025979215977713466,
+     "repeat=1/batch-harness": 0.0006452400702983141,
+     "repeat=1/batchgrad": 0.00017582694999873638,
+     "repeat=1/batchscale": 7.366901263594627e-05,
+     "repeat=1/ragged": 7.39898532629013e-05,
+     "repeat=1/stepfull": 6.607896648347378e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "1312fceeea30f080"
+   ],
+   "parts": [
+    {
+     "centers": "9076f16aaca49d55",
+     "counts": "360b45acae9dc8b0",
+     "labels": "928d11fe29a4756c",
+     "inertia": "a5b204c16c752cde"
+    }
+   ],
+   "infer": [
+    "8a73ea3667880ec3"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "a89e25d04358a972"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05587151600047946,
+    "stages": {
+     "repeat=1/train": 0.016052487073466182,
+     "repeat=1/infer-save-reload": 0.003050409024581313,
+     "repeat=1/batch": 0.03479206748306751,
+     "repeat=1/batch-harness": 0.0008074694778770208,
+     "repeat=1/batchgrad": 0.00023085717111825943,
+     "repeat=1/batchscale": 9.748898446559906e-05,
+     "repeat=1/ragged": 8.433917537331581e-05,
+     "repeat=1/stepfull": 8.503906428813934e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3ee8584aff157419"
+   ],
+   "parts": [
+    {
+     "centers": "c91041dee1035a3e",
+     "counts": "ef085f5bd5d7661d",
+     "labels": "8441719ed57beefe",
+     "inertia": "3154c6e9420ce2b7"
+    }
+   ],
+   "infer": [
+    "d243955ec4316a39"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "c73e840c6228376e"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.06106749805621803,
+    "stages": {
+     "repeat=1/train": 0.0318577759899199,
+     "repeat=1/infer-save-reload": 0.0018833850044757128,
+     "repeat=1/batch": 0.025911544216796756,
+     "repeat=1/batch-harness": 0.0005396639462560415,
+     "repeat=1/batchgrad": 0.0001719379797577858,
+     "repeat=1/batchscale": 7.25090503692627e-05,
+     "repeat=1/ragged": 6.612995639443398e-05,
+     "repeat=1/stepfull": 6.50901347398758e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "a4ab61f2e92e16a5"
+   ],
+   "parts": [
+    {
+     "centers": "c98ef25745ff8f72",
+     "counts": "b26c0c47a5ece4e1",
+     "labels": "91664ffe5eefa6b1",
+     "inertia": "f31269b3cc3dac21"
+    }
+   ],
+   "infer": [
+    "c918144773f54d49"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "3ae665508a721c34"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05728334793820977,
+    "stages": {
+     "repeat=1/train": 0.020336620043963194,
+     "repeat=1/infer-save-reload": 0.003746379865333438,
+     "repeat=1/batch": 0.03186100744642317,
+     "repeat=1/batch-harness": 0.00057606166228652,
+     "repeat=1/batchgrad": 0.00012419885024428368,
+     "repeat=1/batchscale": 5.962885916233063e-05,
+     "repeat=1/ragged": 5.492917262017727e-05,
+     "repeat=1/stepfull": 5.44288195669651e-05
+    }
+   }
+  },
+  "x-cluster-minibatch-partial/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "2814b5e833aa24ed"
+   ],
+   "parts": [
+    {
+     "centers": "7fb898e5b5871ba8",
+     "counts": "6ba06d1e2d443c37",
+     "labels": "2daf3b1b745fd3d6",
+     "inertia": "8c6364add02c26df"
+    }
+   ],
+   "infer": [
+    "ba03c07eb420a0b4"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "59c9c49934e13ecf"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.17348549189046025,
+    "stages": {
+     "repeat=1/train": 0.08157089515589178,
+     "repeat=1/infer-save-reload": 0.007520840037614107,
+     "repeat=1/batch": 0.08185478928498924,
+     "repeat=1/batch-harness": 0.00147056276910007,
+     "repeat=1/batchgrad": 0.00017977808602154255,
+     "repeat=1/batchscale": 6.909901276230812e-05,
+     "repeat=1/ragged": 6.135902367532253e-05,
+     "repeat=1/stepfull": 6.8719033151865e-05
+    }
+   }
+  },
+  "gmm-fit-predict/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "cd268f08c1caf018"
+   ],
+   "parts": [
+    {
+     "fit_predict": "44ec14f663e7f1c8"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.11230334592983127,
+    "stages": {
+     "repeat=1/train": 0.11133294785395265,
+     "repeat=1/infer-save-reload": 2.8510112315416336e-05,
+     "repeat=1/batch": 0.00018936698324978352,
+     "repeat=1/batchgrad": 8.366885595023632e-05,
+     "repeat=1/batchscale": 7.933890447020531e-05,
+     "repeat=1/ragged": 8.876901119947433e-05,
+     "repeat=1/stepfull": 7.646903395652771e-05
+    }
+   }
+  },
+  "gmm-fit-predict/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7c3464bd9b782e39"
+   ],
+   "parts": [
+    {
+     "fit_predict": "7f73d7b7bab6063d"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.07431271113455296,
+    "stages": {
+     "repeat=1/train": 0.07341518299654126,
+     "repeat=1/infer-save-reload": 2.6960158720612526e-05,
+     "repeat=1/batch": 0.00025124591775238514,
+     "repeat=1/batchgrad": 7.10589811205864e-05,
+     "repeat=1/batchscale": 7.23591074347496e-05,
+     "repeat=1/ragged": 6.524799391627312e-05,
+     "repeat=1/stepfull": 6.535998545587063e-05
+    }
+   }
+  },
+  "gmm-fit-predict/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "9a59f2b03e7c8669"
+   ],
+   "parts": [
+    {
+     "fit_predict": "adb89c754ba7fd92"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.044390399008989334,
+    "stages": {
+     "repeat=1/train": 0.043608180014416575,
+     "repeat=1/infer-save-reload": 2.6569003239274025e-05,
+     "repeat=1/batch": 0.0001201690174639225,
+     "repeat=1/batchgrad": 9.44589264690876e-05,
+     "repeat=1/batchscale": 7.764995098114014e-05,
+     "repeat=1/ragged": 7.222895510494709e-05,
+     "repeat=1/stepfull": 8.26388131827116e-05
+    }
+   }
+  },
+  "gmm-fit-predict/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "08f7164a862b3765"
+   ],
+   "parts": [
+    {
+     "fit_predict": "cfbd8d3bedd109e7"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.026820243801921606,
+    "stages": {
+     "repeat=1/train": 0.02588200499303639,
+     "repeat=1/infer-save-reload": 3.377883695065975e-05,
+     "repeat=1/batch": 0.00017078686505556107,
+     "repeat=1/batchgrad": 7.905904203653336e-05,
+     "repeat=1/batchscale": 8.03489238023758e-05,
+     "repeat=1/ragged": 7.80690461397171e-05,
+     "repeat=1/stepfull": 8.552800863981247e-05
+    }
+   }
+  },
+  "gmm-fit-predict/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "41a574fcd81406f8"
+   ],
+   "parts": [
+    {
+     "fit_predict": "726cfa74e94e2b43"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.010426430962979794,
+    "stages": {
+     "repeat=1/train": 0.009610151872038841,
+     "repeat=1/infer-save-reload": 2.696993760764599e-05,
+     "repeat=1/batch": 0.00014310795813798904,
+     "repeat=1/batchgrad": 8.294894360005856e-05,
+     "repeat=1/batchscale": 8.694897405803204e-05,
+     "repeat=1/ragged": 7.430999539792538e-05,
+     "repeat=1/stepfull": 7.41488765925169e-05
+    }
+   }
+  },
+  "gmm-fit-predict/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "41a574fcd81406f8"
+   ],
+   "parts": [
+    {
+     "fit_predict": "726cfa74e94e2b43"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.06462383014149964,
+    "stages": {
+     "repeat=1/train": 0.06377763114869595,
+     "repeat=1/infer-save-reload": 2.737017348408699e-05,
+     "repeat=1/batch": 0.00016219797544181347,
+     "repeat=1/batchgrad": 7.209903560578823e-05,
+     "repeat=1/batchscale": 7.021892815828323e-05,
+     "repeat=1/ragged": 7.949885912239552e-05,
+     "repeat=1/stepfull": 6.708898581564426e-05
+    }
+   }
+  },
+  "gmm-fit-predict/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "cd268f08c1caf018"
+   ],
+   "parts": [
+    {
+     "fit_predict": "44ec14f663e7f1c8"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.046645488822832704,
+    "stages": {
+     "repeat=1/train": 0.04571641213260591,
+     "repeat=1/infer-save-reload": 2.8860056772828102e-05,
+     "repeat=1/batch": 0.0001723170280456543,
+     "repeat=1/batchgrad": 8.650892414152622e-05,
+     "repeat=1/batchscale": 7.964903488755226e-05,
+     "repeat=1/ragged": 9.275879710912704e-05,
+     "repeat=1/stepfull": 8.401903323829174e-05
+    }
+   }
+  },
+  "gmm-fit-predict/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "e0804baf1a5fb65e"
+   ],
+   "parts": [
+    {
+     "fit_predict": "ec276e83c16f0555"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.00823367084376514,
+    "stages": {
+     "repeat=1/train": 0.007563758874312043,
+     "repeat=1/infer-save-reload": 2.7209986001253128e-05,
+     "repeat=1/batch": 8.156802505254745e-05,
+     "repeat=1/batchgrad": 6.031920202076435e-05,
+     "repeat=1/batchscale": 6.128917448222637e-05,
+     "repeat=1/ragged": 5.938904359936714e-05,
+     "repeat=1/stepfull": 5.9199053794145584e-05
+    }
+   }
+  },
+  "gmm-fit-predict/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "b5cf3d8bb472a43a"
+   ],
+   "parts": [
+    {
+     "fit_predict": "e081b4a0a9b60c06"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:fit-endpoint (fit_predict labels the rows it fits on, so each row's label depends on every row of the call; a row alone is a different fit; the lane holds no estimator)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.04727242095395923,
+    "stages": {
+     "repeat=1/train": 0.046223575016483665,
+     "repeat=1/infer-save-reload": 3.302004188299179e-05,
+     "repeat=1/batch": 0.00018578814342617989,
+     "repeat=1/batchgrad": 0.0001190979965031147,
+     "repeat=1/batchscale": 8.252891711890697e-05,
+     "repeat=1/ragged": 7.838895544409752e-05,
+     "repeat=1/stepfull": 8.13689548522234e-05
+    }
+   }
+  },
+  "linear-svr-score/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "7af3fc29256ad4d0"
+   ],
+   "parts": [
+    {
+     "score": "eead471f2cbe08eb"
+    }
+   ],
+   "infer": [
+    "f96d05ca73b13b42"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.04467288590967655,
+    "stages": {
+     "repeat=1/train": 0.04103041416965425,
+     "repeat=1/infer-save-reload": 0.0017421271186321974,
+     "repeat=1/batch": 0.00021155714057385921,
+     "repeat=1/batchgrad": 7.431884296238422e-05,
+     "repeat=1/batchscale": 6.357906386256218e-05,
+     "repeat=1/ragged": 6.390898488461971e-05,
+     "repeat=1/stepfull": 6.431899964809418e-05
+    }
+   }
+  },
+  "linear-svr-score/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3226ab582b842267"
+   ],
+   "parts": [
+    {
+     "score": "2b68ab95fc9a5ca1"
+    }
+   ],
+   "infer": [
+    "aaecf819cb79a61a"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.380354710156098,
+    "stages": {
+     "repeat=1/train": 0.37555007287301123,
+     "repeat=1/infer-save-reload": 0.003976027015596628,
+     "repeat=1/batch": 0.0001593779306858778,
+     "repeat=1/batchgrad": 7.736892439424992e-05,
+     "repeat=1/batchscale": 6.91490713506937e-05,
+     "repeat=1/ragged": 6.786896847188473e-05,
+     "repeat=1/stepfull": 6.785988807678223e-05
+    }
+   }
+  },
+  "linear-svr-score/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "3bd746c474cd6364"
+   ],
+   "parts": [
+    {
+     "score": "efd8b465bc38c80a"
+    }
+   ],
+   "infer": [
+    "b74cf267669a1cfe"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.12438070517964661,
+    "stages": {
+     "repeat=1/train": 0.12139491480775177,
+     "repeat=1/infer-save-reload": 0.0021158421877771616,
+     "repeat=1/batch": 0.00017435802146792412,
+     "repeat=1/batchgrad": 7.415004074573517e-05,
+     "repeat=1/batchscale": 6.934884004294872e-05,
+     "repeat=1/ragged": 6.926897913217545e-05,
+     "repeat=1/stepfull": 7.606903091073036e-05
+    }
+   }
+  },
+  "linear-svr-score/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ba7006979865f428"
+   ],
+   "parts": [
+    {
+     "score": "fc2364daafa3fadd"
+    }
+   ],
+   "infer": [
+    "30d06c1528c28658"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.22523047402501106,
+    "stages": {
+     "repeat=1/train": 0.22272482607513666,
+     "repeat=1/infer-save-reload": 0.001532200025394559,
+     "repeat=1/batch": 0.000175087945535779,
+     "repeat=1/batchgrad": 9.422912262380123e-05,
+     "repeat=1/batchscale": 7.162918336689472e-05,
+     "repeat=1/ragged": 7.735914550721645e-05,
+     "repeat=1/stepfull": 7.621897384524345e-05
+    }
+   }
+  },
+  "linear-svr-score/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "104368962234b837"
+   ],
+   "parts": [
+    {
+     "score": "bfccad0018aac522"
+    }
+   ],
+   "infer": [
+    "67d986f40cecd1e9"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.07659504003822803,
+    "stages": {
+     "repeat=1/train": 0.07331669400446117,
+     "repeat=1/infer-save-reload": 0.0024398579262197018,
+     "repeat=1/batch": 0.00017053796909749508,
+     "repeat=1/batchgrad": 7.108808495104313e-05,
+     "repeat=1/batchscale": 7.557892240583897e-05,
+     "repeat=1/ragged": 6.863009184598923e-05,
+     "repeat=1/stepfull": 7.110903970897198e-05
+    }
+   }
+  },
+  "linear-svr-score/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "104368962234b837"
+   ],
+   "parts": [
+    {
+     "score": "bfccad0018aac522"
+    }
+   ],
+   "infer": [
+    "67d986f40cecd1e9"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.22255626902915537,
+    "stages": {
+     "repeat=1/train": 0.217900661053136,
+     "repeat=1/infer-save-reload": 0.002936381148174405,
+     "repeat=1/batch": 0.0009597069583833218,
+     "repeat=1/batchgrad": 8.945795707404613e-05,
+     "repeat=1/batchscale": 8.387886919081211e-05,
+     "repeat=1/ragged": 7.765903137624264e-05,
+     "repeat=1/stepfull": 6.957887671887875e-05
+    }
+   }
+  },
+  "linear-svr-score/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "4c9cf623cfd649c3"
+   ],
+   "parts": [
+    {
+     "score": "89c6d2b89b6f8915"
+    }
+   ],
+   "infer": [
+    "4ddd68b74f19ec83"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.10601076995953918,
+    "stages": {
+     "repeat=1/train": 0.1027444931678474,
+     "repeat=1/infer-save-reload": 0.002178580965846777,
+     "repeat=1/batch": 0.00018050801008939743,
+     "repeat=1/batchgrad": 0.00010063895024359226,
+     "repeat=1/batchscale": 7.782806642353535e-05,
+     "repeat=1/ragged": 8.147908374667168e-05,
+     "repeat=1/stepfull": 7.781898602843285e-05
+    }
+   }
+  },
+  "linear-svr-score/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "d2eb4639cd9a0c98"
+   ],
+   "parts": [
+    {
+     "score": "301bd31a3585e052"
+    }
+   ],
+   "infer": [
+    "a59ac36aabe7440f"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.30695180618204176,
+    "stages": {
+     "repeat=1/train": 0.2943605137988925,
+     "repeat=1/infer-save-reload": 0.011643435107544065,
+     "repeat=1/batch": 0.00036243582144379616,
+     "repeat=1/batchgrad": 5.4658856242895126e-05,
+     "repeat=1/batchscale": 5.9848884120583534e-05,
+     "repeat=1/ragged": 5.094893276691437e-05,
+     "repeat=1/stepfull": 5.09088858962059e-05
+    }
+   }
+  },
+  "linear-svr-score/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "a4467e6fdc5ac78e"
+   ],
+   "parts": [
+    {
+     "score": "f9699931e0564786"
+    }
+   ],
+   "infer": [
+    "9cb31afc4924c568"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.3500656229443848,
+    "stages": {
+     "repeat=1/train": 0.3445965060964227,
+     "repeat=1/infer-save-reload": 0.003494153032079339,
+     "repeat=1/batch": 0.0011188448406755924,
+     "repeat=1/batchgrad": 9.845895692706108e-05,
+     "repeat=1/batchscale": 6.73891045153141e-05,
+     "repeat=1/ragged": 6.451900117099285e-05,
+     "repeat=1/stepfull": 6.533903069794178e-05
+    }
+   }
+  },
+  "m-knn-reg-score/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "41349d979d54d560"
+   ],
+   "parts": [
+    {
+     "score": "ec1c10d45124ac95"
+    }
+   ],
+   "infer": [
+    "4336da655fd3843a"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "e68667a61631e394"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "4336da655fd3843a"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.10738178086467087,
+    "stages": {
+     "repeat=1/train": 0.055653070099651814,
+     "repeat=1/infer-save-reload": 0.05070518492721021,
+     "repeat=1/batch": 0.00017756805755198002,
+     "repeat=1/batchgrad": 0.00010705902241170406,
+     "repeat=1/batchscale": 7.865903899073601e-05,
+     "repeat=1/ragged": 7.424899376928806e-05,
+     "repeat=1/stepfull": 7.045897655189037e-05
+    }
+   }
+  },
+  "m-knn-reg-score/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "fbd78cbeb20fac8a"
+   ],
+   "parts": [
+    {
+     "score": "b797ac24efc08f90"
+    }
+   ],
+   "infer": [
+    "49498493d3aab6ca"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "25c0aee5cb497b35"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "49498493d3aab6ca"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.1267469641752541,
+    "stages": {
+     "repeat=1/train": 0.038738375063985586,
+     "repeat=1/infer-save-reload": 0.08702225191518664,
+     "repeat=1/batch": 0.00020489702001214027,
+     "repeat=1/batchgrad": 8.221808820962906e-05,
+     "repeat=1/batchscale": 6.724917329847813e-05,
+     "repeat=1/ragged": 7.222895510494709e-05,
+     "repeat=1/stepfull": 6.654998287558556e-05
+    }
+   }
+  },
+  "m-knn-reg-score/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "07df9784ff4e9939"
+   ],
+   "parts": [
+    {
+     "score": "777d9091e9fa097e"
+    }
+   ],
+   "infer": [
+    "e2cb6bd2412f5eb2"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "293ac01345496a0b"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "e2cb6bd2412f5eb2"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0856853099539876,
+    "stages": {
+     "repeat=1/train": 0.03396348818205297,
+     "repeat=1/infer-save-reload": 0.05088188289664686,
+     "repeat=1/batch": 0.00017668702639639378,
+     "repeat=1/batchgrad": 8.695898577570915e-05,
+     "repeat=1/batchscale": 7.164780981838703e-05,
+     "repeat=1/ragged": 7.108901627361774e-05,
+     "repeat=1/stepfull": 7.307901978492737e-05
+    }
+   }
+  },
+  "m-knn-reg-score/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "62d11e593e18d376"
+   ],
+   "parts": [
+    {
+     "score": "39db8193985a02e4"
+    }
+   ],
+   "infer": [
+    "a468ef41866c387a"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "13ab6e047828c2b0"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "a468ef41866c387a"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.037083945935592055,
+    "stages": {
+     "repeat=1/train": 0.012993297073990107,
+     "repeat=1/infer-save-reload": 0.023318920051679015,
+     "repeat=1/batch": 0.00016101798973977566,
+     "repeat=1/batchgrad": 7.686903700232506e-05,
+     "repeat=1/batchscale": 6.861984729766846e-05,
+     "repeat=1/ragged": 6.949901580810547e-05,
+     "repeat=1/stepfull": 6.75390474498272e-05
+    }
+   }
+  },
+  "m-knn-reg-score/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ce62a57e537f29fd"
+   ],
+   "parts": [
+    {
+     "score": "15e2b40abec53022"
+    }
+   ],
+   "infer": [
+    "5fe74a1c359312cf"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "e29a7d1739bcebee"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "5fe74a1c359312cf"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.08972576702944934,
+    "stages": {
+     "repeat=1/train": 0.03146028099581599,
+     "repeat=1/infer-save-reload": 0.05737749603576958,
+     "repeat=1/batch": 0.00017664791084825993,
+     "repeat=1/batchgrad": 8.22688452899456e-05,
+     "repeat=1/batchscale": 7.292907685041428e-05,
+     "repeat=1/ragged": 9.239884093403816e-05,
+     "repeat=1/stepfull": 7.359893061220646e-05
+    }
+   }
+  },
+  "m-knn-reg-score/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ce62a57e537f29fd"
+   ],
+   "parts": [
+    {
+     "score": "15e2b40abec53022"
+    }
+   ],
+   "infer": [
+    "5fe74a1c359312cf"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "3c5250f98fec6494"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "5fe74a1c359312cf"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.045714172068983316,
+    "stages": {
+     "repeat=1/train": 0.015291437041014433,
+     "repeat=1/infer-save-reload": 0.027482644887641072,
+     "repeat=1/batch": 0.00014932802878320217,
+     "repeat=1/batchgrad": 7.193884812295437e-05,
+     "repeat=1/batchscale": 6.203888915479183e-05,
+     "repeat=1/ragged": 6.212899461388588e-05,
+     "repeat=1/stepfull": 6.195902824401855e-05
+    }
+   }
+  },
+  "m-knn-reg-score/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "08dc5a279727481d"
+   ],
+   "parts": [
+    {
+     "score": "37aa3579f6f4e418"
+    }
+   ],
+   "infer": [
+    "ce05f179d1fca2c8"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "c9878ef9df2bae2c"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "ce05f179d1fca2c8"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.08479297207668424,
+    "stages": {
+     "repeat=1/train": 0.02186234900727868,
+     "repeat=1/infer-save-reload": 0.06213634298183024,
+     "repeat=1/batch": 0.00016523804515600204,
+     "repeat=1/batchgrad": 7.635913789272308e-05,
+     "repeat=1/batchscale": 6.835907697677612e-05,
+     "repeat=1/ragged": 6.82491809129715e-05,
+     "repeat=1/stepfull": 6.786896847188473e-05
+    }
+   }
+  },
+  "m-knn-reg-score/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ecbc844ba4ba94dc"
+   ],
+   "parts": [
+    {
+     "score": "9f25c07131fdb837"
+    }
+   ],
+   "infer": [
+    "cefe2cb49082c6f5"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "a4eb52815ef78dc9"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "cefe2cb49082c6f5"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.049787027994170785,
+    "stages": {
+     "repeat=1/train": 0.014655874110758305,
+     "repeat=1/infer-save-reload": 0.033771351212635636,
+     "repeat=1/batch": 0.0006349708419293165,
+     "repeat=1/batchgrad": 6.822892464697361e-05,
+     "repeat=1/batchscale": 5.435897037386894e-05,
+     "repeat=1/ragged": 5.196896381676197e-05,
+     "repeat=1/stepfull": 5.1198992878198624e-05
+    }
+   }
+  },
+  "m-knn-reg-score/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "cba20f9054530e26"
+   ],
+   "parts": [
+    {
+     "score": "9b52578916c22201"
+    }
+   ],
+   "infer": [
+    "7a4643f674583fb8"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "4b2519936d5cb1a4"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "7a4643f674583fb8"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.10081821889616549,
+    "stages": {
+     "repeat=1/train": 0.045938997995108366,
+     "repeat=1/infer-save-reload": 0.053618476958945394,
+     "repeat=1/batch": 0.0005785520188510418,
+     "repeat=1/batchgrad": 7.978896610438824e-05,
+     "repeat=1/batchscale": 7.542897947132587e-05,
+     "repeat=1/ragged": 6.741913966834545e-05,
+     "repeat=1/stepfull": 6.97991345077753e-05
+    }
+   }
+  },
+  "psd-queries-knn/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "c6f67f175a926b1a"
+   ],
+   "parts": [
+    {
+     "dist": "8a8631702326cd5f",
+     "idx": "9b04038d51728e1e",
+     "predict": "4d9b203a9dc53465",
+     "proba": "a8865aa4a321a8da"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 3.4449520769994706,
+    "stages": {
+     "repeat=1/train": 3.4435658848378807,
+     "repeat=1/infer-save-reload": 4.914985038340092e-05,
+     "repeat=1/batch": 0.00023045693524181843,
+     "repeat=1/batchgrad": 0.00012354901991784573,
+     "repeat=1/batchscale": 0.00011720904149115086,
+     "repeat=1/ragged": 0.00011763791553676128,
+     "repeat=1/stepfull": 0.00011580903083086014
+    }
+   }
+  },
+  "psd-queries-knn/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "ccfe66399cc230c1"
+   ],
+   "parts": [
+    {
+     "dist": "e62251e802069d34",
+     "idx": "98c9ecdffcd9b87d",
+     "predict": "a60469d50c840139",
+     "proba": "aca81ebd53db72a5"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 3.4800434801727533,
+    "stages": {
+     "repeat=1/train": 3.4789380750153214,
+     "repeat=1/infer-save-reload": 3.73288057744503e-05,
+     "repeat=1/batch": 0.00017636804841458797,
+     "repeat=1/batchgrad": 9.757908992469311e-05,
+     "repeat=1/batchscale": 8.073914796113968e-05,
+     "repeat=1/ragged": 0.00010235910303890705,
+     "repeat=1/stepfull": 8.184905163943768e-05
+    }
+   }
+  },
+  "psd-queries-knn/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "d34d5f36c3bff2c6"
+   ],
+   "parts": [
+    {
+     "dist": "136bdbe37a23860b",
+     "idx": "390eb5069d2a2871",
+     "predict": "99001ca598a30c75",
+     "proba": "e72baa1ce94c35d8"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 3.898553791921586,
+    "stages": {
+     "repeat=1/train": 3.897108261939138,
+     "repeat=1/infer-save-reload": 5.8138975873589516e-05,
+     "repeat=1/batch": 0.00020037801004946232,
+     "repeat=1/batchgrad": 0.00010943901725113392,
+     "repeat=1/batchscale": 0.00011275894939899445,
+     "repeat=1/ragged": 0.00012739794328808784,
+     "repeat=1/stepfull": 0.00015867780894041061
+    }
+   }
+  },
+  "psd-queries-knn/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "09188dbf079bba0b"
+   ],
+   "parts": [
+    {
+     "dist": "0ee537dd0e8e5924",
+     "idx": "6b3122f7ba218dd2",
+     "predict": "6d9453424c69dd9c",
+     "proba": "72068f803bbd0ed3"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 4.899871391011402,
+    "stages": {
+     "repeat=1/train": 4.89851631806232,
+     "repeat=1/infer-save-reload": 4.9459049478173256e-05,
+     "repeat=1/batch": 0.00020310701802372932,
+     "repeat=1/batchgrad": 0.0001221480779349804,
+     "repeat=1/batchscale": 0.00011436897329986095,
+     "repeat=1/ragged": 0.00012999819591641426,
+     "repeat=1/stepfull": 0.00011528795585036278
+    }
+   }
+  },
+  "psd-queries-knn/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "13ed1e39c82b8e7f"
+   ],
+   "parts": [
+    {
+     "dist": "eb36fc7bbab77f7f",
+     "idx": "237ffe7926e30d09",
+     "predict": "c10dcdcd23873f60",
+     "proba": "f23c6b21de8644e9"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 5.931862669996917,
+    "stages": {
+     "repeat=1/train": 5.93090009293519,
+     "repeat=1/infer-save-reload": 2.9559945687651634e-05,
+     "repeat=1/batch": 0.00018327799625694752,
+     "repeat=1/batchgrad": 8.979905396699905e-05,
+     "repeat=1/batchscale": 8.748890832066536e-05,
+     "repeat=1/ragged": 7.579918019473553e-05,
+     "repeat=1/stepfull": 7.511908188462257e-05
+    }
+   }
+  },
+  "psd-queries-knn/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "13ed1e39c82b8e7f"
+   ],
+   "parts": [
+    {
+     "dist": "eb36fc7bbab77f7f",
+     "idx": "237ffe7926e30d09",
+     "predict": "c10dcdcd23873f60",
+     "proba": "f23c6b21de8644e9"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 5.187360655982047,
+    "stages": {
+     "repeat=1/train": 5.185703457798809,
+     "repeat=1/infer-save-reload": 7.028901018202305e-05,
+     "repeat=1/batch": 0.00022786809131503105,
+     "repeat=1/batchgrad": 0.0001550579909235239,
+     "repeat=1/batchscale": 0.00012002908624708652,
+     "repeat=1/ragged": 0.00012666801922023296,
+     "repeat=1/stepfull": 0.000140058109536767
+    }
+   }
+  },
+  "psd-queries-knn/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "81d1ebedf1e1cea6"
+   ],
+   "parts": [
+    {
+     "dist": "f1d2ff7a6d46c766",
+     "idx": "18ab679337c6608f",
+     "predict": "d6cf04907fece6fe",
+     "proba": "1277fc8b4ab92cee"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 5.0762317141052336,
+    "stages": {
+     "repeat=1/train": 5.074833272024989,
+     "repeat=1/infer-save-reload": 5.10290265083313e-05,
+     "repeat=1/batch": 0.00021134805865585804,
+     "repeat=1/batchgrad": 0.0001388781238347292,
+     "repeat=1/batchscale": 0.00012195901945233345,
+     "repeat=1/ragged": 0.00012105796486139297,
+     "repeat=1/stepfull": 0.00011976808309555054
+    }
+   }
+  },
+  "psd-queries-knn/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "b39a9c0d44fb88eb"
+   ],
+   "parts": [
+    {
+     "dist": "e7cc3f29cea205c2",
+     "idx": "1a5cab88cceae199",
+     "predict": "5f3c582f83d70522",
+     "proba": "03630686dc4e10f3"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 4.001125467009842,
+    "stages": {
+     "repeat=1/train": 4.0002328988630325,
+     "repeat=1/infer-save-reload": 3.365916199982166e-05,
+     "repeat=1/batch": 0.00013307807967066765,
+     "repeat=1/batchgrad": 6.345892325043678e-05,
+     "repeat=1/batchscale": 5.735899321734905e-05,
+     "repeat=1/ragged": 5.790893919765949e-05,
+     "repeat=1/stepfull": 5.723908543586731e-05
+    }
+   }
+  },
+  "psd-queries-knn/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "91acb4b35aa61419"
+   ],
+   "parts": [
+    {
+     "dist": "fdf400e7c296fbf9",
+     "idx": "14268af1294c060f",
+     "predict": "de3c3a6964ff1080",
+     "proba": "4e553c4fd7130848"
+    }
+   ],
+   "infer": [
+    "n/a:function"
+   ],
+   "infer_verdict": "N/A",
+   "model": [
+    "n/a:no-save"
+   ],
+   "model_verdict": "N/A",
+   "batch": [
+    "n/a:ordered-shard-driver (the lane holds a multi-GPU driver on one device to its plain one-device path; the driver's batch axis is the plain estimator's, measured on that estimator's own lane)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 4.197978717973456,
+    "stages": {
+     "repeat=1/train": 4.197138469899073,
+     "repeat=1/infer-save-reload": 2.741999924182892e-05,
+     "repeat=1/batch": 0.00016641803085803986,
+     "repeat=1/batchgrad": 7.130904123187065e-05,
+     "repeat=1/batchscale": 8.506909944117069e-05,
+     "repeat=1/ragged": 6.542913615703583e-05,
+     "repeat=1/stepfull": 6.441911682486534e-05
+    }
+   }
+  }
+ },
+ "complete": true,
+ "skipped": [],
+ "batch_protocol": {
+  "alone": 16,
+  "split": [
+   1,
+   8,
+   "n"
+  ],
+  "prefix": "1,7,full-1",
+  "enabled": true
+ },
+ "batch_sabotage": false,
+ "rlpair_protocol": {
+  "seqs": 5,
+  "prompt": 4,
+  "decode": 8,
+  "trainer_split": [
+   2,
+   "n"
+  ],
+  "joiner": 4,
+  "join_at": 3,
+  "join_row": 2,
+  "leaver": 1,
+  "leave_after": 5,
+  "block_vocab": 48,
+  "logprob": "training.cross_entropy(reduction='none')",
+  "enabled": true
+ },
+ "rlpair_sabotage": false,
+ "par_driver_sabotage": false,
+ "lane_revisions": {
+  "nn-ep-samba-inference": "explicit-inference-weights-1",
+  "linalg-eigh": "fixed-order-gram-1",
+  "x-metrics-regression": "metrics-undefined-weighted-score-1",
+  "trees-dart-options": "tree-shap-zero-cover-path-1",
+  "trees-shap-tree": "tree-shap-zero-cover-path-1",
+  "x-glm-poisson": "portable-positive-target-exp-1",
+  "x-glm-gamma": "portable-positive-target-exp-1",
+  "x-glm-tweedie": "portable-positive-target-exp-1",
+  "x-glm-poisson-sw": "portable-positive-target-exp-1",
+  "tokenizer": "arms-all-api-4-20261201-1",
+  "gbdt-parametric-losses": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-nan-modes": "rows-1500-nan-in-split-columns-2",
+  "gbdt-lossguide-newtoncosine": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-pair-logit": "rows-1500-1",
+  "hdbscan": "rows-4000-1",
+  "hdbscan-leaf": "rows-2000-1",
+  "spectral": "rows-512-r17-lanczos-20261201-1",
+  "holtwinters": "obs-128-estimated-init-2",
+  "holtwinters-multiplicative": "estimated-init-1",
+  "byte-lm": "steps-2-diverge-state-20261201-1",
+  "nn-tr-byte-lm": "arms-all-api-4-20261201-1",
+  "neural-scvi": "diverge-state-20261201-1",
+  "byte-lm-host-train": "weight-decay-default-0.01-1",
+  "byte-lm-resident": "diverge-state-20261201-1",
+  "samba": "steps-1-verify-light-20261128-2",
+  "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
+  "mamba2-dtlimit": "seqlen-8-verify-light-20261128-2",
+  "mamba3": "norms-near-one-two-chunk-backward-2",
+  "transformer": "norms-near-one-1",
+  "transformer-window": "verify-light-20261128-2",
+  "tsvd": "explained-variance-train-contract-1",
+  "umap": "r17-lanczos-20261201-1",
+  "gmm": "classic-kmeanspp-init-1",
+  "gmm-sample": "classic-kmeanspp-init-1",
+  "x-prep-da-solvers": "rows-4500-1",
+  "x-prep-nb-weights": "rows-4500-1",
+  "x-prep-rfe": "rows-4500-1",
+  "x-prep-score-edges": "rows-4500-1",
+  "x-prep-priors": "rows-4500-1",
+  "x-cluster-hdbscan-epsilon": "rows-1000-1",
+  "sequence-ets": "obs-48-1",
+  "x-metrics-permutation-test-score": "perms-4-20261105-1",
+  "x-decomp-eigh-wide-linalg": "light-fixture-20261105-1",
+  "x-decomp-eigh-wide-fastica": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-rotation": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-factor-analysis": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-mincovdet": "verify-light-20261128-2",
+  "m-robust-cov-methods": "verify-strength-20261128-1",
+  "x-sgd-clf-w": "verify-strength-20261128-1",
+  "x-sgd-reg-sw": "verify-strength-20261128-1",
+  "x-decomp-umap-options": "r17-lanczos-20261201-1",
+  "x-decomp-manifold": "verify-light-20261128-2",
+  "x-decomp-factor-analysis": "verify-light-20261128-2",
+  "trees-calibrated": "light-fixture-20261105-1",
+  "trees-stacking-clf": "lacking-fold-20261124-1",
+  "trees-voting-clf": "light-fixture-20261105-1",
+  "gbdt-symmetric": "light-fixture-20261105-1",
+  "gbdt-symmetric-eval": "noisy-eval-labels-20261108-1",
+  "gbdt-class-weights": "light-fixture-20261105-1",
+  "gbdt-multiclass-offgrid": "r17-gbdt-importance-20261201-1",
+  "gbdt-ordered": "light-fixture-20261105-1",
+  "gbdt-ordered-bayesian-noise": "light-fixture-20261105-1",
+  "gbdt-binary-columns": "fixtures-light-20261129-2",
+  "gbdt-catboost-defaults": "light-fixture-20261105-1",
+  "gbdt-stochastic-arms": "light-fixture-20261105-1",
+  "gbdt-multiclass": "light-fixture-20261105-1",
+  "gbdt-onevsall": "r17-gbdt-importance-20261201-1",
+  "gbdt-multiclass-defaults": "light-fixture-20261105-1",
+  "gbdt-pointwise-l2-bayesian-eval": "light-fixture-20261105-1",
+  "gbdt-adapter-clf": "light-fixture-20261105-1",
+  "gbdt-yeti-rank": "light-fixture-20261105-1",
+  "kmeans-random": "rows-8192-1",
+  "kmeans-sqrt": "rows-8192-1",
+  "dbscan-weighted": "rows-2000-1",
+  "arima-seasonal-c": "obs-128-1",
+  "arima-exog-seasonal": "obs-128-1",
+  "saved-model-host-infer": "rows-4096-1",
+  "rf-reg-gamma-ig": "rows-2048-1",
+  "bootstrap": "light-fixture-20261105-1",
+  "generic-attrs-trees": "integrate-20261201-3",
+  "generic-pickle-trees": "pickle-explainers-20261201-1",
+  "generic-digest-trees": "integrate-20261201-3",
+  "check-generic-trees": "integrate-20261201-3",
+  "generic-attrs-linear": "r17-wave3-20261202-1",
+  "generic-pickle-linear": "r17-cpu-side-20261201-1",
+  "generic-digest-linear": "r17-wave3-20261202-1",
+  "check-generic-linear": "r17-cpu-side-20261201-1",
+  "generic-attrs-decomp": "diverge-recipes-20261201-1",
+  "generic-pickle-decomp": "diverge-recipes-20261201-1",
+  "generic-digest-decomp": "verify-light-20261128-2",
+  "check-generic-decomp": "class-recipes-20261130-1",
+  "generic-attrs-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-pickle-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-digest-neighbors": "r17-ivf-coarse-20261201-1",
+  "check-generic-neighbors": "r17-ivf-coarse-20261201-1",
+  "ivf": "r17-ivf-coarse-20261201-1",
+  "ivf-euclidean": "r17-ivf-coarse-20261201-1",
+  "ivf-extend": "r17-ivf-coarse-20261201-1",
+  "ivf-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-pq": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-sq": "r17-ivf-coarse-20261201-1",
+  "x-ann-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-rabitq": "r17-ivf-coarse-20261201-1",
+  "x-ann-knn-graph-ivf": "r17-ivf-coarse-20261201-1",
+  "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
+  "gbdt-cat-rmse": "fixtures-light-20261129-2",
+  "gbdt-cat-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-cat-noise": "fixtures-light-20261129-2",
+  "gbdt-cat-ordered": "fixtures-light-20261129-2",
+  "gbdt-cat-rest": "fixtures-light-20261129-2",
+  "gbdt-cat-nonsym": "r17-gbdt-importance-20261201-1",
+  "gbdt-weighted-symmetric": "verify-light-20261128-2",
+  "gbdt-weighted-nonsym": "verify-light-20261128-2",
+  "gbdt-weighted-rank": "fixtures-light-20261129-2",
+  "gbdt-eval-gaps": "verify-light-20261128-2",
+  "gbdt-weighted-rest": "verify-light-20261128-2",
+  "gbdt-weighted-special": "fixtures-light-20261129-2",
+  "gbdt-shape-gaps": "verify-light-20261128-2",
+  "gbdt-rest-gaps": "verify-light-20261128-2",
+  "gbdt-pointwise-arms": "verify-light-20261128-2",
+  "gbdt-pointwise-rest": "verify-light-20261128-2",
+  "gbdt-ordered-weights": "fixtures-light-20261129-2",
+  "gbdt-nonsym-rest": "verify-light-20261128-2",
+  "gbdt-symmetric-rest": "verify-light-20261128-2",
+  "gbdt-multi-walk": "verify-light-20261128-2",
+  "gbdt-pointwise-multiclass": "verify-light-20261128-2",
+  "gbdt-simple-leaves": "verify-light-20261128-2",
+  "x-decomp-robust-cov": "fixtures-light-20261129-2",
+  "x-decomp-pls": "verify-light-20261128-2",
+  "x-decomp-fastica": "verify-light-20261128-2",
+  "x-decomp-dict-learning": "verify-light-20261128-2",
+  "x-decomp-pca-randomized": "verify-light-20261128-2",
+  "generic-attrs-prep": "diverge-recipes-20261201-1",
+  "generic-pickle-prep": "diverge-recipes-20261201-1",
+  "generic-digest-prep": "verify-light-20261128-2",
+  "check-generic-prep": "class-recipes-20261130-1",
+  "generic-attrs-cluster": "r17-lanczos-20261201-1",
+  "generic-pickle-cluster": "r17-lanczos-20261201-1",
+  "generic-digest-cluster": "r17-lanczos-20261201-1",
+  "check-generic-cluster": "r17-lanczos-20261201-1",
+  "generic-attrs-sequence": "arms-all-api-4-20261201-1",
+  "generic-pickle-sequence": "smoke4-recipes-20261201-2",
+  "generic-digest-sequence": "smoke4-recipes-20261201-2",
+  "check-generic-sequence": "smoke4-recipes-20261201-1",
+  "generic-attrs-other": "arms-all-api-4-20261201-1",
+  "generic-pickle-other": "arms-all-api-4-20261201-1",
+  "generic-digest-other": "diverge-recipes-20261201-1",
+  "check-generic-other": "diverge-recipes-20261201-1",
+  "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
+  "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-rank-leaves": "fixtures-light-20261129-2",
+  "gbdt-rank-pointwise-arms": "fixtures-light-20261129-2",
+  "gbdt-rank-pairs": "fixtures-light-20261129-2",
+  "gbdt-adapter-score-weighted": "verify-light-20261128-2",
+  "mamba1-int8w": "verify-light-20261128-2",
+  "mamba2-bf16w": "verify-light-20261128-2",
+  "transformer-bf16w": "verify-light-20261128-2",
+  "x-ann-tsne-pca": "fixtures-light-20261129-2",
+  "cross-val": "verify-light-20261128-2",
+  "numeric-profile-parts": "verify-light-20261128-2",
+  "x-metrics-search": "verify-light-20261128-2",
+  "x-cluster-gmm-options": "verify-light-20261128-2",
+  "x-cluster-bgmm-covtypes": "verify-light-20261128-2",
+  "x-cluster-agglo-connectivity": "verify-light-20261128-2",
+  "fn-msel-permutation-test-score": "verify-light-20261128-2",
+  "x-logistic-cv-proba": "verify-light-20261128-2",
+  "x-cluster-harmony": "fixtures-light-20261129-1",
+  "cross-vendor-fold": "state-hash-20261130-1",
+  "generic-params-sequence": "diverge-recipes-20261201-1",
+  "generic-params-trees": "integrate-20261201-3",
+  "generic-params-other": "diverge-recipes-20261201-1",
+  "psd-byte-lm": "arms-all-api-4-20261201-1",
+  "nlme": "passes-20261201-2",
+  "nlme-saem": "passes-20261201-2",
+  "nlme-nmtran": "passes-20261201-2",
+  "fn-survival-km": "diverge-survival-20261201-1",
+  "x-neighbors-spatial-autocorr": "diverge-survival-20261201-1",
+  "generic-params-cluster": "diverge-recipes-20261201-1",
+  "generic-params-decomp": "diverge-recipes-20261201-1",
+  "generic-params-linear": "diverge-recipes-20261201-1",
+  "generic-params-neighbors": "diverge-recipes-20261201-1",
+  "generic-params-prep": "diverge-recipes-20261201-1",
+  "ops-layer-losses": "diverge-recipes-20261201-1",
+  "ops-layer-ctc": "diverge-recipes-20261201-1",
+  "ops-scatter-segment": "diverge-recipes-20261201-1",
+  "fn-survival-metrics": "diverge-recipes-20261201-1",
+  "fn-survival-cox": "diverge-20261201-2",
+  "fn-stats-fdr": "diverge-recipes-20261201-1",
+  "bpe-trainer": "arms-all-api-4-20261201-1",
+  "nn-tr-small-mlp": "arms-all-api-4-20261201-1",
+  "holtwinters-methods": "arms-all-api-4-20261201-1",
+  "m-gridsearch-methods": "arms-all-api-4-20261201-1",
+  "public-randomized-search": "arms-all-api-4-20261201-1",
+  "gbdt-monotone": "r17-wave3-20261202-1",
+  "gbdt-interaction": "columns-diverge-20261201-1",
+  "gbdt-reg-alpha": "columns-diverge-20261201-1",
+  "gbdt-max-delta-step": "columns-diverge-20261201-1",
+  "gbdt-scale-pos-weight": "r17-gbdt-importance-20261201-1",
+  "gbdt-depthwise": "r17-gbdt-importance-20261201-1",
+  "gbdt-exact-mae": "r17-gbdt-importance-20261201-1",
+  "x-neighbors-phenograph": "columns-diverge-20261201-1",
+  "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
+  "x-cnn-trainer": "r17-session-cnn-20261201-1",
+  "spectral-precomputed": "r17-lanczos-20261201-1",
+  "spectral-embedding": "r17-lanczos-20261201-1",
+  "spectral-fit-predict": "r17-lanczos-20261201-1",
+  "fn-spectral-embedding": "r17-lanczos-20261201-1",
+  "fn-refine": "r17-lanczos-20261201-1",
+  "x-cluster-spectral-affinities": "r17-lanczos-20261201-1",
+  "x-decomp-spectral-rbf": "r17-lanczos-20261201-1",
+  "umap-fit-transform": "r17-lanczos-20261201-1",
+  "umap-supplied-graph": "r17-lanczos-20261201-1",
+  "psd-graph-umap": "r17-lanczos-20261201-1"
+ },
+ "batch_revisions": {
+  "et-clf-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-class-weights": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-multiclass-offgrid": "weighted-trees-batch-2026-10-20-v1",
+  "et-reg-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "optim-maximize": "expansion-batch-2026-09-28-v1",
+  "x-cluster-harmony": "expansion-batch-2026-09-28-v1",
+  "x-cnn-dropout2d": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gcn": "expansion-batch-2026-09-28-v1",
+  "x-cnn-sage": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-options": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-disabled-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-umap-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-spectral-rbf": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lu": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lstsq-rsvd": "expansion-batch-2026-09-28-v1",
+  "x-decomp-nmf": "nmf-inverse-batch-2026-09-28-v2",
+  "x-decomp-als": "expansion-batch-2026-09-28-v1",
+  "x-isotonic": "expansion-batch-2026-09-28-v1",
+  "x-metrics-classification": "expansion-batch-2026-09-28-v1",
+  "x-metrics-regression": "expansion-batch-2026-09-28-v1",
+  "x-metrics-ranking": "expansion-batch-2026-09-28-v1",
+  "x-metrics-cluster": "expansion-batch-2026-09-28-v1",
+  "x-metrics-splitters": "expansion-batch-2026-09-28-v1",
+  "x-metrics-search": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-metrics": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-pagerank": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-connected-components": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-louvain": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-leiden": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-snn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-paga": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-neighbors": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-autocorr": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-ripley": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-nhood": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint-knn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-gp-cov": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-svm-precomputed": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-encoder": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer-multilabel": "expansion-batch-2026-09-28-v1",
+  "x-prep-multilabel-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-mutual-info": "expansion-batch-2026-09-28-v1",
+  "x-prep-mi-discrete": "expansion-batch-2026-09-28-v1",
+  "x-prep-priors": "expansion-batch-2026-09-28-v1",
+  "resample-bca": "bca-distribution-batch-2026-09-28-v2",
+  "resample-unpaired": "bca-distribution-batch-2026-09-28-v2",
+  "resample-perm-samples": "expansion-batch-2026-09-28-v1",
+  "resample-utils": "expansion-batch-2026-09-28-v1",
+  "sequence-lstm": "expansion-batch-2026-09-28-v1",
+  "sequence-gru": "expansion-batch-2026-09-28-v1",
+  "sequence-rnn": "expansion-batch-2026-09-28-v1",
+  "sequence-mlp": "expansion-batch-2026-09-28-v1",
+  "sequence-layernorm": "layernorm-batch-width-2026-09-28-v2",
+  "sequence-moe": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor-maximize": "expansion-batch-2026-09-28-v1",
+  "sequence-lamb": "expansion-batch-2026-09-28-v1",
+  "sequence-autoarima": "expansion-batch-2026-09-28-v1",
+  "sequence-var": "expansion-batch-2026-09-28-v1",
+  "sequence-theta": "expansion-batch-2026-09-28-v1",
+  "sequence-croston": "expansion-batch-2026-09-28-v1",
+  "sequence-ets": "expansion-batch-2026-09-28-v1",
+  "sequence-garch": "expansion-batch-2026-09-28-v1",
+  "sequence-prophet": "expansion-batch-2026-09-28-v1",
+  "sequence-stl": "expansion-batch-2026-09-28-v1",
+  "sequence-lr-schedulers": "expansion-batch-2026-09-28-v1",
+  "sequence-rmsprop": "expansion-batch-2026-09-28-v1",
+  "sequence-adagrad": "expansion-batch-2026-09-28-v1",
+  "sequence-lion": "expansion-batch-2026-09-28-v1",
+  "sequence-adamax": "expansion-batch-2026-09-28-v1",
+  "sequence-nadam": "expansion-batch-2026-09-28-v1"
+ },
+ "parts_collected": [
+  "batch",
+  "batchgrad",
+  "batchscale",
+  "ragged",
+  "rlpair",
+  "stepfull"
+ ],
+ "parts_omitted": [],
+ "partial_column": false,
+ "gpu_slot": "FREE (run not serialised)",
+ "batchgrad_protocol": {
+  "rows": {
+   "alone": 16,
+   "split": [
+    1,
+    8,
+    "n"
+   ]
+  },
+  "accum_splits": [
+   2,
+   4,
+   8
+  ],
+  "uneven_split": "n/a:split 1,7,rest (optimizer contract clause 9.2: three unequal pieces, A = 3 is not a power of two (condition 4) and the pieces are not complete subtrees (condition 3))",
+  "carry_splits": [
+   [
+    1,
+    8,
+    "n"
+   ],
+   "every 16"
+  ],
+  "seq": [
+   8,
+   64
+  ]
+ },
+ "batchgrad_sabotage": false,
+ "batchscale_protocol": {
+  "batches": [
+   1,
+   17,
+   64,
+   256
+  ],
+  "whole": 1024,
+  "seq_whole": 128,
+  "long_l": 300,
+  "prefixes": [
+   1,
+   7,
+   63,
+   64,
+   65,
+   127,
+   128,
+   129,
+   255,
+   256,
+   257,
+   299
+  ]
+ },
+ "batchscale_sabotage": false,
+ "ragged_protocol": {
+  "lengths": [
+   16,
+   1,
+   7,
+   9,
+   16,
+   3,
+   12,
+   15
+  ],
+  "long_lengths": [
+   300,
+   1,
+   65,
+   129,
+   257,
+   128
+  ],
+  "padding": "nan/vocab+7"
+ },
+ "ragged_sabotage": false,
+ "stepfull_protocol": {
+  "rows": 2,
+  "length": 16,
+  "full": "forward(x) from a zero state, one pass",
+  "stepped": "allocate_state then step(x_t, state) at every position",
+  "compared": "bitwise, position by position"
+ },
+ "stepfull_sabotage": false,
+ "package": {
+  "version": "0.9.0",
+  "package_dir": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn",
+  "side": "gpu",
+  "loaded_backend": "cuda",
+  "numpy": "2.4.6",
+  "python": "3.11.10",
+  "par_devices": "0",
+  "gpu_arch": "sm_89",
+  "cuda_code_format": "native",
+  "binding_provenance_protocol": "loaded-native-v2",
+  "bindings": [
+   {
+    "module": "mojolearn._host._mojolearn_arima_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_core_host",
+    "sha256": "3db55c4038f7249dba738d0707b9534b95062b9b5e07f207fc3aa7e31e3a701d",
+    "size": 1882961,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_decomp_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_density_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_infer_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_estimators_host",
+    "sha256": "6a4bad7ffdb4b8244c4b4abab5d2ab7760a6f7547b083f78925725eae739ce02",
+    "size": 1526249,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_forecast_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_infer_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_infer_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_iforest_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_search_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_kernel_methods_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linalg_host",
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linkage_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_metrics_host",
+    "sha256": "e5f6a3ff092830ab2ef32d06e6f08729a889f83d2bb376a455939035476c0a8a",
+    "size": 772545,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_infer_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_neural_host",
+    "sha256": "de18c7c2d6ce4aea3a1c91c1db32e06b051d5986320e13a8771149a58cf1800e",
+    "size": 33543961,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_ext_host",
+    "sha256": "2eaacb6c69f3241b6f338ea2aeb495bc25588ee4039bdcc6aba19319b75e137c",
+    "size": 2504921,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_nlme_ext_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_host",
+    "sha256": "a8bed7a7650946bd8ddeafc63a3abb8937f7b2f4119efa374ca58606f679f9e3",
+    "size": 6113825,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_nlme_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_preprocessing_host",
+    "sha256": "5e6717a8f801c4c4c9c82be5876f91eca98faccda73d6a873f905c559b91d7bf",
+    "size": 1219537,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_resample_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_byte_trainer_host",
+    "sha256": "25ba0d36d3d838e1a93f6f0904a757d06f0574ebb000282f3475853c60bad212",
+    "size": 6966025,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_byte_trainer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_catalog_host",
+    "sha256": "a5dd059731d52a3dbb6975b9a85a3debb60f9398294eeefa2d952c6846a71ef6",
+    "size": 4197345,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_catalog_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_classical_host",
+    "sha256": "d064fcc81289644e562d440072d705142a201b858a8e8a960ac0c14a243dfcce",
+    "size": 9210649,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_cluster_host",
+    "sha256": "61863867f0439886225b39d8df66b7d69c080cb92b2bb0dc23db2e92f4a5dbe0",
+    "size": 12773977,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_composition_host",
+    "sha256": "e3ab7cfe72bbb23cbd81389f861ec1406e2dfeb6104bd2a79dd8b23931525ee3",
+    "size": 30759825,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_composition_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_decomp_host",
+    "sha256": "3989b30364359512e9148bf4c871675f9197755998cfaf1e0ecf385f27d4deac",
+    "size": 11848337,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_family_host",
+    "sha256": "8069045617f95e5b2be5d71378b5c55afef28b6e213deb5d185e9a64a578bed5",
+    "size": 9869913,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_family_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linalg_host",
+    "sha256": "ffde427e0004b2a6c5914f8eac524cbbd4159ce7e9e0a39bf439f886e73795b0",
+    "size": 8206937,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linear_host",
+    "sha256": "0a371c72d5e70828e36246b2ac83eb1a99449e8b37d21ad018c183634a5743a6",
+    "size": 7080569,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_manifold_host",
+    "sha256": "06c36887308508a22a65ce7ddc2684af7f4b7fd6075ab850d2b32e40cc89e433",
+    "size": 5757521,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_manifold_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_metrics_host",
+    "sha256": "2b329eb131ffdc7a7a03e3414876a7bb39403ba25e8627bd0516f1e9ca48817d",
+    "size": 6203961,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_model_selection_host",
+    "sha256": "414846f9982a79c41523dfdcfa163fb90e90ef4724e3daa1b5cb867743e27a6b",
+    "size": 22343041,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_orchestration_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_neural_host",
+    "sha256": "e1147e214cc74d3a6c47975f95364664635caaa4a09df3f9a901d1a1b948f642",
+    "size": 11029049,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_neural_doors_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_parallel_host",
+    "sha256": "493f5fa02374cefb05f7ec9d5a0077779a9a195fe8de1206e8780784b2413d9c",
+    "size": 32021913,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_parallel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_prep_host",
+    "sha256": "df02d585368387abb81760d5fdedec19dd15fcc25e307c8d7be5553cd9c51a9a",
+    "size": 12688209,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_trees_host",
+    "sha256": "c5622e9ba0f05f333b9e637eb29e3ed1a342ee69953fa48d8fae65cff65a7ae3",
+    "size": 11868761,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_classical_trees_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_xseq_host",
+    "sha256": "3d6333ed7986760bd0532f915036dccbf5efa088ee6d234c1143ba00fc38912e",
+    "size": 13507385,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_xseq_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_score_host",
+    "sha256": "09791d0360b15d9e8b16663b962607eeef2feb6e691e38a06d68fe3bc9be886d",
+    "size": 526785,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_score_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_solver_host",
+    "sha256": "3720092726d989296f31d7dfbe6a3a44fef912fdb92a29236e85aff4bb51f9da",
+    "size": 1329697,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_spectral_host",
+    "sha256": "786c10e0b9af791b382bf35bcf8b458e842cc507e100f57cff4f87c4dbc81aae",
+    "size": 2909793,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_svm_host",
+    "sha256": "a8eaccc857d5465fdb18c6b1b6dc0750f778f8efcfcc8029d5358a72a3169cf0",
+    "size": 2124505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tokenizer_host",
+    "sha256": "64ac8d1d7497775e4d3db1ac4f361f0e78fc956ff13efad24d17eb9ca8eed7f9",
+    "size": 18194185,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_tokenizer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tsa_host",
+    "sha256": "52ff9165120241c24033ae93990440a03d1023c0717efb060ae8a9bbc485616a",
+    "size": 1002097,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_umap_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_ann_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_cluster_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_decomp_host",
+    "sha256": "9779d709a0262d495ed915f575b72a8e9e5c267e13116b1859fbc00214762e87",
+    "size": 5507729,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_fft_host",
+    "sha256": "c5b51fce837cdf7259c039612622cf0f8d644aa0a52e718c94b01751f9fceb09",
+    "size": 3385857,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_fft_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_linear_host",
+    "sha256": "5fc64f82248d6ef305112f6e32557aab896e91dcce6a8fa5d488253f0de0189b",
+    "size": 1841753,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_metrics_host",
+    "sha256": "13c54ebc2dac838bb008f153da66f34cb5ed74329f6b1cc9d809f01b83de3616",
+    "size": 571881,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_neighbors_host",
+    "sha256": "750349c5547f881e6d235acc88f024be780093587494180ef93001ef3038f842",
+    "size": 9960145,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_prep_host",
+    "sha256": "1815083a83216acfa7c110ae5ed96a81c64807a9f32c92c7ee88c12166c49842",
+    "size": 5798393,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_stats_host",
+    "sha256": "3c0f9719ac20f07396278001d7dbd09ce6d6cba7bb86310d9d0ab4003171b059",
+    "size": 3258969,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_stats_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_survival_host",
+    "sha256": "c215ca700e1971e43cb99f5b567ea4e955fc0d6aa8fce783acaca9b1954df816",
+    "size": 4446761,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_x_survival_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_trees_host",
+    "sha256": "867a41b66ac843029de1e3c8a873b4e92c478de55858887b6d3823ea291e8971",
+    "size": 12500153,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn",
+    "sha256": "ecd4600c35d5aad992a70c37655a0fb4f8d78c2d807519ef86ba72132e2b087c",
+    "size": 16060361,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_arima",
+    "sha256": "4227ba1e421de7a943c7fdf6759190321dcf078936c11d9359f2d65776aaa22a",
+    "size": 4050425,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_byte_lm",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_dart",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_decomp",
+    "sha256": "397429312b7956f2c3b1b81804bffd95b08be8589f062ccfc656f04d4258e631",
+    "size": 19070985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_density",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_embedding",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_estimators",
+    "sha256": "40cbb78663a4f198416f7cac40a7b7c90851025022406964183687ca6d945505",
+    "size": 12418673,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_gbdt",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_gp",
+    "sha256": "92699730bf80d21e7ba66c494fa7a71da9169919932642373c66ce925772b2f4",
+    "size": 11001569,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_hdbscan",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_iforest",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_ivf",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_kernel_methods",
+    "sha256": "92699730bf80d21e7ba66c494fa7a71da9169919932642373c66ce925772b2f4",
+    "size": 11001569,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_linalg",
+    "sha256": "357c7c1b783b37e1c0003132790f658d6a8a77b7b032d4fe2bb2c728e38f4858",
+    "size": 4673129,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_linkage",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_mamba",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_metrics",
+    "sha256": "a3e20ae77805cfe48ee97bc3ad95b47969d965290fc0b5c78a2b8b9d66e95822",
+    "size": 6872865,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_mixture",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_nlme",
+    "sha256": "2b51e6f031ebe80e39b1fe958abb4bcf9f2a15c2386dbf79d920238e7dc53918",
+    "size": 22232193,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_nlme.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_nlme_ext",
+    "sha256": "7d45def67af7e0479ca5e9ebb7d08862b2822a026651cb49dc73fdbfa6d3aa14",
+    "size": 13961841,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_nlme_ext.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_pkpd",
+    "sha256": "97b7a9518fedc80dea1c8bf48bf5349e44eb712f14d5c8576fd5b2f0b85cde45",
+    "size": 2026169,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_preprocessing",
+    "sha256": "fd7aa3c69349bb4883d2e0152ef014d3b8faaa3510f578d39303cf896a00c409",
+    "size": 7773689,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_resample",
+    "sha256": "4227ba1e421de7a943c7fdf6759190321dcf078936c11d9359f2d65776aaa22a",
+    "size": 4050425,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_rf",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_score",
+    "sha256": "c6214dd660c726aae67a28be48076ca9690e9ed00580b4a40e5e9d13dce6ac44",
+    "size": 494841,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_score.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_solver",
+    "sha256": "357c7c1b783b37e1c0003132790f658d6a8a77b7b032d4fe2bb2c728e38f4858",
+    "size": 4673129,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_spectral",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_svm",
+    "sha256": "92699730bf80d21e7ba66c494fa7a71da9169919932642373c66ce925772b2f4",
+    "size": 11001569,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_training",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_transformer",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_trees",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_tsa",
+    "sha256": "4227ba1e421de7a943c7fdf6759190321dcf078936c11d9359f2d65776aaa22a",
+    "size": 4050425,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_umap",
+    "sha256": "397429312b7956f2c3b1b81804bffd95b08be8589f062ccfc656f04d4258e631",
+    "size": 19070985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_ann",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_cluster",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_cnn",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_decomp",
+    "sha256": "397429312b7956f2c3b1b81804bffd95b08be8589f062ccfc656f04d4258e631",
+    "size": 19070985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_fft",
+    "sha256": "64d053f15b333e07e63922cd6ab81456860d753dd7759f0bf1f7a51e04e92a2c",
+    "size": 3485033,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_fft.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_image",
+    "sha256": "bbd4cd5e52f5108660fe33dc78f907673cd94c75923ebd20d66d9e0fb71f9fe3",
+    "size": 3591417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_image.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_linear",
+    "sha256": "40cbb78663a4f198416f7cac40a7b7c90851025022406964183687ca6d945505",
+    "size": 12418673,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_metrics",
+    "sha256": "0cf5f5e010258a5064ec37327d412bbb5e2e048c9e1c5b825f977665a503dbb9",
+    "size": 5495609,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_x_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_neighbors",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_pmx",
+    "sha256": "d181443080a251279cabae33f738ac1f16b811249126627b71b042ad0ef25840",
+    "size": 875177,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_x_pmx.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_prep",
+    "sha256": "fd7aa3c69349bb4883d2e0152ef014d3b8faaa3510f578d39303cf896a00c409",
+    "size": 7773689,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_sequence",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_survival",
+    "sha256": "494125b3f38f495bb5acce16934e9834ff548b41006a6867401876d8d0e8885a",
+    "size": 744169,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_survival.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_tokenizer",
+    "sha256": "64705a5ed31c63d05503461e468b15ecb0098476b0354ecff7868f3dd698d15c",
+    "size": 1063601,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_trees",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn",
+    "sha256": "b59ba65f6afa2273df3832a0ab284843e2065b85ad008b34932b9970a7bc5168",
+    "size": 9351633,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_arima",
+    "sha256": "65d0d5388462ffbd1a77559883b5619c98b4c2085a4a512aedbf0830b291a7a6",
+    "size": 3136969,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_dart",
+    "sha256": "56bb4aee25b62d5b9dd6f0bdd9c4d8bc6834f2d862ff11753851da59b9a69c54",
+    "size": 33296505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_decomp",
+    "sha256": "243c3400cf2be1cfb902f6156dbbdf165b5132b85b4ab72044f38f6857b3ab35",
+    "size": 14176817,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_density",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_embedding",
+    "sha256": "1d3c4e516ec05267ef275820c73263cba0793514b38235d1cf98768107fa8f7e",
+    "size": 36115481,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_estimators",
+    "sha256": "902869cfc075f643b3fb4f0f046365cafb39b2dd7acb8c18c7fb9a0420560a49",
+    "size": 6332929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_gbdt",
+    "sha256": "56bb4aee25b62d5b9dd6f0bdd9c4d8bc6834f2d862ff11753851da59b9a69c54",
+    "size": 33296505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_gp",
+    "sha256": "fa6bbac94a32879e1e760c10ebfe9add9f2438cd710b9e60e85e6b823f3d4080",
+    "size": 7488113,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_hdbscan",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_iforest",
+    "sha256": "56bb4aee25b62d5b9dd6f0bdd9c4d8bc6834f2d862ff11753851da59b9a69c54",
+    "size": 33296505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_ivf",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_kernel_methods",
+    "sha256": "fa6bbac94a32879e1e760c10ebfe9add9f2438cd710b9e60e85e6b823f3d4080",
+    "size": 7488113,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_linalg",
+    "sha256": "9f54670cd9bcb12035125c90f7fb15befaad781c9fc758bdc27bfd8e89f063da",
+    "size": 3080585,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_linkage",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_metrics",
+    "sha256": "bc5a619fc8a384f7360c2ca295ecd4c3920f86a5fa249b4cabb0950bc3d0f558",
+    "size": 4309297,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_mixture",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_pkpd",
+    "sha256": "d2d9d33c9c0942a65a169635fc62670aef7b585b811524e954f83f076a5ddfc5",
+    "size": 1194673,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_preprocessing",
+    "sha256": "9bf286ee6b87f43903b27e181a3b10212b25cd9e8464fab8db8f2248ee80294b",
+    "size": 4939249,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_resample",
+    "sha256": "65d0d5388462ffbd1a77559883b5619c98b4c2085a4a512aedbf0830b291a7a6",
+    "size": 3136969,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_rf",
+    "sha256": "56bb4aee25b62d5b9dd6f0bdd9c4d8bc6834f2d862ff11753851da59b9a69c54",
+    "size": 33296505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_score",
+    "sha256": "01e8c126ea0f145a2fbbda898cba69ae3b86f2647dab2bc84021f866a5eace82",
+    "size": 498929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_score.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_solver",
+    "sha256": "9f54670cd9bcb12035125c90f7fb15befaad781c9fc758bdc27bfd8e89f063da",
+    "size": 3080585,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_spectral",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_svm",
+    "sha256": "fa6bbac94a32879e1e760c10ebfe9add9f2438cd710b9e60e85e6b823f3d4080",
+    "size": 7488113,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_training",
+    "sha256": "1d3c4e516ec05267ef275820c73263cba0793514b38235d1cf98768107fa8f7e",
+    "size": 36115481,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_trees",
+    "sha256": "56bb4aee25b62d5b9dd6f0bdd9c4d8bc6834f2d862ff11753851da59b9a69c54",
+    "size": 33296505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_tsa",
+    "sha256": "65d0d5388462ffbd1a77559883b5619c98b4c2085a4a512aedbf0830b291a7a6",
+    "size": 3136969,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_umap",
+    "sha256": "243c3400cf2be1cfb902f6156dbbdf165b5132b85b4ab72044f38f6857b3ab35",
+    "size": 14176817,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_ann",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_cluster",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_cnn",
+    "sha256": "1d3c4e516ec05267ef275820c73263cba0793514b38235d1cf98768107fa8f7e",
+    "size": 36115481,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_decomp",
+    "sha256": "243c3400cf2be1cfb902f6156dbbdf165b5132b85b4ab72044f38f6857b3ab35",
+    "size": 14176817,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_fft",
+    "sha256": "bf76b378df5da289d48bb347a10cacd093ea003ecda415a345486230da1f430e",
+    "size": 3444065,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_fft.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_image",
+    "sha256": "7b99335ea0510c0858fda9b1a6343388f767bd011bcbd1b841b8f5536285e72a",
+    "size": 3525873,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_image.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_linear",
+    "sha256": "902869cfc075f643b3fb4f0f046365cafb39b2dd7acb8c18c7fb9a0420560a49",
+    "size": 6332929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_metrics",
+    "sha256": "f75e556f6a52c9747ae726cf23576a99c01c93fd13e2217f005e92321c0b9894",
+    "size": 5237553,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_x_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_neighbors",
+    "sha256": "2d3609c7beb74918c8d9b4f8efeb9009b2a52c8266d52adbec187c8f08946d3f",
+    "size": 19999417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_pmx",
+    "sha256": "75f9eb42c27ba2ca018b872ffc7ef01f4301677d3c579a9e05dc52967f7290fd",
+    "size": 576161,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_x_pmx.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_prep",
+    "sha256": "9bf286ee6b87f43903b27e181a3b10212b25cd9e8464fab8db8f2248ee80294b",
+    "size": 4939249,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_sequence",
+    "sha256": "1d3c4e516ec05267ef275820c73263cba0793514b38235d1cf98768107fa8f7e",
+    "size": 36115481,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_survival",
+    "sha256": "6ad9f88d558ebaed9ddac402a607561dd42c201abd152315b65f5b1f02bc6a99",
+    "size": 744161,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_survival.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_tokenizer",
+    "sha256": "f780f678386924f3b3567cb6d2ed505add1f967248984c3a284c116875f5db4c",
+    "size": 1063593,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_trees",
+    "sha256": "56bb4aee25b62d5b9dd6f0bdd9c4d8bc6834f2d862ff11753851da59b9a69c54",
+    "size": 33296505,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn",
+    "sha256": "ecd4600c35d5aad992a70c37655a0fb4f8d78c2d807519ef86ba72132e2b087c",
+    "size": 16060361,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_arima",
+    "sha256": "4227ba1e421de7a943c7fdf6759190321dcf078936c11d9359f2d65776aaa22a",
+    "size": 4050425,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_byte_lm",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_dart",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_decomp",
+    "sha256": "397429312b7956f2c3b1b81804bffd95b08be8589f062ccfc656f04d4258e631",
+    "size": 19070985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_density",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_embedding",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_estimators",
+    "sha256": "40cbb78663a4f198416f7cac40a7b7c90851025022406964183687ca6d945505",
+    "size": 12418673,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_gbdt",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_gp",
+    "sha256": "92699730bf80d21e7ba66c494fa7a71da9169919932642373c66ce925772b2f4",
+    "size": 11001569,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_hdbscan",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_iforest",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_ivf",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_kernel_methods",
+    "sha256": "92699730bf80d21e7ba66c494fa7a71da9169919932642373c66ce925772b2f4",
+    "size": 11001569,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_linalg",
+    "sha256": "357c7c1b783b37e1c0003132790f658d6a8a77b7b032d4fe2bb2c728e38f4858",
+    "size": 4673129,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_linkage",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_mamba",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_metrics",
+    "sha256": "a3e20ae77805cfe48ee97bc3ad95b47969d965290fc0b5c78a2b8b9d66e95822",
+    "size": 6872865,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_mixture",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_nlme",
+    "sha256": "2b51e6f031ebe80e39b1fe958abb4bcf9f2a15c2386dbf79d920238e7dc53918",
+    "size": 22232193,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_nlme.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_nlme_ext",
+    "sha256": "7d45def67af7e0479ca5e9ebb7d08862b2822a026651cb49dc73fdbfa6d3aa14",
+    "size": 13961841,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_nlme_ext.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_pkpd",
+    "sha256": "97b7a9518fedc80dea1c8bf48bf5349e44eb712f14d5c8576fd5b2f0b85cde45",
+    "size": 2026169,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_preprocessing",
+    "sha256": "fd7aa3c69349bb4883d2e0152ef014d3b8faaa3510f578d39303cf896a00c409",
+    "size": 7773689,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_resample",
+    "sha256": "4227ba1e421de7a943c7fdf6759190321dcf078936c11d9359f2d65776aaa22a",
+    "size": 4050425,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_rf",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_score",
+    "sha256": "c6214dd660c726aae67a28be48076ca9690e9ed00580b4a40e5e9d13dce6ac44",
+    "size": 494841,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_score.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_solver",
+    "sha256": "357c7c1b783b37e1c0003132790f658d6a8a77b7b032d4fe2bb2c728e38f4858",
+    "size": 4673129,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_spectral",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_svm",
+    "sha256": "92699730bf80d21e7ba66c494fa7a71da9169919932642373c66ce925772b2f4",
+    "size": 11001569,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_training",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_transformer",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_trees",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_tsa",
+    "sha256": "4227ba1e421de7a943c7fdf6759190321dcf078936c11d9359f2d65776aaa22a",
+    "size": 4050425,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_umap",
+    "sha256": "397429312b7956f2c3b1b81804bffd95b08be8589f062ccfc656f04d4258e631",
+    "size": 19070985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_ann",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_cluster",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_cnn",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_decomp",
+    "sha256": "397429312b7956f2c3b1b81804bffd95b08be8589f062ccfc656f04d4258e631",
+    "size": 19070985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_decomp.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_fft",
+    "sha256": "64d053f15b333e07e63922cd6ab81456860d753dd7759f0bf1f7a51e04e92a2c",
+    "size": 3485033,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_fft.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_image",
+    "sha256": "bbd4cd5e52f5108660fe33dc78f907673cd94c75923ebd20d66d9e0fb71f9fe3",
+    "size": 3591417,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_image.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_linear",
+    "sha256": "40cbb78663a4f198416f7cac40a7b7c90851025022406964183687ca6d945505",
+    "size": 12418673,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_linear.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_metrics",
+    "sha256": "0cf5f5e010258a5064ec37327d412bbb5e2e048c9e1c5b825f977665a503dbb9",
+    "size": 5495609,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_x_metrics.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_neighbors",
+    "sha256": "d3d9f2a37837f93dfd293cc850ad4407ae69c9b91722bc2ed2cb2ad7644d3bf8",
+    "size": 31385985,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_pmx",
+    "sha256": "d181443080a251279cabae33f738ac1f16b811249126627b71b042ad0ef25840",
+    "size": 875177,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_x_pmx.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_prep",
+    "sha256": "fd7aa3c69349bb4883d2e0152ef014d3b8faaa3510f578d39303cf896a00c409",
+    "size": 7773689,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_prep.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_sequence",
+    "sha256": "b83b7d7f68f665889267f3ad84d928b495faa8431ad3428d948c4780da04449a",
+    "size": 47599929,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_survival",
+    "sha256": "494125b3f38f495bb5acce16934e9834ff548b41006a6867401876d8d0e8885a",
+    "size": 744169,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_survival.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_tokenizer",
+    "sha256": "64705a5ed31c63d05503461e468b15ecb0098476b0354ecff7868f3dd698d15c",
+    "size": 1063601,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_trees",
+    "sha256": "92180d55cb0517a9dc63a7d368682d1937c36e48f4570e9a65bc4d3bb1de4cb1",
+    "size": 33038465,
+    "file": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   }
+  ]
+ },
+ "resume_signature": {
+  "schema": 2,
+  "source_sha256": "094f056f1070e3c91707c2ac5cc80fc28fdbbea5a32b2e13aa9df4af34796ae4",
+  "options": {
+   "require_backend": "cuda",
+   "require_cpu": false,
+   "fail_on_refused": false,
+   "jobs": 1,
+   "lanes": "psd-queries-knn,gmm-fit-predict,linear-svr-score,linear-svc,m-knn-reg-score,x-cluster-minibatch-partial",
+   "skip": "",
+   "fixtures": "",
+   "repeats": 1,
+   "vendor": "nvidia-l40s",
+   "side": "gpu",
+   "cpu_vendor": null,
+   "allow_fast": false,
+   "batch_alone": 16,
+   "partial_column": "",
+   "no_batch": false,
+   "no_rlpair": false,
+   "batch_grad": false,
+   "batch_scale": false,
+   "ragged": false,
+   "step_full": false,
+   "diff": null,
+   "require_columns": null,
+   "owed_json": "",
+   "merge": null,
+   "allow_separate_builds": false
+  },
+  "environment_sha256": "526eeba15386380b4ab4872b73266f2f0c8e256ef5c08a8a3d28e24b1e3d9f5b",
+  "environment_digests": {
+   "MOJOLEARN_PERSIST_TAG": "03af7e89a053d2d37c4c5c688025135b5e73f3282461f11be31b4058e06e5abf",
+   "MOJOLEARN_BOX_PERSIST": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "NUMEXPR_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_THREAD_LIMIT": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "NUMEXPR_MAX_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_ALLOC_CORES": "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+   "OPENBLAS_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_PERSIST_RUNNER": "d516d4a504366f801910d041fc720f06af57aace474bae32e3df78ec3a942c37",
+   "VECLIB_MAXIMUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_DYNAMIC": "4e523a5ae5b4636c75901b79fafbd3912e41dc7987414e688b09d4b436ff22b3",
+   "MOJOLEARN_CPU_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_NUMERIC_MODE": "319e2ba078f51cfad133ae161e413fb38dcfdd3b5348907aa82d909f8d86d800",
+   "MOJOLEARN_RESULTS_DIR": "a2e864cfb97e38f6c69364b45682e07654c431291e820eb08f6b84ae443ed212",
+   "BLIS_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_MAX_ACTIVE_LEVELS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_PERSIST_JSON": "cfd9e59c166166b89ca34cd9109eefec0f06239904140bbca632038b4bacf274",
+   "MKL_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+  },
+  "provenance": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "mode": "identical",
+   "vendor": "nvidia-l40s",
+   "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+   "python": "3.11.10",
+   "numpy": "2.4.6",
+   "fixtures": {
+    "base": {
+     "X": "b5b0a0005efa3788",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "308c22120b664e5b"
+    },
+    "ties": {
+     "X": "186fe2109fc34ad5",
+     "y_clf": "f33cf521f758ae3c",
+     "y_reg": "047d4652a4d56bc3"
+    },
+    "hashed": {
+     "X": "c93497b26fe65cda",
+     "y_clf": "d104ead2f62bdd03",
+     "y_reg": "ce4959d8070bb069"
+    },
+    "wide": {
+     "X": "35f6a8481e649eb8",
+     "y_clf": "276ebacc29267948",
+     "y_reg": "611fc5dd6367bef5"
+    },
+    "denormal": {
+     "X": "752323c375a1cbf5",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "denormal_ftz": {
+     "X": "34c156b0d0e8a891",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "dupes": {
+     "X": "9d9d9db7c7785a14",
+     "y_clf": "d390ee2944b13e1d",
+     "y_reg": "135ce10f2a0817fe"
+    },
+    "odd": {
+     "X": "93d9611a09107bb9",
+     "y_clf": "273a388a705a4f40",
+     "y_reg": "25f3d126c81ca0ec"
+    },
+    "negative": {
+     "X": "08106ffff3256313",
+     "y_clf": "294ce4d7dadaf0bb",
+     "y_reg": "ce1914d5f78f5707"
+    }
+   },
+   "heldout": {
+    "base": {
+     "X": "d4de6b4eb682c465"
+    },
+    "ties": {
+     "X": "d1ba686494256660"
+    },
+    "hashed": {
+     "X": "9dc786ade4574aff"
+    },
+    "wide": {
+     "X": "d52a1af18a3c2f1c"
+    },
+    "denormal": {
+     "X": "5061056b118d07d0"
+    },
+    "denormal_ftz": {
+     "X": "a8c3d1a560b5cabb"
+    },
+    "dupes": {
+     "X": "e4b16c115962dfcd"
+    },
+    "odd": {
+     "X": "32ea0bbed60b8e6c"
+    },
+    "negative": {
+     "X": "45b539a3f66ce25d"
+    }
+   }
+  }
+ },
+ "execution_leases": [
+  {
+   "kind": "mac_slot",
+   "token_present": false,
+   "token_sha256": null
+  }
+ ],
+ "run": {
+  "schema": 1,
+  "device": {
+   "kind": "gpu",
+   "backend": "cuda",
+   "model": "NVIDIA L40S",
+   "index": "0",
+   "count_used": 1,
+   "unit": "devices"
+  },
+  "driver": {
+   "nvidia_driver": "595.112.07",
+   "cuda": "13.2",
+   "glibc": "2.35"
+  },
+  "mojo": null,
+  "python": {
+   "version": "3.11.10",
+   "implementation": "CPython"
+  },
+  "wheels": [
+   {
+    "name": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+    "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa",
+    "version": "0.9.0"
+   },
+   {
+    "name": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+    "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b",
+    "version": "0.9.0"
+   }
+  ],
+  "box": {
+   "provider": "runpod",
+   "id": "4ekafn9zq32kei",
+   "source": "IDENTITY_RECORD_BOX"
+  },
+  "host": {
+   "kernel": "Linux 6.8.0-149-generic x86_64",
+   "hostname_sha256": "efa7446ea0a726b3"
+  },
+  "unavailable": {
+   "mojo": "no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)"
+  },
+  "started_utc": "2026-12-02T12:50:41Z",
+  "finished_utc": "2026-12-02T12:51:49Z",
+  "seconds_total": 68.514,
+  "attempts": 1,
+  "seconds_per_lane": {
+   "linear-svc": 4.534,
+   "x-cluster-minibatch-partial": 0.547,
+   "gmm-fit-predict": 0.434,
+   "linear-svr-score": 1.837,
+   "m-knn-reg-score": 0.729,
+   "psd-queries-knn": 40.118
+  }
+ },
+ "timing_env": {
+  "schema": 1,
+  "harness_timing": 2,
+  "cpu_model": "AMD EPYC 7452 32-Core Processor",
+  "arch": "x86_64",
+  "logical_cpus": 128,
+  "affinity_cpus": 128,
+  "cgroup_cpu_quota": 13.6,
+  "threads": {
+   "MOJOLEARN_CPU_THREADS": "1",
+   "MOJOLEARN_VERIFY_CPU_THREADS": null,
+   "MOJOLEARN_BENCH_THREADS": null,
+   "MOJOLEARN_FOREST_ROW_THREADS": null,
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "VECLIB_MAXIMUM_THREADS": "1",
+   "NUMEXPR_NUM_THREADS": "1",
+   "BLIS_NUM_THREADS": "1"
+  },
+  "concurrency": null,
+  "other_identity_processes": 13,
+  "started_utc": "2026-12-02T12:50:41Z"
+ }
+}

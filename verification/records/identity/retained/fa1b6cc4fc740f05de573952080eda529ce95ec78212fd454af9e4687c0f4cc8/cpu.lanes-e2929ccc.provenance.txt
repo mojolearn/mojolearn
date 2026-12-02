@@ -1,0 +1,24 @@
+commit=669a8529a4d434616b6ddca2514efba8f621c52b
+label=cpu
+backend=cpu
+side=cpu process=cpu.lanes-e2929ccc
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=4
+host=Linux 7.0.0-1020-azure x86_64 runnervm0j63q
+date=2026-12-02T02:32:21Z
+dirty_tracked=none
+installed_wheels=mojolearn_core-0.9.1.dev0+669a8529a4d4-py3-none-manylinux_2_35_x86_64.whl:d64af68ad057be887ea9b762a6ec52d2cc45be392d9de22f66cc1841257313ac
+run_device=AMD EPYC 7763 64-Core Processor
+run_device_count=4 cpu threads
+run_driver=glibc=2.39
+run_mojo=null
+run_python=3.12.16
+run_started_utc=2026-12-02T02:32:06Z
+run_finished_utc=2026-12-02T02:32:21Z
+run_seconds_total=15.079
+run_seconds_per_lane=kernel-ridge-laplacian:0.098,kernel-ridge-laplacian-fit-transform:0.017,kernel-ridge-poly:0.095,kernel-ridge-sigmoid:0.096,nystroem:0.158,nystroem-laplacian:0.114,nystroem-poly:0.117,nystroem-sigmoid:0.113,rbf-sampler:0.15,rbf-sampler-fit-transform:0.023,x-neighbors-krr-options:0.299
+run_wheels=mojolearn_core-0.9.1.dev0+669a8529a4d4-py3-none-manylinux_2_35_x86_64.whl:d64af68ad057be887ea9b762a6ec52d2cc45be392d9de22f66cc1841257313ac:0.9.1.dev0+669a8529a4d4
+run_box=github:46795664938/1/wheel-column-kernel-0of1
+run_host=Linux 7.0.0-1020-azure x86_64 edaa79b571601d9a
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=fa1b6cc4fc740f05de573952080eda529ce95ec78212fd454af9e4687c0f4cc8

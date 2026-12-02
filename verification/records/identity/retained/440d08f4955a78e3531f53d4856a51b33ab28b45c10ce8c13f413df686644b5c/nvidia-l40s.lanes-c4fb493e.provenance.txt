@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-l40s
+backend=cuda
+side=gpu process=nvidia-l40s.lanes-c4fb493e
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T12:59:54Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T12:58:16Z
+run_finished_utc=2026-12-02T12:59:53Z
+run_seconds_total=97.238
+run_seconds_per_lane=cholesky-profile-jitter:0.201,cross-val-folds:1.812,gemm-transposed:0.499,gpc:4.65,lowbit-conversions:2.338,ols-no-intercept:1.249,psd-gp:0.453,psd-rbf-sampler:7.17,qn-squared:0.971,trees-stacking-clf-fit-transform:6.533,tsvd:3.751,umap-neighbors-graph:4.076,x-ann-filter:3.143,x-decomp-ipca:3.383,x-decomp-pls-fit-calls:8.911,x-decomp-spectral-rbf:3.767,x-neighbors-connected-components:0.344,x-neighbors-snn:2.387,x-neighbors-spatial-autocorr:2.274,x-prep-binarizer-fit-transform:0.054,x-prep-encoder-options:0.993,x-prep-regress-out:0.081,x-prep-spline-transformer:0.535
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=440d08f4955a78e3531f53d4856a51b33ab28b45c10ce8c13f413df686644b5c

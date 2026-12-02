@@ -1,0 +1,24 @@
+commit=669a8529a4d434616b6ddca2514efba8f621c52b
+label=apple-m4
+backend=metal
+side=gpu process=apple-m4.lanes-eb14b492
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Darwin 25.5.0 arm64 Mac
+date=2026-12-02T06:13:39Z
+dirty_tracked=none
+installed_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5
+run_device=Apple M4
+run_device_count=1 devices
+run_driver=macos=26.5.2,metal=Metal 4
+run_mojo=null
+run_python=3.12.11
+run_started_utc=2026-12-02T06:07:51Z
+run_finished_utc=2026-12-02T06:13:39Z
+run_seconds_total=348.206
+run_seconds_per_lane=byte-lm-host-infer-threaded:0.0,check-generic-linear:11.07,check-generic-other:2.163,cross-entropy-arms:3.527,cross-vendor-fold:0.081,embedding:1.113,embedding-sort:2.3,forest-shard:5.492,gbdt-cat-nonsym:7.271,gbdt-cat-rest:8.465,gbdt-lambdarank:2.788,gbdt-monotone:9.246,gbdt-pointwise-multiclass:3.791,gbdt-rank-pairs:2.045,gbdt-rank-xendcg:2.655,gbdt-rest-gaps:3.876,gbdt-weighted-symmetric:2.607,generic-attrs-neighbors:2.254,generic-attrs-other:19.857,generic-digest-other:1.474,generic-params-other:0.566,generic-pickle-cluster:10.792,generic-pickle-decomp:41.228,generic-pickle-neighbors:6.451,generic-pickle-prep:3.698,gp-fingerprint:6.18,gp-optimize:3.451,hf-model-surface:1.144,ivf-distributed:8.32,kernel-ridge-wide:0.687,m-dt-reg-methods:1.247,mamba1-int8w:3.129,mamba2-dtlimit:5.433,mamba2-int8w:16.703,mlp-bf16w:0.132,mlp-int8w:0.123,neural-trainer-unfused:3.919,nn-cbw-custom-vjp:0.364,nn-ep-moe:0.314,nn-ep-rnn-state:4.447,nn-ep-transformer-block:1.071,nn-tr-generator:0.143,ops-attention-qkv:0.338,ops-count-samplers:0.06,ops-gnn-nn-conv:0.521,ops-layer-attention:0.463,ops-pool-window:0.386,ops-scatter-segment:0.642,ops-select-reduce:0.549,ops-spectral:2.162,optim-io-capability:0.009,public-cnn-classifier-predict:0.802,public-cnn-layer-fit:0.209,scaler-fit-transform:0.24,sequence-adafactor-device:1.058,sequence-autocast-conv3d:2.985,sequence-blocks-inceptiontime:0.812,sequence-composed-log-softmax-ctc:0.711,sequence-composed-recurrent:0.592,sequence-composed-unet3d:2.774,sequence-ets:6.128,sequence-lamb-device:0.656,sequence-layernorm:0.28,sequence-lstm:6.229,sequence-moe:1.739,sequence-nnconv-pads:0.289,sequence-nnconv-transpose:0.345,sequence-optim-lamb:1.122,sequence-program-save-load:0.063,sequence-rmsprop:1.509,sequence-rnn-bidi-options:9.156,sequence-rnn-padding-labels:2.447,sequence-rnn-step-widths:18.914,sequence-sliding-window:2.848,sequence-tape-sequential:0.376,sequence-var:0.232,training-primitives:3.959,transformer-bf16w:3.328,x-cnn-bn-options:0.483,x-cnn-conv-options:1.13,x-cnn-conv2d:0.469,x-cnn-gnn-options:2.19,x-cnn-pool:0.36,x-cnn-sage:1.015,x-cnn-trainer-options:1.284,x-decomp-manifold:13.1,x-huber-outliers:3.465,x-neighbors-gamma-scale:3.217,x-neighbors-km-kernels:4.936
+run_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5:0.9.0
+run_box=mac:8b3795aa25390811
+run_host=Darwin 25.5.0 arm64 8b3795aa25390811
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=3ff2245f03b4671ce6cbabb841c9fe74735d13ee15bd78a9c7aa8293dfd3ffcf

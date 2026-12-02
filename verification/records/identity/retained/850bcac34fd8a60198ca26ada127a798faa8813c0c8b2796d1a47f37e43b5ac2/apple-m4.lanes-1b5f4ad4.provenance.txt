@@ -1,0 +1,24 @@
+commit=669a8529a4d434616b6ddca2514efba8f621c52b
+label=apple-m4
+backend=metal
+side=gpu process=apple-m4.lanes-1b5f4ad4
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Darwin 25.5.0 arm64 Mac
+date=2026-12-02T00:55:59Z
+dirty_tracked=none
+installed_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5
+run_device=Apple M4
+run_device_count=1 devices
+run_driver=macos=26.5.2,metal=Metal 4
+run_mojo=null
+run_python=3.12.11
+run_started_utc=2026-12-02T00:55:36Z
+run_finished_utc=2026-12-02T00:55:58Z
+run_seconds_total=22.013
+run_seconds_per_lane=resample-utils:0.956
+run_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5:0.9.0
+run_box=mac:8b3795aa25390811
+run_host=Darwin 25.5.0 arm64 8b3795aa25390811
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=850bcac34fd8a60198ca26ada127a798faa8813c0c8b2796d1a47f37e43b5ac2

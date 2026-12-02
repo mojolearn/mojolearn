@@ -1,0 +1,24 @@
+commit=669a8529a4d434616b6ddca2514efba8f621c52b
+label=cpu
+backend=cpu
+side=cpu process=cpu.lanes-0d8883b6
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=4
+host=Linux 7.0.0-1018-aws x86_64 ip-10-0-129-38
+date=2026-12-02T02:32:37Z
+dirty_tracked=none
+installed_wheels=mojolearn_core-0.9.1.dev0+669a8529a4d4-py3-none-manylinux_2_35_x86_64.whl:d64af68ad057be887ea9b762a6ec52d2cc45be392d9de22f66cc1841257313ac
+run_device=Intel(R) Xeon(R) 6975P-C
+run_device_count=4 cpu threads
+run_driver=glibc=2.39
+run_mojo=null
+run_python=3.12.16
+run_started_utc=2026-12-02T02:32:18Z
+run_finished_utc=2026-12-02T02:32:37Z
+run_seconds_total=18.673
+run_seconds_per_lane=x-prep-bernoulli-nb:0.152,x-prep-bernoulli-nb-methods:0.106,x-prep-categorical-nb:0.316,x-prep-categorical-nb-methods:0.241,x-prep-complement-nb:0.191,x-prep-complement-nb-methods:0.167,x-prep-da-solvers:1.963,x-prep-gaussian-nb:0.207,x-prep-gaussian-nb-methods:0.159,x-prep-lda:0.429,x-prep-lda-methods:0.459,x-prep-maxabs-scaler:0.042,x-prep-maxabs-scaler-fit-transform:0.024,x-prep-multinomial-nb:0.151,x-prep-multinomial-nb-methods:0.107,x-prep-nb-partial:0.405,x-prep-nb-weights:0.239,x-prep-priors:0.344,x-prep-qda:1.12,x-prep-qda-methods:1.131,x-prep-robust-scaler:0.102,x-prep-robust-scaler-fit-transform:0.036,x-prep-robust-scaler-unit-variance:0.095
+run_wheels=mojolearn_core-0.9.1.dev0+669a8529a4d4-py3-none-manylinux_2_35_x86_64.whl:d64af68ad057be887ea9b762a6ec52d2cc45be392d9de22f66cc1841257313ac:0.9.1.dev0+669a8529a4d4
+run_box=github:46795664938/1/wheel-column-prep-0of1
+run_host=Linux 7.0.0-1018-aws x86_64 9457830bb4e06c66
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=7827eb38aaba239a4d88e816e49ca8b3f3955415df938086d5752ccae4aaf29a

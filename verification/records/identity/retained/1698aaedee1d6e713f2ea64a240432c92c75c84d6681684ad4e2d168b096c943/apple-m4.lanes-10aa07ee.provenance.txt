@@ -1,0 +1,24 @@
+commit=d3871a85f1d31e6484f69448096cc7d441904b3c
+label=apple-m4
+backend=metal
+side=gpu process=apple-m4.lanes-10aa07ee
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Darwin 25.5.0 arm64 Mac
+date=2026-12-02T09:20:11Z
+dirty_tracked=docs/verification/latest/auto/identity-apple-m4.json verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3
+run_device=Apple M4
+run_device_count=1 devices
+run_driver=macos=26.5.2,metal=Metal 4
+run_mojo=null
+run_python=3.12.11
+run_started_utc=2026-12-02T08:00:56Z
+run_finished_utc=2026-12-02T09:08:42Z
+run_seconds_total=4066.574
+run_seconds_per_lane=check-generic-cluster:21.898,check-generic-decomp:79.444,check-generic-linear:25.878,check-generic-neighbors:17.193,check-generic-other:9.311,check-generic-prep:11.577,check-generic-sequence:25.634,check-generic-trees:36.598,embedding:3.212,embedding-sort:9.114,fn-host-predict:0.0,forest-shard:29.523,gbdt-cat-bootstrap:65.928,gbdt-cat-noise:39.875,gbdt-cat-nonsym:49.384,gbdt-cat-ordered:33.22,gbdt-cat-rest:52.3,gbdt-cat-rmse:67.275,gbdt-lambdarank:18.674,gbdt-monotone:87.74,gbdt-multi-walk:17.373,gbdt-nonsym-rest:27.025,gbdt-ordered-weights:24.815,gbdt-parametric-losses:39.941,gbdt-pointwise-arms:31.087,gbdt-pointwise-multiclass:29.108,gbdt-pointwise-rest:34.812,gbdt-rank-bootstrap:12.429,gbdt-rank-leaves:13.519,gbdt-rank-pairs:16.395,gbdt-rank-pointwise-arms:22.254,gbdt-rank-xendcg:14.046,gbdt-rest-gaps:24.112,gbdt-shape-gaps:17.622,gbdt-simple-leaves:31.405,gbdt-symmetric-rest:27.593,gbdt-weighted-nonsym:16.157,gbdt-weighted-rank:15.07,gbdt-weighted-rest:25.659,gbdt-weighted-special:19.037,gbdt-weighted-symmetric:28.338,generic-attrs-cluster:25.56,generic-attrs-decomp:81.489,generic-attrs-linear:24.238,generic-attrs-neighbors:10.373,generic-attrs-other:142.011,generic-attrs-prep:3.994,generic-attrs-sequence:23.649,generic-attrs-trees:43.334,generic-digest-cluster:40.866,generic-digest-decomp:119.449,generic-digest-linear:53.295,generic-digest-neighbors:15.972,generic-digest-other:9.38,generic-digest-prep:7.237,generic-digest-sequence:30.27,generic-digest-trees:84.545,generic-params-cluster:0.615,generic-params-decomp:0.838,generic-params-linear:3.008,generic-params-neighbors:0.63,generic-params-other:2.299,generic-params-prep:0.474,generic-params-sequence:1.83,generic-params-trees:13.041,generic-pickle-cluster:52.782,generic-pickle-decomp:199.536,generic-pickle-linear:58.285,generic-pickle-neighbors:18.99,generic-pickle-other:162.692,generic-pickle-prep:13.923,generic-pickle-sequence:59.002,generic-pickle-trees:117.326,hf-causal-lm:24.0,hf-checkpoint:0.615,ivf-distributed:19.026,ivf-extend:13.015,ivf-short-fill:3.753,knn-clf:4.537,knn-clf-score:14.751,m-dt-reg-methods:3.942,mamba1:23.086,mamba1-bf16w:56.858,mamba1-decode-session:10.447,mamba1-int8w:23.214,mamba2:47.46,mamba2-bf16w:37.726,mamba2-decode-session:7.328,mamba2-dtlimit:17.576,mamba2-int8w:24.918,mamba3:41.036,mamba3-bf16w:39.97,mamba3-decode-session:8.001,mamba3-int8w:75.968,multioutput-ridge:4.429,neighbors-reference-shard:11.012,nn-cbw-custom-vjp:1.392,nn-ep-embedding:0.519,nn-ep-embedding-device:0.224,nn-ep-mamba-blocks:8.282,nn-ep-sequential-lm:22.148,nn-ep-transformer-block:4.212,nn-pg-imported-program:0.953,nn-pg-session-blocks:2.511,numeric-profile-parallel-default:23.508,numeric-profile-parts:91.151,ops-attention-qkv:1.495,ops-batch-source-resume:3.281,ops-composed-cases:85.051,ops-per-step-weighted-embedding:3.169,ops-public-control-graph:5.235,ops-public-tensor-math:6.686,ops-resize:2.147,ops-scan-cell:17.131,psd-byte-lm-corpus:33.686,psd-causal-lm:18.723,psd-causal-lm-text:21.898,public-numeric-metadata:0.0,saved-model-host-infer-trees:32.276,sequence-composed-activations:1.051,svc-gamma-scale:4.676,training-chunked-lm-head:0.855,training-primitives:11.223,transformer:60.368,transformer-bf16w:18.358,transformer-decode-load-state:5.899,transformer-decode-session:12.598,transformer-int8w:52.074,transformer-window:23.919,trees-dt-clf:12.562,trees-dt-clf-methods:15.156,x-cluster-agglo-connectivity:25.622,x-cluster-bgmm-covtypes:20.482,x-decomp-manifold:102.822,x-decomp-umap-options:89.561,x-neighbors-gamma-scale:12.517
+run_wheels=mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl:45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3:0.9.0
+run_box=mac:8b3795aa25390811
+run_host=Darwin 25.5.0 arm64 8b3795aa25390811
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=1698aaedee1d6e713f2ea64a240432c92c75c84d6681684ad4e2d168b096c943

@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-ptx-l40s-sm80
+backend=cuda
+side=gpu process=nvidia-ptx-l40s-sm80.lanes-0bab2927
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T13:04:35Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T13:03:48Z
+run_finished_utc=2026-12-02T13:04:34Z
+run_seconds_total=45.334
+run_seconds_per_lane=embedding-sort:0.777,generic-attrs-prep:0.22,generic-attrs-trees:1.442,generic-params-neighbors:1.098,generic-params-prep:1.167,hf-causal-lm-text:1.336,mlp-bf16w:3.268,nn-pg-session-blocks:0.395,nn-tr-optim-resident:0.405,nn-tr-small-mlp:0.19,samba-decode-session:1.497,sequence-blocks-resnet1d:0.536,sequence-composed-3d-flip:0.271,sequence-composed-mamba3:0.263,sequence-nnconv-transpose:0.242,sequence-rnn:0.286,transformer-decode-session:0.762,x-metrics-classification-report:0.109,x-ols-square:0.165
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=7790f9e67914b9c556a02e04a67827f37a3769a5906cbe3a870f53fdd3899895

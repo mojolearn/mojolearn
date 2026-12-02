@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-l40s
+backend=cuda
+side=gpu process=nvidia-l40s.lanes-70784915
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T13:00:26Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T12:58:16Z
+run_finished_utc=2026-12-02T13:00:25Z
+run_seconds_total=128.783
+run_seconds_per_lane=bootstrap:22.132,classical-float64-admission:0.39,kpss:0.272,linalg-qr:0.111,m-robust-cov-methods:17.074,m-voting-clf-calls:2.851,pca-whiten:5.16,permutation-test:3.887,psd-arima:4.456,psd-gram:0.4,qn-absolute:1.134,rf-clf-entropy-log2-noboot:8.071,spectral-precomputed:4.664,standard-scaler:0.598,standard-scaler-no-mean:0.726,trees-voting-reg-methods:2.106,x-decomp-eigh-wide-kpca-fit:0.327,x-decomp-nmf:8.609,x-decomp-sparse-pca-fit-calls:0.471,x-neighbors-lof:4.101,x-neighbors-phenograph:3.376,x-neighbors-poly-sketch-fit-transform:0.035,x-prep-simple-imputer:0.236
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=5000aa2dbaae0c85744ed40f8da10147cc8ce45502d4a2c551f73d74ff0d882c

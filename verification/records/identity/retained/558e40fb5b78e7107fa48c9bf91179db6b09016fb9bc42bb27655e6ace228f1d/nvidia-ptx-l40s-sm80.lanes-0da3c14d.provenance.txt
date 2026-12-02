@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-ptx-l40s-sm80
+backend=cuda
+side=gpu process=nvidia-ptx-l40s-sm80.lanes-0da3c14d
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T13:01:45Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T13:00:10Z
+run_finished_utc=2026-12-02T13:01:44Z
+run_seconds_total=94.336
+run_seconds_per_lane=check-function:5.142,iforest:1.801,pca-full-whiten:2.666,psd-graph-umap:11.155,trees-dart-reg:2.081,trees-onevsrest:2.543,trees-rf-weighted:2.3,trees-stacking-clf-score:2.566,trees-voting-clf:14.007,umap-fit-transform:0.677,x-decomp-lda-perplexity:0.428,x-decomp-srp:0.603,x-neighbors-fingerprint:0.846,x-neighbors-label-propagation-score:0.569,x-neighbors-leiden-fit-predict:1.056,x-prep-highly-variable-genes:1.202,x-prep-iterative-imputer-fit:1.085,x-prep-kbins:2.224,x-prep-label-binarizer:0.688,x-prep-label-binarizer-multilabel:2.315,x-prep-mi-discrete-fit-transform:0.12,x-prep-polynomial-features:0.592
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=558e40fb5b78e7107fa48c9bf91179db6b09016fb9bc42bb27655e6ace228f1d

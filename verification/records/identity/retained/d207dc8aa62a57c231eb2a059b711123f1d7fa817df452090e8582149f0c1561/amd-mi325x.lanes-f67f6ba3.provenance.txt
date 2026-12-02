@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=amd-mi325x
+backend=hip
+side=gpu process=amd-mi325x.lanes-f67f6ba3
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-59-generic x86_64 mojolearn-steward-do-amd
+date=2026-12-02T12:49:32Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e
+run_device=AMD Instinct Mi325X VF
+run_device_count=1 devices
+run_driver=amdgpu=6.12.12,glibc=2.39,rocm=7.2.3
+run_mojo=null
+run_python=3.12.3
+run_started_utc=2026-12-02T12:48:22Z
+run_finished_utc=2026-12-02T12:49:31Z
+run_seconds_total=69.764
+run_seconds_per_lane=gbdt-cat-nonsym:6.509,gbdt-weighted-nonsym:3.937,generic-digest-linear:3.804,generic-params-trees:4.505,m-autoarima-predict:8.781,mamba1:12.637,nn-ep-layernorm:0.064,nn-ep-rnn-state:0.739,nn-tr-generator:0.067,ops-gnn-dmpnn:0.812,ops-scatter-nd-grad:0.115,samba-decode-session:3.546,sequence-autocast-conv1d:0.122,sequence-composed-pool3d:0.059,sequence-lr-schedulers:0.384,sequence-optim-adagrad:0.171,sequence-var:0.052,sequential-param-groups:0.532,transformer-window:6.468,x-logistic-cv-proba:6.004,x-neighbors-gamma-scale:0.741
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl:898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e:0.9.0
+run_box=digitalocean:625605804
+run_host=Linux 6.8.0-59-generic x86_64 c2111c871792d5a1
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=d207dc8aa62a57c231eb2a059b711123f1d7fa817df452090e8582149f0c1561

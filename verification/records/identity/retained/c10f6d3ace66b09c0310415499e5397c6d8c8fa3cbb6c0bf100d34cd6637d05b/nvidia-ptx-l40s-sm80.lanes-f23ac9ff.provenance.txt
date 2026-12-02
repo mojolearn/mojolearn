@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-ptx-l40s-sm80
+backend=cuda
+side=gpu process=nvidia-ptx-l40s-sm80.lanes-f23ac9ff
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T13:02:19Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T13:00:30Z
+run_finished_utc=2026-12-02T13:02:17Z
+run_seconds_total=107.591
+run_seconds_per_lane=arima:0.566,iforest-tuned:6.779,minmax-scaler:0.828,psd-boosting-reg:1.277,psd-gram-pca:0.251,psd-kmeans:1.59,qn-absolute-score:0.934,ridge:2.271,trees-adaboost-clf-methods:13.639,trees-calibrated:12.266,trees-dt-random:0.584,trees-random-embedding:1.087,umap:17.963,x-ann-knn-graph-ivf-all:0.059,x-decomp-als:1.351,x-decomp-eigh-wide-rotation:7.09,x-decomp-srp-fit-calls:0.116,x-neighbors-kpca:1.218,x-prep-inverse-transforms:1.282,x-prep-multilabel-binarizer:0.797,x-prep-score-edges-rfe-fit-transform:0.279,x-prep-spline-options:0.252
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=c10f6d3ace66b09c0310415499e5397c6d8c8fa3cbb6c0bf100d34cd6637d05b

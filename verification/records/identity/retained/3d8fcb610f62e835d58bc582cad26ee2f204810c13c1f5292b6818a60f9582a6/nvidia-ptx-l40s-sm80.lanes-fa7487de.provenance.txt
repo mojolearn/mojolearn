@@ -1,0 +1,24 @@
+commit=87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa
+label=nvidia-ptx-l40s-sm80
+backend=cuda
+side=gpu process=nvidia-ptx-l40s-sm80.lanes-fa7487de
+scope=all shard= lanes_override=yes lane_selection=family-chunk
+repeats=1 cpu_threads=1
+host=Linux 6.8.0-149-generic x86_64 0f89dc749d49
+date=2026-12-02T13:04:54Z
+dirty_tracked=verification/records/identity/INDEX.tsv 
+installed_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b
+run_device=NVIDIA L40S
+run_device_count=1 devices
+run_driver=cuda=13.2,glibc=2.35,nvidia_driver=595.112.07
+run_mojo=null
+run_python=3.11.10
+run_started_utc=2026-12-02T13:03:56Z
+run_finished_utc=2026-12-02T13:04:52Z
+run_seconds_total=56.474
+run_seconds_per_lane=byte-lm-host-train:0.0,generic-digest-trees:2.3,m-autoarima-predict:1.264,m-prophet-add-seasonality:0.888,nn-tr-seqopt-state:0.146,ordered-gradient-sum:0.03,public-cnn-layer-fit:0.038,public-theta-variants:0.553,sequence-attention-cross:0.381,sequence-autocast-unet:0.433,sequence-blocks-cnn1d:0.051,sequence-composed-mamba2:0.948,sequence-garch:3.021,sequence-mlp:1.016,sequence-tape-sequential:0.03,sequence-var:0.195,transformer-bf16w:4.529,x-cnn-pool:0.195,x-cnn-resnet-block:0.595,x-cnn-sage:0.126,x-decomp-umap-options:5.722,x-ridge-cv-kfold:0.346
+run_wheels=mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl:c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa:0.9.0,mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl:0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b:0.9.0
+run_box=runpod:4ekafn9zq32kei
+run_host=Linux 6.8.0-149-generic x86_64 efa7446ea0a726b3
+run_unavailable=mojo: no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)
+record_sha256=3d8fcb610f62e835d58bc582cad26ee2f204810c13c1f5292b6818a60f9582a6

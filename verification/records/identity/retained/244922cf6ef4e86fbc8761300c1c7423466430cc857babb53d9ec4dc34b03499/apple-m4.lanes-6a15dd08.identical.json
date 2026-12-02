@@ -1,0 +1,3167 @@
+{
+ "mode": "identical",
+ "repeats": 1,
+ "platform": "macOS-26.5.2-arm64-arm-64bit",
+ "vendor": "apple-m4",
+ "side": "gpu",
+ "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+ "commit_source": "git rev-parse HEAD",
+ "heldout_seed": 1,
+ "fixtures": {
+  "base": {
+   "X": "b5b0a0005efa3788",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "308c22120b664e5b"
+  },
+  "ties": {
+   "X": "186fe2109fc34ad5",
+   "y_clf": "f33cf521f758ae3c",
+   "y_reg": "047d4652a4d56bc3"
+  },
+  "hashed": {
+   "X": "c93497b26fe65cda",
+   "y_clf": "d104ead2f62bdd03",
+   "y_reg": "ce4959d8070bb069"
+  },
+  "wide": {
+   "X": "35f6a8481e649eb8",
+   "y_clf": "276ebacc29267948",
+   "y_reg": "611fc5dd6367bef5"
+  },
+  "denormal": {
+   "X": "752323c375a1cbf5",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "denormal_ftz": {
+   "X": "34c156b0d0e8a891",
+   "y_clf": "3a1bce5286de1274",
+   "y_reg": "6988f4eaf25e42f9"
+  },
+  "dupes": {
+   "X": "9d9d9db7c7785a14",
+   "y_clf": "d390ee2944b13e1d",
+   "y_reg": "135ce10f2a0817fe"
+  },
+  "odd": {
+   "X": "93d9611a09107bb9",
+   "y_clf": "273a388a705a4f40",
+   "y_reg": "25f3d126c81ca0ec"
+  },
+  "negative": {
+   "X": "08106ffff3256313",
+   "y_clf": "294ce4d7dadaf0bb",
+   "y_reg": "ce1914d5f78f5707"
+  }
+ },
+ "heldout": {
+  "base": {
+   "X": "d4de6b4eb682c465"
+  },
+  "ties": {
+   "X": "d1ba686494256660"
+  },
+  "hashed": {
+   "X": "9dc786ade4574aff"
+  },
+  "wide": {
+   "X": "d52a1af18a3c2f1c"
+  },
+  "denormal": {
+   "X": "5061056b118d07d0"
+  },
+  "denormal_ftz": {
+   "X": "a8c3d1a560b5cabb"
+  },
+  "dupes": {
+   "X": "e4b16c115962dfcd"
+  },
+  "odd": {
+   "X": "32ea0bbed60b8e6c"
+  },
+  "negative": {
+   "X": "45b539a3f66ce25d"
+  }
+ },
+ "cells": {
+  "kernel-ridge/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "f556d0ce44d56b91"
+   ],
+   "parts": [
+    {
+     "dual": "48055ee5b10a902c",
+     "info": "45adabbfed6d5c15",
+     "predict": "9a5c318ab6c22f24"
+    }
+   ],
+   "infer": [
+    "6d91b2e922c596c9"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "962ae4a3e685e49d"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "6d91b2e922c596c9"
+   ],
+   "batch": [
+    "013c14ab12301b2a"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.3367023749742657,
+    "stages": {
+     "repeat=1/train": 0.22388808405958116,
+     "repeat=1/infer-save-reload": 0.025577416992746294,
+     "repeat=1/batch": 0.08364875009283423,
+     "repeat=1/batch-harness": 0.0009061668533831835,
+     "repeat=1/batchgrad": 9.758397936820984e-05,
+     "repeat=1/batchscale": 0.00011254195123910904,
+     "repeat=1/ragged": 7.38329254090786e-05,
+     "repeat=1/stepfull": 0.0019299580017104745
+    }
+   }
+  },
+  "kernel-ridge/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "519567305d669e74"
+   ],
+   "parts": [
+    {
+     "dual": "73e57488fbfe5fb2",
+     "info": "45adabbfed6d5c15",
+     "predict": "9dd9781464901d0d"
+    }
+   ],
+   "infer": [
+    "bfeebc3156e1e424"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "6ca753f956952c93"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "bfeebc3156e1e424"
+   ],
+   "batch": [
+    "6bf1b18d0b6d4ed3"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.34670587501022965,
+    "stages": {
+     "repeat=1/train": 0.20448299997951835,
+     "repeat=1/infer-save-reload": 0.099501125048846,
+     "repeat=1/batch": 0.04078587389085442,
+     "repeat=1/batch-harness": 0.0007881260244175792,
+     "repeat=1/batchgrad": 0.00040229095611721277,
+     "repeat=1/batchscale": 9.279197547584772e-05,
+     "repeat=1/ragged": 8.829194121062756e-05,
+     "repeat=1/stepfull": 8.000002708286047e-05
+    }
+   }
+  },
+  "kernel-ridge/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "2112f71f7808ebc4"
+   ],
+   "parts": [
+    {
+     "dual": "39bff3cacc610012",
+     "info": "45adabbfed6d5c15",
+     "predict": "c6ed46d1875cb1d9"
+    }
+   ],
+   "infer": [
+    "de94f80876ff02f7"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "e159ba0a743f59ea"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "de94f80876ff02f7"
+   ],
+   "batch": [
+    "dca2c9d84591c452"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.11272174993064255,
+    "stages": {
+     "repeat=1/train": 0.04666820901911706,
+     "repeat=1/infer-save-reload": 0.0147630829596892,
+     "repeat=1/batch": 0.049912792979739606,
+     "repeat=1/batch-harness": 0.0008089151233434677,
+     "repeat=1/batchgrad": 5.995796527713537e-05,
+     "repeat=1/batchscale": 4.866707604378462e-05,
+     "repeat=1/ragged": 5.195802077651024e-05,
+     "repeat=1/stepfull": 5.237502045929432e-05
+    }
+   }
+  },
+  "kernel-ridge/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "8d2e1f7927fc49e3"
+   ],
+   "parts": [
+    {
+     "dual": "67627b713ddb0051",
+     "info": "45adabbfed6d5c15",
+     "predict": "d4125edefa7ff117"
+    }
+   ],
+   "infer": [
+    "1612aec06d73646e"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "8fd8c5b2b1944db4"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "1612aec06d73646e"
+   ],
+   "batch": [
+    "26d27f602337ef9d"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.17943016707431525,
+    "stages": {
+     "repeat=1/train": 0.022914582979865372,
+     "repeat=1/infer-save-reload": 0.028523750021122396,
+     "repeat=1/batch": 0.12637087376788259,
+     "repeat=1/batch-harness": 0.0008705011568963528,
+     "repeat=1/batchgrad": 9.92499990388751e-05,
+     "repeat=1/batchscale": 9.674998000264168e-05,
+     "repeat=1/ragged": 7.962493691593409e-05,
+     "repeat=1/stepfull": 7.491698488593102e-05
+    }
+   }
+  },
+  "kernel-ridge/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "08fc4a04cb059cdc"
+   ],
+   "parts": [
+    {
+     "dual": "b4b31d2ac8bebd70",
+     "info": "45adabbfed6d5c15",
+     "predict": "1a090edbb98bb8b9"
+    }
+   ],
+   "infer": [
+    "1d93958dfff6ae9c"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "ed24c9b215022886"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "1d93958dfff6ae9c"
+   ],
+   "batch": [
+    "84d10ac93d168343"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.13510787498671561,
+    "stages": {
+     "repeat=1/train": 0.07769308297429234,
+     "repeat=1/infer-save-reload": 0.02100379194598645,
+     "repeat=1/batch": 0.03504358301870525,
+     "repeat=1/batch-harness": 0.0006914170226082206,
+     "repeat=1/batchgrad": 8.1834034062922e-05,
+     "repeat=1/batchscale": 7.587496656924486e-05,
+     "repeat=1/ragged": 7.670791819691658e-05,
+     "repeat=1/stepfull": 7.958302740007639e-05
+    }
+   }
+  },
+  "kernel-ridge/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "08fc4a04cb059cdc"
+   ],
+   "parts": [
+    {
+     "dual": "b4b31d2ac8bebd70",
+     "info": "45adabbfed6d5c15",
+     "predict": "1a090edbb98bb8b9"
+    }
+   ],
+   "infer": [
+    "1d93958dfff6ae9c"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "61c4061dca96b435"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "1d93958dfff6ae9c"
+   ],
+   "batch": [
+    "84d10ac93d168343"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.10801199998240918,
+    "stages": {
+     "repeat=1/train": 0.045920750009827316,
+     "repeat=1/infer-save-reload": 0.014075499959290028,
+     "repeat=1/batch": 0.04642983037047088,
+     "repeat=1/batch-harness": 0.0008600025903433561,
+     "repeat=1/batchgrad": 9.437499102205038e-05,
+     "repeat=1/batchscale": 8.645898196846247e-05,
+     "repeat=1/ragged": 7.670791819691658e-05,
+     "repeat=1/stepfull": 7.362500764429569e-05
+    }
+   }
+  },
+  "kernel-ridge/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "de20961c4a738dd9"
+   ],
+   "parts": [
+    {
+     "dual": "e0932d40ca04b17f",
+     "info": "45adabbfed6d5c15",
+     "predict": "02cf771a0d276071"
+    }
+   ],
+   "infer": [
+    "5dc3d83ab49d4668"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "522265d3d744fb75"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "5dc3d83ab49d4668"
+   ],
+   "batch": [
+    "bb1e11e121d88be0"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.1307542499853298,
+    "stages": {
+     "repeat=1/train": 0.01813283294904977,
+     "repeat=1/infer-save-reload": 0.03695658303331584,
+     "repeat=1/batch": 0.07374454254750162,
+     "repeat=1/batch-harness": 0.000864748377352953,
+     "repeat=1/batchgrad": 7.712491787970066e-05,
+     "repeat=1/batchscale": 7.091695442795753e-05,
+     "repeat=1/ragged": 0.00014558399561792612,
+     "repeat=1/stepfull": 0.0003777500241994858
+    }
+   }
+  },
+  "kernel-ridge/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "252bb6c9e80b6930"
+   ],
+   "parts": [
+    {
+     "dual": "ed81b86ad9fa958c",
+     "info": "45adabbfed6d5c15",
+     "predict": "853b907f2e522797"
+    }
+   ],
+   "infer": [
+    "be1d82e6396343af"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "dbfe86f6ed7a5b2a"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "be1d82e6396343af"
+   ],
+   "batch": [
+    "e461f2292f79bcd5"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.1124355000210926,
+    "stages": {
+     "repeat=1/train": 0.05157908401452005,
+     "repeat=1/infer-save-reload": 0.018575542024336755,
+     "repeat=1/batch": 0.041119166067801416,
+     "repeat=1/batch-harness": 0.0006512509426102042,
+     "repeat=1/batchgrad": 5.708402022719383e-05,
+     "repeat=1/batchscale": 5.020794924348593e-05,
+     "repeat=1/ragged": 4.7291978262364864e-05,
+     "repeat=1/stepfull": 4.6208035200834274e-05
+    }
+   }
+  },
+  "kernel-ridge/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "82ac11a5b457b40f"
+   ],
+   "parts": [
+    {
+     "dual": "2d3666edcc3dd020",
+     "info": "45adabbfed6d5c15",
+     "predict": "90ebef18cecc3617"
+    }
+   ],
+   "infer": [
+    "e528847c79f1c13e"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "8afeb116c18be198"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "e528847c79f1c13e"
+   ],
+   "batch": [
+    "995874ab8c21b563"
+   ],
+   "batch_verdict": "STABLE",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.08335320896003395,
+    "stages": {
+     "repeat=1/train": 0.02684183302335441,
+     "repeat=1/infer-save-reload": 0.020095083047635853,
+     "repeat=1/batch": 0.03443378990050405,
+     "repeat=1/batch-harness": 0.0007405010983347893,
+     "repeat=1/batchgrad": 0.0001147089060395956,
+     "repeat=1/batchscale": 9.187497198581696e-05,
+     "repeat=1/ragged": 9.079102892428637e-05,
+     "repeat=1/stepfull": 7.949990686029196e-05
+    }
+   }
+  },
+  "kernel-ridge-score/base": {
+   "verdict": "STABLE",
+   "hashes": [
+    "9cd6eb48d56852a0"
+   ],
+   "parts": [
+    {
+     "score": "9435e308784490b8"
+    }
+   ],
+   "infer": [
+    "9db73a60dd22812e"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "962ae4a3e685e49d"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "9db73a60dd22812e"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.24257291702087969,
+    "stages": {
+     "repeat=1/train": 0.10206304199527949,
+     "repeat=1/infer-save-reload": 0.13942054205108434,
+     "repeat=1/batch": 0.0005718329921364784,
+     "repeat=1/batchgrad": 5.7750032283365726e-05,
+     "repeat=1/batchscale": 4.499999340623617e-05,
+     "repeat=1/ragged": 4.4541084207594395e-05,
+     "repeat=1/stepfull": 4.316703416407108e-05
+    }
+   }
+  },
+  "kernel-ridge-score/ties": {
+   "verdict": "STABLE",
+   "hashes": [
+    "d9051a079430f661"
+   ],
+   "parts": [
+    {
+     "score": "fa61f07d539b0c36"
+    }
+   ],
+   "infer": [
+    "4a7998ccc47c5060"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "6ca753f956952c93"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "4a7998ccc47c5060"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.07688854192383587,
+    "stages": {
+     "repeat=1/train": 0.03167062497232109,
+     "repeat=1/infer-save-reload": 0.04466533404774964,
+     "repeat=1/batch": 6.66249543428421e-05,
+     "repeat=1/batchgrad": 5.53749268874526e-05,
+     "repeat=1/batchscale": 4.650000482797623e-05,
+     "repeat=1/ragged": 4.529207944869995e-05,
+     "repeat=1/stepfull": 4.5082997530698776e-05
+    }
+   }
+  },
+  "kernel-ridge-score/hashed": {
+   "verdict": "STABLE",
+   "hashes": [
+    "303598bd342e9437"
+   ],
+   "parts": [
+    {
+     "score": "f27760f6246869df"
+    }
+   ],
+   "infer": [
+    "294377ce1d0f1926"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "e159ba0a743f59ea"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "294377ce1d0f1926"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05789787508547306,
+    "stages": {
+     "repeat=1/train": 0.03177679202053696,
+     "repeat=1/infer-save-reload": 0.025409833062440157,
+     "repeat=1/batch": 8.500006515532732e-05,
+     "repeat=1/batchgrad": 7.533305324614048e-05,
+     "repeat=1/batchscale": 7.616693619638681e-05,
+     "repeat=1/ragged": 8.145906031131744e-05,
+     "repeat=1/stepfull": 7.795903366059065e-05
+    }
+   }
+  },
+  "kernel-ridge-score/wide": {
+   "verdict": "STABLE",
+   "hashes": [
+    "fbf5d6c0683cf2cc"
+   ],
+   "parts": [
+    {
+     "score": "1d9f1d363d04765a"
+    }
+   ],
+   "infer": [
+    "daebc14512576bfc"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "8fd8c5b2b1944db4"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "daebc14512576bfc"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0747731669107452,
+    "stages": {
+     "repeat=1/train": 0.038318792008794844,
+     "repeat=1/infer-save-reload": 0.03574995801318437,
+     "repeat=1/batch": 5.9208949096500874e-05,
+     "repeat=1/batchgrad": 4.754203837364912e-05,
+     "repeat=1/batchscale": 4.333304241299629e-05,
+     "repeat=1/ragged": 4.2500090785324574e-05,
+     "repeat=1/stepfull": 4.187505692243576e-05
+    }
+   }
+  },
+  "kernel-ridge-score/denormal": {
+   "verdict": "STABLE",
+   "hashes": [
+    "584a7c8c48593a9e"
+   ],
+   "parts": [
+    {
+     "score": "1ac1dd944332fbe2"
+    }
+   ],
+   "infer": [
+    "a4390ad87f11c0da"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "ed24c9b215022886"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "a4390ad87f11c0da"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.0603340829256922,
+    "stages": {
+     "repeat=1/train": 0.02765645901672542,
+     "repeat=1/infer-save-reload": 0.02955041592940688,
+     "repeat=1/batch": 0.00010283396113663912,
+     "repeat=1/batchgrad": 0.001979875029064715,
+     "repeat=1/batchscale": 7.474992889910936e-05,
+     "repeat=1/ragged": 7.149996235966682e-05,
+     "repeat=1/stepfull": 0.00010712502989917994
+    }
+   }
+  },
+  "kernel-ridge-score/denormal_ftz": {
+   "verdict": "STABLE",
+   "hashes": [
+    "584a7c8c48593a9e"
+   ],
+   "parts": [
+    {
+     "score": "1ac1dd944332fbe2"
+    }
+   ],
+   "infer": [
+    "a4390ad87f11c0da"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "61c4061dca96b435"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "a4390ad87f11c0da"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.054991082986816764,
+    "stages": {
+     "repeat=1/train": 0.03163695801049471,
+     "repeat=1/infer-save-reload": 0.02265179099049419,
+     "repeat=1/batch": 0.00010104209650307894,
+     "repeat=1/batchgrad": 8.983397856354713e-05,
+     "repeat=1/batchscale": 6.841705180704594e-05,
+     "repeat=1/ragged": 6.824999582022429e-05,
+     "repeat=1/stepfull": 6.687501445412636e-05
+    }
+   }
+  },
+  "kernel-ridge-score/dupes": {
+   "verdict": "STABLE",
+   "hashes": [
+    "05ff7a377bee9413"
+   ],
+   "parts": [
+    {
+     "score": "43eb7a3430c1e119"
+    }
+   ],
+   "infer": [
+    "7de9e63831e19082"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "522265d3d744fb75"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "7de9e63831e19082"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.05263687495607883,
+    "stages": {
+     "repeat=1/train": 0.029082332970574498,
+     "repeat=1/infer-save-reload": 0.02272275008726865,
+     "repeat=1/batch": 0.00010750000365078449,
+     "repeat=1/batchgrad": 0.00010837498120963573,
+     "repeat=1/batchscale": 8.470797911286354e-05,
+     "repeat=1/ragged": 7.00000673532486e-05,
+     "repeat=1/stepfull": 7.945799734443426e-05
+    }
+   }
+  },
+  "kernel-ridge-score/odd": {
+   "verdict": "STABLE",
+   "hashes": [
+    "a52a3f414fcb883e"
+   ],
+   "parts": [
+    {
+     "score": "3c8d5e976aba9618"
+    }
+   ],
+   "infer": [
+    "e6f8c249d15f753f"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "dbfe86f6ed7a5b2a"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "e6f8c249d15f753f"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.04713904205709696,
+    "stages": {
+     "repeat=1/train": 0.02472812496125698,
+     "repeat=1/infer-save-reload": 0.02180662506725639,
+     "repeat=1/batch": 6.804196164011955e-05,
+     "repeat=1/batchgrad": 7.545808330178261e-05,
+     "repeat=1/batchscale": 5.1292008720338345e-05,
+     "repeat=1/ragged": 4.700000863522291e-05,
+     "repeat=1/stepfull": 4.4665997847914696e-05
+    }
+   }
+  },
+  "kernel-ridge-score/negative": {
+   "verdict": "STABLE",
+   "hashes": [
+    "eb4c361c91e4ad64"
+   ],
+   "parts": [
+    {
+     "score": "d3205c26a06cab71"
+    }
+   ],
+   "infer": [
+    "24f7179a8b2e58f8"
+   ],
+   "infer_verdict": "STABLE",
+   "model": [
+    "8afeb116c18be198"
+   ],
+   "model_verdict": "STABLE",
+   "reload": [
+    "24f7179a8b2e58f8"
+   ],
+   "batch": [
+    "n/a:scalar-reduction (score returns one float over every row it is handed; the row-wise methods it wraps keep their batch parts on the base lanes)"
+   ],
+   "batch_verdict": "N/A",
+   "batchgrad": [
+    "n/a:no-backward"
+   ],
+   "batchgrad_verdict": "N/A",
+   "batchscale": [
+    "n/a:not-in-the-serving-set"
+   ],
+   "batchscale_verdict": "N/A",
+   "ragged": [
+    "n/a:no-sequence-axis"
+   ],
+   "ragged_verdict": "N/A",
+   "stepfull": [
+    "n/a:no-decode-state"
+   ],
+   "stepfull_verdict": "N/A",
+   "timing": {
+    "total_seconds": 0.08114875003229827,
+    "stages": {
+     "repeat=1/train": 0.03909591701813042,
+     "repeat=1/infer-save-reload": 0.04138629196677357,
+     "repeat=1/batch": 8.416699711233377e-05,
+     "repeat=1/batchgrad": 7.529195863753557e-05,
+     "repeat=1/batchscale": 6.904196925461292e-05,
+     "repeat=1/ragged": 6.583402864634991e-05,
+     "repeat=1/stepfull": 6.454205140471458e-05
+    }
+   }
+  }
+ },
+ "complete": true,
+ "skipped": [],
+ "batch_protocol": {
+  "alone": 16,
+  "split": [
+   1,
+   8,
+   "n"
+  ],
+  "prefix": "1,7,full-1",
+  "enabled": true
+ },
+ "batch_sabotage": false,
+ "rlpair_protocol": {
+  "seqs": 5,
+  "prompt": 4,
+  "decode": 8,
+  "trainer_split": [
+   2,
+   "n"
+  ],
+  "joiner": 4,
+  "join_at": 3,
+  "join_row": 2,
+  "leaver": 1,
+  "leave_after": 5,
+  "block_vocab": 48,
+  "logprob": "training.cross_entropy(reduction='none')",
+  "enabled": true
+ },
+ "rlpair_sabotage": false,
+ "par_driver_sabotage": false,
+ "lane_revisions": {
+  "nn-ep-samba-inference": "explicit-inference-weights-1",
+  "linalg-eigh": "fixed-order-gram-1",
+  "x-metrics-regression": "metrics-undefined-weighted-score-1",
+  "trees-dart-options": "tree-shap-zero-cover-path-1",
+  "trees-shap-tree": "tree-shap-zero-cover-path-1",
+  "x-glm-poisson": "portable-positive-target-exp-1",
+  "x-glm-gamma": "portable-positive-target-exp-1",
+  "x-glm-tweedie": "portable-positive-target-exp-1",
+  "x-glm-poisson-sw": "portable-positive-target-exp-1",
+  "tokenizer": "arms-all-api-4-20261201-1",
+  "gbdt-parametric-losses": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-nan-modes": "rows-1500-nan-in-split-columns-2",
+  "gbdt-lossguide-newtoncosine": "rows-1500-r17-gbdt-importance-20261201-1",
+  "gbdt-pair-logit": "rows-1500-1",
+  "hdbscan": "rows-4000-1",
+  "hdbscan-leaf": "rows-2000-1",
+  "spectral": "rows-512-r17-lanczos-20261201-1",
+  "holtwinters": "obs-128-estimated-init-2",
+  "holtwinters-multiplicative": "estimated-init-1",
+  "byte-lm": "steps-2-diverge-state-20261201-1",
+  "nn-tr-byte-lm": "arms-all-api-4-20261201-1",
+  "neural-scvi": "diverge-state-20261201-1",
+  "byte-lm-host-train": "weight-decay-default-0.01-1",
+  "byte-lm-resident": "diverge-state-20261201-1",
+  "samba": "steps-1-verify-light-20261128-2",
+  "samba-untied-dropout-accum": "steps-3-verify-light-20261128-2",
+  "mamba2-dtlimit": "seqlen-8-verify-light-20261128-2",
+  "mamba3": "norms-near-one-two-chunk-backward-2",
+  "transformer": "norms-near-one-1",
+  "transformer-window": "verify-light-20261128-2",
+  "tsvd": "explained-variance-train-contract-1",
+  "umap": "r17-lanczos-20261201-1",
+  "gmm": "classic-kmeanspp-init-1",
+  "gmm-sample": "classic-kmeanspp-init-1",
+  "x-prep-da-solvers": "rows-4500-1",
+  "x-prep-nb-weights": "rows-4500-1",
+  "x-prep-rfe": "rows-4500-1",
+  "x-prep-score-edges": "rows-4500-1",
+  "x-prep-priors": "rows-4500-1",
+  "x-cluster-hdbscan-epsilon": "rows-1000-1",
+  "sequence-ets": "obs-48-1",
+  "x-metrics-permutation-test-score": "perms-4-20261105-1",
+  "x-decomp-eigh-wide-linalg": "light-fixture-20261105-1",
+  "x-decomp-eigh-wide-fastica": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-rotation": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-factor-analysis": "verify-light-20261128-2",
+  "x-decomp-eigh-wide-mincovdet": "verify-light-20261128-2",
+  "m-robust-cov-methods": "verify-strength-20261128-1",
+  "x-sgd-clf-w": "verify-strength-20261128-1",
+  "x-sgd-reg-sw": "verify-strength-20261128-1",
+  "x-decomp-umap-options": "r17-lanczos-20261201-1",
+  "x-decomp-manifold": "verify-light-20261128-2",
+  "x-decomp-factor-analysis": "verify-light-20261128-2",
+  "trees-calibrated": "light-fixture-20261105-1",
+  "trees-stacking-clf": "lacking-fold-20261124-1",
+  "trees-voting-clf": "light-fixture-20261105-1",
+  "gbdt-symmetric": "light-fixture-20261105-1",
+  "gbdt-symmetric-eval": "noisy-eval-labels-20261108-1",
+  "gbdt-class-weights": "light-fixture-20261105-1",
+  "gbdt-multiclass-offgrid": "r17-gbdt-importance-20261201-1",
+  "gbdt-ordered": "light-fixture-20261105-1",
+  "gbdt-ordered-bayesian-noise": "light-fixture-20261105-1",
+  "gbdt-binary-columns": "fixtures-light-20261129-2",
+  "gbdt-catboost-defaults": "light-fixture-20261105-1",
+  "gbdt-stochastic-arms": "light-fixture-20261105-1",
+  "gbdt-multiclass": "light-fixture-20261105-1",
+  "gbdt-onevsall": "r17-gbdt-importance-20261201-1",
+  "gbdt-multiclass-defaults": "light-fixture-20261105-1",
+  "gbdt-pointwise-l2-bayesian-eval": "light-fixture-20261105-1",
+  "gbdt-adapter-clf": "light-fixture-20261105-1",
+  "gbdt-yeti-rank": "light-fixture-20261105-1",
+  "kmeans-random": "rows-8192-1",
+  "kmeans-sqrt": "rows-8192-1",
+  "dbscan-weighted": "rows-2000-1",
+  "arima-seasonal-c": "obs-128-1",
+  "arima-exog-seasonal": "obs-128-1",
+  "saved-model-host-infer": "rows-4096-1",
+  "rf-reg-gamma-ig": "rows-2048-1",
+  "bootstrap": "light-fixture-20261105-1",
+  "generic-attrs-trees": "integrate-20261201-3",
+  "generic-pickle-trees": "pickle-explainers-20261201-1",
+  "generic-digest-trees": "integrate-20261201-3",
+  "check-generic-trees": "integrate-20261201-3",
+  "generic-attrs-linear": "r17-wave3-20261202-1",
+  "generic-pickle-linear": "r17-cpu-side-20261201-1",
+  "generic-digest-linear": "r17-wave3-20261202-1",
+  "check-generic-linear": "r17-cpu-side-20261201-1",
+  "generic-attrs-decomp": "diverge-recipes-20261201-1",
+  "generic-pickle-decomp": "diverge-recipes-20261201-1",
+  "generic-digest-decomp": "verify-light-20261128-2",
+  "check-generic-decomp": "class-recipes-20261130-1",
+  "generic-attrs-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-pickle-neighbors": "r17-ivf-coarse-20261201-1",
+  "generic-digest-neighbors": "r17-ivf-coarse-20261201-1",
+  "check-generic-neighbors": "r17-ivf-coarse-20261201-1",
+  "ivf": "r17-ivf-coarse-20261201-1",
+  "ivf-euclidean": "r17-ivf-coarse-20261201-1",
+  "ivf-extend": "r17-ivf-coarse-20261201-1",
+  "ivf-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-pq": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-sq": "r17-ivf-coarse-20261201-1",
+  "x-ann-filter": "r17-ivf-coarse-20261201-1",
+  "x-ann-ivf-rabitq": "r17-ivf-coarse-20261201-1",
+  "x-ann-knn-graph-ivf": "r17-ivf-coarse-20261201-1",
+  "gbdt-categorical-ctr-tables": "verify-light-20261128-2",
+  "gbdt-cat-rmse": "fixtures-light-20261129-2",
+  "gbdt-cat-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-cat-noise": "fixtures-light-20261129-2",
+  "gbdt-cat-ordered": "fixtures-light-20261129-2",
+  "gbdt-cat-rest": "fixtures-light-20261129-2",
+  "gbdt-cat-nonsym": "r17-gbdt-importance-20261201-1",
+  "gbdt-weighted-symmetric": "verify-light-20261128-2",
+  "gbdt-weighted-nonsym": "verify-light-20261128-2",
+  "gbdt-weighted-rank": "fixtures-light-20261129-2",
+  "gbdt-eval-gaps": "verify-light-20261128-2",
+  "gbdt-weighted-rest": "verify-light-20261128-2",
+  "gbdt-weighted-special": "fixtures-light-20261129-2",
+  "gbdt-shape-gaps": "verify-light-20261128-2",
+  "gbdt-rest-gaps": "verify-light-20261128-2",
+  "gbdt-pointwise-arms": "verify-light-20261128-2",
+  "gbdt-pointwise-rest": "verify-light-20261128-2",
+  "gbdt-ordered-weights": "fixtures-light-20261129-2",
+  "gbdt-nonsym-rest": "verify-light-20261128-2",
+  "gbdt-symmetric-rest": "verify-light-20261128-2",
+  "gbdt-multi-walk": "verify-light-20261128-2",
+  "gbdt-pointwise-multiclass": "verify-light-20261128-2",
+  "gbdt-simple-leaves": "verify-light-20261128-2",
+  "x-decomp-robust-cov": "fixtures-light-20261129-2",
+  "x-decomp-pls": "verify-light-20261128-2",
+  "x-decomp-fastica": "verify-light-20261128-2",
+  "x-decomp-dict-learning": "verify-light-20261128-2",
+  "x-decomp-pca-randomized": "verify-light-20261128-2",
+  "generic-attrs-prep": "diverge-recipes-20261201-1",
+  "generic-pickle-prep": "diverge-recipes-20261201-1",
+  "generic-digest-prep": "verify-light-20261128-2",
+  "check-generic-prep": "class-recipes-20261130-1",
+  "generic-attrs-cluster": "r17-lanczos-20261201-1",
+  "generic-pickle-cluster": "r17-lanczos-20261201-1",
+  "generic-digest-cluster": "r17-lanczos-20261201-1",
+  "check-generic-cluster": "r17-lanczos-20261201-1",
+  "generic-attrs-sequence": "arms-all-api-4-20261201-1",
+  "generic-pickle-sequence": "smoke4-recipes-20261201-2",
+  "generic-digest-sequence": "smoke4-recipes-20261201-2",
+  "check-generic-sequence": "smoke4-recipes-20261201-1",
+  "generic-attrs-other": "arms-all-api-4-20261201-1",
+  "generic-pickle-other": "arms-all-api-4-20261201-1",
+  "generic-digest-other": "diverge-recipes-20261201-1",
+  "check-generic-other": "diverge-recipes-20261201-1",
+  "gbdt-yeti-rank-pointwise": "verify-light-20261128-2",
+  "gbdt-rank-bootstrap": "fixtures-light-20261129-2",
+  "gbdt-rank-leaves": "fixtures-light-20261129-2",
+  "gbdt-rank-pointwise-arms": "fixtures-light-20261129-2",
+  "gbdt-rank-pairs": "fixtures-light-20261129-2",
+  "gbdt-adapter-score-weighted": "verify-light-20261128-2",
+  "mamba1-int8w": "verify-light-20261128-2",
+  "mamba2-bf16w": "verify-light-20261128-2",
+  "transformer-bf16w": "verify-light-20261128-2",
+  "x-ann-tsne-pca": "fixtures-light-20261129-2",
+  "cross-val": "verify-light-20261128-2",
+  "numeric-profile-parts": "verify-light-20261128-2",
+  "x-metrics-search": "verify-light-20261128-2",
+  "x-cluster-gmm-options": "verify-light-20261128-2",
+  "x-cluster-bgmm-covtypes": "verify-light-20261128-2",
+  "x-cluster-agglo-connectivity": "verify-light-20261128-2",
+  "fn-msel-permutation-test-score": "verify-light-20261128-2",
+  "x-logistic-cv-proba": "verify-light-20261128-2",
+  "x-cluster-harmony": "fixtures-light-20261129-1",
+  "cross-vendor-fold": "state-hash-20261130-1",
+  "generic-params-sequence": "diverge-recipes-20261201-1",
+  "generic-params-trees": "integrate-20261201-3",
+  "generic-params-other": "diverge-recipes-20261201-1",
+  "psd-byte-lm": "arms-all-api-4-20261201-1",
+  "nlme": "passes-20261201-2",
+  "nlme-saem": "passes-20261201-2",
+  "nlme-nmtran": "passes-20261201-2",
+  "fn-survival-km": "diverge-survival-20261201-1",
+  "x-neighbors-spatial-autocorr": "diverge-survival-20261201-1",
+  "generic-params-cluster": "diverge-recipes-20261201-1",
+  "generic-params-decomp": "diverge-recipes-20261201-1",
+  "generic-params-linear": "diverge-recipes-20261201-1",
+  "generic-params-neighbors": "diverge-recipes-20261201-1",
+  "generic-params-prep": "diverge-recipes-20261201-1",
+  "ops-layer-losses": "diverge-recipes-20261201-1",
+  "ops-layer-ctc": "diverge-recipes-20261201-1",
+  "ops-scatter-segment": "diverge-recipes-20261201-1",
+  "fn-survival-metrics": "diverge-recipes-20261201-1",
+  "fn-survival-cox": "diverge-20261201-2",
+  "fn-stats-fdr": "diverge-recipes-20261201-1",
+  "bpe-trainer": "arms-all-api-4-20261201-1",
+  "nn-tr-small-mlp": "arms-all-api-4-20261201-1",
+  "holtwinters-methods": "arms-all-api-4-20261201-1",
+  "m-gridsearch-methods": "arms-all-api-4-20261201-1",
+  "public-randomized-search": "arms-all-api-4-20261201-1",
+  "gbdt-monotone": "r17-wave3-20261202-1",
+  "gbdt-interaction": "columns-diverge-20261201-1",
+  "gbdt-reg-alpha": "columns-diverge-20261201-1",
+  "gbdt-max-delta-step": "columns-diverge-20261201-1",
+  "gbdt-scale-pos-weight": "r17-gbdt-importance-20261201-1",
+  "gbdt-depthwise": "r17-gbdt-importance-20261201-1",
+  "gbdt-exact-mae": "r17-gbdt-importance-20261201-1",
+  "x-neighbors-phenograph": "columns-diverge-20261201-1",
+  "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
+  "x-cnn-trainer": "r17-session-cnn-20261201-1",
+  "spectral-precomputed": "r17-lanczos-20261201-1",
+  "spectral-embedding": "r17-lanczos-20261201-1",
+  "spectral-fit-predict": "r17-lanczos-20261201-1",
+  "fn-spectral-embedding": "r17-lanczos-20261201-1",
+  "fn-refine": "r17-lanczos-20261201-1",
+  "x-cluster-spectral-affinities": "r17-lanczos-20261201-1",
+  "x-decomp-spectral-rbf": "r17-lanczos-20261201-1",
+  "umap-fit-transform": "r17-lanczos-20261201-1",
+  "umap-supplied-graph": "r17-lanczos-20261201-1",
+  "psd-graph-umap": "r17-lanczos-20261201-1"
+ },
+ "batch_revisions": {
+  "et-clf-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-class-weights": "weighted-trees-batch-2026-10-20-v1",
+  "gbdt-multiclass-offgrid": "weighted-trees-batch-2026-10-20-v1",
+  "et-reg-weighted": "weighted-trees-batch-2026-10-20-v1",
+  "optim-maximize": "expansion-batch-2026-09-28-v1",
+  "x-cluster-harmony": "expansion-batch-2026-09-28-v1",
+  "x-cnn-dropout2d": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gcn": "expansion-batch-2026-09-28-v1",
+  "x-cnn-sage": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-options": "expansion-batch-2026-09-28-v1",
+  "x-cnn-gnn-disabled-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-umap-options": "expansion-batch-2026-09-28-v1",
+  "x-decomp-spectral-rbf": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lu": "expansion-batch-2026-09-28-v1",
+  "x-decomp-lstsq-rsvd": "expansion-batch-2026-09-28-v1",
+  "x-decomp-nmf": "nmf-inverse-batch-2026-09-28-v2",
+  "x-decomp-als": "expansion-batch-2026-09-28-v1",
+  "x-isotonic": "expansion-batch-2026-09-28-v1",
+  "x-metrics-classification": "expansion-batch-2026-09-28-v1",
+  "x-metrics-regression": "expansion-batch-2026-09-28-v1",
+  "x-metrics-ranking": "expansion-batch-2026-09-28-v1",
+  "x-metrics-cluster": "expansion-batch-2026-09-28-v1",
+  "x-metrics-splitters": "expansion-batch-2026-09-28-v1",
+  "x-metrics-search": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-metrics": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-pagerank": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-connected-components": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-louvain": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-leiden": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-snn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-paga": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-neighbors": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-autocorr": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-ripley": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-spatial-nhood": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-fingerprint-knn": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-gp-cov": "expansion-batch-2026-09-28-v1",
+  "x-neighbors-svm-precomputed": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-encoder": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-label-binarizer-multilabel": "expansion-batch-2026-09-28-v1",
+  "x-prep-multilabel-binarizer": "expansion-batch-2026-09-28-v1",
+  "x-prep-mutual-info": "expansion-batch-2026-09-28-v1",
+  "x-prep-mi-discrete": "expansion-batch-2026-09-28-v1",
+  "x-prep-priors": "expansion-batch-2026-09-28-v1",
+  "resample-bca": "bca-distribution-batch-2026-09-28-v2",
+  "resample-unpaired": "bca-distribution-batch-2026-09-28-v2",
+  "resample-perm-samples": "expansion-batch-2026-09-28-v1",
+  "resample-utils": "expansion-batch-2026-09-28-v1",
+  "sequence-lstm": "expansion-batch-2026-09-28-v1",
+  "sequence-gru": "expansion-batch-2026-09-28-v1",
+  "sequence-rnn": "expansion-batch-2026-09-28-v1",
+  "sequence-mlp": "expansion-batch-2026-09-28-v1",
+  "sequence-layernorm": "layernorm-batch-width-2026-09-28-v2",
+  "sequence-moe": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor": "expansion-batch-2026-09-28-v1",
+  "sequence-adafactor-maximize": "expansion-batch-2026-09-28-v1",
+  "sequence-lamb": "expansion-batch-2026-09-28-v1",
+  "sequence-autoarima": "expansion-batch-2026-09-28-v1",
+  "sequence-var": "expansion-batch-2026-09-28-v1",
+  "sequence-theta": "expansion-batch-2026-09-28-v1",
+  "sequence-croston": "expansion-batch-2026-09-28-v1",
+  "sequence-ets": "expansion-batch-2026-09-28-v1",
+  "sequence-garch": "expansion-batch-2026-09-28-v1",
+  "sequence-prophet": "expansion-batch-2026-09-28-v1",
+  "sequence-stl": "expansion-batch-2026-09-28-v1",
+  "sequence-lr-schedulers": "expansion-batch-2026-09-28-v1",
+  "sequence-rmsprop": "expansion-batch-2026-09-28-v1",
+  "sequence-adagrad": "expansion-batch-2026-09-28-v1",
+  "sequence-lion": "expansion-batch-2026-09-28-v1",
+  "sequence-adamax": "expansion-batch-2026-09-28-v1",
+  "sequence-nadam": "expansion-batch-2026-09-28-v1"
+ },
+ "parts_collected": [
+  "batch",
+  "batchgrad",
+  "batchscale",
+  "ragged",
+  "rlpair",
+  "stepfull"
+ ],
+ "parts_omitted": [],
+ "partial_column": false,
+ "gpu_slot": "held by this run (pid=81224)",
+ "batchgrad_protocol": {
+  "rows": {
+   "alone": 16,
+   "split": [
+    1,
+    8,
+    "n"
+   ]
+  },
+  "accum_splits": [
+   2,
+   4,
+   8
+  ],
+  "uneven_split": "n/a:split 1,7,rest (optimizer contract clause 9.2: three unequal pieces, A = 3 is not a power of two (condition 4) and the pieces are not complete subtrees (condition 3))",
+  "carry_splits": [
+   [
+    1,
+    8,
+    "n"
+   ],
+   "every 16"
+  ],
+  "seq": [
+   8,
+   64
+  ]
+ },
+ "batchgrad_sabotage": false,
+ "batchscale_protocol": {
+  "batches": [
+   1,
+   17,
+   64,
+   256
+  ],
+  "whole": 1024,
+  "seq_whole": 128,
+  "long_l": 300,
+  "prefixes": [
+   1,
+   7,
+   63,
+   64,
+   65,
+   127,
+   128,
+   129,
+   255,
+   256,
+   257,
+   299
+  ]
+ },
+ "batchscale_sabotage": false,
+ "ragged_protocol": {
+  "lengths": [
+   16,
+   1,
+   7,
+   9,
+   16,
+   3,
+   12,
+   15
+  ],
+  "long_lengths": [
+   300,
+   1,
+   65,
+   129,
+   257,
+   128
+  ],
+  "padding": "nan/vocab+7"
+ },
+ "ragged_sabotage": false,
+ "stepfull_protocol": {
+  "rows": 2,
+  "length": 16,
+  "full": "forward(x) from a zero state, one pass",
+  "stepped": "allocate_state then step(x_t, state) at every position",
+  "compared": "bitwise, position by position"
+ },
+ "stepfull_sabotage": false,
+ "package": {
+  "version": "0.9.0",
+  "package_dir": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn",
+  "side": "gpu",
+  "loaded_backend": "metal",
+  "numpy": "2.5.5",
+  "python": "3.12.11",
+  "par_devices": "0",
+  "binding_provenance_protocol": "loaded-native-v2",
+  "bindings": [
+   {
+    "module": "mojolearn._host._mojolearn_arima_host",
+    "sha256": "8a39d7b4284e58bf8649f1e7a82e65d38272c2eb64b460feb7ce9c6f8065434d",
+    "size": 531712,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_core_host",
+    "sha256": "7812603d392d2aef2a6c0a872dff30e570730ae9bf91f76d3e365e4bd971fe25",
+    "size": 877472,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_decomp_host",
+    "sha256": "33bbf1cdaf19a7c77a4a215dee6e6992389c7ae2c954fd2e6f77c4feee18b3b9",
+    "size": 2257584,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_density_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_host",
+    "sha256": "3164675d060949e6a30c7596525f196b2e38099b9ca33d7b956ef104f7f4776e",
+    "size": 16583184,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_embedding_infer_host",
+    "sha256": "3164675d060949e6a30c7596525f196b2e38099b9ca33d7b956ef104f7f4776e",
+    "size": 16583184,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_estimators_host",
+    "sha256": "c7e95ce3c837a5582c0a743ee32111d1b277bda3793433b6ad3ddcd296e46c5e",
+    "size": 712624,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_forecast_host",
+    "sha256": "8a39d7b4284e58bf8649f1e7a82e65d38272c2eb64b460feb7ce9c6f8065434d",
+    "size": 531712,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_host",
+    "sha256": "bea07408b80b177b321eb59705474d074c71b34ece5ca10b6cadd204797e9efc",
+    "size": 1123536,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_gp_infer_host",
+    "sha256": "bea07408b80b177b321eb59705474d074c71b34ece5ca10b6cadd204797e9efc",
+    "size": 1123536,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_hdbscan_infer_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_iforest_host",
+    "sha256": "e3c974590419f41ef79f6d3cb2c38be4f6d404b012bf667fe3c29960e03e2c3b",
+    "size": 5331456,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_ivf_search_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_kernel_methods_host",
+    "sha256": "bea07408b80b177b321eb59705474d074c71b34ece5ca10b6cadd204797e9efc",
+    "size": 1123536,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linalg_host",
+    "sha256": "8ef7e0f90b7455c77c600d731f9a18123122d3495177fad151727efc9732c813",
+    "size": 597520,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_linkage_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_metrics_host",
+    "sha256": "5ac81f957b44eb481334a400c76796fa10ae037b74282a56e465904001c0e8fb",
+    "size": 400080,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_mixture_infer_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_neural_host",
+    "sha256": "3164675d060949e6a30c7596525f196b2e38099b9ca33d7b956ef104f7f4776e",
+    "size": 16583184,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_ext_host",
+    "sha256": "ddc5b50531c6ba64c5f81f3792a60e56e06233a4b3174e26b0d334b690c270b9",
+    "size": 1401024,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_nlme_ext_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_nlme_host",
+    "sha256": "e5b447a1c8fddc632f795797ff10b2dd96706c67253891332e1edffa10afa8d7",
+    "size": 3570048,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_nlme_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_preprocessing_host",
+    "sha256": "b77bc959bd01d89e16421e56b5b8537396320259463ec7e005f7229a1a9a3d98",
+    "size": 647616,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_resample_host",
+    "sha256": "8a39d7b4284e58bf8649f1e7a82e65d38272c2eb64b460feb7ce9c6f8065434d",
+    "size": 531712,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_byte_trainer_host",
+    "sha256": "4f9094b08d9c48d9f653bdb6b5c42bf28fa0e1ad5774761b92b0bed68e784a0c",
+    "size": 4178368,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_byte_trainer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_catalog_host",
+    "sha256": "f5331c57ad18bad22703d417fbd279d6c665503b7208a7d83a5595fb9a70f1e7",
+    "size": 2585360,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_catalog_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_classical_host",
+    "sha256": "e4cc2d8ab1e58ae311bee685d17c10b5f0c76bbc00b3a1cb90f9c8d05b37cb45",
+    "size": 6362672,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_cluster_host",
+    "sha256": "e9dd0923bbd5be20c3c583f4028bf8252d340f7f318868d0718d1f7c7c32a24e",
+    "size": 8663136,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_composition_host",
+    "sha256": "1c5b2d7ee7d5a8bf12123fcc0c786bab96ead595ed47c8c4da80f2c36c91bc30",
+    "size": 21016032,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_composition_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_decomp_host",
+    "sha256": "18a146d2549d48f159aed7ead299063c90933c12a64bd64102c0c1dc25342443",
+    "size": 8251424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_family_host",
+    "sha256": "b24b3bb6b5ae2ebbf1588bdcdc9bca86027b24f371b60ca426f930c2882864a0",
+    "size": 6445424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_family_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linalg_host",
+    "sha256": "731810fbf05184230f288ce9abf114bd5c337a975266b6d9a18aa32792b95c2f",
+    "size": 4949632,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_linear_host",
+    "sha256": "8a86d3d8f316833404f2f9e048d5dd9cc1e18c84a8ede3e62d28a0d1dc49e4fe",
+    "size": 4293648,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_manifold_host",
+    "sha256": "00bf90b50b2fbff9236b07b96fde6000d8659df760fb55d769d6b2e4cd21e1cc",
+    "size": 3537616,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_manifold_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_metrics_host",
+    "sha256": "1ca1388b0fa9fc468fbaf55b7c4337423eeb55fa1e920f85964f5c9433cea01f",
+    "size": 4079648,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_model_selection_host",
+    "sha256": "bb5778ffac420c492b7db6ed8a54f636dba3e3548cfe619d09e49b0c46d9ebf4",
+    "size": 14661024,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_orchestration_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_neural_host",
+    "sha256": "48f80e62e1310e2cd40fc9c942182e839eb842125b8c4516ce5d727e0ca25a5a",
+    "size": 8037696,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_neural_doors_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_parallel_host",
+    "sha256": "a98dc7d981e9c42220549049455c0e5e4aded87e8d96933c768357765dc5b36d",
+    "size": 22116304,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_parallel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_prep_host",
+    "sha256": "c0e56003017988f9b5ec1deb2ce2e680e6736d5532a2ba992a063330a8fae4df",
+    "size": 9106144,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_trees_host",
+    "sha256": "9f15bbe632e1c8404c7a48d0a2d312a1be2a40e1d64a3b1ef9ba2d55db54750f",
+    "size": 8284288,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_classical_trees_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_runtime_xseq_host",
+    "sha256": "97c7ad61ddba23785563cfc64e136e42b5d109396e3fe29b0b10d7af1b8cc808",
+    "size": 9795120,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_xseq_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_score_host",
+    "sha256": "9ccedcc10582208b6a900e22abdc60f3695adc340d0de2123f6d60b6539971ef",
+    "size": 268560,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_score_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_solver_host",
+    "sha256": "8ef7e0f90b7455c77c600d731f9a18123122d3495177fad151727efc9732c813",
+    "size": 597520,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_linalg_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_spectral_host",
+    "sha256": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "size": 1321328,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_cluster_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_svm_host",
+    "sha256": "bea07408b80b177b321eb59705474d074c71b34ece5ca10b6cadd204797e9efc",
+    "size": 1123536,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_kernel_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tokenizer_host",
+    "sha256": "96552269cbfb67bcf536747ef07439cdd5a4cd2028371fca132bd415d5a8b7e4",
+    "size": 13065408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_tokenizer_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_tsa_host",
+    "sha256": "8a39d7b4284e58bf8649f1e7a82e65d38272c2eb64b460feb7ce9c6f8065434d",
+    "size": 531712,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_series_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_umap_host",
+    "sha256": "33bbf1cdaf19a7c77a4a215dee6e6992389c7ae2c954fd2e6f77c4feee18b3b9",
+    "size": 2257584,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_ann_host",
+    "sha256": "69671d4d261929c2e2fce3168c5bc7ddd7c4cab6c406b486038ea8d750f66c8d",
+    "size": 3294128,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_cluster_host",
+    "sha256": "69671d4d261929c2e2fce3168c5bc7ddd7c4cab6c406b486038ea8d750f66c8d",
+    "size": 3294128,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_decomp_host",
+    "sha256": "33bbf1cdaf19a7c77a4a215dee6e6992389c7ae2c954fd2e6f77c4feee18b3b9",
+    "size": 2257584,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_decomp_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_fft_host",
+    "sha256": "528bfa2e08f698173c9cfcb080e892b5ba2038e674808968e5382d3bfdfceed3",
+    "size": 1862256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_fft_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_linear_host",
+    "sha256": "0ccf224a3e719ad689748213e7c790b03dedd897b91d92e5a8ea941fdde74e16",
+    "size": 893136,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_linear_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_metrics_host",
+    "sha256": "2d865adc1304b254005d50f24d6e7d60521a9e87ac8fd528756b611501729045",
+    "size": 350544,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_metrics_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_neighbors_host",
+    "sha256": "69671d4d261929c2e2fce3168c5bc7ddd7c4cab6c406b486038ea8d750f66c8d",
+    "size": 3294128,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_prep_host",
+    "sha256": "a9b94c9673422469dc16082428fc3d029870ba3b0eedf45dc45d85dc7fb332e9",
+    "size": 1585072,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_prep_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_stats_host",
+    "sha256": "87cf14cd09701ffbb6307a50e38ef65a17308642934cf2f1094072b0b3a153b4",
+    "size": 1911632,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_stats_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_survival_host",
+    "sha256": "79bc46b496a45a03b8ddaa84cb772cf2e12b072b14fb8aa257ccaf1b1b6b597a",
+    "size": 2191232,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_x_survival_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._host._mojolearn_x_trees_host",
+    "sha256": "e3c974590419f41ef79f6d3cb2c38be4f6d404b012bf667fe3c29960e03e2c3b",
+    "size": 5331456,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/host/_mojolearn_native_forest_host.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn",
+    "sha256": "e182a4a675dab277c01a83e512b54201f4c4ac49556e8d475ef150b08c6881ec",
+    "size": 8940256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_arima",
+    "sha256": "4a0e38dc9b7e431f72beece0ce501d6a8fbb191243408df0e38281a959f0e01c",
+    "size": 2437760,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_byte_lm",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_dart",
+    "sha256": "93e3119525516f6a3576686ab6b032768779a687ae81a0adb3cc07b069f970e5",
+    "size": 5066400,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_decomp",
+    "sha256": "80017c6960b3fa415bcdea503a771f01122bc79dcef697a212c503a501e2953b",
+    "size": 10780032,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_density",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_embedding",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_estimators",
+    "sha256": "d5e59ba8edbe454881224d04943846c5a12955d18a0004cd20b1f873ddfcdf6b",
+    "size": 7265088,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linear_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_gbdt",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_gp",
+    "sha256": "5898c93d1fb3162522c650261a2b9e566ba8380bf913a5ed2ab0c0d978e16ff5",
+    "size": 6838592,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_hdbscan",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_iforest",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_ivf",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_kernel_methods",
+    "sha256": "5898c93d1fb3162522c650261a2b9e566ba8380bf913a5ed2ab0c0d978e16ff5",
+    "size": 6838592,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_linalg",
+    "sha256": "6600707ea9f2d91796a391778bbe780d09bd09fd63c1a910bb40df10752ca351",
+    "size": 3094672,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_linkage",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_mamba",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_metrics",
+    "sha256": "ddcbd33ba23c595e22248efb979633e653492c2b7ea53696f9019232fb960e3c",
+    "size": 3341264,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_metrics_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_mixture",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_nlme",
+    "sha256": "c1d124fc4d336bdd6decc949a067adfbd9ce8b01872b000af2a802a7df74ba3b",
+    "size": 11138640,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_nlme_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_nlme_ext",
+    "sha256": "68111f5406c56bc9ffdd32f74df71727037e2112f6a20436602e716d7a8589cc",
+    "size": 6309904,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_nlme_ext_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_pkpd",
+    "sha256": "e919ce29747853d6a6b81081c466899396e2fb1e99767aff480818530c47b37d",
+    "size": 1795488,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_preprocessing",
+    "sha256": "9eaba2133abcf02c664482bbfba833de31a23fc217d8195157abf4af6a466c49",
+    "size": 5393984,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_prep_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_resample",
+    "sha256": "4a0e38dc9b7e431f72beece0ce501d6a8fbb191243408df0e38281a959f0e01c",
+    "size": 2437760,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_rf",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_score",
+    "sha256": "62781e1a58ae9e9cad8366b71324c0fd24c8a7ee8d5d31d17da1e510bbf47637",
+    "size": 335552,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_score_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_solver",
+    "sha256": "6600707ea9f2d91796a391778bbe780d09bd09fd63c1a910bb40df10752ca351",
+    "size": 3094672,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_spectral",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_svm",
+    "sha256": "5898c93d1fb3162522c650261a2b9e566ba8380bf913a5ed2ab0c0d978e16ff5",
+    "size": 6838592,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_training",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_transformer",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_trees",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_tsa",
+    "sha256": "25ac5984136fa68c0a78150900441f2b7405e2f297d6410b85d47a9ea35ddead",
+    "size": 680720,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_series_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_umap",
+    "sha256": "80017c6960b3fa415bcdea503a771f01122bc79dcef697a212c503a501e2953b",
+    "size": 10780032,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_ann",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_cluster",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_cnn",
+    "sha256": "a83e7f03956be1fcd0983007ae69b4b0c99036d987ae0ea668027113386ab262",
+    "size": 24722368,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_decomp",
+    "sha256": "80017c6960b3fa415bcdea503a771f01122bc79dcef697a212c503a501e2953b",
+    "size": 10780032,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_fft",
+    "sha256": "bec058b0011e2213e642e42b4e633fb9a105ab909710f37063d7a085cea8a537",
+    "size": 2027952,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_fft_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_image",
+    "sha256": "aefe80dd535a70356770dcecd337b6cab62c424f7de87f04c1eba383dcb4d48a",
+    "size": 2076928,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_image_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_linear",
+    "sha256": "d5e59ba8edbe454881224d04943846c5a12955d18a0004cd20b1f873ddfcdf6b",
+    "size": 7265088,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linear_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_metrics",
+    "sha256": "c6115d2abda8127e9742e86f81c6e4566efb050f1977ef2ac9c6beae64aff77e",
+    "size": 2501616,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_x_metrics_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_neighbors",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_pmx",
+    "sha256": "816ed20f63adc7595bce34cbe58872a96cfdce8db260d29d185ba9c594a8d2be",
+    "size": 597136,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_x_pmx_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_prep",
+    "sha256": "9eaba2133abcf02c664482bbfba833de31a23fc217d8195157abf4af6a466c49",
+    "size": 5393984,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_prep_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_sequence",
+    "sha256": "a83e7f03956be1fcd0983007ae69b4b0c99036d987ae0ea668027113386ab262",
+    "size": 24722368,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_survival",
+    "sha256": "46c9705594dcb5982c0a053080b6aea7fe20f6cf1ec0ede7a1e204f11251e980",
+    "size": 1631472,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_survival_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_tokenizer",
+    "sha256": "af698d58aa6e716420f4ff5ff95f29c6c21d30294c66e3f9a079cd1be6ea575c",
+    "size": 761600,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._mojolearn_x_trees",
+    "sha256": "93e3119525516f6a3576686ab6b032768779a687ae81a0adb3cc07b069f970e5",
+    "size": 5066400,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn",
+    "sha256": "6a0abecbaf5aa818d1ece02e85adde02a3af09fcb6748de99cf5164ca9effc0d",
+    "size": 6691456,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_arima",
+    "sha256": "7543387a70a79634ff72cac75433c01a7ab125d243a1c419541964af97b5e3ed",
+    "size": 2388432,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_dart",
+    "sha256": "42ba3e0e4f7d0db71521121ed41f8671707da3ee6d6d706522bd9d18d294be61",
+    "size": 4984304,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_trees_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_decomp",
+    "sha256": "27066a0df251036899568e145604ba752f65460b18de427c32a17795d197b4fe",
+    "size": 9647680,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_density",
+    "sha256": "56564b47953e083f3bf2eb09d311a5f9959ad292c67b76f74e0d229063e98126",
+    "size": 14162864,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_embedding",
+    "sha256": "197a6dad6f3425ee5a41639d835469007d1cc14f4a876075d37b2a368d6805df",
+    "size": 10092816,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_estimators",
+    "sha256": "3931919ac3fb4da55d6713aae265ec886728f4071da9753e4c5f89954f3a8aae",
+    "size": 5427408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_linear_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_gbdt",
+    "sha256": "a51b3134b39ec749d57011ea1673eb914308fc40043c4e4befdd865f4a9a0c5c",
+    "size": 14178656,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_gp",
+    "sha256": "fc0f81a24fc041cbcfbe5d8a6f5fd2c74c9368868bb273bebf0edf1993581ca9",
+    "size": 5657600,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_hdbscan",
+    "sha256": "88cf6feb74f2e59ae002e0d6bd8bfc16aa86459c844e5601d9667a9c18414946",
+    "size": 6494256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_iforest",
+    "sha256": "a51b3134b39ec749d57011ea1673eb914308fc40043c4e4befdd865f4a9a0c5c",
+    "size": 14178656,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_ivf",
+    "sha256": "88cf6feb74f2e59ae002e0d6bd8bfc16aa86459c844e5601d9667a9c18414946",
+    "size": 6494256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_kernel_methods",
+    "sha256": "fc0f81a24fc041cbcfbe5d8a6f5fd2c74c9368868bb273bebf0edf1993581ca9",
+    "size": 5657600,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_linalg",
+    "sha256": "e4f8d0ca96508834986da151ee9ac3e9fe326cecd30cb6db7f44397efd699f54",
+    "size": 2291072,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_linkage",
+    "sha256": "88cf6feb74f2e59ae002e0d6bd8bfc16aa86459c844e5601d9667a9c18414946",
+    "size": 6494256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_mamba",
+    "sha256": "197a6dad6f3425ee5a41639d835469007d1cc14f4a876075d37b2a368d6805df",
+    "size": 10092816,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_metrics",
+    "sha256": "7a4da36a0b0351259b03415485a198d1f48aeef5ac55c6de66c9a0209e174e11",
+    "size": 2881792,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_metrics_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_mixture",
+    "sha256": "88cf6feb74f2e59ae002e0d6bd8bfc16aa86459c844e5601d9667a9c18414946",
+    "size": 6494256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_pkpd",
+    "sha256": "5270420846ca5c8b1b445191600730f06c000fa261c37e878d0243f502c83a30",
+    "size": 744864,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_preprocessing",
+    "sha256": "a6b128cb1e5f43c0f31561c9b5357cd4544721bb17bd4fe375d72a8fedc2d4ca",
+    "size": 5000048,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_prep_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_resample",
+    "sha256": "7543387a70a79634ff72cac75433c01a7ab125d243a1c419541964af97b5e3ed",
+    "size": 2388432,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_rf",
+    "sha256": "a51b3134b39ec749d57011ea1673eb914308fc40043c4e4befdd865f4a9a0c5c",
+    "size": 14178656,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_score",
+    "sha256": "cab2a210027d3c6413021a914d54a26a51e8a7c9fd540d9af94550bd7c0ec77d",
+    "size": 335552,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_score_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_solver",
+    "sha256": "e4f8d0ca96508834986da151ee9ac3e9fe326cecd30cb6db7f44397efd699f54",
+    "size": 2291072,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_spectral",
+    "sha256": "56564b47953e083f3bf2eb09d311a5f9959ad292c67b76f74e0d229063e98126",
+    "size": 14162864,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_svm",
+    "sha256": "fc0f81a24fc041cbcfbe5d8a6f5fd2c74c9368868bb273bebf0edf1993581ca9",
+    "size": 5657600,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_training",
+    "sha256": "197a6dad6f3425ee5a41639d835469007d1cc14f4a876075d37b2a368d6805df",
+    "size": 10092816,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_transformer",
+    "sha256": "197a6dad6f3425ee5a41639d835469007d1cc14f4a876075d37b2a368d6805df",
+    "size": 10092816,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_trees",
+    "sha256": "a51b3134b39ec749d57011ea1673eb914308fc40043c4e4befdd865f4a9a0c5c",
+    "size": 14178656,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_tsa",
+    "sha256": "248ec402abc315a8a139ac5c477855e7b6c25837d51d69e965aa92c5aba9300a",
+    "size": 664256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_series_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_umap",
+    "sha256": "27066a0df251036899568e145604ba752f65460b18de427c32a17795d197b4fe",
+    "size": 9647680,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_ann",
+    "sha256": "56564b47953e083f3bf2eb09d311a5f9959ad292c67b76f74e0d229063e98126",
+    "size": 14162864,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_cluster",
+    "sha256": "56564b47953e083f3bf2eb09d311a5f9959ad292c67b76f74e0d229063e98126",
+    "size": 14162864,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_cnn",
+    "sha256": "ba99efa09896f6db1da35a10e356599af22fc03f319d29a5bd73bf7412745670",
+    "size": 20569920,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_sequence_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_decomp",
+    "sha256": "27066a0df251036899568e145604ba752f65460b18de427c32a17795d197b4fe",
+    "size": 9647680,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_fft",
+    "sha256": "530ba443bac93eaed7c71cc4d886d0885ac2f2dd0c5cc80e7b690258041ada28",
+    "size": 2011536,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_fft_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_image",
+    "sha256": "cf5ab0998790927bf52d13b5ec8abbe0e38f150547fe4bc4bb4b1e3fefcb247d",
+    "size": 2060512,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_image_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_linear",
+    "sha256": "3931919ac3fb4da55d6713aae265ec886728f4071da9753e4c5f89954f3a8aae",
+    "size": 5427408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_linear_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_metrics",
+    "sha256": "2e58df73e7ac5dd4e312cefb85d567176980c3d0814a033f0f91fd40d4c59b3f",
+    "size": 2403120,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_x_metrics_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_neighbors",
+    "sha256": "56564b47953e083f3bf2eb09d311a5f9959ad292c67b76f74e0d229063e98126",
+    "size": 14162864,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_pmx",
+    "sha256": "a79abc8bde48b09498e0be666805b85471367833e907d44c43134ced31be258f",
+    "size": 515056,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_x_pmx_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_prep",
+    "sha256": "a6b128cb1e5f43c0f31561c9b5357cd4544721bb17bd4fe375d72a8fedc2d4ca",
+    "size": 5000048,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_prep_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_sequence",
+    "sha256": "ba99efa09896f6db1da35a10e356599af22fc03f319d29a5bd73bf7412745670",
+    "size": 20569920,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_sequence_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_survival",
+    "sha256": "1744aedcb93ebb231e1e17ef2884dc913d89bdc420f899749aa572e93d7bdf94",
+    "size": 1631472,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_survival_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_tokenizer",
+    "sha256": "89c2676d8416fbef13fb68e9fe459f40d0a951a5db3f8b49c76df461f29199ed",
+    "size": 761600,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.fast._mojolearn_x_trees",
+    "sha256": "42ba3e0e4f7d0db71521121ed41f8671707da3ee6d6d706522bd9d18d294be61",
+    "size": 4984304,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/_mojolearn_native_trees_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn",
+    "sha256": "e182a4a675dab277c01a83e512b54201f4c4ac49556e8d475ef150b08c6881ec",
+    "size": 8940256,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_arima",
+    "sha256": "4a0e38dc9b7e431f72beece0ce501d6a8fbb191243408df0e38281a959f0e01c",
+    "size": 2437760,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_byte_lm",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_dart",
+    "sha256": "93e3119525516f6a3576686ab6b032768779a687ae81a0adb3cc07b069f970e5",
+    "size": 5066400,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_decomp",
+    "sha256": "80017c6960b3fa415bcdea503a771f01122bc79dcef697a212c503a501e2953b",
+    "size": 10780032,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_density",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_embedding",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_estimators",
+    "sha256": "d5e59ba8edbe454881224d04943846c5a12955d18a0004cd20b1f873ddfcdf6b",
+    "size": 7265088,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linear_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_gbdt",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_gp",
+    "sha256": "5898c93d1fb3162522c650261a2b9e566ba8380bf913a5ed2ab0c0d978e16ff5",
+    "size": 6838592,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_hdbscan",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_iforest",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_ivf",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_kernel_methods",
+    "sha256": "5898c93d1fb3162522c650261a2b9e566ba8380bf913a5ed2ab0c0d978e16ff5",
+    "size": 6838592,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_linalg",
+    "sha256": "6600707ea9f2d91796a391778bbe780d09bd09fd63c1a910bb40df10752ca351",
+    "size": 3094672,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_linkage",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_mamba",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_metrics",
+    "sha256": "ddcbd33ba23c595e22248efb979633e653492c2b7ea53696f9019232fb960e3c",
+    "size": 3341264,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_metrics_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_mixture",
+    "sha256": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "size": 7675888,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_nlme",
+    "sha256": "c1d124fc4d336bdd6decc949a067adfbd9ce8b01872b000af2a802a7df74ba3b",
+    "size": 11138640,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_nlme_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_nlme_ext",
+    "sha256": "68111f5406c56bc9ffdd32f74df71727037e2112f6a20436602e716d7a8589cc",
+    "size": 6309904,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_nlme_ext_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_pkpd",
+    "sha256": "e919ce29747853d6a6b81081c466899396e2fb1e99767aff480818530c47b37d",
+    "size": 1795488,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_pkpd.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_preprocessing",
+    "sha256": "9eaba2133abcf02c664482bbfba833de31a23fc217d8195157abf4af6a466c49",
+    "size": 5393984,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_prep_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_resample",
+    "sha256": "4a0e38dc9b7e431f72beece0ce501d6a8fbb191243408df0e38281a959f0e01c",
+    "size": 2437760,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_series.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_rf",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_score",
+    "sha256": "62781e1a58ae9e9cad8366b71324c0fd24c8a7ee8d5d31d17da1e510bbf47637",
+    "size": 335552,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_score_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_solver",
+    "sha256": "6600707ea9f2d91796a391778bbe780d09bd09fd63c1a910bb40df10752ca351",
+    "size": 3094672,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linalg.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_spectral",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_svm",
+    "sha256": "5898c93d1fb3162522c650261a2b9e566ba8380bf913a5ed2ab0c0d978e16ff5",
+    "size": 6838592,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_kernel.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_training",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_transformer",
+    "sha256": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "size": 13490352,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_trees",
+    "sha256": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "size": 14835424,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_tsa",
+    "sha256": "25ac5984136fa68c0a78150900441f2b7405e2f297d6410b85d47a9ea35ddead",
+    "size": 680720,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_series_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_umap",
+    "sha256": "80017c6960b3fa415bcdea503a771f01122bc79dcef697a212c503a501e2953b",
+    "size": 10780032,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_ann",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_cluster",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_cnn",
+    "sha256": "a83e7f03956be1fcd0983007ae69b4b0c99036d987ae0ea668027113386ab262",
+    "size": 24722368,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_decomp",
+    "sha256": "80017c6960b3fa415bcdea503a771f01122bc79dcef697a212c503a501e2953b",
+    "size": 10780032,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_decomp_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_fft",
+    "sha256": "bec058b0011e2213e642e42b4e633fb9a105ab909710f37063d7a085cea8a537",
+    "size": 2027952,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_fft_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_image",
+    "sha256": "aefe80dd535a70356770dcecd337b6cab62c424f7de87f04c1eba383dcb4d48a",
+    "size": 2076928,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_image_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_linear",
+    "sha256": "d5e59ba8edbe454881224d04943846c5a12955d18a0004cd20b1f873ddfcdf6b",
+    "size": 7265088,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_linear_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_metrics",
+    "sha256": "c6115d2abda8127e9742e86f81c6e4566efb050f1977ef2ac9c6beae64aff77e",
+    "size": 2501616,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_x_metrics_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_neighbors",
+    "sha256": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "size": 18381408,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_cluster_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_pmx",
+    "sha256": "816ed20f63adc7595bce34cbe58872a96cfdce8db260d29d185ba9c594a8d2be",
+    "size": 597136,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_x_pmx_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_prep",
+    "sha256": "9eaba2133abcf02c664482bbfba833de31a23fc217d8195157abf4af6a466c49",
+    "size": 5393984,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_prep_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_sequence",
+    "sha256": "a83e7f03956be1fcd0983007ae69b4b0c99036d987ae0ea668027113386ab262",
+    "size": 24722368,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_sequence_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_survival",
+    "sha256": "46c9705594dcb5982c0a053080b6aea7fe20f6cf1ec0ede7a1e204f11251e980",
+    "size": 1631472,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_survival_m1.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_tokenizer",
+    "sha256": "af698d58aa6e716420f4ff5ff95f29c6c21d30294c66e3f9a079cd1be6ea575c",
+    "size": 761600,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_tokenizer.so",
+    "path_source": "__file__"
+   },
+   {
+    "module": "mojolearn._sets.identical._mojolearn_x_trees",
+    "sha256": "93e3119525516f6a3576686ab6b032768779a687ae81a0adb3cc07b069f970e5",
+    "size": 5066400,
+    "file": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/.venv/lib/python3.12/site-packages/mojolearn/identical/_mojolearn_native_trees_m1.so",
+    "path_source": "__file__"
+   }
+  ]
+ },
+ "resume_signature": {
+  "schema": 2,
+  "source_sha256": "d0c9a7a66b5bedd818fb02c06ad988eb192306f8eb4078b77995c3a74548c6b2",
+  "options": {
+   "require_backend": "metal",
+   "require_cpu": false,
+   "fail_on_refused": false,
+   "jobs": 1,
+   "lanes": "kernel-ridge,kernel-ridge-score",
+   "skip": "",
+   "fixtures": "",
+   "repeats": 1,
+   "vendor": "apple-m4",
+   "side": "gpu",
+   "cpu_vendor": null,
+   "allow_fast": false,
+   "batch_alone": 16,
+   "partial_column": "",
+   "no_batch": false,
+   "no_rlpair": false,
+   "batch_grad": false,
+   "batch_scale": false,
+   "ragged": false,
+   "step_full": false,
+   "diff": null,
+   "require_columns": null,
+   "owed_json": "",
+   "merge": null,
+   "allow_separate_builds": false
+  },
+  "environment_sha256": "7efcf6d929af2565a1d13fb7474b4c3fa70c7e5529730eaa0919b46be6634c9b",
+  "environment_digests": {
+   "NUMEXPR_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_THREAD_LIMIT": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "NUMEXPR_MAX_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_BUILD_JOBS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OPENBLAS_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_RUNPOD_KEY_FILE": "1087593b8b4b5cce48c58749a35682c718efcf4c3c67c3e47e5b996b278ae5a3",
+   "MOJOLEARN_ORCHESTRATOR": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_COMPILE_JOBS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_APPLE_FULL_DIAGNOSTIC": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "VECLIB_MAXIMUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_DYNAMIC": "4e523a5ae5b4636c75901b79fafbd3912e41dc7987414e688b09d4b436ff22b3",
+   "MOJOLEARN_RELEASE_MODES": "319e2ba078f51cfad133ae161e413fb38dcfdd3b5348907aa82d909f8d86d800",
+   "MOJOLEARN_CPU_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_NUMERIC_MODE": "319e2ba078f51cfad133ae161e413fb38dcfdd3b5348907aa82d909f8d86d800",
+   "BLIS_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_MAX_ACTIVE_LEVELS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "OMP_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MOJOLEARN_APPLE_RECORD_WORKERS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+   "MKL_NUM_THREADS": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+  },
+  "provenance": {
+   "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+   "mode": "identical",
+   "vendor": "apple-m4",
+   "platform": "macOS-26.5.2-arm64-arm-64bit",
+   "python": "3.12.11",
+   "numpy": "2.5.5",
+   "fixtures": {
+    "base": {
+     "X": "b5b0a0005efa3788",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "308c22120b664e5b"
+    },
+    "ties": {
+     "X": "186fe2109fc34ad5",
+     "y_clf": "f33cf521f758ae3c",
+     "y_reg": "047d4652a4d56bc3"
+    },
+    "hashed": {
+     "X": "c93497b26fe65cda",
+     "y_clf": "d104ead2f62bdd03",
+     "y_reg": "ce4959d8070bb069"
+    },
+    "wide": {
+     "X": "35f6a8481e649eb8",
+     "y_clf": "276ebacc29267948",
+     "y_reg": "611fc5dd6367bef5"
+    },
+    "denormal": {
+     "X": "752323c375a1cbf5",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "denormal_ftz": {
+     "X": "34c156b0d0e8a891",
+     "y_clf": "3a1bce5286de1274",
+     "y_reg": "6988f4eaf25e42f9"
+    },
+    "dupes": {
+     "X": "9d9d9db7c7785a14",
+     "y_clf": "d390ee2944b13e1d",
+     "y_reg": "135ce10f2a0817fe"
+    },
+    "odd": {
+     "X": "93d9611a09107bb9",
+     "y_clf": "273a388a705a4f40",
+     "y_reg": "25f3d126c81ca0ec"
+    },
+    "negative": {
+     "X": "08106ffff3256313",
+     "y_clf": "294ce4d7dadaf0bb",
+     "y_reg": "ce1914d5f78f5707"
+    }
+   },
+   "heldout": {
+    "base": {
+     "X": "d4de6b4eb682c465"
+    },
+    "ties": {
+     "X": "d1ba686494256660"
+    },
+    "hashed": {
+     "X": "9dc786ade4574aff"
+    },
+    "wide": {
+     "X": "d52a1af18a3c2f1c"
+    },
+    "denormal": {
+     "X": "5061056b118d07d0"
+    },
+    "denormal_ftz": {
+     "X": "a8c3d1a560b5cabb"
+    },
+    "dupes": {
+     "X": "e4b16c115962dfcd"
+    },
+    "odd": {
+     "X": "32ea0bbed60b8e6c"
+    },
+    "negative": {
+     "X": "45b539a3f66ce25d"
+    }
+   }
+  }
+ },
+ "execution_leases": [
+  {
+   "kind": "mac_slot",
+   "token_present": true,
+   "token_sha256": "28dd36eafa51e1f861c9de2f56d269ee18b07150e765ad12ff24763b2dc8fb5c"
+  }
+ ],
+ "run": {
+  "schema": 1,
+  "device": {
+   "kind": "gpu",
+   "backend": "metal",
+   "model": "Apple M4",
+   "gpu_cores": 10,
+   "count_used": 1,
+   "unit": "devices"
+  },
+  "driver": {
+   "macos": "26.5.2",
+   "metal": "Metal 4"
+  },
+  "mojo": null,
+  "python": {
+   "version": "3.12.11",
+   "implementation": "CPython"
+  },
+  "wheels": [
+   {
+    "name": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+    "sha256": "45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3",
+    "version": "0.9.0"
+   }
+  ],
+  "box": {
+   "provider": "mac",
+   "id": "8b3795aa25390811",
+   "source": "hostname sha256 (first 16)"
+  },
+  "host": {
+   "kernel": "Darwin 25.5.0 arm64",
+   "hostname_sha256": "8b3795aa25390811"
+  },
+  "unavailable": {
+   "mojo": "no MOJOLEARN_MOJO_VERSION, no installed mojo/max/modular/mojo-compiler distribution, mojo not on PATH (a wheel install carries compiled bindings, not the compiler)"
+  },
+  "started_utc": "2026-12-02T07:51:16Z",
+  "finished_utc": "2026-12-02T07:51:42Z",
+  "seconds_total": 25.74,
+  "attempts": 1,
+  "seconds_per_lane": {
+   "kernel-ridge": 1.545,
+   "kernel-ridge-score": 0.749
+  }
+ },
+ "timing_env": {
+  "schema": 1,
+  "harness_timing": 2,
+  "cpu_model": "Apple M4",
+  "arch": "arm64",
+  "logical_cpus": 10,
+  "affinity_cpus": null,
+  "cgroup_cpu_quota": null,
+  "threads": {
+   "MOJOLEARN_CPU_THREADS": "1",
+   "MOJOLEARN_VERIFY_CPU_THREADS": null,
+   "MOJOLEARN_BENCH_THREADS": null,
+   "MOJOLEARN_FOREST_ROW_THREADS": null,
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "VECLIB_MAXIMUM_THREADS": "1",
+   "NUMEXPR_NUM_THREADS": "1",
+   "BLIS_NUM_THREADS": "1"
+  },
+  "concurrency": null,
+  "other_identity_processes": 0,
+  "started_utc": "2026-12-02T07:51:16Z"
+ }
+}
