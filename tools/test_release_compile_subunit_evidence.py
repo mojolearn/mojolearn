@@ -326,10 +326,10 @@ def test_apple_pack_refuses_hits_other_sources_flags_and_closures(tmp_path, repo
     host_id = next(k for k in wanted if '/host/' in k)
     # a cache hit is not a compilation in this run
     pack['write'](outcome='hit')
-    with pytest.raises(ValueError, match='no requirement could be admitted'):
+    with pytest.raises(ValueError, match='no requirement could be admitted'):  # named: "not a compilation"
         admission.prepare('apple-pack', repo, ledger.path, tmp_path / 'a', dict(pack=pack['dir']))
     reasons = json.loads((tmp_path / 'a/review.json').read_text())['refused']
-    assert host_id in reasons
+    assert host_id in reasons and 'not a compilation' in reasons[host_id]
     pack['write'](fields=pack['key_fields'](source=dict(scope='tree', digest='0' * 64, files=1)))
     with pytest.raises(ValueError, match='does not reproduce'):
         admission.prepare('apple-pack', repo, ledger.path, tmp_path / 'b', dict(pack=pack['dir']))
@@ -342,8 +342,12 @@ def test_apple_pack_refuses_hits_other_sources_flags_and_closures(tmp_path, repo
     pack['write']()
     bad = pack['originals'](binding=dict(pack['host'], closure=dict(scope='closure', digest='0' * 64)))
     use(monkeypatch, bad)
-    review = admission.prepare('apple-pack', repo, ledger_for(tmp_path / 'd', bad).path, tmp_path / 'd/review',
-                               dict(pack=pack['dir']))
+    # the pack's one requirement is refused, so nothing is admitted (the adapters unit that was admitted beside it
+    # went with the MAX operations, 3e855b3a48); the review names why
+    with pytest.raises(ValueError, match='no requirement could be admitted'):
+        admission.prepare('apple-pack', repo, ledger_for(tmp_path / 'd', bad).path, tmp_path / 'd/review',
+                          dict(pack=pack['dir']))
+    review = json.loads((tmp_path / 'd/review/review.json').read_text())
     assert 'closure digest' in review['refused'][host_id]
 
 
