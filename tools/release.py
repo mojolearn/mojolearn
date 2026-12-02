@@ -2328,7 +2328,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
         for vendor in GATE_VENDORS:
             for report in sorted((self.rel / f"gate-{vendor}").glob(f"*/runtime-{vendor}/runtime-report.json")):
                 out.append(("installed-runtime", dict(report=str(report))))
-        # runtime-cpu: the same producer with --vendor cpu, run by the NVIDIA gate job after runtime-nvidia
+        # runtime-cpu: the same producer with --vendor cpu, run by the NVIDIA gate job beside runtime-nvidia
         # (GATE_RUNTIME_CPU); runtime-apple: the Mac's gate-apple step (step_gate_apple).
         for report in sorted((self.rel / "gate-nvidia").glob("*/runtime-cpu/runtime-report.json")):
             out.append(("installed-runtime", dict(report=str(report))))
