@@ -3,6 +3,7 @@ program is one launch of one thread per unit on the same stream (so stage s
 sees every write of stage s-1), and the arena comes back once."""
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
+from core.classical_fast_nvamd import CF_X_PREP_POOL_ARENA, CF_PAR_STAGES, CF_DEC_TILE, CF_RR_EIGH, CF_MI_FA, CF_CLASS_COV_GRID
 from std.sys.compile import is_defined
 from core.classical_identical_controls.shared_controls import C07_RADIX_ROWS, C08_DICTIONARY, C08_UNIQUE_SCAN
 # SPDX-License-Identifier: Apache-2.0
@@ -111,7 +112,9 @@ comptime _XP_STAGE_POOL = "MojolearnXPrepDownloadStagesFastV1"
 comptime X_PREP_POOL_ARENA_IDN = GLOBAL_NUMERIC_MODE != NUMERIC_FAST and has_accelerator()
 # TOMBSTONE: MOJOLEARN_X_PREP_POOL_ARENA_OFF (old path; promoted on FAST+Apple only (EXP:409, M3); the NVIDIA/AMD FAST A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at cc8e7c0dfd.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_POOL_ARENA_OFF.patch
-comptime X_PREP_POOL_ARENA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or X_PREP_POOL_ARENA_IDN
+# lane fast-2-classical (2026-12-02): `or CF_X_PREP_POOL_ARENA` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime X_PREP_POOL_ARENA = ((GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or X_PREP_POOL_ARENA_IDN) or CF_X_PREP_POOL_ARENA
 comptime _XP_DF_POOL = "MojolearnXPrepArenaPoolFastV2" if GLOBAL_NUMERIC_MODE == NUMERIC_FAST else "MojolearnXPrepArenaPoolIdenticalV2"
 #: 2^24 words = 64 MB: smaller programs keep the fresh allocation
 comptime _XP_POOL_MIN_WORDS = 1 << 24
@@ -186,13 +189,19 @@ comptime OP_QDA_DEC = 42
 #: The three are independent (their _OFF rollbacks were deleted 2026-11-15).
 # TOMBSTONE: MOJOLEARN_LDAQDA_PAR_STAGES_OFF (old path; promoted on FAST+Apple only (M3 A/B lane/apple-fast-ldaqda, EXP:242); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 7decc17403.
 # Restore: git apply experiments/removed/MOJOLEARN_LDAQDA_PAR_STAGES_OFF.patch
-comptime PAR_STAGES = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_PAR_STAGES` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PAR_STAGES = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PAR_STAGES
 # TOMBSTONE: MOJOLEARN_LDAQDA_DEC_TILE_OFF (old path; promoted on FAST+Apple only (M3 A/B lane/apple-fast-ldaqda, EXP:241); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at d64015f87d.
 # Restore: git apply experiments/removed/MOJOLEARN_LDAQDA_DEC_TILE_OFF.patch
-comptime DEC_TILE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_DEC_TILE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime DEC_TILE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_DEC_TILE
 # TOMBSTONE: MOJOLEARN_LDAQDA_RR_EIGH_OFF (old path; promoted on FAST+Apple only (M3 A/B lane/apple-fast-ldaqda, EXP:243); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at fc4f469cc4.
 # Restore: git apply experiments/removed/MOJOLEARN_LDAQDA_RR_EIGH_OFF.patch
-comptime RR_EIGH = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_RR_EIGH` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RR_EIGH
 #: eigh q[5] != 0 keeps that stage on `eigh_unit`'s cyclic path under RR_EIGH.
 #: IterativeImputer sets it (python/mojolearn/_expansion_prep.py, one small
 #: eigh per feature per round): M3, iterative-imputer istella, main b2dd5dfe5,
@@ -208,7 +217,9 @@ comptime EIGH_CYCLIC_Q = 5
 #: one thread per (column, sorted rank) (implies SORTCOUNT); CLF_RANKMAJOR: op 69's point kernel
 #: one thread per (column, sorted rank). Every launch is inside these guards; IDENTICAL and
 #: the other vendors compile main's code unchanged.
-comptime _MI_FA = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_MI_FA` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime _MI_FA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MI_FA
 # TOMBSTONE: MOJOLEARN_MI_ALL (DROP-quality: M3 miv-reg-all-* reg istella 46,430 -> 1,151 ms, taxi 2,316 -> 81, but
 # it includes FAST_FOLDS, which fails the selected-set gate) deleted 2026-10-09 on lane/owed-deletions-D2: the
 # bundle alias only, each member keeps its own define; code recoverable at b639a2bd2.
@@ -554,7 +565,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
     var cov_words = 1
 # TOMBSTONE: MOJOLEARN_X_PREP_CLASS_COV_GRID_OFF (old path; promoted on FAST+Apple only (EXP:252, M3); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 518d83d2b0.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_CLASS_COV_GRID_OFF.patch
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_CLASS_COV_GRID:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         cov_grid = True
         if cov_grid:
             for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data

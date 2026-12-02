@@ -29,6 +29,7 @@ one-shot entry's (`tools/identity_break.py`, the kde lanes, cuda against the
 cpu host route). The context and the buffers are destroyed in DEVIATION
 1946's order, buffers before the context.
 """
+from core.classical_fast_nvamd import CF_KDE_FAST_DIRECT_PREP
 from core.resident_upload_count import RUC_KDE, resident_upload_note
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -201,7 +202,9 @@ def kde_device_row_rules(ctx: DeviceContext, mut rows: DeviceBuffer[DType.float3
 comptime KDE_FAST_IMMUTABLE_FIT = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_KDE_FAST_IMMUTABLE_FIT"]()
 # TOMBSTONE: MOJOLEARN_KDE_FAST_DIRECT_PREP_OFF (old path beside the measured FAST + Apple default (F18)) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 9b758c74c1.
 # Restore: git apply experiments/removed/MOJOLEARN_KDE_FAST_DIRECT_PREP_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KDE_FAST_DIRECT_PREP = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_KDE_FAST_DIRECT_PREP` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KDE_FAST_DIRECT_PREP = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_KDE_FAST_DIRECT_PREP
 
 
 struct ResidentKdeFit(Movable):

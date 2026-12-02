@@ -87,6 +87,7 @@ column and a column constant after one difference; both report
 `stat = 0x00000000`, `stationary = True`, in both modes.
 """
 
+from core.classical_fast_nvamd import CF_KPSS_SCAN_BLOCKED
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
@@ -281,7 +282,9 @@ def cumsum_by_series_kernel(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KPSS_SCAN_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-comptime KPSS_SCAN_BLOCKED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_KPSS_SCAN_BLOCKED` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KPSS_SCAN_BLOCKED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_KPSS_SCAN_BLOCKED
 #: threads of the one block per series; part of the fold's definition (the
 #: chunk width is `ceil(n / KPSS_SCAN_TPB)`), never launch geometry
 comptime KPSS_SCAN_TPB = 256

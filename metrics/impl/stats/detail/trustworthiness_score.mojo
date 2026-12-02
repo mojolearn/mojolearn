@@ -63,6 +63,7 @@ holds the k+1 neighbor distances).
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.classical_fast_nvamd import CF_IDN_TRUST_DEV, CF_IDN_TRUST_NO_STAGE
 from core.hostptr import copy_f32
 from std.math import fma
 from std.atomic import Atomic
@@ -96,7 +97,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 #: card. The same indices, the same integer rank sum: no bit moves.
 # TOMBSTONE: MOJOLEARN_IDN_TRUST_DEV_OFF, MOJOLEARN_IDN_ALL_OFF (old paths, no A/B recorded; umbrella EXP:2438) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at d8a165cb14.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TRUST_DEV_OFF.patch and experiments/removed/MOJOLEARN_IDN_ALL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_TRUST_DEV = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_TRUST_DEV` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_TRUST_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_TRUST_DEV
 
 
 #: lane fix-c1-cluster (2026-10-04), IDENTICAL, ON by default: the k-NN reads
@@ -107,7 +110,9 @@ comptime IDN_TRUST_DEV = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: moves.
 # TOMBSTONE: MOJOLEARN_IDN_TRUST_NO_STAGE_OFF, MOJOLEARN_IDN_ALL_OFF (old paths, no A/B recorded; umbrella EXP:2438) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at d8a165cb14.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TRUST_NO_STAGE_OFF.patch and experiments/removed/MOJOLEARN_IDN_ALL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_TRUST_NO_STAGE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_TRUST_NO_STAGE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_TRUST_NO_STAGE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_TRUST_NO_STAGE
 
 
 #: The threadgroup slab for the k+1 embedded-neighbor distances and ranks.

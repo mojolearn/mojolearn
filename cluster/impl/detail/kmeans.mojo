@@ -60,6 +60,7 @@ control plane becomes the cost. Copied as-is because it is theirs.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
+from core.classical_fast_nvamd import CF_IDN_KMEANS_INIT_PSI_DEVICE
 from std.math import fma
 from std.math import ceil, log
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -908,7 +909,9 @@ comptime KMEANS_FAST_INCR_INIT = IDN_KMEANS_INCR_INIT or (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_KMEANS_INIT_PSI_DEVICE_OFF (old path, EXP:1517 default kept) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 3ee80555d0.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KMEANS_INIT_PSI_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_KMEANS_INIT_PSI_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_KMEANS_INIT_PSI_DEVICE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_KMEANS_INIT_PSI_DEVICE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_KMEANS_INIT_PSI_DEVICE
 
 
 def fold_new_candidates_kernel(

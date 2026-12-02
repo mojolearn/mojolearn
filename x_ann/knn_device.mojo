@@ -21,6 +21,7 @@ ann-apple, 2026-09-28). SAME BITS as one thread per row running
 
 Rows wider than 64 features take the untiled cell."""
 
+from core.classical_fast_nvamd import CF_IDN_ANN_KNN_PRUNE
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -45,7 +46,9 @@ from x_ann.fast_env import FAST_KNN_BIGD
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ANN_KNN_PRUNE_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 9817a8d9b9.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ANN_KNN_PRUNE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_ANN_KNN_PRUNE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_ANN_KNN_PRUNE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_ANN_KNN_PRUNE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_ANN_KNN_PRUNE
 #: features between two prune tests (a multiple of 4)
 comptime KNP_EVERY = 16
 

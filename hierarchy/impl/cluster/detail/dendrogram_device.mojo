@@ -32,6 +32,7 @@ it). So each label is hooked in at most one block per level, and the
 upper-half lookups test a per-level stamp.
 """
 
+from core.classical_fast_nvamd import CF_IDN_DENDRO_RADIX_SORT, CF_IDN_DENDRO_UNION
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
@@ -64,7 +65,9 @@ comptime U32P = MutPointer[UInt32, MutAnyOrigin]
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DENDRO_RADIX_SORT_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its term here, the same old path) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at 98ec4fc711.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-11-cluster.patch.
-comptime IDN_DENDRO_RADIX_SORT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DENDRO_RADIX_SORT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DENDRO_RADIX_SORT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DENDRO_RADIX_SORT
 
 #: fam2-cluster (2026-10-04), IDENTICAL, every vendor: the per-level hook loop
 #: replaced by ONE lock-free union launch (`hdbscan/impl/cluster/detail/
@@ -79,7 +82,9 @@ comptime IDN_DENDRO_RADIX_SORT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DENDRO_UNION_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its term here, the same old path) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at 3922ce7ff9.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-11-cluster.patch.
-comptime IDN_DENDRO_UNION = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DENDRO_UNION` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DENDRO_UNION = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DENDRO_UNION
 
 #: fam2-cluster (2026-10-04), IDENTICAL (the route when IDN_DENDRO_UNION is
 #: off): the dendrogram's hook + jump loop

@@ -78,6 +78,7 @@ kernel by `ls_off`, the same function the launcher sizes the buffer with, so
 host and device cannot drift.
 """
 
+from core.classical_fast_nvamd import CF_X0_FAST_LS
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 
@@ -97,7 +98,9 @@ comptime X0_TPB = 128
 
 # TOMBSTONE: MOJOLEARN_X0_FAST_LS_OFF (old path beside the Apple FAST default, no A/B recorded) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 8c2c6d7d01.
 # Restore: git apply experiments/removed/MOJOLEARN_X0_FAST_LS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime X0_FAST_LS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_X0_FAST_LS` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime X0_FAST_LS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_X0_FAST_LS
 """FAST on Apple: long series solve the start-parameter least squares with
 a threadgroup per series (`fast_arma_ls.mojo`) instead of one thread."""
 comptime X0_FAST_LS_MIN_OBS = 2048

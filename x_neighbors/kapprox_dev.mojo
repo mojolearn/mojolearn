@@ -9,6 +9,7 @@ that path, so IDENTICAL runs main's code. The chi2 samplers' device ops
 (`-D MOJOLEARN_SPARSE_RP_DEVICE`) were DROPPED-quality; their code is on
 lane/apple-fast-kapprox @ 10d5a7970.
 """
+from core.classical_fast_nvamd import CF_XN_KPCA_RESIDENT
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 
@@ -23,7 +24,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 #: FAST + Apple only. See docs/apple-fast/EXPERIMENTS.md (KPCA_RESIDENT).
 # TOMBSTONE: MOJOLEARN_KPCA_RESIDENT_OFF (old path; the resident route is the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 8c0f2452a2.
 # Restore: git apply experiments/removed/MOJOLEARN_KPCA_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime XN_KPCA_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_XN_KPCA_RESIDENT` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime XN_KPCA_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XN_KPCA_RESIDENT
 
 
 def kpca_resident() -> Int:

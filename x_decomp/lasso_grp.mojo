@@ -20,6 +20,7 @@ it to H[l], H[l + 32], ... `cells.lasso_row`'s sequence otherwise
 same stop rule), so the iterates are its words. k <= LG_MAXK, else the old
 kernel.
 """
+from core.classical_fast_nvamd import CF_DECOMP_FAST_LASSO_GRP
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -31,7 +32,9 @@ from x_decomp.cells import F32Ptr, div0, mul, sub
 
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_LASSO_GRP_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-02-decomposition-series; code recoverable at 08bb175b23.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_LASSO_GRP_OFF.patch; record in docs/TOMBSTONES.md.
-comptime DECOMP_FAST_LASSO_GRP = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_DECOMP_FAST_LASSO_GRP` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime DECOMP_FAST_LASSO_GRP = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_DECOMP_FAST_LASSO_GRP
 # FAST + Apple default since the M3 A/B clus3-mbdl-lassogrp-istella (n=1):
 # mb-dict-learning istella 6827 -> 3185 ms (-53%), sparsity .08636 and
 # reconstruction error .6483 identical

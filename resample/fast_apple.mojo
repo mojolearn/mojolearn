@@ -25,6 +25,7 @@ The device row gather of `sklearn.utils.resample` is NOT here: main carries
 it as `resample/gather_fast.mojo` (-D MOJOLEARN_RESAMPLE_FAST_GATHER).
 """
 
+from core.classical_fast_nvamd import CF_RESAMPLE_FAST_APPLE
 from max.gpu import block_idx, thread_idx
 from std.math import ceildiv
 from std.memory import bitcast, stack_allocation
@@ -51,9 +52,11 @@ from core.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
 #: code in `resample/estimator.mojo`; nothing below is instantiated there.
 #: Each switch is a build-time define on top of this (estimator.mojo,
 #: `RESAMPLE_FAST_*`).
+# lane fast-2-classical (2026-12-02): `or CF_RESAMPLE_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime RESAMPLE_FAST_APPLE = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-)
+) or CF_RESAMPLE_FAST_APPLE
 
 #: Threads per block of every kernel here.
 comptime FAST_TPB = 256

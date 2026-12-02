@@ -105,6 +105,7 @@ WHAT IS NOT HERE YET, NAMED SO IT IS NOT MISTAKEN FOR DONE
   `weight_addr` argument).
 """
 
+from core.classical_fast_nvamd import CF_IDN_DBSCAN_COSINE_DEVICE, CF_IDN_DBSCAN_DIRECT_OUT
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from dbscan.impl.dbscan import dbscan_fit_impl_weighted
@@ -150,7 +151,9 @@ from max.gpu import block_dim, block_idx, thread_idx
 comptime DBSCAN_PHASES_ON = is_defined["MOJOLEARN_DBSCAN_PHASES"]()
 
 
-comptime IDN_DBSCAN_COSINE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_COSINE_DEVICE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DBSCAN_COSINE_DEVICE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DBSCAN_COSINE_DEVICE
 
 #: fam2-cluster (2026-10-04), IDENTICAL, every column: the labels (and the
 #: core mask of `prediction_data=True`) are downloaded straight into the
@@ -160,13 +163,15 @@ comptime IDN_DBSCAN_COSINE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 251c5ffa6d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_DIRECT_OUT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime IDN_DBSCAN_DIRECT_OUT = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # DBSCAN_FAST_DIRECT_OUT (FAST + Apple arm): F15/dbscan-outputs M3 2026-10-06,
 # B/A 0.9371..1.7658 (mixed/regressing), never promoted.
 # TOMBSTONE: MOJOLEARN_DBSCAN_FAST_DIRECT_OUT (unmeasured-to-promotion Apple FAST opt-in arm) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 48be49ddd8.
 # Restore: git apply experiments/removed/MOJOLEARN_DBSCAN_FAST_DIRECT_OUT.patch; record in docs/TOMBSTONES.md.
-)
+) or CF_IDN_DBSCAN_DIRECT_OUT
 
 comptime COSINE_TPB = 256
 comptime COSINE_NO_BAD_ROW = Int32(2147483647)

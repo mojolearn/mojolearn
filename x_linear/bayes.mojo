@@ -20,6 +20,7 @@ Reference: scikit-learn `sklearn/linear_model/_bayes.py`:
 Centering (fit_intercept) is their `_preprocess_data`: column means and the
 target mean, rows ascending. float32 throughout.
 """
+from core.classical_fast_nvamd import CF_X_LINEAR_GRAM_SSE
 from x_linear.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fabs, fmax, fsqrt, ld, st, ldi, sti, i2f, fill, copy,
     cholesky, chol_solve, centered_gram, centered_xty, mean_of,
@@ -73,7 +74,9 @@ def _intercept(d: Int, fw: FP, xm: Int, ym: Float32, coef: FP, coff: Int) -> Flo
     return fs(ym, acc)
 
 
-comptime X_LINEAR_GRAM_SSE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_X_LINEAR_GRAM_SSE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime X_LINEAR_GRAM_SSE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_X_LINEAR_GRAM_SSE
 #: |error| <= mag * 2^-12 must stay <= 2^-8 * sse: mag * 2^-4 <= sse
 comptime GRAM_SSE_TRUST = Float32(0.0625)
 

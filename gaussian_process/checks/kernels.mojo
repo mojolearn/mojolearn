@@ -94,6 +94,7 @@ number of roundings and the order they happen in. sklearn's `Sum` and
 `Product` are the same two lines and the same non-rewriting.
 """
 
+from core.classical_fast_nvamd import CF_GP_IDN_PRESCALE
 from core.device_plan import device_plan_device, device_plan_setting
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
@@ -818,9 +819,11 @@ def gp_kernel_diag(spec: GPKernelSpec) raises -> Float32:
 #: materializes the scaled copy), so no bit moves on any column.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path umbrella; the resident defaults kept, EXP:2438) deleted 2026-11-15 by lane/expdel2-07-base; code recoverable at 508bbde394.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-07-base.patch
+# lane fast-2-classical (2026-12-02): `or CF_GP_IDN_PRESCALE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime GP_IDN_PRESCALE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not (
     is_defined["MOJOLEARN_IDN_GP_PRESCALE_OFF"]()
-)
+) or CF_GP_IDN_PRESCALE
 
 
 def gp_prescale_kernel(

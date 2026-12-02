@@ -21,6 +21,7 @@ Shared page: tpb Int32 (at most 1 KB at tpb = 256). No atomics.
 The trimmed mean keeps the sort (its pinned fold
 reads every kept rank in order).
 """
+from core.classical_fast_nvamd import CF_IDN_BOOT_SELECT
 from max.gpu import block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
@@ -41,7 +42,9 @@ comptime _SU32 = UnsafePointer[UInt32, MutUntrackedOrigin, address_space=Address
 
 # TOMBSTONE: MOJOLEARN_IDN_BOOT_SELECT_OFF, MOJOLEARN_IDN_ALL_OFF (old paths, no A/B recorded; umbrella EXP:2438) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at d8a165cb14.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_BOOT_SELECT_OFF.patch and experiments/removed/MOJOLEARN_IDN_ALL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_BOOT_SELECT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_BOOT_SELECT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_BOOT_SELECT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_BOOT_SELECT
 
 
 @always_inline

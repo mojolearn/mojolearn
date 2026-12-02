@@ -18,6 +18,7 @@ Integer counts are order-free, so the table is exact and the same on every
 run. The weighted form (sample_weight, a float fold) keeps the unit path:
 the dispatcher only intercepts W < 0.
 """
+from core.classical_fast_nvamd import CF_IDN_NB_CAT_ATOMIC
 from std.sys.compile import is_defined
 from checks.numerics import NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -43,7 +44,9 @@ comptime AFCL_P03 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NB_CAT_ATOMIC_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path umbrella; EXP:2438 deleted, the resident defaults kept) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 51e7b6d7ec.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-22-linear.patch
-comptime IDN_NB_CAT_ATOMIC = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_NB_CAT_ATOMIC` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_NB_CAT_ATOMIC = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CAT_ATOMIC
 #: The switch: FAST, Apple, and the define (default OFF); or IDENTICAL (above).
 comptime NB_CAT_ATOMIC = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_NB_CAT_ATOMIC"]()

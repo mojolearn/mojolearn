@@ -32,6 +32,7 @@ docs/apple-fast/notes/gap-cls1.md.
 
 FAST promises quality, not bits: the block trees are pairwise sums.
 """
+from core.classical_fast_nvamd import CF_C1_FAST_APPLE
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from std.sys.compile import is_defined
@@ -43,7 +44,9 @@ from x_linear.ops import FP, IP, ld, st, ldi, i2f, c1_code_targets_row
 from x_linear.tops import fold_parts, fold_blocks, FOLD_BLOCK
 from x_linear.witness import witness_end
 
-comptime C1_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_C1_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime C1_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_C1_FAST_APPLE
 
 comptime BAYES_CLS1_STATS = C1_FAST_APPLE and not is_defined["MOJOLEARN_BAYES_FAST_CLS1_STATS_OFF"]()
 # TOMBSTONE: MOJOLEARN_BAYES_FAST_CLS1_PARTS_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 3cadf0f84b.

@@ -44,6 +44,7 @@ the host at dispatch time):
       X; the same order statistics, so the same words as sort + quantile.
       Up to 4 fractions per column (QS_MAXT / 2).
 """
+from core.classical_fast_nvamd import CF_PREP2_FAST
 from std.sys.compile import is_defined
 from std.atomic import Atomic
 from max.gpu import block_idx, block_dim, thread_idx
@@ -61,7 +62,9 @@ from x_prep.dradix import RUP, radix_word, radix_load_kernel
 from core.env_switches import x_prep_fast_ii_conv_on, x_prep_fast_ii_gram_tile_on
 
 #: FAST on Apple only
-comptime PREP2_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_PREP2_FAST` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PREP2_FAST = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_PREP2_FAST
 #: (FAST + Apple, default ON since 2026-10-04) IterativeImputer's eigh stage (one cyclic
 #: Jacobi per matrix, `eigh_unit` on ONE thread, run once per feature per
 #: round by BayesianRidge) on a 32-thread threadgroup per matrix

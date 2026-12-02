@@ -11,6 +11,7 @@ Only the GPU binding imports this file."""
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
+from core.classical_fast_nvamd import CF_IDN_OPTICS_FUSED_STEP
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import stack_allocation
@@ -370,7 +371,9 @@ def optics_step_kernel(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_C41_FUSED_MINIMA (unmeasured arm; non-owner site) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at d8f5e1c77a.
 # Restore: git apply experiments/removed/MOJOLEARN_C41_FUSED_MINIMA.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
-comptime IDN_OPTICS_FUSED_STEP = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_OPTICS_FUSED_STEP` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_OPTICS_FUSED_STEP = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_OPTICS_FUSED_STEP
 
 
 def optics_fused_kernel(

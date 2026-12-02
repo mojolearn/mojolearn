@@ -34,6 +34,7 @@ more than the one-thread solve.
 
 No accelerator import: the CPU-only host binding compiles this file.
 """
+from core.classical_fast_nvamd import CF_IDN_RR_EIGH
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
 from decomposition.spectrum_order_device import spectrum_rank_desc
@@ -47,7 +48,9 @@ from x_prep.eigh import eigh_unit
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_RR_EIGH_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path umbrella; EXP:2438 deleted, the resident defaults kept) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 51e7b6d7ec.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-22-linear.patch
-comptime IDN_RR_EIGH = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_RR_EIGH` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_RR_EIGH
 #: the smallest matrix the round-robin takes under IDN_RR_EIGH (shape only).
 #: Below the threshold the cyclic one-thread unit runs; both are Jacobi to the
 #: same tolerance (the unmeasured threshold arms were deleted 2026-11-15).

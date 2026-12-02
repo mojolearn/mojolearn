@@ -20,6 +20,7 @@ host pass's order on every column. The column counts (`nan_colmiss_kernel`)
 are integer adds of per-(row block, column) counts: exact in any order.
 A cell is missing when its exponent is all ones and its mantissa is not
 zero (a NaN), tested on the bits so no fast-math can fold `v != v`."""
+from core.classical_fast_nvamd import CF_NC_FIT_LEAN_IDN, CF_NC_COLMISS_ONLY
 from std.atomic import Atomic, Ordering
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
@@ -215,7 +216,9 @@ def nan_colmiss_kernel(x: FP, colmiss: IP, n_: Int64, d_: Int64):
 # TIE_MEAN); the full pass stays the path of every other build.
 # TOMBSTONE: MOJOLEARN_XN_FAST_NAN_COLMISS_ONLY_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 51fa31eeda.
 # Restore: git apply experiments/removed/MOJOLEARN_XN_FAST_NAN_COLMISS_ONLY_OFF.patch; record in docs/TOMBSTONES.md.
-comptime NC_COLMISS_ONLY = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_NC_COLMISS_ONLY` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime NC_COLMISS_ONLY = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_NC_COLMISS_ONLY
 
 
 # FAST Apple default.
@@ -241,7 +244,9 @@ comptime _NC_FIT_LEAN_FAST = NC_COLMISS_ONLY
 #: v0103/a1685 vs A v0102/a1684.
 # TOMBSTONE: MOJOLEARN_IDN_NC_FIT_LEAN_OFF (old path: the full cell compaction in the IDENTICAL KNNImputer fit; EXP:2049 KEEP, promoted 2026-10-11 on NVIDIA and AMD) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 5ff291e065.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NC_FIT_LEAN_OFF.patch; record in docs/TOMBSTONES.md.
-comptime _NC_FIT_LEAN_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_NC_FIT_LEAN_IDN` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime _NC_FIT_LEAN_IDN = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_NC_FIT_LEAN_IDN
 comptime NC_FIT_LEAN = _NC_FIT_LEAN_FAST or _NC_FIT_LEAN_IDN
 
 

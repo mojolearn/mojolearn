@@ -39,6 +39,7 @@ which is what the gates and the card use.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.classical_fast_nvamd import CF_CHOL_FAST_DEVIO
 from core.hostptr import copy_f32
 from core.transfer import transfer_download_f32_list, transfer_upload_list
 from std.sys.compile import is_defined
@@ -232,10 +233,12 @@ def cholesky_factor_host(
 # Restore: git apply experiments/removed/MOJOLEARN_CHOL_FAST_DEVIO_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at af37fc8403.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_CHOL_FAST_DEVIO` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime CHOL_FAST_DEVIO = (
     (_CTX_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
     or _CTX_MODE == _CTX_IDENTICAL
-)
+) or CF_CHOL_FAST_DEVIO
 
 
 def chol_devio_check_kernel(a: MutPointer[Float32, MutAnyOrigin], bad: MutPointer[Int32, MutAnyOrigin], n: Int32, tol: Float32):

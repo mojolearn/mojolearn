@@ -62,6 +62,7 @@ way it is there -- a stale membership is a stale summation set.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.classical_fast_nvamd import CF_IVF_IDN_DEVICE_SCALE, CF_IVF_FAST_DEVICE_VALIDATE
 from core.hostptr import copy_f32, f32_ptr, read_f32
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -122,7 +123,9 @@ from ivf.impl.neighbors.ivf_flat.ivf_finite_device import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_IVF_DEVICE_SCALE_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 8c59f74e0d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IVF_DEVICE_SCALE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IVF_IDN_DEVICE_SCALE = GLOBAL_NUMERIC_MODE == _IVF_NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IVF_IDN_DEVICE_SCALE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IVF_IDN_DEVICE_SCALE = (GLOBAL_NUMERIC_MODE == _IVF_NUMERIC_IDENTICAL) or CF_IVF_IDN_DEVICE_SCALE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.memory import unsafe_memcpy
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, transfer_download_list
@@ -190,7 +193,9 @@ bits (another start): paired recall check."""
 
 # TOMBSTONE: MOJOLEARN_IVF_DEVICE_VALIDATE_OFF (old path of the KEPT FAST+Apple default, EXP:352) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 1893f23d4a.
 # Restore: git apply experiments/removed/MOJOLEARN_IVF_DEVICE_VALIDATE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IVF_FAST_DEVICE_VALIDATE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_IVF_FAST_DEVICE_VALIDATE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IVF_FAST_DEVICE_VALIDATE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_IVF_FAST_DEVICE_VALIDATE
 #: DEFAULT (FAST + Apple) since 2026-10-04: VSEARCH_ALL A/B on the M3 (afc_ab_def, full board size, 1 run per arm,
 #: 2026-10-04, source ad265a028; x_ann/vsearch_fast.mojo has every row): 9/9
 #: IVF-family rows faster, recall_at_10 identical. ACCEPT.

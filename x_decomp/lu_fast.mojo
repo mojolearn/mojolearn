@@ -30,6 +30,7 @@ blocked route (lu_diag, lu_l_elem, lu_update_elem; the same pivot by the
 same compare rule), so the words are the blocked route's.
 """
 
+from core.classical_fast_nvamd import CF_LU_FAST_STEP1
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.primitives.warp import shuffle_xor
@@ -51,10 +52,12 @@ from x_decomp.cells import F32Ptr, I32Ptr, div0
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GATES_OFF.expdel2-17-decomposition.patch.
 # TOMBSTONE: MOJOLEARN_LU_FAST_STEP1_OFF (old path: the five-launch panel step; EXP:460 DEFAULT on FAST + Apple and IDENTICAL) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 0b8dd725c3.
 # Restore: git apply experiments/removed/MOJOLEARN_LU_FAST_STEP1_OFF.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_LU_FAST_STEP1` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime LU_FAST_STEP1 = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
     or GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-)
+) or CF_LU_FAST_STEP1
 #: IDENTICAL: the pivot search skips a NaN exactly as `lu_pivot`'s strict
 #: compare does (x_decomp/cells.mojo: a NaN below the diagonal never wins, a
 #: NaN on the diagonal keeps row k). A NaN candidate is "none" in the

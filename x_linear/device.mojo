@@ -16,6 +16,7 @@ exhausts Metal's per-process command queues, and x_cluster/x_neighbors hung
 on the second GPU call of a process). Each entry's buffers are released
 before it returns; the context stays.
 """
+from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
 from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
@@ -723,7 +724,9 @@ comptime XL_APPLE_SLICE_MACS = 1 << 27
 #: (one thread per cell walking the fold's rows). Unweighted fits only.
 # TOMBSTONE: MOJOLEARN_X_LINEAR_LARS_FAST_GRAM_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 8d8b814530.
 # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_LARS_FAST_GRAM_OFF.patch; record in docs/TOMBSTONES.md.
-comptime XL_LARS_FAST_GRAM = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_XL_LARS_FAST_GRAM` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime XL_LARS_FAST_GRAM = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XL_LARS_FAST_GRAM
 
 
 #: lane/lars-grid-gram (2026-10-11), PROMOTED to the default 2026-10-11
@@ -2743,7 +2746,9 @@ def _sgd_ps_kernel_body(
 # shorter: a parallel SGD one-class algorithm remains owed.
 # TOMBSTONE: MOJOLEARN_SGDOC_FAST_TAIL_OFF (old path, superseded by the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel-03-linear; code recoverable at 43214c2e1e.
 # Restore: git apply experiments/removed/MOJOLEARN_SGDOC_FAST_TAIL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SGDOC_FAST_TAIL = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SGDOC_FAST_TAIL` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SGDOC_FAST_TAIL = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SGDOC_FAST_TAIL
 # TOMBSTONE: MOJOLEARN_SGDOC_FAST_TAIL_LONG (unmeasured Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at ea2d15591a.
 # Restore: git apply experiments/removed/MOJOLEARN_SGDOC_FAST_TAIL_LONG.patch; record in docs/TOMBSTONES.md.
 comptime SGDOC_TAIL_K = 65536
@@ -4424,7 +4429,7 @@ def _ridge_kfold_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List
     # (136 threads at taxi's 16 features). Its launches are not witnessed
     # (it waits for them itself); the unit's solve that follows is.
     var fold_fast_gram = False
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_RIDGE_GRAM:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         fold_fast_gram = _ridge_fast_gram() and d > 0
     for f in range(k):
         var s = Int32(kf_start(n, k, f))
@@ -5594,7 +5599,7 @@ def fit_device(
         _sgd_ps_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
     var ctx = linear_ctx()
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_ENETCV_GRID:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         # LassoCV / ElasticNetCV with every row pass on the grid
         # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical)
         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
@@ -5661,7 +5666,7 @@ def fit_device(
             hip.append(Int32(0))
         hip[6] = Int32(n)
     var fast_gram = False
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XLINEAR_GRAM_ROUTES:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         # x_linear/bayes.mojo `X_LINEAR_GRAM_SSE`: ip[5], the sse from the
         # normal equations (lane/apple-fast-classical)
         # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
@@ -5693,7 +5698,7 @@ def fit_device(
     # MOJOLEARN_KERNEL_FAST_BAYES_JACOBI were dropped (lane/apple-fast-kernel
     # @ 9e851777c).
     var kstats = False
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_C1_FAST_APPLE:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
         if bayes_like:
             # STATS: BayesianRidge (unweighted) on main's grid driver only;
             # ARD keeps main's moments grid (its X'y pass is the team's)
@@ -5767,7 +5772,7 @@ def fit_device(
         dtw.enqueue_fill(Float32(0))
         deig.enqueue_fill(Int32(0))
         var good = True
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+        comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XLINEAR_GRAM_ROUTES:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
             if fast_gram:
                 # lane/apple-fast-gram: the shared grid Gram (row chunks x 32 x
                 # 32 tiles, x_linear/fast_gram.mojo) fills the words the moments
@@ -5983,7 +5988,7 @@ def fit_device(
         var max_iter = Int(hip[0])
         var sw = Int(hip[2]) if len(hip) > 2 else 0
         var gram_sse = False
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+        comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_XLINEAR_GRAM_ROUTES:  # lane fast-2-classical: NV/AMD fast too (core/classical_fast_nvamd.mojo)
             gram_sse = sw == 0 and len(hip) > 5 and Int(hip[5]) != 0
         # FAST on Apple, the default (lane/apple-fast-bayes; `_GUARD_OFF` turns it off):
         # the Gram sse guarded by a reference row pass (`bayes_step_guard_kernel`)

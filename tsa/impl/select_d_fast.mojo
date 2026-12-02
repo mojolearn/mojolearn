@@ -20,6 +20,7 @@ chosen orders and the flag come back together. The refusal of a non-finite
 input is raised after the download, by the same name; the statistic of
 every round is the primitive's, so the chosen orders are the same words.
 """
+from core.classical_fast_nvamd import CF_SELECT_D_IDN, CF_KPSS_ONE_WAIT
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -52,7 +53,9 @@ comptime SELECT_D_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SELECT_D_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-comptime SELECT_D_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_SELECT_D_IDN` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SELECT_D_IDN = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_SELECT_D_IDN
 #: lane/fam-timeseries (2026-10-04), IDENTICAL on every vendor: `kpss_test`
 #: from the binding as ONE wait (`kpss_one_wait` below: the upload, the
 #: non-finite flag kernel, the differencing, `_kpss_test`'s launches and the
@@ -60,7 +63,9 @@ comptime SELECT_D_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: the test, the download). Same kernels, same bits. FAST is unchanged.
 # TOMBSTONE: MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KPSS_ONE_WAIT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_KPSS_ONE_WAIT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KPSS_ONE_WAIT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_KPSS_ONE_WAIT
 
 
 def nonfinite_flag_kernel(flag: MutPointer[UInt32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin], n_in: Int32):

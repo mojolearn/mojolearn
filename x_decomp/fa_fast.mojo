@@ -45,6 +45,7 @@ defines (docs/apple-fast/ab/fa.md):
   number (Istella held-out mean_log_likelihood 92.898 against main's
   99.487). See FA_GRAM_DF below.
 """
+from core.classical_fast_nvamd import CF_FA_FAST_APPLE
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import sqrt
 from std.memory import bitcast, stack_allocation
@@ -88,7 +89,9 @@ from x_decomp.rr_svd import RS_TPB, rs_decide, rs_pair
 from x_decomp.rr_svd_device import rs_norm_kernel, rs_round_kernel
 
 #: the guard of every route in this file: a FAST build for the Apple GPU
-comptime FA_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_FA_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime FA_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_FA_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_FA_ALL (DROPPED-slower) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: every FA define at once; factor-analysis istella 10300.9 -> 20530.8 ms (+99.3%, rab6-faqfix), quality noise.
 # Restore: git apply experiments/removed/MOJOLEARN_FA_ALL.patch; record in docs/TOMBSTONES.md.

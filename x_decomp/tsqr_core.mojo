@@ -44,6 +44,7 @@ way decomposition/host/pca_full_oracle.mojo restates it. A zero column
 (||x|| flushed to 0) is a zero diagonal and tau = 0 (DEVIATION 588): no
 refusal, its reflector's stored tail is zeroed so no later product reads it.
 """
+from core.classical_fast_nvamd import CF_TS_WY_PAIR, CF_TS_TREE_PAR, CF_RSVD_IDN_TSQR_ORTHO
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
@@ -120,7 +121,9 @@ comptime TS_MAX_N = 512
 # per-panel update was slower (10 cells, old / default median 1.03; istella lstsq 283 -> 373 ms (1.32),
 # ols 510 -> 683 ms (1.34), qr / svd 1.11; with TREE_PAR_OFF as well: lstsq 1.31, ols 1.33, svd 1.11),
 # so the switch went; the per-panel update stays for FAST builds. AMD not measured (NVIDIA-only campaign).
-comptime TS_WY_PAIR = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_TS_WY_PAIR` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime TS_WY_PAIR = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_TS_WY_PAIR
 # TOMBSTONE: MOJOLEARN_IDN_TSQR_TREE_PAR_OFF (old path, EXP:479 run owed, no A/B recorded) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at bc3f9433a3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_TREE_PAR_OFF.patch; record in docs/TOMBSTONES.md.
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
@@ -130,7 +133,9 @@ comptime TS_WY_PAIR = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # tree forms were no faster on ols / qr / svd / lstsq taxi + istella full (10 cells, old / default median
 # 1.00, 0.89..1.08), so the switch went; the serial forms stay for FAST builds. AMD not measured
 # (NVIDIA-only campaign).
-comptime TS_TREE_PAR = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_TS_TREE_PAR` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime TS_TREE_PAR = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_TS_TREE_PAR
 # TOMBSTONE: MOJOLEARN_IDN_TSQR_RSTACK_TREE (loser) deleted 2026-10-11 by 7d76f567e; code recoverable at 7d76f567e^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_RSTACK_TREE.patch
 #: reflectors of a panel pair (the pair's T2 is TS_W2 x TS_W2)
@@ -191,7 +196,9 @@ def ts_tree_fold(mut s: List[Float32]):
 # on-define is refused by core/six_lane_experiment_guards.mojo).
 # TOMBSTONE: MOJOLEARN_CLASSICAL_RSVD_TSQR_ORTHO_OFF (old path, EXP:1993 PROMOTED (IDENTICAL default)) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 77c81ac782.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RSVD_TSQR_ORTHO_OFF.patch; record in docs/TOMBSTONES.md.
-comptime RSVD_IDN_TSQR_ORTHO = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_RSVD_IDN_TSQR_ORTHO` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime RSVD_IDN_TSQR_ORTHO = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_RSVD_IDN_TSQR_ORTHO
 
 
 def orth_tsqr_shape_ok(m: Int, l: Int) -> Bool:

@@ -3,6 +3,7 @@
 """The one switch `eig_and_truncate` (decomposition/impl/linalg/detail/pca.mojo)
 and its host column `host_eig_and_truncate` (decomposition/host/pca_oracle.mojo)
 both read, so the device and the host change eigensolver together."""
+from core.classical_fast_nvamd import CF_PCA_RR_EIGH
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.rr import RR_EIGH_SWEEPS
@@ -19,7 +20,9 @@ from x_decomp.rr import RR_EIGH_SWEEPS
 # Restore: git apply experiments/removed/MOJOLEARN_PCA_RR_EIGH_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438; every IDENTICAL default kept) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at af37fc8403.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-comptime PCA_RR_EIGH = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_PCA_RR_EIGH` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime PCA_RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_PCA_RR_EIGH
 
 #: The round-robin solve's sweep budget in PCA / TruncatedSVD, the device and
 #: the host column alike. RECORDED REASON (lane idn-all, 2026-10-04): it is
