@@ -77,6 +77,12 @@ def class_weight_dictionary_values[Profile: Int = CLASS_WEIGHT_CLASSICAL](value:
     var is_tuple = py_type(classes) is b.tuple
     var api = cpython_table()
     ref cpy = Python().cpython()
+    # lane loop-calls: resolved once before the loop (was one lookup per iteration): the tree profile's two type tables
+    var tree_bool_types = PythonObject(None)
+    var tree_scalar_types = PythonObject(None)
+    comptime if Profile == CLASS_WEIGHT_TREES:
+        tree_bool_types = py_get(context, "bool_types")
+        tree_scalar_types = context["scalar_types"]
     for i in range(len(classes)):  # exact scalar UNPACK requires the GIL
         var key = borrowed_item(classes, i, is_tuple)
         var raw = api[].PyDict_GetItemWithError(value._obj_ptr, key)
@@ -92,9 +98,8 @@ def class_weight_dictionary_values[Profile: Int = CLASS_WEIGHT_CLASSICAL](value:
         elif Profile == CLASS_WEIGHT_TREES:
             # Keep the tree family's existing exact scalar membership rather
             # than silently widening it to every label scalar alias.
-            var bool_types = py_get(context, "bool_types")
-            var is_bool = cls is b.bool or (bool_types is not None and _one_of(cls, bool_types))
-            if is_bool or not (cls is b.int or cls is b.float or _one_of(cls, context["scalar_types"])):
+            var is_bool = cls is b.bool or (tree_bool_types is not None and _one_of(cls, tree_bool_types))
+            if is_bool or not (cls is b.int or cls is b.float or _one_of(cls, tree_scalar_types)):
                 raise Error("class weights must be finite nonnegative real numbers")
         else:
             class_weight_kind(labels_primitive_kind(cls, context))

@@ -290,7 +290,7 @@ def _fault_plant(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
 
 
 def _maybe_fault(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32],
-                 name: String, idx: Int, bits: UInt32) raises:
+                 name: StaticString, idx: Int, bits: UInt32) raises:
     """One injection site. Under the flag: plant `bits` at `buf[idx]` when
     `MOJOLEARN_BYTE_LM_FAULT` names this site. Without the flag the body is
     not compiled and the call is empty."""

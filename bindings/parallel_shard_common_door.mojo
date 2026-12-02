@@ -739,9 +739,10 @@ def shard_state(fields: PythonObject, drop: PythonObject, context: PythonObject)
     var b = shard_b()
     var state = b.dict()
     var keys = py_call(b.list, fields)
+    var drop_contains = py_attr(drop, "__contains__")  # lane loop-calls: resolved once before the loop (was one lookup per iteration)
     for k in range(len(keys)):  # driver-loop: over the estimator's instance fields
         var key = keys[k]
-        if py_type(key) is not b.str or Bool(py=py_call(py_attr(drop, "__contains__"), key)):
+        if py_type(key) is not b.str or Bool(py=py_call(drop_contains, key)):
             continue
         var value = fields[key]
         if _carried(value, context, 0):
