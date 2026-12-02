@@ -14,7 +14,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, sc_ops_check_spans,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, sc_ops_check_spans,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
@@ -329,6 +329,28 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     _ = work_words^
 
 
+def sc_iv_select_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
+    """SC_OP_IV_SELECT (lane gpu-owed): the count unit, then one rank unit per feature over the host cores (the
+    device's threads, x_prep/scorecard.mojo)."""
+    var d = p[0]
+    var bmax = p[1]
+    var has_hi = p[2] != 0
+    var lo = UInt64(p[3])
+    var hi = UInt64(p[4])
+    var bf = _f(a[0])
+    var order = _i(a[1])
+    sc_iv_count_unit(d, bmax, bf, lo, hi, has_hi, _i(a[2]))
+    var tasks = host_predict_task_count(d)
+    var chunk = host_predict_chunk(d, tasks)
+
+    def features(c: Int) {imm bf, imm order, imm chunk, imm d, imm bmax, imm lo, imm hi, imm has_hi}:
+        var start = c * chunk
+        for j in range(start, min(start + chunk, d)):
+            sc_iv_rank_unit(j, d, bmax, bf, lo, hi, has_hi, order)
+
+    host_parallelize(features, tasks)
+
+
 # ---------------------------------------------------------------- the table entry
 
 
@@ -349,6 +371,8 @@ def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             sc_psi_host(a, p, Float32(f[0]))
         elif operation == SC_OP_KS:
             sc_ks_host(a, p)
+        elif operation == SC_OP_IV_SELECT:
+            sc_iv_select_host(a, p)
         else:
             sc_logit_host(a, p, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
