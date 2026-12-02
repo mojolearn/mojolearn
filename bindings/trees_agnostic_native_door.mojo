@@ -302,8 +302,9 @@ def _device_forest(model: PythonObject, mode: String, permutation: Bool, table: 
     model runs through its native predict per chunk). rf_input: the random
     forest's predict flushes the compared feature, ExtraTrees' does not."""
     var bits = _switches(table)
-    # The FAST tier has no device-model route (MOJOLEARN_KSHAP_FAST_DEVICE_MODEL deleted 2026-11-09).
-    if mode == "fast" or (bits & _AGN_IDN_DEVICE_MODEL) == 0:
+    # lane care-2-trees (2026-12-02): the fast NVIDIA/AMD glue image carries the route too (bit 64,
+    # xtrees/agnostic_device.mojo AGN_IDN_DEVICE_MODEL); an image without it (Apple fast, the host column) answers 0.
+    if (bits & _AGN_IDN_DEVICE_MODEL) == 0:
         return PythonObject(None)
     var m = model
     var outer = _fields(model)
@@ -328,8 +329,13 @@ def _device_forest(model: PythonObject, mode: String, permutation: Bool, table: 
     try:
         var forest_mode = forest_effective_mode(fields, context)
         var native = trees_table(context, forest_mode, "_mojolearn_trees" if _family(kind) == "et" else "_mojolearn_rf")
-        # identical only: the FAST tier left before this point (K1 deleted its route)
-        if forest_mode != "identical" or not (_engine(fields, forest_mode) == "sequential" and _ordered_export(native)):
+        # IDENTICAL: only a forest whose predict IS the device model's strict increasing-tree sum (the sequential
+        # engine with the ordered export), so the explanation is bit-consistent with predict. FAST (lane care-2-trees):
+        # any engine; the same trees and leaves, its predict's fold order may differ (fast promises no bits).
+        if forest_mode == "identical":
+            if not (_engine(fields, forest_mode) == "sequential" and _ordered_export(native)):
+                return PythonObject(None)
+        elif forest_mode != "fast":
             return PythonObject(None)
         _ = _resident(m, fields, native, forest_mode, context)
     except:

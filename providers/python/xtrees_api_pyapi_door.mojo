@@ -933,7 +933,7 @@ comptime _XT_ADA_SESSION_SHARE = _XT_FAST_APPLE
 # session; the session moved no bit) deleted 2026-11-09 by lane/m1-followups-misc; code recoverable at 5b5490960d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ADA_SESSION_OFF.patch
 #: fam2-forests (2026-10-04), an IDENTICAL GPU build's switch (bit 64, every
-#: vendor; never the host column): Kernel and Permutation SHAP over one of
+#: vendor; never the host column; fast NVIDIA/AMD too since lane care-2-trees, 2026-12-02): Kernel and Permutation SHAP over one of
 #: this library's flat forests evaluate the model on the device
 #: (xtrees/agnostic_device.mojo MOJOLEARN_IDN_SHAP_DEVICE_MODEL). Moves no
 #: bit. `-D MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF` clears it.

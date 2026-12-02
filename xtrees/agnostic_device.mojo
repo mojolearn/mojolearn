@@ -13,6 +13,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+from checks.mode_policy import FAST_BUILD
 from core.neural_context import process_ctx
 from x_linear.ops import fa as lin_fa, fexp as lin_fexp, ld as lin_ld, row_dot as lin_row_dot
 from checks.numerics import identical_sigmoid as lin_identical_sigmoid, ftz as lin_ftz
@@ -54,7 +55,11 @@ comptime KSHAP_FAST_BATCH = _AGN_FAST_APPLE
 #:   host column builds the matrix in the caller's buffer either way.
 # TOMBSTONE: MOJOLEARN_AGN_IDN_SYN_POOL_OFF (old path; AGN_IDN_SYN_POOL default kept, no A/B recorded for the old path) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at f0bdc4bfd9.
 # Restore: git apply experiments/removed/MOJOLEARN_AGN_IDN_SYN_POOL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime AGN_IDN_SYN_POOL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): fast NVIDIA/AMD takes the pool too (bit-inert buffer plumbing; it ran a 100-400 MB
+# device allocation per chunk). Apple fast keeps its own KSHAP_FAST_BATCH pool handling unchanged.
+comptime AGN_IDN_SYN_POOL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or (
+    FAST_BUILD and not TARGET_HAS_APPLE_GPU
+)
 comptime _AGN_SYN_POOL = KSHAP_FAST_BATCH or AGN_IDN_SYN_POOL
 #: lane fam2-forests (2026-10-04), the IDENTICAL default on NVIDIA, AMD and
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path master switch; owner lane expdel2-37-series, EXP:2438 DELETED) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at ef6b727b53.
@@ -77,7 +82,15 @@ comptime _AGN_SYN_POOL = KSHAP_FAST_BATCH or AGN_IDN_SYN_POOL
 #:   callback.
 # TOMBSTONE: MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF (old path; AGN_IDN_DEVICE_MODEL default kept, no A/B recorded for the old path) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at c41fff16e3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime AGN_IDN_DEVICE_MODEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): fast NVIDIA/AMD takes the device model too (fast-trees leftover). Per chunk fast
+# built the synthetic matrix, downloaded it, ran the model's predict (its own upload, kernel, download) and uploaded
+# the outputs; the device model reads x / the background per node with no synthetic matrix and no round trip. Same
+# algorithm (the explained forest's trees and leaves); in fast the forest's own predict may fold its trees in
+# another order (parallel groves), so the explanation's sum matches the prediction to float rounding, not bit for
+# bit, which fast never promises. Apple fast is unchanged (its programme is paused).
+comptime AGN_IDN_DEVICE_MODEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or (
+    FAST_BUILD and not TARGET_HAS_APPLE_GPU
+)
 # TOMBSTONE: MOJOLEARN_KSHAP_FAST_DEVICE_MODEL (never measured, deleted) deleted 2026-11-09 by e2adeea367; code
 # recoverable at f59d913b0b. Same commit: its twin MOJOLEARN_PSHAP_FAST_DEVICE_MODEL (bits 1024 / 2048).
 # Restore: git apply experiments/removed/MOJOLEARN_KSHAP_FAST_DEVICE_MODEL.patch
