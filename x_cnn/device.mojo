@@ -864,7 +864,8 @@ def ws_i(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType.int
 #: later backward. The same operand words into the same GEMM: no bit moves.
 # TOMBSTONE: MOJOLEARN_XCNN_ONES_CACHE_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_ONES_CACHE_OFF.patch
-comptime ONES_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_ONES_CACHE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime ONES_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ONES_CACHE)
 comptime ONES_WS_SLOT = 30
 
 

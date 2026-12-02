@@ -40,8 +40,9 @@ comptime _ID_ONLY_UNSTABLE = is_defined["MOJOLEARN_EMB_SABOTAGE_SORT_KEY_ID_ONLY
 # either one keeps it. IDENTICAL only.
 # TOMBSTONE: MOJOLEARN_IDN_EMB_RADIX_SORT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 0899483c36.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_EMB_RADIX_SORT_OFF.patch; record in docs/TOMBSTONES.md.
+from core.neural_fast_nvamd import NF_EMB_RADIX_SORT  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime EMB_RADIX_SORT = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_EMB_RADIX_SORT)
     # I11 sourcecbcc8dcd3303 (2026-10-06) scoped WINNER on both vendors:
     # radix/baseline ratios AMD0.920/0.958, NVIDIA0.675/0.489. Rows/vocab/width
     # 65536/4096/64 and131071/8192/32; AMD0.705/0.766 and0.713/0.744ms,

@@ -4078,7 +4078,8 @@ def _refuse_nonfinite_at(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LLAMA_REFUSE_BATCH_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-33-neural.patch; record in docs/TOMBSTONES.md.
-comptime IDN_LLAMA_REFUSE_BATCH = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_LLAMA_REFUSE_BATCH  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_LLAMA_REFUSE_BATCH = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_LLAMA_REFUSE_BATCH)
 """lane/fam-lm (2026-10-04), default ON under IDENTICAL: the per-call
 refusal scans of `llama_refuse_bad_call` (hidden states, rotary inv_freq
 and, on a decode step, the key and value caches) are enqueued together on
@@ -4118,7 +4119,8 @@ raised. No float is produced: no bit moves on any column. FAST builds keep the s
 # deleted. The whole scans themselves stay: FAST builds run them, and so does a cache that is not granted.
 # TOMBSTONE: MOJOLEARN_LLAMA_FAST_REFUSE_WATERMARK_OFF (old path's switch; the promotion confirmed by A/B rounds 1 and 3, numbers above) deleted 2026-11-20 by lane/fx-verdicts5; code recoverable at e25e35dab8.
 # Restore: git apply experiments/removed/MOJOLEARN_LLAMA_FAST_REFUSE_WATERMARK_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LLAMA_FAST_REFUSE_WATERMARK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_LLAMA_REFUSE_WATERMARK  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime LLAMA_FAST_REFUSE_WATERMARK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_LLAMA_REFUSE_WATERMARK)
 """lane/fx-llama-refuse-watermark (2026-11-18), the IDENTICAL default since
 2026-11-19 (A/B numbers in the comment above; `_OFF` restores the whole
 scans; docs/apple-fast/EXPERIMENTS.md). A decode step
@@ -4149,7 +4151,8 @@ takes the default scans. No float is produced: no bit moves on any column."""
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF.patch (and MOJOLEARN_ATTN_CACHE_WAIT.patch)
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-33-neural; code recoverable at c3d1c7865f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-33-neural.patch; record in docs/TOMBSTONES.md.
-comptime IDN_ATTN_CACHE_NOWAIT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_ATTN_CACHE_NOWAIT  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_CACHE_NOWAIT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_CACHE_NOWAIT)
 """lane/nr-attn (2026-10-04), default ON under IDENTICAL; ported from
 lane/neural-pass67 087231ba3 (`MOJOLEARN_ATTN_CACHE_WAIT`). The per-layer
 hard wait after the KV cache update in `llama_attention_forward` is compiled

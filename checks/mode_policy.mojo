@@ -27,18 +27,21 @@ The three kinds of build
   `fast` on NVIDIA and AMD (and the form Apple `fast` moves to once it is
   measured there).
 - `POLICY_BUILD_LEGACY_FAST`: no `MOJOLEARN_NUMERIC_IDENTICAL`. The `fast`
-  set as it was built before this table existed (Apple's shipped `fast` set):
-  the five seam rows are on, as the seams always compiled them there.
+  set as it was built before this table existed (the shipped `fast` set on
+  Apple, NVIDIA and AMD): the five seam rows are on, as the seams always
+  compiled them there, and MATRIX_UNITS is on on NVIDIA and AMD, as in the
+  fast-rows set (lane fast-2-neural, 2026-12-02: every measured fast-rows
+  default applies to every `fast` build, `FAST_BUILD`).
 
 The table (True = relaxed)
 --------------------------
     row                 identical      fast rows      fast rows      legacy fast
-                        every column   NVIDIA / AMD   Apple / host   (Apple fast today)
+                        every column   NVIDIA / AMD   Apple / host   (the shipped `fast` set)
     FOLD_FREE           False          False          False          True
     CONTRACT_FREE       False          False          False          True
     FLUSH_OFF           False          False          False          True
     VENDOR_MATH         False          False          False          True
-    MATRIX_UNITS        False          True           False          False (its own gates)
+    MATRIX_UNITS        False          True           False          True on NVIDIA / AMD; Apple and host False (Apple: its own gates)
     WAITS_ELIDED        False          False          False          False (its own gates)
     TILE_FREE           False          False          False          True
 
@@ -166,10 +169,18 @@ def policy_row_default(row: Int, build: Int, column: Int) -> Bool:
         return False
     # POLICY_BUILD_LEGACY_FAST: what the seams compiled in a fast set before
     # the table existed. They tested the mode and never the vendor, so the
-    # five seam rows are on for every column; matrix units and waits were
-    # never seam decisions there (their own Apple gates decide them).
+    # five seam rows are on for every column; waits were never a seam
+    # decision there.
+    # MATRIX_UNITS (lane fast-2-neural, 2026-12-02, wave-d-todo "TF32 matrix
+    # units in the shipped fast wheel"): the shipped NVIDIA and AMD `fast`
+    # sets are this legacy form (packaging/linux/build_sets.sh MOJOLEARN_NUMERIC_MODE=fast ->
+    # bindings/merged_build.sh: no numeric define), so the measured default of
+    # the fast-rows set (A/B abf2, above) never reached a shipped wheel. It is
+    # on here on the same two columns: every `fast` build takes the measured
+    # fast-rows defaults. Apple keeps its own matrix-unit gates (the afn route);
+    # the host has no matrix unit.
     if row == POLICY_ROW_MATRIX_UNITS:
-        return False
+        return column == POLICY_COLUMN_NVIDIA or column == POLICY_COLUMN_AMD
     if row == POLICY_ROW_WAITS_ELIDED:
         return False
     return True
@@ -262,12 +273,17 @@ comptime ROW_VENDOR_MATH = _row(POLICY_ROW_VENDOR_MATH, is_defined["MOJOLEARN_MO
 # AMD). The default of a fast-rows build on those two columns (`policy_row_default`); the row define sets the
 # bit on any column of a fast build. (The `_OFF` define that cleared the default is deleted: TOMBSTONE above.)
 comptime ROW_MATRIX_UNITS = _row(POLICY_ROW_MATRIX_UNITS, is_defined["MOJOLEARN_MODE_FAST_MATRIX_UNITS"]())
-# The route of the row (the table in the module docstring): True in a fast-rows build (never the legacy fast
-# set, whose products are the old vendor arms, and never under the contract, where the row is False) on the
-# NVIDIA or AMD column. gemm/fast_matrix_units.mojo imports it;
-# no other module reads a define of the row. Resolved once, at compile time: no call pays a lookup.
+# The route of the row (the table in the module docstring): True in EVERY `fast` build (`FAST_BUILD`: the
+# fast-rows set and the shipped legacy fast set alike; never under the contract, where the row is False) on the
+# NVIDIA or AMD column. Lane fast-2-neural, 2026-12-02: the term was `POLICY_BUILD == POLICY_BUILD_FAST_ROWS`,
+# so the shipped NVIDIA/AMD `fast` wheel (legacy form) ran its large neural products on the old vendor arm
+# (`_fast_vendor_gemm`: NN/NT only, and only where the caller left `allow_vendor` open) or on the FP32 kernels
+# (every OP_TN weight gradient, every `allow_vendor=False` caller, the sequence executor, the Mamba
+# projections). In a legacy fast set the route now takes the large products of every caller first, as the
+# measured arm did; products under the size rule keep the legacy vendor arm. gemm/fast_matrix_units.mojo
+# imports it; no other module reads a define of the row. Resolved once, at compile time: no call pays a lookup.
 comptime ROUTE_GEMM_MATRIX_UNITS = (
-    POLICY_BUILD == POLICY_BUILD_FAST_ROWS and ROW_MATRIX_UNITS and _MATRIX_UNITS_COLUMN
+    FAST_BUILD and ROW_MATRIX_UNITS and _MATRIX_UNITS_COLUMN
 )
 # Waits: only the waits whose removal can move a bit.
 comptime ROW_WAITS_ELIDED = _row(POLICY_ROW_WAITS_ELIDED, is_defined["MOJOLEARN_MODE_FAST_WAITS_ELIDED"]())
@@ -280,8 +296,9 @@ comptime ANY_ROW_RELAXED = (
 )
 
 # Bit i set = row i relaxed. 0 in every identical build; 79 in a legacy fast
-# build (rows 0, 1, 2, 3 and 6); 16 in a fast-rows build on NVIDIA or AMD
-# (row 4, the matrix-units default).
+# build on Apple or the host (rows 0, 1, 2, 3 and 6), 95 on NVIDIA or AMD
+# (those and row 4); 16 in a fast-rows build on NVIDIA or AMD (row 4, the
+# matrix-units default).
 comptime MODE_POLICY_MASK = (
     (1 if ROW_FOLD_FREE else 0)
     + (2 if ROW_CONTRACT_FREE else 0)

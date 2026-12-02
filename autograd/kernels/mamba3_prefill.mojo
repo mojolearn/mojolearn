@@ -40,7 +40,8 @@ from core.device_arena import DeviceArena
 #: returned gradient reads. Every column skips them; no bit moves.
 # TOMBSTONE: MOJOLEARN_IDN_M3_BWD_SKIP_DEAD_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 8e12418241.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_BWD_SKIP_DEAD_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_M3_BWD_SKIP_DEAD = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_M3_BWD_SKIP_DEAD  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_M3_BWD_SKIP_DEAD = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M3_BWD_SKIP_DEAD)
 comptime AFN_M3_BWD_ARENA = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_COLUMN_CPU"]()
 ) and (

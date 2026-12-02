@@ -81,17 +81,20 @@ def neural_tape_budget_bytes() -> Int:
 #: of a KH x KW scan.
 # TOMBSTONE: MOJOLEARN_IDN_AVGPOOL_BWD_TILE_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AVGPOOL_BWD_TILE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_AVGPOOL_BWD_TILE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_AVGPOOL_BWD_TILE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_AVGPOOL_BWD_TILE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_AVGPOOL_BWD_TILE)
 #: pad backward: the pad margins and the pixel's own interior position
 #: instead of the whole Hp x Wp plane.
 # TOMBSTONE: MOJOLEARN_IDN_PAD_BWD_BOUNDED_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_PAD_BWD_BOUNDED_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_PAD_BWD_BOUNDED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_PAD_BWD_BOUNDED  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_PAD_BWD_BOUNDED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_PAD_BWD_BOUNDED)
 #: adaptive pool backward (avg and max): the output cells whose window can
 #: hold the pixel instead of all OH x OW.
 # TOMBSTONE: MOJOLEARN_IDN_ADAPT_BWD_BOUNDED_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ADAPT_BWD_BOUNDED_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_ADAPT_BWD_BOUNDED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_ADAPT_BWD_BOUNDED  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ADAPT_BWD_BOUNDED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ADAPT_BWD_BOUNDED)
 #: nr-small D9 (2026-10-04): `softmax_xent_row_at` computes each exp once
 #: and parks it in the proba row (same words, every column and the host).
 # TOMBSTONE: MOJOLEARN_IDN_XCNN_SOFTMAX_ONE_EXP_OFF (old path (two exps per element), no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
@@ -845,7 +848,8 @@ def bn_bwd_red_at(c: Int, x: FP, g: FP, aux: FP, f3: FP, q: IP, p: IP):
 # chain's. It replaced one thread folding a whole channel.
 # TOMBSTONE: MOJOLEARN_BN_FOLD_BLOCK_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_BN_FOLD_BLOCK_OFF.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-comptime BN_FOLD_BLOCK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_BN_FOLD_BLOCK  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime BN_FOLD_BLOCK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_FOLD_BLOCK)
 
 # TOMBSTONE: MOJOLEARN_NI17_BALANCED_NORM (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NI17_BALANCED_NORM.patch; record in docs/TOMBSTONES.md.
@@ -1000,7 +1004,8 @@ def bn_blk_red_fin_at(c: Int, part: FP, aux: FP, f2: FP, f3: FP, q: IP, p: IP):
 # shape changes, so bits CHANGE versus BN_FOLD_BLOCK on every column
 # together. Expected: BN2d AMD 2.2 -> ~1.0 ms, BN1d 2.1 -> ~1.0, NV 1.2 ->
 # ~0.9 / 1.6 -> ~1.1; resnet-block gets it twice.
-comptime IDN_BN_GRID_STATS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not is_defined["MOJOLEARN_IDN_BN_GRID_STATS_OFF"]()
+from core.neural_fast_nvamd import NF_BN_GRID_STATS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_BN_GRID_STATS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BN_GRID_STATS) and not is_defined["MOJOLEARN_IDN_BN_GRID_STATS_OFF"]()
 comptime BN_GS_LANES = 256
 comptime BN_GS_PER = 4
 comptime BN_GS_CHUNK = BN_GS_LANES * BN_GS_PER
@@ -1190,7 +1195,8 @@ def bn_bwd_eval_dx_at(i: Int, x: FP, g: FP, aux: FP, dst: FP, q: IP, p: IP):
 # IDENTICAL only. The host column keeps dropout2d_at (the same words).
 # TOMBSTONE: MOJOLEARN_DROPOUT2D_CH_MASK_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_DROPOUT2D_CH_MASK_OFF.patch; record in docs/TOMBSTONES.md.
-comptime DROPOUT2D_CH_MASK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_DROPOUT2D_CH_MASK  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime DROPOUT2D_CH_MASK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_DROPOUT2D_CH_MASK)
 
 
 @always_inline

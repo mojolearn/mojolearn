@@ -47,8 +47,9 @@ from gemm.fast_matrix_units import (
 )
 from core.shared_slot import SharedSlot
 
+from core.neural_fast_nvamd import NF_MAMBA_GEMM_WS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_MAMBA_GEMM_WS = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_MAMBA_GEMM_WS)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
     # TOMBSTONE: MOJOLEARN_IDN_MAMBA_GEMM_WS_OFF (unmeasured old path beside the retained-workspace default) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 23341493ec.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA_GEMM_WS_OFF.patch
