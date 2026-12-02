@@ -1,15 +1,14 @@
-diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
-index 637a3324e4..8d9a95e496 100644
---- a/x_cnn/ops.mojo
-+++ b/x_cnn/ops.mojo
-@@ -1304,7 +1304,9 @@ def gcn_norm_at(e: Int, w: FP, dis: FP, vals: FP, f3: FP, q: IP, p: IP):
-     var src = _g(q, n + 1 + e)
-     var dst = _g(q, n + 1 + nnz + e)
-     # lane nf-neural-ops (2026-12-01, round 2): the shared body (neuralops/no_graph_fold.mojo `gcn_norm_value`)
--    vals.unsafe_store(e, gcn_norm_value(dis.unsafe_load(src), w.unsafe_load(e), dis.unsafe_load(dst)))
-+    # SABOTAGE 5710: dis[src] * (dis[dst] * w[e]) association instead of left to right
-+    var t = ftz(identical_mul(ftz(dis.unsafe_load(src)), ftz(dis.unsafe_load(dst))))
-+    vals.unsafe_store(e, ftz(identical_mul(ftz(w.unsafe_load(e)), t)))
- 
- 
- 
+diff --git a/neuralops/no_graph_fold.mojo b/neuralops/no_graph_fold.mojo
+index 04caffd268..7396a22045 100644
+--- a/neuralops/no_graph_fold.mojo
++++ b/neuralops/no_graph_fold.mojo
+@@ -68,5 +68,7 @@ def gcn_dis(deg: Float32) -> Float32:
+ @always_inline
+ def gcn_norm_value(dis_src: Float32, w: Float32, dis_dst: Float32) -> Float32:
+     """dis[src] * w * dis[dst], left to right as PyG's `deg_inv_sqrt[row] * edge_weight * deg_inv_sqrt[col]`."""
+-    var t = ftz(identical_mul(ftz(dis_src), ftz(w)))
+-    return ftz(identical_mul(t, ftz(dis_dst)))
++    # SABOTAGE 5710: w * (dis[src] * dis[dst]) association (o_gcn_norm alt) instead of left to right, in the shared body (x_cnn
++    # gcn_norm_at on both columns and neuralops' gcn norm move; the seam oracle o_gcn_norm stays left to right)
++    var t = ftz(identical_mul(ftz(dis_src), ftz(dis_dst)))
++    return ftz(identical_mul(ftz(w), t))
