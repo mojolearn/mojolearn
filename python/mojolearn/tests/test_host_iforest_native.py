@@ -80,6 +80,26 @@ def test_iforest_saved_buffer_physical_layout_is_preserved(tmp_path, method, lay
     _check(model, _input(2, "float32"), method)
 
 
+@pytest.mark.parametrize("method", METHODS)
+@pytest.mark.parametrize("layout", ["fortran", "strided"])
+def test_iforest_saved_buffer_layout_scores_the_same_rows(tmp_path, method, layout):
+    # edge-hunt-trees (2026-12-02): the run reads the fitted samples as rows; a Fortran-order `_x` was passed as it
+    # is and its column-major bytes scored as rows. The C-order and the reordered buffer hold the same samples, so
+    # their scores are equal (the oracle above calls the model itself and cannot see this).
+    x = _input(2, "float32")
+    reference = getattr(_model(tmp_path), method)(x)
+    model = _model(tmp_path)
+    c_order = np.array(model._x, order="C", copy=True)
+    assert c_order.shape[0] > 1 and c_order.shape[1] > 1
+    if layout == "fortran":
+        model._x = np.asfortranarray(c_order)
+    else:
+        wide = np.zeros((c_order.shape[0], 2 * c_order.shape[1]), dtype=c_order.dtype)
+        wide[:, ::2] = c_order
+        model._x = wide[:, ::2]
+    np.testing.assert_array_equal(np.asarray(getattr(model, method)(x)), np.asarray(reference))
+
+
 @pytest.mark.parametrize("field", CONTROLS + ("n_features_in_", "_mojolearn_fitted", "_mojolearn_fitting"))
 def test_iforest_native_scalar_controls_preserve_results(tmp_path, field):
     model = _model(tmp_path)
