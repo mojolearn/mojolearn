@@ -27,6 +27,14 @@ WHAT IS HERE, all of it executed by an estimator's `score` path:
     regression scorers read it. ONE publisher per (tier, vendor) key: the
     metrics binding no longer publishes it (`core/entry_table.mojo` refuses a
     second publication with other endpoints).
+  * `metric_slots` (R^2 only) and `metrics_cluster_key`: the device-input
+    R^2 (metrics/r2_slot_device.mojo, one body with the metrics binding's
+    `metric_slots` MS_R2 / MS_R2_W) and the (tier, vendor) key the slot door
+    resolves the resident store by (bindings/metrics_slot_door.mojo
+    `_store_ready`). The k-NN, radius, KernelRidge and SVGP regressors'
+    `score` (bindings/mcls_cluster_door.mojo `mcls_score_r2`) reads a
+    resident y and prediction in place inside `resident()` (lane
+    care-2-classical, 2026-12-02), as it did on the metrics binding.
   * `score_vendor`, `score_numeric_mode`: the read-back probes
     (`python/mojolearn/_backend.py` `_vendor_fn`; the score doors' mode check).
 
@@ -57,6 +65,10 @@ from metrics.r2_entry_device import publish_metrics_r2_device
 from bindings.score_entries_pack import (
     accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
 )
+from std.python._cpython import GILReleased
+from bindings.py_balanced import py_setattr
+from core.neighbors_entry_table import neighbors_vendor_word
+from metrics.r2_slot_device import r2_slot_run
 
 
 def score_numeric_mode_binding() raises -> PythonObject:
@@ -72,6 +84,45 @@ def score_vendor_binding() raises -> PythonObject:
     when this disagrees with the vendor directory the set was loaded from;
     the sequence bridge reads it for the R^2 table's vendor word."""
     return PythonObject(String(COMPILED_VENDOR))
+
+
+def _score_words(values: PythonObject) raises -> List[Int]:
+    var out = List[Int](capacity=len(values))
+    for i in range(len(values)):  # small-loop(values: the address / slot / integer words of one R^2 call, at most 3)
+        out.append(Int(py=values[i]))
+    return out^
+
+
+def score_metric_slots_binding(
+    op: PythonObject, addrs: PythonObject, slots: PythonObject, ints: PythonObject, floats: PythonObject,
+    outs: PythonObject,
+) raises -> PythonObject:
+    """`metric_slots(op, addrs, slots, ints, floats, outs)` for MS_R2 and
+    MS_R2_W only (the metrics binding's export's words): each input a
+    resident store slot read in place or a host address uploaded once.
+    Answers the R^2 as a float."""
+    var o = Int(py=op)
+    var a = _score_words(addrs)
+    var s = _score_words(slots)
+    var i = _score_words(ints)
+    var o_words = _score_words(outs)
+    var f = List[Float64](capacity=len(floats))
+    for j in range(len(floats)):  # small-loop(floats: none for R^2; refused by the body)
+        f.append(Float64(py=floats[j]))
+    var value = 0.0
+    with GILReleased(Python()):
+        value = r2_slot_run(o, a, s, i, f, o_words)
+    return PythonObject(value)
+
+
+def _publish_score_key(module: PythonObject) raises:
+    # The (tier, vendor) key bindings/metrics_slot_door.mojo `_store_ready` reads to find the resident store on this
+    # binary's device, as the metrics binding publishes it; a build with no GPU vendor ("none") publishes nothing and
+    # its score takes the by-name entries.
+    var word = neighbors_vendor_word(COMPILED_VENDOR)
+    if word < 0:
+        return
+    py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
 
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_score.mojo
@@ -90,6 +141,9 @@ def build__mojolearn_score() -> PythonObject:
         m.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
         m.def_function[r2_score_binding]("r2_score")
         m.def_function[r2_score_weighted_binding]("r2_score_weighted")
-        return m.finalize()
+        m.def_function[score_metric_slots_binding]("metric_slots")
+        var published_module = m.finalize()
+        _publish_score_key(published_module)
+        return published_module
     except e:
         abort(String("failed to create _mojolearn_score: ", e))

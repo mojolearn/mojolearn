@@ -169,7 +169,7 @@ def _cluster_pair(binding: PythonObject, operation: Int, args: PythonObject, bet
         var ints: List[Int] = [n]
         var device = mc_slot_inputs(binding, MS_RAND if operation == CLUSTER_OP_RAND else MS_ARI, pair_values, ints,
                                     List[Float64](), List[Int](), args, UInt64(0),
-                                    metric_source_word(0, 1) | metric_source_word(1, 2), context)
+                                        metric_source_word(0, 1) | metric_source_word(1, 2), context)
         if device:
             return _as_float(device.value())
     else:
@@ -391,7 +391,7 @@ def _kl_divergence(args: PythonObject, context: PythonObject) raises -> PythonOb
     var kl_values: List[PythonObject] = [p, q]
     var kl_ints: List[Int] = [Int(py=p.size)]
     var device = mc_slot_inputs(args[0], MS_KL, kl_values, kl_ints, List[Float64](), List[Int](), args, UInt64(0),
-                                 metric_source_word(0, 1) | metric_source_word(1, 2), context)
+                                     metric_source_word(0, 1) | metric_source_word(1, 2), context)
     var result: PythonObject
     if device:
         result = _as_float(device.value())
@@ -441,11 +441,12 @@ def _regression_error(args: PythonObject, context: PythonObject) raises -> Pytho
     return result
 
 
-def _r2[slots: Bool](args: PythonObject, context: PythonObject) raises -> PythonObject:
+def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """r2_score; args = (binding, y_true, y_pred, sample_weight, multioutput,
-    force_finite, numeric_mode). `slots`: the device-input form (`metric_slots`)
-    of a resident input, which only the metrics binding exports; False for the
-    score binding of an estimator's `score` (`mcls_score_r2`), whose by-name
+    force_finite, numeric_mode). The device-input form
+    (`metric_slots`) runs when an input is resident in the active `resident()`
+    scope. The metrics binding and the score binding (`mcls_score_r2`, R^2
+    only: metrics/r2_slot_device.mojo) both export it; the by-name
     `r2_score` / `r2_score_weighted` entries are the same kernels and bits
     (bindings/score_entries_pack.mojo)."""
     var multioutput = args[4]
@@ -464,9 +465,7 @@ def _r2[slots: Bool](args: PythonObject, context: PythonObject) raises -> Python
         var w = mc_weights(args[3], n, "r2_score", context)
         var w_values: List[PythonObject] = [y, yh, w]
         var w_ints: List[Int] = [n]
-        var device = Optional[PythonObject]()
-        comptime if slots:
-            device = mc_slot_inputs(args[0], MS_R2_W, w_values, w_ints, List[Float64](), List[Int](), args, UInt64(0),
+        var device = mc_slot_inputs(args[0], MS_R2_W, w_values, w_ints, List[Float64](), List[Int](), args, UInt64(0),
                                     metric_source_word(0, 1) | metric_source_word(1, 2) | metric_source_word(2, 3),
                                     context)
         if device:
@@ -481,9 +480,7 @@ def _r2[slots: Bool](args: PythonObject, context: PythonObject) raises -> Python
     else:
         var r2_values: List[PythonObject] = [y, yh]
         var r2_ints: List[Int] = [n]
-        var device = Optional[PythonObject]()
-        comptime if slots:
-            device = mc_slot_inputs(args[0], MS_R2, r2_values, r2_ints, List[Float64](), List[Int](), args, UInt64(0),
+        var device = mc_slot_inputs(args[0], MS_R2, r2_values, r2_ints, List[Float64](), List[Int](), args, UInt64(0),
                                     metric_source_word(0, 1) | metric_source_word(1, 2), context)
         if device:
             result = _as_float(device.value())
@@ -508,10 +505,12 @@ def mcls_score_r2(args: PythonObject, context: PythonObject) raises -> PythonObj
     function's kernels), so their modules connected it at import and an edit
     to any metric re-recorded every k-NN and kernel lane. The same entries
     (r2_score, r2_score_weighted: one body with the metrics binding's), the
-    same x_metrics program for a 2-D target or other options; the
-    resident-input form is the metrics binding's own and is not taken here
-    (the host route the other families' `score` takes: labels_r2, trees_r2)."""
-    return _r2[False](args, context)
+    same x_metrics program for a 2-D target or other options, and the same
+    resident-input form: inside a `resident()` scope a resident y and
+    prediction are read in place by the score binding's `metric_slots`
+    (lane care-2-classical, 2026-12-02; between untangle-bridges and this
+    lane y was uploaded again on every score)."""
+    return _r2(args, context)
 
 def mcls_cluster_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """The label-pair, divergence, silhouette, trustworthiness and
@@ -595,7 +594,7 @@ def mcls_cluster_operation(operation: Int, args: PythonObject, context: PythonOb
     if operation == MCLS_OPN_FAMILY_MCLS_REGRESSION_ERROR:
         return _regression_error(args, context)
     if operation == MCLS_OPN_FAMILY_MCLS_R2:
-        return _r2[True](args, context)
+        return _r2(args, context)
     raise Error("RuntimeError: unknown family operation " + String(operation))
 
 # TOMBSTONE: mcls_cluster_operation(operation: String, ...) (the named "family_mcls_r2" form, for the k-NN and radius

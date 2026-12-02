@@ -88,11 +88,11 @@ from metrics.impl.adjusted_rand_index import adjusted_rand_index
 from metrics.impl.completeness_score import completeness_score
 from metrics.impl.entropy import entropy
 from metrics.impl.fowlkes_mallows import fowlkes_mallows_score
-from metrics.impl.weighted_scores import weighted_accuracy_score, weighted_r2_score
+from metrics.impl.weighted_scores import weighted_accuracy_score
 from metrics.impl.homogeneity_score import homogeneity_score
 from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.mutual_info_score import mutual_info_score
-from metrics.impl.r2_score import r2_score_py
+from metrics.r2_slot_device import r2_slot_value
 from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import silhouette_score
 from metrics.impl.v_measure import v_measure
@@ -229,12 +229,13 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
         var dl = _labels_in(inputs, addrs[0], slots[0], n)
         values.append(entropy(ctx, dl, n, lower, upper))
         _ = dl^
-    elif op == MS_R2 or op == MS_KL or op == MS_MSE or op == MS_MAE or op == MS_RMSE:
+    elif op == MS_R2 or op == MS_R2_W:
+        # one body with the score binding's `metric_slots` (metrics/r2_slot_device.mojo)
+        values.append(r2_slot_value(inputs, op, addrs, slots, n))
+    elif op == MS_KL or op == MS_MSE or op == MS_MAE or op == MS_RMSE:
         var da = _floats_in(inputs, addrs[0], slots[0], n)
         var db = _floats_in(inputs, addrs[1], slots[1], n)
-        if op == MS_R2:
-            values.append(Float64(r2_score_py(ctx, da, db, n)))
-        elif op == MS_KL:
+        if op == MS_KL:
             values.append(Float64(kl_divergence(ctx, da, db, n)))
         else:
             # regression_error_host's refusal, on the device
@@ -249,14 +250,6 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
                 values.append(Float64(regression_error[False, True](ctx, da, db, n)))
         _ = da^
         _ = db^
-    elif op == MS_R2_W:
-        var dy = _floats_in(inputs, addrs[0], slots[0], n)
-        var dyh = _floats_in(inputs, addrs[1], slots[1], n)
-        var dw = _floats_in(inputs, addrs[2], slots[2], n)
-        values.append(Float64(weighted_r2_score(ctx, dy, dyh, dw, n)))
-        _ = dy^
-        _ = dyh^
-        _ = dw^
     elif op == MS_ROC_AUC or op == MS_PR_CURVE:
         # binary_ranking_host's refusals, on the device
         if n <= 0 or n > 2147483647:
