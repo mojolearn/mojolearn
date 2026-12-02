@@ -226,6 +226,7 @@ def km_kernel_matrix_f32(
         if (
             kp.kernel == KM_KERNEL_POLYNOMIAL or kp.kernel == KM_KERNEL_SIGMOID
         ) and k <= KM_DOT_CELL_MAX_D:
+            # independent-oracle: independent check-suite oracle: a shared body would make the km check compare the body with itself.
             # `km_dot_cell_kernel`, seam for seam (fix-kg1-kernel, B11)
             var g = Float32(kp.gamma)
             var o = Float32(kp.coef0)
@@ -251,6 +252,7 @@ def km_kernel_matrix_f32(
         return dot^
 
     if kp.kernel == KM_KERNEL_RBF:
+        # independent-oracle: independent check-suite oracle: a shared body would make the km check compare the body with itself.
         # `rbf_kernel_expanded_kernel`'s IDENTICAL arm, seam for seam.
         var na = km_row_norms_f32(xa, m, k)
         var nb = km_row_norms_f32(xb, n, k)
