@@ -1,0 +1,7 @@
+{
+ "_doc": [
+  "DECLARED (lane verify-new-api, 2026-12-02): the lane of tools/identity_lanes/new_api_neural.py, SCVI's digest_:",
+  "the same model and bindings as neural-scvi (neural.json)."
+ ],
+ "scvi-digest": "neural"
+}

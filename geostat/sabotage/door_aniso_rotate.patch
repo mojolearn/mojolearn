@@ -1,12 +1,13 @@
-diff --git a/bindings/geostat_door.mojo b/bindings/geostat_door.mojo
---- a/bindings/geostat_door.mojo
-+++ b/bindings/geostat_door.mojo
-@@ -256,7 +256,7 @@
-         var dx = gsub(rows[i * 2], cx)
-         var dy = gsub(rows[i * 2 + 1], cy)
-         var xr = gfma(sa, dy, gmul(ca, dx))
--        var yr = gsub(gmul(ca, dy), gmul(sa, dx))
-+        var yr = gadd(gmul(ca, dy), gmul(sa, dx))
-         rows[i * 2] = gadd(xr, cx)
-         rows[i * 2 + 1] = gadd(gmul(scaling, yr), cy)
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+index e324a15539..c87cfc602c 100644
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -659,7 +659,7 @@ def aniso_item(i: Int, pos: FP, cxy: FP, ca: Float32, sa: Float32, scaling: Floa
+     var dx = gsub(pos.unsafe_load(i * 2), cx)
+     var dy = gsub(pos.unsafe_load(i * 2 + 1), cy)
+     var xr = gfma(sa, dy, gmul(ca, dx))
+-    var yr = gsub(gmul(ca, dy), gmul(sa, dx))
++    var yr = gadd(gmul(ca, dy), gmul(sa, dx))  # SABOTAGE geostat-door-aniso (lane verify-new-api): the rotation's sine sign
+     pos.unsafe_store(i * 2, gadd(xr, cx))
+     pos.unsafe_store(i * 2 + 1, gadd(gmul(scaling, yr), cy))
  

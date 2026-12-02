@@ -1,0 +1,13 @@
+diff --git a/geostat/run.mojo b/geostat/run.mojo
+index b79b929653..3b49acdce6 100644
+--- a/geostat/run.mojo
++++ b/geostat/run.mojo
+@@ -984,7 +984,7 @@ def prep_host(q: PrepRequest) raises:
+         _items(_row, n, n * m)
+     if q.z != 0:
+         var p_z = fp(q.z)
+-        var offset = q.offset
++        var offset = Float32(0.0)  # SABOTAGE geostat-prep-offset-cpu (lane verify-new-api): the host column drops the mean
+ 
+         def _off(i: Int) {imm p_z, imm offset}:
+             offset_item(i, p_z, offset)

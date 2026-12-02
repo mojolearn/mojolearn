@@ -1,0 +1,13 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+index 543d261e05..45b3f04011 100644
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -243,7 +243,7 @@ def user_move_body(xin: F32P, xout: F32P, dx: Int, seed: UInt64, stream: UInt64,
+     words), or 0 for the look-ahead point; the inputs are staged in scr[0, 2 dx)."""
+     for d in range(dx):  # small-loop(state dimensions)
+         scr[d] = xin[d]
+-        scr[dx + d] = seq_normal(seed, stream, first + UInt64(d)) if draw else Float32(0.0)
++        scr[dx + d] = Float32(0.5) * seq_normal(seed, stream, first + UInt64(d)) if draw else Float32(0.0)  # SABOTAGE seqmc-user-move (lane verify-new-api): the user transition sees half the noise
+     um_outputs(_fp(tab, PT_UT), _user_scr(tab, u), scr, xout)
+ 
+ 
