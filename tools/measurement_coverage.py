@@ -165,8 +165,8 @@ NOT_MEASURED = (
                                           "board never times a CPU route"),
     ("mojolearn.multipletests", "a float64 correction on the CPU only ('gpu' raises ValueError); the board never "
                                 "times a CPU route"),
-    ("mojolearn.select_features_by_iv", "a host read of a fitted binning's totals ('gpu' raises ValueError); no "
-                                        "array compute"),
+    ("mojolearn.select_features_by_iv", "a model-sized read of a fitted binning's d totals (one thread per "
+                                        "feature); no array compute"),
     ("mojolearn.StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "
                          "2026-11-17; race_fairness.lane_class rule 1c)"),
     ("mojolearn.ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
