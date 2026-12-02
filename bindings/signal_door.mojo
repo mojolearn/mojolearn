@@ -28,7 +28,7 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type, py_setitem
+from bindings.py_balanced import py_call, py_type, py_setitem, py_setattr, py_item, py_contains
 from bindings.py_attr import py_attr
 from bindings.tensor_view import shape_text
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled, admitted_zeros
@@ -88,6 +88,8 @@ comptime SIG_DOOR_CUSUM = 25
 comptime SIG_DOOR_PELT_FIT = 26
 comptime SIG_DOOR_PELT_PREDICT = 27
 comptime SIG_DOOR_BOCPD = 28
+comptime SIG_DOOR_WP_LEVEL = 29
+comptime SIG_DOOR_WP_MISSING = 30
 
 #: The binding name the image of a call is selected under (python/mojolearn/signal.py connects it at import).
 comptime _SIG_BINDING = "_mojolearn_x_signal"
@@ -268,9 +270,11 @@ struct SigJob(Movable):
     #: the arrays a multi-program job's later programs read or write (kept alive across RUN) and per-program tables
     var held: PythonObject
     var tabs: List[List[Float32]]
-    #: PACK work after RUN: 0 none, 1 PELT's breakpoint list from the Int64 words at `post_addr`
+    #: PACK work after RUN: 0 none, 1 PELT's breakpoint list from the Int64 words at `post_addr`, 2 the result set
+    #: as `data` on each object of `owners` (WaveletPacket.reconstruct with update=True)
     var post: Int
     var post_addr: Int
+    var owners: PythonObject
 
     def __init__(out self):
         self.words = List[Int64]()
@@ -288,6 +292,7 @@ struct SigJob(Movable):
         self.tabs = List[List[Float32]]()
         self.post = 0
         self.post_addr = 0
+        self.owners = PythonObject(None)
 
     def words_addr(self) -> Int:
         return Int(self.words.unsafe_ptr())
@@ -1682,12 +1687,15 @@ def _waverec(args: PythonObject, context: PythonObject) raises -> SigJob:
 
 
 def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
-    """WaveletPacket(data, wavelet, mode, maxlevel, axis, device): every node to maxlevel (default
+    """WaveletPacket(data, wavelet, mode, maxlevel, axis, device, node_class): every node to maxlevel (default
     dwt_max_level), level by level, each node's dwt one program; returns (maxlevel, {path: array}, [lengths per
-    level])."""
+    level], {path: node}), the last the public node holders (the root "" holding `data`), made here in PACK
+    (lane no-python-runtime, 2026-12-02: was a Python comprehension over the returned paths)."""
     var fname = String("WaveletPacket")
-    if len(args) != 6:
-        raise Error("TypeError: mojolearn.signal.WaveletPacket takes (data, wavelet, mode, maxlevel, axis, device)")
+    if len(args) != 7:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket takes (data, wavelet, mode, maxlevel, axis, device, "
+                    + "node_class)")
+    var node_class = args[6]
     var route = _route(args[5], fname, context)
     var f = WaveletFilters(_wavelet_order(args[1], fname))
     var flen = len(f.dec_lo)
@@ -1700,6 +1708,8 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
             raise Error("ValueError: maxlevel must be a non-negative integer")
     var job = _wave_job(route, f, True)
     var nodes = Python.dict()
+    var holders = Python.dict()
+    py_setitem(holders, PythonObject(String("")), _wp_node(node_class, String(""), String(""), 0, args[0]))
     var lengths = Python.list()
     _ = py_call(lengths.append, PythonObject(sig.n))
     var paths = List[String]()
@@ -1707,7 +1717,7 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
     paths.append(String(""))
     addrs.append(sig.buf.addr)
     var dims = sig.dims.copy()
-    for _ in range(maxlevel):  # driver-loop: over the levels
+    for lv in range(maxlevel):  # driver-loop: over the levels
         var next_paths = List[String]()
         var next_addrs = List[Int]()
         var next_dims = dims.copy()
@@ -1717,6 +1727,8 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
             next_dims = _dwt_level(job, addrs[i], dims, sig.axis, sig.outer, sig.inner, flen, mode, context, ca, cd)
             py_setitem(nodes, PythonObject(paths[i] + "a"), ca)
             py_setitem(nodes, PythonObject(paths[i] + "d"), cd)
+            py_setitem(holders, PythonObject(paths[i] + "a"), _wp_node(node_class, paths[i] + "a", "a", lv + 1, ca))
+            py_setitem(holders, PythonObject(paths[i] + "d"), _wp_node(node_class, paths[i] + "d", "d", lv + 1, cd))
             next_paths.append(paths[i] + "a")
             next_paths.append(paths[i] + "d")
             next_addrs.append(_addr_of(ca))
@@ -1725,27 +1737,113 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
         _ = py_call(lengths.append, PythonObject(dims[sig.axis]))
         paths = next_paths^
         addrs = next_addrs^
-    job.result = Python.tuple(PythonObject(maxlevel), nodes, lengths)
+    job.result = Python.tuple(PythonObject(maxlevel), nodes, lengths, holders)
     var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
     swap(held, sig.buf)
     job.x = Optional[AdmittedBuf](held^)
     return job^
 
 
+def _wp_node(node_class: PythonObject, path: String, name: String, level: Int,
+             data: PythonObject) raises -> PythonObject:
+    """PACK: one public node holder (`path`, `node_name`, `level`, `data`), made by `object.__new__` of the node
+    class and plain attribute sets: no Python code of the class runs."""
+    var b = _b()
+    var node = py_call(b.object.__new__, node_class)
+    py_setattr(node, "path", PythonObject(path))
+    py_setattr(node, "node_name", PythonObject(name))
+    py_setattr(node, "level", PythonObject(level))
+    py_setattr(node, "data", data)
+    return node
+
+
+def _wp_paths(level: Int, freq: Bool) -> List[String]:
+    """The paths of one level: natural order ("aa", "ad", "da", "dd") or pywt's frequency (Gray-code) order."""
+    var paths: List[String] = ["a", "d"]
+    for _ in range(level - 1):  # driver-loop: over the levels (path names, metadata)
+        var grown = List[String]()
+        if not freq:
+            for i in range(len(paths)):  # driver-loop: over the level's paths
+                grown.append(paths[i] + "a")
+                grown.append(paths[i] + "d")
+        else:
+            for i in range(len(paths)):  # driver-loop: over the level's paths
+                grown.append("a" + paths[i])
+            for i in range(len(paths) - 1, -1, -1):  # driver-loop: over the level's paths, reversed
+                grown.append("d" + paths[i])
+        paths = grown^
+    return paths^
+
+
+def _wp_level(args: PythonObject) raises -> SigJob:
+    """WaveletPacket.get_level: args = (holders, maxlevel, level, order); the nodes of `level` in natural or
+    frequency order, with pywt's refusals (lane no-python-runtime, 2026-12-02: was a Python loop and checks)."""
+    var fname = String("WaveletPacket.get_level")
+    if len(args) != 4:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket.get_level takes (holders, maxlevel, level, order)")
+    var b = _b()
+    var order = args[3]
+    var freq = False
+    if py_type(order) is b.str and String(py=order) == "freq":
+        freq = True
+    elif not (py_type(order) is b.str and String(py=order) == "natural"):
+        raise Error("ValueError: Invalid order: " + String(py_call(b.str, order)))
+    var maxlevel = Int(py=args[1])
+    var level = _index(args[2], "level", fname)
+    if level < 1 or level > maxlevel:
+        raise Error("ValueError: The level must be between 1 and maxlevel=" + String(maxlevel) + ", got "
+                    + String(level))
+    var paths = _wp_paths(level, freq)
+    var holders = args[0]
+    var out = Python.list()
+    for i in range(len(paths)):  # driver-loop: over the level's nodes (PACK)
+        _ = py_call(out.append, py_item(holders, PythonObject(paths[i])))
+    var job = SigJob()
+    job.result = out
+    return job^
+
+
+def _wp_missing(args: PythonObject) raises -> SigJob:
+    """WaveletPacket[path] for a path the tree does not hold: args = (path, maxlevel); pywt's refusal."""
+    if len(args) != 2:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket.__getitem__ takes (path, maxlevel)")
+    raise Error("IndexError: Path " + String(py_call(_b().repr, args[0])) + " is not a node of this tree (maxlevel "
+                + String(py_call(_b().str, args[1])) + ")")
+
+
 def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
-    """WaveletPacket.reconstruct: args = (leaves in natural order, lengths per level, wavelet, mode, axis, device);
-    idwt of each pair of siblings, bottom up, each parent cropped to its level's length (pywt's Node._reconstruct)."""
+    """WaveletPacket.reconstruct: args = (holders, maxlevel, lengths per level, wavelet, mode, axis, device, update,
+    tree); the leaves at maxlevel in natural order (read from the holders here, lane no-python-runtime,
+    2026-12-02), idwt of each pair of siblings, bottom up, each parent cropped to its level's length (pywt's
+    Node._reconstruct). maxlevel 0 returns the root's data. With `update`, PACK sets the result as `data` on the
+    tree and its root node."""
     var fname = String("WaveletPacket.reconstruct")
-    if len(args) != 6:
-        raise Error("TypeError: mojolearn.signal.WaveletPacket.reconstruct takes (leaves, lengths, wavelet, mode, "
-                    + "axis, device)")
-    var route = _route(args[5], fname, context)
-    var f = WaveletFilters(_wavelet_order(args[2], fname))
-    _ = _wave_mode(args[3], fname)
+    if len(args) != 9:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket.reconstruct takes (holders, maxlevel, lengths, "
+                    + "wavelet, mode, axis, device, update, tree)")
+    var holders = args[0]
+    var maxlevel = Int(py=args[1])
+    if maxlevel == 0:
+        var root = SigJob()
+        root.result = py_attr(args[8], "data")
+        return root^
+    var route = _route(args[6], fname, context)
+    var f = WaveletFilters(_wavelet_order(args[3], fname))
+    _ = _wave_mode(args[4], fname)
     var flen = len(f.rec_lo)
     var job = _wave_job(route, f, False)
-    var leaves = args[0]
-    var levels = len(args[1]) - 1
+    var leaves = Python.list()
+    var natural = _wp_paths(maxlevel, False)
+    for i in range(len(natural)):  # driver-loop: over the leaves, natural order
+        _ = py_call(leaves.append, py_attr(py_item(holders, PythonObject(natural[i])), "data"))
+    var lengths = args[2]
+    var axis_word = args[5]
+    if _truth(args[7]):
+        job.post = 2
+        job.owners = Python.list()
+        _ = py_call(job.owners.append, args[8])
+        _ = py_call(job.owners.append, py_item(holders, PythonObject(String(""))))
+    var levels = len(lengths) - 1
     if levels < 1 or len(leaves) != (1 << levels):
         raise Error("ValueError: mojolearn.signal.WaveletPacket.reconstruct: a full tree of 2**maxlevel leaves is "
                     + "needed")
@@ -1755,7 +1853,7 @@ def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
     var outer = 1
     var inner = 1
     for i in range(len(leaves)):  # driver-loop: over the leaves
-        var leaf = _coef_in(leaves[i], args[4], fname, context, job)
+        var leaf = _coef_in(leaves[i], axis_word, fname, context, job)
         addrs.append(leaf.buf.addr)
         dims = leaf.dims.copy()
         axis = leaf.axis
@@ -1763,7 +1861,7 @@ def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
         inner = leaf.inner
     var result = PythonObject(None)
     for lv in range(levels, 0, -1):  # driver-loop: over the levels, bottom up
-        var parent_len = Int(py=args[1][lv - 1])
+        var parent_len = Int(py=lengths[lv - 1])
         var ups = List[Int]()
         for i in range(len(addrs) // 2):  # driver-loop: over the level's sibling pairs
             var full = 2 * dims[axis] - flen + 2
@@ -2013,6 +2111,11 @@ def x_signal_prepare(call: PythonObject) raises -> SigJob:
     var op = Int(py=call[0])
     var args = call[1]
     var context = call[2]
+    # The tree's metadata reads (no array admitted, no program): before the NumPy connection
+    if op == SIG_DOOR_WP_LEVEL:
+        return _wp_level(args)
+    if op == SIG_DOOR_WP_MISSING:
+        return _wp_missing(args)
     # NumPy's types join the shared context's admission tuples on the first call after NumPy is loaded (the
     # same call the FFT and image doors make)
     classical_connect_numpy(context)
@@ -2084,6 +2187,9 @@ def x_signal_finish(var job: SigJob) raises -> PythonObject:
         result = Python.list()
         for i in range(Int(words.unsafe_load(0))):  # driver-loop: over the breakpoints (PACK)
             _ = py_call(result.append, PythonObject(Int(words.unsafe_load(i + 1))))
+    elif job.post == 2:
+        for i in range(len(job.owners)):  # driver-loop: over the tree and its root node (PACK)
+            py_setattr(job.owners[i], "data", result)
     _ = job^
     return result
 
@@ -2099,4 +2205,6 @@ def x_signal_python_error(error: Error) -> PyObjectPtr:
     if message.startswith("NotImplementedError:"):
         return raise_python_exception(error_without_class(error, "NotImplementedError"),
                                       ExceptionType("PyExc_NotImplementedError"))
+    if message.startswith("IndexError:"):
+        return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
     return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)

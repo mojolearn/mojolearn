@@ -117,7 +117,7 @@ class RandomSurvivalForest(CheckMixin):
         -------
         dict
         """
-        return {name: getattr(self, name) for name in _PARAMS}  # glue: the constructor's parameter names
+        return _DOOR(3, (self, _PARAMS), _CONTEXT)
 
     def set_params(self, **params):
         """Set the estimator's parameters.
@@ -126,11 +126,7 @@ class RandomSurvivalForest(CheckMixin):
         -------
         self
         """
-        for name, value in params.items():  # glue: the caller's keyword arguments
-            if name not in _PARAMS:
-                raise ValueError(f"Invalid parameter {name!r} for estimator RandomSurvivalForest")
-            setattr(self, name, value)
-        return self
+        return _DOOR(4, (self, _PARAMS, params), _CONTEXT)
 
     def fit(self, X, y, *, numeric_mode=None):
         """Grow the forest.
