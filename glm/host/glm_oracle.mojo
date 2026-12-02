@@ -274,7 +274,7 @@ def host_lstsq_min_norm(
     var gram = host_gemm_nt(a, a, n_rows, n_rows, n_cols)
 
     # STEP 1b (DEVIATION 2622): S from the diagonal's bits
-    # (`ols_scale_kernel`); G <- S G S, rows first
+    # (`ols_equilibration_scale`, the device kernel's body); G <- S G S, rows first
     # (`row_vector_binary_mult_kernel`) then columns
     # (`matrix_vector_binary_mult_kernel`), `ftz(a * b)` each.
     var diag0 = _diagonal(gram, n_rows)
