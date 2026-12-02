@@ -86,8 +86,23 @@ _generic_DOOR_GROUP = {
 #: the groups whose lanes may find no class for a mechanism (a small family whose classes have no fit, no digest_ or
 #: no check): such a lane records `classes` = 0 instead of failing. The seven groups that held classes for every
 #: mechanism before the split, and kernel, keep the refusal: an empty walk there is a broken walk.
-_generic_EMPTY_OK = frozenset(("series", "survival", "survx", "stats", "causal", "seqmc", "randstreams", "geostat",
-                               "nlme", "tokenizer", "msel", "other"))
+#: THE LANES THAT COULD CARRY NO FAULT ARM, DELETED (lane verify-ships, 2026-12-02; Andrew "Delete them"; arms-e found
+#: them): each walked no class whose mechanism runs product arithmetic (no class of the group has `check`, get_params,
+#: digest_ or a fit), so its hash was a constant (the class count, or n/a) and no fault could move it. A mechanism x
+#: group pair named here has no lane; every other pair has one (tools/test_generic_groups.py reads this tuple).
+_generic_NO_LANE = (
+    "check-generic-geostat", "check-generic-nlme", "check-generic-other", "check-generic-randstreams",
+    "check-generic-seqmc", "check-generic-stats", "check-generic-survival", "check-generic-tokenizer",
+    "generic-attrs-nlme", "generic-attrs-randstreams", "generic-attrs-stats", "generic-digest-nlme",
+    "generic-digest-other", "generic-digest-randstreams", "generic-digest-stats", "generic-digest-tokenizer",
+    "generic-params-causal", "generic-params-geostat", "generic-params-nlme", "generic-params-other",
+    "generic-params-randstreams", "generic-params-stats", "generic-params-survival", "generic-params-tokenizer",
+    "generic-pickle-nlme", "generic-pickle-randstreams", "generic-pickle-stats",
+)
+#: stats, randstreams and nlme hold no lane any more (lane verify-ships, 2026-12-02, Andrew "Delete them": their
+#: classes run no product arithmetic through a mechanism a lane walks, so no fault arm could move them); their doors
+#: stay in _generic_DOOR_GROUP so those classes never fall into `other`.
+_generic_EMPTY_OK = frozenset(("series", "survival", "survx", "causal", "seqmc", "geostat", "tokenizer", "msel", "other"))
 #: the public namespaces walked, top level first. `manifold` (lane verify-endpoints-1): DiffusionMap is public as
 #: `mojolearn.manifold.DiffusionMap` only (not in `mojolearn.__all__`), so no namespace walked it; the other classes
 #: of `manifold.__all__` are top-level ones, walked once under their first name. Lane coverage-audit-1 (2026-11-30)
@@ -1425,24 +1440,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "params", "series")
 
 
-@lane("generic-params-survival")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "survival")
-
-
 @lane("generic-params-survx")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "params", "survx")
-
-
-@lane("generic-params-stats")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "stats")
-
-
-@lane("generic-params-causal")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "causal")
 
 
 @lane("generic-params-seqmc")
@@ -1450,34 +1450,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "params", "seqmc")
 
 
-@lane("generic-params-randstreams")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "randstreams")
-
-
-@lane("generic-params-geostat")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "geostat")
-
-
-@lane("generic-params-nlme")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "nlme")
-
-
-@lane("generic-params-tokenizer")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "tokenizer")
-
-
 @lane("generic-params-msel")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "params", "msel")
-
-
-@lane("generic-params-other")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "params", "other")
 
 
 @lane("generic-attrs-prep")
@@ -1535,11 +1510,6 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "attrs", "survx")
 
 
-@lane("generic-attrs-stats")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "attrs", "stats")
-
-
 @lane("generic-attrs-causal")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "attrs", "causal")
@@ -1550,19 +1520,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "attrs", "seqmc")
 
 
-@lane("generic-attrs-randstreams")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "attrs", "randstreams")
-
-
 @lane("generic-attrs-geostat")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "attrs", "geostat")
-
-
-@lane("generic-attrs-nlme")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "attrs", "nlme")
 
 
 @lane("generic-attrs-tokenizer")
@@ -1635,11 +1595,6 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "pickle", "survx")
 
 
-@lane("generic-pickle-stats")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "pickle", "stats")
-
-
 @lane("generic-pickle-causal")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "pickle", "causal")
@@ -1650,19 +1605,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "pickle", "seqmc")
 
 
-@lane("generic-pickle-randstreams")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "pickle", "randstreams")
-
-
 @lane("generic-pickle-geostat")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "pickle", "geostat")
-
-
-@lane("generic-pickle-nlme")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "pickle", "nlme")
 
 
 @lane("generic-pickle-tokenizer")
@@ -1735,11 +1680,6 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "digest", "survx")
 
 
-@lane("generic-digest-stats")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "digest", "stats")
-
-
 @lane("generic-digest-causal")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "digest", "causal")
@@ -1750,24 +1690,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "digest", "seqmc")
 
 
-@lane("generic-digest-randstreams")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "digest", "randstreams")
-
-
 @lane("generic-digest-geostat")
 def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "digest", "geostat")
-
-
-@lane("generic-digest-nlme")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "digest", "nlme")
-
-
-@lane("generic-digest-tokenizer")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "digest", "tokenizer")
 
 
 @lane("generic-digest-msel")
@@ -1775,31 +1700,26 @@ def _(ml, X, yc, yr, Xh=None):
     return _generic_run(ml, X, yc, yr, "digest", "msel")
 
 
-@lane("generic-digest-other")
-def _(ml, X, yc, yr, Xh=None):
-    return _generic_run(ml, X, yc, yr, "digest", "other")
-
-
 _batch_decl("n/a:generic-mechanism (the lane walks every public class of one group through one shared mechanism: "
             "parameters, attributes, copies or digests; it has no out-of-sample probe of its own, and the batch part of "
             "each class is measured on that class's own lane)",
             "generic-params-prep", "generic-params-decomp", "generic-params-linear", "generic-params-kernel",
             "generic-params-trees", "generic-params-neighbors", "generic-params-cluster", "generic-params-sequence",
-            "generic-params-series", "generic-params-survival", "generic-params-survx", "generic-params-stats",
-            "generic-params-causal", "generic-params-seqmc", "generic-params-randstreams", "generic-params-geostat",
-            "generic-params-nlme", "generic-params-tokenizer", "generic-params-msel", "generic-params-other",
+            "generic-params-series", "generic-params-survx",
+            "generic-params-seqmc",
+            "generic-params-msel",
             "generic-attrs-prep", "generic-attrs-decomp", "generic-attrs-linear", "generic-attrs-kernel",
             "generic-attrs-trees", "generic-attrs-neighbors", "generic-attrs-cluster", "generic-attrs-sequence",
-            "generic-attrs-series", "generic-attrs-survival", "generic-attrs-survx", "generic-attrs-stats",
-            "generic-attrs-causal", "generic-attrs-seqmc", "generic-attrs-randstreams", "generic-attrs-geostat",
-            "generic-attrs-nlme", "generic-attrs-tokenizer", "generic-attrs-msel", "generic-attrs-other",
+            "generic-attrs-series", "generic-attrs-survival", "generic-attrs-survx",
+            "generic-attrs-causal", "generic-attrs-seqmc", "generic-attrs-geostat",
+            "generic-attrs-tokenizer", "generic-attrs-msel", "generic-attrs-other",
             "generic-pickle-prep", "generic-pickle-decomp", "generic-pickle-linear", "generic-pickle-kernel",
             "generic-pickle-trees", "generic-pickle-neighbors", "generic-pickle-cluster", "generic-pickle-sequence",
-            "generic-pickle-series", "generic-pickle-survival", "generic-pickle-survx", "generic-pickle-stats",
-            "generic-pickle-causal", "generic-pickle-seqmc", "generic-pickle-randstreams", "generic-pickle-geostat",
-            "generic-pickle-nlme", "generic-pickle-tokenizer", "generic-pickle-msel", "generic-pickle-other",
+            "generic-pickle-series", "generic-pickle-survival", "generic-pickle-survx",
+            "generic-pickle-causal", "generic-pickle-seqmc", "generic-pickle-geostat",
+            "generic-pickle-tokenizer", "generic-pickle-msel", "generic-pickle-other",
             "generic-digest-prep", "generic-digest-decomp", "generic-digest-linear", "generic-digest-kernel",
             "generic-digest-trees", "generic-digest-neighbors", "generic-digest-cluster", "generic-digest-sequence",
-            "generic-digest-series", "generic-digest-survival", "generic-digest-survx", "generic-digest-stats",
-            "generic-digest-causal", "generic-digest-seqmc", "generic-digest-randstreams", "generic-digest-geostat",
-            "generic-digest-nlme", "generic-digest-tokenizer", "generic-digest-msel", "generic-digest-other")
+            "generic-digest-series", "generic-digest-survival", "generic-digest-survx",
+            "generic-digest-causal", "generic-digest-seqmc", "generic-digest-geostat",
+            "generic-digest-msel")

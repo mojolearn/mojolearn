@@ -34,6 +34,11 @@ def _groups():
     return sorted(set(_table().values()) | {"other"})
 
 
+def _no_lane():
+    """The mechanism x group lanes deleted because no fault arm could move them (generic.py `_generic_NO_LANE`)."""
+    return set(ast.literal_eval(_assigned(GENERIC, "_generic_NO_LANE")))
+
+
 def test_every_public_class_door_has_a_group():
     lazy = ast.literal_eval(_assigned(INIT, "_LAZY_NAMES"))
     table = _table()
@@ -45,9 +50,11 @@ def test_every_public_class_door_has_a_group():
 def test_every_group_has_its_five_lanes_and_nothing_else():
     generic = set(LANE.findall(GENERIC.read_text()))
     checks = set(LANE.findall(CHECKS.read_text())) - {"check-function"}
-    want = {f"generic-{m}-{g}" for m in MECHANISMS for g in _groups()}
+    gone = _no_lane()
+    want = {f"generic-{m}-{g}" for m in MECHANISMS for g in _groups()} - gone
     assert generic == want, (sorted(want - generic), sorted(generic - want))
-    assert checks == {f"check-generic-{g}" for g in _groups()}
+    assert checks == {f"check-generic-{g}" for g in _groups()} - gone
+    assert not (generic | checks) & gone
 
 
 def test_checks_generic_reads_the_one_table():
@@ -58,12 +65,13 @@ def test_checks_generic_reads_the_one_table():
 
 def test_each_group_but_the_catch_all_is_declared():
     declared = {k: v for k, v in json.loads(DECLARED.read_text()).items() if not k.startswith("_")}
-    lanes = {f"generic-{m}-{g}" for m in MECHANISMS for g in _groups() if g != "other"} | {
-        f"check-generic-{g}" for g in _groups() if g != "other"}
+    gone = _no_lane()
+    lanes = ({f"generic-{m}-{g}" for m in MECHANISMS for g in _groups() if g != "other"} | {
+        f"check-generic-{g}" for g in _groups() if g != "other"}) - gone
     assert set(declared) == lanes
     for g in _groups():
         if g == "other":
             continue
-        sets = {json.dumps(declared[f"generic-{m}-{g}"]) for m in MECHANISMS} | {
-            json.dumps(declared[f"check-generic-{g}"])}
+        group = [f"generic-{m}-{g}" for m in MECHANISMS] + [f"check-generic-{g}"]
+        sets = {json.dumps(declared[lane]) for lane in group if lane not in gone}
         assert len(sets) == 1, f"group {g}: its five lanes declare different sets {sets}"

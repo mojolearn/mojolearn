@@ -14,9 +14,7 @@
      "psd-arima",
      "psd-forecast-arima",
      "generic-attrs-other",
-     "generic-digest-other",
-     "generic-pickle-other",
-     "check-generic-other"
+     "generic-pickle-other"
     ]
    },
    "arms": [
@@ -41,9 +39,7 @@
     "psd-arima",
     "psd-forecast-arima",
     "generic-attrs-other",
-    "generic-digest-other",
-    "generic-pickle-other",
-    "check-generic-other"
+    "generic-pickle-other"
    ],
    "patches": [
     "arima/sabotage/gate_kalman_mv_gpu.patch"
@@ -2840,7 +2836,6 @@
      "generic-params-decomp",
      "generic-params-linear",
      "generic-params-neighbors",
-     "generic-params-other",
      "generic-params-prep",
      "generic-params-sequence",
      "generic-params-trees"
@@ -2862,7 +2857,6 @@
     "generic-params-decomp",
     "generic-params-linear",
     "generic-params-neighbors",
-    "generic-params-other",
     "generic-params-prep",
     "generic-params-sequence",
     "generic-params-trees"
