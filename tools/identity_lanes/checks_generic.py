@@ -197,6 +197,11 @@ def _checks_generic_recipe(name, Xp, ycp, yrp):
         "MultiLabelBinarizer": lambda: {"fit": ([(0,), (1,), (0, 1)],)},
         # lane arms-e (2026-12-02): generic.py's survx recipes (read its comment). RandomSurvivalForest's check
         # compares predict; the AFT fitters have no predict or transform, so their check stays n/a by construction.
+        # lane bugfix-f (2026-12-02): GaussianHMM at two hidden states (its default n_components=1 has a 1 x 1
+        # transition matrix fixed at 1.0 and no posterior to split, so no fault in the transition or forward-backward
+        # math could move its lanes: coverage-seqmc-hmm-cpu / -gpu); diagonal covariances, five Baum-Welch rounds.
+        # The means start at evenly spaced fixture rows (no draw). Bits change on generic-*-seqmc (RECORD OWED).
+        "GaussianHMM": lambda: {"params": {"n_components": 2, "n_iter": 5}},
         "RandomSurvivalForest": lambda: {"params": {"n_estimators": 8}, "fit": (Xp, surv())},
         "WeibullAFTFitter": lambda: {"fit": (Xp, yrp)},
         "ExponentialAFTFitter": lambda: {"fit": (Xp, yrp)},
