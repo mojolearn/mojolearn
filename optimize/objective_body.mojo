@@ -18,12 +18,16 @@ Every sum is an ascending fold of pinned products (`_nd_mul`, never fused), soft
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, identical_softplus, identical_sigmoid
 from optimize.linalg_body import PF, opt_dot, opt_dot_strided
 from optimize.words import OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC
+# lane nf-usermodels (2026-12-01): OBJ_USER, an objective stated as a program (optimize/usermodel_objective.mojo)
+from optimize.usermodel_objective import OBJ_USER, user_objective
 
 
 @always_inline
 def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, want_grad: Bool,
                   tmp: PF) -> Float32:
     """The objective at x; with `want_grad`, its gradient into g (n words). `tmp` holds m words."""
+    if kind == OBJ_USER:  # lane nf-usermodels: A is the plan, tmp its m = 2 S scratch words
+        return user_objective(A, x, g, want_grad, tmp)
     if kind == OBJ_ROSENBROCK:
         var f = Float32(0)
         if want_grad:

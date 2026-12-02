@@ -168,6 +168,12 @@ from autograd.nn_moe import (
     is_nn_moe, nn_moe_shape, nn_moe_sizes, nn_moe_names, nn_moe_bounds, nn_moe_dims, nn_moe_forward, moe_owns,
 )
 from autograd.route_ops import MoeRules
+# nf-leftovers-2 (2026-12-02): codes 100..104, the graph convolutions and the 1-D spectral convolution of
+# mojolearn.neuralops as layers (autograd/nn_graph_kinds.mojo), their VJPs NgkRules
+from autograd.nn_graph_kinds import (
+    is_nn_graph_kind, ngk_shape, ngk_sizes, ngk_names, ngk_bounds, ngk_dims, ngk_forward, ngk_owns, NgkRules,
+)
+from autograd.nn_block_kinds import nbk_graph_address
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -214,6 +220,8 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   95..98 autograd/nn_block_kinds.mojo (mamba1_block, mamba2_block, mamba3_block, transformer_block; lane
 #:          p090n-blocks): the blocks' fused kernels through their recorded step-op runs
 #:   99 autograd/nn_moe.mojo (moe; lane p090n-kinds2): MoEBlock's kernels and route_ops' MoE VJPs
+#:   100..104 autograd/nn_graph_kinds.mojo (gcn_conv, sage_conv, gat_conv, gin_conv, spectral_conv1d; lane
+#:          nf-leftovers-2): mojolearn.neuralops' programs through the executor, one body
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -225,7 +233,8 @@ comptime LAYER_FLIP = 81
 # lane post090-neural-1 (2026-12-01): 83..94 (autograd/nn_extra.mojo LAYER_RELU6 .. LAYER_GLU)
 # lane p090n-blocks (2026-12-01): 95..98 (autograd/nn_block_kinds.mojo LAYER_MAMBA1_BLOCK .. LAYER_TRANSFORMER_BLOCK)
 # lane p090n-kinds2 (2026-12-01): 99 moe (autograd/nn_moe.mojo LAYER_MOE)
-comptime BLOCK_LAST = 99
+# lane nf-leftovers-2 (2026-12-02): 100..104 (autograd/nn_graph_kinds.mojo LAYER_GCN_CONV .. LAYER_SPECTRAL_CONV1D)
+comptime BLOCK_LAST = 104
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -572,6 +581,9 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
     # p090n-kinds2: after every code of before (the block kinds' included)
     if is_nn_moe(code):
         return nn_moe_shape(code, xargs, i, f, cur, name)
+    # nf-leftovers-2: after every code of before (moe's included)
+    if is_nn_graph_kind(code):
+        return ngk_shape(code, xargs, i, f, cur, name)
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -674,6 +686,9 @@ def block_param_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
         # p090n-kinds2: after the block kinds
         if is_nn_moe(code):
             return nn_moe_sizes(code, xargs, i, cur)
+        # nf-leftovers-2: after moe
+        if is_nn_graph_kind(code):
+            return ngk_sizes(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -759,6 +774,8 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
             return nbk_names(code, xargs, i)
         if is_nn_moe(code):
             return nn_moe_names(code, xargs, i)
+        if is_nn_graph_kind(code):
+            return ngk_names(code, xargs, i)
     # nn-conv3d end
     return out^
 
@@ -869,6 +886,8 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
             return nbk_bounds(code, xargs, i, cur)
         if is_nn_moe(code):
             return nn_moe_bounds(code, xargs, i, cur)
+        if is_nn_graph_kind(code):
+            return ngk_bounds(code, xargs, i, cur)
     # nn-conv3d end
     return out^
 
@@ -1174,6 +1193,9 @@ def block_forward[E: Exec](
     # p090n-kinds2: after every code of before (the block kinds' included)
     if is_nn_moe(code):
         return nn_moe_forward(tape, ex, code, xargs, i, cur, P, Gr, off, h, train)
+    # nf-leftovers-2: after every code of before (moe's included); the call's graph rides in the block runtime
+    if is_nn_graph_kind(code):
+        return ngk_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train, nbk_graph_address(rt))
     raise Error("model: unknown block code " + String(code))
 
 
@@ -1248,6 +1270,9 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # p090n-kinds2: the moe layer's three tags (route_ops' MoeRules), after every tag of before
         if moe_owns(tag):
             return True
+        # nf-leftovers-2: the graph and spectral layers' tag (NgkRules), after every tag of before
+        if ngk_owns(tag):
+            return True
         return ImportRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1273,6 +1298,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             return StepOpRules(self.scratch).zeroed_destination(tag, saved, edge)
         if moe_owns(tag):
             return False  # route_ops MoeRules: every launch stores every destination word
+        if ngk_owns(tag):
+            return NgkRules().zeroed_destination(tag, saved, edge)
         return ImportRules().zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1298,6 +1325,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             return StepOpRules(self.scratch).writes_total(tag, saved, edge)
         if moe_owns(tag):
             return False  # route_ops MoeRules: the plain contract (the tape adds x's two contributions)
+        if ngk_owns(tag):
+            return False
         return ImportRules().writes_total(tag, saved, edge)
 
     def apply[E: Exec](
@@ -1333,6 +1362,9 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             # i3 E, i4 k, i5 renorm; p0 picks, p1 logits, p2 order, p3 poff)
             MoeRules(saved.i0, saved.i1, saved.i2, saved.i3, saved.i4, saved.i5, saved.p0, saved.p1, saved.p2,
                      saved.p3).apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+        # nf-leftovers-2: the graph and spectral layers' node, the layer's neuralops backward program
+        elif ngk_owns(tag):
+            NgkRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         else:
             ImportRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
 
@@ -1427,6 +1459,8 @@ def block_tensor_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: In
             return nbk_dims(code, xargs, i, cur, slot)
         if is_nn_moe(code):
             return nn_moe_dims(code, xargs, i, cur, slot)
+        if is_nn_graph_kind(code):
+            return ngk_dims(code, xargs, i, cur, slot)
     # nn-conv3d end
     return out^
 

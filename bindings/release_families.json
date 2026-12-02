@@ -7252,6 +7252,10 @@
     "optimize"
    ],
    [
+    "_optimize_usermodel.py",
+    "optimize"
+   ],
+   [
     "_expansion_pde.py",
     "pde"
    ],

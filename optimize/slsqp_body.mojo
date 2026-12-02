@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The constrained minimizer of one problem (lane nf-leftovers-2, 2026-12-02): `minimize(method="SLSQP")`, a
+sequential quadratic programming method of SLSQP's class (Kraft, "A software package for sequential quadratic
+programming", DFVLR-FB 88-28, 1988), written ONCE: the device kernel (optimize/device.mojo, one thread per problem)
+and the host task (optimize/host/host.mojo) both reach it through optimize/min_body.mojo `opt_min_problem`, so the
+host column and every vendor write the same words. The objective is any minimize objective (a built-in family or a
+UserObjective program, optimize/objective_body.mojo), never a Python callable.
+
+THE CONSTRAINTS are linear, as scipy's dict form states them with fun(x) = A x - b: `meq` equalities A_e x - b_e = 0,
+`mineq` inequalities A_i x - b_i >= 0, and the bounds lb <= x <= ub (a bound of magnitude >= 1e30, or NaN, is none).
+Their block (optimize/words.mojo MW_MEQ, MW_MINEQ; the problem's seventh address, shared by every problem of a
+batch) holds the meq then mineq rows of (n + 1) words [a | b], then lb (n), then ub (n). Here every row is one row
+of C d <= -c or C d = -c with c the row's value at x: an equality a'x - b = 0 as it is, an inequality as
+(-a)'x + b <= 0, a finite upper bound e_j'x - ub_j <= 0, a finite lower bound -e_j'x + lb_j <= 0.
+
+ONE ITERATION (k):
+  1. f, g = the objective and its gradient at x.
+  2. The search direction d: the QP min 1/2 d'B d + g'd s.t. C d (=, <=) -c, B^-1 = H kept by BFGS, solved in its
+     dual by Hildreth's procedure: K = C H C', h = C H g - c; per sweep, rows i = 0, 1, .. in order:
+     w = (K lam)_i + h_i, lam_i <- lam_i - w / K_ii, an inequality's lam_i clamped at 0 (a row with K_ii <= 1e-20 is
+     skipped); at most QP_SWEEPS (rows) sweeps, stopping after a sweep whose largest change is <= 1e-7 (1 + max
+     |lam|). Then d = -H (g + C' lam). No row: d = -H g.
+  3. The merit phi(z) = f(z) + mu viol(z), viol the sum of |c_i| over the equalities and max(0, c_i) over the rest;
+     mu = max(mu, 2 max |lam_i|) (Powell's monotone weight). A PINNED BACKTRACKING ARMIJO SEARCH on phi: t = 1,
+     halving until phi(x + t d) <= phi(x) + 1e-4 t D with D = g'd - mu viol(x), at most maxls trials. D >= 0 resets
+     H to the identity once (the next iteration starts from steepest descent); a second failure is MIN_LINE_SEARCH.
+  4. s = t d, y = g(x + s) - g(x) (the constraints are linear: the Lagrangian's gradient difference is y); the pair
+     updates H by the inverse BFGS formula when s'y > 1e-10 y'y (M2 of optimize/min_body.mojo), else H is kept.
+  5. Stop (scipy's SLSQP test): |f - f_new| < acc and viol(x_new) < acc -> MIN_SUCCESS; k = maxiter ->
+     MIN_MAXITER; the last iterate infeasible (viol >= acc) at a stop of any kind but the line search ->
+     MIN_INFEASIBLE.
+THE PINNED DECISIONS: every product `_nd_mul`, every sum an ascending fold from +0.0 (opt_dot), every comparison as
+written above (`<=` for Armijo and the sweep stop, `<` for acc, `>` for the pair test), the rows in the block's
+order then the bounds by ascending j (upper before lower). The direction, the merit and every update are one
+thread's sequential statements, so a problem's words do not depend on the column.
+"""
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
+from optimize.linalg_body import PF, opt_abs, opt_max, opt_norm_inf, opt_dot, opt_is_nan
+from optimize.objective_body import opt_objective
+from optimize.words import MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_GNORM, MIN_SUCCESS, MIN_MAXITER, MIN_LINE_SEARCH
+from optimize.words import MIN_INFEASIBLE
+
+comptime SQP_C1 = Float32(1.0e-4)
+comptime SQP_PAIR_EPS = Float32(1.0e-10)
+comptime SQP_NO_BOUND = Float32(1.0e30)
+comptime SQP_KII_MIN = Float32(1.0e-20)
+comptime SQP_LAM_TOL = Float32(1.0e-7)
+#: Hildreth sweeps per QP: QP_SWEEP_BASE + QP_SWEEP_PER_ROW rows
+comptime QP_SWEEP_BASE = 100
+comptime QP_SWEEP_PER_ROW = 50
+
+
+@always_inline
+def opt_slsqp_rows(n: Int, meq: Int, mineq: Int) -> Int:
+    """The most rows one problem can hold: its linear rows and two bounds per variable."""
+    return meq + mineq + 2 * n
+
+
+@always_inline
+def opt_slsqp_scratch(n: Int, rows: Int) -> Int:
+    """Float32 words of one problem's scratch (the objective's own words are added by opt_min_scratch)."""
+    return 8 * n + n * n + 2 * rows * n + 6 * rows + rows * rows
+
+
+@always_inline
+def _no_bound(v: Float32) -> Bool:
+    return opt_is_nan(v) or opt_abs(v) >= SQP_NO_BOUND
+
+
+def _rows(Cb: PF, n: Int, meq: Int, mineq: Int, C: PF, rb: PF, kind: PF) -> Int:
+    """The rows of C d (=, <=) -c as coefficient rows C (n words each), their b words rb (row value a'x - rb) and
+    their kinds (0 equality, 1 inequality); returns the row count."""
+    var k = 0
+    var w = n + 1
+    for i in range(meq + mineq):  # native data loop (the problem's linear rows, in the block's order)
+        var neg = i >= meq
+        for j in range(n):  # native data loop (one row's coefficients)
+            var v = Cb[i * w + j]
+            C[k * n + j] = _nd_sub(Float32(0), v) if neg else v
+        var bv = Cb[i * w + n]
+        rb[k] = _nd_sub(Float32(0), bv) if neg else bv
+        kind[k] = Float32(1) if neg else Float32(0)
+        k += 1
+    var lb = Cb + (meq + mineq) * w
+    var ub = lb + n
+    for j in range(n):  # native data loop (the bounds by ascending variable: upper, then lower)
+        if not _no_bound(ub[j]):
+            for t in range(n):  # native data loop (one bound row)
+                C[k * n + t] = Float32(1) if t == j else Float32(0)
+            rb[k] = ub[j]
+            kind[k] = Float32(1)
+            k += 1
+        if not _no_bound(lb[j]):
+            for t in range(n):  # native data loop (one bound row)
+                C[k * n + t] = Float32(-1) if t == j else Float32(0)
+            rb[k] = _nd_sub(Float32(0), lb[j])
+            kind[k] = Float32(1)
+            k += 1
+    return k
+
+
+def _values(C: PF, rb: PF, x: PF, n: Int, rows: Int, c: PF):
+    """c_i = C_i x - rb_i."""
+    for i in range(rows):  # native data loop (the rows)
+        c[i] = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
+
+
+def _viol(c: PF, kind: PF, rows: Int) -> Float32:
+    var v = Float32(0)
+    for i in range(rows):  # native data loop (the rows, ascending)
+        if kind[i] == Float32(0):
+            v = _nd_add(v, opt_abs(c[i]))
+        elif c[i] > Float32(0):
+            v = _nd_add(v, c[i])
+    return v
+
+
+def _set_identity(H: PF, n: Int):
+    for i in range(n):  # native data loop (the matrix rows)
+        for j in range(n):  # native data loop (one row)
+            H[i * n + j] = Float32(1) if i == j else Float32(0)
+
+
+def _direction(H: PF, g: PF, n: Int, C: PF, kind: PF, c: PF, rows: Int, CH: PF, K: PF, hv: PF, lam: PF, u: PF,
+               d: PF):
+    """Step 2: lam by Hildreth's sweeps, then d = -H (g + C' lam). u is n words of scratch."""
+    for i in range(rows):  # native data loop (CH = C H, row by row)
+        for j in range(n):  # native data loop (one row of C H)
+            var acc = Float32(0)
+            for t in range(n):  # native data loop (the inner index, ascending)
+                acc = _nd_add(acc, _nd_mul(C[i * n + t], H[t * n + j]))
+            CH[i * n + j] = acc
+    for i in range(rows):  # native data loop (K = CH C', h = CH g - c)
+        for k in range(rows):  # native data loop (one row of K)
+            K[i * rows + k] = opt_dot(CH + i * n, C + k * n, n)
+        hv[i] = _nd_sub(opt_dot(CH + i * n, g, n), c[i])
+        lam[i] = Float32(0)
+    var sweeps = QP_SWEEP_BASE + QP_SWEEP_PER_ROW * rows
+    for _ in range(sweeps):  # native data loop (Hildreth's sweeps, bounded)
+        var change = Float32(0)
+        var big = Float32(0)
+        for i in range(rows):  # native data loop (the rows in order: each reads the newest lam)
+            var kii = K[i * rows + i]
+            if kii <= SQP_KII_MIN:
+                continue
+            var w = _nd_add(opt_dot(K + i * rows, lam, rows), hv[i])
+            var nl = _nd_sub(lam[i], _nd_div(w, kii))
+            if kind[i] != Float32(0) and nl < Float32(0):
+                nl = Float32(0)
+            change = opt_max(change, opt_abs(_nd_sub(nl, lam[i])))
+            lam[i] = nl
+            big = opt_max(big, opt_abs(nl))
+        if change <= _nd_mul(SQP_LAM_TOL, _nd_add(Float32(1), big)):
+            break
+    for j in range(n):  # native data loop (u = g + C' lam, each word a fold over the rows, ascending)
+        var acc = g[j]
+        for i in range(rows):  # native data loop (the rows)
+            acc = _nd_add(acc, _nd_mul(C[i * n + j], lam[i]))
+        u[j] = acc
+    for i in range(n):  # native data loop (d = -H u)
+        d[i] = _nd_sub(Float32(0), opt_dot(H + i * n, u, n))
+
+
+def _bfgs(H: PF, n: Int, s: PF, y: PF, hy: PF):
+    """The inverse BFGS update of H by the pair (s, y) (the caller tested s'y > eps y'y)."""
+    var sy = opt_dot(s, y, n)
+    var rho = _nd_div(Float32(1), sy)
+    for i in range(n):  # native data loop (hy = H y)
+        hy[i] = opt_dot(H + i * n, y, n)
+    var yhy = opt_dot(y, hy, n)
+    var coef = _nd_add(_nd_mul(_nd_mul(rho, rho), yhy), rho)
+    for i in range(n):  # native data loop (the matrix rows)
+        for j in range(n):  # native data loop (one row)
+            var cross = _nd_add(_nd_mul(hy[i], s[j]), _nd_mul(s[i], hy[j]))
+            var v = _nd_sub(H[i * n + j], _nd_mul(rho, cross))
+            H[i * n + j] = _nd_add(v, _nd_mul(coef, _nd_mul(s[i], s[j])))
+
+
+def opt_slsqp(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int,
+              maxiter: Int, maxls: Int, acc: Float32, ws: PF, jac: PF, info: PF):
+    """The SLSQP-class method from x (in place; module note); the objective's gradient at the result into jac."""
+    var g = ws
+    var gn = g + n
+    var d = gn + n
+    var xn = d + n
+    var s = xn + n
+    var y = s + n
+    var hy = y + n
+    var u = hy + n
+    var H = u + n
+    var cap = opt_slsqp_rows(n, meq, mineq)
+    var C = H + n * n
+    var rb = C + cap * n
+    var rk = rb + cap
+    var c = rk + cap
+    var cn = c + cap
+    var hv = cn + cap
+    var lam = hv + cap
+    var CH = lam + cap
+    var K = CH + cap * n
+    var tmp = K + cap * cap
+    # the layout: 8 n-vectors, H (n x n), C (rows x n), six rows-vectors (rb, rk, c, cn, hv, lam), CH (rows x n),
+    # K (rows x rows), then the objective's words: opt_slsqp_scratch + max(m, 1)
+    var rows = _rows(Cb, n, meq, mineq, C, rb, rk)
+    _set_identity(H, n)
+    var f = opt_objective(kind, x, n, A, b, m, alpha, g, True, tmp)
+    var nfev = 1
+    _values(C, rb, x, n, rows, c)
+    var mu = Float32(0)
+    var status = MIN_MAXITER
+    var reset = False
+    var it = 0
+    while it < maxiter:  # native data loop (the SQP iterations of one problem)
+        _direction(H, g, n, C, rk, c, rows, CH, K, hv, lam, u, d)
+        var lmax = Float32(0)
+        for i in range(rows):  # native data loop (the multipliers)
+            lmax = opt_max(lmax, opt_abs(lam[i]))
+        mu = opt_max(mu, _nd_mul(Float32(2), lmax))
+        var v0 = _viol(c, rk, rows)
+        var phi0 = _nd_add(f, _nd_mul(mu, v0))
+        var D = _nd_sub(opt_dot(g, d, n), _nd_mul(mu, v0))
+        if not (D < Float32(0)):
+            if reset:
+                status = MIN_LINE_SEARCH
+                break
+            _set_identity(H, n)
+            reset = True
+            it += 1
+            continue
+        var t = Float32(1)
+        var ok = False
+        var fn = f
+        for _ in range(max(maxls, 1)):  # native data loop (the pinned backtracking trials)
+            for j in range(n):  # native data loop (the trial point)
+                xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
+            fn = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
+            nfev += 1
+            _values(C, rb, xn, n, rows, cn)
+            var phi = _nd_add(fn, _nd_mul(mu, _viol(cn, rk, rows)))
+            if phi <= _nd_add(phi0, _nd_mul(SQP_C1, _nd_mul(t, D))):
+                ok = True
+                break
+            t = _nd_mul(t, Float32(0.5))
+        if not ok:
+            if reset:
+                status = MIN_LINE_SEARCH
+                break
+            _set_identity(H, n)
+            reset = True
+            it += 1
+            continue
+        reset = False
+        for j in range(n):  # native data loop (the pair)
+            s[j] = _nd_sub(xn[j], x[j])
+            y[j] = _nd_sub(gn[j], g[j])
+        if opt_dot(s, y, n) > _nd_mul(SQP_PAIR_EPS, opt_dot(y, y, n)):
+            _bfgs(H, n, s, y, hy)
+        var df = opt_abs(_nd_sub(f, fn))
+        for j in range(n):  # native data loop (accept the step)
+            x[j] = xn[j]
+            g[j] = gn[j]
+        for i in range(rows):  # native data loop (the rows' values at the new x)
+            c[i] = cn[i]
+        f = fn
+        it += 1
+        if df < acc and _viol(c, rk, rows) < acc:
+            status = MIN_SUCCESS
+            break
+    if status != MIN_LINE_SEARCH and status != MIN_SUCCESS and not (_viol(c, rk, rows) < acc):
+        status = MIN_INFEASIBLE
+    for j in range(n):  # native data loop (the gradient out)
+        jac[j] = g[j]
+    info[MI_STATUS] = Float32(status)
+    info[MI_ITER] = Float32(it)
+    info[MI_NFEV] = Float32(nfev)
+    info[MI_FUN] = f
+    info[MI_GNORM] = opt_norm_inf(g, n)

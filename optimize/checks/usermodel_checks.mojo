@@ -48,20 +48,20 @@ def _minimize_user(plan: List[Float32], x0: List[Float32], n: Int, method: Int, 
     host column word for word."""
     var stub: List[Float32] = [0.0]
     var m = user_scratch(Int(plan.unsafe_ptr()))
-    var ints: List[Int] = [n, m, 1, method, OBJ_USER, maxiter, 200 * n * 10, 10, 20, n, 0, 0]
+    var ints: List[Int] = [n, m, 1, method, OBJ_USER, maxiter, 200 * n * 10, 10, 20, n, 0, 0, 0, 0]
     var floats: List[Float64] = [1e-5, 2.220446049250313e-09, 1e-4, 1e-4, 0.0]
     var x = List[Float32](length=n, fill=Float32(-7))
     var g = List[Float32](length=n, fill=Float32(-7))
     var info = List[Float32](length=MI_LEN, fill=Float32(-7))
     var a: List[Int] = [Int(x0.unsafe_ptr()), Int(plan.unsafe_ptr()), Int(stub.unsafe_ptr()), Int(x.unsafe_ptr()),
-                        Int(g.unsafe_ptr()), Int(info.unsafe_ptr())]
+                        Int(g.unsafe_ptr()), Int(info.unsafe_ptr()), Int(x0.unsafe_ptr())]
     _ = host_operation(OPT_OP_MINIMIZE, a, ints, floats)
     comptime if not CPU_COLUMN_BUILD:
         var dx = List[Float32](length=n, fill=Float32(-9))
         var dg = List[Float32](length=n, fill=Float32(-9))
         var di = List[Float32](length=MI_LEN, fill=Float32(-9))
         var c: List[Int] = [Int(x0.unsafe_ptr()), Int(plan.unsafe_ptr()), Int(stub.unsafe_ptr()), Int(dx.unsafe_ptr()),
-                            Int(dg.unsafe_ptr()), Int(di.unsafe_ptr())]
+                            Int(dg.unsafe_ptr()), Int(di.unsafe_ptr()), Int(x0.unsafe_ptr())]
         _ = device_operation(OPT_OP_MINIMIZE, c, ints, floats)
         assert_same_words[DType.float32](dx, x, "user minimize x: device vs host column")
         if method == MIN_LBFGS:

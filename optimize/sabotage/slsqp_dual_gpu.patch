@@ -1,0 +1,23 @@
+--- a/optimize/slsqp_body.mojo
++++ b/optimize/slsqp_body.mojo
+@@ -35,6 +35,7 @@
+ order then the bounds by ascending j (upper before lower). The direction, the merit and every update are one
+ thread's sequential statements, so a problem's words do not depend on the column.
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
+ from optimize.linalg_body import PF, opt_abs, opt_max, opt_norm_inf, opt_dot, opt_is_nan
+ from optimize.objective_body import opt_objective
+@@ -146,8 +147,10 @@
+                 continue
+             var w = _nd_add(opt_dot(K + i * rows, lam, rows), hv[i])
+             var nl = _nd_sub(lam[i], _nd_div(w, kii))
+-            if kind[i] != Float32(0) and nl < Float32(0):
+-                nl = Float32(0)
++            # SABOTAGE optimize-slsqp-dual-gpu (lane nf-leftovers-2): Hildreth's clamp dropped, GPU bindings only
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++                if kind[i] != Float32(0) and nl < Float32(0):
++                    nl = Float32(0)
+             change = opt_max(change, opt_abs(_nd_sub(nl, lam[i])))
+             lam[i] = nl
+             big = opt_max(big, opt_abs(nl))

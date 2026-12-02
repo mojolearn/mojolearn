@@ -1117,6 +1117,73 @@ def _added_kind(mut mods: NativeModules, kind: String, supplied: PythonObject, k
         a1 = PythonObject(experts)
         args = Python.list(inter, experts, top_k, renorm, 0, 0)
     # p090n-kinds2 end
+    # nf-leftovers-2 begin (autograd/nn_graph_kinds.mojo codes 100..104): PyG's GCNConv, SAGEConv, GATConv, GINConv
+    # and the FNO's 1-D spectral convolution under their arguments and defaults; in_channels is the input's
+    elif kind == "gcn_conv":
+        var options = _arguments(mods, kind, supplied, keywords,
+                                 Python.tuple("out_channels", "improved", "add_self_loops", "normalize", "bias"),
+                                 Python.tuple(None, False, True, True, True), 1)
+        var oc = _positive(options[0], "out_channels", 1, context)
+        var flags = List[Int]()
+        for k in range(1, 5):  # small-loop(4 flags)
+            if not Bool(py=py_call(b.isinstance, options[k], b.bool)):
+                raise Error("TypeError: gcn_conv's flags must be True or False")
+            flags.append(1 if Bool(py=options[k]) else 0)
+        a0 = PythonObject(oc)
+        a1 = PythonObject(flags[3])
+        args = Python.list(oc, flags[3], flags[0], flags[1], flags[2], 0)
+    elif kind == "sage_conv":
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("out_channels", "bias"),
+                                 Python.tuple(None, True), 1)
+        var oc = _positive(options[0], "out_channels", 1, context)
+        if not Bool(py=py_call(b.isinstance, options[1], b.bool)):
+            raise Error("TypeError: bias must be True or False")
+        var bias = 1 if Bool(py=options[1]) else 0
+        a0 = PythonObject(oc)
+        a1 = PythonObject(bias)
+        args = Python.list(oc, bias, 0, 0, 0, 0)
+    elif kind == "gat_conv":
+        var options = _arguments(mods, kind, supplied, keywords,
+                                 Python.tuple("out_channels", "heads", "concat", "negative_slope", "add_self_loops",
+                                              "bias"),
+                                 Python.tuple(None, 1, True, 0.2, True, True), 1)
+        var oc = _positive(options[0], "out_channels", 1, context)
+        var heads = _positive(options[1], "heads", 1, context)
+        if (not Bool(py=py_call(b.isinstance, options[2], b.bool)) or not Bool(py=py_call(b.isinstance, options[4], b.bool))
+                or not Bool(py=py_call(b.isinstance, options[5], b.bool))):
+            raise Error("TypeError: gat_conv's concat, add_self_loops and bias must be True or False")
+        var slope = Float64(py=py_call(b.float, options[3]))
+        if not isfinite(slope) or slope < 0.0:
+            raise Error("ValueError: negative_slope must be a finite number, 0 or greater")
+        var concat = 1 if Bool(py=options[2]) else 0
+        var loops = 1 if Bool(py=options[4]) else 0
+        var bias = 1 if Bool(py=options[5]) else 0
+        a0 = PythonObject(oc)
+        a1 = PythonObject(heads)
+        f = PythonObject(slope)
+        args = Python.list(oc, heads, concat, bias, loops, 0)
+    elif kind == "gin_conv":
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("hidden_channels", "out_channels", "eps"),
+                                 Python.tuple(None, None, 0.0), 2)
+        var hidden = _positive(options[0], "hidden_channels", 1, context)
+        var oc = _positive(options[1], "out_channels", 1, context)
+        var eps = Float64(py=py_call(b.float, options[2]))
+        if not isfinite(eps):
+            raise Error("ValueError: eps must be a finite number")
+        a0 = PythonObject(hidden)
+        a1 = PythonObject(oc)
+        # the (1 + eps) word: one rounding of the float64 sum, the word mojolearn.neuralops.gin_conv reads
+        f = PythonObject(Float64(Float32(1.0 + eps)))
+        args = Python.list(hidden, oc, 0, 0, 0, 0)
+    elif kind == "spectral_conv1d":
+        var options = _arguments(mods, kind, supplied, keywords, Python.tuple("out_channels", "modes"),
+                                 Python.tuple(None, None), 2)
+        var oc = _positive(options[0], "out_channels", 1, context)
+        var modes = _positive(options[1], "modes", 1, context)
+        a0 = PythonObject(oc)
+        a1 = PythonObject(modes)
+        args = Python.list(oc, modes, 0, 0, 0, 0)
+    # nf-leftovers-2 end
     else:
         raise Error("TypeError: " + kind + " takes no arguments")
 
