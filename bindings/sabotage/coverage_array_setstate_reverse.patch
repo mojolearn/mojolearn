@@ -1,0 +1,13 @@
+diff --git a/bindings/array_native_door.mojo b/bindings/array_native_door.mojo
+index 755568f340..0c30c823fe 100644
+--- a/bindings/array_native_door.mojo
++++ b/bindings/array_native_door.mojo
+@@ -1327,6 +1327,8 @@ def _set_state(a: PythonObject, state: PythonObject, context: PythonObject) rais
+         return PythonObject(None)
+     var store = _call(py_item(context, nk[].k_array_type), code)
+     _ = _call(store.frombytes, state[0])
++    # SABOTAGE coverage (untangle-lanes): a writable unpickled Array holds its elements reversed
++    _ = _call(store.reverse)
+     _ = _init_owned(a, store, state[1], dtype, order, context)
+     return PythonObject(None)
+ 

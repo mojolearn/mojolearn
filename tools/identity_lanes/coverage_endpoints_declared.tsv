@@ -2008,3 +2008,7 @@ mojolearn.survx.RandomSurvivalForest.fit	fn-survx-rsf	the lane fits three forest
 mojolearn.survx.RandomSurvivalForest.predict	fn-survx-rsf	risk scores of 24 subjects per part
 mojolearn.survx.RandomSurvivalForest.predict_cumulative_hazard_function	fn-survx-rsf	per part
 mojolearn.survx.RandomSurvivalForest.predict_survival_function	fn-survx-rsf	per part
+mojolearn.RandomSurvivalForest.check	check-generic-survx	the class's check on the generic fixture (door .survx, group survx): the running side's output digest, the verdict enforced (lane untangle-lanes, 2026-12-02)
+mojolearn.RandomSurvivalForest.get_params	generic-params-survx	get_params, shallow and deep, on the generic walk (door .survx, group survx; lane untangle-lanes, 2026-12-02)
+mojolearn.RandomSurvivalForest.set_params	generic-params-survx	set_params to every parameter's own value and a changed numeric value read back (door .survx, group survx; lane untangle-lanes, 2026-12-02)
+mojolearn.RandomSurvivalForest.training_digest_:get	generic-digest-survx	training_digest_ after the bounded fit (door .survx, group survx; lane untangle-lanes, 2026-12-02)
