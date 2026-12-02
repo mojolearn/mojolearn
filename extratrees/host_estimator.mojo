@@ -24,6 +24,7 @@ from core.abs_sum_blocked_host import host_abs_sum_blocked
 from checks.numerics import ftz
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     weighted_label_scale_ratio,
+    et_weighted_label,
 )
 from extratrees.impl.randomforest.host_forest import (
     fit_classification,
@@ -225,8 +226,7 @@ def fit_extra_trees_regressor_host_exact(
     if rw.weighted:
         var z = List[Float32](capacity=Int(n_rows))
         for i in range(Int(n_rows)):
-            # `et_weighted_labels_kernel`: one float32 product, flushed
-            z.append(ftz(weights[i] * y[i]))
+            z.append(et_weighted_label(weights[i], y[i]))  # the device kernel's body
         ql = quantize_labels_host(z, n_rows)
         leaf_scale = weighted_label_scale_ratio(ql[1], rw.scale)
     else:
