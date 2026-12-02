@@ -3,7 +3,13 @@
 """RAFT's PCG generator and its uint64 Lemire draw, and the weighted-bootstrap row draw, one body for the device
 kernels (ensemble/decisiontree/batched_levelalgo/quantiles.mojo, ensemble/weighted_bootstrap_device.mojo) and the
 host column (ensemble/host/rf_oracle.mojo, which restated them until lane one-body, 2026-12-02). Moved out of
-quantiles.mojo unchanged. Integer arithmetic only; no GPU import, so the host column imports this file."""
+quantiles.mojo unchanged. Integer arithmetic only; no GPU import, so the host column imports this file.
+
+Lane one-body-2 (2026-12-02): ExtraTrees' keyed draws (`extratrees/checks/pcg_rng.mojo`, its builder kernels and
+host checks) held a third copy of the generator and of `wmul_64bit`; they use this one now. The three-argument
+constructor and `next_i32` / `next_i64` / `next_float` / `next_double` came with them (RAFT `rng_device.cuh:569-572`
+and `:619-651`). Its `wmul_64bit` was RAFT's portable carry-counting arm, the same exact 128-bit product as the one
+below."""
 
 
 @always_inline
@@ -42,7 +48,6 @@ def wmul_64bit(a: UInt64, b: UInt64) -> Tuple[UInt64, UInt64]:
     return (hi, lo)
 
 
-@fieldwise_init
 struct PCGenerator(Copyable, Movable):
     """`raft::random::PCGenerator`, `rng_device.cuh:546-683`.
 
@@ -61,6 +66,16 @@ struct PCGenerator(Copyable, Movable):
 
     var pcg_state: UInt64
     var inc: UInt64
+
+    @always_inline
+    def __init__(out self, seed: UInt64, subsequence: UInt64, offset: UInt64):
+        """RAFT's three-argument public constructor (`rng_device.cuh:569-572`), which is `_init_pcg` (below)."""
+        self.pcg_state = UInt64(0)
+        self.inc = (subsequence << 1) | UInt64(1)
+        _ = self.next_u32()
+        self.pcg_state += seed
+        _ = self.next_u32()
+        self.skipahead(offset)
 
     @staticmethod
     @always_inline
@@ -89,12 +104,7 @@ struct PCGenerator(Copyable, Movable):
         overload wrong doubles the warm-up and silently reseeds the
         whole forest.
         """
-        var g = Self(pcg_state=UInt64(0), inc=(subsequence << 1) | UInt64(1))
-        _ = g.next_u32()
-        g.pcg_state += seed
-        _ = g.next_u32()
-        g.skipahead(offset)
-        return g^
+        return Self(seed, subsequence, offset)
 
     @always_inline
     def skipahead(mut self, offset_in: UInt64):
@@ -159,6 +169,31 @@ struct PCGenerator(Copyable, Movable):
         var a = self.next_u32()
         var b = self.next_u32()
         return UInt64(a) | (UInt64(b) << 32)
+
+    @always_inline
+    def next_i32(mut self) -> Int32:
+        """`rng_device.cuh:619-626`. Sign bit cleared, not shifted away."""
+        var val = self.next_u32()
+        return (val & 0x7FFFFFFF).cast[DType.int32]()
+
+    @always_inline
+    def next_i64(mut self) -> Int64:
+        """`rng_device.cuh:628-635`."""
+        var val = self.next_u64()
+        return (val & 0x7FFFFFFFFFFFFFFF).cast[DType.int64]()
+
+    @always_inline
+    def next_float(mut self) -> Float32:
+        """`rng_device.cuh:637-643`, uniform in [0, 1): 24 bits divided by 2**24. NOT the `x * 2.3283064e-10`
+        multiply a from-memory PCG would reach for, and NOT `>> 9 | 0x3f800000`."""
+        var val = self.next_u32() >> 8
+        return val.cast[DType.float32]() / Float32(1 << 24)
+
+    @always_inline
+    def next_double(mut self) -> Float64:
+        """`rng_device.cuh:645-651`, uniform in [0, 1): 53 bits over 2**53."""
+        var val = self.next_u64() >> 11
+        return val.cast[DType.float64]() / Float64(1 << 53)
 
 
 @always_inline

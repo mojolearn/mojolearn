@@ -30,8 +30,8 @@ WHAT IT IS GATING BEYOND "the numbers match":
   contracts it into an FMA and the reference does not, the `uf` cells go red;
   that is DEVIATION 142 being measured rather than asserted.
 """
+from ensemble.pcg_body import PCGenerator, wmul_64bit
 from extratrees.checks.pcg_rng import (
-    PCGenerator,
     SplitKey,
     fnv1a32,
     key_for,
@@ -39,7 +39,6 @@ from extratrees.checks.pcg_rng import (
     uniform_int_u32,
     uniform_int_u64,
     uniform_threshold,
-    wmul_64bit,
 )
 from std.memory import bitcast
 
