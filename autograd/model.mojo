@@ -53,8 +53,10 @@ from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss
 # p090n-blocks (2026-12-01): the fused blocks as layer kinds 95..98 and the tied lm_head: the per-call runtime
 # (step entries, block state, tie gradients), made only for a description that has them
 from autograd.model_blocks import LAYER_EMBEDDING
+from autograd.nn_graph_kinds import ngk_has_graph_layer  # nf-leftovers-2
 from autograd.nn_block_kinds import (
     BlockKindRuntime, nbk_runtime_wanted, nbk_runtime_setup, is_nn_block_kind, nbk_init, nbk_check_tie, lm_head_tie,
+    nbk_graph_input,  # nf-leftovers-2
 )
 # nn-conv begin
 from autograd.nn_conv_blocks import nnc_is_projection
@@ -824,6 +826,9 @@ struct FitConfig(Copyable, Movable):
     # (autograd/lm_head_ignore.mojo). Set once a fit by model_fit_setup from compile's token mask word (lane
     # p090n-sambafix: what the caller asked, compile(ignore_index=...)); the ids are never scanned for it
     var token_ignore: Bool
+    # lane nf-leftovers-2: the address of the call's graph words (autograd/model_descriptor.mojo MODEL_GRAPH_MARK),
+    # 0 without graph=; set once a fit by model_fit_native, read once a fit where the block runtime is made
+    var graph: Int
 
     def __init__(
         out self, loss: Int, target: Int, opt: OptConfig, lr: Float32, sched: Int, sched_step: Int,
@@ -859,6 +864,7 @@ struct FitConfig(Copyable, Movable):
         self.margin_p = NN_MARGIN_P_DEFAULT
         self.masked = False
         self.token_ignore = False
+        self.graph = 0
 
 
 struct FitValidation(Copyable, Movable):
@@ -2709,6 +2715,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
         rt = Int(MutPointer(to=blocks))
         rules_scratch = blocks.scratch_address()
         topology.set_blocks(rt)
+    # nf-leftovers-2: fit(graph=) hands its graph to the graph layers through the runtime (one test a fit)
+    if cfg.graph != 0:
+        _graph_admit(spec, has_blocks)
+        nbk_graph_input(rt, cfg.graph)
     var epoch_tape = Tape()
     var word = List[Float32](length=1, fill=Float32(0))
     var inv_n = ftz(identical_div(Float32(1), Float32(N)))
@@ -3287,10 +3297,16 @@ def predict_chunk_rows(spec: ModelSpec, N: Int, chunk: Int) -> Int:
     return c
 
 
+def _graph_admit(spec: ModelSpec, has_blocks: Bool) raises:
+    """nf-leftovers-2: graph= is for a model with a graph layer (autograd/nn_graph_kinds.mojo)."""
+    if not has_blocks or not ngk_has_graph_layer(spec.kinds):
+        raise Error("ValueError: graph= is for a model with a graph layer (gcn_conv, sage_conv, gat_conv, gin_conv)")
+
+
 def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
-    resident: Bool = False, positions: Int = 0,
+    resident: Bool = False, positions: Int = 0, graph: Int = 0,
 ) raises -> Int:
     """dst (N, out) = the model's output on X (N, n_inputs), optionally
     through a row softmax (OUT_SOFTMAX) or an elementwise sigmoid
@@ -3387,6 +3403,10 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     if has_blocks:
         nbk_runtime_setup(blocks, ex, spec.kinds, spec.xargs, spec.param_off, LAYER_LM_HEAD, False)
         topology.set_blocks(Int(MutPointer(to=blocks)))
+    # nf-leftovers-2: predict(graph=) (one test a call)
+    if graph != 0:
+        _graph_admit(spec, has_blocks)
+        nbk_graph_input(Int(MutPointer(to=blocks)), graph)
     var b0 = 0
     while b0 < N:  # driver-loop: over row chunks (bounded tape scratch)
         var B = bs if b0 + bs <= N else N - b0
