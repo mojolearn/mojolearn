@@ -266,10 +266,11 @@ def host_lstsq_min_norm(
             " exists to avoid, mirrored."
         )
 
-    # STEP 1. G <- A A^T: `gemm_nt_gram` under IDENTICAL is
-    # `pinned_gemm_nt_gram_kernel` (or its row-sharded owners, the same cell),
-    # one chain per cell over k = n_cols ascending, `rtf_mul_add(ftz(x[i,p]),
-    # ftz(x[j,p]), acc)` closed by `ftz(0 + ftz(acc))`: `host_gemm_nt`'s cell
+    # STEP 1. G <- A A^T: `gemm_nt_gram` under IDENTICAL is the pinned Gram
+    # kernel (core/gram_multi_gpu.mojo, or its row-sharded owners), whose cell
+    # is `core/pinned_nt_cell.mojo::pinned_nt_cell`: one chain per cell over
+    # k = n_cols ascending, `rtf_mul_add(ftz(x[i,p]), ftz(x[j,p]), acc)`
+    # closed by `ftz(0 + ftz(acc))`. `host_gemm_nt` calls that same body,
     # with both operands A.
     var gram = host_gemm_nt(a, a, n_rows, n_rows, n_cols)
 
