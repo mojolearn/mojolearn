@@ -90,12 +90,12 @@ def _grid(total: Int) -> Int:
 # ================================================================ kernels (each the body of survx/reads.mojo)
 
 
-def k_survx_aft(kind: Int32, read: Int32, eps: UInt64, x: WP64, p: Int32, params: WP64, log_scale: UInt64,
+def k_survx_aft(kind: Int32, read_kind: Int32, eps: UInt64, x: WP64, p: Int32, params: WP64, log_scale: UInt64,
                 times: WP64, nt: Int32, dst: WP64, m: Int32):
     var i = _tid()
     if i >= Int(m):
         return
-    aft_read_body(i, Int(kind), Int(read), eps, x, Int(p), params, log_scale, times, Int(nt), dst, Int(m))
+    aft_read_body(i, Int(kind), Int(read_kind), eps, x, Int(p), params, log_scale, times, Int(nt), dst, Int(m))
 
 
 def k_survx_csh(x: WP64, p: Int32, mean: WP64, params: WP64, k_count: Int32, which: Int32, base_t: WP64,
@@ -604,9 +604,9 @@ def k_fg_curve(lg: WP64, g_seg: WP64, cen: WP64, flags: BP8, u_count: Int32):
         fg_flag_body(s, cen, flags)
 
 
-def k_fg_qmax(jp: IP32, n_jumps: Int32, seg_t: WP64, t_max: UInt64, out: IP32):
+def k_fg_qmax(jp: IP32, n_jumps: Int32, seg_t: WP64, t_max: UInt64, dst: IP32):
     if _tid() == 0:
-        out[0] = Int32(fg_qmax_body(jp, Int(n_jumps), seg_t, t_max))
+        dst[0] = Int32(fg_qmax_body(jp, Int(n_jumps), seg_t, t_max))
 
 
 def k_fg_count(dur: WP64, codes: WP64, cause: UInt64, t_max: UInt64, seg_of: IP32, g_seg: WP64, jp: IP32,
@@ -617,9 +617,9 @@ def k_fg_count(dur: WP64, codes: WP64, cause: UInt64, t_max: UInt64, seg_of: IP3
         offs[i] = counts[i]
 
 
-def k_fg_rows_total(offs: IP32, counts: IP32, n: Int32, out: IP32):
+def k_fg_rows_total(offs: IP32, counts: IP32, n: Int32, dst: IP32):
     if _tid() == 0:
-        out[0] = offs[Int(n) - 1] + counts[Int(n) - 1]
+        dst[0] = offs[Int(n) - 1] + counts[Int(n) - 1]
 
 
 def k_fg_rows(dur: WP64, codes: WP64, wt: WP64, x: WP64, p: Int32, cause: UInt64, t_max: UInt64, seg_of: IP32,

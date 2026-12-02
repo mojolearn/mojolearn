@@ -326,7 +326,9 @@ def _observations(mut job: SsJob, source: PythonObject, who: String, context: Py
     if host_any_inf_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arr.buf.addr), nf * nt * m):
         raise Error("ValueError: " + who + ": X holds an infinity (NaN marks a missing observation; infinities "
                     + "are refused)")
-    job.keep_in(_IN_X, arr.buf^)
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, arr.buf)  # the aggregate stays whole (AGENTS.md part 6)
+    job.keep_in(_IN_X, held^)
     return _Dims(nf, nt, m, rank < 3)
 
 
@@ -396,7 +398,9 @@ def _model(mut job: SsJob, which: Int, source: PythonObject, who: String, name: 
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=arr.buf.addr), count):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
     var addr = arr.buf.addr
-    job.keep_in(which, arr.buf^)
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, arr.buf)  # the aggregate stays whole (AGENTS.md part 6)
+    job.keep_in(which, held^)
     return _Slot(addr, per)
 
 
@@ -793,7 +797,9 @@ def _uc(args: PythonObject, context: PythonObject) raises -> SsJob:
     req.n = n
     req.m = 1
     req.x = arr.buf.addr
-    job.keep_in(_IN_X, arr.buf^)
+    var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
+    swap(held, arr.buf)  # the aggregate stays whole (AGENTS.md part 6)
+    job.keep_in(_IN_X, held^)
     req.uc_flags = flags
     req.uc_period = period
     req.uc_maxiter = maxiter

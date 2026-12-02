@@ -108,6 +108,11 @@ def mm_ptr(values: List[Float64]) -> F64P:
     return F64P(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
+@always_inline
+def mm_iptr(values: List[Int]) -> IP:
+    return IP(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
 # ---------------------------------------------------------------- the group layout
 
 

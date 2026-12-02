@@ -81,7 +81,10 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
             raise Error("ValueError: mojolearn.survx.RandomSurvivalForest.fit: X contains NaN")
     var labels = List[Int32](length=n, fill=Int32(0))
     unsafe_memcpy(dest=labels.unsafe_ptr(), src=RI32(unsafe_from_address=a[1]), count=n)
-    var forest = rf_host_fit(xcol^, labels, List[Float32](), n, d, 2 * slots, True, rsf_host_params(p, f),
+    # the builder takes X by value: hand it over by swap (no copy; `xcol^` here is refused as "used later")
+    var x_owned = List[Float32]()
+    swap(x_owned, xcol)
+    var forest = rf_host_fit(x_owned^, labels, List[Float32](), n, d, 2 * slots, True, rsf_host_params(p, f),
                              Float32(1), notices_to_stderr=False)
     var total = len(forest.colid)
     if total > n_trees * bound:

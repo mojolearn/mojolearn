@@ -115,7 +115,7 @@ def request_ptr(address: Int) -> MutPointer[Int, MutAnyOrigin]:
 
 
 @always_inline
-def aft_read_body(i: Int, kind: Int, read: Int, eps: D64, x: WP64, p: Int, params: WP64, log_scale: D64,
+def aft_read_body(i: Int, kind: Int, read_kind: Int, eps: D64, x: WP64, p: Int, params: WP64, log_scale: D64,
                   times: WP64, nt: Int, dst: WP64, m: Int):
     """Row i of an AFT prediction: eta = intercept + x . beta (j ascending); then the survival function or the
     cumulative hazard at the nt times (dst[c * m + i]), the time exp(eta + sigma eps) of a percentile, or the
@@ -124,10 +124,10 @@ def aft_read_body(i: Int, kind: Int, read: Int, eps: D64, x: WP64, p: Int, param
     for j in range(p):  # covariates, ascending
         eta = dadd(eta, dmul(x[i * p + j], params[j]))
     var sigma = dexp(log_scale)
-    if read == _PERCENTILE:
+    if read_kind == _PERCENTILE:
         dst[i] = dexp(dadd(eta, dmul(sigma, eps)))
         return
-    if read == _EXPECTATION:
+    if read_kind == _EXPECTATION:
         dst[i] = d_aft_expectation(kind, eta, log_scale)
         return
     var inv = dexp(dneg(log_scale))
@@ -147,7 +147,7 @@ def aft_read_body(i: Int, kind: Int, read: Int, eps: D64, x: WP64, p: Int, param
             else:
                 cum = dexp(w)
                 surv = dexp(dneg(cum))
-        dst[c * m + i] = surv if read == _SURVIVAL else cum
+        dst[c * m + i] = surv if read_kind == _SURVIVAL else cum
 
 
 @always_inline
@@ -235,16 +235,16 @@ def survx_reads_host(address: Int, count: Int) raises:
     var nb = r[R_NB]
     if op == READ_AFT:
         var kind = r[R_KIND]
-        var read = r[R_READ]
+        var read_kind = r[R_READ]
         var eps = word_at(r, R_EPS)
         var log_scale = word_at(r, R_LOGS)
         var units = tasks_for(m, m * (p + nt + 1))
         var chunk = host_predict_chunk(m, units)
 
-        def aft_rows(unit: Int) {imm chunk, imm m, imm kind, imm read, imm eps, imm x, imm p, imm params,
+        def aft_rows(unit: Int) {imm chunk, imm m, imm kind, imm read_kind, imm eps, imm x, imm p, imm params,
                                  imm log_scale, imm times, imm nt, imm dst}:
             for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-                aft_read_body(i, kind, read, eps, x, p, params, log_scale, times, nt, dst, m)
+                aft_read_body(i, kind, read_kind, eps, x, p, params, log_scale, times, nt, dst, m)
 
         host_parallelize(aft_rows, units)
         return

@@ -1207,7 +1207,7 @@ def no_build_spectral2d_backward(mut p: NoProgram, go: Int, x: Int, w: Int, dx: 
 
 
 def no_build_deeponet(mut p: NoProgram, u: Int, yq: Int, bw: List[Int], bb: List[Int], bdims: List[Int],
-                      tw: List[Int], tb: List[Int], tdims: List[Int], bias: Int, out: Int, batch: Int, points: Int,
+                      tw: List[Int], tb: List[Int], tdims: List[Int], bias: Int, y_out: Int, batch: Int, points: Int,
                       act: Int) -> List[Int]:
     """DeepONet forward (DeepXDE's DeepONet, unstacked): the branch net on u (batch, sensors), its hidden layers
     activated and its last layer linear; the trunk net on the query points (points, dims), EVERY layer activated;
@@ -1230,7 +1230,7 @@ def no_build_deeponet(mut p: NoProgram, u: Int, yq: Int, bw: List[Int], bb: List
         made.append(o)
         t = o
     var width = bdims[nb]
-    st_linear(p, h, t, bias, out, NO_NONE, batch, width, points, NO_BIAS_SCALAR, NO_ACT_NONE, width)
+    st_linear(p, h, t, bias, y_out, NO_NONE, batch, width, points, NO_BIAS_SCALAR, NO_ACT_NONE, width)
     return made^
 
 
@@ -1240,8 +1240,8 @@ def no_build_deeponet_backward(mut p: NoProgram, go: Int, u: Int, yq: Int, bw: L
                                points: Int, act: Int):
     """DeepONet backward: the head (dbias = the sum of g; d branch = g trunk; d trunk = g^T branch), then each net's
     layers in reverse (the activation's backward read from the layer's output)."""
-    var out = p.scratch(batch * points)
-    var made = no_build_deeponet(p, u, yq, bw, bb, bdims, tw, tb, tdims, bias, out, batch, points, act)
+    var y_out = p.scratch(batch * points)
+    var made = no_build_deeponet(p, u, yq, bw, bb, bdims, tw, tb, tdims, bias, y_out, batch, points, act)
     var nb = len(bw)
     var nt = len(tw)
     var hb = made[nb - 1]
