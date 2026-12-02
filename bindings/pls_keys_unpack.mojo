@@ -48,7 +48,6 @@ struct PlsKeys(Defaultable, Movable):
     var k_numeric_mode_: PythonObject
     var k_output_context: PythonObject
     var k_pls_canonical_class: PythonObject
-    var k_pls_metric_owner: PythonObject
     var k_pls_regression_class: PythonObject
     var k_scalar_types: PythonObject
     var k_scale: PythonObject
@@ -81,7 +80,6 @@ struct PlsKeys(Defaultable, Movable):
         self.k_numeric_mode_ = PythonObject(None)
         self.k_output_context = PythonObject(None)
         self.k_pls_canonical_class = PythonObject(None)
-        self.k_pls_metric_owner = PythonObject(None)
         self.k_pls_regression_class = PythonObject(None)
         self.k_scalar_types = PythonObject(None)
         self.k_scale = PythonObject(None)
@@ -118,7 +116,6 @@ def _pls_keys_fill(nk: UnsafePointer[PlsKeys, MutUntrackedOrigin]) raises:
     nk[].k_numeric_mode_ = py_key("numeric_mode_")
     nk[].k_output_context = py_key("output_context")
     nk[].k_pls_canonical_class = py_key("pls_canonical_class")
-    nk[].k_pls_metric_owner = py_key("pls_metric_owner")
     nk[].k_pls_regression_class = py_key("pls_regression_class")
     nk[].k_scalar_types = py_key("scalar_types")
     nk[].k_scale = py_key("scale")

@@ -32,8 +32,7 @@ from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.parallel_public_result_door import parallel_public_result
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_input_unpack import admit_f32
-from bindings.metrics_cls_native_unpack import metrics_cls_operation
-from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
+from bindings.mcls_cluster_door import mcls_score_r2
 from bindings.decomp_kit_native_door import (
     DecompDoor, decomp_entries_routed, decomp_kit_device_operation, decomp_kit_numeric_mode_used, decomp_kit_unpack,
 )
@@ -98,21 +97,18 @@ def pls_operation(model: PythonObject, operation: Int, args: PythonObject, conte
     if operation == PLS_OPN_SCORE:
         # `RegressorScoreMixin.score`: y as float32 (`as_f32_c(y, ndim=None,
         # name="y")`), the native predict, then `metrics.r2_score(y, pred,
-        # sample_weight=..., numeric_mode=...)` through the metrics owner
-        # (`family_mcls_r2`, the entry r2_score calls, with its arguments);
+        # sample_weight=..., numeric_mode=...)`'s R^2 on the SCORE binding
+        # (`mcls_score_r2`, as the k-NN, radius, KernelRidge and SVGP scores;
+        # lane untangle-bridges-2, 2026-12-02: was the metrics owner's
+        # `family_mcls_r2` with the whole metrics binding);
         # args: (X, y, sample_weight); binding selection remains native.
-        var owner = py_get(context, nk[].k_pls_metric_owner)
-        if owner is None:
-            raise Error("NotImplementedError: mojolearn: the PLS score needs the native metrics owner "
-                        + "(family_mcls_r2); this install does not carry it")
-        var binding = pls_score_binding(model, fields, owner[1])
+        var binding = pls_score_binding(model, fields, context)
         var truth = admit_f32(args[1], -1, "y", context, finite=False)
         var prediction = pls_operation(model, PLS_OPN_PREDICT, Python.tuple(args[0]), context, fields, state, captured_x,
                                        None, x_deferred, x_pin)
         var mode = py_get(fields, nk[].k_numeric_mode)
-        var r2 = metrics_cls_operation(PythonObject(None), MCLS_OPN_FAMILY_MCLS_R2,
-                         Python.tuple(binding, truth.array, prediction, args[2], PythonObject("uniform_average"),
-                                      PythonObject(True), mode), owner[1])
+        var r2 = mcls_score_r2(Python.tuple(binding, truth.array, prediction, args[2], PythonObject("uniform_average"),
+                                            PythonObject(True), mode), context)
         _ = truth^
         return r2
     pls_check_fitted(model, fields)

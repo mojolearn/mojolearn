@@ -370,11 +370,9 @@ class CCA(_PLS):
 
 from ._native_decomp_kit_bridge import connect_public as _connect_decomp_kit  # noqa: E402
 # The native PLS owner (bindings/pls_native_door.mojo): PLSRegression, PLSCanonical, CCA.
-# `score` runs R^2 through the native metrics owner (family_mcls_r2) inside
-# the same call. Import connects the metrics tables; the native PLS owner
-# selects and checks the current binding after entering compiled code.
-from . import _metrics_impl as _pls_metrics  # noqa: E402,F401
-_native_family_bridge.connect_bindings("_mojolearn_metrics")
+# `score` runs R^2 on the score binding (`_mojolearn_score`, bindings/pls_native_door.mojo `mcls_score_r2`)
+# inside the same call; the native PLS owner selects and checks the binding after entering compiled code.
+# (lane untangle-bridges-2, 2026-12-02: it connected `_metrics_impl` and the whole metrics binding here.)
+_native_family_bridge.connect_bindings("_mojolearn_score")
 _PLS_CALL, _PLS_CONTEXT = _connect_decomp_kit("pls_native_call", pls_regression_class=PLSRegression,
-                                              pls_canonical_class=PLSCanonical, pls_cca_class=CCA,
-                                              pls_metric_owner=_native_family_bridge.connect("metrics"))
+                                              pls_canonical_class=PLSCanonical, pls_cca_class=CCA)

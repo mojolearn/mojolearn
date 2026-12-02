@@ -521,10 +521,11 @@ def pls_check_fitted(model: PythonObject, fields: PythonObject) raises:
 
 
 def pls_score_binding(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The SCORE binding (`_mojolearn_score`: r2_score / r2_score_weighted, one body with the metrics binding's)
+    of the estimator's mode and device, with the mode refusals and the binary's read-back. Lane
+    untangle-bridges-2 (2026-12-02): it was the whole metrics binding (`_mojolearn_metrics`), which
+    `_decomp_pls.py` connected at import for this score alone, so a metric edit re-recorded every PLS lane."""
     var nk = pls_keys()
-    # `_metrics_impl._get_binding` belongs to this whole public operation.
-    # Use the import-connected provider and preserve its metrics-specific
-    # mode refusals/readback before invoking the existing native metric owner.
     var mode = py_get(fields, nk[].k_numeric_mode)
     var b = native_loaded_module("builtins")
     var expected = String("")
@@ -541,14 +542,12 @@ def pls_score_binding(model: PythonObject, fields: PythonObject, context: Python
             raise Error("numeric_mode must be 'fast' or 'identical'")
         expected = String(py=py_call(py_call(mode.strip).lower))
     answer_mode_word(expected, MODE_FAMILY_PLS)
-    # The metrics module of the ESTIMATOR'S device (its binding route), not the process set.
-    var module = estimator_binding_routed(model, mode, "_mojolearn_metrics", context, False)
-    var reader = neural_descriptor_entry(module, "metrics_numeric_mode", False)
-    if reader is None:
-        reader = neural_descriptor_entry(module, "umap_numeric_mode", False)
+    # The score module of the ESTIMATOR'S device (its binding route), not the process set.
+    var module = estimator_binding_routed(model, mode, "_mojolearn_score", context, False)
+    var reader = neural_descriptor_entry(module, "score_numeric_mode", False)
     if reader is not None:
         var word = Int(py=py_call(reader))
         var actual = String("fast") if word == 0 else (String("identical") if word == 1 else String("None"))
         if actual != expected:
-            raise Error("RuntimeError: mojolearn metrics: requested " + expected + ", binary reports " + actual + "; rebuild it")
+            raise Error("RuntimeError: mojolearn score: requested " + expected + ", binary reports " + actual + "; rebuild it")
     return module
