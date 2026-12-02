@@ -342,7 +342,8 @@ def _kernel_cell[
         # the device polynomial epilogue (DEVIATION 1663): float32 calls its body
         # (`poly_epilogue_cell`); the float64 oracle keeps the same statements
         # in float64, which the device does not have.
-        var acc: Scalar[dt]
+        # Initialized before the `comptime if` so it is definitely assigned whichever arm is compiled.
+        var acc = Scalar[dt](1)
         comptime if dt == DType.float32:
             acc = rebind[Scalar[dt]](poly_epilogue_cell(
                 rebind[Float32](dot), Float32(kp.gamma), Float32(kp.coef0), kp.degree))
@@ -350,7 +351,6 @@ def _kernel_cell[
             var t = _flush[dt](
                 _mad[dt](Scalar[dt](kp.gamma), _flush[dt](dot), Scalar[dt](kp.coef0))
             )
-            acc = Scalar[dt](1)
             for _ in range(kp.degree):
                 acc = _flush[dt](_mul[dt](acc, t))
         comptime if SMO_ORACLE_HOST_SABOTAGE:
