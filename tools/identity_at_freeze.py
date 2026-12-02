@@ -116,6 +116,20 @@ def source_equal(root, a, b, admission=False):
     return not rest
 
 
+def without_admission_patch(root, commit, paths):
+    """PATHS less the VERIFY_FIXTURES whose bytes at COMMIT equal the bytes at ROOT's HEAD (the freeze the admission
+    tree is checked out at): their only change since COMMIT is the admission's own uncommitted verify patch, which
+    source_equal(admission=True) already accepts for the freeze. A fixture that changed between COMMIT and the freeze
+    stays in, so its lanes are judged as before (fail closed)."""
+    out = []
+    for p in paths:
+        if p in VERIFY_FIXTURES and subprocess.run(["git", "-C", str(root), "diff", "--quiet", commit, "HEAD", "--", p],
+                                                   capture_output=True).returncode == 0:
+            continue
+        out.append(p)
+    return out
+
+
 def is_placeholder(ent):
     return str((ent or {}).get("ref") or "").startswith("n/a:")
 

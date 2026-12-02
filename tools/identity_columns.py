@@ -1133,7 +1133,11 @@ def cmd_reuse_check(args):
             # the same commit: identity_at_freeze.RECORD_OUTPUTS) are never a lane input, so they cannot make an
             # older record's lane closure "changed" (0.9.0 resume 2026-12-02: the freshly admitted
             # _verification_light_reference.py read as an unattributed path and refused every same-freeze record)
-            paths = identity_at_freeze.source_paths(lane_select.changed_paths(commit))
+            # The approved post-freeze verify-fixture patch (identity_at_freeze.VERIFY_FIXTURES) is not a lane change
+            # either when the record's commit holds the freeze's bytes of that file (0.9.0 resume 5: 8 lanes reach
+            # _verify_api_estimators only for `dataset`, which the patch does not touch, and were refused)
+            paths = identity_at_freeze.without_admission_patch(
+                ROOT, commit, identity_at_freeze.source_paths(lane_select.changed_paths(commit)))
             sel = lane_select.select_cached(paths, ref=commit, backend=CLASS_BACKEND.get(cls), stop_when=lanes)
         except lane_select.LaneMapFailed:
             raise
