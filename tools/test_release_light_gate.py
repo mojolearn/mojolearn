@@ -9,6 +9,7 @@ import pytest
 
 import autograd_artifact_reuse as reuse
 import gate_autograd_artifacts as artifacts
+import adapter_gate
 import autograd_smoke
 import gate_smoke_box as gate
 import release_gate_profiles as profiles
@@ -43,7 +44,9 @@ def test_light_admission_has_actual_counts_and_no_invented_performance(light):
     assert receipt["measured_pairs"] is None
     counts = {row["id"]: row["completed"] for row in receipt["coverage"]}
     assert counts == {"install": 2, "installed-correctness": 11, "autograd-artifacts": len(autograd_smoke.ENTRIES),
-                      "adapters": 3}  # the registry's entries (lm-tape and dropout left it: 906614f138, aaa6bdc46c)
+                      "adapters": len(adapter_gate.PHASES)}
+    # the registry's entries (lm-tape and dropout left it: 906614f138, aaa6bdc46c); adapters counts the framework
+    # phases, one since the MAX operations were retired (4cf5cfb1c5: run-torch is the one phase)
 
 
 @pytest.mark.parametrize("change", ["profile", "campaign", "missing-correctness", "missing-job", "job-timeout",
@@ -60,7 +63,7 @@ def test_light_refuses_incomplete_or_relabelled_results(light, change):
     elif change == "wrong-vendor": report["correctness"]["installed"]["vendor"] = "hip"
     elif change == "wrong-wheel": report["candidate"] = dict(report["candidate"], wheels={"wrong": "0" * 64})
     elif change == "autograd-started": report["autograd_counts"] = {"ok": 23, "STARTED": 1}
-    elif change == "missing-adapter": report["adapters"]["phases"].pop("max-training")
+    elif change == "missing-adapter": report["adapters"]["phases"].pop("run-torch")
     elif change == "total-timeout": report["budget"]["elapsed_seconds"] = 1801
     elif change == "nan-time": report["correctness"]["jobs"][0]["elapsed_seconds"] = float("nan")
     with pytest.raises(ValueError):

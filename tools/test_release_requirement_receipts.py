@@ -204,7 +204,7 @@ class CandidateReceiptTests(unittest.TestCase):
                 elif case == "missing pairs":
                     gate["measure"]["pairs"]["unchecked"] = [dict(race="missing", arm="torch", reason="no evidence")]
                 elif case == "missing phase":
-                    gate["adapters"]["phases"].pop("max-training")
+                    gate["adapters"]["phases"].pop("run-torch")  # the one phase since 4cf5cfb1c5
                 elif case == "wrong source":
                     gate["autograd_artifacts"]["source_commit"] = "e" * 40
                 elif case == "missing binary":
