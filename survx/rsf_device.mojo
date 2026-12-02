@@ -32,7 +32,7 @@ from survx.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
     FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
-    PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES,
+    PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, PW_OUTPUTS, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
 )
 
 comptime RSF_TPB = 64
@@ -218,10 +218,15 @@ def rsf_predict_device(a: List[Int], p: List[Int]) raises:
             Int32(slots), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(RSF_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    if T > 0:
+    # only the outputs the caller reads leave the device (PW_OUTPUTS; lane care-review-trees: before, both (n, T)
+    # curve arrays were downloaded on every call, `predict`'s risk-only call included)
+    var outputs = p[PW_OUTPUTS]
+    if T > 0 and (outputs & RSF_OUT_CHF) != 0:
         _download(ctx, dchf, n * T, a[6])
+    if T > 0 and (outputs & RSF_OUT_SURV) != 0:
         _download(ctx, dsurv, n * T, a[7])
-    _download(ctx, drisk, n, a[8])
+    if (outputs & RSF_OUT_RISK) != 0:
+        _download(ctx, drisk, n, a[8])
     _ = dx^
     _ = doff^
     _ = dcol^

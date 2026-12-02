@@ -13,6 +13,7 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
                     curves_out, info_out
     3   predict     x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
                     risk_out
+        (PW_OUTPUTS: the outputs the caller reads, RSF_OUT_* bits; the device column downloads only those)
 
 x is row-major float32 (n x d). The fit's node arrays are written up to the forest's node count (info_out[0]); the
 door allocates them at the bound `rsf_node_bound` and keeps the written prefix. A node's curves are 2 * slots words
@@ -68,7 +69,16 @@ comptime PW_D = 1
 comptime PW_TREES = 2
 comptime PW_SLOTS = 3
 comptime PW_NODES = 4
-comptime PW_LEN = 5
+#: The outputs the caller reads (lane care-review-trees, 2026-12-02): bits RSF_OUT_RISK | RSF_OUT_CHF | RSF_OUT_SURV.
+#: The device column downloads only these; the walk still computes all three on the device (one body), so every
+#: word it returns is the word it returned before. Before, every predict call downloaded the two (n, T) curve arrays
+#: even for `predict` (risk only, n words): 2 n T words device-to-host per call that nothing read.
+comptime PW_OUTPUTS = 5
+comptime PW_LEN = 6
+comptime RSF_OUT_RISK = 1
+comptime RSF_OUT_CHF = 2
+comptime RSF_OUT_SURV = 4
+comptime RSF_OUT_ALL = 7
 
 #: The host builder's criterion code for the log-rank statistic (survx/registration/rf_oracle_logrank.patch adds it
 #: to ensemble/host/rf_oracle.mojo beside RF_GINI .. RF_CRITERION_END = 7).
@@ -123,3 +133,5 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
             raise Error("survx rsf native ABI: plan word " + String(i) + " out of range: " + String(p[i]))
     if p[0] < 1:
         raise Error("survx rsf native ABI: the row count must be at least 1")
+    if op == RSF_OP_PREDICT and (p[PW_OUTPUTS] < 1 or p[PW_OUTPUTS] > RSF_OUT_ALL):
+        raise Error("survx rsf native ABI: predict outputs word out of range: " + String(p[PW_OUTPUTS]))
