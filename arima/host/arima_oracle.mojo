@@ -124,6 +124,8 @@ from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
+from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
+from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
 from checks.numerics import (
     ftz,
     identical_exp,
@@ -168,10 +170,6 @@ comptime AH_RD_MAX = 8
 comptime AH_RD2_MAX = 64
 comptime AH_LOG_2PI = Float32(1.8378770664093453)
 
-#: `LYAP_R_MAX`, `LYAP_R2_MAX` (`linalg/batched/matrix.mojo:74-75`) and the
-#: Kronecker system's largest size.
-comptime AH_LYAP_R2_MAX = 25
-comptime AH_KRON_MAX = 625
 
 #: `LS_MAX_COLS`, `LS_RANK_TOL` (`least_squares.mojo:104-107`).
 comptime AH_LS_MAX_COLS = 17
@@ -657,85 +655,14 @@ def _batched_jones(
 
 
 @always_inline
-def _param_to_poly(is_ar: Bool, param0: Float32, idx: Int, lags: Int) -> Float32:
-    """`param_to_poly` (`arima_helpers.mojo:49-57`)."""
-    if idx > lags:
-        return Float32(0.0)
-    elif idx != 0:
-        return -param0 if is_ar else param0
-    return Float32(1.0)
-
-
 @always_inline
-def _reduced_polynomial(is_ar: Bool, coef0: Float32, coef1: Float32) -> Float32:
-    """`reduced_polynomial` (`arima_helpers.mojo:61-65`): one rounding, the
-    sign after (so an AR zero product is -0.0)."""
-    var prod = ftz(coef0 * coef1)
-    return -prod if is_ar else prod
+def _af(p: MutPointer[Float32, MutUntrackedOrigin]) -> MutPointer[Float32, MutAnyOrigin]:
+    """A host list pointer as the device bodies' pointer type (the same address)."""
+    return MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(p))
 
 
-def _lu_inverse(
-    mut a: Array[Float32, AH_KRON_MAX],
-    mut inv: Array[Float32, AH_KRON_MAX],
-    n: Int,
-) -> Int32:
-    """`lu_inverse` (`linalg/batched/matrix.mojo:79-148`): getrf with the
-    first-largest pivot over flushed magnitudes, the raw row swap, `l =
-    ftz(ftz(a) / pivot)`, the fused trailing update; then getri column by
-    column through the swaps, unit-L forward and U backward substitution,
-    ascending folds. 0, or `j + 1` at the first zero pivot."""
-    var piv = Array[Int, 25](fill=0)
-    for j in range(n):
-        var best = j
-        var best_mag = abs(ftz(a[j + j * n]))
-        for i in range(j + 1, n):
-            var m = abs(ftz(a[i + j * n]))
-            if m > best_mag:
-                best_mag = m
-                best = i
-        piv[j] = best
-        if best != j:
-            for c in range(n):
-                var t0 = a[j + c * n]
-                a[j + c * n] = a[best + c * n]
-                a[best + c * n] = t0
-        var pivot = ftz(a[j + j * n])
-        if pivot == Float32(0.0):
-            return Int32(j + 1)
-        for i in range(j + 1, n):
-            var l = ftz(ftz(a[i + j * n]) / pivot)
-            a[i + j * n] = l
-            for c in range(j + 1, n):
-                var u = ftz(a[j + c * n])
-                var cur = ftz(a[i + c * n])
-                a[i + c * n] = ftz(identical_mul_add(-l, u, cur))
-    for col in range(n):
-        for i in range(n):
-            inv[i + col * n] = Float32(1.0) if i == col else Float32(0.0)
-        for j in range(n):
-            var pj = piv[j]
-            if pj != j:
-                var t0 = inv[j + col * n]
-                inv[j + col * n] = inv[pj + col * n]
-                inv[pj + col * n] = t0
-        for i in range(n):
-            var acc = ftz(inv[i + col * n])
-            for k in range(i):
-                var l = ftz(a[i + k * n])
-                var yk = ftz(inv[k + col * n])
-                acc = ftz(identical_mul_add(-l, yk, acc))
-            inv[i + col * n] = acc
-        var i = n - 1
-        while i >= 0:
-            var acc = ftz(inv[i + col * n])
-            for k in range(i + 1, n):
-                var u = ftz(a[i + k * n])
-                var xk = ftz(inv[k + col * n])
-                acc = ftz(identical_mul_add(-u, xk, acc))
-            var d = ftz(a[i + i * n])
-            inv[i + col * n] = ftz(acc / d)
-            i -= 1
-    return Int32(0)
+# `_param_to_poly`, `_reduced_polynomial` and `_lu_inverse`, this file's restatements of the device helpers, are
+# removed (lane one-body, 2026-12-02): the init runs the device bodies of arima/impl/kalman_init_body.mojo.
 
 
 @always_inline
@@ -864,114 +791,64 @@ def _kalman(
     var alpha_all_p = host_list_ptr(alpha_all)
     var info0_p = _i32_ptr(info0)
 
+    # The device's two init kernels' bodies per series (arima/impl/batched_kalman.mojo
+    # `init_kalman_matrices_body`, `kalman_init_state_body`; lane one-body, 2026-12-02):
+    # the same workspaces, one slot per series, so a series reads and writes its own.
+    var z_all = _zeros(rd * batch_size)
+    var r_all = _zeros(rd * batch_size)
+    var rq_all = _zeros(rd * batch_size)
+    var imaa_all = _zeros(r2 * r2 * batch_size)
+    var imaa_inv_all = _zeros(r2 * r2 * batch_size)
+    var vecq_all = _zeros(r2 * batch_size)
+    var imt_all = _zeros(r2 * batch_size)
+    var imt_inv_all = _zeros(r2 * batch_size)
+    var piv_all = List[Int32](length=LYAP_R2_MAX * batch_size, fill=Int32(0))
+    var guards = List[UInt8](length=batch_size, fill=UInt8(0))
+    var a_ar = _af(ar_p)
+    var a_ma = _af(ma_p)
+    var a_sar = _af(sar_p)
+    var a_sma = _af(sma_p)
+    var a_z = _af(host_list_ptr(z_all))
+    var a_r = _af(host_list_ptr(r_all))
+    var a_t = _af(T_all_p)
+    var a_g = MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=Int(guards.unsafe_ptr()))
+    var a_s2 = _af(sigma2_p)
+    var a_mu = _af(mu_p)
+    var a_rq = _af(host_list_ptr(rq_all))
+    var a_rqr = _af(RQR_all_p)
+    var a_p = _af(P_all_p)
+    var a_al = _af(alpha_all_p)
+    var a_imaa = _af(host_list_ptr(imaa_all))
+    var a_imaai = _af(host_list_ptr(imaa_inv_all))
+    var a_piv = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(piv_all.unsafe_ptr()))
+    var a_vq = _af(host_list_ptr(vecq_all))
+    var a_imt = _af(host_list_ptr(imt_all))
+    var a_imti = _af(host_list_ptr(imt_inv_all))
+    var a_info = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(info0_p))
+    var intercept = k_trend != 0
+
     def _init_series(c: Int) {imm}:
         for bid in range(c * chunk, min((c + 1) * chunk, batch_size)):
-            # -- init_batched_kalman_matrices_kernel (:149-235), n_diff = 0
-            var R = Array[Float32, AH_RD_MAX](fill=Float32(0.0))
-            var T = Array[Float32, AH_RD2_MAX](fill=Float32(0.0))
-            R[n_diff] = Float32(1.0)
-            for i in range(n_theta):
-                var idx = i + 1
-                var idx1 = idx // s if s != 0 else 0
-                var idx0 = idx - s * idx1
-                var c0 = _param_to_poly(False, ma_p[bid * q + idx0 - 1] if (idx0 != 0 and idx0 <= q) else Float32(0.0), idx0, q)
-                var c1 = _param_to_poly(False, sma_p[bid * Q + idx1 - 1] if (idx1 != 0 and idx1 <= Q) else Float32(0.0), idx1, Q)
-                R[n_diff + i + 1] = _reduced_polynomial(False, c0, c1)
-            for i in range(n_phi):
-                var idx = i + 1
-                var idx1 = idx // s if s != 0 else 0
-                var idx0 = idx - s * idx1
-                var c0 = _param_to_poly(True, ar_p[bid * p + idx0 - 1] if (idx0 != 0 and idx0 <= p) else Float32(0.0), idx0, p)
-                var c1 = _param_to_poly(True, sar_p[bid * P + idx1 - 1] if (idx1 != 0 and idx1 <= P) else Float32(0.0), idx1, P)
-                T[n_diff * (rd + 1) + i] = _reduced_polynomial(True, c0, c1)
-            for i in range(r - 1):
-                T[(n_diff + i + 1) * rd + n_diff + i] = Float32(1.0)
-            if rd == 2 and p == 2:
-                var t1 = ftz(T[1])
-                if abs(ftz(t1 + Float32(1.0))) < Float32(0.01):
-                    T[1] = Float32(-0.99)
-
-            # -- kalman_init_state_kernel (:243-373)
-            var info = Int32(0)
-            var RQ = Array[Float32, AH_RD_MAX](fill=Float32(0.0))
-            var RQR = Array[Float32, AH_RD2_MAX](fill=Float32(0.0))
-            var Pm = Array[Float32, AH_RD2_MAX](fill=Float32(0.0))
-            var alpha = Array[Float32, AH_RD_MAX](fill=Float32(0.0))
-            var sigma2 = ftz(sigma2_p[bid])
-            for i in range(rd):
-                RQ[i] = ftz(ftz(R[i]) * sigma2)
-            for j in range(rd):
-                var rj = ftz(R[j])
-                for i in range(rd):
-                    RQR[i + j * rd] = ftz(ftz(RQ[i]) * rj)
-            # `kron_minus_identity` (matrix.mojo:152-180): I - A (x) A, two
-            # roundings per cell with the exact -1.
-            var imaa = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-            var imaa_inv = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-            for ia in range(r):
-                for ja in range(r):
-                    var a_ia_ja = -ftz(T[(ia + n_diff) + (ja + n_diff) * rd])
-                    for ib in range(r):
-                        for jb in range(r):
-                            var i_ab = ia * r + ib
-                            var j_ab = ja * r + jb
-                            var b_val = ftz(T[(ib + n_diff) + (jb + n_diff) * rd])
-                            var v = ftz(a_ia_ja * b_val)
-                            if i_ab == j_ab:
-                                v = ftz(v + Float32(1.0))
-                            imaa[i_ab + j_ab * r2] = v
-            var inf1 = _lu_inverse(imaa, imaa_inv, r2)
-            if inf1 != Int32(0):
-                info = inf1
-            else:
-                var vecq = Array[Float32, AH_LYAP_R2_MAX](fill=Float32(0.0))
-                for j in range(r):
-                    for i in range(r):
-                        vecq[i + j * r] = ftz(RQR[(i + n_diff) + (j + n_diff) * rd])
-                var xloc = Array[Float32, AH_LYAP_R2_MAX](fill=Float32(0.0))
-                for i in range(r2):
-                    var acc = Float32(0.0)
-                    for k in range(r2):
-                        var av = ftz(imaa_inv[i + k * r2])
-                        var xv = ftz(vecq[k])
-                        acc = ftz(identical_mul_add(av, xv, acc))
-                    xloc[i] = acc
-                for j in range(r):
-                    for i in range(r):
-                        Pm[(i + n_diff) + (j + n_diff) * rd] = xloc[i + j * r]
-            if k_trend != 0:
-                var imt = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-                var imt_inv = Array[Float32, AH_KRON_MAX](fill=Float32(0.0))
-                for j in range(r):
-                    for i in range(r):
-                        var delta = Float32(1.0) if i == j else Float32(0.0)
-                        var tij = ftz(T[(i + n_diff) + (j + n_diff) * rd])
-                        imt[i + j * r] = ftz(delta - tij)
-                if r == 1:
-                    var v = imt[0]
-                    if abs(v) < Float32(1e-3):
-                        # raft::signPrim: signbit(x) ? -1 : +1
-                        var neg = (bitcast[DType.uint32](v) >> 31) != 0
-                        imt[0] = Float32(-1e-3) if neg else Float32(1e-3)
-                var inf2 = _lu_inverse(imt, imt_inv, r)
-                if inf2 != Int32(0) and info == Int32(0):
-                    info = inf2
-                var mu = ftz(mu_p[bid])
-                if inf2 == Int32(0):
-                    for i in range(r):
-                        alpha[i + n_diff] = ftz(ftz(imt_inv[i]) * mu)
-            info0_p[bid] = info
-            for i in range(rd2):
-                T_all_p[bid * rd2 + i] = T[i]
-                RQR_all_p[bid * rd2 + i] = RQR[i]
-                P_all_p[bid * rd2 + i] = Pm[i]
-            for i in range(rd):
-                alpha_all_p[bid * rd + i] = alpha[i]
+            init_kalman_matrices_body(bid, a_ar, a_ma, a_sar, a_sma, a_z, a_r, a_t, a_g, p, 0, q, P, 0, Q, s)
+            kalman_init_state_body(
+                bid, a_r, a_t, a_s2, a_mu, a_rq, a_rqr, a_p, a_al, a_imaa, a_imaai, a_piv, a_vq, a_imt, a_imti,
+                a_info, a_g, rd, r, n_diff, intercept,
+            )
 
     if tasks <= 1:
         _init_series(0)
     else:
         host_parallelize(_init_series, tasks)
+    _ = len(z_all)  # the pointers above read these lists through the tasks
+    _ = len(r_all)
+    _ = len(rq_all)
+    _ = len(imaa_all)
+    _ = len(imaa_inv_all)
+    _ = len(vecq_all)
+    _ = len(imt_all)
+    _ = len(imt_inv_all)
+    _ = len(piv_all)
+    _ = len(guards)
 
     for b in range(batch_size):
         if info0[b] != Int32(0) and refuse:

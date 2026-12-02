@@ -61,7 +61,7 @@ from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_fill
 from gemm.contract import contract_leaf_size
 from glm.impl.center_device import col_means_buf, col_sums_pair_buf
-from glm.impl.linalg.detail.lstsq import ols_equilibration_scale
+from glm.impl.ols_cells import ols_equilibration_scale
 from glm.impl.gram_solve_cells import gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
 from core.classical_identical_controls.fg_linear_controls import (
     IDN_GFF_GRAM_TILED,

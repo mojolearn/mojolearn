@@ -141,11 +141,7 @@ from arima.impl.linalg.batched.matrix import (
     kron_minus_identity,
     lu_inverse,
 )
-from arima.impl.timeSeries.arima_helpers import (
-    param_to_poly,
-    reduced_poly_indices,
-    reduced_polynomial,
-)
+from arima.impl.kalman_init_body import KAPPA, init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_log, identical_mul_add
 from std.sys.compile import is_defined
@@ -155,7 +151,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 comptime RD_MAX = 8
 comptime RD2_MAX = RD_MAX * RD_MAX
 comptime LOG_2PI = Float32(1.8378770664093453)
-comptime KAPPA = Float32(1e6)
+# KAPPA (the diffuse prior) lives in arima/impl/kalman_init_body.mojo with the init bodies.
 # AFCL-P12: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
 # Two SIMD groups per block amortize scheduling for independent series; each
 # lane retains the full Kalman recurrence and its state. Register pressure can
@@ -299,75 +295,10 @@ def init_batched_kalman_matrices_kernel(
     var bid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if bid >= Int(nb_in):
         return
-    var p = Int(p_in)
-    var d = Int(d_in)
-    var q = Int(q_in)
-    var P = Int(P_in)
-    var D = Int(D_in)
-    var Q = Int(Q_in)
-    var s = Int(s_in)
-    var n_diff = d + s * D
-    var n_phi = p + s * P
-    var n_theta = q + s * Q
-    var r = n_phi if n_phi > n_theta + 1 else n_theta + 1
-    var rd = n_diff + r
-    var zb = bid * rd
-    var tb = bid * rd * rd
-    for i in range(rd):
-        d_Z_b.unsafe_store(zb + i, Float32(0.0))
-        d_R_b.unsafe_store(zb + i, Float32(0.0))
-    for i in range(rd * rd):
-        d_T_b.unsafe_store(tb + i, Float32(0.0))
-
-    # Z = [ 1 | 0 . . 0 1 0 . . 0 1 | 1 0 . . 0 ]
-    for i in range(d):
-        d_Z_b.unsafe_store(zb + i, Float32(1.0))
-    for i in range(1, D + 1):
-        d_Z_b.unsafe_store(zb + d + i * s - 1, Float32(1.0))
-    d_Z_b.unsafe_store(zb + n_diff, Float32(1.0))
-
-    # R = [ 0 .. 0 | 1 theta_1 .. theta_{r-1} ]
-    d_R_b.unsafe_store(zb + n_diff, Float32(1.0))
-    for i in range(n_theta):
-        var ix = reduced_poly_indices(i + 1, s)
-        var c0 = param_to_poly(False, d_ma.unsafe_load(bid * q + ix[0] - 1) if (ix[0] != 0 and ix[0] <= q) else Float32(0.0), ix[0], q)
-        var c1 = param_to_poly(False, d_sma.unsafe_load(bid * Q + ix[1] - 1) if (ix[1] != 0 and ix[1] <= Q) else Float32(0.0), ix[1], Q)
-        d_R_b.unsafe_store(zb + n_diff + i + 1, reduced_polynomial(False, c0, c1))
-
-    # T: 1. differencing component
-    for i in range(d):
-        for j in range(i, d):
-            d_T_b.unsafe_store(tb + j * rd + i, Float32(1.0))
-    for id_ in range(d):
-        d_T_b.unsafe_store(tb + n_diff * rd + id_, Float32(1.0))
-        for iD in range(1, D + 1):
-            d_T_b.unsafe_store(tb + (d + s * iD - 1) * rd + id_, Float32(1.0))
-    # 2. seasonal differencing component
-    for iD in range(D):
-        var offset = d + iD * s
-        for i in range(s - 1):
-            d_T_b.unsafe_store(tb + (offset + i) * rd + offset + i + 1, Float32(1.0))
-        d_T_b.unsafe_store(tb + (offset + s - 1) * rd + offset, Float32(1.0))
-        d_T_b.unsafe_store(tb + n_diff * rd + offset, Float32(1.0))
-    if D == 2:
-        d_T_b.unsafe_store(tb + (n_diff - 1) * rd + d, Float32(1.0))
-    # 3. auto-regressive component
-    for i in range(n_phi):
-        var ix = reduced_poly_indices(i + 1, s)
-        var c0 = param_to_poly(True, d_ar.unsafe_load(bid * p + ix[0] - 1) if (ix[0] != 0 and ix[0] <= p) else Float32(0.0), ix[0], p)
-        var c1 = param_to_poly(True, d_sar.unsafe_load(bid * P + ix[1] - 1) if (ix[1] != 0 and ix[1] <= P) else Float32(0.0), ix[1], P)
-        d_T_b.unsafe_store(tb + n_diff * (rd + 1) + i, reduced_polynomial(True, c0, c1))
-    for i in range(r - 1):
-        d_T_b.unsafe_store(tb + (n_diff + i + 1) * rd + n_diff + i, Float32(1.0))
-
-    # If rd=2 and phi_2=-1, I-TxT is singular (:1243-1244)
-    var guard_bits = UInt8(0)
-    if rd == 2 and p == 2:
-        var t1 = ftz(d_T_b.unsafe_load(tb + 1))
-        if abs(ftz(t1 + Float32(1.0))) < Float32(0.01):
-            d_T_b.unsafe_store(tb + 1, Float32(-0.99))
-            guard_bits |= UInt8(1)  # DECISION STAGE: the unit-root rewrite fired
-    d_guards.unsafe_store(bid, guard_bits)
+    init_kalman_matrices_body(
+        bid, d_ar, d_ma, d_sar, d_sma, d_Z_b, d_R_b, d_T_b, d_guards,
+        Int(p_in), Int(d_in), Int(q_in), Int(P_in), Int(D_in), Int(Q_in), Int(s_in),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -407,105 +338,11 @@ def kalman_init_state_kernel(
     var bid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if bid >= Int(batch_size_in):
         return
-    var rd = Int(rd_in)
-    var r = Int(r_in)
-    var n_diff = Int(n_diff_in)
-    var rd2 = rd * rd
-    var r2 = r * r
-    var vb = bid * rd
-    var mb = bid * rd2
-    var info = Int32(0)
-
-    # RQ = R * sigma2 (:981-987); RQR = RQ * R' (:990)
-    var sigma2 = ftz(d_sigma2.unsafe_load(bid))
-    for i in range(rd):
-        d_RQ.unsafe_store(vb + i, ftz(ftz(d_R.unsafe_load(vb + i)) * sigma2))
-    for j in range(rd):
-        var rj = ftz(d_R.unsafe_load(vb + j))
-        for i in range(rd):
-            d_RQR.unsafe_store(mb + i + j * rd, ftz(ftz(d_RQ.unsafe_load(vb + i)) * rj))
-
-    # P0 (:993-1035)
-    for i in range(rd2):
-        d_P.unsafe_store(mb + i, Float32(0.0))
-    for i in range(n_diff):
-        d_P.unsafe_store(mb + (rd + 1) * i, KAPPA)
-    # the stationary block: X solves Ts X Ts' - X + RQRs = 0 where Ts, RQRs
-    # are the r x r blocks at offset n_diff (b_2dcopy folded into the read)
-    var kb = bid * r2 * r2
-    kron_minus_identity(d_T, mb, rd, n_diff, r, d_ImAA, kb)
-    var inf1 = lu_inverse(d_ImAA, kb, d_ImAA_inv, kb, r2, d_piv, bid * LYAP_R2_MAX)
-    if inf1 != 0:
-        info = inf1
-    else:
-        var qb = bid * r2
-        for j in range(r):
-            for i in range(r):
-                d_vecq.unsafe_store(qb + i + j * r, ftz(d_RQR.unsafe_load(mb + (i + n_diff) + (j + n_diff) * rd)))
-        # X = inv * vec(Q), then b_2dcopy(Ps, P, 0, 0, r, r, n_diff, n_diff)
-        # X = inv * vec(Q). NOT in place: matvec_serial(out == v) would let
-        # row i+1 read row i's RESULT (their b_gemm writes a distinct
-        # buffer); the product goes to a local first, matvec_serial's exact
-        # spelling (ftz loads, ascending fma), then to P.
-        var xloc = Array[Float32, LYAP_R2_MAX](fill=Float32(0.0))
-        for i in range(r2):
-            var acc = Float32(0.0)
-            for k in range(r2):
-                var av = ftz(d_ImAA_inv.unsafe_load(kb + i + k * r2))
-                var xv = ftz(d_vecq.unsafe_load(qb + k))
-                acc = ftz(identical_mul_add(av, xv, acc))
-            xloc[i] = acc
-        for j in range(r):
-            for i in range(r):
-                d_P.unsafe_store(mb + (i + n_diff) + (j + n_diff) * rd, xloc[i + j * r])
-
-    # alpha0 (:1043-1109)
-    if intercept_in != 0:
-        var ib = bid * r2
-        for j in range(r):
-            for i in range(r):
-                var delta = Float32(1.0) if i == j else Float32(0.0)
-                var tij = ftz(d_T.unsafe_load(mb + (i + n_diff) + (j + n_diff) * rd))
-                d_ImT.unsafe_store(ib + i + j * r, ftz(delta - tij))
-        if r == 1:
-            var v = d_ImT.unsafe_load(ib)
-            if abs(v) < Float32(1e-3):
-                # raft::signPrim: signbit(x) ? -1 : +1
-                var neg = (bitcast[DType.uint32](v) >> 31) != 0
-                d_ImT.unsafe_store(ib, Float32(-1e-3) if neg else Float32(1e-3))
-                # DECISION STAGE: the intercept nudge fired (bit 1) and WHICH
-                # SIGN it chose (bit 2). Nothing else can record either --
-                # `ImT` is overwritten in place by its own LU below, so by the
-                # time any stage is read the evidence is gone.
-                #
-                # The sign is its own decision and not a detail of the first.
-                # `raft::signPrim`'s double specialization is `signbit(x)`, so
-                # `v = -0.0` takes the NEGATIVE branch while `v = +0.0` takes
-                # the positive one: two bit-identical-looking zeros choose
-                # `-1e-3` against `+1e-3` and the intercept ends up with the
-                # opposite sign. That is an IDENTITY_PATHS row-10 signed-zero
-                # hazard sitting directly on a model parameter, and bit 2 is
-                # the only thing that would show it.
-                var bits = UInt8(2)
-                if neg:
-                    bits |= UInt8(4)
-                d_guards.unsafe_store(bid, d_guards.unsafe_load(bid) | bits)
-        var inf2 = lu_inverse(d_ImT, ib, d_ImT_inv, ib, r, d_piv, bid * LYAP_R2_MAX)
-        if inf2 != 0 and info == 0:
-            info = inf2
-        var mu = ftz(d_mu.unsafe_load(bid))
-        for i in range(n_diff):
-            d_alpha.unsafe_store(vb + i, Float32(0.0))
-        if inf2 == 0:
-            for i in range(r):
-                d_alpha.unsafe_store(vb + i + n_diff, ftz(ftz(d_ImT_inv.unsafe_load(ib + i)) * mu))
-        else:
-            for i in range(r):
-                d_alpha.unsafe_store(vb + i + n_diff, Float32(0.0))
-    else:
-        for i in range(rd):
-            d_alpha.unsafe_store(vb + i, Float32(0.0))
-    d_info.unsafe_store(bid, info)
+    kalman_init_state_body(
+        bid, d_R, d_T, d_sigma2, d_mu, d_RQ, d_RQR, d_P, d_alpha, d_ImAA, d_ImAA_inv, d_piv, d_vecq, d_ImT,
+        d_ImT_inv, d_info, d_guards,
+        Int(rd_in), Int(r_in), Int(n_diff_in), intercept_in != 0,
+    )
 
 
 # ---------------------------------------------------------------------------

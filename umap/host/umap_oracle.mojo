@@ -94,7 +94,6 @@ from checks.numerics import (
     identical_mul_add,
     identical_pow,
     identical_pow64,
-    identical_sqrt,
 )
 from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
 from spectral.impl.sparse.coo import CooGraph
@@ -103,6 +102,7 @@ from umap.graph import canonicalize_self_neighbors
 from umap.params import UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
+    umap_self_first_row,
 )
 from x_ann.host.knn_graph_host import ivf_graph_host
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
@@ -247,12 +247,8 @@ def host_umap_ivf_self_knn(
 
     def row_task(t: Int) {imm}:
         var span = ann_span(t, tasks, n)
-        for r in range(span[0], span[1]):  # this task's rows (umap_self_first_kernel's thread)
-            dip.unsafe_store(r * k, UInt32(r))
-            ddp.unsafe_store(r * k, Float32(0.0))
-            for j in range(kk):
-                dip.unsafe_store(r * k + 1 + j, UInt32(sip.unsafe_load(r * kk + j)))
-                ddp.unsafe_store(r * k + 1 + j, identical_sqrt(sdp.unsafe_load(r * kk + j)))
+        for r in range(span[0], span[1]):  # this task's rows (the device kernel's thread; the one body)
+            umap_self_first_row(sdp, sip, ddp, dip, r, kk)
 
     ann_tasks(row_task, tasks)
     _ = len(x_rowmajor)  # every pointer above reads these lists through the tasks
@@ -334,7 +330,7 @@ def host_umap_neighbors_graph(
 
     def strip_task(t: Int) {imm}:
         var span = ann_span(t, tasks, n + 1)
-        for r in range(span[0], span[1]):  # this task's rows (umap_knn_strip_kernel's thread; the one body)
+        for r in range(span[0], span[1]):  # this task's rows (the device strip kernel's thread; umap_strip_row, the one body)
             umap_strip_row(sdp, sip, op, oi, od, r, n, k)
 
     ann_tasks(strip_task, tasks)

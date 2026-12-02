@@ -4,8 +4,7 @@
 device (glm/impl/gram_solve.mojo) and the host column
 (glm/host/gram_solve_host.mojo). No GPU import: the CPU binding imports
 this file. The power-of-two equilibration scale is passed in by the caller
-(`ols_equilibration_scale` on the device, its documented copy
-`host_equilibration_scale` on the host: the same bits)."""
+(`ols_equilibration_scale`, glm/impl/ols_cells.mojo, on both columns)."""
 from checks.numerics import ftz, identical_mul
 from x_decomp.cells import F32Ptr
 
