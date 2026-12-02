@@ -504,6 +504,7 @@ def reset_caches():
     if "lane_map_import_graph" in sys.modules:
         sys.modules["lane_map_import_graph"]._DERIVED = None
         sys.modules["lane_map_import_graph"]._CLOSURES.clear()
+        sys.modules["lane_map_import_graph"]._FILE_IMPORTS.clear()
     _door_routes.reset()
 
 
