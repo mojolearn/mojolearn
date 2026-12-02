@@ -204,6 +204,8 @@ from checks.kernel_matrix import (
 from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE
 from checks.numerics import PIN_DETERMINISM
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_CTR_PERM_BATCH
 # lane t2-trees-on-executor: the boosting round as one step of the executor's
 # bounded device loop (`SymDeviceRounds`, `fit_sym_rounds_on_device`)
 from core.bounded_loop import LoopTimers
@@ -291,7 +293,7 @@ comptime IDN_CTR_PERM_BATCH = (
 comptime CTR_PERM_BATCH = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
-) or IDN_CTR_PERM_BATCH
+) or IDN_CTR_PERM_BATCH or FAST_CTR_PERM_BATCH  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 # TOMBSTONE: MOJOLEARN_GBDT_CTR_PERM_BATCH_OFF (DELETE-OLD-PATH, rule d: promoted on Apple M3 FAST only (EXP:108 KEPT 57ddea946); NVIDIA/AMD A/B owed if FAST ever reopens there) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 9adf63d224.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_CTR_PERM_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_CTR_PERM_GRID (noise) deleted 2026-10-11 by d092b6e2d; code recoverable at d092b6e2d^.

@@ -41,7 +41,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # lane fast-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only file; False in identical)
-from gbdt.fast_pass_switches import FAST_NS_PREDICT_PACKED
+from gbdt.fast_pass_switches import FAST_NS_PREDICT_PACKED, FAST_NS_RESIDENT_PACK
 from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout
 from gbdt.methods.kernel_add_model_value import (
     ABMV_BLOCK,
@@ -490,7 +490,7 @@ def add_non_symmetric_trees_packed(
 comptime IDN_NS_RESIDENT_PACK = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and IDN_NS_PREDICT_PACKED
-)
+) or (FAST_NS_RESIDENT_PACK and IDN_NS_PREDICT_PACKED)  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 
 
 struct NsResidentPack(Movable):

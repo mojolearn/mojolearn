@@ -117,6 +117,8 @@ from checks.numerics import (
     identical_mul,
     identical_pow,
 )
+# lane fast-2-trees (2026-12-02): `fast` AMD default (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_YETI_BLOCK_AMD
 from gbdt.data.yeti_rank_tasks import (
     YETI_TASK_POSITIONS,
     yeti_rank_cuda_seed,
@@ -195,6 +197,9 @@ def yeti_block_parallel_for[column: Int]() -> Bool:
         column == COLUMN_AMD
         and GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     ):
+        return True
+    # lane fast-2-trees: `fast` AMD default (fast_pass_switches.mojo); False in identical
+    comptime if column == COLUMN_AMD and FAST_YETI_BLOCK_AMD:
         return True
     return column == COLUMN_NVIDIA
 

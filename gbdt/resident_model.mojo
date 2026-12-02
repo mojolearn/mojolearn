@@ -143,6 +143,8 @@ from gbdt.models.kernel.add_bin_values import (
     compute_bins_and_add_kernel,
 )
 from gbdt.gpu_data.sym_feat_switches import GBDT_PREDICT_PACKED
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD takes the four-tree resident apply (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_PREDICT_FOUR
 from gbdt.models.model_text import load_model_text
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
 from gbdt.train import TrainedModel, model_input_features
@@ -732,7 +734,7 @@ struct ResidentGbdtModel(Movable):
         # Restore: git apply experiments/removed/MOJOLEARN_TREES_C50_GB_PACKED.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
         var lvl = 0
         var leaf = 0
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not FAST_PREDICT_FOUR:  # fast NVIDIA/AMD: the four-tree loop below (fast_pass_switches.mojo)
             for t0 in range(self.tm.model.size()):
                 ref weak = self.tm.model.weak_models[t0]
                 var depth = weak.structure.get_depth()

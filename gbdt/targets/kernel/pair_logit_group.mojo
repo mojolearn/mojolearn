@@ -63,7 +63,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
+from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, COLUMN_NVIDIA, TARGET_COLUMN
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_PAIRLOGIT_GROUP
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_FAST,
@@ -99,6 +101,9 @@ def pairlogit_group_fused_for[column: Int]() -> Bool:
     # `identical_mul` (the pinned product under IDENTICAL, the plain product
     # under FAST), so no vendor fuses it.
     comptime if IDN_PAIRLOGIT_GROUP:
+        return True
+    # lane fast-2-trees: `fast` NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
+    comptime if FAST_PAIRLOGIT_GROUP and (column == COLUMN_NVIDIA or column == COLUMN_AMD):
         return True
     return False
 

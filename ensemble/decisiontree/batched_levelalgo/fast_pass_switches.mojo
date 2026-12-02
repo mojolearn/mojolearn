@@ -38,3 +38,19 @@ comptime FAST_RF_HIST_COLUMNS4_AMD = (
 #: node's device mutex. Same winner. Apple FAST: 5 trees 1M x 220 regression split time 5.1 -> 3.6 s.
 #: Written over `WARP_SIZE` (32 NVIDIA, 64 AMD; block = FBS_WARP_CELLS * WARP_SIZE).
 comptime FAST_RF_FBS_WARP = _FAST_OFF_APPLE
+
+# ---- lane fast-2-trees (2026-12-02, wave D second pass) ----
+
+#: `IDN_RF_COLS40` (builder.mojo, fam-forests 2026-10-04, IDENTICAL NVIDIA/AMD; Apple both modes): 40 sampled
+#: columns per histogram + split pass instead of 10. A wide forest (220 of 220 columns sampled) ran 22 passes
+#: per sampling round and runs 6; the width only regroups (node, column) blocks into launches, every histogram
+#: cell and candidate is the same integer. `fast` NVIDIA/AMD ran 10. Workspace as identical's (4x the
+#: 10-column one, bounded per forest by `blk_cols_for`).
+comptime FAST_RF_COLS40 = _FAST_OFF_APPLE
+
+#: `IDN_RF_FUSED_PARTITION` (builder.mojo, fam2-forests 2026-10-04, IDENTICAL every vendor): the partition rides
+#: the SAME drain as round zero's split search (`finalize_pure_splits_kernel` turns a pure slot into a leaf on
+#: the device, the partition reads the slots where they are). `fast` ran two host round trips per batch
+#: (download the candidates, re-upload, partition, download again). No arithmetic or order inside a node
+#: changes: the same forests.
+comptime FAST_RF_FUSED_PARTITION = _FAST_OFF_APPLE

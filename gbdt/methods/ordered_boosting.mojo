@@ -150,6 +150,8 @@ from checks.numerics import (
     identical_mul64,
 )
 from gbdt.methods.cursor_rescale import rescaled_leaf
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only gate; False in identical)
+from gbdt.fast_pass_switches import FAST_ORD_STD_SCALE_DEVICE
 from gbdt.methods.random_score_bodies import std_dev_of_sums
 from gbdt.data.ordered_plan import (
     ORDERED_BOOTSTRAP_SALT,
@@ -314,7 +316,7 @@ comptime IDN_ORD_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 #: read them as device words; only a traced run reads them back.
 # TOMBSTONE: MOJOLEARN_IDN_ORD_STD_SCALE_DEVICE_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at fce840609d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ORD_STD_SCALE_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_ORD_STD_SCALE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime IDN_ORD_STD_SCALE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FAST_ORD_STD_SCALE_DEVICE  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 
 
 def _ord_std_scale_kernel(
