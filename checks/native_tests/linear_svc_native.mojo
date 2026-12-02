@@ -33,7 +33,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 # test_class_and_sample_weight_product (lane py2mojo-D6, 2026-11-22)
 from core.class_weight_plan import class_weight_all_one, class_weight_plan
 from core.label_weights_native_api import LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_ROWS, LABEL_WEIGHTS_MULTIPLY
-from xtrees.label_weights_native import label_weights_native_v1
+from core.label_weights_native import label_weights_native_v1
 
 
 # The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).

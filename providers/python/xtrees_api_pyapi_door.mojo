@@ -9,7 +9,7 @@ floats. Nothing is retained."""
 from bindings.py_lists import py_list_i64
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from xtrees.label_weights_native import LABEL_WEIGHTS_API
+from core.label_weights_native import LABEL_WEIGHTS_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
@@ -23,8 +23,11 @@ from xtrees.folds_device import device_folds, leaf_numbering
 from xtrees.glue_device import (
     binary_proba_device, indicator_codes_device, stack_w64_device, class_counts_device, remap_cols_device,
     rows_any_unset_device,
-    positive_codes_device, spread_leaves_device, code_counts_device, class_rows_device, code_counts_host,
-    class_rows_host,
+    positive_codes_device, spread_leaves_device,
+)
+# Family-neutral since lane untangle-loads-2 (2026-12-02): the class-weight kernels, shared with the linear binding.
+from core.label_weights_kernels import (
+    code_counts_device, class_rows_device, code_counts_host, class_rows_host, mul_f32, mul_f32_device,
 )
 from xtrees.exact_sum import ES_FLAGS, ES_MAX_ROWS, exact_sum_device, exact_sum_host
 from xtrees.oob import (
@@ -66,7 +69,7 @@ from xtrees.calibrated_apply import (
 from xtrees.ops import (
     sample_indices, weighted_sample, gather_f32, gather_i32, accumulate,
     accumulate_onehot, accumulate_cols, accumulate_rows, argmax_rows, argmax_rows_f32, scale_f64, softmax_rows, scale_to_f32, put_f32,
-    check_weights_f32, mul_f32,
+    check_weights_f32,
     samme_step, r2_step, weighted_median, apply_trees, leaf_newton_rows, tree_score_add, uniform,
     onehot_leaves, transpose_f32, normalize_rows, exact_sum_f32, EXACT_SUM_LIMBS, scatter, platt_fit, platt_apply, isotonic_fit,
     isotonic_predict, platt_apply_strided, isotonic_predict_strided, complement_pairs, indicator_codes, column_f64,
@@ -517,7 +520,7 @@ def mul_f32_binding(a: PythonObject, b: PythonObject, dst: PythonObject, params:
     var n = _count(_i(params, 0), "x_trees_mul_f32")
     if n > 0:
         comptime if XTREES_DEVICE_OPS:
-            elem_dev.mul_f32_device(f32_ptr(Int(py=a)), f32_ptr(Int(py=b)), n, f32_ptr(Int(py=dst)))
+            mul_f32_device(f32_ptr(Int(py=a)), f32_ptr(Int(py=b)), n, f32_ptr(Int(py=dst)))
         else:
             mul_f32(f32_ptr(Int(py=a)), f32_ptr(Int(py=b)), n, f32_ptr(Int(py=dst)))
     return PythonObject(n)

@@ -449,7 +449,9 @@ def __getattr__(name):
 
 __all__ += _SKLEARN_LAYOUT["svm"]
 
-# Import connection only; each native public operation admits the live registry.
-_native_family_bridge.connect_bindings("_mojolearn_estimators", "_mojolearn_x_trees", "_mojolearn_x_metrics")
+# Import connection only; each native public operation admits the live registry. The class-weight programs are
+# the estimators binding's own `label_weights_native_api_v1` (lane untangle-loads-2, 2026-12-02:
+# bindings/svc_linear_boundary_unpack.mojo); `_mojolearn_x_trees` (the tree family) is no longer connected here.
+_native_family_bridge.connect_bindings("_mojolearn_estimators", "_mojolearn_x_metrics")
 
 

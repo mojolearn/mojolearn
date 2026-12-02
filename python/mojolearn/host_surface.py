@@ -2504,6 +2504,9 @@ FAMILIES = (
         exports=(
             # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
             "linear_svc_native_api_v1", "logistic_native_api_v1",
+            # lane untangle-loads-2 (2026-12-02): the linear machines' class-weight programs
+            # (core/label_weights_native.mojo), read here instead of from `_mojolearn_x_trees`
+            "label_weights_native_api_v1",
             "estimators_host_numeric_mode", "estimators_host_vendor",
             "estimators_host_column", "estimators_host_sabotage",
             "estimators_vendor", "estimators_numeric_mode",

@@ -71,6 +71,7 @@ from glm.mojolearn_estimators_host_run import (
 )
 from glm.host.linear_svc_native_host import LINEAR_SVC_HOST_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from core.label_weights_native import LABEL_WEIGHTS_API
 # Lane binding-split-2: the DBSCAN, KernelDensity and labeled-reference imports (their host
 # APIs and kernels, request types, oracles and sabotage arms, the member publications,
 # dbscan_core_arrays_host_binding) went with their entries to bindings/_mojolearn_density_host.mojo.
@@ -325,6 +326,16 @@ def linear_svc_native_api_v1_binding() raises -> PythonObject:
     return neural_descriptor_capsule(api[].name, api[].entries)
 
 
+# The class-weight programs of the linear machines (lane untangle-loads-2, 2026-12-02): LogisticRegression and
+# LinearSVC read `label_weights_native_api_v1` from THIS binding (python/mojolearn/_native_logistic_bridge.py,
+# bindings/svc_linear_boundary_unpack.mojo), not from `_mojolearn_x_trees`, so their lanes load no tree binding.
+# The descriptor and its kernels are family-neutral (core/label_weights_native.mojo, core/label_weights_kernels.mojo);
+# `_mojolearn_x_trees` registers the same one for the tree family.
+def label_weights_native_api_v1_binding() raises -> PythonObject:
+    var api = LABEL_WEIGHTS_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
+
+
 def logistic_native_api_v1_binding() raises -> PythonObject:
     var api = LOGISTIC_HOST_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
@@ -532,6 +543,7 @@ def build__mojolearn_estimators_host() -> PythonObject:
         # Restore: git apply experiments/removed/dead_entries_estimators.patch
         module.def_function[linear_predict_native_api_v1_binding]("linear_predict_native_api_v1")
         module.def_function[logistic_native_api_v1_binding]("logistic_native_api_v1")
+        module.def_function[label_weights_native_api_v1_binding]("label_weights_native_api_v1")
         module.def_function[linear_svc_native_api_v1_binding]("linear_svc_native_api_v1")
         module.def_function[linear_fit_native_api_v1_binding]("linear_fit_native_api_v1")
         module.def_function[ols_predict_binding]("ols_predict")

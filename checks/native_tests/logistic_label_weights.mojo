@@ -11,7 +11,7 @@ from core.label_weights_native_api import (
     LABEL_WEIGHTS_MULTIPLY,
 )
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
-from xtrees.label_weights_native import label_weights_native_v1
+from core.label_weights_native import label_weights_native_v1
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD, check_cases_serial
 

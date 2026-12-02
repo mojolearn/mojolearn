@@ -822,38 +822,8 @@ def uniform_device(res: MutPointer[Float64, MutUntrackedOrigin], n: Int, seed: I
     _ = d^
 
 
-def mul_f32_kernel(
-    a: MutPointer[Float32, MutAnyOrigin], b: MutPointer[Float32, MutAnyOrigin], n: Int64,
-    res: MutPointer[Float32, MutAnyOrigin],
-):
-    """res[i] = a[i] * b[i] in float32: the exact binary64 product of the
-    widened operands (24 x 24 bits fit 53) rounded once to binary32."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while i < Int(n):
-        res.unsafe_store(i, sf64_to_f32(sf64_mul(sf64_from_f32(a.unsafe_load(i)), sf64_from_f32(b.unsafe_load(i)))))
-        i += stride
-
-
-def mul_f32_device(
-    a: MutPointer[Float32, MutUntrackedOrigin], b: MutPointer[Float32, MutUntrackedOrigin], n: Int,
-    res: MutPointer[Float32, MutUntrackedOrigin],
-) raises:
-    """`ops.mul_f32` on the device."""
-    if n <= 0:
-        return
-    var ctx = _ctx()
-    var d_a = _up_f32(ctx, a, n)
-    var d_b = _up_f32(ctx, b, n)
-    var d_res = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_function[mul_f32_kernel](
-        d_a.unsafe_ptr(), d_b.unsafe_ptr(), Int64(n), d_res.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
-    )
-    ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
-    ctx.synchronize()
-    _ = d_a^
-    _ = d_b^
-    _ = d_res^
+# TOMBSTONE (lane untangle-loads-2, 2026-12-02): `mul_f32_kernel` and `mul_f32_device` moved unchanged to core/label_weights_kernels.mojo
+# (family-neutral: the linear family's class-weight programs use them too). Code recoverable at 55f7b25ed1.
 
 
 def check_weights_kernel(w: MutPointer[UInt32, MutAnyOrigin], n: Int64, flags: MutPointer[Int32, MutAnyOrigin]):

@@ -42,7 +42,7 @@ from xtrees.tree_member import tree_member_publish_image
 from ensemble.forest_member import forest_member_publish_image
 from extratrees.extra_trees_member import extra_trees_member_publish_image
 from core.label_weights_native_api import LabelWeightsDriver
-from xtrees.label_weights_native import label_weights_native_v1
+from core.label_weights_native import label_weights_native_v1
 from bindings.forest_config_run import ForestConfig, forest_target_need
 from core.forest_calls import (
     xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_session_open, xf_session_close,

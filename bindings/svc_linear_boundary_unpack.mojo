@@ -156,8 +156,10 @@ def _qn_row_weights(model: PythonObject, fields: PythonObject, sample_weight: Py
             raise Error(_class_weight_message(model, class_weight))
     elif py_type(class_weight) is not b.dict:
         raise Error(_class_weight_message(model, class_weight))
-    # The class-weight programs of the ESTIMATOR'S device (its binding route), not the process set.
-    var xb = estimator_binding_routed(model, svc_mode(fields), "_mojolearn_x_trees", context)
+    # The class-weight programs of the ESTIMATOR'S device (its binding route), not the process set: the
+    # estimators binding's own `label_weights_native_api_v1` (lane untangle-loads-2, 2026-12-02; it was
+    # `_mojolearn_x_trees`'s, which put the tree family's binding into every LinearSVC process and lane).
+    var xb = estimator_binding_routed(model, svc_mode(fields), "_mojolearn_estimators", context)
     var listed = family_call(b.list, classes)
     var count = Int(py=codes.size)
     var k = len(listed)

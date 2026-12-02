@@ -403,16 +403,8 @@ def check_weights_f32(w: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> Int
     return 0 if any_pos else 2
 
 
-def mul_f32(
-    a: MutPointer[Float32, MutUntrackedOrigin], b: MutPointer[Float32, MutUntrackedOrigin], n: Int,
-    dst: MutPointer[Float32, MutUntrackedOrigin],
-):
-    """dst[i] = a[i] * b[i] in float32: ONE correctly rounded product, the
-    same bits as the exact binary64 product rounded once to float32 (a
-    product of two float32 values is exact in binary64). No add meets it, so
-    nothing can contract it into an FMA."""
-    for i in range(n):
-        dst[unsafe_offset=i] = a[unsafe_offset=i] * b[unsafe_offset=i]
+# TOMBSTONE (lane untangle-loads-2, 2026-12-02): `mul_f32` moved unchanged to core/label_weights_kernels.mojo
+# (family-neutral: the linear family's class-weight programs use them too). Code recoverable at 55f7b25ed1.
 
 
 def softmax_rows(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: Int):
