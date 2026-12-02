@@ -1,65 +1,1468 @@
 {
- "columns": {
-  "apple": {
-   "chunks": [
-    {
-     "device": null,
-     "lanes": 171,
-     "rc": 0,
-     "records": [
+ "run": null,
+ "schema": "mojolearn.release-apple-identity.v1",
+ "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "taken": {
+  "d07139133ab6-20261202T005609.670331Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
       {
-       "admissible": true,
-       "harness_rc": 0,
-       "json": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-wheels/apple/apple-m4/w0/apple-m4.lanes-b949fd58.identical.json",
-       "name": "apple-m4.lanes-b949fd58"
+       "device": null,
+       "end": "2026-12-02T00:55:59Z",
+       "lanes": 1,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/series/apple-m4/w0/apple-m4.lanes-1b5f4ad4.identical.json",
+         "name": "apple-m4.lanes-1b5f4ad4"
+        }
+       ],
+       "seconds": 26,
+       "start": "2026-12-02T00:55:34Z",
+       "worker": 0
       }
      ],
-     "worker": 0
+     "label": "apple-m4",
+     "owed": 1,
+     "rc": 0,
+     "reused": 1106
+    }
+   },
+   "extended_references": [
+    {
+     "column": "apple",
+     "end": "2026-12-02T00:56:08Z",
+     "profile": "verify-graph",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/series/extended-references/apple/verify-graph.json",
+     "seconds": 9,
+     "start": "2026-12-02T00:55:59Z"
     },
     {
-     "device": null,
-     "lanes": 171,
+     "column": "apple",
+     "end": "2026-12-02T00:56:08Z",
+     "profile": "verify-distributed-program",
      "rc": 0,
-     "records": [
-      {
-       "admissible": true,
-       "harness_rc": 0,
-       "json": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-wheels/apple/apple-m4/w1/apple-m4.lanes-a3e263f4.identical.json",
-       "name": "apple-m4.lanes-a3e263f4"
-      }
-     ],
-     "worker": 1
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/series/extended-references/apple/verify-distributed-program.json",
+     "seconds": 9,
+     "start": "2026-12-02T00:55:59Z"
     },
     {
-     "device": null,
-     "lanes": 171,
+     "column": "apple",
+     "end": "2026-12-02T00:56:08Z",
+     "profile": "verify-partitioned-program",
      "rc": 0,
-     "records": [
-      {
-       "admissible": true,
-       "harness_rc": 0,
-       "json": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-wheels/apple/apple-m4/w2/apple-m4.lanes-e02aa4eb.identical.json",
-       "name": "apple-m4.lanes-e02aa4eb"
-      }
-     ],
-     "worker": 2
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/series/extended-references/apple/verify-partitioned-program.json",
+     "seconds": 9,
+     "start": "2026-12-02T00:55:59Z"
     }
    ],
-   "label": "apple-m4",
-   "owed": 513,
-   "rc": 0,
-   "reused": 0
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.3,
+    "chunk_seconds": [
+     26
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.29,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "resample-utils",
+      "seconds": 1.0
+     }
+    ],
+    "wall_s": 26
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T005636.366172Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T00:56:35Z",
+       "lanes": 6,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/metrics/apple-m4/w0/apple-m4.lanes-35ee5da6.identical.json",
+         "name": "apple-m4.lanes-35ee5da6"
+        }
+       ],
+       "seconds": 16,
+       "start": "2026-12-02T00:56:19Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 6,
+     "rc": 0,
+     "reused": 1101
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.7,
+    "chunk_seconds": [
+     16
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.42,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "x-metrics-ranking",
+      "seconds": 2.2
+     },
+     {
+      "lane": "x-metrics-regression",
+      "seconds": 2.1
+     },
+     {
+      "lane": "x-metrics-classification",
+      "seconds": 1.5
+     },
+     {
+      "lane": "x-metrics-cluster",
+      "seconds": 1.2
+     },
+     {
+      "lane": "metrics-fowlkes-mallows",
+      "seconds": 0.7
+     }
+    ],
+    "wall_s": 16
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T005646.852559Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T00:56:46Z",
+       "lanes": 6,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/tokenizer/apple-m4/w0/apple-m4.lanes-aeb9e1d1.identical.json",
+         "name": "apple-m4.lanes-aeb9e1d1"
+        }
+       ],
+       "seconds": 9,
+       "start": "2026-12-02T00:56:36Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 6,
+     "rc": 0,
+     "reused": 1101
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.9,
+    "chunk_seconds": [
+     9
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.31,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "kernel-ridge-score",
+      "seconds": 0.2
+     },
+     {
+      "lane": "bpe-vocabulary",
+      "seconds": 0.2
+     },
+     {
+      "lane": "nn-pg-bpe-decode",
+      "seconds": 0.2
+     },
+     {
+      "lane": "tokenizer",
+      "seconds": 0.2
+     },
+     {
+      "lane": "kernel-ridge",
+      "seconds": 0.2
+     }
+    ],
+    "wall_s": 9
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T005727.281381Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T00:57:26Z",
+       "lanes": 8,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/nlme/apple-m4/w0/apple-m4.lanes-0a0bb972.identical.json",
+         "name": "apple-m4.lanes-0a0bb972"
+        }
+       ],
+       "seconds": 39,
+       "start": "2026-12-02T00:56:47Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 8,
+     "rc": 0,
+     "reused": 1099
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.3,
+    "chunk_seconds": [
+     39
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.3,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "nlme",
+      "seconds": 26.9
+     },
+     {
+      "lane": "nlme-saem",
+      "seconds": 1.6
+     },
+     {
+      "lane": "nlme-nmtran",
+      "seconds": 1.5
+     },
+     {
+      "lane": "pmx-npde-inverse",
+      "seconds": 0.3
+     },
+     {
+      "lane": "pmx-npde",
+      "seconds": 0.2
+     }
+    ],
+    "wall_s": 39
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T005742.747472Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T00:57:41Z",
+       "lanes": 11,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/kernel/apple-m4/w0/apple-m4.lanes-a224f176.identical.json",
+         "name": "apple-m4.lanes-a224f176"
+        }
+       ],
+       "seconds": 14,
+       "start": "2026-12-02T00:57:27Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 11,
+     "rc": 0,
+     "reused": 1096
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.8,
+    "chunk_seconds": [
+     14
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.31,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "x-neighbors-krr-options",
+      "seconds": 0.5
+     },
+     {
+      "lane": "nystroem",
+      "seconds": 0.4
+     },
+     {
+      "lane": "nystroem-poly",
+      "seconds": 0.2
+     },
+     {
+      "lane": "nystroem-sigmoid",
+      "seconds": 0.2
+     },
+     {
+      "lane": "nystroem-laplacian",
+      "seconds": 0.2
+     }
+    ],
+    "wall_s": 14
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T005807.754443Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T00:58:06Z",
+       "lanes": 23,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/prep/apple-m4/w0/apple-m4.lanes-943cbd13.identical.json",
+         "name": "apple-m4.lanes-943cbd13"
+        }
+       ],
+       "seconds": 24,
+       "start": "2026-12-02T00:57:43Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 23,
+     "rc": 0,
+     "reused": 1084
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.7,
+    "chunk_seconds": [
+     24
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.3,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "x-prep-da-solvers",
+      "seconds": 1.1
+     },
+     {
+      "lane": "x-prep-nb-partial",
+      "seconds": 0.6
+     },
+     {
+      "lane": "x-prep-lda-methods",
+      "seconds": 0.6
+     },
+     {
+      "lane": "x-prep-lda",
+      "seconds": 0.5
+     },
+     {
+      "lane": "x-prep-qda",
+      "seconds": 0.4
+     }
+    ],
+    "wall_s": 24
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T010607.447015Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T01:06:06Z",
+       "lanes": 115,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/trees/apple-m4/w0/apple-m4.lanes-b7f33857.identical.json",
+         "name": "apple-m4.lanes-b7f33857"
+        }
+       ],
+       "seconds": 286,
+       "start": "2026-12-02T01:01:20Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 115,
+     "rc": 0,
+     "reused": 992
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.7,
+    "chunk_seconds": [
+     286
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.31,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "gbdt-border-types",
+      "seconds": 25.7
+     },
+     {
+      "lane": "gbdt-stochastic-arms",
+      "seconds": 16.0
+     },
+     {
+      "lane": "gbdt-yeti-rank",
+      "seconds": 9.2
+     },
+     {
+      "lane": "gbdt-ordered-rmse",
+      "seconds": 8.3
+     },
+     {
+      "lane": "x-metrics-splitters",
+      "seconds": 7.3
+     }
+    ],
+    "wall_s": 286
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T010823.286033Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T01:08:22Z",
+       "lanes": 159,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/stats/apple-m4/w0/apple-m4.lanes-81ec7eda.identical.json",
+         "name": "apple-m4.lanes-81ec7eda"
+        }
+       ],
+       "seconds": 134,
+       "start": "2026-12-02T01:06:07Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 159,
+     "rc": 0,
+     "reused": 948
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.8,
+    "chunk_seconds": [
+     134
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.37,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "fn-survival-cox",
+      "seconds": 3.9
+     },
+     {
+      "lane": "fn-msel-learning-curve",
+      "seconds": 3.3
+     },
+     {
+      "lane": "fn-msel-cross-val-score",
+      "seconds": 3.0
+     },
+     {
+      "lane": "fn-msel-permutation-test-score",
+      "seconds": 2.9
+     },
+     {
+      "lane": "fn-msel-cross-val-predict",
+      "seconds": 2.3
+     }
+    ],
+    "wall_s": 134
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T012009.657305Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T01:20:08Z",
+       "lanes": 315,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/decomp/apple-m4/w0/apple-m4.lanes-f80a95dc.identical.json",
+         "name": "apple-m4.lanes-f80a95dc"
+        }
+       ],
+       "seconds": 705,
+       "start": "2026-12-02T01:08:24Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 315,
+     "rc": 0,
+     "reused": 792
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.7,
+    "chunk_seconds": [
+     705
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.51,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "public-scorer-factories",
+      "seconds": 22.2
+     },
+     {
+      "lane": "trees-calibrated-score",
+      "seconds": 16.3
+     },
+     {
+      "lane": "trees-calibrated",
+      "seconds": 16.0
+     },
+     {
+      "lane": "psd-ordered-rmse",
+      "seconds": 14.9
+     },
+     {
+      "lane": "m-robust-cov-methods",
+      "seconds": 12.5
+     }
+    ],
+    "wall_s": 705
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 1
+  },
+  "d07139133ab6-20261202T062236.246921Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T06:07:32Z",
+       "lanes": 88,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/neural/apple-m4/w0/apple-m4.lanes-ad5adb1e.identical.json",
+         "name": "apple-m4.lanes-ad5adb1e"
+        }
+       ],
+       "seconds": 1645,
+       "start": "2026-12-02T05:40:08Z",
+       "worker": 0
+      },
+      {
+       "device": null,
+       "end": "2026-12-02T05:48:40Z",
+       "lanes": 89,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/neural/apple-m4/w1/apple-m4.lanes-7d1be27c.identical.json",
+         "name": "apple-m4.lanes-7d1be27c"
+        }
+       ],
+       "seconds": 512,
+       "start": "2026-12-02T05:40:08Z",
+       "worker": 1
+      },
+      {
+       "device": null,
+       "end": "2026-12-02T06:22:27Z",
+       "lanes": 89,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/neural/apple-m4/w2/apple-m4.lanes-2f558791.identical.json",
+         "name": "apple-m4.lanes-2f558791"
+        }
+       ],
+       "seconds": 2539,
+       "start": "2026-12-02T05:40:08Z",
+       "worker": 2
+      },
+      {
+       "device": null,
+       "end": "2026-12-02T06:13:40Z",
+       "lanes": 89,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 1,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/neural/apple-m4/w3/apple-m4.lanes-eb14b492.identical.json",
+         "name": "apple-m4.lanes-eb14b492"
+        }
+       ],
+       "seconds": 2013,
+       "start": "2026-12-02T05:40:08Z",
+       "worker": 3
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 355,
+     "rc": 0,
+     "reused": 752
+    }
+   },
+   "extended_references": [
+    {
+     "column": "apple",
+     "end": "2026-12-02T06:22:35Z",
+     "profile": "verify-graph",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/neural/extended-references/apple/verify-graph.json",
+     "seconds": 8,
+     "start": "2026-12-02T06:22:27Z"
+    },
+    {
+     "column": "apple",
+     "end": "2026-12-02T06:22:35Z",
+     "profile": "verify-distributed-program",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/neural/extended-references/apple/verify-distributed-program.json",
+     "seconds": 8,
+     "start": "2026-12-02T06:22:27Z"
+    },
+    {
+     "column": "apple",
+     "end": "2026-12-02T06:22:35Z",
+     "profile": "verify-partitioned-program",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+669a8529a4d4/669a8529a4d4/identity-wheels/apple-stages/neural/extended-references/apple/verify-partitioned-program.json",
+     "seconds": 8,
+     "start": "2026-12-02T06:22:27Z"
+    }
+   ],
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 1.2,
+    "chunk_seconds": [
+     512,
+     1645,
+     2013,
+     2539
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.91,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "generic-pickle-other",
+      "seconds": 125.9
+     },
+     {
+      "lane": "generic-digest-decomp",
+      "seconds": 75.7
+     },
+     {
+      "lane": "generic-pickle-trees",
+      "seconds": 63.3
+     },
+     {
+      "lane": "sequence-autoarima",
+      "seconds": 60.6
+     },
+     {
+      "lane": "sequence-autocast-sliding-window",
+      "seconds": 51.1
+     }
+    ],
+    "wall_s": 2539
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+   ],
+   "workers_per_device": 4
+  },
+  "ec2a137173cc-20261202T075112.174286Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T07:50:43Z",
+       "lanes": 1,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/apple-m4/w0/apple-m4.lanes-2d25fc38.identical.json",
+         "name": "apple-m4.lanes-2d25fc38"
+        }
+       ],
+       "seconds": 43,
+       "start": "2026-12-02T07:50:00Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 1,
+     "rc": 0,
+     "reused": 1106
+    }
+   },
+   "extended_references": [
+    {
+     "column": "apple",
+     "end": "2026-12-02T07:51:09Z",
+     "profile": "verify-graph",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/extended-references/apple/verify-graph.json",
+     "seconds": 27,
+     "start": "2026-12-02T07:50:43Z"
+    },
+    {
+     "column": "apple",
+     "end": "2026-12-02T07:51:09Z",
+     "profile": "verify-distributed-program",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/extended-references/apple/verify-distributed-program.json",
+     "seconds": 27,
+     "start": "2026-12-02T07:50:43Z"
+    },
+    {
+     "column": "apple",
+     "end": "2026-12-02T07:51:09Z",
+     "profile": "verify-partitioned-program",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/extended-references/apple/verify-partitioned-program.json",
+     "seconds": 27,
+     "start": "2026-12-02T07:50:43Z"
+    }
+   ],
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.3,
+    "chunk_seconds": [
+     43
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.28,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [],
+    "wall_s": 43
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+   ],
+   "workers_per_device": 1
+  },
+  "ec2a137173cc-20261202T075149.565005Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T07:51:46Z",
+       "lanes": 2,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/tokenizer/apple-m4/w0/apple-m4.lanes-6a15dd08.identical.json",
+         "name": "apple-m4.lanes-6a15dd08"
+        }
+       ],
+       "seconds": 32,
+       "start": "2026-12-02T07:51:14Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 2,
+     "rc": 0,
+     "reused": 1105
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.6,
+    "chunk_seconds": [
+     32
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.31,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "kernel-ridge",
+      "seconds": 1.0
+     },
+     {
+      "lane": "kernel-ridge-score",
+      "seconds": 0.7
+     }
+    ],
+    "wall_s": 32
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+   ],
+   "workers_per_device": 1
+  },
+  "ec2a137173cc-20261202T075249.107619Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T07:52:46Z",
+       "lanes": 4,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/trees/apple-m4/w0/apple-m4.lanes-2d907172.identical.json",
+         "name": "apple-m4.lanes-2d907172"
+        }
+       ],
+       "seconds": 54,
+       "start": "2026-12-02T07:51:51Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 4,
+     "rc": 0,
+     "reused": 1103
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.6,
+    "chunk_seconds": [
+     54
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.3,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "gbdt-interaction",
+      "seconds": 9.3
+     },
+     {
+      "lane": "gbdt-reg-alpha",
+      "seconds": 3.7
+     },
+     {
+      "lane": "gbdt-max-delta-step",
+      "seconds": 3.1
+     },
+     {
+      "lane": "gbdt-scale-pos-weight",
+      "seconds": 3.0
+     }
+    ],
+    "wall_s": 54
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+   ],
+   "workers_per_device": 1
+  },
+  "ec2a137173cc-20261202T075342.320922Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T07:53:40Z",
+       "lanes": 7,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/stats/apple-m4/w0/apple-m4.lanes-f8bb941f.identical.json",
+         "name": "apple-m4.lanes-f8bb941f"
+        }
+       ],
+       "seconds": 50,
+       "start": "2026-12-02T07:52:50Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 7,
+     "rc": 0,
+     "reused": 1100
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.5,
+    "chunk_seconds": [
+     50
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.3,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "fn-spectral-embedding",
+      "seconds": 4.6
+     },
+     {
+      "lane": "sequence-projected-lstm",
+      "seconds": 0.7
+     },
+     {
+      "lane": "fn-resample-bootstrap",
+      "seconds": 0.7
+     },
+     {
+      "lane": "fn-connected-components",
+      "seconds": 0.4
+     },
+     {
+      "lane": "fn-resample-permutation-test",
+      "seconds": 0.3
+     }
+    ],
+    "wall_s": 50
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+   ],
+   "workers_per_device": 1
+  },
+  "ec2a137173cc-20261202T080053.444891Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T08:00:51Z",
+       "lanes": 107,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/cluster/apple-m4/w0/apple-m4.lanes-cc14fb14.identical.json",
+         "name": "apple-m4.lanes-cc14fb14"
+        }
+       ],
+       "seconds": 428,
+       "start": "2026-12-02T07:53:43Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 107,
+     "rc": 0,
+     "reused": 1000
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.6,
+    "chunk_seconds": [
+     428
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.36,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "x-cluster-harmony",
+      "seconds": 23.9
+     },
+     {
+      "lane": "x-neighbors-svc-probability",
+      "seconds": 14.3
+     },
+     {
+      "lane": "x-cluster-agglo-linkages",
+      "seconds": 11.8
+     },
+     {
+      "lane": "psd-reference-proba",
+      "seconds": 10.9
+     },
+     {
+      "lane": "psd-queries-knn",
+      "seconds": 9.5
+     }
+    ],
+    "wall_s": 428
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+   ],
+   "workers_per_device": 1
+  },
+  "ec2a137173cc-20261202T091853.614045Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T09:18:52Z",
+       "lanes": 163,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/decomp/apple-m4/w0/apple-m4.lanes-d54ec11b.identical.json",
+         "name": "apple-m4.lanes-d54ec11b"
+        }
+       ],
+       "seconds": 607,
+       "start": "2026-12-02T09:08:44Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 163,
+     "rc": 0,
+     "reused": 944
+    }
+   },
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.8,
+    "chunk_seconds": [
+     607
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.52,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "public-scorer-factories",
+      "seconds": 33.6
+     },
+     {
+      "lane": "psd-ordered-rmse",
+      "seconds": 28.7
+     },
+     {
+      "lane": "trees-calibrated-score",
+      "seconds": 16.7
+     },
+     {
+      "lane": "trees-calibrated",
+      "seconds": 16.1
+     },
+     {
+      "lane": "trees-oob-cv-link",
+      "seconds": 9.4
+     }
+    ],
+    "wall_s": 607
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+   ],
+   "workers_per_device": 1
+  },
+  "ec2a137173cc-20261202T092043.713454Z": {
+   "box": null,
+   "columns": {
+    "apple": {
+     "chunks": [
+      {
+       "device": null,
+       "end": "2026-12-02T09:20:13Z",
+       "lanes": 136,
+       "rc": 0,
+       "records": [
+        {
+         "admissible": true,
+         "harness_rc": 0,
+         "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/neural/apple-m4/w0/apple-m4.lanes-10aa07ee.identical.json",
+         "name": "apple-m4.lanes-10aa07ee"
+        }
+       ],
+       "seconds": 4,
+       "start": "2026-12-02T09:20:09Z",
+       "worker": 0
+      }
+     ],
+     "label": "apple-m4",
+     "owed": 136,
+     "rc": 0,
+     "reused": 971
+    }
+   },
+   "extended_references": [
+    {
+     "column": "apple",
+     "end": "2026-12-02T09:20:42Z",
+     "profile": "verify-graph",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/neural/extended-references/apple/verify-graph.json",
+     "seconds": 28,
+     "start": "2026-12-02T09:20:13Z"
+    },
+    {
+     "column": "apple",
+     "end": "2026-12-02T09:20:42Z",
+     "profile": "verify-distributed-program",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/neural/extended-references/apple/verify-distributed-program.json",
+     "seconds": 28,
+     "start": "2026-12-02T09:20:13Z"
+    },
+    {
+     "column": "apple",
+     "end": "2026-12-02T09:20:42Z",
+     "profile": "verify-partitioned-program",
+     "rc": 0,
+     "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/neural/extended-references/apple/verify-partitioned-program.json",
+     "seconds": 28,
+     "start": "2026-12-02T09:20:13Z"
+    }
+   ],
+   "failures": [],
+   "gpu_free_gib": null,
+   "gpus": 0,
+   "nproc": 10,
+   "ok": true,
+   "schema": "mojolearn.identity-wheels.v1",
+   "shard": "0/1",
+   "threads_per_worker": {
+    "apple": 1
+   },
+   "timing": {
+    "busy_cores_mean": 0.3,
+    "chunk_seconds": [
+     4
+    ],
+    "cores": 10,
+    "gpu_memory": null,
+    "host_memory": {
+     "peak_rss_gib": 0.12,
+     "planned_gib": 12.58
+    },
+    "slowest_lanes": [
+     {
+      "lane": "generic-pickle-decomp",
+      "seconds": 199.5
+     },
+     {
+      "lane": "generic-pickle-other",
+      "seconds": 162.7
+     },
+     {
+      "lane": "generic-attrs-other",
+      "seconds": 142.0
+     },
+     {
+      "lane": "generic-digest-decomp",
+      "seconds": 119.4
+     },
+     {
+      "lane": "generic-pickle-trees",
+      "seconds": 117.3
+     }
+    ],
+    "wall_s": 4
+   },
+   "wheels": [
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+   ],
+   "workers_per_device": 1
   }
  },
- "failures": [],
- "gpu_free_gib": null,
- "gpus": 0,
- "nproc": 10,
- "ok": true,
- "schema": "mojolearn.identity-wheels.v1",
- "shard": "0/1",
- "wheels": [
-  "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl 72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
- ],
- "workers_per_device": 3
+ "version": "0.9.0"
 }

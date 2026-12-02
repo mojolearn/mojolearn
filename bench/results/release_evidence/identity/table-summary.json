@@ -1,388 +1,538 @@
 {
  "columns": {
   "amd": {
-   "lanes": 572,
-   "parts": 16245
+   "lanes": 1097,
+   "parts": 22268
   },
   "apple": {
-   "lanes": 572,
-   "parts": 16245
+   "lanes": 1097,
+   "parts": 22268
   },
   "cpu": {
-   "lanes": 536,
-   "parts": 15156
+   "lanes": 1070,
+   "parts": 21692
   },
   "nvidia": {
-   "lanes": 572,
-   "parts": 16245
+   "lanes": 1097,
+   "parts": 22268
   },
   "ptx": {
-   "lanes": 569,
-   "parts": 16164
+   "lanes": 1097,
+   "parts": 22268
   }
  },
  "first_parts_not_on_every_column": [
   {
-   "cell": "optim-resident-io/base",
+   "cell": "byte-lm-host-infer-threaded/base",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/base",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/denormal",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/denormal",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/denormal_ftz",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/denormal_ftz",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/dupes",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/dupes",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/hashed",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/hashed",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/negative",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/negative",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/odd",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/odd",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/ties",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/ties",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/wide",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer-threaded/wide",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/base",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/base",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/denormal",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/denormal",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/denormal_ftz",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/denormal_ftz",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/dupes",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/dupes",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/hashed",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/hashed",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/negative",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/negative",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/odd",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/odd",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/ties",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/ties",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "byte-lm-host-infer/wide",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "batchscale"
+  },
+  {
+   "cell": "byte-lm-host-infer/wide",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
+   ],
+   "part": "rlpair"
+  },
+  {
+   "cell": "fn-catboost-auto-learning-rate/base",
+   "missing": [
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/denormal",
+   "cell": "fn-catboost-auto-learning-rate/denormal",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/denormal_ftz",
+   "cell": "fn-catboost-auto-learning-rate/denormal_ftz",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/dupes",
+   "cell": "fn-catboost-auto-learning-rate/dupes",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/hashed",
+   "cell": "fn-catboost-auto-learning-rate/hashed",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/negative",
+   "cell": "fn-catboost-auto-learning-rate/negative",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/odd",
+   "cell": "fn-catboost-auto-learning-rate/odd",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/ties",
+   "cell": "fn-catboost-auto-learning-rate/ties",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "optim-resident-io/wide",
+   "cell": "fn-catboost-auto-learning-rate/wide",
    "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "par-boosting-clf/base",
+   "cell": "fn-host-predict/base",
    "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/base",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/base",
-   "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "par-boosting-clf/denormal",
+   "cell": "fn-host-predict/denormal",
    "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/denormal",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/denormal",
-   "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "par-boosting-clf/denormal_ftz",
+   "cell": "fn-host-predict/denormal_ftz",
    "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/denormal_ftz",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/denormal_ftz",
-   "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "par-boosting-clf/dupes",
+   "cell": "fn-host-predict/dupes",
    "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/dupes",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/dupes",
-   "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
   },
   {
-   "cell": "par-boosting-clf/hashed",
+   "cell": "fn-host-predict/hashed",
    "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/hashed",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/hashed",
-   "missing": [
-    "cpu"
+    "amd",
+    "apple",
+    "nvidia",
+    "ptx"
    ],
    "part": "train"
-  },
-  {
-   "cell": "par-boosting-clf/negative",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/negative",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/negative",
-   "missing": [
-    "cpu"
-   ],
-   "part": "train"
-  },
-  {
-   "cell": "par-boosting-clf/odd",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/odd",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/odd",
-   "missing": [
-    "cpu"
-   ],
-   "part": "train"
-  },
-  {
-   "cell": "par-boosting-clf/ties",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/ties",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/ties",
-   "missing": [
-    "cpu"
-   ],
-   "part": "train"
-  },
-  {
-   "cell": "par-boosting-clf/wide",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-clf/wide",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-clf/wide",
-   "missing": [
-    "cpu"
-   ],
-   "part": "train"
-  },
-  {
-   "cell": "par-boosting-pointwise/base",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-pointwise/base",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-pointwise/base",
-   "missing": [
-    "cpu"
-   ],
-   "part": "model"
-  },
-  {
-   "cell": "par-boosting-pointwise/base",
-   "missing": [
-    "cpu"
-   ],
-   "part": "train"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal",
-   "missing": [
-    "cpu"
-   ],
-   "part": "model"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal",
-   "missing": [
-    "cpu"
-   ],
-   "part": "train"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal_ftz",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal_ftz",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal_ftz",
-   "missing": [
-    "cpu"
-   ],
-   "part": "model"
-  },
-  {
-   "cell": "par-boosting-pointwise/denormal_ftz",
-   "missing": [
-    "cpu"
-   ],
-   "part": "train"
-  },
-  {
-   "cell": "par-boosting-pointwise/dupes",
-   "missing": [
-    "cpu"
-   ],
-   "part": "batch"
-  },
-  {
-   "cell": "par-boosting-pointwise/dupes",
-   "missing": [
-    "cpu"
-   ],
-   "part": "infer"
   }
  ],
- "parts": 16245,
- "parts_equal_on_every_column": 15120,
- "parts_not_on_every_column": 1125,
+ "parts": 22412,
+ "parts_equal_on_every_column": 21548,
+ "parts_not_on_every_column": 864,
  "ptx_divergent": 0,
  "schema": "mojolearn.release-identity-table-summary.v1",
- "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
+ "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
  "table": {
-  "bytes": 4773235,
-  "ref": "9d70418446aa876bfd10ea5e7c19d31199610939:python/mojolearn/verify_reference/table.json",
-  "sha256": "8efc5b051f9382e2b2b147184af6be1a7d5a671990d635a20ad425cf515d3fe5"
+  "bytes": 10079567,
+  "ref": "99928525fe5c5719c3379c62ec9afdda32c60b3f:python/mojolearn/verify_reference/table.json",
+  "sha256": "ed9998afb35ea05aebf757064a8a0c13ec1785e532b2ebce6c52440a7fa1bc39"
  },
- "version": "0.8.66"
+ "version": "0.9.0"
 }

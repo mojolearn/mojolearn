@@ -14,7 +14,7 @@
     "3": "c8788e6329a4e6053d2eb0668fac69fd0b0ad64f40eba5edb9dd0f62a74011a2"
    },
    "family": "resample/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -30,7 +30,7 @@
     "3": "9fb234848a08ed5b8639c2057468621bf39e97d51c4e0d4e0ac35547de90bc21"
    },
    "family": "cholesky/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -46,7 +46,7 @@
     "3": "56f2919505cd286585c61235512cfb2f920eecd5c84964969dd304967e4c1ba8"
    },
    "family": "dbscan/impl/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -61,8 +61,8 @@
     "2": "e44a60dd8c0d820b45be1b514948b8098ed6750c7214f4d30bdb3ed385d72d64",
     "3": "e44a60dd8c0d820b45be1b514948b8098ed6750c7214f4d30bdb3ed385d72d64"
    },
-   "family": "core/forest_inference_pool.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "family": "ensemble/forest_inference_pool.mojo",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -73,12 +73,12 @@
   },
   "gbdt": {
    "digests": {
-    "1": "43ca45610f3684b9cfe635c5a7e6793812adad7cb5d65c8418790181d749a5eb",
-    "2": "43ca45610f3684b9cfe635c5a7e6793812adad7cb5d65c8418790181d749a5eb",
-    "3": "43ca45610f3684b9cfe635c5a7e6793812adad7cb5d65c8418790181d749a5eb"
+    "1": "4fd0e670c81f27052abd48b8445714e9c50a6d63cdb98ffe7cd134c1a6421c3b",
+    "2": "4fd0e670c81f27052abd48b8445714e9c50a6d63cdb98ffe7cd134c1a6421c3b",
+    "3": "4fd0e670c81f27052abd48b8445714e9c50a6d63cdb98ffe7cd134c1a6421c3b"
    },
    "family": "gbdt/methods/pointwise_multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -94,7 +94,7 @@
     "3": "4a9343c853e22f53ced2d7bc6b9e3b7afee2b624d8560d9cb9ccff6d51fc9202"
    },
    "family": "glm/impl/qn/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -110,7 +110,7 @@
     "3": "b72463e0112d9852e94df3490d84eaff4657a865524a4d4f19eec8c6c75bfe9b"
    },
    "family": "mixture/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -121,12 +121,12 @@
   },
   "gp-regress": {
    "digests": {
-    "1": "0ad9b7975f5856d1a4ead743d2903b7276d6832438e1d953e34ef2f761abc373",
-    "2": "0ad9b7975f5856d1a4ead743d2903b7276d6832438e1d953e34ef2f761abc373",
-    "3": "0ad9b7975f5856d1a4ead743d2903b7276d6832438e1d953e34ef2f761abc373"
+    "1": "190f750690a7b8fbfa25a757fd4657715a878e1369b43f2634080d8d4e848d8b",
+    "2": "190f750690a7b8fbfa25a757fd4657715a878e1369b43f2634080d8d4e848d8b",
+    "3": "190f750690a7b8fbfa25a757fd4657715a878e1369b43f2634080d8d4e848d8b"
    },
    "family": "gaussian_process/checks/kernels.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -142,7 +142,7 @@
     "3": "18f66c095f6df20faf8428c2169e538fd83c2bee70be4facc4a76d780e3447c8"
    },
    "family": "isolation_forest/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -158,7 +158,7 @@
     "3": "6fa2f217a294ff554bc802cc5724968cda2359a3f65d08f1c3c9951a87176fc0"
    },
    "family": "cluster/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -174,7 +174,7 @@
     "3": "c8acc96d638a1e592cf016a741d3d6f7f5b3cbf8f2741eb9b6895923a90029a9"
    },
    "family": "solver/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -190,7 +190,7 @@
     "3": "c10b36a292367d6dd05be75e83c47a7db46409caad5c91553c93bae10a864ef9"
    },
    "family": "x_decomp/tsqr_multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -205,8 +205,8 @@
     "2": "cbaa295a255d1ed2af34df2524afb290dd0cc1832c1fadb24d9bccb8c0fd9e91",
     "3": "cbaa295a255d1ed2af34df2524afb290dd0cc1832c1fadb24d9bccb8c0fd9e91"
    },
-   "family": "core/blocked_moments_multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "family": "glm/blocked_moments_multi_gpu.mojo",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -222,7 +222,7 @@
     "3": "e4bf610e0d797ac918c3c5c2d3f346b542d263560b3d87b5daa591244801c3c2"
    },
    "family": "svm/multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -238,7 +238,7 @@
     "3": "6d93d59caca0c3078dde7054b491e4e94517d02d08b6da86a55a1c3d3f2e668e"
    },
    "family": "core/gram_multi_gpu.mojo",
-   "mojolearn_file": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
+   "mojolearn_file": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py",
    "ranks": {
     "1": 0,
     "2": 2,
@@ -249,11 +249,11 @@
   }
  },
  "mojolearn_files": [
-  "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py"
+  "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn/__init__.py"
  ],
  "ok": true,
- "python": "/root/results-release-gate/0.8.66/amd/9feb99a3181f7fe126eb-release-light-v1/rel-0.8.66-gate-amd-20261108T173417Z/identity-venv/bin/python",
+ "python": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/bin/python",
  "schema": "mojolearn.logical-shard.v1",
- "seconds": 2.8,
+ "seconds": 2.4,
  "vendor": "amd"
 }

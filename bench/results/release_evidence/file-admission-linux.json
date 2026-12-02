@@ -1,22 +1,22 @@
 {
   "files": {
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl": "40ea7a5592ee32ce9e4171b311895165a92b408048277eab40989b216924218e"
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486"
   },
   "linux_qualification": null,
-  "manifest_sha256": "5622432fd5b177970c0e41cea9d4ec9f07b9323ce551bc02cfa2bd8a9e025c48",
+  "manifest_sha256": "b150b0adacb41b7a7aa457468fa2ba9c1e84d57d7de4208f20af9806e26fda14",
   "passed": true,
   "qualification_reuse": {
     "basis": "completed checks on merged main",
     "new_runtime_verification": false,
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "release_profile": "alpha-api",
   "schema": "mojolearn.alpha-artifact-verification.v1",
   "scope": "File integrity, alpha metadata and recorded overlay provenance only; no package execution. A listed fresh Linux payload additionally requires its exact final-wheel three-architecture installed admission; overlay artifacts inherit no current numerical qualification",
   "tags": {
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl": [
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl": [
       "py3-none-manylinux_2_35_x86_64"
     ]
   },
-  "version": "0.8.66"
+  "version": "0.9.0"
 }

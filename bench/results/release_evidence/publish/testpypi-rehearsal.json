@@ -1,453 +1,529 @@
 {
  "checks": [
   {
-   "check": "pip install mojolearn-core==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn-core==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-core==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-core==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-core==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-core==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-core==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-core==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-core==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-core==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn==0.8.66 on manylinux_2_35_x86_64 py3.10",
-   "problems": []
-  },
-  {
-   "check": "pip install mojolearn==0.8.66 on manylinux_2_35_x86_64 py3.11",
-   "problems": []
-  },
-  {
-   "check": "pip install mojolearn==0.8.66 on manylinux_2_35_x86_64 py3.12",
-   "problems": []
-  },
-  {
-   "check": "pip install mojolearn==0.8.66 on manylinux_2_35_x86_64 py3.13",
-   "problems": []
-  },
-  {
-   "check": "pip install mojolearn==0.8.66 on manylinux_2_35_x86_64 py3.14",
-   "problems": []
-  },
-  {
-   "check": "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn==0.9.0 on manylinux_2_35_x86_64 py3.10",
+   "problems": []
+  },
+  {
+   "check": "pip install mojolearn==0.9.0 on manylinux_2_35_x86_64 py3.11",
+   "problems": []
+  },
+  {
+   "check": "pip install mojolearn==0.9.0 on manylinux_2_35_x86_64 py3.12",
+   "problems": []
+  },
+  {
+   "check": "pip install mojolearn==0.9.0 on manylinux_2_35_x86_64 py3.13",
+   "problems": []
+  },
+  {
+   "check": "pip install mojolearn==0.9.0 on manylinux_2_35_x86_64 py3.14",
+   "problems": []
+  },
+  {
+   "check": "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.10.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.10.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.11.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.11.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.12.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.12.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.13.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.13.log)"
    ]
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": [
-    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.14.log)"
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.14.log)"
    ]
   },
   {
-   "check": "pip install mojolearn-nvidia==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.10",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.10.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.11",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.11.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.12",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.12.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.13",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.13.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.14",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.14.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.10",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.10.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.11",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.11.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.12",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.12.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.13",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.13.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.14",
+   "problems": [
+    "pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.14.log)"
+   ]
+  },
+  {
+   "check": "pip install mojolearn-nvidia==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-nvidia==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-nvidia==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-nvidia==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-nvidia==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-nvidia==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-nvidia==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-nvidia==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-nvidia==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-amd==0.8.66 on manylinux_2_35_x86_64 py3.10",
+   "check": "pip install mojolearn-amd==0.9.0 on manylinux_2_35_x86_64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-amd==0.8.66 on manylinux_2_35_x86_64 py3.11",
+   "check": "pip install mojolearn-amd==0.9.0 on manylinux_2_35_x86_64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-amd==0.8.66 on manylinux_2_35_x86_64 py3.12",
+   "check": "pip install mojolearn-amd==0.9.0 on manylinux_2_35_x86_64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-amd==0.8.66 on manylinux_2_35_x86_64 py3.13",
+   "check": "pip install mojolearn-amd==0.9.0 on manylinux_2_35_x86_64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-amd==0.8.66 on manylinux_2_35_x86_64 py3.14",
+   "check": "pip install mojolearn-amd==0.9.0 on manylinux_2_35_x86_64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn==0.8.66 on macosx_26_0_arm64 py3.10",
+   "check": "pip install mojolearn==0.9.0 on macosx_26_0_arm64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn==0.8.66 on macosx_26_0_arm64 py3.11",
+   "check": "pip install mojolearn==0.9.0 on macosx_26_0_arm64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn==0.8.66 on macosx_26_0_arm64 py3.12",
+   "check": "pip install mojolearn==0.9.0 on macosx_26_0_arm64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn==0.8.66 on macosx_26_0_arm64 py3.13",
+   "check": "pip install mojolearn==0.9.0 on macosx_26_0_arm64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn==0.8.66 on macosx_26_0_arm64 py3.14",
+   "check": "pip install mojolearn==0.9.0 on macosx_26_0_arm64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on macosx_26_0_arm64 py3.10",
+   "check": "pip install mojolearn[anndata]==0.9.0 on macosx_26_0_arm64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on macosx_26_0_arm64 py3.11",
+   "check": "pip install mojolearn[anndata]==0.9.0 on macosx_26_0_arm64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on macosx_26_0_arm64 py3.12",
+   "check": "pip install mojolearn[anndata]==0.9.0 on macosx_26_0_arm64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on macosx_26_0_arm64 py3.13",
+   "check": "pip install mojolearn[anndata]==0.9.0 on macosx_26_0_arm64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[max]==0.8.66 on macosx_26_0_arm64 py3.14",
+   "check": "pip install mojolearn[anndata]==0.9.0 on macosx_26_0_arm64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on macosx_26_0_arm64 py3.10",
+   "check": "pip install mojolearn[medimage]==0.9.0 on macosx_26_0_arm64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on macosx_26_0_arm64 py3.11",
+   "check": "pip install mojolearn[medimage]==0.9.0 on macosx_26_0_arm64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on macosx_26_0_arm64 py3.12",
+   "check": "pip install mojolearn[medimage]==0.9.0 on macosx_26_0_arm64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on macosx_26_0_arm64 py3.13",
+   "check": "pip install mojolearn[medimage]==0.9.0 on macosx_26_0_arm64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[numpy]==0.8.66 on macosx_26_0_arm64 py3.14",
+   "check": "pip install mojolearn[medimage]==0.9.0 on macosx_26_0_arm64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on macosx_26_0_arm64 py3.10",
+   "check": "pip install mojolearn[numpy]==0.9.0 on macosx_26_0_arm64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on macosx_26_0_arm64 py3.11",
+   "check": "pip install mojolearn[numpy]==0.9.0 on macosx_26_0_arm64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on macosx_26_0_arm64 py3.12",
+   "check": "pip install mojolearn[numpy]==0.9.0 on macosx_26_0_arm64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on macosx_26_0_arm64 py3.13",
+   "check": "pip install mojolearn[numpy]==0.9.0 on macosx_26_0_arm64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[torch]==0.8.66 on macosx_26_0_arm64 py3.14",
+   "check": "pip install mojolearn[numpy]==0.9.0 on macosx_26_0_arm64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on macosx_26_0_arm64 py3.10",
+   "check": "pip install mojolearn[torch]==0.9.0 on macosx_26_0_arm64 py3.10",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on macosx_26_0_arm64 py3.11",
+   "check": "pip install mojolearn[torch]==0.9.0 on macosx_26_0_arm64 py3.11",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on macosx_26_0_arm64 py3.12",
+   "check": "pip install mojolearn[torch]==0.9.0 on macosx_26_0_arm64 py3.12",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on macosx_26_0_arm64 py3.13",
+   "check": "pip install mojolearn[torch]==0.9.0 on macosx_26_0_arm64 py3.13",
    "problems": []
   },
   {
-   "check": "pip install mojolearn[verify]==0.8.66 on macosx_26_0_arm64 py3.14",
+   "check": "pip install mojolearn[torch]==0.9.0 on macosx_26_0_arm64 py3.14",
    "problems": []
   },
   {
-   "check": "TestPyPI bytes of mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "check": "pip install mojolearn[verify]==0.9.0 on macosx_26_0_arm64 py3.10",
    "problems": []
   },
   {
-   "check": "TestPyPI bytes of mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "check": "pip install mojolearn[verify]==0.9.0 on macosx_26_0_arm64 py3.11",
    "problems": []
   },
   {
-   "check": "TestPyPI bytes of mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "check": "pip install mojolearn[verify]==0.9.0 on macosx_26_0_arm64 py3.12",
    "problems": []
   },
   {
-   "check": "TestPyPI bytes of mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "check": "pip install mojolearn[verify]==0.9.0 on macosx_26_0_arm64 py3.13",
    "problems": []
   },
   {
-   "check": "TestPyPI bytes of mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+   "check": "pip install mojolearn[verify]==0.9.0 on macosx_26_0_arm64 py3.14",
    "problems": []
   },
   {
-   "check": "pip install mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl from TestPyPI into a fresh venv and import",
+   "check": "TestPyPI bytes of mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "problems": []
+  },
+  {
+   "check": "TestPyPI bytes of mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "problems": []
+  },
+  {
+   "check": "pip install mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl from TestPyPI into a fresh venv and import",
    "problems": []
   }
  ],
- "commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
- "local": [],
- "owed": [],
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "local": [
+  "nvidia",
+  "linux-meta",
+  "macos"
+ ],
+ "owed": [
+  "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl is 177885011 bytes, over TestPyPI's 104857600-byte limit for mojolearn-nvidia: OWED, ask TestPyPI for the limit PyPI granted (pypi/support, naming test.pypi.org); not uploaded, checked from the local gated file",
+  "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl not uploaded: it requires nvidia on the index, which TestPyPI could not take; checked from the local gated file",
+  "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl is 180392708 bytes, over TestPyPI's 104857600-byte limit for mojolearn: OWED, ask TestPyPI for the limit PyPI granted (pypi/support, naming test.pypi.org); not uploaded, checked from the local gated file"
+ ],
  "platforms": [
   "linux",
   "nvidia",
@@ -456,54 +532,72 @@
   "macos"
  ],
  "problems": [
-  "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn-core[max]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_max_manylinux_2_35_x86_64_py3.14.log)",
-  "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn-core[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.14.log)",
-  "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn-core[torch]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.14.log)",
-  "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn-core[verify]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.14.log)",
-  "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn[max]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_max_manylinux_2_35_x86_64_py3.14.log)",
-  "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn[numpy]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.14.log)",
-  "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn[torch]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.14.log)",
-  "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.10.log)",
-  "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.11.log)",
-  "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.12.log)",
-  "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.13.log)",
-  "pip install mojolearn[verify]==0.8.66 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.14.log)"
+  "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn-core[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_anndata_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn-core[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_medimage_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn-core[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_numpy_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn-core[torch]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_torch_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn-core[verify]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_core_verify_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn[anndata]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_anndata_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn[medimage]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_medimage_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn[numpy]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_numpy_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn[torch]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_torch_manylinux_2_35_x86_64_py3.14.log)",
+  "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.10: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.10.log)",
+  "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.11: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.11.log)",
+  "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.12: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.12.log)",
+  "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.13: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.13.log)",
+  "pip install mojolearn[verify]==0.9.0 on manylinux_2_35_x86_64 py3.14: pip could not resolve it (exit 1; /Users/andrewhendel/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/resolve/mojolearn_verify_manylinux_2_35_x86_64_py3.14.log)"
  ],
  "routed": [
   [
-   "click",
+   "anndata",
    "pypi"
   ],
   [
-   "exceptiongroup",
+   "annotated-types",
+   "pypi"
+  ],
+  [
+   "array-api-compat",
+   "pypi"
+  ],
+  [
+   "donfig",
    "pypi"
   ],
   [
@@ -515,11 +609,19 @@
    "pypi"
   ],
   [
+   "google-crc32c",
+   "pypi"
+  ],
+  [
+   "h5py",
+   "pypi"
+  ],
+  [
    "jinja2",
    "pypi"
   ],
   [
-   "markdown-it-py",
+   "legacy-api-wrap",
    "pypi"
   ],
   [
@@ -527,31 +629,7 @@
    "pypi"
   ],
   [
-   "max",
-   "pypi"
-  ],
-  [
-   "max-core",
-   "pypi"
-  ],
-  [
-   "max-mojo-libs",
-   "pypi"
-  ],
-  [
-   "mdurl",
-   "pypi"
-  ],
-  [
    "ml-dtypes",
-   "pypi"
-  ],
-  [
-   "mojo-compiler",
-   "pypi"
-  ],
-  [
-   "mojo-compiler-mojo-libs",
    "pypi"
   ],
   [
@@ -579,7 +657,23 @@
    "pypi"
   ],
   [
+   "mudata",
+   "pypi"
+  ],
+  [
+   "natsort",
+   "pypi"
+  ],
+  [
    "networkx",
+   "pypi"
+  ],
+  [
+   "nibabel",
+   "pypi"
+  ],
+  [
+   "numcodecs",
    "pypi"
   ],
   [
@@ -603,19 +697,55 @@
    "pypi"
   ],
   [
+   "pandas",
+   "pypi"
+  ],
+  [
    "protobuf",
    "pypi"
   ],
   [
-   "psutil",
+   "pydantic",
    "pypi"
   ],
   [
-   "pygments",
+   "pydantic-core",
    "pypi"
   ],
   [
-   "rich",
+   "pydantic-settings",
+   "pypi"
+  ],
+  [
+   "pydicom",
+   "pypi"
+  ],
+  [
+   "python-dateutil",
+   "pypi"
+  ],
+  [
+   "python-dotenv",
+   "pypi"
+  ],
+  [
+   "pytz",
+   "pypi"
+  ],
+  [
+   "pyyaml",
+   "pypi"
+  ],
+  [
+   "scipy",
+   "pypi"
+  ],
+  [
+   "scverse-misc",
+   "pypi"
+  ],
+  [
+   "session-info2",
    "pypi"
   ],
   [
@@ -623,11 +753,11 @@
    "pypi"
   ],
   [
-   "sympy",
+   "six",
    "pypi"
   ],
   [
-   "taskgroup",
+   "sympy",
    "pypi"
   ],
   [
@@ -637,37 +767,46 @@
   [
    "typing-extensions",
    "pypi"
+  ],
+  [
+   "typing-inspection",
+   "pypi"
+  ],
+  [
+   "tzdata",
+   "pypi"
+  ],
+  [
+   "zarr",
+   "pypi"
   ]
  ],
  "schema": "mojolearn.release-testpypi-rehearsal.v1",
  "uploads": {
-  "amd": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl: uploaded to TestPyPI (testpypi via alpha-api-0.8.66-amd-20261108 (source 43b5f7c320e0, tooling 5504d877ac8b))",
-  "linux": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl: uploaded to TestPyPI (testpypi via alpha-api-0.8.66-linux-20261108 (source 43b5f7c320e0, tooling 5504d877ac8b))",
-  "linux-meta": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl: uploaded to TestPyPI (testpypi via alpha-api-0.8.66-linux-meta-20261108 (source 43b5f7c320e0, tooling 5504d877ac8b))",
-  "macos": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl: uploaded to TestPyPI (testpypi via alpha-api-0.8.66-macos-20261108 (source 43b5f7c320e0, tooling 5504d877ac8b))",
-  "nvidia": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl: uploaded to TestPyPI (testpypi via alpha-api-0.8.66-nvidia-20261108 (source 43b5f7c320e0, tooling 5504d877ac8b))"
+  "amd": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl: uploaded to TestPyPI (testpypi via alpha-api-0.9.0-amd-20261202 (source 87d64a5ac85b, tooling aa2d5b23295d))",
+  "linux": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl: uploaded to TestPyPI (testpypi via alpha-api-0.9.0-linux-20261202 (source 87d64a5ac85b, tooling aa2d5b23295d))"
  },
- "version": "0.8.66",
+ "version": "0.9.0",
  "wheels": {
   "amd": {
-   "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+   "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
   },
   "linux": {
-   "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "40ea7a5592ee32ce9e4171b311895165a92b408048277eab40989b216924218e"
+   "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486"
   },
   "linux-meta": {
-   "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+   "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
   },
   "macos": {
-   "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
-   "sha256": "93815eb6bb90d2efc941409cd992c879b1718d5b4ced436cd08d820d370d7945"
+   "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+   "sha256": "61346eeed1f1a907893d32805d3afae811bfd63ff2a049b92ce22d38e0a1b4fe"
   },
   "nvidia": {
-   "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+   "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
   }
  }
 }
