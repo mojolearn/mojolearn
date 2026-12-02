@@ -4918,3 +4918,15 @@ The `fast` NVIDIA/AMD defaults, no define and no A/B (Andrew 2026-12-02 amendmen
 | `MOJOLEARN_RF_FAST_HIST_COLUMNS4_AMD` | RF four-column histogram tile on AMD (identical AMD USE4), fast AMD: rf istella, taxi full (AMD MI300X) | lane/fast-trees@e00a675c2c | none | n/a | fast default by reasoning (Andrew 2026-12-02, no A/B) | schedule/launch/drain winner of identical (NVIDIA/AMD) or Apple fast, now the fast NVIDIA/AMD path; same algorithm, FP32 accumulation, same tree/forest |
 | `MOJOLEARN_RF_FAST_FBS_WARP` | RF split search one warp per (node, column) with candidate slots (Apple FAST FBS_WARP_DEFAULT pair), fast NVIDIA/AMD: rf, rf-reg istella, taxi full | lane/fast-trees@e00a675c2c | none | n/a | fast default by reasoning (Andrew 2026-12-02, no A/B) | schedule/launch/drain winner of identical (NVIDIA/AMD) or Apple fast, now the fast NVIDIA/AMD path; same algorithm, FP32 accumulation, same tree/forest |
 | `MOJOLEARN_ET_FAST_TILED_SEARCH` | ExtraTrees tiled range + regression score kernels over row-major X (identical IDN_ET_TILED_SEARCH), fast NVIDIA/AMD: et, et-reg istella, taxi full | lane/fast-trees@e00a675c2c | none | n/a | fast default by reasoning (Andrew 2026-12-02, no A/B) | schedule/launch/drain winner of identical (NVIDIA/AMD) or Apple fast, now the fast NVIDIA/AMD path; same algorithm, FP32 accumulation, same tree/forest |
+## Fast pass, neural: lane fast-neural (2026-12-02)
+
+THE `fast` path by reasoning (Andrew, 2026-12-02: no A/B, no define). Compiled only where the build does not promise
+identical bits (`checks/mode_policy.mojo` `CONTRACT_IDENTICAL` False: the fast-rows set of NVIDIA / AMD, whose
+GLOBAL_NUMERIC_MODE is NUMERIC_IDENTICAL, and the legacy Apple fast set). The fast bodies live in `sequence/ops_fast.mojo`;
+`sequence/ops.mojo` gained only the comptime dispatch, its identical bodies are byte-for-byte unchanged. Code only, uncompiled.
+Inventory: `docs/plans/FAST_PASS_NEURAL_2026-12-02.tsv`.
+
+| change | algorithm / dataset | branch @ sha | A/B tag | before -> after ms | verdict | reason / note |
+|---|---|---|---|---|---|---|
+| fast `gemm_dot` = `gemm_dot_fast` (four independent FP32 FMA accumulators) | neural: lstm, gru, rnn fit and predict (recurrent cells, scans); unrouted sequence OP_GEMM / split-K stage 0 (Sequential, MLP small products) | lane/fast-neural (see HEAD) | none | not measured | fast default by reasoning (Andrew 2026-12-02, no A/B) | one dependent FMA chain per gate cell per time step is latency-bound; four chains overlap; same loads and 16-wide staging (the register budget the recurrent bodies were tuned to); FP32 accumulation, a different association: bits change in fast only. Quality to show: accuracy, log loss, r2. Not the deleted SEQ_FAST_RNN_STEP_GEMM (a separate step launch); the fused cell stays. |
+| fast `sigm` / `tanh_` = stdlib exp / tanh | neural: lstm, gru, rnn cells, fit and predict | lane/fast-neural (see HEAD) | none | not measured | fast default by reasoning (Andrew 2026-12-02, no A/B) | the portable software sigmoid / tanh on the serial time chain replaced by the vendor forms (VENDOR_MATH narrowed to the cells); FP32; bits change in fast only. |
