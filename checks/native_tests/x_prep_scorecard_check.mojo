@@ -27,9 +27,12 @@ from x_prep.markers import _f32
 from x_prep.scorecard import _ks_outside
 from std.memory import bitcast
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OPERATION_COUNT, sc_ops_check_spans,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST, SC_OP_MULTITEST,
+    SC_OPERATION_COUNT,
+    sc_ops_check_spans,
 )
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
+from x_prep.scorecard import sc_iv_rank_unit, sc_iv_count_unit
 from x_prep.scorecard import (
     ScF, ScI, SC_PREBIN_QUANTILE, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE,
     SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_HEAD, SCF_IV, SCF_HEAD, SC_METRIC_INDICES, SC_PSI_GIVEN, SC_KS_TWO_SIDED,
@@ -307,11 +310,38 @@ def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
 
 
 def test_table_spans() raises:
-    require(SC_OPERATION_COUNT == 6, "six operations")
+    require(SC_OPERATION_COUNT == 9, "nine operations")
     require(not _refused(SC_OP_BIN_FIT, 8, 17, 1), "BIN_FIT's spans")
     require(_refused(SC_OP_BIN_FIT, 8, 15, 1), "BIN_FIT with 15 integers")
     require(not _refused(SC_OP_LOGIT, 7, 4, 2), "LOGIT's spans")
     require(_refused(SC_OPERATION_COUNT, 0, 0, 0), "an unknown operation")
+    require(not _refused(SC_OP_IV_SELECT, 3, 5, 0), "IV_SELECT's spans")
+    require(not _refused(SC_OP_PADJUST, 2, 6, 0), "PADJUST's spans")
+    require(not _refused(SC_OP_MULTITEST, 4, 8, 0), "MULTITEST's spans")
+
+
+def test_iv_select_order() raises:
+    """lane gpu-owed: the selection body (x_prep/scorecard.mojo `sc_iv_rank_unit`): kept in [lo, hi], highest IV
+    first, a tie by the lower index; the count unit agrees."""
+    var bmax = 2
+    var stride = sc_of_stride(bmax)
+    var d = 6
+    var ivs: List[Float32] = [0.30, 0.01, 0.50, 0.30, 0.90, 0.20]
+    var bf = List[Float32](length=d * stride, fill=0.0)
+    for j in range(d):
+        bf[j * stride + SCF_IV] = ivs[j]
+    var bfp = ScF(unsafe_from_address=Int(bf.unsafe_ptr()))
+    var order = List[Int32](length=d, fill=-1)
+    var op = ScI(unsafe_from_address=Int(order.unsafe_ptr()))
+    var cnt = List[Int32](length=1, fill=0)
+    var lo = bitcast[DType.uint64](Float64(0.02))
+    var hi = bitcast[DType.uint64](Float64(0.6))
+    sc_iv_count_unit(d, bmax, bfp, lo, hi, True, ScI(unsafe_from_address=Int(cnt.unsafe_ptr())))
+    for j in range(d):
+        sc_iv_rank_unit(j, d, bmax, bfp, lo, hi, True, op)
+    require(Int(cnt[0]) == 4, "four kept (0.01 below, 0.90 above)")
+    require(order[0] == 2 and order[1] == 0 and order[2] == 3 and order[3] == 5, "0.50, then the 0.30 tie by index, then 0.20")
+    _ = len(bf)
 
 
 def main() raises:

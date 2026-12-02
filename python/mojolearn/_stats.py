@@ -573,8 +573,9 @@ def false_discovery_control(ps, *, axis=0, method="bh", device=None):
         flattened).
     method : {'bh', 'by'}, default 'bh'
         The procedure.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The correction runs on the CPU in float64; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. The correction is computed in float64.
 
     Returns
     -------
@@ -620,8 +621,9 @@ def multipletests(pvals, alpha=0.05, method="hs", maxiter=1, is_sorted=False, re
         The p-values are already sorted ascending.
     returnsorted : bool, default False
         Return the results in sorted order instead of the input's.
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The correction runs on the CPU in float64; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. The correction is computed in float64.
 
     Returns
     -------

@@ -1,12 +1,15 @@
-diff --git a/bindings/prep_scorecard_native_door.mojo b/bindings/prep_scorecard_native_door.mojo
---- a/bindings/prep_scorecard_native_door.mojo
-+++ b/bindings/prep_scorecard_native_door.mojo
-@@ -618,7 +618,7 @@ def _select_by_iv(args: PythonObject, context: PythonObject, b: PythonObject) raises -> PythonObject:
-     var out = _i32_out(Python.tuple(count), context)
-     var op = _I32P(unsafe_from_address=_addr(out))
-     for a in range(count):  # small-loop(features)
--        op[a] = Int32(keep[order[a]])
-+        op[a] = Int32(keep[order[count - 1 - a]])  # SABOTAGE scorecard-select-iv-cpu (lane coverage-audit-1): the selection comes out lowest IV first
-     _ = len(neg)
-     _ = bn^
-     return out
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+index f04acae53a..231d9dbdcf 100644
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1082,6 +1082,10 @@ def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64,
+         var vi = bf[i * sc_of_stride(bmax) + SCF_IV]
+         if vi > vj or (vi == vj and i < j):
+             place += 1
++    from std.sys import is_defined
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE scorecard-select-iv-cpu (lane gpu-owed): the two highest-IV features trade places (the selection order moves), the CPU binding only
++        if place < 2:
++            place = 1 - place
+     order[place] = Int32(j)
+ 
+ 

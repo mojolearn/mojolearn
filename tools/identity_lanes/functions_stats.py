@@ -5,8 +5,8 @@
 # mojolearn.mannwhitneyu / ranksums / wilcoxon (fn-stats-rank), ttest_ind / ttest_rel / ttest_1samp
 # (fn-stats-ttest), false_discovery_control / multipletests (fn-stats-fdr): one x_prep program each
 # (x_prep/stats_tests.mojo on rank_genes_groups' kernels) through the statistics host binding `_mojolearn_x_stats_host`,
-# which evaluates the float64 p-values (core/tails64.mojo) and the corrections (core/padjust64.mojo, no program;
-# fn-stats-fdr is one-sided). tools/identity_break.py executes this file in its own
+# which evaluates the float64 p-values (core/tails64.mojo); the corrections are the x_prep image's SC_OP_PADJUST /
+# SC_OP_MULTITEST (core/padjust_words.mojo; fn-stats-fdr is two-sided since lane gpu-owed, 2026-12-02). tools/identity_break.py executes this file in its own
 # namespace after functions.py, whose `_functions_*` helpers it calls at run time. Fixtures are generated from
 # the hashed stream (`_hw`), rounded in float64 before the one float32 cast where ties are wanted, so every box
 # gets the same input words; each lane runs in well under a second per cell.
@@ -181,8 +181,9 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.false_discovery_control and multipletests (lane stats-kit-1, 2026-11-29; RECORD OWED): 2500 x 4
     float64 p-values (cubes of the hashed stream, so many are small, a fifth rounded to three decimals, so values tie;
     more than one block of the blocked running minimum and maximum); Benjamini-Hochberg along axis 0,
-    Benjamini-Yekutieli along axis 1 and over all values; every multipletests method at alpha 0.1, the sorted
-    input and the sorted output forms."""
+    Benjamini-Yekutieli along axis 1 (many sets: one set per thread) and over all values; every multipletests method
+    at alpha 0.1 (lane gpu-owed, 2026-12-02: simes-hochberg, hommel, the two-stage and gbs methods joined, so every
+    unit of core/padjust_words.mojo runs on both sides), the sorted input and the sorted output forms."""
     # the cube as two IEEE multiplies (lane diverge-recipes-1, 2026-12-01; was `** 3`, which NumPy hands to the
     # platform's pow(): its words differ between macOS arm64 and Linux x86, so every part of this host-only lane
     # differed between the arm64 and the x86 CPU column, sides-diverge-1). Bits change (RECORD OWED).
@@ -193,7 +194,8 @@ def _(ml, X, yc, yr, Xh=None):
     col = np.ascontiguousarray(ps[:, 0])
     srt = np.ascontiguousarray(np.sort(ps[:, 1]))
     parts = {}
-    for method in ("bonferroni", "sidak", "holm", "hs", "fdr_bh", "fdr_by"):  # glue: the methods, in order
+    for method in ("bonferroni", "sidak", "holm", "hs", "fdr_bh", "fdr_by", "sh", "hommel", "fdr_tsbh", "fdr_tsbky",
+                   "fdr_gbs"):  # glue: the methods, in order
         parts["mt_" + method] = lambda method=method: _functions_d(ml.multipletests(col, alpha=0.1, method=method))
     return _functions_resident(ml, "false_discovery_control", lambda p: dict(
         bh=_functions_d(ml.false_discovery_control(ps)),
@@ -204,6 +206,6 @@ def _(ml, X, yc, yr, Xh=None):
         **{k: f() for k, f in parts.items()}), form="scalar")  # glue: the per-method parts
 
 
-_one_sided("fn-stats-fdr", missing="gpu",
-           reason="false_discovery_control and multipletests correct float64 p-values on the host cores (a sort and one pass per set), with no program")
+# lane gpu-owed (2026-12-02): the one-sided record is removed; the corrections run on the GPU set (SC_OP_PADJUST,
+# SC_OP_MULTITEST) and both sides are recorded and must agree.
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-stats-rank", "fn-stats-ttest", "fn-stats-fdr")

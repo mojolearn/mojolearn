@@ -42,6 +42,7 @@ from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 from x_prep.stats import gammaincc, F32_MAX
 from x_prep.markers import _f32
+from core.d64_words import dfrom_f32, dge, dle
 
 comptime ScF = MutPointer[Float32, MutAnyOrigin]
 comptime ScI = MutPointer[Int32, MutAnyOrigin]
@@ -1048,6 +1049,49 @@ def sc_points_unit(j: Int, d: Int, bmax: Int, intercept_based: Bool, reverse: Bo
             if rounding:
                 pts = sc_round_half_even(pts)
         points[j * rows + r] = pts
+
+
+# ---------------------------------------------------------------- select_features_by_iv (one unit per feature)
+#
+# lane gpu-owed (2026-12-02): the selection runs on the device too (SC_OP_IV_SELECT), ONE BODY for the host cores
+# and the kernel. A feature is kept when its IV total v satisfies lo <= v (and v <= hi when hi is given), compared
+# in float64 words (core/d64_words.mojo: the native double on the host, soft binary64 in a kernel; the float32 v
+# widens exactly). The order is highest IV first, a tie by the lower feature index: feature j's place is the count
+# of kept features i with v_i > v_j, or v_i == v_j and i < j (a rank by counting, one thread per feature, no sort,
+# no shared state). Before, the host sorted the negated IVs (core/host_sort64.mojo, stable): the same order, except
+# that +0 and -0 now tie (by index) where the bit-keyed sort put -(+0) first; integer output, the same on every
+# column.
+
+
+@always_inline
+def _sc_iv_kept(j: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Bool) -> Bool:
+    var v = dfrom_f32(bf[j * sc_of_stride(bmax) + SCF_IV])
+    return dge(v, lo) and (not has_hi or dle(v, hi))
+
+
+def sc_iv_rank_unit(j: Int, d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Bool, order: ScI):
+    """Feature j's place in the selection (a kept feature writes its index at its place in `order`; a dropped one
+    writes nothing). O(d) per feature: the selection reads d model-sized totals."""
+    if not _sc_iv_kept(j, bmax, bf, lo, hi, has_hi):
+        return
+    var vj = bf[j * sc_of_stride(bmax) + SCF_IV]
+    var place = 0
+    for i in range(d):  # the other features' totals (model-sized)
+        if i == j or not _sc_iv_kept(i, bmax, bf, lo, hi, has_hi):
+            continue
+        var vi = bf[i * sc_of_stride(bmax) + SCF_IV]
+        if vi > vj or (vi == vj and i < j):
+            place += 1
+    order[place] = Int32(j)
+
+
+def sc_iv_count_unit(d: Int, bmax: Int, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Bool, count: ScI):
+    """The number of kept features (one unit: a count over the d totals, model-sized)."""
+    var kept = 0
+    for i in range(d):  # the features' totals (model-sized)
+        if _sc_iv_kept(i, bmax, bf, lo, hi, has_hi):
+            kept += 1
+    count[0] = Int32(kept)
 
 
 # ---------------------------------------------------------------- PSI / CSI (one unit per column)

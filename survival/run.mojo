@@ -29,6 +29,8 @@ from survival.cox import (
     cox_eta_back_body, cox_predict_body, cox_predict_at_body,
 )
 from survival.logrank import logrank_zv_host
+from survival.km import km_fit_z, km_at, km_sorted, km_table_rows, km_entry_exhausted, KM_TABLE_COLUMNS
+from std.memory import unsafe_memcpy
 from survival.metrics import (
     PairCounts, pair_counts, Censoring, censoring_estimate, step_curve, ipcw_weights, dynamic_auc, brier_terms,
     trapezoid, mean_auc, curve_values_at, PC_WORDS,
@@ -41,6 +43,18 @@ comptime RUN_AUC = 4
 comptime RUN_BRIER = 5
 #: the log-rank test of k groups (lane cov-audit-all, 2026-12-01: its device column)
 comptime RUN_LOGRANK = 6
+#: the Kaplan-Meier fit and a fitted curve's read (lane gpu-owed, 2026-12-02: their device column)
+comptime RUN_KM_FIT = 7
+comptime RUN_KM_AT = 8
+
+#: KmFitRequest's scalar outputs
+comptime KM_OUT_ROWS = 0
+comptime KM_OUT_POINTS = 1
+comptime KM_OUT_MEDIAN = 2
+comptime KM_OUT_MEDIAN_LOWER = 3
+comptime KM_OUT_MEDIAN_UPPER = 4
+comptime KM_OUT_EXHAUSTED = 5
+comptime KM_OUT_WORDS = 6
 
 #: the scalar outputs of a Cox fit
 comptime COX_OUT_LOGLIK = 0
@@ -499,6 +513,190 @@ def logrank_host(r: LogrankRequest) raises:
                     r.p, r.q, fp(r.out_z), fp(r.out_v))
 
 
+struct KmFitRequest(Copyable, Movable):
+    """KaplanMeierFitter.fit (survival/km.mojo `km_fit` on the host, survival/km_device.mojo `km_fit_device`): the
+    admitted inputs, the caller's timeline as given (RUN sorts it), and the outputs the door owns, sized for the
+    most rows (n + the entry keys) and points: the event table (KM_TABLE_COLUMNS words per row), the timeline, S, V,
+    the band (2 per point), 1 - S and its band (2 per point), and KM_OUT_WORDS scalars (float64 bits; the counts as
+    integers)."""
+    var n: Int
+    var has_entry: Bool
+    var n_timeline: Int
+    var ci: Int
+    var z: Float64
+    var dur: Int
+    var ev: Int
+    var wt: Int
+    var entry: Int
+    var timeline: Int
+    var out_table: Int
+    var out_t: Int
+    var out_s: Int
+    var out_v: Int
+    var out_band: Int
+    var out_cdf: Int
+    var out_cdf_band: Int
+    var out_scalars: Int
+
+    def __init__(out self):
+        self.n = 0
+        self.has_entry = False
+        self.n_timeline = 0
+        self.ci = 0
+        self.z = 0.0
+        self.dur = 0
+        self.ev = 0
+        self.wt = 0
+        self.entry = 0
+        self.timeline = 0
+        self.out_table = 0
+        self.out_t = 0
+        self.out_s = 0
+        self.out_v = 0
+        self.out_band = 0
+        self.out_cdf = 0
+        self.out_cdf_band = 0
+        self.out_scalars = 0
+
+    def write(self) -> Words:
+        var w = Words(RUN_KM_FIT)
+        w.put(self.n)
+        w.putb(self.has_entry)
+        w.put(self.n_timeline)
+        w.put(self.ci)
+        w.putf(self.z)
+        w.put(self.dur)
+        w.put(self.ev)
+        w.put(self.wt)
+        w.put(self.entry)
+        w.put(self.timeline)
+        w.put(self.out_table)
+        w.put(self.out_t)
+        w.put(self.out_s)
+        w.put(self.out_v)
+        w.put(self.out_band)
+        w.put(self.out_cdf)
+        w.put(self.out_cdf_band)
+        w.put(self.out_scalars)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> KmFitRequest:
+        var q = KmFitRequest()
+        q.n = r.int()
+        q.has_entry = r.flag()
+        q.n_timeline = r.int()
+        q.ci = r.int()
+        q.z = r.f64()
+        q.dur = r.int()
+        q.ev = r.int()
+        q.wt = r.int()
+        q.entry = r.int()
+        q.timeline = r.int()
+        q.out_table = r.int()
+        q.out_t = r.int()
+        q.out_s = r.int()
+        q.out_v = r.int()
+        q.out_band = r.int()
+        q.out_cdf = r.int()
+        q.out_cdf_band = r.int()
+        q.out_scalars = r.int()
+        return q^
+
+
+struct KmAtRequest(Copyable, Movable):
+    """A fitted Kaplan-Meier curve read at points (survival/km.mojo `km_at`, survival/km_device.mojo `km_at_device`)."""
+    var kind: Int
+    var count: Int
+    var interpolate: Bool
+    var n_x: Int
+    var table_count: Int
+    var times: Int
+    var curve: Int
+    var xs: Int
+    var table: Int
+    var dst: Int
+
+    def __init__(out self):
+        self.kind = 0
+        self.count = 0
+        self.interpolate = False
+        self.n_x = 0
+        self.table_count = 0
+        self.times = 0
+        self.curve = 0
+        self.xs = 0
+        self.table = 0
+        self.dst = 0
+
+    def write(self) -> Words:
+        var w = Words(RUN_KM_AT)
+        w.put(self.kind)
+        w.put(self.count)
+        w.putb(self.interpolate)
+        w.put(self.n_x)
+        w.put(self.table_count)
+        w.put(self.times)
+        w.put(self.curve)
+        w.put(self.xs)
+        w.put(self.table)
+        w.put(self.dst)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> KmAtRequest:
+        var q = KmAtRequest()
+        q.kind = r.int()
+        q.count = r.int()
+        q.interpolate = r.flag()
+        q.n_x = r.int()
+        q.table_count = r.int()
+        q.times = r.int()
+        q.curve = r.int()
+        q.xs = r.int()
+        q.table = r.int()
+        q.dst = r.int()
+        return q^
+
+
+def _copy64(dst: Int, src: List[Float64], count: Int):
+    if count > 0:
+        unsafe_memcpy(dest=F64P(unsafe_from_address=dst), src=F64P(unsafe_from_address=Int(src.unsafe_ptr())),
+                      count=count)
+
+
+def km_fit_host(r: KmFitRequest) raises:
+    """RUN of a Kaplan-Meier fit on the host column: the timeline sorted (survival/km.mojo `km_sorted`), `km_fit`
+    (survival/km_words.mojo's units across the cores), its outputs into the door's buffers."""
+    var tl = List[Float64](length=1, fill=0.0)
+    if r.n_timeline > 0:
+        tl = km_sorted(fp(r.timeline), r.n_timeline)
+    var fit = km_fit_z(fp(r.dur), fp(r.ev), fp(r.wt), fp(r.entry if r.has_entry else r.dur), r.n, r.has_entry,
+                       F64P(unsafe_from_address=Int(tl.unsafe_ptr())), r.n_timeline, r.z, r.ci)
+    var rows = fit.table.count()
+    var m = len(fit.timeline)
+    _copy64(r.out_table, km_table_rows(fit.table), rows * KM_TABLE_COLUMNS)
+    _copy64(r.out_t, fit.timeline, m)
+    _copy64(r.out_s, fit.survival, m)
+    _copy64(r.out_v, fit.variance, m)
+    _copy64(r.out_band, fit.band, 2 * m)
+    _copy64(r.out_cdf, fit.cdf, m)
+    _copy64(r.out_cdf_band, fit.cdf_band, 2 * m)
+    var sc = fp(r.out_scalars)
+    sc[KM_OUT_ROWS] = Float64(rows)
+    sc[KM_OUT_POINTS] = Float64(m)
+    sc[KM_OUT_MEDIAN] = fit.median
+    sc[KM_OUT_MEDIAN_LOWER] = fit.median_lower
+    sc[KM_OUT_MEDIAN_UPPER] = fit.median_upper
+    sc[KM_OUT_EXHAUSTED] = Float64(km_entry_exhausted(fit.table) if r.has_entry else -1)
+    _ = len(tl)
+
+
+def km_at_host(r: KmAtRequest):
+    km_at(r.kind, fp(r.times), fp(r.curve), r.count, r.interpolate, fp(r.xs), r.n_x, fp(r.dst), fp(r.table),
+          r.table_count)
+
+
 # ================================================================ the p x p host steps shared by both columns
 
 
@@ -860,5 +1058,9 @@ def run_host(address: Int, count: Int) raises:
         metric_host(MetricRequest.read(op, reader))
     elif op == RUN_LOGRANK:
         logrank_host(LogrankRequest.read(reader))
+    elif op == RUN_KM_FIT:
+        km_fit_host(KmFitRequest.read(reader))
+    elif op == RUN_KM_AT:
+        km_at_host(KmAtRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown survival request " + String(op))

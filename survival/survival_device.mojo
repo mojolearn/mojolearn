@@ -58,7 +58,9 @@ from survival.logrank_bodies import (
     lr_fh_removed_body, lr_fh_log_terms_body, lr_fh_offsets_body, lr_fh_scan_body, lr_factors_body, lr_z_part_body,
     lr_z_total_body, lr_v_part_body, lr_v_total_body,
 )
+from survival.km_device import km_fit_device, km_at_device
 from survival.run import (
+    KmFitRequest, KmAtRequest, RUN_KM_FIT, RUN_KM_AT,
     LogrankRequest, RUN_LOGRANK,
     CoxFitRequest, CoxPredictRequest, MetricRequest, WordReader, RUN_COX_FIT, RUN_COX_PREDICT, RUN_PAIRS, RUN_AUC,
     RUN_BRIER, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_TIMES, check_moments, naive_variance,
@@ -1955,5 +1957,10 @@ def run_device(address: Int, count: Int) raises:
         metric_device(MetricRequest.read(op, reader))
     elif op == RUN_LOGRANK:
         logrank_zv_device(LogrankRequest.read(reader))
+    elif op == RUN_KM_FIT:
+        # lane gpu-owed (2026-12-02): Kaplan-Meier on the device (survival/km_device.mojo)
+        km_fit_device(process_ctx[_SURV_DEVCTX_SLOT](), KmFitRequest.read(reader))
+    elif op == RUN_KM_AT:
+        km_at_device(process_ctx[_SURV_DEVCTX_SLOT](), KmAtRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown survival request " + String(op))

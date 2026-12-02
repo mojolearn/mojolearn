@@ -19,7 +19,7 @@ the larger label the event), the parameters as typed words, a fitted binning's a
 the scorecard table (x_prep/scorecard_table.mojo) of the x_prep image the call runs on, with the GIL released.
 PACK: dicts of mojolearn Arrays and Python numbers. The only host loops here are over model-sized words (the features
 of a table, its bins, the parameters); every loop over records runs in the table's units."""
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from std.math import ceil, floor
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -38,11 +38,9 @@ from bindings.prep_keys_unpack import (
     PREP_OPN_KS_2SAMP, PREP_OPN_SCORECARD_KS, PREP_OPN_LOGISTIC_INFERENCE,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.host_sort64 import host_sort_ids64
 from core.neighbors_entry_table import NeighborsEntryKey
-from providers.python.function_device_boundary_door import function_device_admit
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, sc_ops_entry, sc_call,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, sc_ops_entry, sc_call,
 )
 from x_prep.scorecard import (
     SCQ_WORDS, SC_PREBIN_CART, SC_PREBIN_QUANTILE, SC_PREBIN_UNIFORM, SC_TREND_NONE, SC_TREND_ASCENDING,
@@ -57,7 +55,6 @@ from x_prep.scorecard import (
 from x_prep.scorecard import ScF, sc_logit_conf_int  # lane audit-python: conf_int at another level
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _F64Ps = MutPointer[Float64, MutUntrackedOrigin]  # core/host_sort64.mojo's key pointer
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
@@ -584,13 +581,11 @@ def _select_by_iv(args: PythonObject, context: PythonObject, b: PythonObject) ra
     """args = (binning, min_iv, max_iv, top, device): the feature indices, highest IV first (a tie by the lower
     index), a model-sized selection over the binning's d totals.
 
-    HOST-ONLY BY DECISION (orchestrator, lane devices-gaps-a 2026-11-29): the selection is a read of a fitted binning
-    (d IV totals, no data), so it has no device route; an explicit device='gpu' is refused by name
-    (`function_device_admit` with no GPU implementation), 'cpu' and None run this host step; its identity lane is
-    declared one-sided (tools/identity_lanes/functions_scorecard.py)."""
+    lane gpu-owed (2026-12-02): RUN is the image's SC_OP_IV_SELECT (x_prep/scorecard.mojo `sc_iv_rank_unit`, one
+    body: one thread per feature on the device, the same units over the host cores), so device='gpu' runs it on the
+    GPU set and the identity lane is two-sided. Before (lane devices-gaps-a): a host step here, device='gpu' refused.
+    The device word was admitted by the caller's `_function_context` (bindings/prep_owner_native_door.mojo)."""
     var fn_name = String("select_features_by_iv")
-    if args[4] is not None:
-        _ = function_device_admit(args[4], fn_name, False, True, context, b)
     var bn = _binning(args[0], fn_name, context, b)
     var lo = _real(args[1], fn_name, "min_iv", b)
     var has_hi = args[2] is not None
@@ -600,26 +595,21 @@ def _select_by_iv(args: PythonObject, context: PythonObject, b: PythonObject) ra
         top = _whole(args[3], fn_name, "top", b)
         if top < 1:
             raise Error("ValueError: select_features_by_iv: top must be a positive integer or None")
-    var bf = _F32P(unsafe_from_address=_addr(bn.bf))
-    var keep = List[Int]()
-    for j in range(bn.d):  # small-loop(features: the binning's IV totals)
-        var v = Float64(bf[j * sc_of_stride(bn.bmax) + SCF_IV])
-        if v >= lo and (not has_hi or v <= hi):
-            keep.append(j)
-    # highest IV first, a tie by the lower index: the host's stable sort of the negated IVs (ascending (key, position),
-    # positions ascending in the feature index). perf-audit-12: an O(d^2) serial insertion sort before; the same
-    # order (the kept IVs hold no NaN: the range test above drops one).
-    var kept = len(keep)
-    var neg = List[Float64](length=max(kept, 1), fill=0.0)
-    for a in range(kept):  # small-loop(features: the kept IVs, gathered once)
-        neg[a] = -Float64(bf[keep[a] * sc_of_stride(bn.bmax) + SCF_IV])
-    var order = host_sort_ids64(_F64Ps(unsafe_from_address=Int(neg.unsafe_ptr())), kept)
-    var count = min(kept, top)
+    var order = List[Int32](length=max(bn.d, 1), fill=0)
+    var kept = List[Int32](length=1, fill=0)
+    var entry = _scorecard_entry(context, b)
+    var addresses: List[Int] = [_addr(bn.bf), Int(order.unsafe_ptr()), Int(kept.unsafe_ptr())]
+    var ints: List[Int] = [bn.d, bn.bmax, Int(has_hi), Int(bitcast[DType.int64](lo)), Int(bitcast[DType.int64](hi))]
+    var floats = List[Float64]()
+    with GILReleased(Python()):
+        _ = sc_call(entry, SC_OP_IV_SELECT, addresses, ints, floats)
+    var count = min(Int(kept[0]), top)
     var out = _i32_out(Python.tuple(count), context)
-    var op = _I32P(unsafe_from_address=_addr(out))
-    for a in range(count):  # small-loop(features)
-        op[a] = Int32(keep[order[a]])
-    _ = len(neg)
+    if count > 0:
+        unsafe_memcpy(dest=_I32P(unsafe_from_address=_addr(out)), src=_I32P(unsafe_from_address=Int(order.unsafe_ptr())),
+                      count=count)
+    _ = len(order)
+    _ = len(kept)
     _ = bn^
     return out
 

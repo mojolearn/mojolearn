@@ -46,7 +46,7 @@ FAMILIES = (
 TRAINING_LANE_NAMES = {
     "fn-stats-rank": "mannwhitneyu (asymptotic, exact, continuity, alternatives), ranksums, wilcoxon (zero methods, exact, sign-flip, asymptotic), batched features, nan_policy omit; float64 p-values",
     "fn-stats-ttest": "ttest_ind (Student, Welch, Yuen trim), ttest_rel, ttest_1samp (per-feature popmean), alternatives, batched features, nan_policy omit, confidence intervals; float64 p-values",
-    "fn-stats-fdr": "false_discovery_control (bh, by, both axes) and multipletests (bonferroni, sidak, holm, holm-sidak, fdr_bh, fdr_by, sorted forms) on float64 p-values",
+    "fn-stats-fdr": "false_discovery_control (bh, by, both axes) and multipletests (bonferroni, sidak, holm, holm-sidak, fdr_bh, fdr_by, simes-hochberg, hommel, the two-stage and gbs methods, sorted forms) on float64 p-values",
 }
 PUBLIC_PENDING_LANES = {
     "fn-stats-rank": "no reference",
