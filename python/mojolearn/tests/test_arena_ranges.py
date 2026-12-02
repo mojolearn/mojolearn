@@ -23,6 +23,7 @@ import pytest
 from mojolearn import _arena_io
 from mojolearn import _backend
 from mojolearn import _expansion_prep as XP
+from mojolearn.tests._fresh_env import fresh_value
 
 
 def _digest(v):
@@ -97,52 +98,54 @@ def _gpu_ranges():
     return mb, pb
 
 
-def test_ranges_and_resident_move_no_bit(monkeypatch):
+def _arms():
+    """One process's arms under its MOJOLEARN_ARENA_RANGES (read once per process): the battery
+    outside any scope, then twice inside `resident()`, with the scope's counters and live slots.
+    None on a process without the GPU ranges entries."""
     b = _gpu_ranges()
     if b is None:
-        pytest.skip("no GPU binding with the ranges entries in this process")
-    mb, pb = b
+        return None
+    _, pb = b
     run = _battery()
-    monkeypatch.setenv("MOJOLEARN_ARENA_RANGES", "0")
-    whole = run()
-    monkeypatch.setenv("MOJOLEARN_ARENA_RANGES", "1")
-    ranges = run()
+    out = {"plain": run()}
     with _arena_io.resident(min_words=1) as r:
-        res1 = run()
-        res2 = run()
-        stats = r.stats()
-        live_inside = int(pb.x_prep_dev_live())
-    live_after = int(pb.x_prep_dev_live())
-    for arm, got in (("ranges", ranges), ("resident", res1), ("resident second pass", res2)):
+        out["res1"] = run()
+        out["res2"] = run()
+        out["stats"] = [list(v) for v in r.stats().values()]
+        out["live_inside"] = int(pb.x_prep_dev_live())
+    out["live_after"] = int(pb.x_prep_dev_live())
+    return out
+
+
+def test_ranges_and_resident_move_no_bit():
+    off = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "0"})
+    if off is None:
+        pytest.skip("no GPU binding with the ranges entries in this process")
+    on = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "1"})
+    whole = off["plain"]
+    for arm, got in (("ranges", on["plain"]), ("resident", on["res1"]), ("resident second pass", on["res2"])):
         assert got == whole, (arm, [n for (n, a), (_, c) in zip(whole, got) if a != c])
-    assert stats and all(u > 0 for u, _ in stats.values()), stats
-    assert all(h > 0 for _, h in stats.values()), stats
-    assert live_inside > 0, live_inside
-    assert live_after == 0, live_after
+    stats = on["stats"]
+    assert stats and all(u > 0 for u, _ in stats), stats
+    assert all(h > 0 for _, h in stats), stats
+    assert on["live_inside"] > 0, on["live_inside"]
+    assert on["live_after"] == 0, on["live_after"]
 
 
-def test_ranges_off_reads_resident_slots(monkeypatch):
+def test_ranges_off_reads_resident_slots():
     # The switch is an A/B arm (lane vdf-tail-b): with it off, inside resident(), the x_prep runner reads
     # the inputs the scope keeps from their slots (the range runner's whole-arena form) instead of copying
     # them from the host; same bytes as the whole-arena run outside the scope, every slot freed.
-    b = _gpu_ranges()
-    if b is None:
+    off = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "0"})
+    if off is None:
         pytest.skip("no GPU binding with the ranges entries in this process")
-    _, pb = b
-    run = _battery()
-    monkeypatch.setenv("MOJOLEARN_ARENA_RANGES", "0")
-    whole = run()
-    with _arena_io.resident(min_words=1) as r:
-        off1 = run()
-        off2 = run()
-        stats = r.stats()
-        live_inside = int(pb.x_prep_dev_live())
-    live_after = int(pb.x_prep_dev_live())
-    for arm, got in (("ranges off, resident", off1), ("ranges off, resident second pass", off2)):
+    whole = off["plain"]
+    for arm, got in (("ranges off, resident", off["res1"]), ("ranges off, resident second pass", off["res2"])):
         assert got == whole, (arm, [n for (n, a), (_, c) in zip(whole, got) if a != c])
-    assert stats and any(h > 0 for _, h in stats.values()), stats
-    assert live_inside > 0, live_inside
-    assert live_after == 0, live_after
+    stats = off["stats"]
+    assert stats and any(h > 0 for _, h in stats), stats
+    assert off["live_inside"] > 0, off["live_inside"]
+    assert off["live_after"] == 0, off["live_after"]
 
 
 def test_device_cache_frees_deterministically():

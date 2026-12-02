@@ -34,7 +34,6 @@ in words.
 SERIAL BY NATURE: one member's admission or publication (a few record reads
 and two block copies); a caller runs its members in parallel.
 """
-from std.os import getenv
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.member_owner_unpack import MemberOwner
@@ -82,6 +81,7 @@ from bindings.robust_native_unpack import _truth as robust_truth
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
+from core.env_switches import arena_ranges_on, xprep_blocked_on
 from core.prep_member import (
     PREP_KIND_ROBUST, PREP_ROBUST_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE,
     PREP_KIND_MAXABS, PREP_MAXABS_PARAM_COUNT, PREP_BLOCK_MAX_ABS,
@@ -136,7 +136,7 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
         select = vendor is not None and String(py_call(vendor)) == "metal"
     words[6] = 1.0 if select else 0.0
     # The door reads these per call; a member reads them once, here.
-    words[7] = 1.0 if String(getenv("MOJOLEARN_XPREP_BLOCKED", "1").strip()) != "0" else 0.0
+    words[7] = 1.0 if xprep_blocked_on() else 0.0
     words[8] = 1.0 if xprep_r3("work") else 0.0
     _route_admit(model, entries, context, owner, scaler_held_caps(scaler_route_held(model, entries)), True)
     owner.plan.params = words^
@@ -157,7 +157,7 @@ def _route_admit(model: PythonObject, entries: PythonObject, context: PythonObje
         flags |= PREP_ROUTE_OUT
     if caps.has_scratch:
         flags |= PREP_ROUTE_SCRATCH
-    if caps.has_ranges and String(getenv("MOJOLEARN_ARENA_RANGES", "1").strip()) != "0":
+    if caps.has_ranges and arena_ranges_on():
         flags |= PREP_ROUTE_RANGES
     if caps.dev_put:
         flags |= PREP_ROUTE_DEV_PUT
@@ -193,7 +193,7 @@ def _maxabs_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     var words = List[Float64](length=PREP_MAXABS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_MAXABS)
     # The door reads these per fit; a member reads them once, here.
-    var blocked = String(getenv("MOJOLEARN_XPREP_BLOCKED", "1").strip()) != "0"
+    var blocked = xprep_blocked_on()
     words[1] = 1.0 if blocked else 0.0
     words[2] = 1.0 if blocked and xprep_r3("work") else 0.0
     _route_admit(model, entries, context, owner, scaler_held_caps(held), True)

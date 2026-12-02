@@ -6,8 +6,8 @@ PowerTransformer fits, column statistics) and their arena layout, as typed
 Mojo. Imports no Python. The binding keeps UNPACK (fields, the tier, the
 entry words `_fam`/`_pt_flags`, the work switch) and PACK (fitted arrays), and
 runs each program through the shared transport as before."""
-from std.os import getenv
 from core.preprocessing_program import prep_program_stage as _stage
+from core.env_switches import xprep_blocked_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -146,7 +146,7 @@ def _col_stats_run(mut program: List[Int32], mut layout: PrepLayout, fam: Int, x
                    out_buf: Int, variance: Bool = True) raises:
     """`_col_stats` with the family word `fam` read by the door (`_fam`: the
     IDENTICAL binding's x_prep_idn_fam, 0 on another tier)."""
-    var blocked = String(getenv("MOJOLEARN_XPREP_BLOCKED", "1").strip()) != "0"
+    var blocked = xprep_blocked_on()
     if blocked and (fam & IDN_STATS_BLOCKED) != 0:
         var nb = (n + ROW_BLOCK - 1) // ROW_BLOCK
         var part = layout.work_words(5 * nb * d)
@@ -248,7 +248,7 @@ def _power_program(mut program: List[Int32], mut layout: PrepLayout, fam: Int, f
     var anchor = layout.alloc(d) if centered else -1
     var anchor_kind = layout.alloc(d) if centered else -1
     _col_stats_run(program, layout, fam, xo, n, d, st)
-    var blocked = String(getenv("MOJOLEARN_XPREP_BLOCKED", "1").strip()) != "0"
+    var blocked = xprep_blocked_on()
     var fam_pt = blocked and (fam & IDN_PT_BLOCKED) != 0
     var nb = (n + ROW_BLOCK - 1) // ROW_BLOCK
     var unit = 1 if standardize else 0

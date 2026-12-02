@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from mojolearn.svm import LinearSVC
+from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 __mojolearn_user_boundary__ = True
 
@@ -89,10 +90,11 @@ def test_svc_score_native_metrics_factory_refuses_python_callback(fitted, monkey
 
 
 @pytest.mark.parametrize("ranges,out_entry", [("1", True), ("0", True), ("0", False)])
-def test_svc_score_preserves_count_transfer_switches(fitted, monkeypatch, ranges, out_entry):
+def test_svc_score_preserves_count_transfer_switches(fitted, monkeypatch, request, ranges, out_entry):
     from mojolearn import _expansion_metrics
 
-    monkeypatch.setenv("MOJOLEARN_ARENA_RANGES", ranges)
+    if not fresh_node(request, {"MOJOLEARN_ARENA_RANGES": ranges}):
+        return
     if not out_entry:
         context = _expansion_metrics._PROG_CONTEXT
         entries = context["prog_bindings"][context["backend_fields"]["_DEFAULT_MODE"]]

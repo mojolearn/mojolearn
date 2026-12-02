@@ -78,7 +78,6 @@ from x_linear.glm import (
     _glm_cell_part, _glm_cell_store, glm_den, glm_start, glm_start_of,
 )
 from x_linear.tops import upper_cell, fold_fa, chain_cfmad, chain_fmad
-from std.os import getenv
 from x_linear.logcv_grid import logcv_fit_grid, lcv_fold_ids_device
 from x_linear.logcv import lcv_caller_folds
 from x_linear.huber_grid import huber_fit_grid
@@ -106,6 +105,7 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.resident_upload_count import RUC_ISOTONIC, RUC_X_LINEAR, resident_upload_note
+from core.env_switches import x_linear_enetcv_fast_on, x_linear_gram_sse_on, x_linear_sgd_chunk
 
 
 struct _LinearContext(Defaultable, Movable):
@@ -1809,13 +1809,8 @@ def _sgd_mb_ovr_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[
 
 
 def _sgd_chunk() -> Int:
-    var v = String(getenv("MOJOLEARN_X_LINEAR_SGD_CHUNK"))
-    if v == "":
-        return SGD_CHUNK_DEFAULT
-    try:
-        return max(1, Int(v))
-    except:
-        return SGD_CHUNK_DEFAULT
+    # read once per process (core/env_switches.mojo, lane loop-calls)
+    return max(1, x_linear_sgd_chunk(SGD_CHUNK_DEFAULT))
 
 # ------------------------------------------------ the SGD epochs on the executor's device loop
 # Lane n3b-sgd-on-program-fit (2026-11-09; plan plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row
@@ -5607,7 +5602,7 @@ def fit_device(
         # LassoCV / ElasticNetCV with every row pass on the grid
         # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical); `=0` is the A/B arm
         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
-        if (algo == ALGO_ENETCV and n > 0 and String(getenv("MOJOLEARN_X_LINEAR_ENETCV_FAST")) != "0"
+        if (algo == ALGO_ENETCV and n > 0 and x_linear_enetcv_fast_on()
                 and not (len(ip) > 7 and Int(ip[7]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
                 return
@@ -5674,7 +5669,7 @@ def fit_device(
         if bayes_like:
             while len(hip) < 6:
                 hip.append(Int32(0))
-            hip[5] = Int32(0 if String(getenv("MOJOLEARN_X_LINEAR_GRAM_SSE")) == "0" else 1)
+            hip[5] = Int32(1 if x_linear_gram_sse_on() else 0)
         # lane/apple-fast-gram: the shared grid Gram (x_linear/fast_gram.mojo,
         # row chunks across the grid) fills the words main's moments grid
         # fills on one block per tile pair (taxi's 16 features: ONE block);

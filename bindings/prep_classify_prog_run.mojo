@@ -24,9 +24,10 @@ from core.entry_table import EntryRef
 from core.host_zero_arena import HostZeroArena
 from core.prep_entry_table import xp_transport_call
 from x_prep.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
-from bindings.arena_prog_run import _add_input, _merge_pairs, _pad, _switch
+from bindings.arena_prog_run import _add_input, _merge_pairs, _pad
 from core.entry_table import entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, ARENA_HANDLE_NONE, DeviceCacheState, arena_handle
+from core.env_switches import arena_ranges_on
 from bindings.arena_cache_run import (
     ArenaCachePut, arena_cache_upload, arena_cache_drop, arena_scope_cache, arena_scope_cache_found,
     arena_scope_floor,
@@ -316,7 +317,7 @@ def cls_run_route(plan: ClsRunPlan, program: ClsProgram) raises -> ClsRoute:
     var dev_scratch = sc > 0 and (plan.has_out or has_scratch_entry)
     if program.size + sc > CLS_INT32_MAX:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    var ranges = (dev_scratch or sc == 0) and plan.has_ranges and _switch("MOJOLEARN_ARENA_RANGES")
+    var ranges = (dev_scratch or sc == 0) and plan.has_ranges and arena_ranges_on()
     return ClsRoute(dev_scratch, plan.has_out, ranges)
 
 

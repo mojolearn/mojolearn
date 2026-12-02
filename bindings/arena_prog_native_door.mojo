@@ -20,7 +20,6 @@ from core.mode_answer import MODE_FAMILY_PROGRAM
 from bindings.native_array_storage_door import native_array_zeros
 from std.memory import unsafe_memcpy
 from core.metrics_program_plan import MetricProgramPlan
-from std.os import getenv
 from std.time import perf_counter_ns
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
@@ -40,7 +39,7 @@ from bindings.native_loaded_module_door import native_loaded_module, native_name
 from bindings.py_cpython_table import cpython_table
 from bindings.p3_array_arena_records_unpack import P3_DICT_NATIVE_STRING_KEYS, p3_dict_admitted, p3_dict_admit
 from bindings.arena_prog_run import (
-    _switch, _add_input, _merge_pairs, _whole_arena_spans, _pad, MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run,
+    _add_input, _merge_pairs, _whole_arena_spans, _pad, MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run,
     metric_input_temp, metric_input_source,
 )
 from bindings.x_metrics_resident_door import (
@@ -51,6 +50,7 @@ from core.native_descriptor_call import native_descriptor_call
 from std.python._cpython import GILReleased
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT, MP_CAPABILITIES, MP_HAS_STORE
+from core.env_switches import arena_ranges_on, xprep_profile_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime INT32_MAX = 2147483647
@@ -246,7 +246,7 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
     # context before a DeviceRows snapshot admits an ndarray-owned view.
     # This never imports NumPy and is a no-op in a NumPy-free process.
     classical_connect_numpy(context)
-    var profile = String(getenv("MOJOLEARN_XPREP_PROFILE", "0")) == "1"
+    var profile = xprep_profile_on()
     var t_run = Int(perf_counter_ns()) if profile else 0
     var types = context["prog_types"]
     var entries = _family_entries(mode, "x_prep", context)
@@ -278,7 +278,7 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
     # form below, so the arms differ only in what the switch decides (lane vdf-tail-b, as vdf-xm-wire4 did for
     # x_metrics; was: the off arm copied resident inputs from the host and gathered DeviceRows on the host).
     var range_entry = (dev_scratch or sc == 0) and py_get(entries, "x_prep_run_ranges") is not None
-    var ranges = range_entry and _switch("MOJOLEARN_ARENA_RANGES")
+    var ranges = range_entry and arena_ranges_on()
     var any_slot = False
     # TOMBSTONE: MOJOLEARN_XPREP_FAST_DIRECT_OFF (B arm loses: host-arena staging of large inputs; A/B abn9 NVIDIA L40S, 48 cells 0.96-17.38 arm/base, median 1.75, 34 slower) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
     # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_DIRECT_OFF.patch; record in docs/TOMBSTONES.md.
@@ -649,7 +649,7 @@ def metric_route_of(entries: PythonObject) raises -> MetricRoutePin:
         String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
     var has_ranges = py_get(entries, "x_metrics_run_ranges") is not None
-    var ranges = _switch("MOJOLEARN_ARENA_RANGES") and has_ranges
+    var ranges = arena_ranges_on() and has_ranges
     var output_ranges = py_get(entries, "x_metrics_run_out") is not None
     # The image's resident input store (lane vdf-xm-transport): read once
     # here, never per input. Lane vdf-xm-wire4: on either arm of the range

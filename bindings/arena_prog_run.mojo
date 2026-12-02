@@ -3,7 +3,6 @@
 switch read and the typed input/output range descriptors. No Python import
 (tools/python_free_dirs.sh). Lane rs-shared-infra-b (2026-11-12): moved word
 for word; descriptor lists of one program, nothing to split across cores."""
-from std.os import getenv
 from std.memory import unsafe_memcpy, bitcast
 from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -12,11 +11,6 @@ from x_metrics.descriptor_schema import MP_CAPABILITIES, MP_HAS_RANGES, MP_RUN, 
 
 comptime _RUN_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _STAGE_WORDS = 16
-
-
-def _switch(name: String) -> Bool:
-    # Unset or anything but "0": on (the Python `_switch` / `ranges_enabled`).
-    return String(getenv(name, "1").strip()) != "0"
 
 
 def _add_input(mut ins: List[Int32], lo: Int, hi: Int, src: Int) raises:

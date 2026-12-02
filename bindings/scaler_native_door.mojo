@@ -8,7 +8,6 @@ from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
-from std.os import getenv
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.py_typed_call import py_call_typed
@@ -38,6 +37,7 @@ from bindings.scaler_route_unpack import (
     ScalerHeld, SCALER_CAP_TRANSPORT, SCALER_CAP_KERNEL, SCALER_CAP_KERNEL_DIRECT, SCALER_CAP_STANDARD_FIT,
 )
 from bindings.py_balanced import py_item
+from core.env_switches import scaler_direct_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -121,7 +121,7 @@ struct ScalerDoorCalls(ScalerCalls, Movable):
             var a: Array[Int, 0] = []
             var p: Array[Int, 0] = []
             var f: Array[Float64, 0] = []
-            direct = (String(getenv("MOJOLEARN_SCALER_DIRECT", "1").strip()) != "0"
+            direct = (scaler_direct_on()
                       and entry_ref_call(scaler, SCALER_OP_DIRECT, a, p, f) == 1)
         self.table = ScalerTableCalls(scaler, xp_transport_ref(key), direct)
         self.has_table = table_kernels
@@ -132,7 +132,7 @@ struct ScalerDoorCalls(ScalerCalls, Movable):
         the two table entries and the image's direct answer were resolved
         once per estimator; only the run-time switch is read here."""
         var direct = (table_kernels and (held.flags & SCALER_CAP_KERNEL_DIRECT) != 0
-                      and String(getenv("MOJOLEARN_SCALER_DIRECT", "1").strip()) != "0")
+                      and scaler_direct_on())
         self.table = ScalerTableCalls(held.kernel, held.transport, direct)
         self.has_table = table_kernels
         self.entries = entries

@@ -9,6 +9,7 @@ import pytest
 import mojolearn as ml
 from mojolearn._array import Array
 from mojolearn._verify_native_runtime import audit_native_call
+from mojolearn.tests._fresh_env import fresh_value
 
 
 @pytest.mark.parametrize("layout", ["c", "fortran", "strided", "list", "array", "memoryview", "bigendian"])
@@ -59,15 +60,21 @@ def test_native_flags_and_scalar_weights(with_mean, with_std):
     assert model.n_samples_seen_ == 24.0
 
 
-def test_disabled_direct_entry_stays_native_and_preserves_bits(monkeypatch):
+def _direct_state(audited):
     x = np.random.default_rng(102).normal(size=(521, 7)).astype(np.float32)
-    monkeypatch.setenv("MOJOLEARN_SCALER_DIRECT", "1")
-    direct = ml.StandardScaler().fit(x)
-    monkeypatch.setenv("MOJOLEARN_SCALER_DIRECT", " 0 ")
     model = ml.StandardScaler()
-    audit_native_call(model.fit, x).assert_native()
-    for name in ("mean_", "var_", "scale_"):
-        assert np.asarray(getattr(model, name)).tobytes() == np.asarray(getattr(direct, name)).tobytes()
+    if audited:
+        audit_native_call(model.fit, x).assert_native()
+    else:
+        model.fit(x)
+    return [np.asarray(getattr(model, name)).tobytes().hex() for name in ("mean_", "var_", "scale_")]
+
+
+def test_disabled_direct_entry_stays_native_and_preserves_bits():
+    # MOJOLEARN_SCALER_DIRECT is read once per process: each arm runs in a process that has it.
+    direct = fresh_value(__name__, "_direct_state", {"MOJOLEARN_SCALER_DIRECT": "1"}, False)
+    disabled = fresh_value(__name__, "_direct_state", {"MOJOLEARN_SCALER_DIRECT": " 0 "}, True)
+    assert disabled == direct
 
 
 @pytest.mark.parametrize("bad,exception", [

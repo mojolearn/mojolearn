@@ -2,7 +2,6 @@
 """GP score label UNPACK: exact public pins, native code and metric plans."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from std.os import getenv
 from core.admitted_ids import admitted_ids_i64
 from core.gp_native_label_table import GP_LABEL_OBJECT, GP_LABEL_I64
 from core.gp_native_score_labels import GPScoreLabelCodes, gp_score_integer_labels, gp_score_key_labels, gp_score_pair
@@ -25,6 +24,7 @@ from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvid
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item
+from core.env_switches import arena_ranges_on
 
 
 @fieldwise_init
@@ -182,7 +182,7 @@ def gpc_score_result(truth: PythonObject, prediction: GPDecodedScoreLabels, cpu_
         factory = py_item(entries, nk[].k_metrics_program_native_api_v1)
     var provider = neural_descriptor_connect_factory_once(factory, String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
-    var ranges = String(getenv("MOJOLEARN_ARENA_RANGES", "1").strip()) != "0"
+    var ranges = arena_ranges_on()
     var result = Float64(0.0)
     var py = Python()
     try:

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # MaxAbsScaler owns its existing x_prep program and complete public operation.
-from std.os import getenv
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -24,6 +23,7 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
 from core.scaler_fit_impl import scaler_refuse_infinite
 from bindings.py_optional import py_or_none, py_present
+from core.env_switches import xprep_blocked_on
 from bindings.scaler_route_unpack import (
     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_numeric_mode_used, scaler_route_held,
     scaler_held_flags, scaler_held_caps, ScalerHeld, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH,
@@ -78,7 +78,7 @@ def maxabs_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
         _ = output^
     else:
         # Existing row blocks are 2048 rows, independent of benchmark shapes.
-        var blocked = String(getenv("MOJOLEARN_XPREP_BLOCKED","1").strip()) != "0"
+        var blocked = xprep_blocked_on()
         var blocks = (n+2047)//2048
         var work = blocked and xprep_r3("work")
         var scratch = 5*blocks*d if work else 0

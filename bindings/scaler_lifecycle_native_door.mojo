@@ -4,7 +4,6 @@
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_SCALER
 from std.memory import unsafe_memcpy
-from std.os import getenv
 from bindings.py_typed_call import py_call_typed
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
@@ -56,6 +55,7 @@ from bindings.scaler_route_unpack import (
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 from bindings.public_result_door import _outside, _public_result, _predict_result
+from core.env_switches import scaler_direct_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -133,7 +133,7 @@ def scaler_requested_mode(fields: PythonObject, context: PythonObject) raises ->
 
 
 def _direct(entries: PythonObject, name: String) raises -> PythonObject:
-    if String(getenv("MOJOLEARN_SCALER_DIRECT", "1").strip()) == "0":
+    if not scaler_direct_on():
         return PythonObject(None)
     return py_get(entries, name)
 

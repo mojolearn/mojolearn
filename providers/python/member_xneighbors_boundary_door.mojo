@@ -88,7 +88,6 @@ from bindings.ocsvm_scalar_boundary_door import oc_kernel_admit, oc_parameter_re
 from bindings.svc_ocsvm_boundary_unpack import (
     _oc_float, _oc_int, _oc_kernel_code, _fast_tier_native, _ocsvm_labels_available,
 )
-from std.os import getenv
 from bindings.svc_common_pack import svc_scalar_array
 from bindings.neighbors_native_unpack import _pcs_int, _pcs_real, _pcs_hash
 from providers.python.array_metadata_pyapi_door import ArrayPin
@@ -151,6 +150,7 @@ from neighbors.nearest_centroid_run import NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFOR
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit, xn_module
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
+from core.env_switches import xn_old_items_on
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -410,7 +410,7 @@ def _pcs_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var word = pcs_seed_unpack(pcs_seed(family_field(fields, "random_state"), _family_context()))
     _route(model, context, b, owner)
     # The door reads this switch per transform; the environment is the same place.
-    var old_items = getenv("MOJOLEARN_XN_OLD_ITEMS") == "1"
+    var old_items = xn_old_items_on()
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PCS), Float64(degree), Float64(components), gamma, coef0,
         Float64(word), 1.0 if old_items else 0.0]
     owner.plan.params = words^

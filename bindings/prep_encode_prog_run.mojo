@@ -12,9 +12,9 @@ the door (bindings/prep_encode_native_door.mojo `EncProg`) keeps alive.
 The run is the x_prep owner's typed run (bindings/x_prep_native_owner_run.mojo
 `xprep_execute`) on `stage_words()`. No Python import
 (tools/python_free_dirs.sh)."""
-from std.os import getenv
 from bindings.x_prep_native_owner_run import XprepInput
 from core.preprocessing_program import prep_program_stage
+from core.env_switches import xprep_blocked_on
 
 # `_Prog.output`: below this many words the output is plain arena words.
 comptime OUT_MIN_WORDS = 134217728
@@ -236,7 +236,7 @@ def enc_col_stats(mut prog: EncProgram, family_blocked: Bool, xo: Int, n: Int, d
     MOJOLEARN_XPREP_BLOCKED is not 0 (the run-time switch, read here as
     before), else one thread per column; variance False skips the blocked
     variance pass."""
-    var blocked = String(getenv("MOJOLEARN_XPREP_BLOCKED", "1").strip()) != "0"
+    var blocked = xprep_blocked_on()
     if blocked and family_blocked:
         var nb = (n + ENC_ROW_BLOCK - 1) // ENC_ROW_BLOCK
         var part = prog.work(5 * nb * d)

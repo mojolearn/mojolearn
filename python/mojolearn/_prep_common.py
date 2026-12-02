@@ -136,14 +136,6 @@ _XB = 2048
 #: the histogram block doubles (a function of the shape only)
 
 
-def _switch(name):
-    return os.environ.get(name, "1").strip() != "0"
-
-
-def _blocked():
-    return _switch("MOJOLEARN_XPREP_BLOCKED")
-
-
 # TOMBSTONE: MOJOLEARN_PT_SPEC (DROP: +10% vs COLBATCH) deleted 2026-10-09 on lane/owed-deletions-D2: flag bit 2 and
 # _PT_FAST_SPEC; code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_PT_SPEC.patch
 
