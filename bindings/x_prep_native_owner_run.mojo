@@ -5,20 +5,20 @@ rs-shared-infra-b (2026-11-12): moved word for word. The owner's output-range
 merge (`_xprep_merge`) was a copy of `_merge_pairs` kept so the owner did not
 import the arena runner; it now calls `_merge_pairs` in the Python-free
 bindings/arena_prog_run.mojo."""
-from std.os import getenv
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.prep_entry_table import xp_transport_call
 from x_prep.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
 from bindings.arena_prog_run import _merge_pairs
+from core.env_switches import xprep_r3_off_text
 
 
 def xprep_r3(name: String) -> Bool:
     # These three existing R3 choices default on; OFF wins over ON.
-    # p3-array-arena: the switch stays a live read (the transport tests and
-    # A/B jobs flip it inside one process), but the usual unset case returns
-    # before any parsing or allocation.
-    var raw = String(getenv("MOJOLEARN_XPREP_R3_OFF",""))
+    # Read once per process (core/env_switches.mojo, lane loop-calls; the
+    # transport tests and A/B jobs set it in the process they start); the
+    # usual unset case returns before any parsing.
+    var raw = xprep_r3_off_text()
     if raw.byte_length() == 0:
         return True
     var names = raw.replace("+",",").split(",")

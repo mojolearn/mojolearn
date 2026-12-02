@@ -26,7 +26,7 @@ from std.math import isfinite
 from core.native_array_layout import NativeArrayLayout
 from std.memory import bitcast, unsafe_memcpy
 from core.native_label_codes import NativeLabelCodes
-from bindings.classical_labels_run import labels_env, _native_code, _encode_code, _LabelsCodeSource, _NativeLabelCodes
+from bindings.classical_labels_run import _native_code, _encode_code, _LabelsCodeSource, _NativeLabelCodes
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr, py_fields
 from bindings.py_attr import py_attr

@@ -7,6 +7,7 @@ import pytest
 import mojolearn as ml
 from mojolearn._array import Array
 from mojolearn._verify_native_runtime import audit_native_call
+from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 __mojolearn_user_boundary__ = True
 
@@ -14,8 +15,9 @@ __mojolearn_user_boundary__ = True
 @pytest.mark.parametrize('name', ['StandardScaler', 'MinMaxScaler'])
 @pytest.mark.parametrize('direct', ['0', '1'])
 @pytest.mark.parametrize('layout', ['native', 'strided', 'bigendian', 'readonly', 'array_view', 'mapped_array'])
-def test_fit_transform_reuses_preparation_and_preserves_copyback(name, direct, layout, monkeypatch):
-    monkeypatch.setenv('MOJOLEARN_SCALER_DIRECT', direct)
+def test_fit_transform_reuses_preparation_and_preserves_copyback(name, direct, layout, monkeypatch, request):
+    if not fresh_node(request, {'MOJOLEARN_SCALER_DIRECT': direct}):
+        return
     x = np.arange(27, dtype=np.float32).reshape(9, 3) / 8
     # A NaN forces the combined entry's normal fallback after its initial
     # snapshot; direct=0 covers the route with no combined attempt.

@@ -17,7 +17,6 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array, classical_is_array
 from bindings.admitted_input_unpack import admit_x
 from std.python._cpython import GILReleased
-from std.os import getenv
 from std.time import perf_counter_ns
 from bindings.arena_prog_native_door import _family_entries, _store, _is_rows
 from bindings.arena_owner_door import arena_pin, arena_unpin
@@ -32,6 +31,7 @@ from bindings.prep_classify_prog_run import (
 )
 from bindings.x_prep_native_owner_door import xprep_take, xprep_address
 from bindings.x_prep_native_owner_run import xprep_r3
+from core.env_switches import xprep_profile_on
 from bindings.scaler_route_unpack import (
     scaler_selection_held, scaler_selection_keep, scaler_route_refuse_fast, scaler_route_held,
     SCALER_CAP_TRANSPORT, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH, SCALER_CAP_RUN_RANGES,
@@ -257,7 +257,7 @@ struct ClsProg(Movable):
         copies of in-out inputs). PACK: the store the readers take."""
         var pc = context["prog_context"]
         classical_connect_numpy(pc)
-        var profile = String(getenv("MOJOLEARN_XPREP_PROFILE", "0")) == "1"
+        var profile = xprep_profile_on()
         var t_run = Int(perf_counter_ns()) if profile else 0
         # The selection of the estimator's device route for `mode` in this
         # run context (one record read and pointer compares), or the shared

@@ -19,7 +19,6 @@ word every later launch reads first, so iterations queue in batches.
 """
 from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, thread_idx
-from std.os import getenv
 from max.gpu.host import DeviceContext
 from x_linear.ops import FP, IP, fs, fd, fa, fmad, ld, st, ldi, sti, i2f, fill, copy
 from x_linear.tops import fold_parts, fold_blocks, fold_fa, FOLD_BLOCK
@@ -37,6 +36,7 @@ from x_linear.bayes import (
     X_LINEAR_GRAM_SSE, ard_kept_count, ard_posterior_cell,
 )
 from x_linear.bayes_words import ard_out_words
+from core.env_switches import x_linear_gram_sse_on
 
 comptime AG_TPB = 256
 comptime AG_BATCH = 8
@@ -225,7 +225,7 @@ def ard_fit_grid(
     var gram = 0
     comptime if X_LINEAR_GRAM_SSE:
         # FAST on Apple (lane/apple-fast-classical); `=0` is that lane's A/B arm
-        if n >= d and String(getenv("MOJOLEARN_X_LINEAR_GRAM_SSE")) != "0":
+        if n >= d and x_linear_gram_sse_on():
             gram = 1
     var hfp = fp.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))

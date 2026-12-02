@@ -6,12 +6,6 @@ use, and the typed codes source. No Python import
 (tools/python_free_dirs.sh). Moved word for word (lane admitted-x-view,
 2026-11-12); per-call scalar decisions, nothing to split across cores."""
 
-from std.os import getenv
-
-
-def labels_env(name: String, default: String) -> String:
-    var value = getenv(name)
-    return value if value else default
 
 
 def _native_code(typestr: String) raises -> Int:

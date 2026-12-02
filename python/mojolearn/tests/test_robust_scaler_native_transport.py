@@ -10,6 +10,7 @@ import mojolearn as ml
 from mojolearn import _arena_io, _backend
 from mojolearn._array import Array
 from mojolearn._verify_native_runtime import audit_native_call
+from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 
 def _ranges():
@@ -24,23 +25,28 @@ def _ranges():
 
 @pytest.mark.parametrize('off', ['', 'work', 'mapped', 'view', 'all'])
 @pytest.mark.parametrize('ranges', ['0', '1'])
-def test_transport_switches_preserve_full_public_result(off, ranges, monkeypatch):
+def test_transport_switches_preserve_full_public_result(off, ranges):
+    # The switches are read once per process: each arm runs in a process that has them.
+    expected = fresh_value(__name__, '_transport_bytes', {
+        'MOJOLEARN_XPREP_R3_OFF': 'all', 'MOJOLEARN_ARENA_RANGES': '0'}, False)
+    actual = fresh_value(__name__, '_transport_bytes', {
+        'MOJOLEARN_XPREP_R3_OFF': off, 'MOJOLEARN_ARENA_RANGES': ranges}, True)
+    assert actual == expected
+
+
+def _transport_bytes(audited):
     x = np.arange(16400, dtype='f4').reshape(2050, 8)
     x[::7, 3] = np.nan
-    monkeypatch.setenv('MOJOLEARN_XPREP_R3_OFF', 'all')
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '0')
-    expected = ml.RobustScaler().fit_transform(x)
-    monkeypatch.setenv('MOJOLEARN_XPREP_R3_OFF', off)
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', ranges)
-    actual = audit_native_call(ml.RobustScaler().fit_transform, x).assert_native()
-    assert actual.tobytes() == expected.tobytes()
+    if audited:
+        return audit_native_call(ml.RobustScaler().fit_transform, x).assert_native().tobytes().hex()
+    return ml.RobustScaler().fit_transform(x).tobytes().hex()
 
 
 @pytest.mark.parametrize('rows', [False, True])
-def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkeypatch):
+def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkeypatch, request):
+    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1', 'MOJOLEARN_XPREP_R3_OFF': None}):
+        return
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
-    monkeypatch.delenv('MOJOLEARN_XPREP_R3_OFF', raising=False)
     base = Array.from_list([[1.,2.],[3.,4.],[5.,6.]], '<f4')
     source = base
     calls = []
@@ -71,9 +77,10 @@ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkey
 
 
 @pytest.mark.parametrize('resident', [False, True])
-def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(resident, monkeypatch):
+def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(resident, monkeypatch, request):
+    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
+        return
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
     base = Array.from_list([[1.,2.],[3.,4.]], '<f4')
     source = _arena_io.DeviceRows(base, Array.from_list([99], '<i8'), None)
     initial = int(binding.x_prep_dev_live())
@@ -94,9 +101,10 @@ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(res
 
 
 @pytest.mark.parametrize('primary_failure', [False, True])
-def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_failure, monkeypatch):
+def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_failure, monkeypatch, request):
+    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
+        return
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
     from mojolearn import _expansion_prep
     entries = _expansion_prep._ROBUST_CONTEXT['scaler_bindings'][_backend._DEFAULT_MODE]
     base = Array.from_list([[1.,2.],[3.,4.]], '<f4')
@@ -148,8 +156,9 @@ def _owns_mapping(value):
 
 
 @pytest.mark.parametrize('off', ['', 'mapped', 'view'])
-def test_large_transform_output_retains_mapping_until_consumed(off, monkeypatch):
-    monkeypatch.setenv('MOJOLEARN_XPREP_R3_OFF', off)
+def test_large_transform_output_retains_mapping_until_consumed(off, request):
+    if not fresh_node(request, {'MOJOLEARN_XPREP_R3_OFF': off}):
+        return
     model = ml.RobustScaler().fit(np.array([[0.],[2.],[4.]], dtype='f4'))
     x = np.arange(1 << 20, dtype='f4').reshape(-1, 1)
     result = audit_native_call(model.transform, x).assert_native()
@@ -160,13 +169,14 @@ def test_large_transform_output_retains_mapping_until_consumed(off, monkeypatch)
 
 
 @pytest.mark.parametrize('hook', ['finalizer', 'getattribute'])
-def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypatch):
+def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypatch, request):
     # The scope's caches are native state (no DeviceCache object is built
     # for them): a hook on the public class is never reached. The old cache
     # class context key and its foreign-class cases are gone (2026-11-21,
     # arena unit E).
+    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
+        return
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
     calls = []
     def forbidden(*args):
         calls.append(True)

@@ -18,10 +18,10 @@ Python import (tools/python_free_dirs.sh).
 Each builder stages one program; the stages themselves are the parallel
 x_prep kernels. Staging is a fixed handful of words per program, so there
 is nothing to split."""
-from std.os import getenv
 from bindings.prep_encode_prog_run import EncProgram, enc_input, enc_col_stats
 from bindings.prep_encode_cats_run import cat_i2f_stage
 from core.preprocessing_program import prep_program_stage
+from core.env_switches import xprep_blocked_on
 
 comptime SEL_NONE = -1
 # x_prep stage codes (_expansion_prep._OPS).
@@ -53,7 +53,7 @@ comptime SEL_CLS_BLOCK_WORDS = 67108864
 
 def _blocked() -> Bool:
     # The run-time switch of the blocked orders (default on).
-    return String(getenv("MOJOLEARN_XPREP_BLOCKED", "1").strip()) != "0"
+    return xprep_blocked_on()
 
 
 @fieldwise_init

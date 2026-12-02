@@ -2,7 +2,6 @@
 # RobustScaler owns its existing x_prep stage sequence and public lifecycle.
 # The PACK half of the former `bindings/robust_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/robust_native_unpack.mojo`.
-from std.os import getenv
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -27,6 +26,7 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
 from gemm.f16_widen import f16_bits_to_f32
 from bindings.py_optional import py_or_none, py_present
+from core.env_switches import xprep_blocked_on
 from bindings.scaler_route_unpack import (
     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_numeric_mode_used, scaler_route_held,
     scaler_held_flags, scaler_held_caps, ScalerHeld, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH,
@@ -139,7 +139,7 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
         select = vendor is not None and String(py_call(vendor)) == "metal"
     # Preserve the existing 2048-row statistics blocks and optional radix
     # quantile selection; no benchmark dimension selects a route.
-    var blocked = String(getenv("MOJOLEARN_XPREP_BLOCKED","1").strip()) != "0"
+    var blocked = xprep_blocked_on()
     var blocks = (n+2047)//2048
     var work = xprep_r3("work")
     var sort_words = 0 if select else n*d

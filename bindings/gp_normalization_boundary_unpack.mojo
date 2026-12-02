@@ -2,7 +2,6 @@
 """Explicit GP normalization boundary: two image pins and admitted buffers."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from std.os import getenv
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
@@ -10,6 +9,7 @@ from core.scaler_native_api import SCALER_NATIVE_ABI, PREP_PROGRAM_ABI, ScalerDr
 from core.gp_native_normalization import GPRNormalizeRequest, GPRNormalizeResult, gp_normalize_targets
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item
+from core.env_switches import scaler_direct_on
 
 
 struct GPNormalizationConnection(Movable):
@@ -32,7 +32,7 @@ struct GPNormalizationConnection(Movable):
         self.program = PrepProgramDriver(self.program_provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
         if self.scaler.metadata(0) != expected or self.program.mode() != expected:
             raise Error("RuntimeError: Scaler native numeric mode disagrees with requested mode")
-        self.direct = self.scaler.metadata(1) != 0 and String(getenv("MOJOLEARN_SCALER_DIRECT", "1").strip()) != "0"
+        self.direct = self.scaler.metadata(1) != 0 and scaler_direct_on()
 
 
 def gp_normalization_run(connection: GPNormalizationConnection, request: GPRNormalizeRequest) raises -> GPRNormalizeResult:

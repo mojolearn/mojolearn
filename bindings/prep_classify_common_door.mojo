@@ -5,7 +5,6 @@
 # lists, the image's mode words and the partial_fit class codes (UNPACK; the
 # statistics stage groups and the label staging are the typed builders of
 # bindings/prep_classify_prog_run.mojo).
-from std.os import getenv
 from bindings.native_array_storage_door import native_array_empty, native_array_unfilled
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
@@ -27,6 +26,7 @@ from bindings.sequential_admission_door import _one_of
 from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 from bindings.prep_keys_unpack import prep_keys
 from bindings.py_balanced import py_item
+from core.env_switches import xprep_blocked_on
 
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -191,7 +191,7 @@ def classical_shared(mode: PythonObject, context: PythonObject) raises -> Int:
 
 def blocked() -> Bool:
     """`_expansion_prep._blocked()`: MOJOLEARN_XPREP_BLOCKED unset or not "0"."""
-    return String(getenv("MOJOLEARN_XPREP_BLOCKED", "1").strip()) != "0"
+    return xprep_blocked_on()
 
 
 def check_fitted(model: PythonObject, fields: PythonObject) raises:

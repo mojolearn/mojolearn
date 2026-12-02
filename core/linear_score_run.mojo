@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native R² program ownership and prediction directly into its arena."""
 from std.memory import unsafe_memcpy, bitcast
-from std.os import getenv
 from core.hostptr import f32_ptr
 from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
 from core.host_finite_scan import host_all_finite_f32
@@ -10,6 +9,7 @@ from core.linear_model_state import LinearModelState, linear_state_predict_reque
 from core.linear_score_program import LinearR2Layout
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
+from core.env_switches import arena_ranges_on
 from x_metrics.descriptor_schema import (
     MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_HAS_RANGES, MP_HAS_STORE, MP_RUN_OUT, MP_RUN_RANGES,
     MP_DEV_FIRST_NONFINITE,
@@ -72,7 +72,7 @@ def linear_r2_sums(entry: NativeDescriptorCall, layout: LinearR2Layout, address:
         raise Error("RuntimeError: score mode differs from process default")
     unsafe_memcpy(dest=f32_ptr(address) + layout.y, src=f32_ptr(target), count=rows)
     var inputs: List[Int32] = [0, Int32(2 * rows + 1), -1]
-    var ranges = String(getenv("MOJOLEARN_ARENA_RANGES", "1").strip()) != "0"
+    var ranges = arena_ranges_on()
     return linear_r2_execute(entry, layout, address, inputs, ranges)
 
 

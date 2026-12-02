@@ -53,7 +53,6 @@ from bindings.prep_encode_cats_run import CatBlock, cat_codes_stage, cat_i2f_sta
 from bindings.prep_classify_prog_run import (
     ClsProgram, CLS_IN_BUFFER, CLS_IN_CONST_F, ClsRunPlan, ClsBorrowed, ClsBorrowedDone, cls_borrowed_run,
 )
-from bindings.arena_prog_run import _switch
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_own,
     MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -69,6 +68,7 @@ from core.member_families import (
 from core.member_notices import member_notices_take
 from x_linear.door_run import xl_bayes_sigma_run
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
+from core.env_switches import arena_ranges_on
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime SEL_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -949,7 +949,7 @@ def rfe_rows_gather(run: ClsRunPlan) -> Bool:
     scratch the program has (`cls_run_route`'s `ranges`, true for every program size). False: the caller
     hands the fold's host rows (the door's programs then copied them, `_values(..., True)`)."""
     return (run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
-            and _switch("MOJOLEARN_ARENA_RANGES"))
+            and arena_ranges_on())
 
 
 struct RfeFitResult(Movable):

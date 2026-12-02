@@ -29,7 +29,6 @@ published (admit answers False and the caller keeps its door).
 SERIAL BY NATURE: one member's admission or publication (field reads and
 one copy per fitted block); a caller runs its members in parallel.
 """
-from std.os import getenv
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.member_owner_unpack import MemberOwner
@@ -48,6 +47,7 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
+from core.env_switches import arena_ranges_on
 from core.naive_bayes_member import (
     NB_KIND_GAUSSIAN, NB_KIND_MULTINOMIAL, NB_KIND_BERNOULLI, NB_KIND_COMPLEMENT, NB_KIND_CATEGORICAL,
     NB_BLOCK_CATEGORIES, NB_GAUSSIAN_PARAM_HEAD,
@@ -74,7 +74,7 @@ def _route(model: PythonObject, mode: PythonObject, is_blocked: Bool, context: P
         flags |= NB_ROUTE_OUT
     if image.has_scratch:
         flags |= NB_ROUTE_SCRATCH
-    if image.has_ranges and String(getenv("MOJOLEARN_ARENA_RANGES", "1").strip()) != "0":
+    if image.has_ranges and arena_ranges_on():
         flags |= NB_ROUTE_RANGES
     if image.dev_store:
         flags |= NB_ROUTE_DEV_STORE

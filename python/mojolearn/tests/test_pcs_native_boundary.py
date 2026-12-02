@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 import mojolearn as ml
+from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 
 def _data():
@@ -16,10 +17,11 @@ def _model(**options):
 
 
 @pytest.mark.parametrize("old_items", [False, True])
-def test_pcs_public_paths_do_not_call_legacy_python_entries(old_items, monkeypatch):
+def test_pcs_public_paths_do_not_call_legacy_python_entries(old_items, monkeypatch, request):
     from mojolearn import _backend
 
-    monkeypatch.setenv("MOJOLEARN_XN_OLD_ITEMS", "1" if old_items else "0")
+    if not fresh_node(request, {"MOJOLEARN_XN_OLD_ITEMS": "1" if old_items else "0"}):
+        return
     calls = []
 
     def forbidden(*args, **kwargs):
@@ -56,8 +58,9 @@ def test_pcs_randomstate_consumes_exactly_one_seed_word():
 
 
 @pytest.mark.parametrize("old_items", [False, True])
-def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(old_items, monkeypatch):
-    monkeypatch.setenv("MOJOLEARN_XN_OLD_ITEMS", "1" if old_items else "0")
+def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(old_items, monkeypatch, request):
+    if not fresh_node(request, {"MOJOLEARN_XN_OLD_ITEMS": "1" if old_items else "0"}):
+        return
     model = _model().fit(_data())
     before = np.asarray(model.transform(_data())).copy()
     indices = np.asarray(model.indexHash_).copy()

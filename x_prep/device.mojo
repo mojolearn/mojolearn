@@ -10,7 +10,6 @@ from core.classical_identical_controls.shared_controls import C07_RADIX_ROWS, C0
 
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast
-from std.os import getenv
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -162,6 +161,7 @@ from x_prep.da_par import (
     qda_prep_rot_kernel, qda_dec_tile_kernel,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.env_switches import xprep_fast_folds_on, xprep_profile_on, xprep_sort_chunk, xprep_sort_radix_on
 
 
 def _da_blocks(t: Int) -> Int:
@@ -302,16 +302,6 @@ def run_program_device_ranges(arena_addr: Int, arena_len: Int, prog_addr: Int, s
         out_addr, out_len, ins_addr, nins, outs_addr, nouts,
     )
 
-
-def _env_int(name: String, default: Int) -> Int:
-    """The integer value of an environment switch (the default when unset or not a number)."""
-    var v = String(getenv(name))
-    if v == "":
-        return default
-    try:
-        return Int(v)
-    except:
-        return default
 
 
 #: x_prep ops with a device form in x_prep/ddict.mojo
@@ -497,10 +487,10 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         # K1: IDENTICAL takes the radix sort by define, not by env (the same words either way)
         radix = True
     elif RADIX_SORT:
-        radix = getenv("MOJOLEARN_XPREP_SORT_RADIX", "1") != "0"
-        radix_rows = max(1, _env_int("MOJOLEARN_XPREP_SORT_CHUNK", 2048))
+        radix = xprep_sort_radix_on()
+        radix_rows = max(1, xprep_sort_chunk(2048))
     # MOJOLEARN_XPREP_PROFILE=1: XPPHASE lines (a wait after every phase; timing only)
-    var prof = getenv("MOJOLEARN_XPREP_PROFILE", "0") == "1"
+    var prof = xprep_profile_on()
     var t_last = perf_counter_ns()
     var scratch = 1
     for s in range(stages):  # small-loop(stages: program stages): reads the op words of one program, a plan list, never data
@@ -532,7 +522,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                                                         Int(sq[2]), Int(sq[4]), sel_fcls))
     # FAST: MOJOLEARN_XPREP_FAST_FOLDS=0 keeps the row-order units (the A/B arm of
     # bench/x_prep_quality.py and bench/x_prep_speed.py); unset or 1 folds by threadgroup
-    var fast_folds = getenv("MOJOLEARN_XPREP_FAST_FOLDS", "1") != "0"
+    var fast_folds = xprep_fast_folds_on()
     # lane/apple-fast-prep2 (2026-10-02): FAST + Apple paths behind env switches, each default OFF
     # (x_prep/fastprep2.mojo: te_global / te_enc / ii_conv / ii_gram / eigh by threadgroups, the quantile
     # stage by radix select). Every field is False outside FAST + Apple.
