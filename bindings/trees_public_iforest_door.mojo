@@ -282,6 +282,24 @@ def _iforest_entry(svm: PythonObject) raises -> EntryRef:
     return if_entry_ref(Int(py=key[0]), Int(py=key[1]))
 
 
+def _train_words(train: PythonObject, context: PythonObject) raises -> AdmittedX:
+    """The fitted training matrix `_x` as the C-order float32 rows the image
+    reads through `request.train` (IFRunRequest has no layout or dtype word).
+    edge-hunt-trees round 2 (2026-12-02): `_x` is stored state a pickle, a
+    load or a caller may replace; an F-order, float64 or strided `_x` was read
+    as C-order float32 rows (wrong scores, or reads past its end) and any
+    storage that is not an exact Array failed on `_addr`. The fit's own `_x`
+    (an exact C-order float32 Array) is borrowed as before: four O(1) reads
+    per call, no copy; any other `_x` is copied once into C-order float32 for
+    the call (admit_f32). `_x` itself is unchanged, so the resident token
+    keyed on its identity is too."""
+    var nk = trees_keys()
+    if (py_type(train) is py_item(context, nk[].k_array_class) and Int(py=train.ndim) == 2
+            and classical_is_f32(train, context) and classical_c_order(train, context)):
+        return admitted_words(train, trees_address(train), Int(py=train.shape[0]), Int(py=train.shape[1]))
+    return admit_f32(train, 2, "IsolationForest fitted samples", context, finite=False)
+
+
 def _run(model: PythonObject, fields: PythonObject, x: AdmittedX, train: PythonObject, want: Int, fresh: Bool,
          wide: Bool, context: PythonObject) raises -> PythonObject:
     """`IsolationForest._run` on a converted query: one fit-and-score
@@ -341,7 +359,8 @@ def _run_on(model: PythonObject, fields: PythonObject, x: AdmittedX, train: Pyth
     request.resident = keep
     if keep:
         request.token = 0 if fresh or not same_train else held_token
-    request.train = trees_address(train)
+    var train_x = _train_words(train, context)
+    request.train = train_x.address
     request.query = x.address
     request.out_f32 = 0 if values is None else trees_address(values)
     request.out_i32 = 0 if labels is None else trees_address(labels)
@@ -360,6 +379,7 @@ def _run_on(model: PythonObject, fields: PythonObject, x: AdmittedX, train: Pyth
         forest_fit_loop_store(fields, loop_words[0], loop_words[1])
     _ = loop_words  # written through its address by the run above
     _ = train  # the lent training matrix stays alive through the call above
+    _ = train_x^  # and its C-order float32 words (the matrix itself, or the call's copy)
     _ = x.array  # the lent query stays alive through the call above
     _ = values  # keep the Python object alive through the native call above
     _ = labels  # keep the Python object alive through the native call above
@@ -746,7 +766,8 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
     var same = held is not None and held[1] is train
     request.token = held_token if same else 0
     var info = admitted_vector(IF_EXPORT_INFO, "<f8", context)
-    request.train = trees_address(train)
+    var train_x = _train_words(train, context)
+    request.train = train_x.address
     request.info = trees_address(info)
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=trees_address(info))
     # The sizes first (the image keeps a fresh fit under its token), then
@@ -774,6 +795,7 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
     _ = right
     var written = Int(words[3])
     _ = train  # keep the training matrix alive through the native calls above
+    _ = train_x^  # and its C-order float32 words through both exports
     _ = info  # keep the Python object alive through the native reads above
     if resident:
         _keep_token(model, svm, held, held_token, train, same, written)

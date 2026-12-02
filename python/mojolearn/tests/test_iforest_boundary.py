@@ -74,3 +74,26 @@ def test_iforest_fit_keeps_its_cast_copy_and_matches_the_float32_fit(form):
     X[...] = 0.0  # the fit kept its own cast copy
     assert np.asarray(a.score_samples(reference)).tobytes() == sa
     assert np.asarray(a.__dict__["_x"]).tobytes() == reference.tobytes()
+
+
+@pytest.mark.parametrize("device", ["cpu", None])
+@pytest.mark.parametrize("layout", ["fortran", "float64", "strided"])
+def test_stored_training_matrix_of_another_layout_scores_the_same(device, layout):
+    """edge-hunt-trees round 2 (2026-12-02): the fitted `_x` is stored state (pickle, load, assignment) the scoring
+    run reads as C-order float32 rows; an F-order, float64 or strided `_x` was read as such rows. The same samples in
+    any layout now score the same."""
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(64, 3)).astype(np.float32)
+    kw = {} if device is None else dict(device=device)
+    model = ml.IsolationForest(n_estimators=5, random_state=0, **kw).fit(X)
+    expected = np.asarray(model.score_samples(X))
+    rows = np.array(np.asarray(model._x), dtype=np.float32, order="C")
+    if layout == "fortran":
+        vars(model)["_x"] = np.asfortranarray(rows)
+    elif layout == "float64":
+        vars(model)["_x"] = rows.astype(np.float64)
+    else:
+        wide = np.zeros((rows.shape[0], 2 * rows.shape[1]), dtype=np.float32)
+        wide[:, ::2] = rows
+        vars(model)["_x"] = wide[:, ::2]
+    np.testing.assert_array_equal(np.asarray(model.score_samples(X)), expected)

@@ -79,7 +79,8 @@ from core.cast_in import cast_in_kind
 from core.classical_pandas_impl import pd_scatter_numeric
 from bindings.trees_public_inputs_door import trees_builtins, trees_address
 from bindings.trees_keys_unpack import trees_keys
-from bindings.admitted_input_unpack import AdmittedX, admit_f32, admitted_vector, admitted_words
+from bindings.admitted_input_unpack import AdmittedX, admit_f32, admitted_vector, admitted_words, admitted_dtype, classical_view
+from bindings.classical_arrays_door import classical_c_order
 from bindings.arrow_c_data_unpack import ArrowTextPiece, arrow_backed_pandas, arrow_text_pieces, pandas_class_name
 from gbdt.data.category_map import (
     CategoryMaps,
@@ -156,9 +157,24 @@ def gbdt_category_columns(cat: PythonObject) raises -> List[Int]:
     return out^
 
 
-def gbdt_category_block_list(category_map: PythonObject, n_features: Int) raises -> List[Int]:
+def gbdt_category_map_check(category_map: PythonObject, context: PythonObject) raises:
+    """A stored `category_map_` is read as flat contiguous int64 words through
+    its address (`category_block_columns`, the searches). edge-hunt-trees
+    round 2 (2026-12-02): a restored or reassigned map of another dtype (an
+    int32 copy) was read 8 bytes a word past its end before the header check
+    could refuse it, and a strided view was read as if contiguous. Refused
+    here by name; three O(1) reads per predict, none per row."""
+    var view = classical_view(category_map, context, "category_map_")
+    if admitted_dtype(view, context) != "<i8" or Int(py=view.ndim) != 1 or not classical_c_order(view, context):
+        raise Error("mojolearn: the model's category map must be a flat contiguous int64 array; the file is corrupt")
+    _ = view^
+
+
+def gbdt_category_block_list(category_map: PythonObject, n_features: Int,
+                             context: PythonObject) raises -> List[Int]:
     """The categorical columns a stored map names (checked against its word
     count and the fitted width first)."""
+    gbdt_category_map_check(category_map, context)
     var words = Int(py=category_map.size)
     var block = CategoryKeyPtr(unsafe_from_address=trees_address(category_map))
     var c = category_block_columns(block, words, n_features)
@@ -1029,7 +1045,9 @@ def gbdt_category_apply(mut x: AdmittedX, keys: List[UInt64], category_map: Pyth
                         n_features: Int, context: PythonObject) raises:
     """Write the dense codes of a fitted map over the categorical columns of
     a predict's (or a held-out set's) X; a value the fit did not see takes
-    the unseen code. The map is searched in place."""
+    the unseen code. The map is searched in place. A stored map was checked
+    by `gbdt_category_block_list` before this call (every predict caller);
+    the fit's eval set reads the map the fit just made."""
     var words = Int(py=category_map.size)
     var block = CategoryKeyPtr(unsafe_from_address=trees_address(category_map))
     var n_cat = category_block_columns(block, words, n_features)

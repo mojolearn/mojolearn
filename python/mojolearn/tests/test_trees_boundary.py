@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tree ensembles' public boundary: fitted member parameters."""
 import numpy as np
+import pytest
 
 import mojolearn as ml
 
@@ -153,3 +154,30 @@ def test_invalid_option(value):
     # checked at fit, before any binding is touched (scikit-learn's convention)
     with pytest.raises(ValueError, match='class_weight'):
         RandomForestClassifier(class_weight=value).fit([[0.0], [1.0]], [0, 1])
+
+
+# edge-hunt-trees round 2 (2026-12-02): the sequential vote read the five stored model arrays through bare addresses
+# with no dtype, layout or size check; a restored or reassigned array of another dtype, a strided view or a short
+# array was read past its end. Every route now refuses such an array by name.
+@pytest.mark.parametrize("device", ["cpu", None])
+@pytest.mark.parametrize("engine", ["sequential", "auto"])
+@pytest.mark.parametrize("damage", ["colid_int64", "quesval_strided", "leaves_short"])
+def test_forest_stored_arrays_of_another_layout_are_refused(device, engine, damage):
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(60, 3)).astype(np.float32)
+    y = (X[:, 0] + X[:, 1]).astype(np.float32)
+    kw = {} if device is None else dict(device=device)
+    model = ml.RandomForestRegressor(n_estimators=3, max_depth=3, random_state=0, inference_engine=engine, **kw)
+    model.fit(X, y)
+    expected = np.asarray(model.predict(X))
+    if damage == "colid_int64":
+        vars(model)["_colid"] = np.asarray(model._colid).astype(np.int64)
+    elif damage == "quesval_strided":
+        wide = np.zeros(2 * np.asarray(model._quesval).size, dtype=np.float32)
+        wide[::2] = np.asarray(model._quesval)
+        vars(model)["_quesval"] = wide[::2]
+    else:
+        vars(model)["_leaves"] = np.asarray(model._leaves)[:-1].copy()
+    with pytest.raises(Exception, match="forest model array"):
+        model.predict(X)
+    assert expected.shape == (60,)

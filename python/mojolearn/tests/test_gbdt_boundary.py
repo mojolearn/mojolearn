@@ -666,3 +666,26 @@ def test_one_column_x_fits_and_predicts(order, loss, device):
     assert pred.shape[0] == 64 and np.isfinite(pred).all()
     one_row = np.asarray(est.predict(X[:1]))
     assert one_row.shape[0] == 1 and one_row.ravel()[0] == pred.ravel()[0]
+
+
+@pytest.mark.parametrize("device", ["cpu", None])
+@pytest.mark.parametrize("damage", ["int32", "strided"])
+def test_stored_category_map_of_another_layout_is_refused(device, damage):
+    """edge-hunt-trees round 2 (2026-12-02): `category_map_` is read as flat int64 words through its address; a
+    restored or reassigned int32 copy was read past its end and a strided view as if contiguous. Refused by name."""
+    rng = np.random.default_rng(0)
+    X = [[int(i % 3), float(v)] for i, v in enumerate(rng.normal(size=48))]
+    y = np.asarray([row[0] + row[1] for row in X], dtype=np.float32)
+    kw = {} if device is None else dict(device=device)
+    model = ml.GradientBoosting(n_estimators=3, max_depth=2, cat_features=[0], random_state=0, **kw).fit(X, y)
+    good = np.asarray(model.predict(X))
+    words = np.asarray(model.category_map_)
+    if damage == "int32":
+        vars(model)["category_map_"] = words.astype(np.int32)
+    else:
+        wide = np.zeros(2 * words.size, dtype=np.int64)
+        wide[::2] = words
+        vars(model)["category_map_"] = wide[::2]
+    with pytest.raises(Exception, match="category map"):
+        model.predict(X)
+    assert good.shape == (48,)
