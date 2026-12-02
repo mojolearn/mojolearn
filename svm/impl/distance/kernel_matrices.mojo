@@ -43,6 +43,7 @@ This implementation, both modes the same association, the pins under IDENTICAL:
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C22_TRIANGLE.expdel2-20-linear.patch; record in docs/TOMBSTONES.md.
 from max.gpu import block_dim, block_idx, thread_idx
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.classical_fast_nvamd import CF_SVM_RBF_FUSED_TILE
 from std.math import exp
 from std.memory import stack_allocation
 from std.sys.compile import is_defined
@@ -532,7 +533,8 @@ def kernel_op(
     # kernel_op -> _kernel_rows -> kernel_op cycle reaching MAX matmul (now gated
     # in svm/multi_gpu.mojo::kernel_matrix_dispatch, which names _kernel_rows
     # under IDENTICAL only).
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
+    # lane fast-3-classical (2026-12-02): `or CF_SVM_RBF_FUSED_TILE`, the NVIDIA/AMD fast default too (Andrew, no A/B).
+    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVM_RBF_FUSED_TILE:
         if kp.kernel == KERNEL_RBF and k <= RBF_FUSED_KREG:
             if rbf_fused_tile(ctx, output, a, b, norm_a, norm_b, m, n, k, Float32(kp.gamma)):
                 return

@@ -159,14 +159,14 @@ below `_norm2`). The only refusal left is `lanczos_exhausted_message`. Same
 words on every column and in the host oracle.
 ======================================================================
 """
-from core.classical_fast_nvamd import CF_LANCZOS_ID_DEV, CF_IDN_SPECTRAL_VECS_DEVICE
+from core.classical_fast_nvamd import CF_LANCZOS_ID_DEV, CF_IDN_SPECTRAL_VECS_DEVICE, CF_LANCZOS_FAST
+from spectral.impl.sparse.solver.detail.lanczos_fast_wave import FL_TPB, _fl_block_sum, fl_spmv_warp_kernel
 from checks.numerics import identical_mul
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
-from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.primitives.warp import sum as _fl_warp_sum
+from max.gpu import WARP_SIZE, block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from std.math import sqrt as _fl_sqrt
 from std.sys.info import has_accelerator
@@ -688,26 +688,13 @@ def _breakdown_vector(
 #: normalization; FAST arithmetic.
 # TOMBSTONE: MOJOLEARN_LANCZOS_FAST_OFF (old path, no A/B recorded beside the Apple fast default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 06b1ed7060.
 # Restore: git apply experiments/removed/MOJOLEARN_LANCZOS_FAST_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LANCZOS_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-comptime FL_TPB = 256
+# lane fast-3-classical (2026-12-02): `or CF_LANCZOS_FAST` makes this route (and SPMV_WARP, LANCZOS_RESTART_FAST)
+# the NVIDIA/AMD fast default too (Andrew, no A/B); it is taken before LANCZOS_ID_DEV at every site.
+comptime LANCZOS_FAST = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_LANCZOS_FAST
 comptime FL_G = 256
-
-
-@always_inline
-def _fl_block_sum(v: Float32) -> Float32:
-    var red = stack_allocation[
-        FL_TPB // 32, Scalar[DType.float32], address_space = AddressSpace.SHARED
-    ]()
-    var t = Int(thread_idx.x)
-    var s = _fl_warp_sum(v)
-    if t % 32 == 0:
-        red[t // 32] = s
-    barrier()
-    var tot = Float32(0)
-    if t == 0:
-        for w in range(FL_TPB // 32):
-            tot += red[w]
-    return tot
+# lane fast-3-classical (2026-12-02): FL_TPB, `_fl_block_sum` and `fl_spmv_warp_kernel` live in the fast-only
+# lanczos_fast_wave.mojo, written for the hardware warp width (32 on Apple and NVIDIA, 64 on AMD; Apple's
+# arithmetic is unchanged).
 
 
 def fl_dot_partial_kernel(
@@ -881,30 +868,6 @@ comptime AFCL_G11 = (
 comptime FL_SPMV_ROWS_PER_TG = 4 if AFCL_G11 else 8
 
 
-def fl_spmv_warp_kernel(
-    result: MutPointer[Float32, MutAnyOrigin],
-    indptr: MutPointer[Int32, MutAnyOrigin],
-    cols: MutPointer[Int32, MutAnyOrigin],
-    vals: MutPointer[Float32, MutAnyOrigin],
-    x: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    var t = Int(thread_idx.x)
-    var r = Int(block_idx.x) * FL_SPMV_ROWS_PER_TG + t // 32
-    var lane = t % 32
-    var acc = Float32(0.0)
-    if r < Int(n_in):
-        var lo = Int(indptr[r])
-        var hi = Int(indptr[r + 1])
-        var j = lo + lane
-        while j < hi:
-            acc += vals[j] * x[Int(cols[j])]
-            j += 32
-    var s = _fl_warp_sum(acc)
-    if lane == 0 and r < Int(n_in):
-        result[r] = s
-
-
 def _spmv_fast(
     ctx: DeviceContext,
     mut A: DeviceCoo,
@@ -920,11 +883,11 @@ def _spmv_fast(
     var x = xb.unsafe_ptr().unsafe_offset(x_off)
     comptime if SPMV_WARP:
         if A.nnz >= FL_SPMV_WARP_MIN * n:
-            ctx.enqueue_function[fl_spmv_warp_kernel](
+            ctx.enqueue_function[fl_spmv_warp_kernel[FL_SPMV_ROWS_PER_TG]](
                 u, A.indptr.unsafe_ptr(), A.cols.unsafe_ptr(),
                 A.vals.unsafe_ptr(), x, Int32(n),
                 grid_dim=((n + FL_SPMV_ROWS_PER_TG - 1) // FL_SPMV_ROWS_PER_TG, 1, 1),
-                block_dim=(32 * FL_SPMV_ROWS_PER_TG, 1, 1),
+                block_dim=(WARP_SIZE * FL_SPMV_ROWS_PER_TG, 1, 1),
             )
             return
     ctx.enqueue_function[spmv_kernel](

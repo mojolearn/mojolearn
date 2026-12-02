@@ -78,7 +78,8 @@ from x_decomp.mcd_mma import mc_center_kernel, mc_publish_matrix_kernel, mc_maha
 from x_decomp.kit import Mat
 from x_decomp.cells import FOLD_BLOCK
 from x_decomp.mcd_compat import mc_compact_kernel, mc_moment_kernel, mc_pinvh_kernel
-from x_decomp.mcd_bmma import launch_gemm_mma_batched
+from x_decomp.mcd_bgemm import launch_gemm_mma_batched
+from core.classical_fast_nvamd import CF_MCD_BATCH
 # TOMBSTONE: MOJOLEARN_MCD_FAST_COV_REUSE (never measured, deleted) deleted 2026-11-09 by 45d8034353; code recoverable at
 # f59d913b0b (with MOJOLEARN_MCD_FAST_ACTIVE_COMPACT: the phase's compact / reuse workspaces and their arms below).
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_FAST_ACTIVE_COMPACT.patch
@@ -108,7 +109,9 @@ from x_decomp.jacobi2 import dev_barrier
 # fitted-state / .99 support gates (small: covariance rel 4.4e-8, masks exact).
 # TOMBSTONE: MOJOLEARN_MCD_BATCH_MMA_OFF (old path: main's per-candidate route; EXP:2281; the scalar mf_dist / mf_cov_part / mf_cov kernels went with it) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 715cd1cdfd.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_BATCH_MMA_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MCD_BATCH_MMA = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and DECOMP_FAST_GEMM_MMA
+# lane fast-3-classical (2026-12-02): `or CF_MCD_BATCH` makes this route the NVIDIA/AMD fast default too (Andrew,
+# no A/B); off Apple its batched products run on x_decomp/mcd_bgemm.mojo's portable tile kernel.
+comptime MCD_BATCH_MMA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and DECOMP_FAST_GEMM_MMA) or CF_MCD_BATCH
 
 # HOLD-quality applies to the explicit legacy COMPAT-only arm, not to the
 # separately accepted default MCD_BATCH_MMA route also sharing this gate.
