@@ -87,3 +87,45 @@ comptime FAST_NS_PREDICT_PACKED = _FAST_OFF_APPLE
 #: (`compute_bins_and_add_four_kernel`, the resident path's grouping) instead of one
 #: launch per tree. Same ordered adds per row.
 comptime FAST_PREDICT_FOUR = _FAST_OFF_APPLE
+
+# ---- lane fast-2-trees (2026-12-02, wave D second pass): more identical-only / Apple-only routes opened ----
+# Same rule as above: True exactly in a `fast` build off Apple, False in every identical build, so every
+# identical switch keeps its value. Rows: docs/apple-fast/EXPERIMENTS.md "Fast pass 2: trees".
+
+#: `IDN_ORD_STD_SCALE_DEVICE` (ordered_boosting.mojo, lane ml-gbdt T5 + cpu3-gbdt-a): the ordered fit's
+#: score-noise std dev and fixed-point scale formed on the device (`_ord_std_scale_kernel`, one thread: the
+#: host's statements, `sf64_sqrt` correctly rounded, `choose_scale_kernel`'s exact search) and read by the
+#: snap, histogram and score kernels as device words. `fast` NVIDIA/AMD read the sums back and drained once
+#: per tree for them. Same statements on the same sums: the same std and scale, one drain per tree fewer.
+comptime FAST_ORD_STD_SCALE_DEVICE = _FAST_OFF_APPLE
+
+#: `CTR_PERM_BATCH` (doc_parallel_boosting.mojo; IDENTICAL every vendor `IDN_CTR_PERM_BATCH`, Apple FAST
+#: M3 -2.7%): a categorical Depthwise / Lossguide fit's per-permutation leaf estimations run as one lock-step
+#: walk behind shared drains instead of one after the other with their own drains. Each task launches the
+#: kernels of its serial run on the same inputs in the same order: the same leaves.
+comptime FAST_CTR_PERM_BATCH = _FAST_OFF_APPLE
+
+#: `IDN_NS_RESIDENT_PACK` (add_non_symmetric_tree_doc_parallel.mojo; IDENTICAL NV L40S ab3 2026-11-18: the
+#: per-call pack lost 1.034 geomean, depthwise taxi prebinned infer 1.34): a resident Depthwise / Lossguide
+#: model packs its node planes and leaf values ONCE at its first predict. `fast` NVIDIA/AMD (packed predict
+#: since FAST_NS_PREDICT_PACKED) re-packed and re-uploaded the whole ensemble every call. Same kernels, same
+#: tree order, same adds.
+comptime FAST_NS_RESIDENT_PACK = _FAST_OFF_APPLE
+
+#: PairLogit group kernel (`pairlogit_group_fused_for`, pair_logit_group.mojo; IDENTICAL every vendor
+#: `IDN_PAIRLOGIT_GROUP`, Apple FAST M3 4,802 -> 3,760 ms, then the estimation reuse 3,765 -> 3,480 ms):
+#: generated pairs enumerated on the device per query group instead of streaming a host-generated pair list
+#: twice per target call. Same PairLogit objective (every generated pair, same weights); the per-group fold
+#: moves only `fast` float sums. GPU columns only (NVIDIA, AMD): the CPU build keeps its pair-list oracle.
+comptime FAST_PAIRLOGIT_GROUP = _FAST_OFF_APPLE
+
+#: YetiRank block kernel on AMD (`yeti_block_parallel_for`, yeti_rank.mojo; IDENTICAL AMD default
+#: `IDN_YETI_BLOCK_AMD`, its _OFF dropped EXP:1584; NVIDIA takes it in both modes): a task on a 256-thread
+#: block (`yeti_rank_task_block_kernel`) instead of ONE GPU thread running its permutations, its 1024-key
+#: sort and its pairs. Same bits (DEVIATION 3040); 32 KiB of block shared memory (the MI300X gives 64 KiB).
+comptime FAST_YETI_BLOCK_AMD = _FAST_OFF_APPLE
+
+#: `IDN_PREDICT_FOUR` on the RESIDENT oblivious predict (resident_model.mojo `_apply`): identical NVIDIA/AMD
+#: launches four trees per `compute_bins_and_add_four_kernel`; `fast` NVIDIA/AMD launched one kernel per tree
+#: there. FAST_PREDICT_FOUR (above) is the same grouping on the non-resident predict; the resident site reads
+#: it too (one dispatch term), no new constant.

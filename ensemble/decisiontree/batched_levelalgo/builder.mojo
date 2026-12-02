@@ -10,6 +10,8 @@ from std.sys.info import size_of
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+# lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only gates; False in identical)
+from ensemble.decisiontree.batched_levelalgo.fast_pass_switches import FAST_RF_COLS40, FAST_RF_FUSED_PARTITION
 
 from checks.kernel_matrix import TARGET_COLUMN, column_shared_limit
 
@@ -159,6 +161,7 @@ comptime N_BLKS_FOR_COLS = 32 if AFT_F01 else (40 if (
         and not is_defined["MOJOLEARN_RF_COLS10"]()
     )
     or IDN_RF_COLS40
+    or FAST_RF_COLS40  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 ) else 10)
 
 @always_inline
@@ -922,7 +925,7 @@ def compute_shared_memory_config(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_RF_FUSED_PARTITION_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path switch; EXP:2438 DELETED) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-38-trees.patch; record in docs/TOMBSTONES.md.
-comptime IDN_RF_FUSED_PARTITION = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime IDN_RF_FUSED_PARTITION = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or FAST_RF_FUSED_PARTITION  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 
 
 # RESTORED DEFAULT (lane restore-rf-et-forest-loop, 2026-11-13): the HOST

@@ -20,6 +20,8 @@ from std.memory import stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+# lane fast-2-trees (2026-12-02): `fast` default (fast-only gate; False in identical)
+from xtrees.fast_pass_switches import FAST_SHAP_TABLE
 from core.device_zero import enqueue_fill
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS,
@@ -61,7 +63,7 @@ comptime UNITS_MAX = 1 << 20
 comptime SHAP_TABLE = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
     or GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-)
+) or FAST_SHAP_TABLE  # fast default on every vendor (xtrees/fast_pass_switches.mojo); False in identical
 """FAST + Apple and IDENTICAL (every vendor) DEFAULT (lane fix-treeshap; M3 A/B ab-tshap-table-taxi
 21.4 -> 11.8 ms, ab-tshap-table-istella 71.6 -> 25.1 ms, additivity error
 identical): the leaf table of
