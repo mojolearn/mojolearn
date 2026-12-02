@@ -1,0 +1,13 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+index 543d261e05..9001647f66 100644
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -257,7 +257,7 @@ def model_logp(x: F32P, y: F32P, mp: F32P, dx: Int, dy: Int, scr: F32P, tab: I64
+             scr[d] = x[d]
+         for i in range(dy):  # small-loop(observation dimensions)
+             scr[dx + i] = y[i]
+-        return um_value(_fp(tab, PT_UO), _user_scr(tab, u), scr)
++        return Float32(0.5) * um_value(_fp(tab, PT_UO), _user_scr(tab, u), scr)  # SABOTAGE seqmc-user-logp (lane verify-new-api): the user log-density halved
+     return obs_logp_body(x, y, mp, obs, dx, dy, scr)
+ 
+ 

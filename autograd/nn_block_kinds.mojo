@@ -68,6 +68,8 @@ from mamba.checks.mamba_fixture import MambaDims, D_STATE, D_CONV
 from mamba.checks.mamba2_fixture import Mamba2Dims, M2_D_CONV
 from mamba.checks.mamba3_fixture import Mamba3Dims, M3_D_STATE
 from checks.numerics import ftz, identical_div, identical_sqrt
+# nf-leftovers-2 (2026-12-02): the call's graph of the graph layers (autograd/nn_graph_kinds.mojo), held here
+from autograd.nn_graph_kinds import NgkGraph, ngk_has_graph_layer
 
 comptime LAYER_MAMBA1_BLOCK = 95
 comptime LAYER_MAMBA2_BLOCK = 96
@@ -541,6 +543,9 @@ struct BlockKindRuntime(Movable):
     var tie_off: List[Int]
     var tie_grad: List[Int]
     var tie_n: List[Int]
+    #: nf-leftovers-2: the call's graph (autograd/nn_graph_kinds.mojo NgkGraph; empty for a model without a graph
+    #: layer and for a call given no graph)
+    var graph: NgkGraph
 
     def __init__(out self):
         self.steps = BlockStepScratch()
@@ -553,6 +558,7 @@ struct BlockKindRuntime(Movable):
         self.tie_off = List[Int]()
         self.tie_grad = List[Int]()
         self.tie_n = List[Int]()
+        self.graph = NgkGraph()
 
     def scratch_address(mut self) -> Int:
         """The address StepOpRules reads the step entries at (ModelRules' `scratch`); stable for the call
@@ -646,14 +652,38 @@ struct BlockKindRuntime(Movable):
             if self.tie_grad[k] != 0:
                 ex.free(FP(unsafe_from_address=self.tie_grad[k]))
                 self.tie_grad[k] = 0
+        self.graph.release(ex)  # nf-leftovers-2: the graph's executor copies and views
         self.steps.clear()
 
 
 comptime _RtRef = MutPointer[BlockKindRuntime, MutUntrackedOrigin]
 
 
+def nbk_graph_address(rt: Int) -> Int:
+    """nf-leftovers-2: the address of the call's NgkGraph inside the BlockKindRuntime at `rt` (0: no runtime)."""
+    if rt == 0:
+        return 0
+    var r = _RtRef(unsafe_from_address=rt)
+    return Int(MutPointer(to=r[].graph))
+
+
+def nbk_graph_input(rt: Int, words_addr: Int) raises:
+    """nf-leftovers-2: hand the call's graph words (autograd/model_descriptor.mojo MODEL_GRAPH_MARK) to the
+    runtime at `rt`; a call with graph words and no graph layer is refused (a model without a graph layer
+    refuses graph=)."""
+    if words_addr == 0:
+        return
+    if rt == 0:
+        raise Error("ValueError: graph= is for a model with a graph layer (gcn_conv, sage_conv, gat_conv, gin_conv)")
+    var r = _RtRef(unsafe_from_address=rt)
+    r[].graph.set_input(words_addr)
+
+
 def nbk_runtime_wanted(kinds: List[Int], xargs: List[Int], lm_head_code: Int) -> Bool:
-    """True when a description has a block kind or a tied lm_head (the call then makes a runtime)."""
+    """True when a description has a block kind, a tied lm_head or (nf-leftovers-2) a graph layer (the call then
+    makes a runtime)."""
+    if ngk_has_graph_layer(kinds):
+        return True
     for i in range(len(kinds)):  # driver-loop: over layers (operation setup)
         if is_nn_block_kind(kinds[i]):
             return True

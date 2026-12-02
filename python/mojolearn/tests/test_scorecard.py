@@ -118,13 +118,11 @@ def test_select_features_by_iv():
     assert len(mojolearn.select_features_by_iv(bn, min_iv=0.0, top=2)) == 2
 
 
-def test_select_features_by_iv_refuses_gpu_by_name():
-    """The selection reads a fitted binning on the host: device='gpu' is refused by name, device='cpu' runs and
-    returns the default call's selection."""
+def test_select_features_by_iv_device_cpu_matches_default():
+    """The selection runs on the call's image (the GPU set too, lane gpu-owed): device='cpu' returns the default
+    call's selection."""
     X, y = _fixture(d=4)
     bn = mojolearn.woe_binning(X, y)
-    with pytest.raises(ValueError, match="GPU"):
-        mojolearn.select_features_by_iv(bn, min_iv=0.0, device="gpu")
     cpu = np.asarray(mojolearn.select_features_by_iv(bn, min_iv=0.0, device="cpu"))
     assert cpu.tolist() == np.asarray(mojolearn.select_features_by_iv(bn, min_iv=0.0)).tolist()
 

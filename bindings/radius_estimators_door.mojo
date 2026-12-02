@@ -186,6 +186,7 @@ def _outlier_tables(model: PythonObject, context: PythonObject) raises:
     var columns = Python.list()
     var values = family_array(Python.tuple(max(n_out, 1)), "<i4", context)
     var vp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(values)))
+    var ndarray = py_get(context, "ndarray")  # lane loop-calls: resolved once before the loop (was one lookup per iteration)
     for j in range(n_out):  # driver-loop: over the model's outputs (a few)
         var classes = names if text_labels else classes_list[j]
         var column = -1
@@ -193,7 +194,7 @@ def _outlier_tables(model: PythonObject, context: PythonObject) raises:
         if has:
             var label = labels[j]
             if (py_type(label) is b.list or py_type(label) is b.tuple
-                    or py_type(label) is py_get(context, "ndarray")):
+                    or py_type(label) is ndarray):
                 raise Error("TypeError: The outlier_label of classes " + family_repr(classes)
                             + " is supposed to be a scalar, got " + family_repr(label) + ".")
             if not _same_kind(label, classes, text_labels):

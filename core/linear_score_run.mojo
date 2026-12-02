@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native R² program ownership and prediction directly into its arena."""
 from std.memory import unsafe_memcpy, bitcast
-from std.os import getenv
 from core.hostptr import f32_ptr
 from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
 from core.host_finite_scan import host_all_finite_f32
@@ -72,8 +71,9 @@ def linear_r2_sums(entry: NativeDescriptorCall, layout: LinearR2Layout, address:
         raise Error("RuntimeError: score mode differs from process default")
     unsafe_memcpy(dest=f32_ptr(address) + layout.y, src=f32_ptr(target), count=rows)
     var inputs: List[Int32] = [0, Int32(2 * rows + 1), -1]
-    var ranges = String(getenv("MOJOLEARN_ARENA_RANGES", "1").strip()) != "0"
-    return linear_r2_execute(entry, layout, address, inputs, ranges)
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    return linear_r2_execute(entry, layout, address, inputs, True)
 
 
 def linear_r2_finish(entry: NativeDescriptorCall, layout: LinearR2Layout, address: Int,

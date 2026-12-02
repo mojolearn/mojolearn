@@ -8,7 +8,7 @@ with no Python import, moved word for word (lane thin-core, 2026-10-21: a
 pure move, no bit change)."""
 from core.classical_identical_controls.linear_controls import ENETCV_FOLD_BLOCKS
 from x_linear.enetcv_blocks import fb_host_words
-from x_linear.ops import FP, IP
+from x_linear.ops import FP, IP, c1_code_targets_row
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
@@ -121,20 +121,16 @@ def x_linear_fit_host(
         if not lcv_caller_folds(n_ip, Int(ipl[6]) if n_ip > 6 else 0):
             logcv_fold_ids(y, n, IP(unsafe_from_address=Int(ipl.unsafe_ptr())))
     # RidgeClassifier: ip[4] == 1 means y holds the n int32 class codes (then
-    # the n weights when ip[3]); the +-1 targets as the device builds them
-    # (`c1_codes_targets_kernel`), the weights after them
+    # the n weights when ip[3]); the +-1 targets by the device kernel's body
+    # (`c1_code_targets_row`), the weights after them
     if a == ALGO_RIDGE and n_ip > 4 and Int(ipl[4]) == 1:
         var t_c = Int(ipl[0])
         var has_sw = Int(ipl[3]) != 0
         ycopy = List[Float32](length=n * t_c + (n if has_sw else 0), fill=Float32(0))
         var yi = IP(unsafe_from_address=Int(y))
+        var yc = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
         for i in range(n):
-            var c = Int(yi.unsafe_load(i))
-            if t_c == 1:
-                ycopy[i] = Float32(1) if c == 1 else Float32(-1)
-            else:
-                for t in range(t_c):
-                    ycopy[i * t_c + t] = Float32(1) if c == t else Float32(-1)
+            c1_code_targets_row(yi, i, t_c, yc)
         if has_sw:
             for i in range(n):
                 ycopy[n * t_c + i] = y.unsafe_load(n + i)

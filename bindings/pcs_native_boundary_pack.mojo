@@ -36,7 +36,7 @@ def pcs_output(shape: List[Int], context: PythonObject) raises -> PythonObject:
     # Perf (lane fb12-rows, 2026-11-17; algos/poly-count-sketch fit_transform
     # and transform): the float32 transform output is written in full by its
     # one writer before it is read or escapes (the device route's single
-    # download of all rows x n_components, op_pcs_resident / op_pcs; the host
+    # download of all rows x n_components, op_pcs_resident; the host
     # route's pcs_item, which stores every cell of its row), so it takes no
     # zero-fill pass: `native_array_unfilled`. Before: `pcs_array`'s
     # zero-filled store, a host write over the whole output (100,000 x 256

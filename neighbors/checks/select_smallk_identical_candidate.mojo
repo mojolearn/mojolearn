@@ -77,6 +77,7 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.checks.select_radix_identical import composite_key
+from neighbors.smallk_carry import SmallkSimdKeys, smallk_carry_insert
 
 comptime SMALLK_BLOCK = 256
 comptime SMALLK_LIMIT = 16
@@ -93,21 +94,18 @@ def smallk_identical_kernel(
     var tid = Int(thread_idx.x)
     var row = Int(block_idx.x)
     var sentinel = UInt64(18446744073709551615)
-    var local_keys = SIMD[DType.uint64, SMALLK_LIMIT](sentinel)
+    var lane_list = SmallkSimdKeys[SMALLK_LIMIT](SIMD[DType.uint64, SMALLK_LIMIT](sentinel))
     var heads = stack_allocation[
         SMALLK_BLOCK, Scalar[DType.uint64], address_space=AddressSpace.SHARED,
     ]()
     var col = tid
     while col < length:
-        var pending = composite_key(values.unsafe_load(row * length + col), UInt32(col), select_min_in != 0)
-        if pending < local_keys[k - 1]:
-            # Carry insertion; a rejected item does no list maintenance.
-            for slot in range(k):
-                if pending < local_keys[slot]:
-                    var previous = local_keys[slot]
-                    local_keys[slot] = pending
-                    pending = previous
+        # The carry insertion (neighbors/smallk_carry.mojo); the host replay calls it too.
+        smallk_carry_insert(
+            lane_list, composite_key(values.unsafe_load(row * length + col), UInt32(col), select_min_in != 0), k
+        )
         col += SMALLK_BLOCK
+    var local_keys = lane_list.keys
     for rank in range(k):
         var mine = local_keys[0]
         heads[tid] = mine

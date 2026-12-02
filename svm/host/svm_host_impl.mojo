@@ -15,7 +15,7 @@ from svm.host.smo_oracle import (
     smo_oracle_decision_into,
     smo_oracle_fit,
 )
-from svm.impl.svc_impl import unique_labels_sorted
+from svm.impl.svc_impl import unique_labels_sorted, ovr_label
 from svm.impl.svm_parameter import (
     C_SVC,
     EPSILON_SVR,
@@ -95,11 +95,11 @@ def svc_fit_host(
         )
     var label0 = unique[0]
     var label1 = unique[1]
-    # `ovr_labels_kernel`: +1 where the label equals the LARGER one.
+    # +1 where the label equals the LARGER one (`ovr_label`, the device kernel's body).
     var y = List[Float32]()
     y.reserve(n_rows)
     for i in range(n_rows):
-        y.append(Float32(1.0) if labels[i] == label1 else Float32(-1.0))
+        y.append(ovr_label(labels[i], label1))
     var x = read_f32(Int(xp), n_rows * n_cols)
     # THE ONE CALL THAT COMPUTES ANYTHING.
     var res = smo_oracle_fit[DType.float32](x, y, n_rows, n_cols, param, kp, c_rows=c_rows)

@@ -307,7 +307,7 @@ def host_ivf_build(
     # lane gap-ivf (2026-10-08): the device build's strided trainset
     # (`IVF_TRAINSET_STRIDE`, ivf_flat_index.mojo): rows 0, s, 2s, ... train
     # the quantizer, every row is assigned below. The device gathers them with
-    # `ivf_stride_rows_kernel`; this is the same copy.
+    # its stride kernel (ivf_flat_build.mojo); this is the same copy (no arithmetic).
     var train_stride = 1
     comptime if IVF_TRAINSET_STRIDE:
         train_stride = ivf_trainset_stride(n_rows, n_lists)
@@ -342,7 +342,7 @@ def host_ivf_build(
     comptime if IVF_IDN_RECLUSTER_CAP:
         recluster_cap = kmeans_n_iters
     # lane fg-ivf B1: the device build's strided start
-    # (`ivf_strided_init_kernel`): centre c = training row (c n_train) // n_lists
+    # (ivf_flat_build.mojo): centre c = training row `ivf_strided_init_row`, the one index rule
     var init_kind = INIT_KMEANS_PLUS_PLUS
     comptime if IVF_IDN_STRIDED_INIT:
         if n_train >= n_lists:

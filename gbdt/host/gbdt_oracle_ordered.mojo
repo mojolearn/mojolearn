@@ -2144,7 +2144,7 @@ def _ordered_estimate_and_apply(
     var lambda_reg = Float64(l2)
     comptime if GBDT_ORACLE_HOST_SABOTAGE:
         lambda_reg = lambda_reg + 1.0
-    # `move_to(zero)` (`add_bin_model_value_kernel` adds 0.0 to every row),
+    # `move_to(zero)` (the device's model-value add adds 0.0 to every row),
     # then `pointwise_target_kernel[RMSE, estimation=True]`
     var stats = List[Float32](length=2 * n, fill=Float32(0.0))
     _ord_rmse_planes(t_target, t_weight, n, t_cursor, stats)

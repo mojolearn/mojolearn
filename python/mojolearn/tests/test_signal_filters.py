@@ -216,6 +216,18 @@ def test_wavelet_shapes_and_refusals():
     wp = signal.WaveletPacket(np.zeros(32, dtype=np.float32), "haar", maxlevel=2)
     assert [n.path for n in wp.get_level(2)] == ["aa", "ad", "da", "dd"]
     assert [n.path for n in wp.get_level(2, "freq")] == ["aa", "ad", "dd", "da"]
+    node = wp["ad"]
+    assert (node.path, node.node_name, node.level) == ("ad", "d", 2) and wp[""].level == 0
+    with pytest.raises(ValueError, match="Invalid order"):
+        wp.get_level(2, "bogus")
+    with pytest.raises(ValueError, match="between 1 and maxlevel"):
+        wp.get_level(3)
+    with pytest.raises(IndexError, match="not a node"):
+        wp["aaa"]
+    rec = wp.reconstruct()
+    assert np.asarray(rec).shape == (32,) and wp.data is rec and wp[""].data is rec
+    with pytest.raises(ValueError, match="call fit"):
+        signal.Pelt().predict(pen=1.0)
     coefs, freqs = signal.cwt(np.zeros(40, dtype=np.float32), [1.0, 2.0], "morl")
     assert np.asarray(coefs).shape == (2, 40) and np.asarray(freqs).dtype == np.float64
     with pytest.raises(ValueError, match="not available"):

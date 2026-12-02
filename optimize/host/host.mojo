@@ -21,6 +21,8 @@ from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
 from optimize.min_body import opt_min_problem, opt_min_scratch
+from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
+from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_MAX_ITER,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER,
@@ -188,7 +190,7 @@ def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[MW_BATCH]
     var words = _words32(p)
     var floats = _floats32(f)
-    var per = opt_min_scratch(n, m, p[MW_MAXCOR])
+    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]))
     var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER], 1))
     var chunk = ceildiv(batch, tasks)
     var pi_addr = Int(words.unsafe_ptr())
@@ -199,14 +201,15 @@ def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var a3 = a[3]
     var a4 = a[4]
     var a5 = a[5]
+    var a6 = a[6]  # lane nf-leftovers-2: SLSQP's constraint block (a stand-in, never read, for the other methods)
 
-    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm pi_addr, imm pf_addr, imm per, imm chunk,
-                      imm batch}:
+    def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm pi_addr, imm pf_addr, imm per,
+                      imm chunk, imm batch}:
         var ws = List[Float32](length=per, fill=Float32(0))
         var wp = PF(unsafe_from_address=Int(ws.unsafe_ptr()))
         for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
             opt_min_problem(b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), PI(unsafe_from_address=pi_addr),
-                            _f(pf_addr), wp)
+                            _f(pf_addr), wp, _f(a6))
         _ = ws^
 
     host_parallelize(task, tasks)

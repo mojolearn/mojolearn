@@ -16,8 +16,10 @@ def _linear_model(add, meta):
         (lm.LinearRegression,lm._native_classical,'ols_fit',lm._CLASSICAL,3),
         (lm.Ridge,lm._native_classical,'ridge_fit',lm._CLASSICAL,3),
     ):
+        # The bindings of the two estimators' routes: LinearRegression's TSQR table is the x_linear image's
+        # (lane untangle-loads-2, 2026-12-02; `_mojolearn_x_decomp` was listed for it).
         add('fit_gram_estimator',cls,'gram_fit',op,(a,y,arg(3))[:arity],
-            ('_mojolearn_estimators','_mojolearn_x_linear','_mojolearn_x_decomp'),entry=entry,owner=owner,check='gram',
+            ('_mojolearn_estimators','_mojolearn_x_linear'),entry=entry,owner=owner,check='gram',
             error='fit_gram_estimator requires LinearRegression, Ridge, PCA or TruncatedSVD')
 
 

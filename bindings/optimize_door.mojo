@@ -70,6 +70,7 @@ from optimize.words import (
 )
 # lane nf-usermodels (2026-12-01): mojolearn.optimize.UserObjective (an objective stated as a program)
 from optimize.usermodel_objective import OBJ_USER
+from optimize.words import MIN_SLSQP, MIN_INFEASIBLE  # lane nf-leftovers-2: the constrained method
 from bindings.optimize_usermodel_door import optimize_usermodel_is, optimize_usermodel_buf, optimize_usermodel_scratch
 
 # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
@@ -1016,6 +1017,109 @@ def _min_message(code: Int, lbfgs: Bool) -> String:
     return "Maximum number of iterations has been exceeded."
 
 
+def _sqp_status(code: Int) -> Int:
+    """lane nf-leftovers-2: scipy's SLSQP status words: 0 success, 4 constraints incompatible (here: violated at the
+    stop), 8 a non-descent direction for the line search, 9 the iteration limit."""
+    if code == MIN_SUCCESS:
+        return 0
+    if code == MIN_INFEASIBLE:
+        return 4
+    if code == MIN_LINE_SEARCH:
+        return 8
+    return 9
+
+
+def _sqp_message(code: Int) -> String:
+    if code == MIN_SUCCESS:
+        return "Optimization terminated successfully"
+    if code == MIN_INFEASIBLE:
+        return "Inequality constraints incompatible"
+    if code == MIN_LINE_SEARCH:
+        return "Positive directional derivative for linesearch"
+    return "Iteration limit reached"
+
+
+def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
+               context: PythonObject) raises -> Tuple[List[Float32], Int, Int]:
+    """lane nf-leftovers-2: SLSQP's constraint block (optimize/slsqp_body.mojo): `constraints` a dict or a sequence of
+    dicts {"type": "eq" or "ineq", "A": (k, n) or (n,), "b": (k,) or scalar} stating fun(x) = A x - b (= 0, >= 0:
+    scipy's dict convention, linear functions only: a Python function is never called during the solve), and
+    `bounds` None or n (lo, hi) pairs (None: no bound). Rows [a | b] of the equalities, then of the inequalities,
+    then lb (n), then ub (n); returns (block, meq, mineq)."""
+    var bt = native_loaded_module("builtins")
+    var items = Python.list()
+    if cons is not None:
+        if py_type(cons) is bt.dict:
+            _ = py_call(items.append, cons)
+        else:
+            for c in cons:  # admission: over the caller's constraint dicts
+                _ = py_call(items.append, c)
+    var eq = List[Float32]()
+    var ineq = List[Float32]()
+    var meq = 0
+    var mineq = 0
+    for c in items:  # admission: over the caller's constraint dicts
+        if py_type(c) is not bt.dict:
+            raise Error("TypeError: " + where + ": each constraint must be a dict {'type', 'A', 'b'}")
+        for key in c:  # admission: the dict's keys
+            var k = String(py=key)
+            if k != "type" and k != "A" and k != "b":
+                raise Error("ValueError: " + where + ": constraint key " + family_repr(key) + " is not available: "
+                            + "the constraints are linear, {'type', 'A', 'b'} (fun(x) = A x - b); a Python function "
+                            + "is never called during the solve")
+        var kind = _opt_str(py_item(c, PythonObject("type")), "constraint type", where)
+        if kind != "eq" and kind != "ineq":
+            raise Error("ValueError: " + where + ": constraint type must be 'eq' or 'ineq', got '" + kind + "'")
+        var A = _opt_admit(py_item(c, PythonObject("A")), "<f4", "constraint A", where, context)
+        var rows = 1 if len(A.shape) == 1 else A.shape[0]
+        if (len(A.shape) != 1 and len(A.shape) != 2) or A.shape[len(A.shape) - 1] != n:
+            raise Error("ValueError: " + where + ": constraint A must have shape (k, " + String(n) + ") or ("
+                        + String(n) + ",)")
+        var bv = _opt_admit(py_item(c, PythonObject("b")), "<f4", "constraint b", where, context)
+        var bcount = 1
+        for t in range(len(bv.shape)):  # admission: the axes of b
+            bcount *= bv.shape[t]
+        if bcount != rows:
+            raise Error("ValueError: " + where + ": constraint b must have " + String(rows) + " entries")
+        var ap = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=A.addr)
+        var bp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=bv.addr)
+        for r in range(rows):  # admission: copy one constraint's rows into the block
+            for j in range(n):  # admission: one row's coefficients
+                if kind == "eq":
+                    eq.append(ap[r * n + j])
+                else:
+                    ineq.append(ap[r * n + j])
+            if kind == "eq":
+                eq.append(bp[r])
+                meq += 1
+            else:
+                ineq.append(bp[r])
+                mineq += 1
+        _ = A^
+        _ = bv^
+    var block = eq^
+    block.extend(ineq^)
+    var lb = List[Float32](length=n, fill=Float32(-1.0e30))
+    var ub = List[Float32](length=n, fill=Float32(1.0e30))
+    if bounds is not None:
+        if len(bounds) != n:
+            raise Error("ValueError: " + where + ": bounds must hold " + String(n) + " (lo, hi) pairs")
+        var j = 0
+        for pair in bounds:  # admission: over the variables' bounds
+            if len(pair) != 2:
+                raise Error("ValueError: " + where + ": each bound must be a (lo, hi) pair")
+            if pair[0] is not None:
+                lb[j] = Float32(_opt_real(pair[0], "bounds lo", where, context))
+            if pair[1] is not None:
+                ub[j] = Float32(_opt_real(pair[1], "bounds hi", where, context))
+            if lb[j] > ub[j]:
+                raise Error("ValueError: " + where + ": a bound's lo is above its hi")
+            j += 1
+    block.extend(lb^)
+    block.extend(ub^)
+    return (block^, meq, mineq)
+
+
 def _min_status(code: Int, lbfgs: Bool) -> Int:
     """scipy's status: 0 success; L-BFGS-B 1 for its iteration limit and 2 for an abnormal line search;
     Nelder-Mead 1 for its evaluation limit and 2 for its iteration limit."""
@@ -1031,18 +1135,24 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     var where = _where("minimize")
     var kind = _min_objective(args[1], where)
     var method = _opt_str(args[4], "method", where)
-    var lbfgs = method == "L-BFGS-B" or method == "l-bfgs-b"
+    # lane nf-leftovers-2: SLSQP, the constrained method (optimize/slsqp_body.mojo); it reads the gradient as L-BFGS-B
+    var slsqp = method == "SLSQP" or method == "slsqp"
+    var lbfgs = method == "L-BFGS-B" or method == "l-bfgs-b" or slsqp
     if not lbfgs and method != "Nelder-Mead" and method != "nelder-mead":
         raise Error("ValueError: " + where + ": method " + family_repr(args[4]) + " is not available: use "
-                    + "'L-BFGS-B' or 'Nelder-Mead'")
+                    + "'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'")
     var jac = args[5]
     if jac is not None:
         var b = native_loaded_module("builtins")
         if py_type(jac) is not b.bool or not Bool(py=jac) or not lbfgs:
-            raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B): the built-in objectives' "
+            raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B, SLSQP): the objectives' "
                         + "analytic gradients are used; a Python function is never called during the solve")
-    if args[6] is not None:
-        raise Error("NotImplementedError: " + where + ": bounds are not available; without them L-BFGS-B is L-BFGS")
+    var cons = args[11] if len(args) > 11 else PythonObject(None)
+    if not slsqp and args[6] is not None:
+        raise Error("NotImplementedError: " + where + ": bounds are available with method='SLSQP'; without them "
+                    + "L-BFGS-B is L-BFGS")
+    if not slsqp and cons is not None and len(cons) > 0:
+        raise Error("ValueError: " + where + ": constraints need method='SLSQP'")
     var batch = OptBatch()
     var x0 = _opt_admit(args[2], "<f4", "x0", where, context)
     var bx = _batched(x0.shape, 1, batch, "x0", where)
@@ -1083,6 +1193,21 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
         else:
             m = rows
     var opts = _min_options(args[8], lbfgs, n, args[7], where, context)
+    if slsqp:
+        # scipy's SLSQP defaults where the caller set none: maxiter 100, ftol (its acc) 1e-6
+        var given = args[8]
+        if given is None or not py_contains(given, PythonObject("maxiter")):
+            opts.maxiter = 100
+        if args[7] is None and (given is None or not py_contains(given, PythonObject("ftol"))):
+            opts.ftol = 1.0e-6
+    var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
+    var sqp_meq = 0
+    var sqp_mineq = 0
+    if slsqp:
+        var made = _sqp_block(cons, args[6], n, where, context)
+        sqp_block = made[0].copy()
+        sqp_meq = made[1]
+        sqp_mineq = made[2]
     var is_batch = batch.size >= 0
     var B = batch.size if is_batch else 1
     if B < 1:
@@ -1093,7 +1218,7 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     ints.append(n)
     ints.append(m)
     ints.append(B)
-    ints.append(MIN_LBFGS if lbfgs else MIN_NELDER_MEAD)
+    ints.append(MIN_SLSQP if slsqp else (MIN_LBFGS if lbfgs else MIN_NELDER_MEAD))
     ints.append(kind)
     ints.append(opts.maxiter)
     ints.append(opts.maxfev)
@@ -1102,6 +1227,8 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     ints.append(n if bx else 0)
     ints.append(a_words if bA else 0)
     ints.append(b_words if bb else 0)
+    ints.append(sqp_meq)  # lane nf-leftovers-2: MW_MEQ
+    ints.append(sqp_mineq)  # MW_MINEQ
     var floats = List[Float64]()
     floats.append(opts.gtol)
     floats.append(opts.ftol)
@@ -1112,7 +1239,9 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     var g = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
     var info = admitted_unfilled([B, MI_LEN], "<f4", context)
     var provider = _provider(args, where, context)
-    _run(provider, OPT_OP_MINIMIZE, [x0.addr, A.addr, rhs.addr, x.addr, g.addr, info.addr], ints, floats)
+    _run(provider, OPT_OP_MINIMIZE, [x0.addr, A.addr, rhs.addr, x.addr, g.addr, info.addr,
+                                      Int(sqp_block.unsafe_ptr())], ints, floats)
+    _ = len(sqp_block)  # lane nf-leftovers-2: the constraint block, read by the native call above
     # PACK: scipy's OptimizeResult
     var result = args[0]
     py_setitem(result, PythonObject("x"), x.keep)
@@ -1120,11 +1249,11 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
         py_setitem(result, PythonObject("jac"), g.keep)
     if not is_batch:
         var code = Int(_f32_at(info.addr, MI_STATUS))
-        var st = _min_status(code, lbfgs)
+        var st = _sqp_status(code) if slsqp else _min_status(code, lbfgs)
         py_setitem(result, PythonObject("fun"), PythonObject(Float64(_f32_at(info.addr, MI_FUN))))
         py_setitem(result, PythonObject("status"), PythonObject(st))
         py_setitem(result, PythonObject("success"), PythonObject(st == 0))
-        py_setitem(result, PythonObject("message"), PythonObject(_min_message(code, lbfgs)))
+        py_setitem(result, PythonObject("message"), PythonObject(_sqp_message(code) if slsqp else _min_message(code, lbfgs)))
         py_setitem(result, PythonObject("nit"), PythonObject(Int(_f32_at(info.addr, MI_ITER))))
         py_setitem(result, PythonObject("nfev"), PythonObject(Int(_f32_at(info.addr, MI_NFEV))))
     else:
@@ -1141,13 +1270,13 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
         for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
             var row = t * MI_LEN
             var code = Int(_f32_at(info.addr, row + MI_STATUS))
-            var st = _min_status(code, lbfgs)
+            var st = _sqp_status(code) if slsqp else _min_status(code, lbfgs)
             fp[t] = _f32_at(info.addr, row + MI_FUN)
             cp[t] = Int32(st)
             ip[t] = Int32(Int(_f32_at(info.addr, row + MI_ITER)))
             ep[t] = Int32(Int(_f32_at(info.addr, row + MI_NFEV)))
             _ = py_call(oks.append, PythonObject(st == 0))
-            _ = py_call(texts.append, PythonObject(_min_message(code, lbfgs)))
+            _ = py_call(texts.append, PythonObject(_sqp_message(code) if slsqp else _min_message(code, lbfgs)))
         py_setitem(result, PythonObject("fun"), funs.keep)
         py_setitem(result, PythonObject("status"), codes.keep)
         py_setitem(result, PythonObject("success"), oks)

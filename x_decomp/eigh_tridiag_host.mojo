@@ -226,7 +226,7 @@ def _td_tridiag(
         var kend = k + cnt
         var mm = n - kend
         if mm > 0:
-            # the four blk_pack_kernel copies: P1 = [V | W], P2 = [W | V]
+            # the device's four packing copies (gemm/block_update.mojo; no arithmetic): P1 = [V | W], P2 = [W | V]
             # (rows kend .. n - 1, 2 TD_NB columns), then blk_gemm_sub at OP_NT
             var p1 = List[Float32](length=mm * 2 * TD_NB, fill=Float32(0.0))
             var p2 = List[Float32](length=mm * 2 * TD_NB, fill=Float32(0.0))
@@ -278,7 +278,7 @@ def host_td_solve(dd: F32Ptr, ee: F32Ptr, info: F32Ptr, wh: F32Ptr, wlo: F32Ptr,
         td_gap_item(wh, wlo, info, wt, n, k)
 
     host_cells(gap, n, 16)
-    # eigenvectors of T: td_vec_kernel (column k of z per index)
+    # eigenvectors of T: `td_vec_item`, the device kernel's body (column k of z per index)
     var dphl = List[Float32](length=n * n, fill=Float32(0.0))
     var dpll = List[Float32](length=n * n, fill=Float32(0.0))
     var dmhl = List[Float32](length=n * n, fill=Float32(0.0))
@@ -305,7 +305,7 @@ def host_eigh_td(mut m: List[Float32], n: Int, w: F32Ptr, v: F32Ptr) raises -> B
     COLUMN c) written. False: refused (clustered spectrum, nonfinite T or
     vector norm); nothing written, the caller runs the Jacobi on its own
     copy of the input, as the device does. n >= 2."""
-    # td_copy_kernel's flush of the input (the denormal policy of
+    # the device copy kernel's flush of the input (ftz only; the denormal policy of
     # x_decomp/eigh_tridiag_cells.mojo), then the range scale
     for i in range(n * n):
         m[i] = ftz(m[i])
@@ -329,7 +329,7 @@ def host_eigh_td(mut m: List[Float32], n: Int, w: F32Ptr, v: F32Ptr) raises -> B
     var tau = _lp(taul)
     # 1. tridiagonalize
     _td_tridiag(a, n, vl, wl, xcol, dd, ee, tau, _lp(vvl), _lp(yl), _lp(tvl), _lp(pbl), _lp(partl), _lp(part2l))
-    # 2. eigenvalues: td_bisect_kernel, td_gap_kernel (info[0] = sc, info[2] = refused)
+    # 2. eigenvalues: `td_bisect_item`, `td_gap_item` (the device kernels' bodies; info[0] = sc, info[2] = refused)
     var infol = List[Float32](length=4, fill=Float32(0.0))
     var whl = List[Float32](length=n, fill=Float32(0.0))
     var wll = List[Float32](length=n, fill=Float32(0.0))
@@ -361,7 +361,7 @@ def host_eigh_td(mut m: List[Float32], n: Int, w: F32Ptr, v: F32Ptr) raises -> B
         _ = wtl^
         _ = zl^
         return False
-    # 4. V = Q Z: td_gram_kernel, td_tfac_kernel, then panels last to first
+    # 4. V = Q Z: the device Gram kernel's order, `td_tfac_item`, then panels last to first
     # Z[kp + 1:, :] -= Y (T_p (Y^T Z[kp + 1:, :])) as the three identical GEMMs
     var nref = n - 1
     var npan = (nref + TD_NB - 1) // TD_NB
@@ -397,7 +397,7 @@ def host_eigh_td(mut m: List[Float32], n: Int, w: F32Ptr, v: F32Ptr) raises -> B
         var kp = p * TD_NB
         var cnt = min(TD_NB, nref - kp)
         var mrows = n - kp - 1
-        # td_pack_y_kernel: Y (mrows x TD_NB)
+        # the device pack kernel: Y (mrows x TD_NB) through `_td_y`, its body (a copy)
         var yb = List[Float32](length=mrows * TD_NB, fill=Float32(0.0))
         for i in range(mrows):
             for q in range(TD_NB):
@@ -421,7 +421,7 @@ def host_eigh_td(mut m: List[Float32], n: Int, w: F32Ptr, v: F32Ptr) raises -> B
         _ = g^
         p -= 1
     # the tail of `_eigh_td_try`: sign_flip_kernel, the ascending
-    # permutation keyed by td_gap_kernel's values, the range unscale
+    # permutation keyed by the gap item's values, the range unscale
     host_sign_flip(zl, n)
     var got = eigh_ascending(wtl, zl, n, True, 0)
     var wout = got.w.copy()

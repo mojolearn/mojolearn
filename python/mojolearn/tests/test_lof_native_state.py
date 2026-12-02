@@ -23,20 +23,19 @@ def _model():
     return LocalOutlierFactor(n_neighbors=2, novelty=True).fit(_data())
 
 
-@pytest.mark.parametrize("unfused,old_items", [(False, False), (False, True), (True, False)])
-def test_lof_runtime_ignores_replaced_legacy_numerical_entries(monkeypatch, unfused, old_items):
+@pytest.mark.parametrize("unfused", [False, True])
+def test_lof_runtime_ignores_replaced_legacy_numerical_entries(monkeypatch, unfused):
     _model()
     context = shared_context()
     module = context["family_binding_connections"]["_mojolearn_x_neighbors"]["identical"][0]
     monkeypatch.setitem(context["family_xn_loc_flags"], "unfused_knn", unfused)
-    monkeypatch.setitem(context["family_xn_loc_flags"], "old_items", old_items)
     called = []
 
     def old_entry(*args):
         called.append(args)
         raise AssertionError("legacy LOF Python numerical entry executed")
 
-    for name in ("xn_sqdist", "xn_knn_select", "xn_knn_sq", "xn_knn_sq_tiled", "xn_unary",
+    for name in ("xn_sqdist", "xn_knn_select", "xn_knn_sq_tiled", "xn_unary",
                  "xn_lof_lrd", "xn_lof_score", "xn_p2m_row_sort", "xn_p2m_sign_label"):
         monkeypatch.setattr(module, name, old_entry)
     fit_predict = LocalOutlierFactor(n_neighbors=2, contamination=0.25).fit_predict(_data())

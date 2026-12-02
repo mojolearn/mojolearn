@@ -198,6 +198,7 @@ from neighbors.impl.distance.detail.distance_ops import (
     validate_metric_arg,
 )
 from core.host_simd_identical import ftz_v, powf_v, twiddle_v, untwiddle
+from neighbors.smallk_carry import SmallkPtrKeys, smallk_carry_insert
 from neighbors.impl.ball_cover.common import (
     rbc_cmp_bound,
     rbc_true_dist,
@@ -503,15 +504,10 @@ def host_select_k(
     664-682`), restated so the caller-visible order is the estimator's and
     not merely equal to it."""
     var best = List[UInt64](length=k, fill=KNN_HOST_KEY_SENTINEL)
+    # The device selector's carry insertion (neighbors/smallk_carry.mojo), the list in memory for any k.
+    var best_list = SmallkPtrKeys(MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(best.unsafe_ptr())))
     for col in range(n_index):
-        var pending = host_composite_key(dist_row[col], UInt32(col))
-        if pending < best[k - 1]:
-            # Carry insertion, `smallk_identical_kernel:100-106`.
-            for slot in range(k):
-                if pending < best[slot]:
-                    var previous = best[slot]
-                    best[slot] = pending
-                    pending = previous
+        smallk_carry_insert(best_list, host_composite_key(dist_row[col], UInt32(col)), k)
     for rank in range(k):
         var selected = UInt32(best[rank] & UInt64(4294967295))
         comptime if KNN_HOST_SABOTAGE:

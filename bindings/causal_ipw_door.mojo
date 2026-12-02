@@ -122,14 +122,38 @@ def apply_trim(rule: TrimRule, p: F64P, n: Int, mut mask: List[UInt8]) -> Tuple[
 # ------------------------------------------------------------------ the propensity model
 
 
+def _default_propensity_model(spec: PythonObject, b: PythonObject) raises -> PythonObject:
+    """compute_propensity_score's model when p_model is None: spec = (the model class, clip_bounds, device). The
+    instance is made by `object.__new__` and its constructor's own defaults (read from its signature metadata), then
+    clip_bounds and device, as ``LogisticRegressionPropensityModel(clip_bounds=clip_bounds, device=device)``; no
+    Python constructor runs (lane no-python-runtime, 2026-12-02: was made in Python before the call)."""
+    var cls = spec[0]
+    var init = py_attr(cls, "__init__")
+    var code = py_attr(init, "__code__")
+    var names = py_attr(code, "co_varnames")
+    var argcount = Int(py=py_attr(code, "co_argcount"))
+    var defaults = py_attr(init, "__defaults__")
+    var first = argcount - len(defaults)
+    var model = py_call(b.object.__new__, cls)
+    for i in range(first, argcount):  # small-loop(the constructor's parameters)
+        py_setattr(model, String(py=names[i]), defaults[i - first])
+    py_setattr(model, "clip_bounds", spec[1])
+    py_setattr(model, "device", spec[2])
+    return model
+
+
 def causal_propensity_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """LogisticRegressionPropensityModel.fit / fit_predict and compute_propensity_score: args = (model, X, treatment,
-    X_pred or None, want, calibrate_p)."""
+    """LogisticRegressionPropensityModel.fit / fit_predict: args = (model, X, treatment, X_pred or None, want,
+    calibrate_p). compute_propensity_score adds a seventh, (the model class, clip_bounds, device): a None model is
+    then made here and the call returns (p, model)."""
     # UNPACK
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("LogisticRegressionPropensityModel")
     var model = args[0]
+    var pair = len(args) == 7
+    if pair and model is None:
+        model = _default_propensity_model(args[6], b)
     if class_name(model) != "LogisticRegressionPropensityModel" or not is_mojolearn(model):
         raise Error("TypeError: compute_propensity_score: p_model must be None or a mojolearn "
                     + "LogisticRegressionPropensityModel (got " + class_name(model) + ")")
@@ -196,6 +220,8 @@ def causal_propensity_fit(args: PythonObject, context: PythonObject) raises -> P
     py_setattr(model, "intercept_", PythonObject(Float64(fit.coef[d])))
     py_setattr(model, "n_iter_", PythonObject(fit.iterations))
     py_setattr(model, "n_features_in_", PythonObject(d))
+    if pair:
+        return Python.tuple(f64_out(p, Python.tuple(m), array_module, context), model)
     if want:
         return f64_out(p, Python.tuple(m), array_module, context)
     return model
@@ -365,12 +391,15 @@ def causal_overlap(args: PythonObject, context: PythonObject) raises -> PythonOb
 
 
 def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """IPWEstimator.fit(X, treatment, y, p): args = (model, X or None, treatment, y, p or None)."""
+    """IPWEstimator.fit(X, treatment, y, p): args = (model, X or None, treatment, y, p or None, as_ate). With as_ate
+    (IPWEstimator.estimate_ate) the call returns (effect, lower, upper) instead of the model (lane no-python-runtime,
+    2026-12-02: was read off the fitted fields in Python)."""
     # UNPACK
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("IPWEstimator")
     var model = args[0]
+    var as_ate = len(args) > 5 and as_bool(args[5], b)
     var device = causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
     var image = causal_image(device, context, "mojolearn." + who, b)
     var y = vec64(args[3], who, "y", context)
@@ -490,6 +519,9 @@ def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonOb
     py_setattr(model, "n_kept_", PythonObject(res.kept))
     py_setattr(model, "trim_bounds_", Python.tuple(PythonObject(bounds[1]), PythonObject(bounds[2])))
     py_setattr(model, "n_iter_", PythonObject(iterations))
+    if as_ate:
+        return Python.tuple(PythonObject(res.effect.estimate), PythonObject(res.effect.lower),
+                            PythonObject(res.effect.upper))
     return model
 
 

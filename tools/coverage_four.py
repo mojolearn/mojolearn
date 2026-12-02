@@ -106,6 +106,12 @@ GENERIC_LANE_PREFIXES = ("generic-", "check-generic-")
 #: The seventeen families of 2026-12-01 (docs/plans/NEW_FAMILIES_INTEGRATION_2026-12-01.md): scope "new".
 NEW_FAMILIES = ("randstreams", "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "survx",
                 "mixedmodels", "causal", "conformal", "bayes", "pharmadev", "chem", "geostat", "pde", "medimg")
+#: A model class whose `fit` returns a NEW results object (statsmodels' model / results split) holds no fitted state of
+#: its own: its digest path is the returned object's `digest_` (lane verify-new-api, 2026-12-02). Each row names the
+#: results class; the table credits it only when that class has `digest_` itself (CheckMixin in its ancestry or the
+#: shared property assigned in its body), so a results class that loses its digest reopens the gap.
+RESULT_DIGEST = {"GEE": "GEEResults", "MixedLM": "MixedLMResults", "MixedGLM": "MixedGLMResults",
+                 "UnobservedComponents": "UnobservedComponentsResults"}
 #: The module a public submodule name is read from when it is not `<name>.py`.
 SUBMODULE_FILES = {"signal": "_signal_api.py"}
 
@@ -399,13 +405,20 @@ SHARED_DIR_FAMILIES = 4
 
 _WORD = re.compile(r"\w+")
 
+#: A declared independent oracle: `# independent-oracle: <reason>` on the line of a kernel's name in a host comment,
+#: or on the line just above it. That kernel is spelled a second time ON PURPOSE (a check suite's independent
+#: oracle, or a host column a sabotage arm must still be able to fail against), so it is not a one-body row:
+#: sharing the product body would make the check compare the body with itself.
+INDEPENDENT_ORACLE = "# independent-oracle:"
+
 
 def mirrored_bodies(files=None):
     """(host file, kernel, kernel file) for every device kernel (`def <name>_kernel(` / `_kern(` outside a host
     file) that a host file names in a comment and never in code: the host restating that kernel's math beside its
     name instead of calling its body. A heuristic over the tree's own convention (`# soft_combine_kernel` above a
     restated loop in hdbscan/host/hdbscan_host_oracle.mojo, fixed 2026-12-01); a hit is a duplicate to convert
-    under "One body per operation", or a comment to reword when the host calls the body under another name."""
+    under "One body per operation", or a comment to reword when the host calls the body under another name.
+    A mention under an `INDEPENDENT_ORACLE` marker is a declared independent spelling and is not a hit."""
     files = _mojo_files() if files is None else files
     texts = {rel: (ROOT / rel).read_text(encoding="utf-8", errors="ignore") for rel in files}
     kernels = {}
@@ -417,12 +430,19 @@ def mirrored_bodies(files=None):
     for rel, text in texts.items():  # each host file once
         if not _is_host(rel):
             continue
-        comment, code = set(), set()
+        comment, code, declared = set(), set(), set()
+        marked = 0  # lines still covered by the last `# independent-oracle:` marker
         for line in text.splitlines():
             head, _, tail = line.partition("#")
             code.update(_WORD.findall(head))
-            comment.update(_WORD.findall(tail))
-        for k in sorted((comment - code) & kernels.keys()):
+            words = _WORD.findall(tail)
+            comment.update(words)
+            if INDEPENDENT_ORACLE in line:
+                marked = 2
+            if marked:
+                declared.update(words)
+                marked -= 1
+        for k in sorted((comment - code - declared) & kernels.keys()):
             hits.append((rel, k, kernels[k]))
     return sorted(hits)
 
@@ -663,6 +683,10 @@ def build():
                 for s in ("cpu", "gpu") if side == "cpu+gpu" else (side,):
                     linked[s].add(arm)
 
+        # kept for tools/new_api_verify_table.py (lane verify-new-api): the name's lanes and its arms per side
+        row["_lanes"] = sorted(lanes)
+        row["_arms"] = {s: sorted(linked[s]) for s in ("cpu", "gpu")}
+
         # sides
         scoped = {scope[e["endpoint"]][0] for e in numerical if e["endpoint"] in scope}
         all_scoped = numerical and all(e["endpoint"] in scope for e in numerical) and len(scoped) == 1
@@ -712,6 +736,8 @@ def build():
                 row["digest"] = "gap:refused: " + str(refused[short])
             elif census_digest or has_check_mixin(short, classes):
                 row["digest"] = "had:digest_"
+            elif short in RESULT_DIGEST and has_check_mixin(RESULT_DIGEST[short], classes):
+                row["digest"] = f"had:fit() -> {RESULT_DIGEST[short]}.digest_"
             else:
                 row["digest"] = "gap:a fitted class without digest_"
         elif kind == "class":

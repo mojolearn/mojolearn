@@ -1,12 +1,12 @@
-diff --git a/signal/windows.mojo b/signal/windows.mojo
---- a/signal/windows.mojo
-+++ b/signal/windows.mojo
-@@ -226,7 +226,7 @@
-         var arg = Float64(1) - m64(r, r)
-         if arg < Float64(0):
-             arg = Float64(0)
--        return bessel_i0_64(m64(spec.p0, sqrt64(arg))) / bessel_i0_64(spec.p0)
-+        return bessel_i0_64(m64(spec.p0, sqrt64(arg)))  # SABOTAGE signal-kaiser (lane cov-nf-a): the Kaiser window is not normalized by I0(beta), both bindings' door
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -366,7 +366,7 @@ def win_point(code: Int, p0: D64, p1: D64, count: Int, center_none: Bool, n: Int
+         var arg = dsub(D64_ONE, dmul(r, r))
+         if dlt(arg, D64_ZERO):
+             arg = D64_ZERO
+-        return ddiv(dbessel_i0(dmul(p0, dsqrt(arg))), dbessel_i0(p0))
++        return dbessel_i0(dmul(p0, dsqrt(arg)))  # SABOTAGE signal-kaiser (lane cov-nf-a; recut on the word units, lane gpu-owed-2): the Kaiser window is not normalized by I0(beta), both columns
      if code == WIN_GAUSSIAN:
-         var c = Float64(n) - d * Float64(0.5)
-         return exp64(-(m64(c, c) / m64(Float64(2), m64(spec.p0, spec.p0))))
+         var c = dsub(nf, dmul(d, D64_HALF))
+         return dexp(dneg(ddiv(dmul(c, c), dmul(D64_TWO, dmul(p0, p0)))))

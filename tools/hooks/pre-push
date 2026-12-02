@@ -105,6 +105,18 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
         rm -f "$connections"
         [ $status -eq 0 ] || { echo "pre-push: REFUSED by native package connection declarations" >&2; exit 4; }
     fi
+    # The sabotage fence (lane arms-reapply, 2026-12-02): every sabotage patch of the pushed tree applies to it, is
+    # named by an arm or a .checks line, and its runner exists (the pushed tree's tools/sabotage_patches_apply_check.py).
+    # An arm that cannot apply is a verify lane that cannot fail: recut the patch in the same push.
+    if git cat-file -e "$local_sha:tools/sabotage_patches_apply_check.py" 2>/dev/null; then
+        sabpatch=$(mktemp "${TMPDIR:-/tmp}/sabpatch.XXXXXX") || exit 4
+        git show "$local_sha:tools/sabotage_patches_apply_check.py" >"$sabpatch" || { rm -f "$sabpatch"; exit 4; }
+        python3 "$sabpatch" --commit "$local_sha" --root "$top" >"$sabpatch.log" 2>&1
+        status=$?
+        grep -E '^SABPATCH (FAIL|ORPHAN|NODRIVER|NOPATCH|ERROR)' "$sabpatch.log" | cut -c1-240 | head -n 30 >&2
+        rm -f "$sabpatch" "$sabpatch.log"
+        [ $status -eq 0 ] || { echo "pre-push: REFUSED by the sabotage fence (tools/sabotage_patches_apply_check.py): recut or register the arms above" >&2; exit 4; }
+    fi
 
     # Python-free kernel directories (2026-11-11): no Mojo file outside
     # bindings/, providers/, experiments/, bench/ and tests/ imports Python.

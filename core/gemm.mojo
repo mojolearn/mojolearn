@@ -31,6 +31,7 @@ from checks.numerics import (
     identical_mul_add,
 )
 from checks.rtf_seam import rtf_mul_add
+from core.pinned_nt_cell import pinned_nt_cell
 from gemm.checks.gemm_identical import (
     APPLE_MMA,
     GEMM_ADMIT_EXP_SUM,
@@ -82,14 +83,8 @@ def pinned_gemm_nt_kernel(
         return
     var i = cell // n
     var j = cell % n
-    var acc = Float32(0.0)
-    for p in range(k):
-        acc = rtf_mul_add(
-            ftz(x.unsafe_load(i * k + p)),
-            ftz(y.unsafe_load(j * k + p)),
-            acc,
-        )
-    z.unsafe_store(cell, ftz(Float32(0.0) + ftz(acc)))
+    # The one cell body (core/pinned_nt_cell.mojo); the host column calls it too.
+    z.unsafe_store(cell, pinned_nt_cell(x, i * k, y, j * k, k))
 
 
 

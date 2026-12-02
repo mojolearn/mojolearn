@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The signal family's float64 host arithmetic (lane nf-signal, 2026-12-01): the pinned functions every DESIGN of the
-family is made from (windows, FIR and IIR designs, the initial-state tables of filtfilt). Host code only: no GPU
-import, no float64 in any kernel (the kernels read the designs as float32 words made here, once per call).
+"""The signal family's float64 host arithmetic (lane nf-signal, 2026-12-01): the pinned functions of the wavelet tables
+and the spectral estimates' frequency grids. The DESIGNS (windows, FIR and IIR designs, the initial-state tables) moved
+to float64 words in lane gpu-owed-2 (2026-12-02: signal/design_words.mojo over core/d64_math.mojo, this file's
+functions statement for statement); tan(pi x), 10^x, the hyperbolic functions and the complex scale / is-real helpers
+left with them. Host code only: no GPU
+import, no float64 in any kernel.
 
 WHY THESE ARE NOT THE PLATFORM'S `sin`, `cos`, `tan`, `exp`. A design is a table of float64 words that every column
 reads; it must be the same words on every host (x86-64 and arm64 libm differ in the last bits of `sin`, `exp` and
@@ -22,7 +25,6 @@ from std.math import floor, sqrt
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 
 comptime PI64: Float64 = 3.141592653589793
-comptime LN10_64: Float64 = 2.302585092994046
 
 # Taylor coefficients (exact rationals rounded once to float64 at compile time).
 comptime _S1: Float64 = -1.0 / 6.0
@@ -132,11 +134,6 @@ def cospi64(x: Float64) -> Float64:
     return sign * v
 
 
-def tanpi64(x: Float64) -> Float64:
-    """tan(pi x) = sinpi64(x) / cospi64(x) (one correctly rounded division)."""
-    return sinpi64(x) / cospi64(x)
-
-
 def exp64(x: Float64) -> Float64:
     return identical_exp64(x)
 
@@ -149,36 +146,9 @@ def pow64(x: Float64, p: Float64) -> Float64:
     return identical_pow64(x, p)
 
 
-def pow10_64(x: Float64) -> Float64:
-    """10 ** x as exp(x ln 10) through the portable exp (one pinned product)."""
-    return exp64(m64(x, LN10_64))
-
-
 def sqrt64(x: Float64) -> Float64:
     """IEEE-754 square root (correctly rounded on every host)."""
     return sqrt(x)
-
-
-def sinh64(x: Float64) -> Float64:
-    var e = exp64(x)
-    return (e - Float64(1) / e) * Float64(0.5)
-
-
-def cosh64(x: Float64) -> Float64:
-    var e = exp64(x)
-    return (e + Float64(1) / e) * Float64(0.5)
-
-
-def asinh64(y: Float64) -> Float64:
-    """arcsinh(y) = sign(y) log(|y| + sqrt(y^2 + 1))."""
-    var a = abs(y)
-    var v = log64(a + sqrt64(m64(a, a) + Float64(1)))
-    return -v if y < Float64(0) else v
-
-
-def acosh64(y: Float64) -> Float64:
-    """arccosh(y) = log(y + sqrt(y^2 - 1)), y >= 1."""
-    return log64(y + sqrt64(m64(y, y) - Float64(1)))
 
 
 def bessel_i0_64(x: Float64) -> Float64:
@@ -209,11 +179,6 @@ struct C64(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def c64(re: Float64, im: Float64) -> C64:
-    return C64(re, im)
-
-
-@always_inline
 def c64_add(a: C64, b: C64) -> C64:
     return C64(a.re + b.re, a.im + b.im)
 
@@ -231,11 +196,6 @@ def c64_neg(a: C64) -> C64:
 @always_inline
 def c64_conj(a: C64) -> C64:
     return C64(a.re, -a.im)
-
-
-@always_inline
-def c64_scale(a: C64, s: Float64) -> C64:
-    return C64(m64(a.re, s), m64(a.im, s))
 
 
 @always_inline
@@ -278,8 +238,3 @@ def c64_sqrt(a: C64) -> C64:
     # a.im == -0.0 counts as negative (1 / -0.0 is -inf), numpy's branch cut
     var neg = a.im < Float64(0) or (a.im == Float64(0) and Float64(1) / a.im < Float64(0))
     return C64(u, -t if neg else t)
-
-
-def c64_is_real(a: C64) -> Bool:
-    """numpy.isreal: the imaginary part is exactly zero."""
-    return a.im == Float64(0)

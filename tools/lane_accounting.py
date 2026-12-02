@@ -146,6 +146,25 @@ DECLARED_LANELESS = {
     # left this table on 2026-10-24: the public-residual-dropout lane
     # (tools/identity_lanes/public_gap_methods.py, 8188d769f) reaches both,
     # pending its reference record.
+    # lane fault-verify (2026-12-02): constants, result objects and specifications of the new families; each
+    # is reached through the call that returns or takes it, never named by a lane body.
+    'astro.GM_EARTH': 'not an algorithm: a physical constant (a float the module exports); the numbers it carries are digested by the lanes of the call that returns it (fn-astro-*) (declared by lane fault-verify, 2026-12-02)',
+    'astro.J2_EARTH': 'not an algorithm: a physical constant; the numbers it carries are digested by the lanes of the call that returns it (fn-astro-*) (declared by lane fault-verify, 2026-12-02)',
+    'astro.OMEGA_EARTH': 'not an algorithm: a physical constant; the numbers it carries are digested by the lanes of the call that returns it (fn-astro-*) (declared by lane fault-verify, 2026-12-02)',
+    'astro.R_EARTH': 'not an algorithm: a physical constant; the numbers it carries are digested by the lanes of the call that returns it (fn-astro-*) (declared by lane fault-verify, 2026-12-02)',
+    'causal.OverlapResult': 'not an algorithm: the result object of overlap_diagnostics; the numbers it carries are digested by the lanes of the call that returns it (fn-causal-ipw, fn-causal-check) (declared by lane fault-verify, 2026-12-02)',
+    'mixedmodels.GEEResults': 'not an algorithm: the result object of GEE.fit; the numbers it carries are digested by the lanes of the call that returns it (fn-mixed-gee) (declared by lane fault-verify, 2026-12-02)',
+    'mixedmodels.MixedGLMResults': 'not an algorithm: the result object of MixedGLM.fit; the numbers it carries are digested by the lanes of the call that returns it (the mixedmodels lanes) (declared by lane fault-verify, 2026-12-02)',
+    'mixedmodels.MixedLMResults': 'not an algorithm: the result object of MixedLM.fit; the numbers it carries are digested by the lanes of the call that returns it (the mixedmodels lanes) (declared by lane fault-verify, 2026-12-02)',
+    'mixedmodels.Gaussian': 'not an algorithm: a family specification passed to a model; the numbers it carries are digested by the lanes of the call that returns it (the mixedmodels lanes) (declared by lane fault-verify, 2026-12-02)',
+    'mixedmodels.Independence': 'not an algorithm: a working-correlation specification passed to GEE; the numbers it carries are digested by the lanes of the call that returns it (fn-mixed-gee) (declared by lane fault-verify, 2026-12-02)',
+    'mixedmodels.cov_struct': 'not an algorithm: the namespace of working-correlation specifications; the numbers it carries are digested by the lanes of the call that returns it (fn-mixed-gee) (declared by lane fault-verify, 2026-12-02)',
+    'mixedmodels.families': 'not an algorithm: the namespace of family specifications; the numbers it carries are digested by the lanes of the call that returns it (the mixedmodels lanes) (declared by lane fault-verify, 2026-12-02)',
+    'optimize.OptimizeResult': 'not an algorithm: the result object of the optimizers; the numbers it carries are digested by the lanes of the call that returns it (the optimize lanes) (declared by lane fault-verify, 2026-12-02)',
+    'optimize.QPInfo': 'not an algorithm: the solver record of a QP result; the numbers it carries are digested by the lanes of the call that returns it (the optimize lanes) (declared by lane fault-verify, 2026-12-02)',
+    'optimize.QPResult': 'not an algorithm: the result object of the QP solver; the numbers it carries are digested by the lanes of the call that returns it (the optimize lanes) (declared by lane fault-verify, 2026-12-02)',
+    'seqmc.ConvergenceMonitor': "not an algorithm: the HMMs' iteration record (monitor_); the numbers it carries are digested by the lanes of the call that returns it (fn-seqmc-hmm-categorical, fn-seqmc-hmm-gaussian, fn-seqmc-digest) (declared by lane fault-verify, 2026-12-02)",
+    'statespace.UnobservedComponentsResults': 'not an algorithm: the result object of UnobservedComponents.fit; the numbers it carries are digested by the lanes of the call that returns it (the statespace lanes) (declared by lane fault-verify, 2026-12-02)',
 }
 
 # The cooperative multi-GPU drivers were declared laneless here from 2026-10-31,

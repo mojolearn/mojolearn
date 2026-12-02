@@ -19,6 +19,7 @@ from core.device_plan import device_plan_device, device_plan_setting
 from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx_on
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.multi_gpu import peer_clone
 from gemm.contract import CONTRACT_K_LEAF_MIN, contract_leaf_size
@@ -68,6 +69,7 @@ def profile_dot_parallel(
     var active = min(count, leaves)
     ctx.synchronize()
     var shards = List[DotShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(active):
         var first = leaves * rank // active
         var width = leaves * (rank + 1) // active - first
@@ -81,7 +83,7 @@ def profile_dot_parallel(
                 source = start - 1
         var source_a = a.create_sub_buffer[DType.float32](source, rows)
         var source_b = b.create_sub_buffer[DType.float32](source, rows)
-        var device = DeviceContext(device_id=device_plan_device(rank))
+        var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var local_a = peer_clone(ctx, device, source_a)
         var local_b = peer_clone(ctx, device, source_b)
         var partials = device.enqueue_create_buffer[DType.float32](width)

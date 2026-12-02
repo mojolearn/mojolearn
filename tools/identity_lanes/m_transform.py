@@ -390,7 +390,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-prep-label-encoder-inverse")
 def _(ml, X, yc, yr, Xh=None):
     """LabelEncoder.inverse_transform of the base lane's encoder on its own codes."""
-    fit = LANES["x-prep-label-encoder"](ml, X, yc, yr, Xh)
+    fit = _base_fit("x-prep-label-encoder", ml, X, yc, yr, Xh)
     m = fit.est
     if type(m).__name__ != "LabelEncoder":
         raise AssertionError(f"m_transform: the base lane's estimator is {type(m).__name__}, not LabelEncoder")

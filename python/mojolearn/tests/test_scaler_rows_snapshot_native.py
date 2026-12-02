@@ -60,10 +60,9 @@ def test_row_class_layout_is_refused_before_dictionary_or_lifecycle_hooks(estima
 
 @pytest.mark.parametrize('estimator', ['MaxAbsScaler', 'RobustScaler'])
 @pytest.mark.parametrize('preexisting', [False, True])
-def test_host_rows_snapshot_survives_base_and_index_mutation(estimator, preexisting, monkeypatch):
-    # This explicitly selects the established host-materialization path on
-    # every vendor; GPU range gather has its own resident-base contract.
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '0')
+def test_host_rows_snapshot_survives_base_and_index_mutation(estimator, preexisting, monkeypatch, request):
+    # The image's route (the host column materializes, a GPU image gathers on
+    # the device; MOJOLEARN_ARENA_RANGES=0 deleted 2026-12-02).
     calls = []
     def forbidden(*args):
         calls.append(True)

@@ -71,9 +71,8 @@ def _hook(calls, kind="object"):
     return Hooks() if kind == "object" else Integer(2) if kind == "int" else Text("linear")
 
 
-@pytest.mark.parametrize("old_items", [False, True])
 @pytest.mark.parametrize("kernel", ["linear", "rbf", "precomputed"])
-def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(old_items, kernel, monkeypatch):
+def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(kernel, monkeypatch):
     from mojolearn import _backend, _decomp_kernel_pca, _expansion_neighbors, _native_decomp_bridge
 
     calls = []
@@ -86,7 +85,7 @@ def test_kpca_public_methods_do_not_dispatch_legacy_python_entries(old_items, ke
     decomp = _backend.binding("_mojolearn_x_decomp", "identical")
     _, context = _native_decomp_bridge.connect(
         {"KernelPCA": ml.KernelPCA}, neighbors=True,
-        metadata={"kpca_kernels": dict(_expansion_neighbors._KERNELS), "kpca_old_items": old_items})
+        metadata={"kpca_kernels": dict(_expansion_neighbors._KERNELS)})
     # The connection above is import-time glue: `_backend.binding` reads the image's mode and vendor getters
     # to check the tier. The legacy entries are replaced AFTER it, so what this test catches is a public
     # method's dispatch (lane gs-fix-2: on the GPU install the reconnect read the replaced mode getter).
@@ -215,11 +214,7 @@ def test_kpca_rebound_short_storage_is_refused_before_kernel_reads(field, shape)
         model.transform(_data()[:2])
 
 
-@pytest.mark.parametrize("old_items", [False, True])
-def test_kpca_rebound_storage_and_borrowed_fit_source_remain_live(old_items, monkeypatch):
-    from mojolearn._expansion_neighbors import _KPCA_CONTEXT
-
-    monkeypatch.setitem(_KPCA_CONTEXT, "kpca_old_items", old_items)
+def test_kpca_rebound_storage_and_borrowed_fit_source_remain_live(monkeypatch):
     # Public seam: whether fit borrows or copies its source is storage
     # detail; the fitted model must keep answering after the caller drops it.
     x = _data()

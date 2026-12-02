@@ -31,14 +31,74 @@ def lz_beta(dot: Float32) -> Float32:
     return sqrt0(dot)
 
 
+#: The breakdown rule (lane nf-leftovers, 2026-12-02; the rule
+#: r17-diffmap-lanczos gave the spectral Lanczos, one rule on every column).
+#: Before, a step stopped the whole solve when beta_j <= 1e-30 max(1, |alpha_j|):
+#: an absolute test (the `1` made it depend on the matrix's scale), and a stop
+#: at an invariant subspace returned the Ritz values found so far, so a
+#: direction q_0 did not reach (a repeated eigenvalue's second vector) was
+#: never seen. Now beta_j is kept only when it is above LZ_BREAK_REL times the
+#: step's own scale max(|alpha_j|, beta_{j-1}) (||A q_j|| to within sqrt 3, no
+#: extra product); below it w is rounding noise of an invariant subspace, beta_j
+#: is stored as an exact 0 (T decouples there) and q_{j+1} is the fixed
+#: breakdown vector `lz_break_word(LZ_BREAK_SALT + j + 1, i)` orthogonalized
+#: twice against q_0 .. q_j and normalized. Only an exhausted basis (that
+#: vector inside span(Q)) stops, with beta_j = LZ_EXHAUSTED.
+#: The step's two Gram-Schmidt passes were already there. Above the threshold the
+#: second pass leaves q_{j+1} orthogonal to eps + eps^2 ||A q_j|| / beta_j
+#: (about 1.4e-5 at the threshold), and truncating a beta below it moves a Ritz
+#: value by at most 1e-9 of the scale, 100 times inside the 1e-7 residual test.
+comptime LZ_BREAK_REL = Float32(1e-9)
+#: The breakdown vector's orthogonalized norm below which the basis is exhausted
+#: (the fixed vector has norm about 0.29 sqrt(n); the spectral rule's 1e-6).
+comptime LZ_EXHAUST_NORM = Float32(1e-6)
+#: beta_j's word for an exhausted basis: the drivers stop there, and T never
+#: reads it (T takes betas 0 .. j - 2 of a j-step basis).
+comptime LZ_EXHAUSTED = Float32(-1)
+#: The breakdown vector's salt (`spectral/.../lanczos.mojo` LANCZOS_BREAKDOWN_SALT).
+comptime LZ_BREAK_SALT = UInt64(0xD1B54A32D192ED03)
+
+
 @always_inline
-def lz_inv(beta: Float32, alpha: Float32) -> Float32:
-    """1 / beta_j, or 0 at a breakdown (beta <= 1e-30 max(1, |alpha|)),
-    which the host finds in the betas and stops at."""
+def lz_kept(beta: Float32, alpha: Float32, beta_prev: Float32) -> Float32:
+    """beta_j as stored: beta, or an exact 0 at a breakdown (beta <=
+    LZ_BREAK_REL max(|alpha_j|, beta_{j-1}); beta_{-1} = 0)."""
     var a = abs(ftz(alpha))
-    var m = a if a > Float32(1) else Float32(1)
-    if beta > mul(Float32(1e-30), m):
-        return div0(Float32(1), beta)
+    var m = a if a > beta_prev else beta_prev
+    if beta > mul(LZ_BREAK_REL, m):
+        return beta
+    return Float32(0)
+
+
+@always_inline
+def lz_inv(kept: Float32) -> Float32:
+    """1 / beta_j, or 0 at a breakdown (q_{j+1} is then the breakdown
+    vector, written after the step)."""
+    if kept > Float32(0):
+        return div0(Float32(1), kept)
+    return Float32(0)
+
+
+@always_inline
+def lz_break_word(seed: UInt64, i: Int) -> Float32:
+    """The breakdown vector's element i: the splitmix hash of (seed, i), the
+    top 24 bits minus 2^23, times 2^-24 (exact, in [-0.5, 0.5); the spectral
+    `lanczos_breakdown_kernel` words)."""
+    var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
+    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
+    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
+    z = z ^ (z >> 31)
+    var top = Int32(Int((z >> 40) & UInt64(0xFFFFFF))) - Int32(8388608)
+    return Float32(top) * Float32(5.9604644775390625e-08)
+
+
+@always_inline
+def lz_break_inv(dot: Float32) -> Float32:
+    """1 / ||u|| for the orthogonalized breakdown vector u (dot = u . u), or 0
+    when the basis is exhausted (||u|| <= LZ_EXHAUST_NORM)."""
+    var b = sqrt0(dot)
+    if b > LZ_EXHAUST_NORM:
+        return div0(Float32(1), b)
     return Float32(0)
 
 

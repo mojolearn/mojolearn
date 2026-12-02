@@ -6,7 +6,8 @@
 posteriors, Viterbi and posterior decoding, for many sequences at once. `ParticleFilter` runs bootstrap and
 auxiliary particle filters with systematic or stratified resampling on the built-in state-space models
 `LinearGauss`, `MVLinearGauss`, `StochVol` and `BearingsOnly` (the names and parameters of the `particles`
-library), for many independent filters at once.
+library), or on `UserStateSpace`, whose transition and observation are your own saved programs, for many
+independent filters at once.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. That holds for the particle
 filters too: every random draw is a pure function of the seed, the filter and the draw's position, and the
@@ -24,7 +25,7 @@ Examples
 >>> states = hmm.predict(X)
 """
 from ._seqmc_hmm import CategoricalHMM, GaussianHMM, ConvergenceMonitor
-from ._seqmc_pf import ParticleFilter, LinearGauss, MVLinearGauss, StochVol, BearingsOnly
+from ._seqmc_pf import ParticleFilter, LinearGauss, MVLinearGauss, StochVol, BearingsOnly, UserStateSpace
 
 __all__ = ["CategoricalHMM", "GaussianHMM", "ConvergenceMonitor", "ParticleFilter", "LinearGauss", "MVLinearGauss",
-           "StochVol", "BearingsOnly"]
+           "StochVol", "BearingsOnly", "UserStateSpace"]

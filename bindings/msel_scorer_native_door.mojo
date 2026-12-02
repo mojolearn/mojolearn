@@ -270,8 +270,9 @@ struct MselMetricPrepared(Movable):
         if self.uses_default_mode and context["family_msel_backend_fields"]["_DEFAULT_MODE"] is not self.default_mode:
             return False
         if self.host:
+            var cpu_metrics = py_get(context, "family_msel_metric_bindings_cpu")  # lane loop-calls: resolved once before the loop (was one lookup per iteration)
             for i in range(len(self.binding_values)):  # driver-loop: the CPU metric module remains current
-                if py_get(context, "family_msel_metric_bindings_cpu") is not self.binding_values[i]:
+                if cpu_metrics is not self.binding_values[i]:
                     return False
             return True
         for i in range(len(self.binding_keys)):  # driver-loop: selected native binding owners remain current

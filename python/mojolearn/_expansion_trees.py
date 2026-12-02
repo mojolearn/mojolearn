@@ -100,13 +100,10 @@ _hub_parts.load(__name__, {
 del _hub_parts
 
 # The tree meta-estimators' default members (Ridge, LogisticRegression,
-# LinearSVC), built once by the estimator hub's pass after every constructor
-# is connected (`_native_msel_prep.connect_estimator_defaults`). This door
-# enters it (lane hub-reach-1, 2026-11-28): `_families` used to call it for
-# every family, which made `import mojolearn` reach the linear model and SVM
-# modules in tools/lane_select.py. The same call at the same place of the
-# same pass; the names are removed again so the door's namespace is unchanged.
-from ._families import after_constructors as _after_constructors  # noqa: E402
-from ._native_msel_prep import connect_estimator_defaults as _connect_estimator_defaults  # noqa: E402
-_after_constructors(_connect_estimator_defaults)
-del _after_constructors, _connect_estimator_defaults
+# LinearSVC) are entered by the three parts that read them (`_trees_stacking`,
+# `_trees_calibration`, `_trees_multioutput`; lane untangle-loads, 2026-12-02),
+# not by this door: every tree part imports the door, and a forest or a single
+# tree reached the linear model, SVM and model selection modules through it
+# (tools/lane_select.py; `_families.DEPENDS` is keyed on those parts too).
+# The door loads every part, so the process enters the same call once, in the
+# same estimator hub pass, as before.

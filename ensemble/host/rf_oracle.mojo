@@ -4,11 +4,11 @@
 (workstream E batch 3, the rf-clf and rf-reg lanes, 2026-09-14).
 
 HOST ONLY. Nothing here imports `max.gpu`, `std.gpu`, a `DeviceContext` or
-any module under `ensemble/` that defines a kernel. The only library
-imports are the `checks/numerics.mojo` seams (`ftz`, `identical_mul_add`,
-`identical_log`). Every other construct the device fit reaches is RESTATED
-below, with the file and line of the device routine it MIRRORS, so a
-disagreement between the two is a finding and not a shared bug.
+any module under `ensemble/` that defines a kernel. Constructs the device fit
+reaches are RESTATED below with the file and line of the device routine they
+MIRROR, except where the device's own body is GPU-free and shared (AGENTS.md
+"One body per operation"): the PCG generator and the weighted-bootstrap draw
+(ensemble/pcg_body.mojo, lane one-body, 2026-12-02).
 
 WHAT IS MIRRORED, IN THE ORDER `fit_forest` REACHES IT
 (`ensemble/randomforest.mojo:2299-2849`, IDENTICAL build, the default
@@ -130,6 +130,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identic
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
+from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
 from ensemble.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
 # lane nf-portfolio-rsf (2026-12-01): the random survival forest's log-rank statistic, the body its device
 # objective (survx/rsf_objective.mojo) calls
@@ -273,91 +274,10 @@ def rf_host_check_params(p: RfHostParams, classification: Bool) raises:
 # ===========================================================================
 
 
-@fieldwise_init
-struct HostU128(ImplicitlyCopyable, Movable):
-    var hi: UInt64
-    var lo: UInt64
-
-
-def host_wmul_64bit(a: UInt64, b: UInt64) -> HostU128:
-    """`wmul_64bit`, `quantiles.mojo:313-345`: the exact 128-bit product."""
-    var a_lo = a & UInt64(0xFFFFFFFF)
-    var a_hi = a >> 32
-    var b_lo = b & UInt64(0xFFFFFFFF)
-    var b_hi = b >> 32
-    var t0 = a_lo * b_lo
-    var t1 = a_hi * b_lo
-    var t2 = a_lo * b_hi
-    var t3 = a_hi * b_hi
-    var mid = (t0 >> 32) + (t1 & UInt64(0xFFFFFFFF)) + (t2 & UInt64(0xFFFFFFFF))
-    var lo = (t0 & UInt64(0xFFFFFFFF)) | (mid << 32)
-    var hi = t3 + (t1 >> 32) + (t2 >> 32) + (mid >> 32)
-    return HostU128(hi, lo)
-
-
-@fieldwise_init
-struct HostPcg(ImplicitlyCopyable, Movable):
-    """`PCGenerator`, `quantiles.mojo:349-464`."""
-
-    var pcg_state: UInt64
-    var inc: UInt64
-
-    def next_u32(mut self) -> UInt32:
-        """`next_u32`, `quantiles.mojo:425-450`."""
-        var oldstate = self.pcg_state
-        self.pcg_state = oldstate * UInt64(6364136223846793005) + self.inc
-        var xorshifted = UInt32((((oldstate >> 18) ^ oldstate) >> 27) & UInt64(0xFFFFFFFF))
-        var rot = UInt32((oldstate >> 59) & UInt64(0xFFFFFFFF))
-        return (xorshifted >> rot) | (xorshifted << ((~rot + UInt32(1)) & UInt32(31)))
-
-    def next_u64(mut self) -> UInt64:
-        """`next_u64`, `quantiles.mojo:453-464`, low word first."""
-        var a = self.next_u32()
-        var b = self.next_u32()
-        return UInt64(a) | (UInt64(b) << 32)
-
-    def skipahead(mut self, offset_in: UInt64):
-        """`skipahead`, `quantiles.mojo:403-422`."""
-        var g = UInt64(1)
-        var h = UInt64(6364136223846793005)
-        var c = UInt64(0)
-        var f = self.inc
-        var offset = offset_in
-        while offset != UInt64(0):
-            if (offset & UInt64(1)) != UInt64(0):
-                g = g * h
-                c = c * h + f
-            f = f * (h + UInt64(1))
-            h = h * h
-            offset >>= 1
-        self.pcg_state = self.pcg_state * g + c
-
-
-def host_pcg_init(seed: UInt64, subsequence: UInt64, offset: UInt64) -> HostPcg:
-    """`init_pcg`, `quantiles.mojo:370-400`: two u32 warm-up draws."""
-    var g = HostPcg(UInt64(0), (subsequence << 1) | UInt64(1))
-    _ = g.next_u32()
-    g.pcg_state += seed
-    _ = g.next_u32()
-    g.skipahead(offset)
-    return g
-
-
-def host_pcg_uniform_u64(mut gen: HostPcg, start: UInt64, diff: UInt64) -> UInt64:
-    """`custom_next_uniform_int_u64`, `quantiles.mojo:468-518`."""
-    var x = gen.next_u64()
-    var s = diff
-    var m = host_wmul_64bit(x, s)
-    var m_hi = m.hi
-    var m_lo = m.lo
-    if m_lo < s:
-        var t = (~s + UInt64(1)) % s
-        while m_lo < t:
-            x = gen.next_u64()
-            var mm = host_wmul_64bit(x, s)
-            m_hi = mm.hi
-            m_lo = mm.lo
-    return m_hi + start
+# One generator for the device and the host column (lane one-body, 2026-12-02): `PCGenerator` and
+# `custom_next_uniform_int_u64` from ensemble/decisiontree/batched_levelalgo/quantiles.mojo; the host's
+# restated copies of the generator, its init, its bounded draw and the 128-bit product are removed (the same
+# integer statements, so the same draws).
 
 
 # ===========================================================================
@@ -1233,8 +1153,8 @@ def host_compute_quantiles(
     for sample_idx in range(sample_count):
         var global_row = UInt64(sample_idx)
         if UInt64(sample_count) != global_rows:
-            var gen = host_pcg_init(seed, UInt64(sample_idx), UInt64(0))
-            global_row = host_pcg_uniform_u64(gen, UInt64(0), global_rows)
+            var gen = PCGenerator.init_pcg(seed, UInt64(sample_idx), UInt64(0))
+            global_row = custom_next_uniform_int_u64(gen, UInt64(0), global_rows)
         sample_rows.append(Int(global_row))
 
     var bin_idx = List[Int](capacity=max_n_bins)
@@ -1471,28 +1391,16 @@ def host_sampled_rows(
     the integer `weight_qcdf` decides when it is non-empty)."""
     var rows = List[Int32](capacity=n_sampled)
     if bootstrap and len(weight_qcdf) > 0:
-        # `weighted_bootstrap_rows_kernel`: seed = the tree's hashed
-        # 32-bit seed, subsequence = the sample index, Lemire's bounded
-        # draw over [0, total), then upper_bound.
-        var total = weight_qcdf[n_rows - 1]
+        # the device kernel's body (`wb_draw_row`): seed = the tree's hashed 32-bit seed,
+        # subsequence = the sample index, Lemire's bounded draw over [0, total), then upper_bound.
         var qseed = UInt64(Int(host_seed_tree(seed, tree_id)) & 0xFFFFFFFF)
+        var qcdf = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(weight_qcdf.unsafe_ptr()))
         for i in range(n_sampled):
             var qsub = UInt64(i)
             comptime if RF_ORACLE_HOST_SABOTAGE:
                 qsub = qsub + UInt64(1)
-            var qgen = host_pcg_init(qseed, qsub, UInt64(0))
-            var u = host_pcg_uniform_u64(qgen, UInt64(0), total)
-            var qlo = 0
-            var qhi = n_rows
-            while qlo < qhi:
-                var qmid = (qlo + qhi) // 2
-                if weight_qcdf[qmid] <= u:
-                    qlo = qmid + 1
-                else:
-                    qhi = qmid
-            if qlo > n_rows - 1:
-                qlo = n_rows - 1
-            rows.append(Int32(qlo))
+            rows.append(wb_draw_row(qcdf, n_rows, qseed, qsub))
+        _ = len(weight_qcdf)  # `qcdf` reads it through the loop
         return rows^
     if bootstrap and len(weight_cdf) > 0:
         # `:2098-2135`: `uniform_double_host` over `[0, weight_sum)` at stride
@@ -1519,7 +1427,7 @@ def host_sampled_rows(
             rows.append(Int32(lo))
         return rows^
     if not bootstrap:
-        # DEVIATION 2484's sequence, `row_ids_tiled_sequence_kernel`.
+        # DEVIATION 2484's sequence, the device's tiled row-id kernel: the index rule i mod n_rows.
         for i in range(n_sampled):
             rows.append(Int32(i - (i // n_rows) * n_rows))
         return rows^

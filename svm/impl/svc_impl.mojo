@@ -67,6 +67,13 @@ def _grid(n: Int) -> Int:
     return (n + SEL_TPB - 1) // SEL_TPB
 
 
+@always_inline
+def ovr_label(v: Float32, positive: Float32) -> Float32:
+    """`getOvrlabels`' cell: +1 where the label equals the positive (larger) one, else -1. The one body of
+    `ovr_labels_kernel` and the host column."""
+    return Float32(1.0) if v == positive else Float32(-1.0)
+
+
 def ovr_labels_kernel(
     y_out: MutPointer[Float32, MutAnyOrigin],
     labels: MutPointer[Float32, MutAnyOrigin],
@@ -76,8 +83,7 @@ def ovr_labels_kernel(
     """`getOvrlabels`: `y == y_unique[idx] ? +1 : -1` at `idx = 1`."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        var v = labels.unsafe_load(i)
-        y_out.unsafe_store(i, Float32(1.0) if v == positive else Float32(-1.0))
+        y_out.unsafe_store(i, ovr_label(labels.unsafe_load(i), positive))
 
 
 def decision_kernel(

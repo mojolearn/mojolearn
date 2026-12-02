@@ -33,6 +33,7 @@ from core.device_plan import DevicePlan, device_plan_current
 from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.multi_gpu import peer_clone, copy_columns_kernel
 from glm.impl.qn.qn_tiled_rule import qntm_ws_floats
@@ -105,7 +106,7 @@ def gradient_columns(
             Int32(columns), Int32(source), Int32(width), Int32(cells),
             grid_dim=((cells + 255) // 256, 1, 1), block_dim=(256, 1, 1))
         ctx.synchronize()
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var local_x = peer_clone(ctx, device, packed)
         _ = packed^
         var local_dz = peer_clone(ctx, device, dz)

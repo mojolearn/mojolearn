@@ -32,15 +32,6 @@ from mojolearn._expansion_prep import _Prog as _ProgRecord  # oracle subject: th
 _XB = 2048
 
 
-def _switch(name):
-    return os.environ.get(name, "1").strip() != "0"
-
-
-def _blocked():
-    """The MOJOLEARN_XPREP_BLOCKED switch (unset or anything but "0": on), the product's `_expansion_prep._blocked`."""
-    return _switch("MOJOLEARN_XPREP_BLOCKED")
-
-
 def _mode():
     """The process default numeric mode (public `mojolearn.numeric_mode`; the product's `_expansion_prep._mode`)."""
     return mojolearn.numeric_mode()
@@ -134,11 +125,9 @@ _VIEW_MIN_WORDS = 2 ** 20
 
 def _col_stats(pr, xo, n, d, out, var=True):
     """col_stats' six rows of d into `out` (count, mean, variance, min, max,
-    max |x|), in the blocked order when `_blocked()`; var=False leaves the
+    max |x|), in the blocked order (the product's only order since
+    MOJOLEARN_XPREP_BLOCKED was deleted, 2026-12-02); var=False leaves the
     variance row unwritten (its consumers here read the other rows)."""
-    if not _blocked():
-        pr.stage("col_stats", d, xo, n, d, out)
-        return
     nb = (n + _XB - 1) // _XB
     part = pr.work(5 * nb * d)
     pr.stage("colb_part", nb * d, xo, n, d, part, nb)
@@ -625,7 +614,7 @@ def _cs(pr, mode, xo, n, d, out, var=True):
     IDN_STATS_BLOCKED (IDENTICAL; `_col_stats`), else one thread per column
     over every row. var=False: the caller reads no variance (the blocked
     order then skips that pass)."""
-    if _blocked() and _idn_fam(mode) & _IDN_STATS_BLOCKED:
+    if _idn_fam(mode) & _IDN_STATS_BLOCKED:
         _col_stats(pr, xo, n, d, out, var=var)
     else:
         pr.stage("col_stats", d, xo, n, d, out)
@@ -637,7 +626,7 @@ def _cls(pr, mode, xo, n, d, yo, K, cnt, mean, var, sums, *tail):
     tables stay within _CLS_BLOCK_WORDS, else one thread per (class, column)
     over every row (`tail`: the serial stage's trailing parameters)."""
     nb = (n + _XB - 1) // _XB
-    if _blocked() and _idn_fam(mode) & _IDN_STATS_BLOCKED and nb * K * d <= _CLS_BLOCK_WORDS:
+    if _idn_fam(mode) & _IDN_STATS_BLOCKED and nb * K * d <= _CLS_BLOCK_WORDS:
         _class_stats(pr, None, K * d, xo, n, d, yo, K, cnt, mean, var, sums, mode=mode)
     else:
         pr.stage("class_stats", K * d, xo, n, d, yo, K, cnt, mean, var, sums, *tail)
@@ -649,33 +638,27 @@ def _cls(pr, mode, xo, n, d, yo, K, cnt, mean, var, sums, *tail):
 # 1.37x/1.03x; lda-clf 1.38x/1.04x, 1.54x/1.11x. Deleted with the defines refused; recoverable at main bc10b8b56.
 def _class_stats(pr, wo, total, xo, n, d, yo, K, cnt, mean, var, sums, mode=None):
     """class_stats, or its weighted form when a sample_weight offset is given;
-    in x_prep/blocked.mojo's blocked order when `_blocked()` (offsets
+    in x_prep/blocked.mojo's blocked order (offsets
     _NONE are not written). mode given and IDN_CLASS_ONEPASS (IDENTICAL):
     one unit per (block, column) walks X once for every class (csb1_part /
     csb1_ss; the same words as csb_part / csb_ss)."""
-    if _blocked():
-        nb = (n + _XB - 1) // _XB
-        w = _NONE if wo is None else wo
-        ps, pc, cn = pr.work(nb * K * d), pr.work(nb * K * d), pr.work(K * d)
-        if var != _NONE and mean == _NONE:
-            mean = pr.work(K * d)
-        onepass = mode is not None and bool(_idn_fam(mode) & _IDN_CLASS_ONEPASS)
-        if onepass:
-            pr.stage("csb1_part", nb * d, xo, n, d, yo, K, ps, pc, nb, w, _NONE, _NONE)
-        else:
-            pr.stage("csb_part", nb * K * d, xo, n, d, yo, K, ps, pc, nb, w)
-        pr.stage("csb_fold", K * d, ps, pc, nb, K, d, cn, cnt, mean, sums, w)
-        if var != _NONE and onepass:
-            pr.stage("csb1_ss", nb * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
-            pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
-        elif var != _NONE:
-            pr.stage("csb_ss", nb * K * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
-            pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
-        return
-    if wo is None:
-        pr.stage("class_stats", total, xo, n, d, yo, K, cnt, mean, var, sums)
+    nb = (n + _XB - 1) // _XB
+    w = _NONE if wo is None else wo
+    ps, pc, cn = pr.work(nb * K * d), pr.work(nb * K * d), pr.work(K * d)
+    if var != _NONE and mean == _NONE:
+        mean = pr.work(K * d)
+    onepass = mode is not None and bool(_idn_fam(mode) & _IDN_CLASS_ONEPASS)
+    if onepass:
+        pr.stage("csb1_part", nb * d, xo, n, d, yo, K, ps, pc, nb, w, _NONE, _NONE)
     else:
-        pr.stage("class_stats_w", total, xo, n, d, yo, K, cnt, mean, var, sums, wo)
+        pr.stage("csb_part", nb * K * d, xo, n, d, yo, K, ps, pc, nb, w)
+    pr.stage("csb_fold", K * d, ps, pc, nb, K, d, cn, cnt, mean, sums, w)
+    if var != _NONE and onepass:
+        pr.stage("csb1_ss", nb * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
+        pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
+    elif var != _NONE:
+        pr.stage("csb_ss", nb * K * d, xo, n, d, yo, K, mean, cn, ps, nb, w)
+        pr.stage("csb_var", K * d, ps, nb, K, d, cn, var)
 
 
 # lane neural-pass137: a numeric label BUFFER (an ndarray, an Array) takes the

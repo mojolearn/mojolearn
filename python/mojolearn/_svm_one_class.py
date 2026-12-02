@@ -8,7 +8,7 @@ imports this module; `_neighbors_common.py` holds the base, the kernel codes
 and the import-time A/B arm it reads.
 """
 from . import _native_family_bridge
-from ._neighbors_common import _OP, _KERNELS, _OLD_ITEMS, _XNeighbors
+from ._neighbors_common import _OP, _KERNELS, _XNeighbors
 
 # The family owner, connected once at import with the kernel door (its
 # `family_svc_*` operations); the same entry and context as every neighbors
@@ -210,8 +210,8 @@ class OneClassSVM(_XNeighbors):
 
 # OneClassSVM's public methods are one call into the compiled SVM family
 # owner (bindings/svc_ocsvm_native_door.mojo); it reads this module's x_neighbors
-# kernel codes and the MOJOLEARN_XN_OLD_ITEMS arm.
-_native_family_bridge.tables(family_svc_xn_kernels=dict(_KERNELS), family_svc_xn_old_items=_OLD_ITEMS)
+# kernel codes.
+_native_family_bridge.tables(family_svc_xn_kernels=dict(_KERNELS))
 
 
 # glue: once at import. The neighbors door holds this class's public name;

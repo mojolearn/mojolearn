@@ -159,7 +159,12 @@ def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int) raises -> Tuple[Boo
                 var bv = Float64(abp[cap + jj])
                 alphas.append(av)
                 betas.append(bv)
-                if bv <= 1e-30 * max(1.0, abs(av)) or jj + 1 == n:
+                # a zero beta is a breakdown the step already took (the next row
+                # is the breakdown vector, T decouples); only an exhausted
+                # basis (LZ_EXHAUSTED, x_decomp/lanczos_step.mojo) or n
+                # steps stop (lane nf-leftovers, 2026-12-02; before: a stop
+                # at beta <= 1e-30 max(1, |alpha|))
+                if bv < 0.0 or jj + 1 == n:
                     reached = jj + 1
                     broke = True
                     break

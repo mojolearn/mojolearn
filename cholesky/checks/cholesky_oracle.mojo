@@ -133,6 +133,7 @@ def oracle_potrf_lower(
             w = n - j0
         var n_trail = n - j0 - w
 
+        # independent-oracle: independent check-suite oracle: the device kernels are gated bit for bit against this second spelling.
         # ---- panel_factor_kernel ---------------------------------------
         for c in range(w):
             var jc = j0 + c
@@ -159,6 +160,7 @@ def oracle_potrf_lower(
             break
 
         if n_trail > 0:
+            # independent-oracle: independent check-suite oracle: the device kernels are gated bit for bit against this second spelling.
             # ---- trsm_panel_kernel -------------------------------------
             for idx in range(n_trail):
                 var r = j0 + w + idx
@@ -173,6 +175,7 @@ def oracle_potrf_lower(
                     a[r * n + jc] = ftz(identical_div(t, ljj))
             _record_matrix(trace, chol_panel_tag("chol", p, "solved"), a, n * n)
 
+            # independent-oracle: independent check-suite oracle: the device kernels are gated bit for bit against this second spelling.
             # ---- pack_panel_kernel, identical_gemm_into, subtract -------
             var packed = List[Float32]()
             for i in range(n_trail):
@@ -193,6 +196,7 @@ def oracle_potrf_lower(
         j0 += nb
 
     if info == 0:
+        # independent-oracle: independent check-suite oracle: the device kernels are gated bit for bit against this second spelling.
         # zero_upper_kernel. DEVIATION 1640.
         for i in range(n):
             for j in range(i + 1, n):

@@ -3,7 +3,12 @@
 (bindings/logistic_native_door.mojo) and its fixed ABI."""
 
 _ESTIMATOR_ENTRIES = ("logistic_native_api_v1",)
-_X_TREES_ENTRIES = ("label_weights_native_api_v1",)
+#: The class-weight programs of a weighted fit (core/label_weights_native.mojo). Read from the SAME estimators
+#: binding as the quasi-Newton entry (lane untangle-loads-2, 2026-12-02): they were read from `_mojolearn_x_trees`,
+#: so every LogisticRegression process and lane loaded the tree family's binding. The context keys keep their
+#: names (`lr_x_trees`, `lr_cpu_x_trees`: bindings/logistic_keys_unpack.mojo,
+#: providers/python/logistic_route_boundary_door.mojo read them).
+_LABEL_WEIGHT_ENTRIES = ("label_weights_native_api_v1",)
 
 
 # One refusal spelling for the import-time bridges (lane py-dedupe, 2026-11-15).
@@ -41,18 +46,15 @@ def connect():
                     raise TypeError(f"LogisticRegression requires compiled {name}")
                 entries[name] = entry
             estimators[mode] = entries
-        except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
-            estimators[mode] = _refusal(error)
-        try:
-            module = _backend.binding("_mojolearn_x_trees", mode)
             table = {}
-            for name in _X_TREES_ENTRIES:  # glue: fixed native exports
+            for name in _LABEL_WEIGHT_ENTRIES:  # glue: fixed native exports of the same module
                 entry = getattr(module, name, None)
                 if isinstance(entry, BuiltinFunctionType):
                     table[name] = entry
             x_trees[mode] = table
         except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
-            x_trees[mode] = _refusal(error)
+            estimators[mode] = _refusal(error)
+            x_trees[mode] = estimators[mode]
     from ._host_import_aliases import connect_owners  # the linear owner, at its family's import (lane host-owner-load-1)
     connect_owners("_mojolearn_runtime_linear_host")
     call = _binding()._module.logistic_native_call
@@ -98,10 +100,11 @@ _PARAMETERS = ('penalty', 'tol', 'C', 'fit_intercept', 'class_weight', 'max_iter
 #: is not one: no operation reads it after the route is resolved.
 _CHECKED_PARAMETERS = _PARAMETERS[:-1]
 
-#: The CPU binaries `device="cpu"` runs on a GPU installation: the estimators
-#: host (the quasi-Newton entry) and the trees expansion host (the class-weight
-#: programs of a weighted fit).
-_CPU_DEVICE_HOSTS = ("_mojolearn_estimators_host", "_mojolearn_x_trees_host")
+#: The CPU binary `device="cpu"` runs on a GPU installation: the estimators
+#: host (the quasi-Newton entry and, since lane untangle-loads-2, the
+#: class-weight programs of a weighted fit; the trees expansion host served
+#: those before).
+_CPU_DEVICE_HOST = "_mojolearn_estimators_host"
 
 
 def connect_cpu_device(context):
@@ -134,27 +137,29 @@ def _load_cpu_device(context):
     if "lr_cpu_bindings" in context:
         return
     errors = (ImportError, AttributeError, TypeError, ValueError, RuntimeError)
-    estimators, x_trees = _CPU_DEVICE_HOSTS
     try:
-        module = _backend.load_host_module(estimators)
-        entries = {}
-        for name in _ESTIMATOR_ENTRIES:  # glue: fixed native exports
-            entry = getattr(module, name, None)
-            if not isinstance(entry, BuiltinFunctionType):
-                raise TypeError(f"LogisticRegression(device='cpu') requires compiled {name}")
-            entries[name] = entry
+        module = _backend.load_host_module(_CPU_DEVICE_HOST)
     except errors as error:  # recorded, raised at the first device="cpu" operation
-        entries = _refusal(error)
-    try:
-        module = _backend.load_host_module(x_trees)
-        table = {}
-        for name in _X_TREES_ENTRIES:  # glue: fixed native exports
-            entry = getattr(module, name, None)
-            if not isinstance(entry, BuiltinFunctionType):
-                raise TypeError(f"LogisticRegression(device='cpu') requires compiled {name}")
-            table[name] = entry
-    except errors as error:  # recorded, raised by the first device="cpu" fit with class weights
-        table = _refusal(error)
+        entries = table = _refusal(error)
+    else:
+        try:
+            entries = {}
+            for name in _ESTIMATOR_ENTRIES:  # glue: fixed native exports
+                entry = getattr(module, name, None)
+                if not isinstance(entry, BuiltinFunctionType):
+                    raise TypeError(f"LogisticRegression(device='cpu') requires compiled {name}")
+                entries[name] = entry
+        except errors as error:  # recorded, raised at the first device="cpu" operation
+            entries = _refusal(error)
+        try:
+            table = {}
+            for name in _LABEL_WEIGHT_ENTRIES:  # glue: fixed native exports
+                entry = getattr(module, name, None)
+                if not isinstance(entry, BuiltinFunctionType):
+                    raise TypeError(f"LogisticRegression(device='cpu') requires compiled {name}")
+                table[name] = entry
+        except errors as error:  # recorded, raised by the first device="cpu" fit with class weights
+            table = _refusal(error)
     context.update(lr_cpu_bindings={"identical": entries}, lr_cpu_x_trees={"identical": table})
     # The label steps of a device="cpu" classifier run the host label kernels
     # (bindings/labels_descriptor_boundary_door.mojo `labels_scope`): its CPU

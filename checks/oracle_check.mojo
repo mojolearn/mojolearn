@@ -877,7 +877,7 @@ def tree_structure_diff(
             # scorer's per-feature one-hot flags with a CONSTANT ZERO
             # instead of reading `layout.features[...].one_hot_feature`,
             # which is read on the line above it for the offset. That
-            # array's only consumer is `scan_pointwise_histograms_kernel`'s
+            # array's only consumer is the pointwise histogram scan kernel's
             # skip (`split_properties_helpers.mojo:350`, theirs at
             # `split_properties_helpers.cuh:126`), so every one-hot
             # feature gets PREFIX-SUMMED and its equality candidates score

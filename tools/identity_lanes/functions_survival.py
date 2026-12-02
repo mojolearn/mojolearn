@@ -220,12 +220,11 @@ def _(ml, X, yc, yr, Xh=None):
         breslow=_functions_survival_digests(ml, breslow, breslow.predict_partial_hazard(Xc[:16]))), form="scalar")
 
 
-_one_sided("fn-survival-km", missing="gpu",
-           reason="KaplanMeierFitter runs on the host cores in float64 (a sort and one pass); device='gpu' is refused by name")
+# lane gpu-owed (2026-12-02): KaplanMeierFitter runs on the device too (survival/km_device.mojo, the units of
+# survival/km_words.mojo), so fn-survival-km and fn-survival-digest-km record both sides; their one-sided records are
+# gone
 # lane cov-audit-all (2026-12-01): logrank_test and multivariate_logrank_test run on the device too (survival/
 # survival_device.mojo logrank_zv_device, the bodies of survival/logrank_bodies.mojo), so fn-survival-logrank records
 # both sides; its one-sided record is gone
-_one_sided("fn-survival-digest-km", missing="gpu",
-           reason="KaplanMeierFitter and logrank_test run on the host cores in float64; device='gpu' is refused by name")
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-survival-km", "fn-survival-logrank", "fn-survival-cox", "fn-survival-metrics",
             "fn-survival-digest-km", "fn-survival-digest-cox")

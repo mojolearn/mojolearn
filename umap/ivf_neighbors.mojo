@@ -21,11 +21,10 @@ False), this returns False and the caller runs UMAP's own exact search: then
 """
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import identical_sqrt
 from x_ann.cagra_fast_knn import ivf_graph_enqueue
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
 from umap.params import UMAPParams, umap_ivf_plan_seed
-from umap.graph_out import umap_strip_row
+from umap.graph_out import umap_strip_row, umap_self_first_row
 
 comptime _SF_TPB = 256
 comptime _SF_F32P = MutPointer[Float32, MutAnyOrigin]
@@ -42,12 +41,7 @@ def umap_self_first_kernel(src_d: _SF_F32P, src_i: _SF_I32P, dst_d: _SF_F32P, ds
     var n = Int(n_in)
     var kk = Int(kk_in)
     if r < n:
-        var k = kk + 1
-        dst_i.unsafe_store(r * k, UInt32(r))
-        dst_d.unsafe_store(r * k, Float32(0.0))
-        for j in range(kk):  # one row's kk slots (this thread's row)
-            dst_i.unsafe_store(r * k + 1 + j, UInt32(src_i.unsafe_load(r * kk + j)))
-            dst_d.unsafe_store(r * k + 1 + j, identical_sqrt(src_d.unsafe_load(r * kk + j)))
+        umap_self_first_row(src_d, src_i, dst_d, dst_i, r, kk)
 
 
 def umap_ivf_self_knn_device(

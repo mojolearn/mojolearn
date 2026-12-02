@@ -1,12 +1,13 @@
-diff --git a/bindings/geostat_door.mojo b/bindings/geostat_door.mojo
---- a/bindings/geostat_door.mojo
-+++ b/bindings/geostat_door.mojo
-@@ -608,7 +608,7 @@
-         c = 1
-         if linear:
-             for k in range(d):
--                f[i * m + c] = pos[i * d + k]
-+                f[i * m + c] = gmul(Float32(2.0), pos[i * d + k])
-                 c += 1
-         for s in range(len(spec)):
-             f[i * m + c] = _fp(spec_p[s]).unsafe_load(i)
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+index e324a15539..f50a239ea6 100644
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -672,7 +672,7 @@ def drift_row_item(i: Int, pos: FP, d: Int, m: Int, linear: Int, spec: FP, n_spe
+     var c = 1
+     if linear != 0:
+         for k in range(d):
+-            fm.unsafe_store(i * m + c, pos.unsafe_load(i * d + k))
++            fm.unsafe_store(i * m + c, gmul(Float32(2.0), pos.unsafe_load(i * d + k)))  # SABOTAGE geostat-door-drift (lane verify-new-api)
+             c += 1
+     for s in range(n_spec):
+         fm.unsafe_store(i * m + c, spec.unsafe_load(s * n + i))

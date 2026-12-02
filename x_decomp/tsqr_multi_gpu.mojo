@@ -29,6 +29,7 @@ back one row late; offsets and lengths otherwise keep the true block range. A
 """
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan, device_plan_current
 from core.multi_gpu import peer_clone
@@ -102,7 +103,7 @@ def ts_factor_dispatch(
     for rank in range(active):  # driver-loop: over the plan's device shards
         var blo = nb * rank // active
         var bhi = nb * (rank + 1) // active
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var local_a = peer_clone(ctx, device, da)
         var local_work = ts_factor_work(device, m, n)
         device.synchronize()

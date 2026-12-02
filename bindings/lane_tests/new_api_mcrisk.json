@@ -1,0 +1,7 @@
+{
+ "_doc": [
+  "DECLARED (lane verify-new-api, 2026-12-02): the lane of tools/identity_lanes/new_api_mcrisk.py, the copulas' digest_:",
+  "the same classes and bindings as fn-mcrisk-copula (mcrisk.json)."
+ ],
+ "fn-mcrisk-copula-digest": "mcrisk"
+}

@@ -337,10 +337,10 @@ def fixture(unit: Int) raises:
                 and fit.qsqrt == 7 and fit.n == 100 and fit.m == 8 and fit.d == 4 and fit.pick_rows
                 and fit.gamma == 0.5 and fit.kernel_variance == 1.0 and fit.noise_variance == 0.1
                 and fit.jitter == 1e-6, "svgp fit request")
-        var query = SvgpQueryRequest(1, 2, 3, 4, 5, 0, 10, 8, 4, 0.5, 1.0, 0.0, SVGP_VARIANCE_NONE, False)
+        var query = SvgpQueryRequest(1, 2, 3, 4, 5, 0, 10, 8, 4, 0.5, 1.0, 0.0, SVGP_VARIANCE_NONE)
         require(query.q == 1 and query.z == 2 and query.alpha == 3 and query.c == 4 and query.mean == 5
                 and query.variance == 0 and query.nq == 10 and query.m == 8 and query.d == 4
-                and query.kind == SVGP_VARIANCE_NONE and not query.old_items, "svgp query request")
+                and query.kind == SVGP_VARIANCE_NONE, "svgp query request")
         require(SVGP_VARIANCE_NONE == 0 and SVGP_VARIANCE_LATENT == 1 and SVGP_VARIANCE_NOISY == 2,
                 "variance kinds")
     else:

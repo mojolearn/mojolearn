@@ -18,9 +18,9 @@ from core.host_finite_scan import host_all_finite_f64
 from survival.common import F64P, any_not_positive
 from survival.run import Words, run_host
 
-#: Kaplan-Meier and the log-rank tests have a CPU implementation only (a sort and one pass, float64)
-comptime _SURV_HAS_GPU = False
-comptime _SURV_HAS_CPU = True
+# REMOVED (lane gpu-owed, 2026-12-02; not an experiment): `_SURV_HAS_GPU = False` and `_device`, the refusal of
+# device='gpu' for Kaplan-Meier: every survival call now admits its device with `surv_device` and runs on the image
+# `surv_image` picks (Kaplan-Meier: survival/km_device.mojo).
 
 
 struct _Vec(Movable):
@@ -69,11 +69,6 @@ def _f64_out(values: List[Float64], shape: PythonObject, module: PythonObject, c
     """A float64 Array of `shape` holding `values` (one memcpy into an `array.array`, which becomes its store)."""
     var flat = _py_array(module, "d", values.unsafe_ptr().bitcast[UInt8](), len(values) * 8)
     return _xc_array(flat, shape, "<f8", "d", context)
-
-
-def _device(word: PythonObject, who: String, context: PythonObject, b: PythonObject) raises:
-    """The `device` rule: None and "cpu" run on the host cores; "gpu" is refused (no device implementation)."""
-    _ = function_device_admit(word, who, _SURV_HAS_GPU, _SURV_HAS_CPU, context, b)
 
 
 def _alpha(value: PythonObject, who: String, b: PythonObject) raises -> Float64:

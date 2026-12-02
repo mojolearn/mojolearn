@@ -23,7 +23,7 @@ from x_prep.kbins import kbins_edges_unit, kbins_codes_unit, kbins_inverse_unit,
 from naive_bayes.nb import (
     gnb_eps_unit, gnb_params_unit, gnb_jll_unit, class_log_prior_unit, mnb_params_unit,
     bnb_params_unit, cnb_params_unit, cat_params_unit, cat_jll_unit, log_unit,
-    gnb_merge_unit, cat_counts_unit, cat_flp_unit,
+    gnb_merge_unit, cat_flp_unit,
 )
 from x_prep.transform import (
     qt_apply_unit, pt_fit_unit, pt_apply_unit, std_params_unit, normalize_unit, poly_unit, robust_uv_unit,
@@ -276,8 +276,7 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         add_arrays_unit(t, f, q)
     comptime if OP == 91:
         gnb_merge_unit(t, f, q)
-    comptime if OP == 92:
-        cat_counts_unit(t, f, q)
+    # TOMBSTONE: x_prep op 92 cat_counts (CategoricalNB one-thread-per-cell counts; no builder since lane dead-ops removed the unblocked order, the blocked cat_hpart/cat_hfold (133/134) are the route) deleted 2026-12-02 by lane/dead-ops; recoverable at 5725449c99. Op id 92 stays unused.
     comptime if OP == 93:
         cat_flp_unit(t, f, q)
     comptime if OP == 94:

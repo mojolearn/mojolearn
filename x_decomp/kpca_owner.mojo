@@ -109,10 +109,14 @@ def _lanczos_top[E: Exec, D: RDev, RES: Bool, X: DecompDev](
                 X.lanczos_host(kit.ptr(a), kit.ptr(basis), pab, n, j, width, cap)
             var reached = width
             for jj in range(j, width):  # driver-loop: over the batch's Lanczos steps (at most _LANCZOS_MAX_M)
-                var av = Float64(ab[jj])
                 var bv = Float64(ab[cap + jj])
                 betas.append(bv)
-                if bv <= 1e-30 * max(1.0, abs(av)) or jj + 1 == n:
+                # a zero beta is a breakdown the step already took (the next row
+                # is the breakdown vector, T decouples); only an exhausted
+                # basis (LZ_EXHAUSTED, x_decomp/lanczos_step.mojo) or n
+                # steps stop (lane nf-leftovers, 2026-12-02; before: a stop
+                # at beta <= 1e-30 max(1, |alpha|))
+                if bv < 0.0 or jj + 1 == n:
                     reached = jj + 1
                     stop = True
                     break

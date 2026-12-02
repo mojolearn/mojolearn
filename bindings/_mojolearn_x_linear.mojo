@@ -16,6 +16,7 @@ from x_linear.ops_entry_device import (
     xl_class_prep_device_run, xl_spearman_device_run, xl_best_alpha_run,
 )
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
+from x_linear.tsqr_descriptor_device import X_LINEAR_TSQR_DEVICE_API
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
 from std.os import abort
@@ -38,6 +39,13 @@ def best_alpha_binding(scores_addr: PythonObject, n: PythonObject) raises -> Pyt
     The native owner calls XL_OP_BEST_ALPHA; this export remains for the
     Python surface (_surface_linear.py)."""
     return PythonObject(xl_best_alpha_run(Int(py=scores_addr), Int(py=n)))
+
+
+# LinearRegression's TSQR table (x_linear/tsqr_descriptor_device.mojo; lane untangle-loads-2, 2026-12-02):
+# python/mojolearn/_native_classical_bridge.py connects it (`_tsqr_cells`) as the route's TSQR entries.
+def x_linear_tsqr_native_api_v1_binding() raises -> PythonObject:
+    var api = X_LINEAR_TSQR_DEVICE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 def ridge_fit_native_api_v1_binding() raises -> PythonObject:
@@ -136,6 +144,7 @@ def build__mojolearn_x_linear() -> PythonObject:
         var m = PythonModuleBuilder("_mojolearn_x_linear")
         m.def_function[fit_binding]("x_linear_fit")
         m.def_function[ridge_fit_native_api_v1_binding]("ridge_fit_native_api_v1")
+        m.def_function[x_linear_tsqr_native_api_v1_binding]("x_linear_tsqr_native_api_v1")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")

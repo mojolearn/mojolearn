@@ -2,7 +2,6 @@
 """Explicit GP normalization boundary: two image pins and admitted buffers."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from std.os import getenv
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
@@ -32,7 +31,9 @@ struct GPNormalizationConnection(Movable):
         self.program = PrepProgramDriver(self.program_provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
         if self.scaler.metadata(0) != expected or self.program.mode() != expected:
             raise Error("RuntimeError: Scaler native numeric mode disagrees with requested mode")
-        self.direct = self.scaler.metadata(1) != 0 and String(getenv("MOJOLEARN_SCALER_DIRECT", "1").strip()) != "0"
+        # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
+        self.direct = self.scaler.metadata(1) != 0
 
 
 def gp_normalization_run(connection: GPNormalizationConnection, request: GPRNormalizeRequest) raises -> GPRNormalizeResult:

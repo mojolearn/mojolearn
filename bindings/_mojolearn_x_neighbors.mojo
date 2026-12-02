@@ -29,7 +29,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.xneighbors_member import xneighbors_member_publish
 from x_neighbors.device_ops import op_softmax64
 from x_neighbors.proba64_nc import NC_PROBA64
-from x_neighbors.device_ops import op_sqdist, op_nan_sqdist, op_l1dist, op_kernel, op_matmul, op_rowsum, op_colsum, op_unary, op_knn_select, op_knn_sq, op_take_rows, op_take_cols, op_variance, op_lof_lrd, op_lof_score, op_kpca_center, op_scale_div, op_svd_flip, op_kpca_alpha_scale, op_nc_std, op_nc_shrink_d, op_nc_shrink, op_nc_decision, op_softmax, op_log_softmax, op_pcs, op_achi2, op_skew_weights, op_skew_transform, op_absdiff_sum, op_row_normalize, op_lp_clamp, op_ls_clamp, op_ls_laplacian, op_knn_impute, op_col_degree, op_ls_laplacian_deg, op_row_all_zero, op_knn_impute_cells, op_graph_symmetry, op_svgp_var, op_nc_median, op_row_argmax, op_nc_med_std, op_pos_compact, op_p2m_mask_value, op_p2m_zero_cols, op_p2m_nan_indicator, op_p2m_sign_label, op_p2m_relabel, op_p2m_class_counts, op_p2m_const_cols, op_p2m_lp_labels, op_p2m_fill, op_p2m_iota, op_p2m_transpose, op_p2m_transpose_i, op_p2m_row_sort
+from x_neighbors.device_ops import op_sqdist, op_nan_sqdist, op_l1dist, op_kernel, op_matmul, op_rowsum, op_colsum, op_unary, op_knn_select, op_take_rows, op_take_cols, op_variance, op_lof_lrd, op_lof_score, op_kpca_center, op_scale_div, op_svd_flip, op_kpca_alpha_scale, op_nc_std, op_nc_shrink_d, op_nc_shrink, op_nc_decision, op_softmax, op_log_softmax, op_achi2, op_skew_weights, op_skew_transform, op_absdiff_sum, op_row_normalize, op_lp_clamp, op_ls_clamp, op_knn_impute, op_col_degree, op_ls_laplacian_deg, op_row_all_zero, op_graph_symmetry, op_svgp_var, op_nc_median, op_row_argmax, op_nc_med_std, op_pos_compact, op_p2m_mask_value, op_p2m_zero_cols, op_p2m_nan_indicator, op_p2m_sign_label, op_p2m_relabel, op_p2m_class_counts, op_p2m_const_cols, op_p2m_lp_labels, op_p2m_fill, op_p2m_iota, op_p2m_transpose, op_p2m_transpose_i, op_p2m_row_sort
 from x_neighbors.iter_device import op_nc_stats, op_lp_knn_graph, op_lp_knn_product, op_lp_iterate, op_pr_iterate_sparse, op_pcs_resident, op_knn_sq_tiled, op_knn_impute_tiled, op_cc_iterate, op_cc_iterate_csr, op_nan_cells, op_kpca_transform, op_kernel_matmul, op_svgp_fit_ff, op_svgp_predict, op_lp_iterate_knn
 from x_neighbors.ocsvm_dev import op_ocsvm
 from x_neighbors.graph_dev import op_louvain, op_pr_csr, op_louvain_csr
@@ -178,22 +178,6 @@ def knn_select_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) rai
     var v_exclude_self = _n(i_, 3)
     with GILReleased(Python()):
         op_knn_select(v_dmat, v_dist, v_idx, v_n, v_m, v_k, v_exclude_self)
-    return PythonObject(None)
-
-
-def knn_sq_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
-    var v_x = _a(a_, 0)
-    var v_y = _a(a_, 1)
-    var v_dist = _a(a_, 2)
-    var v_idx = _a(a_, 3)
-    var v_n = _n(i_, 0)
-    var v_m = _n(i_, 1)
-    var v_d = _n(i_, 2)
-    var v_k = _n(i_, 3)
-    var v_exclude_self = _n(i_, 4)
-    var v_status = _n(i_, 5) if len(i_) > 5 else 0
-    with GILReleased(Python()):
-        op_knn_sq(v_x, v_y, v_dist, v_idx, v_n, v_m, v_d, v_k, v_exclude_self, v_status)
     return PythonObject(None)
 
 
@@ -388,23 +372,6 @@ def log_softmax_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) ra
     return PythonObject(None)
 
 
-def pcs_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
-    var v_x = _a(a_, 0)
-    var v_hidx = _a(a_, 1)
-    var v_hbit = _a(a_, 2)
-    var v_res = _a(a_, 3)
-    var v_n = _n(i_, 0)
-    var v_d_in = _n(i_, 1)
-    var v_nf = _n(i_, 2)
-    var v_nc = _n(i_, 3)
-    var v_degree = _n(i_, 4)
-    var v_gamma = _f(f_, 0)
-    var v_coef0 = _f(f_, 1)
-    with GILReleased(Python()):
-        op_pcs(v_x, v_hidx, v_hbit, v_res, v_n, v_d_in, v_nf, v_nc, v_degree, v_gamma, v_coef0)
-    return PythonObject(None)
-
-
 def achi2_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
     var v_x = _a(a_, 0)
     var v_res = _a(a_, 1)
@@ -473,15 +440,6 @@ def ls_clamp_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raise
     return PythonObject(None)
 
 
-def ls_laplacian_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
-    var v_a = _a(a_, 0)
-    var v_res = _a(a_, 1)
-    var v_n = _n(i_, 0)
-    with GILReleased(Python()):
-        op_ls_laplacian(v_a, v_res, v_n)
-    return PythonObject(None)
-
-
 def knn_impute_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
     var v_x = _a(a_, 0)
     var v_fx = _a(a_, 1)
@@ -522,22 +480,6 @@ def row_all_zero_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) r
     var v_m = _n(i_, 1)
     with GILReleased(Python()):
         op_row_all_zero(v_a, v_res, v_n, v_m)
-    return PythonObject(None)
-
-
-def knn_impute_cells_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
-    var v_cells = _a(a_, 0)
-    var v_x = _a(a_, 1)
-    var v_fx = _a(a_, 2)
-    var v_res = _a(a_, 3)
-    var v_n = _n(i_, 0)
-    var v_m = _n(i_, 1)
-    var v_d = _n(i_, 2)
-    var v_k = _n(i_, 3)
-    var v_weights = _n(i_, 4)
-    var v_nc = _n(i_, 5)
-    with GILReleased(Python()):
-        op_knn_impute_cells(v_cells, v_x, v_fx, v_res, v_n, v_m, v_d, v_k, v_weights, v_nc)
     return PythonObject(None)
 
 
@@ -1130,7 +1072,6 @@ def _add_ops(mut m: PythonModuleBuilder) raises:
     m.def_function[colsum_binding]("xn_colsum")
     m.def_function[unary_binding]("xn_unary")
     m.def_function[knn_select_binding]("xn_knn_select")
-    m.def_function[knn_sq_binding]("xn_knn_sq")
     m.def_function[take_rows_binding]("xn_take_rows")
     m.def_function[take_cols_binding]("xn_take_cols")
     m.def_function[variance_binding]("xn_variance")
@@ -1147,21 +1088,18 @@ def _add_ops(mut m: PythonModuleBuilder) raises:
     comptime if NC_PROBA64:
         m.def_function[softmax64_binding]("xn_softmax64")
     m.def_function[log_softmax_binding]("xn_log_softmax")
-    m.def_function[pcs_binding]("xn_pcs")
     m.def_function[achi2_binding]("xn_achi2")
     m.def_function[skew_transform_binding]("xn_skew_transform")
     m.def_function[absdiff_sum_binding]("xn_absdiff_sum")
     m.def_function[row_normalize_binding]("xn_row_normalize")
     m.def_function[lp_clamp_binding]("xn_lp_clamp")
     m.def_function[ls_clamp_binding]("xn_ls_clamp")
-    m.def_function[ls_laplacian_binding]("xn_ls_laplacian")
     # TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
     # Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
     m.def_function[knn_impute_binding]("xn_knn_impute")
     m.def_function[col_degree_binding]("xn_col_degree")
     m.def_function[ls_laplacian_deg_binding]("xn_ls_laplacian_deg")
     m.def_function[row_all_zero_binding]("xn_row_all_zero")
-    m.def_function[knn_impute_cells_binding]("xn_knn_impute_cells")
     m.def_function[graph_symmetry_binding]("xn_graph_symmetry")
     m.def_function[svgp_var_binding]("xn_svgp_var")
     m.def_function[nc_median_binding]("xn_nc_median")

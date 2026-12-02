@@ -37,7 +37,8 @@ def fake_recorder(column="apple", fail=(), seen=None):
         lanes = [t[len("lane."):] for t in arg(cmd, "--record-families").split(",")]
         if seen is not None:
             seen.append(dict(lanes=lanes, workers=arg(cmd, "--workers-per-gpu") if "--workers-per-gpu" in cmd else None,
-                             venv=arg(cmd, "--venv") if "--venv" in cmd else None))
+                             venv=arg(cmd, "--venv") if "--venv" in cmd else None,
+                             chunks=(env or {}).get("MOJOLEARN_RECORD_CHUNKS_PER_WORKER")))
         w = out / ("%s-m4" % column if column == "apple" else column) / "w0"
         w.mkdir(parents=True, exist_ok=True)
         broken = bool(set(lanes) & set(fail))
@@ -102,6 +103,7 @@ def test_a_stage_interrupted_midway_leaves_the_others_taken_and_resumes(tmp_path
     line = r.apple_identity_gate()
     assert [s["lanes"] for s in seen] == [["both", "tree-a"]]
     assert seen[0]["workers"] == "1" and seen[0]["venv"] == str(r.stage_root("apple") / ".venv")
+    assert seen[0]["chunks"] == "1"                     # the stage's K, passed to the source recorder explicitly
     assert "RESUMED with 1 worker(s)" in "\n".join(r.lines)
     assert line.startswith("apple column: the union of 3 stored record(s)")
     assert r.lanes_owed("apple") == []
@@ -123,6 +125,31 @@ def test_a_stage_recorded_for_other_lanes_starts_fresh(tmp_path):
     (out / "stage.json").write_text(json.dumps(dict(lanes=["x"], wheel_sha256="w")))
     assert r.stage_resume(out, ["y"], "w") is None and not out.exists()
     assert list(tmp_path.glob("s.stale-*"))
+
+
+def test_a_stage_resumes_with_its_own_workers_and_chunks_per_worker(tmp_path, monkeypatch):
+    # box-parallel, 2026-12-02: a K=4 one-worker stage left w0..w3; the chunk count was passed back as 4 workers
+    r, w = staged(tmp_path, fake_recorder())
+    out = tmp_path / "s"
+    for i in range(4):
+        (out / "apple-m4" / ("w%d" % i)).mkdir(parents=True)
+    (out / "stage.json").write_text(json.dumps(dict(lanes=["x"], wheel_sha256="w", workers=None, chunks_per_worker=4)))
+    monkeypatch.setenv(r.CHUNKS_ENV, "2")                 # this shell's K never changes a started stage
+    assert r.stage_chunks(out) == 4 and r.stage_resume(out, ["x"], "w") == 1
+    (out / "stage.json").write_text(json.dumps(dict(lanes=["x"], wheel_sha256="w", workers=2, chunks_per_worker=4)))
+    assert r.stage_resume(out, ["x"], "w") == 2           # the count the stage was started with
+    (out / "stage.json").write_text(json.dumps(dict(lanes=["x"], wheel_sha256="w", workers=None)))
+    assert r.stage_chunks(out) == 2 and r.stage_resume(out, ["x"], "w") == 2   # older tooling: this run's K
+
+
+def test_chunks_per_worker_is_refused_for_a_source_recorder_that_predates_it(tmp_path, monkeypatch):
+    r, w = staged(tmp_path, fake_recorder())
+    r.recorder_supports = lambda flag: flag != r.CHUNKS_ENV
+    monkeypatch.setenv(r.CHUNKS_ENV, "3")
+    with pytest.raises(release.StepFailed) as err:
+        r.apple_identity_gate()
+    assert "MOJOLEARN_RECORD_CHUNKS_PER_WORKER=3 asked, but the source recorder" in str(err.value)
+    assert json.loads((r.stage_root("apple") / "linear" / "stage.json").read_text())["chunks_per_worker"] == 3
 
 
 def test_a_changed_family_invalidates_only_its_stage(tmp_path):

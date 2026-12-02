@@ -9,7 +9,7 @@ the caller's words in record order and every constant record from the program's 
 doors and the members build through (`cls_gnb_fit_program`, `cls_dnb_counts`, `cls_dnb_params`,
 `cls_score_program`, the discriminant builders), so the stages, their order and their words are the product's.
 
-The route words are the identical host image's: MOJOLEARN_XPREP_BLOCKED on (its default), the class and naive Bayes
+The route words are the identical host image's: the blocked order (the only product order), the class and naive Bayes
 one-pass bits (`IDN_CLASS_ONEPASS`, `IDN_NB_ONEPASS`), the family word of `x_prep_idn_fam2` composed from the same
 switches the host binding composes it from (bindings/_mojolearn_x_prep_host.mojo `idn_fam2_binding`), no float64
 probabilities (`PROBA64` is the fast mode's).
@@ -154,13 +154,13 @@ struct NbModel(Movable):
 
 
 def gnb_fit(x: List[Float32], codes: List[Int32], weights: List[Float32], n: Int, d: Int, K: Int,
-            priors: List[Float64], blocked: Bool) raises -> NbModel:
+            priors: List[Float64]) raises -> NbModel:
     """GaussianNB.fit as core/naive_bayes_member.mojo `_fit_gaussian` builds it (var_smoothing 1e-9; `weights`
     empty: unweighted; records X, the codes, the weights)."""
     var weighted = len(weights) > 0
     var program = ClsProgram(False)
-    var o = cls_gnb_fit_program(program, n, d, K, weighted, 1e-9, len(priors) > 0, priors, blocked,
-        blocked and IDN_CLASS_ONEPASS)
+    var o = cls_gnb_fit_program(program, n, d, K, weighted, 1e-9, len(priors) > 0, priors,
+        IDN_CLASS_ONEPASS)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
     buffers.append(codes_words(codes))
@@ -174,14 +174,13 @@ def gnb_fit(x: List[Float32], codes: List[Int32], weights: List[Float32], n: Int
 
 
 def dnb_fit(kind: Int, x: List[Float32], codes: List[Int32], weights: List[Float32], n: Int, d: Int, K: Int,
-            alpha: Float64, prior: Int, priors: List[Float64], has_threshold: Bool, threshold: Float64, norm: Bool,
-            blocked: Bool) raises -> NbModel:
+            alpha: Float64, prior: Int, priors: List[Float64], has_threshold: Bool, threshold: Float64, norm: Bool) raises -> NbModel:
     """MultinomialNB / BernoulliNB / ComplementNB fit as `_fit_discrete` builds it (records X, the weights, the
     codes)."""
     var weighted = len(weights) > 0
     var program = ClsProgram(False)
     var c = cls_dnb_counts(program, kind, CLS_NONE, n, d, K, weighted, has_threshold, threshold,
-        blocked and IDN_NB_ONEPASS, blocked, prior, priors)
+        IDN_NB_ONEPASS, prior, priors)
     var o = cls_dnb_params(program, kind, c, alpha, norm)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
@@ -217,7 +216,7 @@ def cls_scores(kind: Int, x: List[Float32], n: Int, d: Int, K: Int, var records:
         words[i] = len(records[i])
     var program = ClsProgram(False)
     var o = cls_score_program(program, kind, CLS_NONE, n, d, K, words[0], words[1], words[2],
-        CLS_W_PROBA | CLS_W_LOG | CLS_W_PREDICT, False, pair, False, has_threshold, threshold, 0)
+        CLS_W_PROBA | CLS_W_LOG | CLS_W_PREDICT, False, pair, has_threshold, threshold, 0)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
     for i in range(len(records)):  # small-loop(params: at most three fitted records)

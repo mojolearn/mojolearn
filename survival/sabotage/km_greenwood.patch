@@ -1,12 +1,13 @@
-diff --git a/survival/km.mojo b/survival/km.mojo
---- a/survival/km.mojo
-+++ b/survival/km.mojo
-@@ -291,7 +291,7 @@ def km_fit(dur: F64P, ev: F64P, wt: F64P, entry: F64P, n: Int, has_entry: Bool, timeline: F64P, n_timeline: Int,
-                 # kaplan_meier_fitter.py:537-540: d / (n (n - d)) on the integer part of n, an infinite term read
-                 # as 0 and an undefined one skipped (NaN skipped by the cumulative sum, then forward-filled)
-                 var whole = Float64(Int(at)) if at >= 0.0 else at
--                var term = d / mul(whole, whole - d)
-+                var term = d / mul(whole, whole)  # SABOTAGE survival-km (lane survival-1): Greenwood's n - d replaced by n
-                 if term == term and abs(term) < inf[DType.float64]():
-                     gtp[s] = term
-                     gsum += term
+diff --git a/survival/km_words.mojo b/survival/km_words.mojo
+--- a/survival/km_words.mojo
++++ b/survival/km_words.mojo
+@@ -213,6 +213,9 @@ def km_terms_unit(c: Int, count: Int, observed: WP64, at_risk: WP64, entrance: W
+             # kaplan_meier_fitter.py:537-540: an infinite term read as 0 and an undefined one skipped
+             var whole = _ktrunc(at) if wle(W_ZERO, at) else at
+             var term = wdiv(d, wmul(whole, wsub(whole, d)))
++            from std.sys import is_defined
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage-survival-km-greenwood (lane gpu-owed-2): the Greenwood term uses n for n - d
++                term = wdiv(d, wmul(whole, whole))
+             if (term & ~W_SIGN) < W_INF:
+                 gt[s] = term
+                 gsum = wadd(gsum, term)

@@ -61,7 +61,11 @@ def devices(vclass):
     return ("cpu",) if vclass == "cpu" else ("cpu", "gpu")
 
 
-def units(vclass):
+# Named `extended_units`, not `units` (lane untangle-loads, 2026-12-02): tools/lane_select.py seeds a lane with
+# every package definition whose name its fixture spells, and the identity harness deals its option `units`
+# (`_spread`, `_Dealer`), so 73 lanes were seeded with this module, whose import of `_verify` runs
+# `_families.load_all()`, and loaded every family their map reached through it.
+def extended_units(vclass):
     """`[(profile, steps)]`: the independent units, longest first. A unit's steps run one after the other (only
     verify-model has several: the save, then a check per device, each in a fresh process, each needing the save);
     every unit is independent of every other, so they all join the cell workers' pool at once."""

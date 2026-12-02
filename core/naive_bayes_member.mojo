@@ -30,7 +30,7 @@ image; the discrete kinds' one-pass count).
 MEMBER_OP_NEW parameters, GaussianNB (Float64 words, 5 + P):
   [0] kind: 0 GaussianNB
   [1] var_smoothing (checked at admission)
-  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [2] reserved (was the 2048-row statistics blocks bit; written 1, unread)
   [3] R3 work region 0 / 1 (`xprep_r3("work")`)
   [4] P: the count of the `priors` parameter (0: priors=None)
   [5 .. 5 + P) the priors (non-negative, summing to one: checked at
@@ -39,7 +39,7 @@ MEMBER_OP_NEW parameters, GaussianNB (Float64 words, 5 + P):
 MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
   [0] kind: 1 MultinomialNB, 2 BernoulliNB, 3 ComplementNB
   [1] alpha (positive: checked at admission)
-  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [2] reserved (was the 2048-row statistics blocks bit; written 1, unread)
   [3] R3 work region 0 / 1
   [4] P: the count of the `class_prior` parameter (0: None)
   [5] fit_prior 0 / 1 (read when P is 0)
@@ -52,7 +52,7 @@ MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
 MEMBER_OP_NEW parameters, CategoricalNB (Float64 words, 9 + P + L):
   [0] kind: 4 CategoricalNB
   [1] alpha (positive: checked at admission)
-  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [2] reserved (was the 2048-row statistics blocks bit; written 1, unread)
   [3] R3 work region 0 / 1
   [4] P: the count of the `class_prior` parameter (0: None)
   [5] fit_prior 0 / 1 (read when P is 0)
@@ -587,10 +587,10 @@ def _fit_gaussian(slot: _Slot, call: _Call) raises:
     var p = slot[].words.unsafe_ptr()
     var priors = _priors(slot, NB_GAUSSIAN_PARAM_HEAD, K, estimator)
     var has_priors = len(priors) != 0
-    var blocked = p[2] != 0.0
-    var onepass = blocked and (call[].route.flags & NB_ROUTE_CLASS_ONEPASS) != 0
+    # p[2] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
+    var onepass = (call[].route.flags & NB_ROUTE_CLASS_ONEPASS) != 0
     var program = ClsProgram(p[3] != 0.0)
-    var o = cls_gnb_fit_program(program, n, d, K, views.weighted, p[1], has_priors, priors, blocked, onepass)
+    var o = cls_gnb_fit_program(program, n, d, K, views.weighted, p[1], has_priors, priors, onepass)
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
@@ -636,10 +636,10 @@ def _fit_discrete(slot: _Slot, call: _Call) raises:
         prior = CLS_PRIOR_GIVEN
     elif p[5] != 0.0:
         prior = CLS_PRIOR_FIT
-    var blocked = p[2] != 0.0
-    var onepass = blocked and (call[].route.flags & NB_ROUTE_NB_ONEPASS) != 0
+    # p[2] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
+    var onepass = (call[].route.flags & NB_ROUTE_NB_ONEPASS) != 0
     var program = ClsProgram(p[3] != 0.0)
-    var c = cls_dnb_counts(program, kind, CLS_NONE, n, d, K, views.weighted, p[6] != 0.0, p[7], onepass, blocked,
+    var c = cls_dnb_counts(program, kind, CLS_NONE, n, d, K, views.weighted, p[6] != 0.0, p[7], onepass,
                            prior, priors)
     var o = cls_dnb_params(program, kind, c, p[1], p[8] != 0.0)
     # record order: X, the weights, the class codes
@@ -696,11 +696,11 @@ def _fit_categorical(slot: _Slot, call: _Call) raises:
         prior = CLS_PRIOR_GIVEN
     elif p[5] != 0.0:
         prior = CLS_PRIOR_FIT
-    var blocked = p[2] != 0.0
+    # p[2] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     # The class codes as the door's walk hands them (`partial_labels` of a plain fit): one int32 record.
     var labels = ClsLabels(False, n, n, 0, 0, 0)
     var first = ClsProgram(p[3] != 0.0)
-    var o = cls_cat_count_program(first, n, d, K, labels, views.weighted, 0, False, prior, priors, blocked)
+    var o = cls_cat_count_program(first, n, d, K, labels, views.weighted, 0, False, prior, priors)
     # record order: X, the class codes, the weights
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
@@ -723,7 +723,7 @@ def _fit_categorical(slot: _Slot, call: _Call) raises:
             mins.append(Int(p[at + j]))
     var cmax = cls_cat_bounds(ncat, has_min, mins, List[Int]())
     var second = ClsProgram(p[3] != 0.0)
-    var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, p[1], views.weighted, False, 0, 0, blocked)
+    var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, p[1], views.weighted, False, 0, 0)
     # record order: X, the class codes, the first program's class_count_, the weights
     var table_sources = List[ClsBorrowed](capacity=4)
     table_sources.append(_x_source(call, rows))
@@ -802,7 +802,6 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var has_threshold = False
     var threshold = 0.0
     var cmax = 0
-    var cat_blocked = False
     if kind == NB_KIND_CATEGORICAL:
         # `_flp` and class_log_prior_ (`cls_jll_stages`' CategoricalNB records), the category bound and the
         # blocked column statistics of the range refusals, as the door's `_base_scores`.
@@ -810,7 +809,6 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         a = _plain(Int(slot[].log_prob.unsafe_ptr()), len(slot[].log_prob))
         b = _plain(Int(slot[].log_prior.unsafe_ptr()), K)
         c = _plain(0, 0)
-        cat_blocked = p[2] != 0.0
     elif kind == NB_KIND_BERNOULLI:
         a = _plain(Int(slot[].w.unsafe_ptr()), K * d)
         b = _plain(Int(slot[].bias.unsafe_ptr()), K)
@@ -824,7 +822,7 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         c = _plain(0, 0)
     var program = ClsProgram(p[3] != 0.0)
     var o = cls_score_program(program, kind, CLS_NONE, n, d, K, a.words, b.words, c.words,
-                              CLS_W_PROBA if proba else CLS_W_PREDICT, p64, False, cat_blocked, has_threshold, threshold,
+                              CLS_W_PROBA if proba else CLS_W_PREDICT, p64, False, has_threshold, threshold,
                               cmax)
     var sources = List[ClsBorrowed](capacity=4)
     sources.append(_x_source(call, rows))

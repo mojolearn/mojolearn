@@ -13,6 +13,7 @@ at fit time; scoring carries the path-length accumulator through global tree
 order (`_pooled_path_lengths` in the impl file).
 """
 from max.gpu.host import DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
@@ -122,7 +123,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     for rank in range(active):
         var first = params.n_estimators * rank // active
         var width = params.n_estimators * (rank + 1) // active - first
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var feature_indices = device.enqueue_create_buffer[DType.int32](1)
         var feature = device.enqueue_create_buffer[DType.int32](1)
         var threshold = device.enqueue_create_buffer[DType.float32](1)

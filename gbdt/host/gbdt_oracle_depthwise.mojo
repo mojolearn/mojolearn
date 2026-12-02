@@ -1096,10 +1096,10 @@ def _grow_non_symmetric_tree[
                         hist,
                     )
                 block_first_bin += total
-            # `scan_histograms_kernel` over the built set (`:1485-1500`)
+            # the device scan kernel's body over the built set (`_scan_histograms`, `:1485-1500`)
             _scan_histograms(hist, hist_cells, 2, compute, layout, n_features)
 
-        # `substract_histograms_kernel` over the pairs (`:1507-1556`)
+        # the device subtraction kernel's body over the pairs (`_subtract_histograms`, `:1507-1556`)
         # (a pair's larger sibling is written by that pair alone, and no
         # pair reads a slot another pair writes: the pairs are independent)
         var pair_from = List[Int](capacity=len(plan.subtract_from))
@@ -1192,7 +1192,7 @@ def _grow_non_symmetric_tree[
             # the split chain over every parent's range, zeros then ones
             # (TakeGreater, or TakeBin's `==` on a one-hot column: the
             # device's `split_type` off the layout's `one_hot_feature`),
-            # `copy_histograms_kernel` (the parent into the right slot) and
+            # the device histogram copy (the parent into the right slot; no arithmetic) and
             # `update_partitions_after_split_kernel`: `_split_leaves`, the
             # leaves' pieces across the cores
             var right_ids = List[Int](capacity=len(to_split))

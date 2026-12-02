@@ -1,10 +1,11 @@
 diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
+index 45da05e435..0dc2eb0627 100644
 --- a/survx/survx_device.mojo
 +++ b/survx/survx_device.mojo
-@@ -75,6 +75,7 @@
+@@ -105,6 +105,7 @@ def k_survx_csh(x: WP64, p: Int32, mean: WP64, params: WP64, k_count: Int32, whi
          return
-     csh_read_body(i, x, Int(p), mean, params, Int(k_count), Int(which), base_t, Int(u_count), hazard, times,
-                   Int(nt), work + i * Int(k_count), dst, Int(m))
+     csh_read_row(i, x, Int(p), mean, params, Int(k_count), Int(which), base_t, Int(u_count), hazard, times,
+                  Int(nt), work + i * Int(k_count), dst, Int(m))
 +    dst[i] = dst[i] ^ UInt64(1)  # SABOTAGE (coverage-survx-csh-read-gpu)
  
  

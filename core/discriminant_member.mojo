@@ -26,10 +26,9 @@ MEMBER_OP_NEW parameters (Float64 words, 13 + P):
   [4] tol
   [5] store_covariance 0 / 1
   [6] kind 0: n_components (-1.0: None); kind 1: reg_param
-  [7] blocked statistics 0 / 1 (MOJOLEARN_XPREP_BLOCKED and the image's
-      IDN_STATS_BLOCKED bit)
-  [8] one-pass class statistics 0 / 1 (the switch and IDN_CLASS_ONEPASS)
-  [9] the image's `x_prep_idn_fam2` word (0 with the switch off)
+  [7] blocked statistics 0 / 1 (the image's IDN_STATS_BLOCKED bit)
+  [8] one-pass class statistics 0 / 1 (IDN_CLASS_ONEPASS)
+  [9] the image's `x_prep_idn_fam2` word
   [10] R3 work region 0 / 1 (`xprep_r3("work")`)
   [11] kind 0: the image's C04 bit 0 / 1 (centered matmul of transform)
   [12] P: the count of the `priors` parameter (0: priors=None)
@@ -543,7 +542,7 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         want = CLS_W_PREDICT
     var program = ClsProgram(p[10] != 0.0)
     var o = cls_score_program(program, program_kind, CLS_NONE, n, d, K, a.words, b.words, c.words, want, p64, pair,
-                              False, False, 0.0, 0)
+                              False, 0.0, 0)
     var sources = List[ClsBorrowed](capacity=4)
     sources.append(_x_source(call, rows))
     sources.append(a)

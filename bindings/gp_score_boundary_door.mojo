@@ -2,7 +2,6 @@
 """Public GP prediction pins or private native score storage at UNPACK/PACK."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from std.os import getenv
 from core.gp_native_score import GPRScoreValues, gpr_score_prepare, gp_r2_value
 from bindings.arena_prog_native_door import _family_entries
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
@@ -61,12 +60,13 @@ def gpr_score_result(values: GPRScoreValues, target: PythonObject, cpu_metrics: 
         factory = py_item(entries, nk[].k_metrics_program_native_api_v1)
     var provider = neural_descriptor_connect_factory_once(factory, String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
-    var ranges = String(getenv("MOJOLEARN_ARENA_RANGES", "1").strip()) != "0"
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var result = Float64(0.0)
     var py = Python()
     try:
         with GILReleased(py):
-            result = gp_r2_value(program.run(entry, ranges))
+            result = gp_r2_value(program.run(entry, True))
     finally:
         _ = provider
         _ = entries

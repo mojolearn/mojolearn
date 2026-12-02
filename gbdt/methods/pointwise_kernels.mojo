@@ -183,7 +183,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as HIST_BUILD_MODE
 from checks.numerics import NUMERIC_FAST, NUMERIC_IDENTICAL
 from core.device_zero import enqueue_fill
 from max.gpu.host import DeviceBuffer, DeviceContext
-from std.os import getenv
+from core.env_int_once import env_int_once
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from gbdt.gpu_data.apple_fast_trees_experiments import AFT_G01, AFT_G02
@@ -1011,12 +1011,9 @@ def compute_hist2_non_binary_dev[
         var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
         # a check's lever: a forced power-of-two split (the cells cannot
         # depend on it; MOJOLEARN_PW_INT_SLOTS_FORCE=4 proves that)
-        var force = String(getenv("MOJOLEARN_PW_INT_SLOTS_FORCE"))
-        if force != "":
-            try:
-                est = Int(force)
-            except:
-                pass
+        # read once per process (lane loop-calls; before: a getenv and a
+        # heap string at every histogram launch)
+        est = env_int_once["MojolearnEnvPwIntSlotsForceV1"]("MOJOLEARN_PW_INT_SLOTS_FORCE", est)
         if est > PW_MAX_MULTIPLIER:
             est = PW_MAX_MULTIPLIER
         if est > 1 and (est & (est - 1)) == 0:
@@ -1497,12 +1494,9 @@ def compute_hist2_binary[
         # TOMBSTONE: MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF (old path, LOSER: NV L40S 9 cells, old path 2.44x / 3.24x / 9.07x slower on pairlogit istella, symmetric istella, symmetric taxi fit) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
         var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
-        var force = String(getenv("MOJOLEARN_PW_INT_SLOTS_FORCE"))
-        if force != "":
-            try:
-                est = Int(force)
-            except:
-                pass
+        # read once per process (lane loop-calls; before: a getenv and a
+        # heap string at every histogram launch)
+        est = env_int_once["MojolearnEnvPwIntSlotsForceV1"]("MOJOLEARN_PW_INT_SLOTS_FORCE", est)
         if est > PW_MAX_MULTIPLIER:
             est = PW_MAX_MULTIPLIER
         if est > 1 and (est & (est - 1)) == 0:
@@ -1781,12 +1775,9 @@ def compute_hist2_half_byte[
         # TOMBSTONE: MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF (old path, LOSER: NV L40S 9 cells, old path 2.44x / 3.24x / 9.07x slower on pairlogit istella, symmetric istella, symmetric taxi fit) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at ba83d4655f.
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_PW_INT_SLOTS_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
         var est = estimate_block_per_feature_multiplier(nx, ny, nz, size, sm_count)
-        var force = String(getenv("MOJOLEARN_PW_INT_SLOTS_FORCE"))
-        if force != "":
-            try:
-                est = Int(force)
-            except:
-                pass
+        # read once per process (lane loop-calls; before: a getenv and a
+        # heap string at every histogram launch)
+        est = env_int_once["MojolearnEnvPwIntSlotsForceV1"]("MOJOLEARN_PW_INT_SLOTS_FORCE", est)
         if est > PW_MAX_MULTIPLIER:
             est = PW_MAX_MULTIPLIER
         if est > 1 and (est & (est - 1)) == 0:

@@ -60,3 +60,27 @@ def gp_fp_similarity(
 def gp_fp_scaled(variance: Float32, s: Float32) -> Float32:
     """`gp_fp_value`'s last statement: the variance times similarity `s`."""
     return ftz(identical_mul(ftz(variance), s))
+
+
+# The elementwise cells of the GP kernel stack, one body each for the device kernels
+# (gaussian_process/checks/kernels.mojo) and the host column (gaussian_process/host/gpr_oracle.mojo); lane one-body,
+# 2026-12-02.
+
+
+@always_inline
+def gp_combine_cell(a: Float32, b: Float32, is_prod: Bool) -> Float32:
+    """`Sum` (`kernels.py:871`) / `Product` (`kernels.py:971`) of one cell, the LEFT (deeper) operand first."""
+    var av = ftz(a)
+    var bv = ftz(b)
+    if is_prod:
+        return ftz(identical_mul(av, bv))
+    return ftz(av + bv)
+
+
+@always_inline
+def gp_white_cell(i: Int, j: Int, is_self: Bool, noise: Float32) -> Float32:
+    """`WhiteKernel.__call__`'s cell at global row i, column j: the noise on the diagonal when `is_self` (sklearn's
+    `Y is None`, a STRUCTURAL flag: DEVIATION 1762), zero elsewhere."""
+    if is_self and i == j:
+        return ftz(noise)
+    return Float32(0.0)

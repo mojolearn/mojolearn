@@ -17,7 +17,9 @@ then groups the actual junit cases by the declared runtime coverage IDs.
 ``run`` qualifies per UNIT (one registered test file): it writes qualify/units.json (the plan),
 reuses every unit whose newest passing receipt (``--unit-store``, ``--prior-units``) matches by
 wheel bytes or by unit source closure on the same device class, runs the rest one bounded worker
-per file (budget 3x the unit's last seconds, at least 120 s; ``--timeout`` is the outer cap) and
+per file, side by side over the host's cores, host memory and GPU memory (the qualifier prints
+``QUALIFY units=U workers=W of N core(s)`` before it starts; budget 3x the unit's last seconds, at
+least 120 s, times the units sharing its GPU; ``--timeout`` is the outer cap) and
 writes qualify/units/<file>.json per unit as it ends; ``--redo`` reruns everything. It prints
 ``RUNTIME units reused=n run=m failed=k``. See docs/release/RUNTIME_QUALIFICATION.md.
 
@@ -186,8 +188,8 @@ def plan_units(args, out, selected, wheels, *, closure_of=None, payload=None, in
                                         payload=payload, interpreter=interpreter,
                                         redo=getattr(args, "redo", False),
                                         inert=units.inert_changes if closure.get("available") else None)
-        # prior_s: the unit's last serial seconds (None: no history); the qualifier keeps a unit of 60 s
-        # or more (or unknown) to at most one sibling on its GPU (HEAVY_UNIT_S)
+        # prior_s: the unit's last serial seconds (None: no history), recorded beside its budget; the
+        # qualifier places units by GPU memory (qualify_native_runtime_installed.gpu_unit_limits), not by it
         prior_s = units.last_seconds(history)
         row = dict(unit=unit, tier="qualify", decision=decision, closure=closure,
                    budget_s=units.budget(prior_s), prior_s=prior_s)

@@ -37,15 +37,16 @@ from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
 from signal.sig_math import sinpi64, cospi64, bessel_i0_64, PI64
 from signal.windows import (
-    WinSpec, window_values, WIN_HANN, WIN_BARTLETT, WIN_TRIANG, WIN_BOXCAR, WIN_HAMMING, WIN_BLACKMAN, WIN_NUTTALL,
+    WinSpec, WIN_HANN, WIN_BARTLETT, WIN_TRIANG, WIN_BOXCAR, WIN_HAMMING, WIN_BLACKMAN, WIN_NUTTALL,
     WIN_BLACKMANHARRIS, WIN_FLATTOP, WIN_PARZEN, WIN_BOHMAN, WIN_BARTHANN, WIN_COSINE, WIN_KAISER, WIN_GAUSSIAN,
     WIN_GENERAL_GAUSSIAN, WIN_TUKEY, WIN_LANCZOS, WIN_EXPONENTIAL,
 )
 from signal.design import (
-    Zpk, firwin_design, iir_design, zpk2tf_b, zpk2tf_a, zpk2sos, lfilter_zi_design, sosfilt_zi_design, FT_BUTTER,
+    window_values, Zpk, firwin_design, iir_design, zpk2tf_b, zpk2tf_a, zpk2sos, lfilter_zi_design, sosfilt_zi_design, FT_BUTTER,
     FT_CHEBY1, FT_CHEBY2, BT_LOWPASS, BT_HIGHPASS, BT_BANDPASS, BT_BANDSTOP,
 )
 from signal.sig_plan import (
+    SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
     sig_program_read, SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT,
     SIG_OP_UPFIRDN, SIG_OP_WELCH, SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_STFT_COMPLEX, SIG_STFT_PSD,
 )
@@ -57,6 +58,7 @@ from signal.sig_plan import SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CUSUM
 from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, SIG_EXT_REFLECT, SIG_EXT_ANTISYMMETRIC
 from signal.sig_math import sqrt64
 from signal.device.sig_device import sig_run_device
+from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 
 
 def _close64(got: Float64, want: Float64, tol: Float64, what: String) raises:
@@ -678,7 +680,99 @@ def check_changepoints() raises:
     _ = len(data)
 
 
+def _design_run(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], floats: List[Float64]) raises -> List[
+        UInt64]:
+    """One SIG_OP_DESIGN program (lane gpu-owed-2) through this binary's column; on the GPU build also through the
+    host column, words and status compared. ints: p0 .. p3, floats: w19, w20 (bits), then w21 as an Int in ints[4]."""
+    var y = List[UInt64](length=n_out, fill=UInt64(7))
+    var status = List[Int64](length=1, fill=Int64(-7))
+    var words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    words[0] = Int64(SIG_OP_DESIGN)
+    words[1] = Int64(Int(x.unsafe_ptr())) if len(x) > 0 else Int64(0)
+    words[2] = Int64(Int(y.unsafe_ptr()))
+    words[6] = Int64(Int(status.unsafe_ptr()))
+    words[7] = Int64(1)
+    words[8] = Int64(1)
+    words[9] = Int64(len(x))
+    words[10] = Int64(n_out)
+    words[11] = Int64(kind)
+    for i in range(4):  # p0 .. p3
+        words[12 + i] = Int64(ints[i])
+    words[19] = bitcast[DType.int64](floats[0])
+    words[20] = bitcast[DType.int64](floats[1])
+    words[21] = Int64(ints[4])
+    comptime if CPU_COLUMN_BUILD:
+        sig_run_host(sig_program_read(Int(words.unsafe_ptr()), len(words)))
+    else:
+        sig_run_device(sig_program_read(Int(words.unsafe_ptr()), len(words)))
+        var hy = List[UInt64](length=n_out, fill=UInt64(7))
+        var hs = List[Int64](length=1, fill=Int64(-7))
+        words[2] = Int64(Int(hy.unsafe_ptr()))
+        words[6] = Int64(Int(hs.unsafe_ptr()))
+        sig_run_host(sig_program_read(Int(words.unsafe_ptr()), len(words)))
+        require(status[0] == hs[0], "design kind " + String(kind) + ": device vs host status")
+        for i in range(n_out):  # every output word
+            require(y[i] == hy[i], "design kind " + String(kind) + ": device vs host word " + String(i))
+    require(status[0] == 0, "design kind " + String(kind) + ": status " + String(status[0]))
+    _ = len(x)
+    return y^
+
+
+def check_design_programs() raises:
+    """lane gpu-owed-2: the seven designs as SIG_OP_DESIGN programs equal the float64-list forms (the host column's
+    same units) word for word, and on the GPU build the device column equals the host column."""
+    var none = List[Float64]()
+    var codes: List[Int] = [WIN_HANN, WIN_KAISER, WIN_TUKEY, WIN_BLACKMANHARRIS, WIN_GENERAL_GAUSSIAN]
+    for c in range(len(codes)):  # the windows
+        var spec = WinSpec(codes[c], Float64(2.5) if codes[c] != WIN_TUKEY else Float64(0.3), Float64(3), 2
+                           if codes[c] == WIN_GENERAL_GAUSSIAN else (1 if codes[c] != WIN_HANN else 0), False)
+        for sym in range(2):  # periodic, symmetric
+            var want = window_values(spec, 37, sym == 1)
+            var ints: List[Int] = [spec.code, spec.count, 0, sym, 0]
+            var fl: List[Float64] = [spec.p0, spec.p1]
+            var got = _design_run(DS_WINDOW, none.copy(), 37, ints, fl)
+            for i in range(37):  # the points
+                require(got[i] == bitcast[DType.uint64](want[i]), "window program point " + String(i))
+    var cut: List[Float64] = [0.2, 0.5]
+    var h = firwin_design(33, cut, _spec(WIN_BLACKMAN), False, True)
+    var edges: List[Float64] = [0.2, 0.5]
+    var fints: List[Int] = [WIN_BLACKMAN, 0, 0, 1, 0]
+    var ffl: List[Float64] = [0.0, 0.0]
+    var gh = _design_run(DS_FIRWIN, edges^, 33, fints, ffl)
+    for i in range(33):  # the taps
+        require(gh[i] == bitcast[DType.uint64](h[i]), "firwin program tap " + String(i))
+    var band: List[Float64] = [0.2, 0.45]
+    var fb = iir_design(3, band, Float64(1), Float64(0), BT_BANDPASS, False, FT_CHEBY1, Float64(0), False)
+    var sos = zpk2sos(fb)
+    var nsec = len(sos) // 6
+    var iints: List[Int] = [3, BT_BANDPASS, FT_CHEBY1, 0, IIR_SOS]
+    var ifl: List[Float64] = [1.0, 0.0]
+    var gs = _design_run(DS_IIR, band.copy(), iir_out_words(3, IIR_SOS), iints, ifl)
+    require(Int(gs[1]) == nsec, "sos program sections")
+    for i in range(6 * nsec):  # the sections' words
+        require(gs[2 + i] == bitcast[DType.uint64](sos[i]), "sos program word " + String(i))
+    var bb = zpk2tf_b(fb)
+    var ints_ba: List[Int] = [3, BT_BANDPASS, FT_CHEBY1, 0, IIR_BA]
+    var gba = _design_run(DS_IIR, band.copy(), iir_out_words(3, IIR_BA), ints_ba, ifl)
+    for i in range(len(bb)):  # b
+        require(gba[3 + i] == bitcast[DType.uint64](bb[i]), "ba program b word " + String(i))
+    var bz: List[Float64] = [0.2, 0.3, 0.1]
+    var az: List[Float64] = [1.0, -0.6, 0.2]
+    var zi = lfilter_zi_design(bz, az)
+    var xz: List[Float64] = [0.2, 0.3, 0.1, 1.0, -0.6, 0.2]
+    var zints: List[Int] = [3, 3, 0, 0, 0]
+    var gz = _design_run(DS_LFILTER_ZI, xz^, 2, zints, ffl)
+    for i in range(2):  # the states
+        require(gz[i] == bitcast[DType.uint64](zi[i]), "lfilter_zi program state " + String(i))
+    var szi = sosfilt_zi_design(sos, nsec)
+    var sints: List[Int] = [nsec, 0, 0, 0, 0]
+    var gsz = _design_run(DS_SOSFILT_ZI, sos.copy(), 2 * nsec, sints, ffl)
+    for i in range(2 * nsec):  # the states
+        require(gsz[i] == bitcast[DType.uint64](szi[i]), "sosfilt_zi program state " + String(i))
+
+
 def run_checks() raises:
+    check_design_programs()
     check_sinpi_cospi()
     check_bessel_i0()
     check_windows()

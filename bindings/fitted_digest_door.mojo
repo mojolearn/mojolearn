@@ -153,6 +153,21 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
         var reason = archive_schema_lookup(cls, refused)
         if reason is not None:
             raise Error("AttributeError: " + class_name + " has no digest_ yet: " + String(py=reason))
+    # A class whose compiled owner can hold newer state on a device than its
+    # fields (`digest_sync`, python/mojolearn/_digest_fields.py SYNC:
+    # BatchNorm's running statistics after a resident training forward,
+    # `_run_stale`) is read back first, through the owner's own compiled
+    # entry (a builtin, checked at its connect), so the digest hashes the
+    # state the next answer uses. One ancestry lookup per read; the flag
+    # false (every host forward), nothing is called (lane nf-leftovers,
+    # 2026-12-02; before, digest_ hashed the stale host copy).
+    var syncs = py_get(context, "digest_sync")
+    if syncs is not None and len(syncs) > 0:
+        var hook = archive_schema_lookup(cls, syncs)
+        if hook is not None:
+            var stale = py_get(_fields(model), hook[3])
+            if stale is not None and py_type(stale) is b.bool and Bool(py=stale):
+                _ = py_call(hook[0], model, hook[1], hook[2], hook[4])
     # A fitted field may be an ndarray when the caller loaded NumPy.
     classical_connect_numpy(context)
     # The class's digest schema when it declares one (a tree: its fitted

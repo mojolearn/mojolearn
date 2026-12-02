@@ -9,13 +9,14 @@ the CPU column (before and after a change) and diff the files: equal lines mean 
 
     PYTHONPATH=<repo>/python python3 tools/bm_rest_digests_nb.py > out.txt
 
-Every configuration runs on the default route and with MOJOLEARN_XPREP_BLOCKED=0 (the `_b0` lines); the variable is
-read at each call, so it is set per configuration inside the worker.
+Every configuration runs on the default route (the MOJOLEARN_XPREP_BLOCKED=0 `_b0` lines went with that switch,
+deleted 2026-12-02), each in its own fresh (spawned) worker process.
 
 Parallel plan: the configurations are independent fits, one per worker process (at most the allocated cores, at most
 the configuration count).
 """
 import hashlib
+import multiprocessing
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -66,11 +67,7 @@ def _cases():
     c["categoricalnb_fit_neg"] = ("CategoricalNB", "x", {}, "fit")
     c["categoricalnb_pfgrow"] = ("CategoricalNB", "cat", {}, "pfgrow")
     c["categoricalnb_pfgrow_min"] = ("CategoricalNB", "cat", dict(min_categories=3), "pfgrow")
-    out = {}
-    for name, case in c.items():
-        out[name] = case + ("1",)
-        out[name + "_b0"] = case + ("0",)
-    return out
+    return c
 
 
 def _digest(model, X):
@@ -92,8 +89,7 @@ def _digest(model, X):
 
 def _run(name):
     import numpy as np
-    cls, kind, kw, plan, blocked = _cases()[name]
-    os.environ["MOJOLEARN_XPREP_BLOCKED"] = blocked
+    cls, kind, kw, plan = _cases()[name]
     import mojolearn as ml
     X, y, Xc, w = _data()
     data = {"x": X, "abs": np.abs(X), "cat": Xc}[kind]
@@ -133,7 +129,9 @@ def main():
     except AttributeError:
         cores = os.cpu_count() or 1
     workers = max(1, min(int(os.environ.get("BM_REST_NB_WORKERS", cores)), len(names)))
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    # one fresh process per configuration: the switch is read once per process
+    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"),
+                             max_tasks_per_child=1) as pool:
         for line in pool.map(_run, names):
             print(line, flush=True)
     return 0

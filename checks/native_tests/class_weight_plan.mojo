@@ -20,7 +20,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS, LABEL_WEIGHTS_MULTIPLY,
 )
-from xtrees.label_weights_native import label_weights_native_v1
+from core.label_weights_native import label_weights_native_v1
 from core.labels_native_api import LabelsRatioRequest
 from core.labels_native_host import LabelsHostKernels
 from core.admitted_cast_elements import admitted_cast_elements

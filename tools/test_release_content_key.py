@@ -238,3 +238,316 @@ def test_the_mac_records_with_the_recorder_of_the_wheels_source(tmp_path, monkey
         r.cpu_laptop_record()
     recorders = [c[c.index("--columns") - 1] for c in r.calls if "--columns" in c]
     assert recorders == [str(src / "tools" / "identity_wheel_record.py")] * 6   # 3 stages, two columns
+
+
+# ---------------------------------------------------------------- the harness, per lane (lane content-key-per-lane)
+# A fake harness in its own git repository: the core (lane tables, a fixture, one core lane, the two table readers)
+# and four fragments: alpha (a helper and two lanes), beta (a lane that calls alpha's helper), gamma (independent,
+# with an import-time constant), delta (reaches the harness by `__file__`). Each test commits an edit and compares.
+CORE = '''import os
+LANES = {}
+
+
+def lane(name):
+    def deco(fn):
+        LANES[name] = fn
+        return fn
+    return deco
+
+
+def fixture(n):
+    return list(range(n))
+
+
+LANE_REVISIONS = {
+    "core-a": "rev-1",
+    "frag-a": "rev-1",  # a comment inside the table
+}
+NON_SIZE_REVISIONS = {
+    "core-a": "the note",
+    "frag-b": ("two " "parts"),
+}
+
+
+@lane("core-a")
+def _(ml):
+    return fixture(4)
+
+
+def stale_revision_lanes(record):
+    return sorted(n for n, r in LANE_REVISIONS.items() if record.get(n) != r)
+
+
+def _run_reference(args):
+    def dump(complete):
+        return dict(lane_revisions=dict(LANE_REVISIONS))
+    return dump
+'''
+FRAGMENTS = {
+    "alpha.py": '''def _alpha_rows(n):
+    return fixture(n)[::2]
+
+
+@lane("frag-a")
+def _(ml):
+    return _alpha_rows(8)
+
+
+@lane("frag-a2")
+def _(ml):
+    return _alpha_rows(6)
+''',
+    "beta.py": '''@lane("frag-b")
+def _(ml):
+    rows = 3
+    return _alpha_rows(rows)
+''',
+    "gamma.py": '''_GAMMA_N = 5
+
+
+def _gamma_once():
+    return 1
+
+
+_GAMMA_SEED = _gamma_once()
+
+
+@floor(rows=(5, "2026-12-02 lane content-key-per-lane: the test fixture"))
+@lane("frag-c")
+def _(ml):
+    return fixture(_GAMMA_N)
+''',
+    "delta.py": '''@lane("frag-d")
+def _(ml):
+    return os.path.dirname(__file__)
+''',
+}
+H_LANES = ["core-a", "frag-a", "frag-a2", "frag-b", "frag-c", "frag-d"]
+H_FAM = RF.Families(dict(schema=RF.SCHEMA, families={"shared": ["_mojolearn"],
+                                                        "linear": ["_mojolearn_linear", "_mojolearn_ridge"],
+                                                        "trees": ["_mojolearn_trees"]},
+                         lanes={lane: "linear" for lane in H_LANES}))
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def harness_repo(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "tools" / "identity_lanes").mkdir(parents=True)
+    git(repo, "init", "-q")
+    git(repo, "config", "user.email", "t@example.invalid")
+    git(repo, "config", "user.name", "t")
+    (repo / "tools" / "identity_break.py").write_text(CORE)
+    for name, text in FRAGMENTS.items():
+        (repo / "tools" / "identity_lanes" / name).write_text(text)
+    (repo / "tools" / "identity_lanes" / "coverage.tsv").write_text("arm\tlane\n")
+    (repo / "tools" / "record_identity_column.sh").write_text("#!/bin/sh\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "harness")
+    return repo, git(repo, "rev-parse", "HEAD")
+
+
+def edit(repo, path, old, new):
+    p = repo / path
+    text = p.read_text()
+    assert old in text, (path, old)
+    p.write_text(text.replace(old, new, 1))
+    git(repo, "commit", "-q", "-am", "edit " + path)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def hkey(tmp_path, repo, commit, name, copies=None, **kw):
+    """The key of a fake core wheel recorded with the harness at COMMIT; COPIES: the harness copies the wheel carries
+    ({commit: copy that commit's harness} or {member: bytes})."""
+    path = wheel(tmp_path / name, **kw)
+    if copies:
+        with zipfile.ZipFile(path, "a") as z:
+            for member, data in copies.items():
+                z.writestr(member, data)
+    return K.column_key("cpu", [path], commit, repo, H_FAM)
+
+
+def copies_at(repo, commit):
+    out = {"mojolearn/_identity_break.py": git(repo, "show", commit + ":tools/identity_break.py") + "\n"}
+    for name in FRAGMENTS:
+        out["mojolearn/_identity_lane_" + name] = git(repo, "show", "%s:tools/identity_lanes/%s" % (commit, name)) + "\n"
+    return out
+
+
+def owed(old, new, repo):
+    ok, why = K.covered(old, new, H_LANES, H_FAM, root=repo)
+    assert sorted(ok + list(why)) == sorted(H_LANES)
+    return sorted(why), why
+
+
+def test_one_lanes_revision_bump_owes_only_that_lane(tmp_path):
+    repo, c0 = harness_repo(tmp_path)
+    a = hkey(tmp_path, repo, c0, "a.whl")
+    c1 = edit(repo, "tools/identity_break.py", '"frag-a": "rev-1",', '"frag-a": "rev-2",')
+    lanes, why = owed(a, hkey(tmp_path, repo, c1, "b.whl"), repo)
+    assert lanes == ["frag-a"] and "LANE_REVISIONS['frag-a']" in why["frag-a"]
+    c2 = edit(repo, "tools/identity_break.py", '"the note"', '"the note, and a second sentence"')
+    assert owed(a, hkey(tmp_path, repo, c2, "c.whl"), repo)[0] == ["core-a", "frag-a"]   # c2 holds c1's bump too
+    # a comment inside a table, and a new entry for a lane no record holds: no lane is owed
+    c3 = edit(repo, "tools/identity_break.py", "# a comment inside the table", "# another comment\n    \"x\": \"r\",")
+    assert owed(hkey(tmp_path, repo, c2, "d.whl"), hkey(tmp_path, repo, c3, "e.whl"), repo)[0] == []
+
+
+def test_a_core_byte_change_owes_every_lane(tmp_path):
+    repo, c0 = harness_repo(tmp_path)
+    a = hkey(tmp_path, repo, c0, "a.whl")
+    for i, (old, new) in enumerate([("return list(range(n))", "return list(range(n + 1))"),
+                                    ("import os\n", "import os  # a comment outside the tables\n")]):
+        c = edit(repo, "tools/identity_break.py", old, new)
+        lanes, why = owed(a, hkey(tmp_path, repo, c, "b%d.whl" % i), repo)
+        assert lanes == H_LANES and "the harness changed" in why["frag-c"] and "outside the lane tables" in why["frag-c"]
+    # the recorder and a fragment directory data file are shared too
+    a = hkey(tmp_path, repo, git(repo, "rev-parse", "HEAD"), "c.whl")
+    c = edit(repo, "tools/identity_lanes/coverage.tsv", "arm", "arm2")
+    assert owed(a, hkey(tmp_path, repo, c, "d.whl"), repo)[0] == H_LANES
+
+
+def test_a_changed_fragment_owes_its_lanes_and_the_lanes_that_reach_it(tmp_path):
+    repo, c0 = harness_repo(tmp_path)
+    a = hkey(tmp_path, repo, c0, "a.whl")
+    # gamma's lane body: gamma's lane, and delta's (it reaches every fragment through __file__)
+    c1 = edit(repo, "tools/identity_lanes/gamma.py", "return fixture(_GAMMA_N)", "return fixture(_GAMMA_N + 1)")
+    assert owed(a, hkey(tmp_path, repo, c1, "b.whl"), repo)[0] == ["frag-c", "frag-d"]
+    # alpha's helper: alpha's lanes, beta's (it calls the helper) and delta's; never gamma's or the core's
+    c2 = edit(repo, "tools/identity_lanes/alpha.py", "[::2]", "[::3]")
+    lanes, why = owed(hkey(tmp_path, repo, c1, "c.whl"), hkey(tmp_path, repo, c2, "d.whl"), repo)
+    assert lanes == ["frag-a", "frag-a2", "frag-b", "frag-d"] and "alpha.py" in why["frag-b"]
+    # beta alone: beta's lane and delta's
+    c3 = edit(repo, "tools/identity_lanes/beta.py", "rows = 3", "rows = 4")
+    assert owed(hkey(tmp_path, repo, c2, "e.whl"), hkey(tmp_path, repo, c3, "f.whl"), repo)[0] == ["frag-b", "frag-d"]
+
+
+def test_a_fragments_import_time_code_owes_every_lane(tmp_path):
+    # what runs when the harness loads a fragment runs in every lane's process: a module-level statement, a
+    # decorator's arguments, and the body of a function that import-time code calls
+    repo, c0 = harness_repo(tmp_path)
+    for i, (old, new) in enumerate([("_GAMMA_N = 5", "_GAMMA_N = 6"), ("return 1", "return 2"),
+                                    ("(5, \"2026", "(4, \"2026")]):
+        a = hkey(tmp_path, repo, git(repo, "rev-parse", "HEAD"), "a%d.whl" % i)
+        c = edit(repo, "tools/identity_lanes/gamma.py", old, new)
+        lanes, why = owed(a, hkey(tmp_path, repo, c, "b%d.whl" % i), repo)
+        assert lanes == H_LANES and "gamma.py, the code that runs when it loads" in why["core-a"], (old, why["core-a"])
+
+
+def test_what_cannot_be_split_owes_every_lane(tmp_path):
+    repo, c0 = harness_repo(tmp_path)
+    a = hkey(tmp_path, repo, c0, "a.whl")
+    # a lane table read by a lane body: the tables are not split, so a bump moves the core
+    c1 = edit(repo, "tools/identity_break.py", "return fixture(4)", "return fixture(len(LANE_REVISIONS))")
+    b = hkey(tmp_path, repo, c1, "b.whl")
+    c2 = edit(repo, "tools/identity_break.py", '"frag-a": "rev-1",', '"frag-a": "rev-2",')
+    lanes, why = owed(b, hkey(tmp_path, repo, c2, "c.whl"), repo)
+    assert lanes == H_LANES and "lane tables not split: LANE_REVISIONS is used at line" in why["frag-c"]
+    # a lane with a computed name: its fragment is read whole by every lane
+    repo2, d0 = harness_repo(tmp_path / "two")
+    d1 = edit(repo2, "tools/identity_lanes/gamma.py", '@lane("frag-c")', '@lane("frag-" + "c")')
+    d = hkey(tmp_path, repo2, d1, "d.whl")
+    d2 = edit(repo2, "tools/identity_lanes/gamma.py", "return fixture(_GAMMA_N)", "return fixture(_GAMMA_N + 1)")
+    assert owed(d, hkey(tmp_path, repo2, d2, "e.whl"), repo2)[0] == H_LANES
+    # a harness blob this clone does not hold
+    e = dict(a, harness=dict(a["harness"], **{"tools/identity_lanes/beta.py": "1" * 40}))
+    e["harness_digest"] = K.digest(e["harness"])
+    e["digest"] = K.digest(dict(column="cpu", members=e["members"], harness=e["harness"]))
+    lanes, why = owed(a, e, repo)
+    assert lanes == H_LANES and "not in this clone" in why["frag-a"]
+
+
+def test_a_stored_record_of_the_older_format_is_judged_per_lane(tmp_path):
+    # a record kept before this change: its key has the harness map and the bucket digests, no member_bucket. Its
+    # harness is read from the blobs it names, so a bump owes one lane, and a family member change only its family
+    repo, c0 = harness_repo(tmp_path)
+    old = hkey(tmp_path, repo, c0, "a.whl")
+    old.pop("member_bucket")
+    store, src = tmp_path / "store", tmp_path / "rec"
+    src.mkdir()
+    K.deposit(store, "cpu", old, src, H_LANES)
+    c1 = edit(repo, "tools/identity_break.py", '"frag-a": "rev-1",', '"frag-a": "rev-2",')
+    new = hkey(tmp_path, repo, c1, "b.whl")
+    taken, left = K.cover(store, "cpu", [new], H_LANES, H_FAM, root=repo)
+    assert sorted(left) == ["frag-a"] and sorted(taken[0][1]) == sorted(set(H_LANES) - {"frag-a"})
+    fam2 = RF.Families(dict(schema=RF.SCHEMA, families=H_FAM.families, lanes={"frag-a": "trees", "frag-b": "linear"}))
+    lin = hkey(tmp_path, repo, c1, "c.whl", linear=b"LIN2")
+    assert sorted(K.covered(old, lin, ["frag-a", "frag-b"], fam2, root=repo)[1]) == ["frag-a", "frag-b"]
+    same = hkey(tmp_path, repo, c0, "d.whl", linear=b"LIN2")       # same harness, linear member changed
+    ok, why = K.covered(old, same, ["frag-a", "frag-b"], fam2, root=repo)
+    assert ok == ["frag-a"] and list(why) == ["frag-b"]
+
+
+def test_the_wheels_harness_copies_are_judged_per_lane(tmp_path):
+    # the wheels carry the harness (mojolearn/_identity_break.py, mojolearn/_identity_lane_<id>.py): a release's
+    # wheels are built at the new commit, so their copies differ wherever the harness does. When each key's copies
+    # are its own harness byte for byte, a changed copy is the harness change judged per lane, not a `shared` member
+    repo, c0 = harness_repo(tmp_path)
+    a = hkey(tmp_path, repo, c0, "a.whl", copies=copies_at(repo, c0))
+    c1 = edit(repo, "tools/identity_lanes/gamma.py", "return fixture(_GAMMA_N)", "return fixture(_GAMMA_N + 1)")
+    b = hkey(tmp_path, repo, c1, "b.whl", copies=copies_at(repo, c1))
+    assert "mojolearn/_identity_lane_gamma.py" in K.changed_members(a, b)
+    assert K.copies_match(a, repo) and K.copies_match(b, repo)
+    assert owed(a, b, repo)[0] == ["frag-c", "frag-d"]
+    a.pop("member_bucket")
+    b.pop("member_bucket")                                          # two keys of the older format: the same
+    assert owed(a, b, repo)[0] == ["frag-c", "frag-d"]
+    # a copy that is not its harness (another build's file): a shared member changed, every lane
+    bad = copies_at(repo, c1)
+    bad["mojolearn/_identity_lane_beta.py"] += "# edited in the wheel\n"
+    c = hkey(tmp_path, repo, c1, "c.whl", copies=bad)
+    assert not K.copies_match(c, repo)
+    assert owed(a, c, repo)[0] == H_LANES
+    # a missing copy: the wheel's harness is not its map, every lane
+    short = copies_at(repo, c1)
+    short.pop("mojolearn/_identity_lane_delta.py")
+    assert owed(a, hkey(tmp_path, repo, c1, "d.whl", copies=short), repo)[0] == H_LANES
+
+
+def test_the_real_harness_splits(tmp_path):
+    # this checkout's harness reads per lane: both tables split, every fragment lane literal, and a bump of one
+    # lane's revision in a copy of the core owes that lane only
+    h = K.harness(HEAD)
+    v = K.harness_view(h)
+    assert not v["why"] and not v["split"] and set(v["tables"]) == set(K.LANE_TABLES)
+    assert len(v["lane_fragments"]) > 500
+    lane, rev = sorted(v["tables"]["LANE_REVISIONS"].items())[0]
+    text = (ROOT / K.HARNESS_CORE).read_bytes()
+    assert text.count(('"%s": "%s"' % (lane, rev)).encode()) == 1
+    bumped = text.replace(('"%s": "%s"' % (lane, rev)).encode(), ('"%s": "%s-x"' % (lane, rev)).encode())
+    blob = subprocess.run(["git", "-C", str(ROOT), "hash-object", "-w", "--stdin"], input=bumped,
+                          capture_output=True, check=True).stdout.decode().strip()
+    every, per = K.harness_owed(h, dict(h, **{K.HARNESS_CORE: blob}), [lane, "gbdt-monotone", "dbscan"])
+    assert every == "" and list(per) == [lane]
+
+
+def test_a_refused_cell_in_a_stored_record_owes_its_lane_again(tmp_path):
+    # coordinator 2026-12-02: the Apple record d07139133ab6-20261202T062236 held psd-byte-lm-corpus REFUSED (a
+    # long-process Metal corruption; alone it matches NVIDIA). A REFUSED, DIVERGENT or hashless cell is not a record:
+    # the entry does not stand for that lane, which records again; N/A cells with their words are records
+    store, src = tmp_path / "store", tmp_path / "rec"
+    (src / "w0").mkdir(parents=True)
+    cells = {"lin-a/base": dict(verdict="STABLE", hashes=["ab"]), "lin-a/wide": dict(verdict="N/A", hashes=["n/a:x"]),
+             "tree-a/base": dict(verdict="STABLE", hashes=["cd"]), "tree-a/odd": dict(verdict="REFUSED", hashes=[]),
+             "both/base": dict(verdict="DIVERGENT", hashes=["ef"]), "unknown/base": dict(verdict="STABLE", hashes=[])}
+    (src / "w0" / "cpu.lanes-1.identical.json").write_text(json.dumps(dict(cells=cells)))
+    k = key(tmp_path, "a.whl")
+    entry = K.deposit(store, "cpu", k, src, LANES)
+    taken, why = K.cover(store, "cpu", [k], LANES, FAM)
+    assert [(e["path"], l) for e, l in taken] == [(entry, ["lin-a"])]
+    assert sorted(why) == ["both", "tree-a", "unknown"]
+    assert "refused in the stored record: tree-a/odd REFUSED" in why["tree-a"]
+    # a newer entry that recorded the lane again (usable) stands for it
+    src2 = tmp_path / "rec2"
+    (src2 / "w0").mkdir(parents=True)
+    (src2 / "w0" / "cpu.lanes-2.identical.json").write_text(json.dumps(dict(cells={
+        "tree-a/odd": dict(verdict="STABLE", hashes=["11"])})))
+    e2 = K.deposit(store, "cpu", dict(k, digest="1" * 64), src2, ["tree-a"])
+    taken, why = K.cover(store, "cpu", [k], LANES, FAM)
+    assert sorted(why) == ["both", "unknown"] and ("tree-a" in [l for e, ls in taken for l in ls])
+    # an unreadable record file: the entry stands for no lane
+    (src / "w0" / "cpu.lanes-3.identical.json").write_text('{"cells": ')
+    e3 = K.deposit(store, "cpu", dict(k, digest="2" * 64), src, ["lin-a"])
+    assert "is not read" in K.unusable_lanes(e3)["*"]

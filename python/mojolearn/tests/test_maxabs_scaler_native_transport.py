@@ -10,6 +10,7 @@ import mojolearn as ml
 from mojolearn import _arena_io, _backend
 from mojolearn._array import Array
 from mojolearn._verify_native_runtime import audit_native_call
+from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 
 def _ranges():
@@ -23,26 +24,26 @@ def _ranges():
 
 
 @pytest.mark.parametrize('off', ['', 'work', 'mapped', 'view', 'all'])
-@pytest.mark.parametrize('ranges', ['0', '1'])
-@pytest.mark.parametrize('blocked', ['0', '1'])
-def test_transport_switches_preserve_full_public_result(off, ranges, blocked, monkeypatch):
-    monkeypatch.setenv('MOJOLEARN_XPREP_BLOCKED', blocked)
+def test_transport_switches_preserve_full_public_result(off):
+    # The switch is read once per process: each arm runs in a process that has it.
+    expected = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': 'all'}, False)
+    actual = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': off}, True)
+    assert actual == expected
+
+
+def _transport_bytes(audited):
     x = np.arange(16400, dtype='f4').reshape(2050, 8)
     x[::7, 3] = np.nan
-    monkeypatch.setenv('MOJOLEARN_XPREP_R3_OFF', 'all')
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '0')
-    expected = ml.MaxAbsScaler().fit_transform(x)
-    monkeypatch.setenv('MOJOLEARN_XPREP_R3_OFF', off)
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', ranges)
-    actual = audit_native_call(ml.MaxAbsScaler().fit_transform, x).assert_native()
-    assert actual.tobytes() == expected.tobytes()
+    if audited:
+        return audit_native_call(ml.MaxAbsScaler().fit_transform, x).assert_native().tobytes().hex()
+    return ml.MaxAbsScaler().fit_transform(x).tobytes().hex()
 
 
 @pytest.mark.parametrize('rows', [False, True])
-def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkeypatch):
+def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkeypatch, request):
+    if not fresh_node(request, {'MOJOLEARN_XPREP_R3_OFF': None}):
+        return
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
-    monkeypatch.delenv('MOJOLEARN_XPREP_R3_OFF', raising=False)
     base = Array.from_list([[1.,2.],[3.,4.],[5.,6.]], '<f4')
     source = base
     calls = []
@@ -73,9 +74,8 @@ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkey
 
 
 @pytest.mark.parametrize('resident', [False, True])
-def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(resident, monkeypatch):
+def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(resident, monkeypatch, request):
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
     base = Array.from_list([[1.,2.],[3.,4.]], '<f4')
     source = _arena_io.DeviceRows(base, Array.from_list([99], '<i8'), None)
     model = ml.MaxAbsScaler().fit(np.array([[1.,2.],[3.,4.]], dtype='f4'))
@@ -97,9 +97,8 @@ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(res
 
 
 @pytest.mark.parametrize('primary_failure', [False, True])
-def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_failure, monkeypatch):
+def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_failure, monkeypatch, request):
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
     from mojolearn import _expansion_prep
     entries = _expansion_prep._MAXABS_CONTEXT['scaler_bindings'][_backend._DEFAULT_MODE]
     base = Array.from_list([[1.,2.],[3.,4.]], '<f4')
@@ -152,8 +151,9 @@ def _owns_mapping(value):
 
 
 @pytest.mark.parametrize('off', ['', 'mapped', 'view'])
-def test_large_transform_output_retains_mapping_until_consumed(off, monkeypatch):
-    monkeypatch.setenv('MOJOLEARN_XPREP_R3_OFF', off)
+def test_large_transform_output_retains_mapping_until_consumed(off, request):
+    if not fresh_node(request, {'MOJOLEARN_XPREP_R3_OFF': off}):
+        return
     model = ml.MaxAbsScaler().fit(np.array([[0.],[2.],[4.]], dtype='f4'))
     x = np.arange(1 << 20, dtype='f4').reshape(-1, 1)
     result = audit_native_call(model.transform, x).assert_native()
@@ -164,13 +164,12 @@ def test_large_transform_output_retains_mapping_until_consumed(off, monkeypatch)
 
 
 @pytest.mark.parametrize('hook', ['finalizer', 'getattribute'])
-def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypatch):
+def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypatch, request):
     # The scope's caches are native state (no DeviceCache object is built
     # for them): a hook on the public class is never reached. The old cache
     # class context key and its foreign-class cases are gone (2026-11-21,
     # arena unit E).
     binding = _ranges()
-    monkeypatch.setenv('MOJOLEARN_ARENA_RANGES', '1')
     calls = []
     def forbidden(*args):
         calls.append(True)
@@ -187,13 +186,12 @@ def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypa
     assert int(binding.x_prep_dev_live()) == initial and not calls
 
 
-@pytest.mark.parametrize('blocked', ['0', '1'])
 @pytest.mark.parametrize('work_off', [False, True])
-def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(blocked, work_off, monkeypatch, capfd):
+def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(work_off, capfd, request):
     from mojolearn import _expansion_prep
-    monkeypatch.setenv('MOJOLEARN_XPREP_PROFILE', '1')
-    monkeypatch.setenv('MOJOLEARN_XPREP_BLOCKED', blocked)
-    monkeypatch.setenv('MOJOLEARN_XPREP_R3_OFF', 'work' if work_off else '')
+    if not fresh_node(request, {'MOJOLEARN_XPREP_PROFILE': '1',
+                                'MOJOLEARN_XPREP_R3_OFF': 'work' if work_off else ''}):
+        return
     n, d = 2050, 7
     x = np.arange(n*d, dtype='f4').reshape(n,d)
     model = audit_native_call(ml.MaxAbsScaler().fit, x).assert_native()
@@ -204,7 +202,7 @@ def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(blocked, w
     else:
         match = re.search(r'XPPROG .* arena=(\d+) scratch=(\d+)', output)
         assert match, output
-        scratch = 5*((n+2047)//2048)*d if blocked == '1' and not work_off else 0
-        host = n*d+(2*d+(0 if scratch else 5*((n+2047)//2048)*d) if blocked == '1' else 7*d)
+        scratch = 5*((n+2047)//2048)*d if not work_off else 0
+        host = n*d+2*d+(0 if scratch else 5*((n+2047)//2048)*d)
         assert tuple(map(int, match.groups())) == (host, scratch)
     np.testing.assert_array_equal(model.max_abs_, x[-1])

@@ -94,7 +94,7 @@ def spline_fit_stage(mut prog: EncProgram, r: SplineFit, region: Bool) raises ->
     var st = prog.alloc(6 * d)
     var wd = nk + 2 * k
     var knots = prog.alloc(d * wd)
-    # the fused route takes the blocked order whenever MOJOLEARN_XPREP_BLOCKED is on
+    # the fused route takes the blocked order
     enc_col_stats(prog, r.fused or r.stats_blocked, xo, n, d, st, False)
     var uniform = 0
     var kst = st

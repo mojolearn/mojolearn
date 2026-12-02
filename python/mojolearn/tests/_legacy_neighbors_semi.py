@@ -8,7 +8,7 @@ import struct
 
 from mojolearn.tests._oracle_support import addr, addr_ro, empty, empty_out as _empty_out, require_numpy
 from mojolearn.tests._typed_input import f32_dense as _f32, f32_1d as _f32_1d, i32_1d as _i32
-from mojolearn.tests._legacy_neighbors_loc import _argmax_labels, _accuracy, _f32_scalar, _OLD_ITEMS
+from mojolearn.tests._legacy_neighbors_loc import _argmax_labels, _accuracy, _f32_scalar
 
 # Local copies of the product's python/mojolearn/_expansion_neighbors.py helpers.
 _U_LOG = 1  # position 1 of `_U_EXP, _U_LOG, _U_SQRT, _U_TANH, _U_COS, _U_SIN, _U_IDENTITY, _U_RECIP = range(8)`
@@ -217,12 +217,9 @@ def _build_graph(est, X):
         return G
     n = A.shape[0]
     G = _empty_out((n, n), "<f4")
-    if _OLD_ITEMS:
-        est._op("ls_laplacian", [(A, 0), (G, 1)], (n,))
-    else:
-        deg = _empty_out((n,), "<f4")
-        est._op("col_degree", [(A, 0), (deg, 1)], (n,))
-        est._op("ls_laplacian_deg", [(A, 0), (deg, 0), (G, 1)], (n,))
+    deg = _empty_out((n,), "<f4")
+    est._op("col_degree", [(A, 0), (deg, 1)], (n,))
+    est._op("ls_laplacian_deg", [(A, 0), (deg, 0), (G, 1)], (n,))
     return G
 
 

@@ -2,7 +2,6 @@
 """GP score label UNPACK: exact public pins, native code and metric plans."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from std.os import getenv
 from core.admitted_ids import admitted_ids_i64
 from core.gp_native_label_table import GP_LABEL_OBJECT, GP_LABEL_I64
 from core.gp_native_score_labels import GPScoreLabelCodes, gp_score_integer_labels, gp_score_key_labels, gp_score_pair
@@ -182,12 +181,13 @@ def gpc_score_result(truth: PythonObject, prediction: GPDecodedScoreLabels, cpu_
         factory = py_item(entries, nk[].k_metrics_program_native_api_v1)
     var provider = neural_descriptor_connect_factory_once(factory, String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
-    var ranges = String(getenv("MOJOLEARN_ARENA_RANGES", "1").strip()) != "0"
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var result = Float64(0.0)
     var py = Python()
     try:
         with GILReleased(py):
-            result = program.run(entry, ranges)
+            result = program.run(entry, True)
     finally:
         _ = provider
         _ = entries

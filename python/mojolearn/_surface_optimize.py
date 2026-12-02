@@ -18,17 +18,18 @@ FAMILIES = (
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         # lane nf-lpqp (2026-12-01): RECORD OWED (the next release record)
         training_lanes=("fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex", "fn-optimize-minimize",
-                        "usermodel-optimize"),  # lane nf-usermodels (2026-12-01): RECORD OWED
+                        # lane nf-usermodels (registered by nf-leftovers-2): UserObjective; lane nf-leftovers-2: SLSQP
+                        "usermodel-optimize", "fn-optimize-minimize-slsqp"),
         inference_lanes=(),
         forest_kinds=(),
-        classes=("optimize.solve_qp", "optimize.linprog", "optimize.minimize",
-                 "optimize.UserObjective"),  # lane nf-usermodels (2026-12-01)
+        classes=("optimize.solve_qp", "optimize.linprog", "optimize.minimize", "optimize.UserObjective"),
         display="the quadratic and linear programs and the minimizers",
         host_modules=("optimize/host/host.mojo", "optimize/host/native.mojo", "optimize/simplex_body.mojo",
                       "core/d64_words.mojo", "core/soft_f64.mojo", "optimize/qp_body.mojo", "optimize/lp_body.mojo",
                       "optimize/linalg_body.mojo",
                       "optimize/words.mojo", "optimize/min_body.mojo", "optimize/objective_body.mojo",
-                      # lane nf-usermodels (2026-12-01): a user objective's language, lowering and evaluation
+                      # lane nf-leftovers-2: SLSQP, and the UserObjective hook's modules (usermodel/REGISTRATION.md)
+                      "optimize/slsqp_body.mojo",
                       "usermodel/arith.mojo", "usermodel/words.mojo", "usermodel/eval.mojo", "usermodel/lower.mojo",
                       "optimize/usermodel_objective.mojo", "bindings/usermodel_unpack.mojo",
                       "bindings/optimize_usermodel_door.mojo"),
@@ -48,6 +49,7 @@ TRAINING_LANE_NAMES = {
     "fn-optimize-lp-simplex": "linear programs by the revised simplex method with Bland's rule (CPU)",
     "fn-optimize-minimize": "L-BFGS and Nelder-Mead over the built-in objectives, batched",
     "usermodel-optimize": "UserObjective through L-BFGS-B (three starts) and Nelder-Mead",
+    "fn-optimize-minimize-slsqp": "SLSQP under linear equality and inequality constraints and bounds, batched",
 }
 PUBLIC_PENDING_LANES = {
     "fn-optimize-qp": "no reference",
@@ -55,4 +57,5 @@ PUBLIC_PENDING_LANES = {
     "fn-optimize-lp-simplex": "no reference",
     "fn-optimize-minimize": "no reference",
     "usermodel-optimize": "no reference",
+    "fn-optimize-minimize-slsqp": "no reference",
 }

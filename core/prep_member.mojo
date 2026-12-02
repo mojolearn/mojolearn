@@ -44,9 +44,9 @@ same transport, inout ranges and output region.
 
 Route slots read: `second` the x_prep transport entry; `flags`
 PREP_ROUTE_OUT (x_prep_run_out), PREP_ROUTE_SCRATCH (x_prep_run_scratch),
-PREP_ROUTE_RANGES (x_prep_run_ranges and MOJOLEARN_ARENA_RANGES not 0),
+PREP_ROUTE_RANGES (x_prep_run_ranges),
 PREP_ROUTE_DEV_PUT (x_prep_dev_put and x_prep_dev_free). The switches the
-door reads per call (MOJOLEARN_ARENA_RANGES, MOJOLEARN_XPREP_BLOCKED, the R3
+door reads per call (the R3
 `work` choice) are read once at the caller's UNPACK.
 
 MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
@@ -55,13 +55,13 @@ MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
   [3] quantile_range lower, [4] upper (percent, checked at admission)
   [5] unit_variance 0 / 1
   [6] radix quantile selection 0 / 1 (the door's `select`: fast, Metal, robust_qselect)
-  [7] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [7] reserved (was the 2048-row statistics blocks bit; written 1, unread)
   [8] R3 work region 0 / 1 (`xprep_r3("work")`)
 
 MEMBER_OP_NEW parameters, MaxAbsScaler (Float64 words, 3):
   [0] kind: 1 MaxAbsScaler
-  [1] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
-  [2] R3 work region 0 / 1 (`xprep_r3("work")`, read only with [1])
+  [1] reserved (was the 2048-row statistics blocks bit; written 1, unread)
+  [2] R3 work region 0 / 1 (`xprep_r3("work")`)
 MEMBER_OP_NEW parameters, Binarizer (Float64 words, 2): [0] kind 2,
 [1] threshold (rounded to float32 at transform, as the door).
 MEMBER_OP_NEW parameters, Normalizer (Float64 words, 2): [0] kind 3,
@@ -771,12 +771,12 @@ def _fit_robust(slot: _Slot, call: _Call) raises:
     var hi = slot[].words[4]
     var unit = slot[].words[5] != 0.0
     var select = slot[].words[6] != 0.0
-    var blocked = slot[].words[7] != 0.0
+    # words[7] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     var work = slot[].words[8] != 0.0
     # The door's arena layout (bindings/robust_native_pack.mojo robust_fit).
     var blocks = (n + 2047) // 2048
     var sort_words = 0 if select else n * d
-    var part_words = 5 * blocks * d if blocked else 0
+    var part_words = 5 * blocks * d
     var scratch = sort_words + part_words if work else 0
     var sorted = n * d
     var stats = n * d + (0 if work else sort_words)
@@ -804,7 +804,7 @@ def _fit_robust(slot: _Slot, call: _Call) raises:
     inputs.append(_x_input(call, n * d, held))
     inputs.append(XprepRunInput(fractions, 3, Int(fraction_values.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
-    robust_fit_program(program, select, blocked, unit, fused, centering, scaling, n, d, blocks, sorted, part, stats,
+    robust_fit_program(program, select, unit, fused, centering, scaling, n, d, blocks, sorted, part, stats,
         fractions, q, center, scale, dest)
     _execute(call, arena, host, scratch, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
@@ -889,11 +889,11 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
         if call[].dst.rows != n or call[].dst.cols != d:
             raise Error("ValueError: the output buffer holds one value per element of X")
     # Existing row blocks are 2048 rows, independent of benchmark shapes.
-    var blocked = slot[].words[1] != 0.0
+    # words[1] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     var blocks = (n + 2047) // 2048
-    var work = blocked and slot[].words[2] != 0.0
+    var work = slot[].words[2] != 0.0
     var scratch = 5 * blocks * d if work else 0
-    var host = n * d + ((2 * d + (0 if work else 5 * blocks * d)) if blocked else 7 * d)
+    var host = n * d + 2 * d + (0 if work else 5 * blocks * d)
     # fit_transform: the scaled X takes n*d words after the fit's host words
     # (the transform program's affine stage, operands and order).
     var fused = project and n * d < _FUSED_LIMIT
@@ -907,7 +907,7 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     var arena = HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
     var sc = n * d
     var program = List[Int32]()
-    var ma = maxabs_fit_program(program, blocked, work, fused, n, d, blocks, host, sc, dest)
+    var ma = maxabs_fit_program(program, work, fused, n, d, blocks, host, sc, dest)
     var inputs = List[XprepRunInput](capacity=1)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))

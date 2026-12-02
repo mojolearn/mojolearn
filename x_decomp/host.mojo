@@ -41,6 +41,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from x_decomp.cells import (
+    sym_from_triangle_cell,
     lu_perm_src,
     lu_result_word,
     lu_finish_host,
@@ -434,11 +435,10 @@ struct HostExec(Exec):
         var m = List[Float32](capacity=n * n)
         for i in range(n * n):
             m.append(a.unsafe_load(i))
-        # numpy's UPLO (the device's `sym_from_triangle_kernel`)
-        for i in range(n):
-            for j in range(n):
-                if (uplo == 1 and i < j) or (uplo == 2 and i > j):
-                    m[i * n + j] = m[j * n + i]
+        # numpy's UPLO: `sym_from_triangle_cell`, the device kernel's body, cell by cell
+        var mp = F32Ptr(unsafe_from_address=Int(m.unsafe_ptr()))
+        for t in range(n * n):
+            sym_from_triangle_cell(mp, n, t, uplo)
         # lane n9-decomp-eigh-families (2026-11-09): the executor op's host
         # twin (x_decomp/eigh_ops_host.mojo `eigh_op_sym_host`), the route
         # `DevExec.eigh` takes (`DevExec.eigh_into`): the IDENTICAL

@@ -1,12 +1,12 @@
-diff --git a/signal/design.mojo b/signal/design.mojo
---- a/signal/design.mojo
-+++ b/signal/design.mojo
-@@ -652,7 +652,7 @@
-     out.append(z0)
-     var cur = z0
-     for i in range(big_l - 1):  # driver-loop: over the states
--        cur = (m64(a[i + 1], z0) + cur) - bv[i]
-+        cur = (m64(a[i + 1], z0) + cur) + bv[i]  # SABOTAGE signal-zi (lane cov-nf-a): the steady state adds B_i, both bindings' door
-         out.append(cur)
-     return out^
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -1009,7 +1009,7 @@ def lzi_unit(b: DW, lb: Int, a: DW, la: Int, out: DW) -> Int:
+     for i in range(big_l - 1):  # the states (serial by nature)
+         var bi = dnorm(b[i + 1], a0) if i + 1 < lb else D64_ZERO
+         var ai = dnorm(a[start + i + 1], a0) if i + 1 < na else D64_ZERO
+-        cur = dsub(dadd(dmul(ai, z0), cur), dsub(bi, dmul(ai, b0)))
++        cur = dadd(dadd(dmul(ai, z0), cur), dsub(bi, dmul(ai, b0)))  # SABOTAGE signal-zi (lane cov-nf-a; recut on the word units, lane gpu-owed-2): the steady state adds B_i, both columns
+         dst[i + 1] = cur
+     return DS_OK
  

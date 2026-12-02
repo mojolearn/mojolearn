@@ -59,6 +59,11 @@ def test_propensity_model_and_trim_and_overlap():
     assert p.shape == (4,) and np.all((p >= 1e-3) & (p <= 1 - 1e-3))
     p2, fitted = causal.compute_propensity_score(X, [0, 1, 0, 1], X_pred=X[:2])
     assert np.asarray(p2).shape == (2,) and isinstance(fitted, causal.LogisticRegressionPropensityModel)
+    # The default model is made natively with the constructor's own defaults plus clip_bounds and device.
+    expected = causal.LogisticRegressionPropensityModel(clip_bounds=(0.01, 0.99))
+    _, made = causal.compute_propensity_score(X, [0, 1, 0, 1], clip_bounds=(0.01, 0.99))
+    for name in ("C", "penalty", "tol", "max_iter", "fit_intercept", "clip_bounds", "device"):
+        assert getattr(made, name) == getattr(expected, name), name
     keep, band = causal.trim_propensity([0.1, 0.9, 0.0999], method="bounds", bounds=(0.1, 0.9))
     np.testing.assert_array_equal(np.asarray(keep), [1, 1, 0])
     assert band == (0.1, 0.9)

@@ -260,7 +260,7 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """ExponentialSmoothing.score (the SSE), get_level, get_trend, get_season and predict(0, 152) (in
     sample, NaN before two periods, then the forecast) of the holtwinters lane's fit."""
-    m = _m_predict_est(LANES["holtwinters"](ml, X, yc, yr, Xh), "ExponentialSmoothing")
+    m = _m_predict_est(_base_fit("holtwinters", ml, X, yc, yr, Xh), "ExponentialSmoothing")
     # The lazy components as attributes, read BEFORE get_level and its kin (lane arms-all-api-4, 2026-12-01):
     # `level_`, `trend_` and `season_` are not stored by the fit; `ExponentialSmoothing.__getattr__` serves them
     # (python/mojolearn/_tsa_impl.py `_LAZY_COMPONENTS`, bindings/tsa_public_native_door.mojo hw_attribute), and
@@ -277,7 +277,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("gmm-methods")
 def _(ml, X, yc, yr, Xh=None):
     """GaussianMixture.score, aic and bic of the gmm lane's fit on 256 of its rows."""
-    m = _m_predict_est(LANES["gmm"](ml, X, yc, yr, Xh), "GaussianMixture")
+    m = _m_predict_est(_base_fit("gmm", ml, X, yc, yr, Xh), "GaussianMixture")
     rows = np.ascontiguousarray(X[:256, :4])
     return _fit(dict(score=_h(np.float64(m.score(rows))), aic=_h(np.float64(m.aic(rows))),
                      bic=_h(np.float64(m.bic(rows)))),
@@ -288,7 +288,7 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """GaussianProcessClassifier.score, latent_mean_and_variance and log_marginal_likelihood() (the only
     supported theta) of the gpc lane's fit, on its query rows 256:320."""
-    m = _m_predict_est(LANES["gpc"](ml, X, yc, yr, Xh), "GaussianProcessClassifier")
+    m = _m_predict_est(_base_fit("gpc", ml, X, yc, yr, Xh), "GaussianProcessClassifier")
     q = np.ascontiguousarray(X[256:320, :4])
     return _fit(dict(score=_h(np.float64(m.score(q, yc[256:320]))), latent=_m_predict_h(m.latent_mean_and_variance(q)),
                      lml=_h(np.float64(m.log_marginal_likelihood()))),
@@ -297,7 +297,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-decomp-lda-perplexity")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-decomp-lda"](ml, X, yc, yr, Xh), "LatentDirichletAllocation")
+    m = _m_predict_est(_base_fit("x-decomp-lda", ml, X, yc, yr, Xh), "LatentDirichletAllocation")
     C = np.minimum(np.floor(np.abs(X[:128]) * np.float32(3)).astype(np.float32), np.float32(50))
     return _fit(dict(perplexity=_h(np.float64(m.perplexity(C)))), m,
                 lambda e: (np.float64(e.perplexity(np.minimum(np.floor(np.abs(Xh[:128]) * np.float32(3)),
@@ -315,7 +315,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("cholesky-profile-jitter")
 def _(ml, X, yc, yr, Xh=None):
     """Cholesky.profile_jitter of the cholesky lane's factor: the profile's fixed ridge (float64 bytes)."""
-    c = _m_predict_est(LANES["cholesky"](ml, X, yc, yr, Xh), "Cholesky")
+    c = _m_predict_est(_base_fit("cholesky", ml, X, yc, yr, Xh), "Cholesky")
     return _fit(dict(profile_jitter=_h(np.float64(c.profile_jitter()))))
 
 
@@ -325,7 +325,7 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """LinearDiscriminantAnalysis.score, predict_joint_log_proba and predict_log_proba of x-prep-lda's
     three-class fit."""
-    m = _m_predict_est(LANES["x-prep-lda"](ml, X, yc, yr, Xh), "LinearDiscriminantAnalysis")
+    m = _m_predict_est(_base_fit("x-prep-lda", ml, X, yc, yr, Xh), "LinearDiscriminantAnalysis")
     y3 = _prep_three_class(X, yr)[:256]
     return _fit(dict(score=_h(np.float64(m.score(X[:256], y3))), joint=_m_predict_h(m.predict_joint_log_proba(X[:256])),
                      log_proba=_m_predict_h(m.predict_log_proba(X[:256]))),
@@ -334,7 +334,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-prep-qda-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-prep-qda"](ml, X, yc, yr, Xh), "QuadraticDiscriminantAnalysis")
+    m = _m_predict_est(_base_fit("x-prep-qda", ml, X, yc, yr, Xh), "QuadraticDiscriminantAnalysis")
     y3 = _prep_three_class(X, yr)[:256]
     return _fit(dict(score=_h(np.float64(m.score(X[:256], y3))), joint=_m_predict_h(m.predict_joint_log_proba(X[:256])),
                      log_proba=_m_predict_h(m.predict_log_proba(X[:256]))),
@@ -343,21 +343,21 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-prep-gaussian-nb-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-prep-gaussian-nb"](ml, X, yc, yr, Xh), "GaussianNB")
+    m = _m_predict_est(_base_fit("x-prep-gaussian-nb", ml, X, yc, yr, Xh), "GaussianNB")
     return _fit(dict(score=_h(np.float64(m.score(X[:256], yc[:256]))), joint=_m_predict_h(m.predict_joint_log_proba(X[:256]))),
                 m, lambda e: (np.asarray(e.predict_joint_log_proba(Xh[:256])),))
 
 
 @lane("x-prep-bernoulli-nb-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-prep-bernoulli-nb"](ml, X, yc, yr, Xh), "BernoulliNB")
+    m = _m_predict_est(_base_fit("x-prep-bernoulli-nb", ml, X, yc, yr, Xh), "BernoulliNB")
     return _fit(dict(score=_h(np.float64(m.score(X[:256], yc[:256]))), joint=_m_predict_h(m.predict_joint_log_proba(X[:256]))),
                 m, lambda e: (np.asarray(e.predict_joint_log_proba(Xh[:256])),))
 
 
 @lane("x-prep-multinomial-nb-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-prep-multinomial-nb"](ml, X, yc, yr, Xh), "MultinomialNB")
+    m = _m_predict_est(_base_fit("x-prep-multinomial-nb", ml, X, yc, yr, Xh), "MultinomialNB")
     A = _prep_abs(X[:256])
     return _fit(dict(score=_h(np.float64(m.score(A, yc[:256]))), joint=_m_predict_h(m.predict_joint_log_proba(A))),
                 m, lambda e: (np.asarray(e.predict_joint_log_proba(_prep_abs(Xh[:256]))),))
@@ -365,7 +365,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-prep-complement-nb-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-prep-complement-nb"](ml, X, yc, yr, Xh), "ComplementNB")
+    m = _m_predict_est(_base_fit("x-prep-complement-nb", ml, X, yc, yr, Xh), "ComplementNB")
     A = _prep_abs(X[:256])
     y3 = _prep_three_class(X, yr)[:256]
     return _fit(dict(score=_h(np.float64(m.score(A, y3))), joint=_m_predict_h(m.predict_joint_log_proba(A))),
@@ -374,7 +374,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-prep-categorical-nb-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-prep-categorical-nb"](ml, X, yc, yr, Xh), "CategoricalNB")
+    m = _m_predict_est(_base_fit("x-prep-categorical-nb", ml, X, yc, yr, Xh), "CategoricalNB")
     Xc = _prep_cat_codes(X)[:256]
     y3 = _prep_three_class(X, yr)[:256]
     return _fit(dict(score=_h(np.float64(m.score(Xc, y3))), joint=_m_predict_h(m.predict_joint_log_proba(Xc))),
@@ -385,7 +385,7 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """RFE.score, decision_function and predict_proba of x-prep-score-edges' RFE over LDA (fitted on its
     4500 rows and three-class labels)."""
-    m = _m_predict_est(LANES["x-prep-score-edges"](ml, X, yc, yr, Xh), "RFE")
+    m = _m_predict_est(_base_fit("x-prep-score-edges", ml, X, yc, yr, Xh), "RFE")
     y3 = _prep_three_class(X[:4500], yr[:4500])[:256]
     return _fit(dict(score=_h(np.float64(m.score(X[:256], y3))), decision=_m_predict_h(m.decision_function(X[:256])),
                      proba=_m_predict_h(m.predict_proba(X[:256]))),
@@ -396,7 +396,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("iforest-decision-function")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["iforest"](ml, X, yc, yr, Xh), "IsolationForest")
+    m = _m_predict_est(_base_fit("iforest", ml, X, yc, yr, Xh), "IsolationForest")
     return _fit(dict(decision=_m_predict_h(m.decision_function(X[:512]))), m,
                 lambda e: (np.asarray(e.decision_function(Xh[:512])),))
 
@@ -404,21 +404,21 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-neighbors-lof-decision-function")
 def _(ml, X, yc, yr, Xh=None):
     # the base lane's estimator is its novelty=True fit, the one with decision_function
-    m = _m_predict_est(LANES["x-neighbors-lof"](ml, X, yc, yr, Xh), "LocalOutlierFactor")
+    m = _m_predict_est(_base_fit("x-neighbors-lof", ml, X, yc, yr, Xh), "LocalOutlierFactor")
     return _fit(dict(decision=_m_predict_h(m.decision_function(X[512:768]))), m,
                 lambda e: (np.asarray(e.decision_function(Xh[:256])),))
 
 
 @lane("x-neighbors-ocsvm-score-samples")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-neighbors-ocsvm"](ml, X, yc, yr, Xh), "OneClassSVM")
+    m = _m_predict_est(_base_fit("x-neighbors-ocsvm", ml, X, yc, yr, Xh), "OneClassSVM")
     return _fit(dict(score_samples=_m_predict_h(m.score_samples(X[:256]))), m,
                 lambda e: (np.asarray(e.score_samples(Xh[:256])),))
 
 
 @lane("x-sgd-ocsvm-score-samples")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["x-sgd-ocsvm"](ml, X, yc, yr, Xh), "SGDOneClassSVM")
+    m = _m_predict_est(_base_fit("x-sgd-ocsvm", ml, X, yc, yr, Xh), "SGDOneClassSVM")
     return _fit(dict(score_samples=_m_predict_h(m.score_samples(X[:256]))), m,
                 lambda e: (np.asarray(e.score_samples(Xh[:256])),))
 
@@ -445,7 +445,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("trees-adaboost-clf-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["trees-adaboost-clf"](ml, X, yc, yr, Xh), "AdaBoostClassifier")
+    m = _m_predict_est(_base_fit("trees-adaboost-clf", ml, X, yc, yr, Xh), "AdaBoostClassifier")
     return _fit(dict(score=_h(np.float64(m.score(X[:256], yc[:256]))), decision=_m_predict_h(m.decision_function(X[:256]))),
                 m, lambda e: (np.asarray(e.decision_function(Xh[:256])),))
 
@@ -453,7 +453,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-isotonic-methods")
 def _(ml, X, yc, yr, Xh=None):
     """IsotonicRegression.score and transform of x-isotonic's fit (column 3, y_min=-2)."""
-    m = _m_predict_est(LANES["x-isotonic"](ml, X, yc, yr, Xh), "IsotonicRegression")
+    m = _m_predict_est(_base_fit("x-isotonic", ml, X, yc, yr, Xh), "IsotonicRegression")
     q = np.ascontiguousarray(X[:256, 3])
     return _fit(dict(score=_h(np.float64(m.score(q, yr[:256]))), transform=_m_predict_h(m.transform(q))),
                 m, lambda e: (np.asarray(e.transform(np.ascontiguousarray(Xh[:256, 3]) * np.float32(1.5))),))
@@ -461,7 +461,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("trees-voting-reg-methods")
 def _(ml, X, yc, yr, Xh=None):
-    m = _m_predict_est(LANES["trees-voting-reg"](ml, X, yc, yr, Xh), "VotingRegressor")
+    m = _m_predict_est(_base_fit("trees-voting-reg", ml, X, yc, yr, Xh), "VotingRegressor")
     return _fit(dict(score=_h(np.float64(m.score(X[:256], yr[:256]))), transform=_m_predict_h(m.transform(X[:256]))),
                 m, lambda e: (np.asarray(e.transform(Xh[:256])),))
 
@@ -488,7 +488,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("et-clf-methods")
 def _(ml, X, yc, yr, Xh=None):
     """ExtraTreesClassifier apply, predict_with_leaves, staged_predict and score of the et-clf lane's fit."""
-    m = _m_predict_est(LANES["et-clf"](ml, X, yc, yr, Xh), "ExtraTreesClassifier")
+    m = _m_predict_est(_base_fit("et-clf", ml, X, yc, yr, Xh), "ExtraTreesClassifier")
     return _fit(_m_predict_forest_parts(m, X[:256], yc[:256]), m, lambda e: (np.asarray(e.apply(Xh[:256])),))
 
 
@@ -496,7 +496,7 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """DecisionTreeClassifier apply, predict_with_leaves, staged_predict, score and the save round trip of
     the trees-dt-clf lane's fit."""
-    m = _m_predict_est(LANES["trees-dt-clf"](ml, X, yc, yr, Xh), "DecisionTreeClassifier")
+    m = _m_predict_est(_base_fit("trees-dt-clf", ml, X, yc, yr, Xh), "DecisionTreeClassifier")
     parts = _m_predict_forest_parts(m, X[:256], yc[:256])
     parts["save"] = _m_predict_tree_file(m, X[:256])
     return _fit(parts, m, lambda e: (np.asarray(e.apply(Xh[:256])),))

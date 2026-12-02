@@ -20,8 +20,8 @@ from bindings.operation_names_trees import (
     TREES_OPN_TREES_BOOST_SCORE, TREES_FIRST_BOOST, TREES_END_BOOST, TREES_FIRST_META, TREES_END_META,
 )
 from bindings.operation_names_classical import (
-    CLASSICAL_OPN_HOST_ARCHIVE_PREDICT, CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA, CLASSICAL_OPN_HOST_ARCHIVE_MODEL,
-    CLASSICAL_OPN_HOST_ARCHIVE_LOAD, CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL,
+    CLASSICAL_TREES_FIRST, CLASSICAL_OPN_HOST_ARCHIVE_PREDICT, CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL,
+    CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES,
 )
 
 
@@ -30,8 +30,9 @@ def classical_trees_operation(operation: String) -> Bool:
     """Whether a string operation the operation table does not hold belongs
     to the tree door: the prefixes it forwards by name (its exact names are
     all in the table)."""
-    return (operation.startswith("host_infer_") or operation.startswith("trees_")
-            or operation.startswith("host_tree_"))
+    # `host_infer_*` left for the composition door (lane untangle-loads-2, 2026-12-02;
+    # `classical_composition_operation`).
+    return operation.startswith("trees_") or operation.startswith("host_tree_")
 
 
 def classical_family_operation(operation: String) -> Bool:
@@ -54,8 +55,8 @@ def classical_family_operation(operation: String) -> Bool:
 # `classical_composition_trees_leaf` runs once per process, when the operation
 # table is built (bindings/native_operation_codes.mojo `OperationTable.doors`,
 # OP_DOOR_COMPOSITION); the classical door and the composition door read that
-# stored word on a call. `classical_composition_classical_leaf` (the archive
-# readers, two compares) also runs once per process there, for the `sent` column (lane sc-hotpath-fix-1: the
+# stored word on a call. `classical_composition_classical_leaf` (the host saved-model block, below;
+# two compares) also runs once per process there, for the `sent` column (lane sc-hotpath-fix-1: the
 # classical door tested it on every string call); the composition door still tests it for its own refusal. The
 # boundary compile tests call both directly.
 # DART* and RandomTreesEmbedding share the boost owner's file and operation
@@ -95,17 +96,25 @@ def classical_composition_trees_leaf(leaf: Int) -> Bool:
     return leaf >= TREES_FIRST_META and leaf < TREES_END_META
 
 
+# THE HOST SAVED-MODEL BLOCK IS THE COMPOSITION DOOR'S (lane untangle-loads-2, 2026-12-02). The classical leaves
+# from CLASSICAL_TREES_FIRST on (bindings/operation_names_classical.mojo 26-48: KDE and IsolationForest host fits,
+# the density constructor/save/digest, the generic host-model digest, the saved-model inference `archive_infer_*`
+# and `archive_knn_*`, the `host_infer_*` names and the five archive readers) were the tree door's, so
+# `_mojolearn_runtime_trees_host` compiled every family's host inference (kernel, projection, logistic, KDE,
+# k-NN) and python/mojolearn/_host_common.py, imported by the explicit CPU model of EVERY family, connected the
+# tree door: about 500 lanes of every family loaded the trees host (derive). They are served by
+# bindings/classical_composition_door.mojo `_composition_leaf` in the shared composition host, which every
+# such lane already loaded (the archive readers); the branches moved unchanged. The tree door keeps the
+# `trees_*` and `host_tree_*` operations (tree code only).
 @always_inline
 def classical_composition_classical_leaf(leaf: Int) -> Bool:
     """Whether a leaf of bindings/operation_names_classical.mojo is the
-    composition door's: the host archive readers that restore any estimator
-    (`host_archive_predict`, `host_archive_predict_proba`, `host_archive_model`,
-    `host_archive_load`, `host_archive_classical_model`). Two integer compares."""
-    comptime assert CLASSICAL_OPN_HOST_ARCHIVE_PREDICT_PROBA == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 1, "classical leaves: the archive readers are one block"
-    comptime assert CLASSICAL_OPN_HOST_ARCHIVE_MODEL == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 2, "classical leaves: the archive readers are one block"
-    comptime assert CLASSICAL_OPN_HOST_ARCHIVE_LOAD == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 3, "classical leaves: the archive readers are one block"
-    comptime assert CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL == CLASSICAL_OPN_HOST_ARCHIVE_PREDICT + 4, "classical leaves: the archive readers are one block"
-    return leaf >= CLASSICAL_OPN_HOST_ARCHIVE_PREDICT and leaf <= CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL
+    composition door's: the whole block from CLASSICAL_TREES_FIRST to the last
+    classical leaf (the host saved-model operations, the `host_infer_*` names
+    and the archive readers). Two integer compares, as before."""
+    comptime assert CLASSICAL_OPN_HOST_ARCHIVE_PREDICT >= CLASSICAL_TREES_FIRST, "classical leaves: the archive readers are in the host block"
+    comptime assert CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES >= CLASSICAL_OPN_HOST_ARCHIVE_CLASSICAL_MODEL, "classical leaves: host_infer_score_samples is the last host leaf"
+    return leaf >= CLASSICAL_TREES_FIRST and leaf <= CLASSICAL_OPN_HOST_INFER_SCORE_SAMPLES
 
 
 def classical_composition_operation(operation: String) -> Bool:
@@ -116,4 +125,4 @@ def classical_composition_operation(operation: String) -> Bool:
     covers these."""
     return (operation.startswith("trees_public_meta_") or operation.startswith("trees_agnostic_")
             or operation.startswith("trees_public_boost_") or operation.startswith("trees_boost_")
-            or operation.startswith("trees_meta_"))
+            or operation.startswith("trees_meta_") or operation.startswith("host_infer_"))

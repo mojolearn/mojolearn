@@ -53,7 +53,6 @@ from bindings.prep_encode_cats_run import CatBlock, cat_codes_stage, cat_i2f_sta
 from bindings.prep_classify_prog_run import (
     ClsProgram, CLS_IN_BUFFER, CLS_IN_CONST_F, ClsRunPlan, ClsBorrowed, ClsBorrowedDone, cls_borrowed_run,
 )
-from bindings.arena_prog_run import _switch
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_own,
     MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -948,8 +947,9 @@ def rfe_rows_gather(run: ClsRunPlan) -> Bool:
     ROUTE, lane mf-rfe6): the take-rows entries, the ranges entry and switch, and a device scratch for any
     scratch the program has (`cls_run_route`'s `ranges`, true for every program size). False: the caller
     hands the fold's host rows (the door's programs then copied them, `_values(..., True)`)."""
-    return (run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
-            and _switch("MOJOLEARN_ARENA_RANGES"))
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    return run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
 
 
 struct RfeFitResult(Movable):

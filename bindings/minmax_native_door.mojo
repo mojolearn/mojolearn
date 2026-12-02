@@ -237,8 +237,7 @@ def minmax_fit_transform(model: PythonObject, source: PythonObject, context: Pyt
     export runs `minmax_fit_direct` then `minmax_transform_direct` on the
     resident X (the same kernels on the same words) and the fitted rows are
     published by the same c2_mm_keep program as `minmax_fit`. None when this
-    route cannot run (no combined export: the host column or
-    MOJOLEARN_SCALER_DIRECT=0; or X holds a NaN or an infinity: the two-step
+    route cannot run (no combined export: the host column; or X holds a NaN or an infinity: the two-step
     NaN route), and the caller runs fit then transform."""
     var fields = _fields(model)
     if configuration is None:

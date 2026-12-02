@@ -23,7 +23,7 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_type, py_get, py_item, py_contains
 from bindings.classical_keys_unpack import classical_keys
 from core.entry_table import EntryRef, entry_ref_word
-from core.linear_entry_table import LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_DECOMP, linear_table_entry
+from core.linear_entry_table import LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_TSQR, linear_table_entry
 from core.linear_metadata import linear_mode_name, linear_vendor_code
 from core.device_route import (
     DeviceRoute, DEVICE_CPU, DEVICE_INSTALL, device_installed, device_cpu_fast,
@@ -121,19 +121,21 @@ def _linear_route_build(device: Int, ridge: Bool, mode: PythonObject,
         linear_route_weighted(owner.route, connection.key, weighted.key)
         weighted_images = weighted.images
     else:
-        # LinearRegression's TSQR table. An unbuilt or foreign one is refused
-        # only by a fit whose plan takes the TSQR route, in the same words.
-        var decomp = py_get(entries, "decomp")
+        # LinearRegression's TSQR table: the linear family's own x_linear image (LINEAR_TABLE_TSQR,
+        # x_linear/tsqr_descriptor_*.mojo; lane untangle-loads-2, 2026-12-02: it was the decomposition
+        # image's LINEAR_TABLE_DECOMP). An unbuilt or foreign one is refused only by a fit whose plan takes
+        # the TSQR route, in the same words.
+        var decomp = py_get(entries, "tsqr")
         if py_type(decomp) is not b.dict:
             owner.refusal = "ImportError: native LinearRegression TSQR entries unavailable: " + String(decomp)
         else:
             try:
-                var decomp_connection = linear_entry_connection(decomp, LINEAR_TABLE_DECOMP)
+                var decomp_connection = linear_entry_connection(decomp, LINEAR_TABLE_TSQR)
                 if (decomp_connection.key.mode != connection.key.mode
                         or decomp_connection.key.vendor != connection.key.vendor):
                     owner.refusal = "native LinearRegression TSQR execution key differs"
                 else:
-                    var entry = linear_table_entry[LINEAR_TABLE_DECOMP](decomp_connection.key, 0,
+                    var entry = linear_table_entry[LINEAR_TABLE_TSQR](decomp_connection.key, 0,
                         String(XD_ABI_NAME), XD_OPERATION_COUNT)
                     owner.route.fourth = EntryRef(entry, entry_ref_word(decomp_connection.key.mode,
                         decomp_connection.key.vendor, XD_OPERATION_COUNT))

@@ -386,6 +386,19 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_PRELOAD.ab-outcome-3.patch; record in docs/TOMBSTONES.md.
     comptime assert not is_defined["MOJOLEARN_SGD_FAST_PS_PRELOAD"](), "removed 2026-11-24 (lane/ab-outcome-3 o3-trees, A/B nvc-ab-20261124T115722Z-d8f8b2 NVIDIA L40S, wheel 4519097d380a, job nvc1-0003, one run per arm): the per-sample warp kernel's register preload of sample r + 1 was SPLIT: 16 cells (pa-clf, pa-reg, perceptron, sgd-ocsvm istella and taxi full), median 1.01, istella fits 0.87..0.92 (pa-clf 113672 -> 99467 ms), taxi fits 1.10..1.15 slower (perceptron 59490 -> 68189 ms); the 2 x 32-word register double buffer is a fixed per-sample cost that a one-line row does not repay, and a width rule is not allowed; the plain loads are the only form; code at 2a10031298; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_PRELOAD.ab-outcome-3.patch"
     # ---- end lane ab-outcome-3 / o3-trees
+    # Lane owed-deletions (2026-12-02): run-time switches with no A/B recorded four weeks after they merged
+    # (AGENTS.md "An unmeasured arm is deleted"); an environment variable has no define, so the refusal is of a
+    # define of the same name. See docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_X_LINEAR_SGD_CHUNK (unmeasured run-time arm) deleted 2026-12-02 by 3758b6481a (lane owed-deletions); code recoverable at 6fb65d616c.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch
+    comptime assert not is_defined["MOJOLEARN_X_LINEAR_SGD_CHUNK"](), "removed 2026-12-02 (lane owed-deletions, 3758b6481a): X_LINEAR_SGD_CHUNK was a run-time switch with no A/B recorded in four weeks; 64 minibatches a launch is the only chunk; the default path is unchanged (no bits change); code recoverable at 6fb65d616c; see docs/TOMBSTONES.md"
+    # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time arm) deleted 2026-12-02 by 6936527963 (lane owed-deletions); code recoverable at e148ad19ff.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
+    comptime assert not is_defined["MOJOLEARN_X_LINEAR_GRAM_SSE"](), "removed 2026-12-02 (lane owed-deletions, 6936527963): X_LINEAR_GRAM_SSE was a run-time switch with no A/B recorded in four weeks; the FAST Apple Gram SSE route has no off-switch; the default path is unchanged (no bits change); code recoverable at e148ad19ff; see docs/TOMBSTONES.md"
+    # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time arm) deleted 2026-12-02 by 6936527963 (lane owed-deletions); code recoverable at e148ad19ff.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
+    comptime assert not is_defined["MOJOLEARN_X_LINEAR_ENETCV_FAST"](), "removed 2026-12-02 (lane owed-deletions, 6936527963): X_LINEAR_ENETCV_FAST was a run-time switch with no A/B recorded in four weeks; the FAST Apple ElasticNetCV grid route has no off-switch; the default path is unchanged (no bits change); code recoverable at e148ad19ff; see docs/TOMBSTONES.md"
+    # ---- end lane owed-deletions
     return True
 
 

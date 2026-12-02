@@ -54,7 +54,7 @@ def test_svgp() raises:
     var variance = List[Float32](length=nq, fill=0)
     svgp_query_run(driver, SvgpQueryRequest(Int(q.unsafe_ptr()), Int(z.unsafe_ptr()), Int(alpha.unsafe_ptr()),
         Int(c.unsafe_ptr()), Int(mean.unsafe_ptr()), Int(variance.unsafe_ptr()), nq, m, d, gamma, kv, nv,
-        SVGP_VARIANCE_LATENT, False))
+        SVGP_VARIANCE_LATENT))
     for i in range(nq):  # small-loop: twenty query rows
         var a = Float64(mean[i])
         require(abs(a - want_mean[i]) <= 2e-3 + 2e-3 * abs(want_mean[i]),

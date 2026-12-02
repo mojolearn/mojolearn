@@ -144,6 +144,7 @@ from decomposition.host.pca_oracle import STATS_TPB, host_halving_sum
 from glm.host.glm_oracle import host_xty, host_fma_row_into
 from core.host_predict_threads import host_list_ptr
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
+from core.strided_walk import strided_ftz_sum
 
 
 #: The gate's negative control (see THE NEGATIVE CONTROL above).
@@ -162,16 +163,15 @@ def host_qnt_tiles(n: Int) -> Int:
 
 
 def host_qnt_fold(part: List[Float32], off: Int, tiles: Int) -> Float32:
-    """`qnt_fold_kernel`'s fold: lane t takes tiles t, t + STATS_TPB, ...
-    (`ftz(acc + p)`), then the halving tree, flushed."""
+    """The device tile fold (`glm/impl/qn/qn_tiled_multi.mojo` pass 2, and the
+    C == 1 fold): lane t's chain is the device's own body,
+    `core/strided_walk.mojo::strided_ftz_sum[STATS_TPB]` over tiles t,
+    t + STATS_TPB, ... (`ftz(acc + p)`); then the halving tree
+    (`pinned_block_sum`'s order, block-cooperative on the device), flushed."""
+    var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(part.unsafe_ptr()))
     var partials = List[Float32](length=STATS_TPB, fill=Float32(0.0))
     for t in range(STATS_TPB):
-        var acc = Float32(0.0)
-        var k = t
-        while k < tiles:
-            acc = ftz(acc + part[off + k])
-            k += STATS_TPB
-        partials[t] = acc
+        partials[t] = strided_ftz_sum[STATS_TPB](pp, 1, off, tiles, t, Float32(0.0))
     return ftz(host_halving_sum(partials))
 
 
@@ -548,10 +548,14 @@ struct HostGLM(Movable):
             var C = self.c
             var D = self.d
             var cd = C * D
-            # lane fam2-linear: QN_TILED_MULTI's order (`qntm_partial_kernel`
-            # / `qntm_fold_kernel`): per tile, every (class, feature) its own
-            # chain over the tile's rows ascending from 0.0, then the tile
-            # fold per cell; the same rule function as the device.
+            # lane fam2-linear: QN_TILED_MULTI's order (glm/impl/qn/qn_tiled_multi.mojo,
+            # passes 1 and 2): per tile, every (class, feature) its own chain
+            # over the tile's rows ascending from 0.0 -- the device's
+            # `strided_mul_add` step `identical_mul_add(x, dz, acc)`, walked
+            # here row-major across the cells (`host_fma_row_into`, its SIMD
+            # form lane for lane), the schedule kept -- then the tile fold per
+            # cell through the device's own lane chain (`host_qnt_fold`); the
+            # same rule function as the device.
             if qn_tiled_multi_shape(n, D, C):
                 var tiles = host_qnt_tiles(n)
                 var tpart = List[Float32](length=tiles * cd, fill=Float32(0.0))

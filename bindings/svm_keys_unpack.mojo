@@ -87,7 +87,6 @@ struct SvmKeys(Defaultable, Movable):
     var k_family_svc_native: PythonObject
     var k_family_svc_native_cache: PythonObject
     var k_family_svc_xn_kernels: PythonObject
-    var k_family_svc_xn_old_items: PythonObject
     var k_feature_names_in_: PythonObject
     var k_fit_intercept: PythonObject
     var k_fit_status_: PythonObject
@@ -221,7 +220,6 @@ struct SvmKeys(Defaultable, Movable):
         self.k_family_svc_native = PythonObject(None)
         self.k_family_svc_native_cache = PythonObject(None)
         self.k_family_svc_xn_kernels = PythonObject(None)
-        self.k_family_svc_xn_old_items = PythonObject(None)
         self.k_feature_names_in_ = PythonObject(None)
         self.k_fit_intercept = PythonObject(None)
         self.k_fit_status_ = PythonObject(None)
@@ -359,7 +357,6 @@ def _svm_keys_fill(nk: UnsafePointer[SvmKeys, MutUntrackedOrigin]) raises:
     nk[].k_family_svc_native = py_key("family_svc_native")
     nk[].k_family_svc_native_cache = py_key("family_svc_native_cache")
     nk[].k_family_svc_xn_kernels = py_key("family_svc_xn_kernels")
-    nk[].k_family_svc_xn_old_items = py_key("family_svc_xn_old_items")
     nk[].k_feature_names_in_ = py_key("feature_names_in_")
     nk[].k_fit_intercept = py_key("fit_intercept")
     nk[].k_fit_status_ = py_key("fit_status_")

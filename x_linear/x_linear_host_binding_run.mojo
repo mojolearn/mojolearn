@@ -4,7 +4,9 @@
 2026-11-12): the native publication of the CPU binding's linear entry tables,
 called once from the module builder. Typed Mojo only, no Python import
 (tools/python_free_dirs.sh). Moved word for word."""
-from core.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_X_LINEAR
+from core.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_TSQR
+from x_decomp.descriptor_schema import XD_ABI_NAME, XD_OPERATION_COUNT
+from x_linear.tsqr_descriptor_host import x_linear_tsqr_host_v1, X_LINEAR_TSQR_HOST_API
 from core.linear_fit_types import RIDGE_FIT_ABI
 from core.linear_entry_table_ext import xl_ops_publish
 from core.xlinear_member import xlinear_member_publish
@@ -21,6 +23,11 @@ def _publish_linear_entry_table() raises:
     var key = LinearEntryKey(GLOBAL_NUMERIC_MODE, 0)
     linear_table_publish[LINEAR_TABLE_X_LINEAR](key,
         Int(api[].entries.unsafe_ptr()), [String(RIDGE_FIT_ABI)], [1], [ridge_fit_host_v1])
+    # LinearRegression's TSQR table (x_linear/tsqr_descriptor_host.mojo; lane untangle-loads-2, 2026-12-02):
+    # the fit's route reads it here, not from the decomposition binding's LINEAR_TABLE_DECOMP.
+    var tsqr = X_LINEAR_TSQR_HOST_API.get_or_create_ptr()
+    linear_table_publish[LINEAR_TABLE_TSQR](key,
+        Int(tsqr[].entries.unsafe_ptr()), [String(XD_ABI_NAME)], [XD_OPERATION_COUNT], [x_linear_tsqr_host_v1])
     # The x_linear operations table (core/linear_entry_table_ext.mojo): the
     # native owner of the linear expansion estimators calls these entries.
     var ops = XLINEAR_OPS_HOST_API.get_or_create_ptr()

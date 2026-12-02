@@ -86,6 +86,11 @@ class AalenJohansenFitter(_CheckMixin):
     0.5
     """
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, alpha=0.05, jitter_level=0.0001, seed=None, calculate_variance=True, *, device=None):
         self.alpha = alpha
         self.jitter_level = jitter_level
@@ -210,6 +215,11 @@ class FineGrayFitter(_CheckMixin):
     knots = None
     breakpoints = None
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties="breslow", device=None):
         self.penalizer = penalizer
         self.l1_ratio = l1_ratio
@@ -329,6 +339,11 @@ class CauseSpecificCoxFitter(_CheckMixin):
     (2, 1)
     """
 
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
+
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties="efron", device=None):
         self.penalizer = penalizer
         self.l1_ratio = l1_ratio
@@ -364,8 +379,8 @@ class CauseSpecificCoxFitter(_CheckMixin):
         return _CALL(CS_FIT, (self, X, durations, event_observed, weights, entry, robust, fit_options,
                               _CauseCoxModel), _CONTEXT)
 
-    def predict_cumulative_incidence(self, X, times=None, *, event_of_interest):
-        """Cumulative incidence of one cause for each row of `X`, from all the causes' models.
+    def predict_cumulative_incidence(self, X, times=None, *, event_of_interest=None):
+        """Cumulative incidence of one cause, or of every cause, for each row of `X`, from all the causes' models.
 
         Parameters
         ----------
@@ -373,19 +388,25 @@ class CauseSpecificCoxFitter(_CheckMixin):
             Covariates.
         times : array-like or None, default None
             Times to read (sorted ascending in the result); None uses the models' baseline times.
-        event_of_interest : int
-            The cause to read.
+        event_of_interest : int or None, default None
+            The cause to read; None reads every cause in ``causes_`` order.
 
         Returns
         -------
         incidence : Array of shape (n_times, n_rows), float64
-            One row per time, one column per subject.
+            One row per time, one column per subject. With ``event_of_interest=None`` the shape is
+            (n_causes, n_times, n_rows), the block of each cause equal to its own read.
         """
         return _CALL(CS_PREDICT, (self, X, times, event_of_interest), _CONTEXT)
 
 
 class _AFTFitter(_CheckMixin):
     _KIND = _WEIBULL
+
+    # `device=` runs this class on the GPU or the CPU from one fitted state held in the instance dictionary, so
+    # `check` hands that state to its other-device twin (python/mojolearn/_check_both.py `on_device`; lane
+    # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
+    _mojolearn_device = True
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *,
                  device=None):

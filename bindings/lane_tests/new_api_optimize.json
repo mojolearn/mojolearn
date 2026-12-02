@@ -1,0 +1,7 @@
+{
+ "_doc": [
+  "DECLARED (lane verify-new-api, 2026-12-02): the lane of tools/identity_lanes/new_api_optimize.py, the optimize",
+  "results' digest_: the same calls and bindings as fn-optimize-minimize and fn-optimize-qp (optimize.json)."
+ ],
+ "fn-optimize-results-digest": "optimize"
+}

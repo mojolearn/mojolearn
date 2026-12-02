@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Existing class-weight kernels behind the fixed typed descriptor."""
+# Family-neutral (lane untangle-loads-2, 2026-12-02; moved from xtrees/label_weights_native.mojo with its kernels,
+# core/label_weights_kernels.mojo): registered by `_mojolearn_x_trees` (forests, AdaBoost) AND by the linear
+# binding `_mojolearn_estimators` (LogisticRegression, LinearSVC class weights), each from its own closure, so a
+# linear lane no longer loads the tree family's binding. Both registrations publish one process slot per column and
+# mode (`LABEL_WEIGHTS_API`): the first binding loaded creates it, the other reads the same descriptor.
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr
@@ -9,9 +14,9 @@ from core.label_weights_native_api import (
     LABEL_WEIGHTS_ABI, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
     LabelWeightsRequest, LabelWeightsKernels, label_weights_dispatch,
 )
-from xtrees.glue_device import code_counts_device, code_counts_host, class_rows_device, class_rows_host
-from xtrees.ops import mul_f32
-from xtrees.ops_device_elem import mul_f32_device
+from core.label_weights_kernels import (
+    code_counts_device, code_counts_host, class_rows_device, class_rows_host, mul_f32, mul_f32_device,
+)
 
 
 struct XTreeLabelWeights(LabelWeightsKernels):

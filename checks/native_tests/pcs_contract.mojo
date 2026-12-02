@@ -13,7 +13,7 @@ from core.neighbors_native_driver import XnDriver
 from core.pcs_native_api import PCSOptions, PCSFitPlan, PCSNativeDriver, pcs_options, pcs_seed_word, pcs_feature_width
 from x_neighbors.descriptor_schema import xn_operation_id
 
-comptime PCS_CONTRACT_FIXTURES = 34
+comptime PCS_CONTRACT_FIXTURES = 33
 
 
 def wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -32,11 +32,11 @@ def wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
                 require(na == 2 and np == 3 and nf == 0, "PCS draw envelope")
                 require(a[0] == 13 and a[1] == 17 and p[0] == 4294967295 and p[1] == 32 and p[2] == 21,
                     "PCS seed/component/hash-count fields")
-            elif operation == xn_operation_id("pcs") or operation == xn_operation_id("pcs_resident"):
+            elif operation == xn_operation_id("pcs_resident"):
+                # The one-thread-per-row `pcs` route left with its op (lane dead-ops, 2026-12-02).
                 require(na == 4 and np == 5 and nf == 2 and ff != 0, "PCS query envelope")
                 var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-                var old = operation == xn_operation_id("pcs")
-                require(a[0] == (11 if old else 23) and a[1] == 13 and a[2] == 17 and a[3] == 19,
+                require(a[0] == 23 and a[1] == 13 and a[2] == 17 and a[3] == 19,
                     "PCS route and address fields")
                 require(p[0] == 60 and p[1] == 6 and p[2] == 7 and p[3] == 32 and p[4] == 3,
                     "PCS row/feature/augmented/component/degree fields")
@@ -63,7 +63,10 @@ def rejected_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     return 1
 
 
-def fixture(unit: Int) raises:
+def fixture(case_index: Int) raises:
+    # Case 28 (the old `pcs` query route) left with the `pcs` op (lane dead-ops, 2026-12-02); the
+    # later cases keep their bodies under their old numbers.
+    var unit = case_index if case_index < 28 else case_index + 1
     if unit < 5:
         var degree = 1 if unit == 0 else (3 if unit == 1 else (7 if unit == 2 else (1 if unit == 3 else 2)))
         var components = 1 if unit == 0 else (32 if unit == 1 else (17 if unit == 2 else (4097 if unit == 3 else 1)))
@@ -136,8 +139,7 @@ def fixture(unit: Int) raises:
         elif unit == 30:
             driver.require_draw()
         else:
-            var old = unit == 28
-            driver.query(plan.query(11 if old else 23, 13, 17, 19, 60, 0.1, 1e-50, old))
+            driver.query(plan.query(23, 13, 17, 19, 60, 0.1, 1e-50))
     elif unit < 33:
         var refused = False
         try:

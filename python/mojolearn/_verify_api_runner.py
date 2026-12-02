@@ -63,13 +63,11 @@ OPTIMIZER_DEVICE_METHODS=frozenset(('params_to_device','params_to_host','grads_t
     'grads_to_host','param_device','step_device'))
 DEVICE_ONLY_CLASSES=frozenset(('ParallelByteLanguageModelTrainer',))
 DEVICE_ONLY_METHODS=frozenset((('Embedding','to_device'),))
-# Kaplan-Meier and the log-rank tests run on the host cores and refuse device='gpu' by name (lane survival-1;
-# their TARGETS rows lane audit-verify, 2026-11-29).
-# select_features_by_iv is a host step over a binning table and refuses device='gpu' by name
-# (bindings/prep_scorecard_native_door.mojo, `function_device_admit` with no GPU implementation); its GPU side
-# failed the endpoint checks of the L40S selftests of rounds 11 and 12 (lane smoke4-recipes-1, 2026-12-01).
-CPU_ONLY_CLASSES=frozenset(('mojolearn.KaplanMeierFitter','mojolearn.logrank_test',
-                            'mojolearn.multivariate_logrank_test','mojolearn.select_features_by_iv'))
+# Public names with no GPU form: their GPU side records 'cpu only' and the CPU capture is their witness. Empty since
+# lane gpu-owed-2 (2026-12-02): Kaplan-Meier and select_features_by_iv left it in lane gpu-owed (survival/km_device.mojo,
+# SC_OP_IV_SELECT), and logrank_test and multivariate_logrank_test, which have run on the device since lane
+# cov-audit-all (survival/survival_device.mojo logrank_zv_device), now leave it too: both sides capture them.
+CPU_ONLY_CLASSES=frozenset()
 #: `devices=` drivers whose workers run on the installation's own set whatever
 #: side their member carries (Andrew, 2026-11-24: the parallel drivers keep
 #: `devices=`; verify takes their one digest and lists them single-sided).

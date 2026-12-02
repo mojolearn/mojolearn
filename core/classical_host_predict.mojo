@@ -110,6 +110,7 @@ from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.rows_log_word import log_or_inf
 
+from core.pinned_nt_cell import pinned_nt_cell
 from checks.numerics import (
     ftz,
     identical_div,
@@ -142,18 +143,12 @@ comptime CLASSICAL_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 def host_pinned_cell_ptr(
     x: HostF32Ptr, x_off: Int, y: HostF32Ptr, y_off: Int, k: Int,
 ) -> Float32:
-    """One cell of `pinned_gemm_nt_kernel` (`core/gemm.mojo:52-62`):
-
-        var acc = Float32(0.0)
-        for p in range(k):
-            acc = ftz(identical_mul_add(ftz(x[i*k+p]), ftz(y[j*k+p]), acc))
-        z[cell] = ftz(Float32(0.0) + ftz(acc))
-
-    `x_off` is `i * k`, `y_off` is `j * k`. The final `0.0 + acc` turns a
-    `-0.0` accumulator into `+0.0`, and is kept for that reason. THE ONE
-    SPELLING: `host_pinned_cell` and every `_into` entry call this."""
-    var acc = Float32(0.0)
+    """One cell of `pinned_gemm_nt_kernel` / `pinned_gemm_nt_gram_kernel`:
+    `core/pinned_nt_cell.mojo::pinned_nt_cell`, the body those kernels call.
+    `x_off` is `i * k`, `y_off` is `j * k`. `host_pinned_cell` and every
+    `_into` entry call this."""
     comptime if CLASSICAL_HOST_SABOTAGE:
+        var acc = Float32(0.0)
         # THE SABOTAGE ARM: the same fold, walked DESCENDING. Wrong on
         # purpose; see CLASSICAL_HOST_SABOTAGE.
         for q in range(k):
@@ -162,11 +157,9 @@ def host_pinned_cell_ptr(
                 ftz(x.unsafe_load(x_off + p)), ftz(y.unsafe_load(y_off + p)), acc
             ))
         return ftz(Float32(0.0) + ftz(acc))
-    for p in range(k):
-        acc = ftz(identical_mul_add(
-            ftz(x.unsafe_load(x_off + p)), ftz(y.unsafe_load(y_off + p)), acc
-        ))
-    return ftz(Float32(0.0) + ftz(acc))
+    else:
+        # The device kernels' one cell body (core/pinned_nt_cell.mojo): the rtf step on every column.
+        return pinned_nt_cell(x, x_off, y, y_off, k)
 
 
 def host_pinned_cell(

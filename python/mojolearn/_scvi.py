@@ -10,6 +10,9 @@
 # per call, by a Python lookup on the device word; now no binding is chosen in Python).
 """scVI, the single-cell variational autoencoder, in Mojolearn."""
 from . import _backend
+from . import _digest_fields
+from . import _digest_rows_neural  # noqa: F401 - SCVI's digest row (lane verify-new-api), before the class
+from ._mode import CheckMixin as _CheckMixin
 
 __all__ = ["SCVI"]
 
@@ -160,6 +163,14 @@ class SCVI:
         self.n_epochs_kl_warmup, self.n_steps_kl_warmup = n_epochs_kl_warmup, n_steps_kl_warmup
         self.max_kl_weight, self.min_kl_weight, self.warm_start = max_kl_weight, min_kl_weight, warm_start
         self.random_state, self.device = random_state, device
+
+    # `digest_` and `training_digest_` (lane verify-new-api, 2026-12-02): the shared properties of _mode.CheckMixin
+    # (one native call each), without CheckMixin's `check`, which answers rows by predict or transform, which this
+    # estimator does not have. The digest: `params_`, the fitted sizes and the architecture parameters
+    # (python/mojolearn/_digest_rows_neural.py); `training_digest_`: `loss_curve_`, `validation_curve_` and
+    # `n_epochs_`. Nothing per call.
+    digest_ = vars(_CheckMixin)["digest_"]
+    training_digest_ = vars(_CheckMixin)["training_digest_"]
 
     def fit(self, X, batch=None, labels=None):
         """Train on the counts X (n_cells, n_genes), dense or a CSR sparse matrix, with optional integer batch
@@ -396,3 +407,7 @@ class SCVI:
             The fitted estimator.
         """
         return _CALL(11, cls, (dir_path, adata, prefix, device, kwargs), _HOST)
+
+
+# glue: once, the class's rows of the digest tables (CheckMixin declares only its own subclasses)
+_digest_fields.declare(SCVI)

@@ -66,8 +66,8 @@ keeps `device_tree_check` able to compare the two paths cell for cell.
 ==========================================================================
 """
 
+from ensemble.pcg_body import PCGenerator
 from extratrees.checks.pcg_rng import (
-    PCGenerator,
     SplitKey,
     key_for,
     uniform_int_u32,

@@ -12,8 +12,10 @@ ONE UPLOAD OF EACH OPERAND, ONE LAUNCH, ONE DOWNLOAD OF EACH RESULT. Every launc
                                        by nature; the states (and filtfilt's forward pass) live in a device
                                        workspace the launch sizes, never in the thread's frame (AGENTS.md part 6:
                                        a per-thread frame is reserved for every device thread)
-The host does no arithmetic on values between the upload and the download: the coefficient and initial-state
-tables are made on the host by the door (float64 designs rounded once) and uploaded with the input.
+The host does no arithmetic on values between the upload and the download: a filter's coefficient and
+initial-state tables are made by the door (float64 designs rounded once) and uploaded with the input. The public
+designs (get_window, firwin, butter, cheby1, cheby2, lfilter_zi, sosfilt_zi) run here as SIG_OP_DESIGN
+(signal/device/design_device.mojo, lane gpu-owed-2).
 WELCH (welch, periodogram): sig_wstat_kernel (one thread per segment: its mean and slope), sig_wseg_kernel (one per
 segment word: detrended, windowed), the FFT family's device pass over every segment at once
 (x_fft/device/fft_device.mojo `fft_device_pass`, on this binding's context, its tables kept in the FFT family's
@@ -39,7 +41,8 @@ from signal.sig_plan import (
 from signal.changepoint import (
     pelt_body, bocpd_body, pelt_int_words, pelt_d64_words, bocpd_d64_words, pelt_check,
 )
-from signal.sig_plan import SIG_OP_PELT, SIG_OP_BOCPD
+from signal.sig_plan import SIG_OP_PELT, SIG_OP_BOCPD, SIG_OP_DESIGN
+from signal.device.design_device import design_run_device
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 
@@ -513,6 +516,11 @@ def sig_run_device(p: SigProgram) raises:
     """RUN on the device: the operands up once, one launch (two for lfilter's FIR form with final states), the
     results down once."""
     var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+    if p.op == SIG_OP_DESIGN:
+        # lane gpu-owed-2 (2026-12-02): the designs on the device (signal/device/design_device.mojo); before, the
+        # door made them on the host for every device
+        design_run_device(ctx, p)
+        return
     if p.op == SIG_OP_PELT or p.op == SIG_OP_BOCPD:
         _changepoint_device(ctx, p)
         return

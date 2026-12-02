@@ -643,7 +643,7 @@ def cat_hfold_unit(t: Int, f: FP, q: IP):
     """q = [H, nb, d, K, NCAT, CMAX, W, OUT]; t = (j*K + k)*CMAX + v: the
     block histograms of (feature j, class k, category v), blocks ascending:
     an exact integer count (W >= 0: the weights folded from zero) into
-    OUT[t], cat_counts' layout. Slots v >= NCAT[j] are left as they are."""
+    OUT[t], the (j*K + k)*CMAX + v layout of the category counts. Slots v >= NCAT[j] are left as they are."""
     var H = p(q, 0)
     var nb = p(q, 1)
     var d = p(q, 2)

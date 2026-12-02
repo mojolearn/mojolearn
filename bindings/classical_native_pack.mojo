@@ -44,7 +44,7 @@ from providers.python.linear_route_boundary_door import linear_route_call, linea
 from providers.python.device_route_boundary_door import device_route_clear
 from bindings.classical_keys_unpack import classical_keys, ClassicalKeys
 from bindings.operation_names_classical import (
-    CLASSICAL_TREES_FIRST, CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
+    CLASSICAL_LEAF_TREES_DOOR, CLASSICAL_LEAF_FAMILY_DOOR, CLASSICAL_LEAF_COMPOSITION_DOOR,
     CLASSICAL_LEAF_CLUSTER_DOOR, CLASSICAL_LEAF_METRICS_DOOR, CLASSICAL_LEAF_LINALG_DOOR, CLASSICAL_LEAF_PARALLEL_DOOR,
     CLASSICAL_OPN_ARCHIVE_NPZ, CLASSICAL_OPN_ARCHIVE_SAVE, CLASSICAL_OPN_FITTED_DIGEST,
     CLASSICAL_OPN_GETATTRIBUTE, CLASSICAL_OPN_GET_PARAMS,
@@ -224,7 +224,8 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         # The door leaves are the negative codes (bindings/operation_names_classical.mojo: OP_LEAF_NONE = -1,
         # CLASSICAL_LEAF_TREES_DOOR = -2, CLASSICAL_LEAF_FAMILY_DOOR = -3, CLASSICAL_LEAF_COMPOSITION_DOOR = -4,
         # CLASSICAL_LEAF_CLUSTER_DOOR = -5 .. CLASSICAL_LEAF_PARALLEL_DOOR = -8); this door's own leaves are
-        # 0 .. 25 and the tree door's CLASSICAL_TREES_FIRST = 26 .. 48. Lane perf-fix-12a (perf-audit-11 A8): the
+        # 0 .. 25 and the host saved-model block CLASSICAL_TREES_FIRST = 26 .. 48 is sent as
+        # CLASSICAL_LEAF_COMPOSITION_DOOR (lane untangle-loads-2). Lane perf-fix-12a (perf-audit-11 A8): the
         # door tests sit under one `operation < 0` test and the tree range beside it, so a classical leaf pays
         # 2 compares before its own chain (it paid 6), a tree leaf 2 (it paid 3); the tests inside keep their
         # order and every negative code reaches the branch it reached before (a code no branch takes, an
@@ -272,8 +273,11 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
                     nk[].door_table = args[0]
                     var sets = classical_door_sets()
                     return sets.steal_data()
-        elif operation >= CLASSICAL_TREES_FIRST:
-            return classical_door_call(nk[].door_table, nk[].k_trees_native_call, "trees_native_call", args_ptr)
+        # TOMBSTONE (lane untangle-loads-2, 2026-12-02): `elif operation >= CLASSICAL_TREES_FIRST` forwarded the
+        # host saved-model block to the tree door. The table now sends that whole block to the composition door
+        # (`sent` = CLASSICAL_LEAF_COMPOSITION_DOOR, bindings/classical_door_routes.mojo
+        # `classical_composition_classical_leaf`), so no positive leaf at or above it reaches here. Code
+        # recoverable at 55f7b25ed1.
         if operation == CLASSICAL_OPN_OPERATION_CODES:
             # Read once at import by python/mojolearn/_native_ops.py.
             var names = operation_code_names()

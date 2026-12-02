@@ -113,9 +113,13 @@ def test_guard_keeps_none_passive_subclasses_and_native_dictionary_boundary():
 def test_connections_follow_installers_and_refresh_only_on_new_module_import():
     source = (ROOT / 'python/mojolearn/_families.py').read_text()  # the package's class connections
     assert source.index('_connect_family_layouts(') > source.index('_connect_declared_constructors(_declared_constructor_setters)')
-    # the trees' default members, entered by the tree door (`after_constructors`, lane hub-reach-1)
+    # the trees' default members, entered by the parts whose owner reads them (`after_constructors`, lane
+    # hub-reach-1; moved off the tree door by lane untangle-loads)
     assert source.index('_connect_family_layouts(') < source.index('for connect_defaults in tuple(AFTER_CONSTRUCTORS)')
+    for part in ('_trees_stacking', '_trees_calibration', '_trees_multioutput'):
+        text = (ROOT / ('python/mojolearn/%s.py' % part)).read_text()
+        assert '_after_constructors(_connect_estimator_defaults)' in text
     trees = (ROOT / 'python/mojolearn/_expansion_trees.py').read_text()
-    assert '_after_constructors(_connect_estimator_defaults)' in trees
+    assert '_after_constructors(' not in trees
     lazy = (ROOT / 'python/mojolearn/_expansion_sequence.py').read_text()
     assert 'connect_family_layouts(sys.modules[__package__])' in lazy

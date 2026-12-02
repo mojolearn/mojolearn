@@ -15,6 +15,7 @@ column (`MOJOLEARN_PAR_DEVICES=0,1`); no host binding restates this driver.
 """
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
 from std.os import getenv
 from std.sys.compile import is_defined
@@ -119,7 +120,7 @@ def parallel_knn_rows(
             # Check-only arm: later owners read their query rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var qv = queries.create_sub_buffer[DType.float32](source*d, rows*d)
         var nv = query_norm.create_sub_buffer[DType.float32](source, rows)
         var q = peer_clone(ctx, device, qv)

@@ -68,15 +68,13 @@ def _f32_scalar(v):
 _UNFUSED_KNN = os.environ.get("MOJOLEARN_XN_UNFUSED_KNN", "") == "1"
 #: A/B arm: KNNImputer.transform over every cell instead of the missing ones.
 _UNCOMPACT_IMPUTE = os.environ.get("MOJOLEARN_XN_UNCOMPACT_IMPUTE", "") == "1"
-#: A/B arm: the one-item forms these replaced (PolynomialCountSketch's
-#: per-row `pcs`, LabelSpreading's per-cell-degree `ls_laplacian`, PageRank's
-#: dangling rows in Python).
-_OLD_ITEMS = os.environ.get("MOJOLEARN_XN_OLD_ITEMS", "") == "1"
+# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm: the one-item forms the tiled, resident and fused
+# operations replaced) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
 # The A/B arms above as the LocalOutlierFactor / NearestCentroid / KNNImputer
 # owner reads them (bindings/neighbors_local_native_door.mojo): the import-time values.
 _native_family_bridge.tables(family_xn_loc_flags={"unfused_knn": _UNFUSED_KNN,
-                                                  "uncompact_impute": _UNCOMPACT_IMPUTE,
-                                                  "old_items": _OLD_ITEMS})
+                                                  "uncompact_impute": _UNCOMPACT_IMPUTE})
 # The shared native label, weight and score steps those owners read
 # (bindings/classical_labels_door.mojo: encode/decode, accuracy, the base helpers).
 from ._native_labels_bridge import label_context as _label_context  # noqa: E402
@@ -185,7 +183,7 @@ class _XNeighbors(NumericModeMixin):
         m = R.shape[0]
         dist = _empty_out((n, k), "<f4")
         idx = empty((n, k), "<i4")
-        self._op("knn_sq" if _OLD_ITEMS else "knn_sq_tiled", [(Q, 0), (R, 0), (dist, 1), (idx, 1)],
+        self._op("knn_sq_tiled", [(Q, 0), (R, 0), (dist, 1), (idx, 1)],
                  (n, m, d, k, 1 if exclude_self else 0))
         return dist, idx
 

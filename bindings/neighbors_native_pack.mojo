@@ -4,7 +4,6 @@
 # draw/sketch/FFT kernels and the existing route defaults remain unchanged.
 # The PACK half of the former `bindings/neighbors_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/neighbors_native_unpack.mojo`.
-from std.os import getenv
 from std.python import PythonObject
 from bindings.py_balanced import py_type, py_setitem
 from bindings.classical_arrays_door import classical_address
@@ -48,9 +47,10 @@ def _pcs_transform(settings: PythonObject, binding: PythonObject, x: ArrayMetada
     var bit_hash = _pcs_hash(family_field(settings, "bitHash_"), plan.options.degree, "bitHash_", context, bit_pin)
     plan.admit_hash_widths(index_hash.source.cols, bit_hash.source.cols)
     var dst = pcs_output(plan.output_shape(x.source.rows), context)
-    var old_items = getenv("MOJOLEARN_XN_OLD_ITEMS") == "1"
+    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
     var request = plan.query(x.source.addr, index_hash.source.addr, bit_hash.source.addr,
-        Int(py=classical_address(dst)), x.source.rows, gamma, coef0, old_items)
+        Int(py=classical_address(dst)), x.source.rows, gamma, coef0)
     try:
         pcs_run_query(binding, request)
     finally:

@@ -8,8 +8,7 @@ family's existing typed RUN, core/scaler_core.mojo (`scaler_standard_fit_core`,
 through `ScalerTableCalls` built from the `DeviceRoute` it is handed: `entry`
 the scaler kernel entry (prep table PREP_TABLE_SCALER), `second` the x_prep
 transport entry (the programs), `flags` bit SCALER_ROUTE_DIRECT: the direct
-kernels are used (the image's answer and MOJOLEARN_SCALER_DIRECT, read once
-at the caller's UNPACK). The same calls the doors make
+kernels are used (the image's answer, read once at the caller's UNPACK). The same calls the doors make
 (bindings/scaler_native_door.mojo, bindings/minmax_native_door.mojo). No
 kernel is touched. No score (neither class has one).
 

@@ -41,7 +41,7 @@
 #   runtime-qualify  tools/release_runtime_installed.py run against GATE_WHEELS (runtime-<vendor> ledger
 #            evidence, per unit: runtime-units-<class>/ receipts, earlier receipts from runtime-units-prior.tgz),
 #            bounded by GATE_RUNTIME_MINUTES, recorded under out/runtime-<vendor>/, never the verdict; with
-#            GATE_RUNTIME_CPU=1 (NVIDIA) also runtime-cpu (out/runtime-cpu/);
+#            GATE_RUNTIME_CPU=1 (NVIDIA) also runtime-cpu (out/runtime-cpu/), side by side with it;
 #   hard-done  the job's verdict is settled (identity, shardcheck, device checks): out/gate-hard.json, the reports
 #            copied into $MOJOLEARN_RESULTS_DIR/out and uploaded AT ONCE as a `hard` snapshot
 #            (tools/box_persist_run.sh --snapshot ... hard), so tools/ops/release_gate.py brings them home and the
@@ -535,7 +535,10 @@ PHASE=runtime-qualify
 # closure are unchanged on this device class is reused, not run. A source commit whose producer predates the
 # unit flags runs it without them.
 # GATE_RUNTIME_CPU=1 (the NVIDIA job): runtime-cpu as well, the same producer with --vendor cpu
-# (MOJOLEARN_VENDOR=cpu for the qualifier only; never timed), after runtime-<vendor>, in what the cap leaves.
+# (MOJOLEARN_VENDOR=cpu for the qualifier only; never timed), SIDE BY SIDE with runtime-<vendor> (box-parallel,
+# 2026-12-02): it needs no GPU, so it fills the cores the GPU-memory-bound runtime-<vendor> leaves (128 cores on the
+# L40S pod, ~15 GPU units); before, it waited for runtime-<vendor> and ran in what the cap left. Each qualifier admits
+# a unit only while the pod's free memory holds one more, so the two share the memory as well.
 UNIT_FLAGS=0
 MS_RESERVE=0
 [ "${#GATE_WHEELS[@]}" -eq 0 ] || MS_RESERVE=${GATE_MEASURE_SMOKE_MINUTES:-90}
@@ -591,9 +594,14 @@ run_runtime() {
 }
 if [ "${GATE_RUNTIME_MINUTES:-0}" != 0 ] && [ "${#GATE_WHEELS[@]}" -gt 0 ]; then
     wheel_args=(); for w in "${GATE_WHEELS[@]}"; do wheel_args+=(--wheel "$w"); done
-    run_runtime "$GATE_VENDOR" "$GATE_VENDOR-$GATE_TARGET"
+    cpu_pid=
     if [ "${GATE_RUNTIME_CPU:-0}" = 1 ]; then
-        run_runtime cpu "cpu-linux-$(uname -m)"
+        run_runtime cpu "cpu-linux-$(uname -m)" &
+        cpu_pid=$!
+    fi
+    run_runtime "$GATE_VENDOR" "$GATE_VENDOR-$GATE_TARGET"
+    if [ -n "$cpu_pid" ]; then
+        wait "$cpu_pid" || say "runtime qualifier (cpu) wrapper exited $? (its report is under out/runtime-cpu)"
     fi
 fi
 disk_line runtime-qualify

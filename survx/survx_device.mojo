@@ -68,7 +68,7 @@ from survx.aft import (
 from survx.reads import (
     READ_AFT, READ_CSH, READ_FG, READ_AJ, R_LEN, R_OP, R_M, R_P, R_NT, R_KIND, R_READ, R_K, R_WHICH, R_NB, R_EPS,
     R_LOGS, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE, R_DST, R_NPARAMS, R_NDST, request_ptr, word_at,
-    aft_read_body, csh_read_body, fg_read_body, aj_read_body,
+    aft_read_body, csh_read_row, fg_read_body, aj_read_body,
 )
 
 comptime SURVX_TPB = 128
@@ -103,8 +103,8 @@ def k_survx_csh(x: WP64, p: Int32, mean: WP64, params: WP64, k_count: Int32, whi
     var i = _tid()
     if i >= Int(m):
         return
-    csh_read_body(i, x, Int(p), mean, params, Int(k_count), Int(which), base_t, Int(u_count), hazard, times,
-                  Int(nt), work + i * Int(k_count), dst, Int(m))
+    csh_read_row(i, x, Int(p), mean, params, Int(k_count), Int(which), base_t, Int(u_count), hazard, times,
+                 Int(nt), work + i * Int(k_count), dst, Int(m))
 
 
 def k_survx_fg_at(times: WP64, nt: Int32, base_t: WP64, nb: Int32, at_idx: IP32):

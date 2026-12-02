@@ -42,6 +42,7 @@ from . import _backend as _optimize_backend
 from . import _native_family_bridge as _optimize_bridge
 from ._mode import CheckMixin as _CheckMixin
 from . import _digest_rows_optimize  # noqa: F401 - this family's digest rows, at its import (lane cov-nf-b)
+
 from ._optimize_usermodel import UserObjective  # lane nf-usermodels (2026-12-01): an objective stated as a program
 
 __all__ = ["solve_qp", "linprog", "minimize", "OptimizeResult", "QPResult", "QPInfo", "UserObjective"]
@@ -299,7 +300,7 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, None), met
 
 
 def minimize(fun, x0, args=(), method="L-BFGS-B", jac=None, bounds=None, tol=None, options=None, *,
-             numeric_mode=None, device=None):
+             constraints=(), numeric_mode=None, device=None):
     """Minimize a built-in objective from ``x0``, as ``scipy.optimize.minimize``.
 
     ``fun`` names the objective; its data are ``args``:
@@ -318,20 +319,28 @@ def minimize(fun, x0, args=(), method="L-BFGS-B", jac=None, bounds=None, tol=Non
         The starting point; a batch of starting points (or of problems) solves them together.
     args : tuple
         The objective's data, as above; each array may carry the leading batch axis.
-    method : {'L-BFGS-B', 'Nelder-Mead'}, default 'L-BFGS-B'
+    method : {'L-BFGS-B', 'Nelder-Mead', 'SLSQP'}, default 'L-BFGS-B'
         ``'L-BFGS-B'`` without bounds: L-BFGS with the analytic gradient and a backtracking line search (step halved
         until the Armijo condition holds; scipy's More-Thuente search is not used). ``'Nelder-Mead'``: scipy's
-        simplex method (``adaptive=False``).
+        simplex method (``adaptive=False``). ``'SLSQP'``: sequential quadratic programming under linear
+        ``constraints`` and ``bounds`` (a BFGS model of the Hessian, each step's quadratic program solved in its
+        dual, a backtracking search on an L1 merit function).
     jac : None or True
-        The analytic gradient is always used (``True`` is accepted for L-BFGS-B).
-    bounds : None
-        Bounds are not available.
+        The analytic gradient is always used (``True`` is accepted for L-BFGS-B and SLSQP).
+    bounds : None or sequence of (min, max) pairs
+        SLSQP only: one pair per variable, None in a pair is no bound.
     tol : float, optional
         L-BFGS-B: ``ftol`` and ``gtol``; Nelder-Mead: ``xatol`` and ``fatol``.
     options : dict, optional
         L-BFGS-B: ``maxcor`` (10), ``ftol`` (2.2e-9), ``gtol`` (1e-5), ``maxiter`` (15000), ``maxls`` (20).
+        SLSQP: ``ftol`` (1e-6, the stop on the change of the objective and on the constraint violation),
+        ``maxiter`` (100), ``maxls`` (20).
         Nelder-Mead: ``maxiter`` and ``maxfev`` (200 n each), ``xatol`` and ``fatol`` (1e-4). ``disp`` must be False.
         An unknown key raises.
+    constraints : dict or sequence of dict, default ()
+        SLSQP only: linear constraints in scipy's dict form with ``fun(x) = A x - b``: ``{"type": "eq", "A": A,
+        "b": b}`` for ``A x - b = 0`` and ``{"type": "ineq", "A": A, "b": b}`` for ``A x - b >= 0``, ``A`` of
+        shape ``(k, n)`` or ``(n,)``. They are shared by every problem of a batch.
     numeric_mode : {'identical', 'fast'}, optional
         The numeric tier; None uses the package default.
     device : {None, 'gpu', 'cpu'}, default None
@@ -340,7 +349,7 @@ def minimize(fun, x0, args=(), method="L-BFGS-B", jac=None, bounds=None, tol=Non
     Returns
     -------
     OptimizeResult
-        ``x``, ``fun``, ``jac`` (L-BFGS-B), ``nit``, ``nfev``, ``status``, ``success`` and ``message``. The
+        ``x``, ``fun``, ``jac`` (L-BFGS-B, SLSQP), ``nit``, ``nfev``, ``status``, ``success`` and ``message``. The
         computation is float32.
 
     Examples
@@ -354,5 +363,6 @@ def minimize(fun, x0, args=(), method="L-BFGS-B", jac=None, bounds=None, tol=Non
     >>> many.x.shape
     (256, 2)
     """
-    return _DOOR(3, (OptimizeResult(), fun, x0, args, method, jac, bounds, tol, options, numeric_mode, device),
+    return _DOOR(3, (OptimizeResult(), fun, x0, args, method, jac, bounds, tol, options, numeric_mode, device,
+                     constraints),
                  _CONTEXT)

@@ -40,12 +40,10 @@ def test_constructor_params_and_fitted_state_are_native():
         m.set_params(unknown=True)
 
 
-@pytest.mark.parametrize("blocked", ["0", "1"])
 @pytest.mark.parametrize("rows", [13, 2049])
 @pytest.mark.parametrize("missing", [False, True])
 @pytest.mark.parametrize("copy", [False, True])
-def test_existing_maxabs_paths_and_output_ownership_are_native(blocked, rows, missing, copy, monkeypatch):
-    monkeypatch.setenv("MOJOLEARN_XPREP_BLOCKED", blocked)
+def test_existing_maxabs_paths_and_output_ownership_are_native(rows, missing, copy):
     x = _data(rows, missing)
     before = x.tobytes()
     m = ml.MaxAbsScaler(copy=copy)

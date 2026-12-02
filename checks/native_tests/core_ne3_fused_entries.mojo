@@ -495,7 +495,7 @@ def _lp_fit(driver: XnDriver, b: Blobs, spreading: Bool, knn: Bool, gamma: Float
     if knn:
         dist = List[Float32](length=n * k, fill=0)
         idx = List[Int32](length=n * k, fill=0)
-        _op(driver, xn_semi_knn_sq_request(False, xa, xa, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), n, n, d, k,
+        _op(driver, xn_semi_knn_sq_request(xa, xa, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), n, n, d, k,
                                            Int(status.unsafe_ptr())))
         cols = List[Int32](length=n * k, fill=0)
         vals = List[Float32](length=n * k, fill=0)

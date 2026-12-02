@@ -414,8 +414,8 @@ def host_brute_eps_row(
     var out = List[Int32]()
     var x_base = q * n_cols
     if metric == DBSCAN_METRIC_PRECOMPUTED:
-        # `eps_precomputed_neigh_kernel` (DEVIATION 5114): row q of the
-        # distance matrix against `Float32(eps)`.
+        # the device precomputed-neighbourhood kernel (DEVIATION 5114): row q of the
+        # distance matrix against `Float32(eps)` (one comparison, no arithmetic).
         for j in range(n_rows):
             if x[x_base + j] <= thresh:
                 out.append(Int32(j))
@@ -799,8 +799,8 @@ def host_dbscan_fit(
                 col_ind.append(rows[q][p])
             row_ptr[q + 1] = len(col_ind)
 
-    # core_points_kernel: vd >= min_pts, vd the row's neighbor count (the
-    # row itself included, its distance being zero).
+    # the device core-points kernel's rule (one comparison): vd >= min_pts, vd the row's neighbor
+    # count (the row itself included, its distance being zero).
     var core = List[UInt8](length=n_rows, fill=UInt8(0))
     var min_pts = min_samples
     if has_weights:

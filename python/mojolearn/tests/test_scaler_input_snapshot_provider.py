@@ -12,13 +12,11 @@ __mojolearn_user_boundary__ = True
 
 
 @pytest.mark.parametrize('name', ['StandardScaler', 'MinMaxScaler'])
-@pytest.mark.parametrize('direct', ['0', '1'])
 @pytest.mark.parametrize('layout', ['native', 'strided', 'bigendian', 'readonly', 'array_view', 'mapped_array'])
-def test_fit_transform_reuses_preparation_and_preserves_copyback(name, direct, layout, monkeypatch):
-    monkeypatch.setenv('MOJOLEARN_SCALER_DIRECT', direct)
+def test_fit_transform_reuses_preparation_and_preserves_copyback(name, layout, monkeypatch):
     x = np.arange(27, dtype=np.float32).reshape(9, 3) / 8
     # A NaN forces the combined entry's normal fallback after its initial
-    # snapshot; direct=0 covers the route with no combined attempt.
+    # snapshot.
     x[1, 1] = np.nan
     cls = getattr(ml, name)
     expected = cls().fit(x).transform(x)

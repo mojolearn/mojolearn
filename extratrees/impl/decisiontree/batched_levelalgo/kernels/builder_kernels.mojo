@@ -89,9 +89,9 @@ def split_not_valid(
 from std.math import ceil
 from std.sys.compile import is_defined
 
+from ensemble.pcg_body import PCGenerator
 from extratrees.checks.pcg_rng import (
     FNV1A32_BASIS,
-    PCGenerator,
     fmix32,
     fnv1a32,
     uniform_int_u64,

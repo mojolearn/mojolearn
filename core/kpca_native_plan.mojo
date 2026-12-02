@@ -155,7 +155,7 @@ struct KPCACenteredQuery(Movable):
     var centered: KPCAScratch
 
     def __init__(out self, driver: KPCANeighborDriver, r: KPCAQueryRequest) raises:
-        # The old-items route is retained as its original sequence. All
+        # The centered query (an empty query or no components). All
         # private host stores are native owners, with unchanged Xn copies.
         var kernel: Optional[KPCAScratch] = None
         var address = r.source

@@ -26,8 +26,9 @@ from checks.numerics import ftz, identical_mul_add, GLOBAL_NUMERIC_MODE
 from training.byte_lm import (
     ByteTrainer, byte_gradient_device, byte_update_device,
     byte_validate_tokens, byte_validate_optimizer, byte_rollback, _require_device_finite,
-    _FAULT_NAN,
+    _FAULT_NAN, _BYTE_VALIDATE_CTX,
 )
+from core.process_device_ctx import process_device_ctx
 from training.byte_lm_optimizer_pool import pool_snapshot, pool_update, pool_restore, pool_maybe_fault
 from training.checks.optimizer import OPT_RECORD_INTERMEDIATES
 from training.byte_lm_config import ByteConfig
@@ -146,7 +147,10 @@ struct ByteParallelTrainerTier[MODE: Int](Movable, Writable):
         # Each physical replica begins from exactly the same host bytes.
         try:
             for i in range(len(devices)):  # small-loop(devices: device ids, at most the visible GPUs): one context and replica trainer per device
-                self.contexts.append(DeviceContext(device_id=devices[i]))
+                # one process-lifetime context per device (core/process_device_ctx.mojo,
+                # lane metal-long-process): a context per open was a new
+                # Metal command queue per trainer, and a long Apple process ran out of them
+                self.contexts.append(process_device_ctx[_BYTE_VALIDATE_CTX](devices[i]))
                 self.trainers.append(ByteTrainer(self.contexts[i], p, m, v,
                     flags, completed, opt, shape,
                     shape.n_total()*i//len(devices) if pool_optimizer else 0,

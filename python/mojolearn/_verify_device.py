@@ -45,6 +45,8 @@ NON_COMPUTING = frozenset((
     # Bayesian sampler and target specifications (nf-mcmc, 2026-12-01): bayes.MCMC carries the side
     "NUTS", "HMC", "RandomWalkMetropolis", "MultivariateNormalModel", "LinearRegressionModel",
     "LogisticRegressionModel", "HierarchicalNormalModel",
+    # user-model specifications (nf-usermodels, 2026-12-01): optimize.minimize carries the side
+    "UserObjective",
     # process and format readers: they compute nothing on a side
     "vendor", "numeric_mode", "runtime_report", "format_of", "is_packed",
     # scorer factories and readers (vd-verify, 2026-11-24): they hold a metric,

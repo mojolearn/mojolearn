@@ -3,7 +3,6 @@
 # stream synchronization remain in the same x_prep exported implementations.
 from bindings.native_array_storage_door import native_array_empty, native_array_zeros
 from bindings.native_loaded_module_door import native_loaded_module
-from std.os import getenv
 from bindings.x_prep_native_owner_run import xprep_r3, XprepInput, XprepRunInput, XprepRoute, XprepCaps, xprep_execute, xprep_release, XPREP_OWNER_NATIVE
 from std.time import perf_counter_ns
 from std.memory import ArcPointer
@@ -22,6 +21,7 @@ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
 from x_prep.transport_abi import xp_vendor_word
+from core.env_switches import xprep_profile_on
 
 
 def xprep_key(entries: PythonObject) raises -> EntryRef:
@@ -59,7 +59,7 @@ def xprep_address(value: PythonObject) raises -> Int:
 
 
 def xprep_storage(words: Int, context: PythonObject) raises -> PythonObject:
-    var profile = String(getenv("MOJOLEARN_XPREP_PROFILE","0")) == "1"
+    var profile = xprep_profile_on()
     var start = Int(perf_counter_ns()) if profile else 0
     var n = max(words,1)
     var b = native_loaded_module("builtins")
@@ -108,7 +108,9 @@ def xprep_take(storage: PythonObject, offset: Int, rows: Int, cols: Int, context
 
 def xprep_ranges(entries: PythonObject, scratch: Int) raises -> Bool:
     var device_scratch = scratch == 0 or py_get(entries,"x_prep_run_out") is not None or py_get(entries,"x_prep_run_scratch") is not None
-    return device_scratch and String(getenv("MOJOLEARN_ARENA_RANGES","1").strip()) != "0" and py_get(entries,"x_prep_run_ranges") is not None
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    return device_scratch and py_get(entries,"x_prep_run_ranges") is not None
 
 
 def xprep_values(source: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -290,19 +292,19 @@ def xprep_run_records(storage: PythonObject, host: Int, scratch: Int, output: Py
     reads after the run (`_Prog.put(..., inout=True)`): they are copied up
     from the host (never a resident or direct slot) and come back like
     outputs."""
-    var profile = String(getenv("MOJOLEARN_XPREP_PROFILE","0")) == "1"
+    var profile = xprep_profile_on()
     var start = Int(perf_counter_ns()) if profile else 0
     var kernel_start = start
     var arena = Int(py=storage[1])
     var op = 0 if out_words == 0 else Int(py=output[1])
     # The image's capabilities and its transport entry: resolved once per
     # estimator by the caller's device route, or once per run by `xprep_caps`
-    # (the same reads this function made by name). The run-time switch
-    # MOJOLEARN_ARENA_RANGES is still read here, per run.
+    # (the same reads this function made by name).
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var has_out = caps.has_out
     var device_scratch = scratch > 0 and (has_out or caps.has_scratch)
-    var ranges = ((scratch == 0 or has_out or caps.has_scratch)
-                  and String(getenv("MOJOLEARN_ARENA_RANGES","1").strip()) != "0" and caps.has_ranges)
+    var ranges = (scratch == 0 or has_out or caps.has_scratch) and caps.has_ranges
     var key = caps.key
     # Each input can own at most a direct base and a gathered selection.
     # Reserve before acquisition so recording a successful put/take cannot

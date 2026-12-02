@@ -11,11 +11,12 @@ module's literals) and its arguments as given. The entry is `x_signal_prepare` (
 
 UNPACK (this file, the only place a Python object is read): the argument words, the buffers (the signal as float32
 words, converted once natively when it is another dtype; coefficients as float64), the `device` word and from it the
-image that runs the work. The DESIGNS (get_window, firwin, butter, cheby1, cheby2, lfilter_zi, sosfilt_zi, and the
-coefficient tables of the filters: a / a0, the filtfilt initial states, resample_poly's FIR) are float64 host
-computations of a few hundred words at most (signal/windows.mojo, signal/design.mojo): made here, once per call,
-the same words for every device, and rounded ONCE to float32 where a kernel reads them. The filters' program is
-Int64 words (signal/sig_plan.mojo).
+image that runs the work. The DESIGNS (get_window, firwin, butter, cheby1, cheby2, lfilter_zi, sosfilt_zi) are
+SIG_OP_DESIGN programs RUN on the call's column (signal/design_words.mojo's float64 word units: the host cores or the
+device; lane gpu-owed-2, 2026-12-02). The coefficient tables of the filters (a / a0, the filtfilt initial states,
+resample_poly's FIR, the spectral windows) are made here by the host column's same units (signal/design.mojo), the
+same words for every device, and rounded ONCE to float32 where a kernel reads them. The programs are Int64 words
+(signal/sig_plan.mojo).
 RUN is typed Mojo only, the GIL released: in this image when the call's device and numeric mode select it, else
 through the selected image's `x_signal_run(words, count)`.
 PACK returns the new Array, the (y, zf) tuple, or the design.
@@ -28,7 +29,7 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type, py_setitem
+from bindings.py_balanced import py_call, py_type, py_setitem, py_setattr, py_item, py_contains
 from bindings.py_attr import py_attr
 from bindings.tensor_view import shape_text
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_unfilled, admitted_zeros
@@ -47,17 +48,19 @@ from signal.sig_body import (
 from signal.sig_plan import (
     SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_PELT, SIG_OP_BOCPD,
-    SIG_STFT_COMPLEX, SIG_STFT_PSD,
+    SIG_STFT_COMPLEX, SIG_STFT_PSD, SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
 )
 from signal.windows import (
-    WinSpec, window_code, window_params_required, window_params_allowed, window_values, WIN_NOT_BUILT, WIN_KAISER,
+    WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER,
     WIN_EXPONENTIAL, WIN_BOXCAR,
 )
 from signal.design import (
-    Zpk, firwin_design, kaiser_atten, kaiser_beta, iir_design, zpk2tf_b, zpk2tf_a, zpk2sos, normalize_ba,
-    lfilter_zi_design, sosfilt_zi_design, FT_BUTTER, FT_CHEBY1, FT_CHEBY2, BT_LOWPASS, BT_HIGHPASS, BT_BANDPASS,
-    BT_BANDSTOP,
+    window_values, window_check, firwin_design, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
+    lfilter_zi_design, lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2,
+    BT_LOWPASS, BT_HIGHPASS, BT_BANDPASS, BT_BANDSTOP,
 )
+from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
+from core.d64_words import dv
 
 # The operation codes python/mojolearn/signal.py passes (literals there, in this order).
 comptime SIG_DOOR_LFILTER = 1
@@ -88,6 +91,8 @@ comptime SIG_DOOR_CUSUM = 25
 comptime SIG_DOOR_PELT_FIT = 26
 comptime SIG_DOOR_PELT_PREDICT = 27
 comptime SIG_DOOR_BOCPD = 28
+comptime SIG_DOOR_WP_LEVEL = 29
+comptime SIG_DOOR_WP_MISSING = 30
 
 #: The binding name the image of a call is selected under (python/mojolearn/signal.py connects it at import).
 comptime _SIG_BINDING = "_mojolearn_x_signal"
@@ -268,9 +273,18 @@ struct SigJob(Movable):
     #: the arrays a multi-program job's later programs read or write (kept alive across RUN) and per-program tables
     var held: PythonObject
     var tabs: List[List[Float32]]
-    #: PACK work after RUN: 0 none, 1 PELT's breakpoint list from the Int64 words at `post_addr`
+    #: PACK work after RUN: 0 none, 1 PELT's breakpoint list from the Int64 words at `post_addr`, 2 the result set
+    #: as `data` on each object of `owners` (WaveletPacket.reconstruct with update=True), 3 a design's status word
+    #: (and an IIR design's forms from `design_out`)
     var post: Int
     var post_addr: Int
+    var owners: PythonObject
+    #: a design's program (post 3, lane gpu-owed-2): its status word, its float64 input words, an IIR design's output
+    #: words and form (-1: the result is the float64 Array made before RUN)
+    var status: List[Int64]
+    var design_in: List[Float64]
+    var design_out: List[UInt64]
+    var design_form: Int
 
     def __init__(out self):
         self.words = List[Int64]()
@@ -288,6 +302,11 @@ struct SigJob(Movable):
         self.tabs = List[List[Float32]]()
         self.post = 0
         self.post_addr = 0
+        self.owners = PythonObject(None)
+        self.status = List[Int64]()
+        self.design_in = List[Float64]()
+        self.design_out = List[UInt64]()
+        self.design_form = -1
 
     def words_addr(self) -> Int:
         return Int(self.words.unsafe_ptr())
@@ -317,13 +336,10 @@ def x_signal_run_elsewhere(job: SigJob) raises:
     _ = py_call(py_attr(job.image, "x_signal_run"), PythonObject(job.words_addr()), PythonObject(len(job.words)))
 
 
-# WHY A DESIGN HAS NO KERNEL (lane cov-nf-a, 2026-12-01; AGENTS.md "CPU and GPU path"): get_window, firwin, butter,
-# cheby1, cheby2, lfilter_zi, sosfilt_zi and the filters' own coefficient normalization make a parameter table of at
-# most a few hundred words from a few scalars, once per call, in float64 (a Metal kernel has no Float64). The ONE host
-# body (signal/design.mojo, signal/windows.mojo) runs in both bindings for every `device=`, so the GPU and the CPU
-# column read the same words; a filter then rounds them once to float32 for its kernel. No second copy exists.
+# A job with no program (lane gpu-owed-2, 2026-12-02: since the designs became SIG_OP_DESIGN programs on the call's
+# column, only the Pelt object's construction, which keeps its samples for `predict`).
 def _design_job(route: _Route, result: PythonObject) -> SigJob:
-    """A design's job: no program, the result made here."""
+    """A job with no program: the result made here."""
     var job = SigJob()
     job.run_here = route.here
     job.image = route.image
@@ -695,6 +711,88 @@ def _resample_poly(args: PythonObject, context: PythonObject) raises -> SigJob:
 
 
 # ---------------------------------------------------------------- the designs
+#
+# THE DESIGNS RUN ON THE CALL'S COLUMN (lane gpu-owed-2, 2026-12-02; was lane cov-nf-a's "a design has no kernel"):
+# get_window, firwin, butter, cheby1, cheby2, lfilter_zi and sosfilt_zi are SIG_OP_DESIGN programs (signal/sig_plan.mojo
+# DESIGN): UNPACK admits the parameters here (signal/design.mojo: the refusals, firwin's band edges, the critical
+# frequencies over fs / 2), RUN is signal/design_words.mojo's units on the host cores (signal/host/design_host.mojo) or
+# the device (signal/device/design_device.mojo), PACK reads the status word and, for an IIR design, its form. The
+# filters' own tables (filtfilt's initial states, resample_poly's FIR, the spectral windows) are made here by the
+# host column's same units (signal/design.mojo) and rounded once to float32 for their kernels.
+
+
+def _design_program(route: _Route, kind: Int, n_out: Int) -> SigJob:
+    """The job of a design: its program words, the status word RUN writes, the output words set by the caller."""
+    var job = SigJob()
+    job.run_here = route.here
+    job.image = route.image
+    job.post = 3
+    job.status = List[Int64](length=1, fill=Int64(0))
+    job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    job.words[0] = Int64(SIG_OP_DESIGN)
+    job.words[6] = Int64(Int(job.status.unsafe_ptr()))
+    job.words[7] = Int64(1)
+    job.words[8] = Int64(1)
+    job.words[10] = Int64(n_out)
+    job.words[11] = Int64(kind)
+    return job^
+
+
+def _design_window_words(mut job: SigJob, spec: WinSpec):
+    job.words[12] = Int64(spec.code)
+    job.words[13] = Int64(spec.count)
+    job.words[14] = Int64(1 if spec.center_none else 0)
+    job.words[19] = bitcast[DType.int64](spec.p0)
+    job.words[20] = bitcast[DType.int64](spec.p1)
+
+
+def _design_input(mut job: SigJob, var values: List[Float64]):
+    job.design_in = values^
+    job.words[1] = Int64(Int(job.design_in.unsafe_ptr()))
+    job.words[9] = Int64(len(job.design_in))
+
+
+def _design_array(mut job: SigJob, shape: List[Int], context: PythonObject) raises:
+    """The float64 Array RUN writes (the design's result)."""
+    var y = admitted_unfilled(shape, "<f8", context)
+    job.words[2] = Int64(y.addr)
+    job.result = y.keep
+    _ = y^
+
+
+def _iir_pack(job: SigJob) raises -> PythonObject:
+    """PACK of an IIR design from its output words (signal/design_words.mojo `iir_out_words`)."""
+    var w = job.design_out.copy()
+    var context = job.held
+    if job.design_form == IIR_ZPK:
+        var nz = Int(w[1])
+        var np = Int(w[2])
+        var z = List[C64]()
+        for i in range(nz):  # driver-loop: over the zeros (PACK)
+            z.append(C64(dv(w[4 + 2 * i]), dv(w[5 + 2 * i])))
+        var p = List[C64]()
+        for i in range(np):  # driver-loop: over the poles (PACK)
+            p.append(C64(dv(w[4 + 2 * nz + 2 * i]), dv(w[5 + 2 * nz + 2 * i])))
+        return Python.tuple(_complex_list(z), _complex_list(p), PythonObject(dv(w[3])))
+    if job.design_form == IIR_BA:
+        var lb = Int(w[1])
+        var la = Int(w[2])
+        var bb = List[Float64](capacity=lb)
+        for i in range(lb):  # driver-loop: over b (PACK)
+            bb.append(dv(w[3 + i]))
+        var aa = List[Float64](capacity=la)
+        for i in range(la):  # driver-loop: over a (PACK)
+            aa.append(dv(w[3 + lb + i]))
+        var sb: List[Int] = [lb]
+        var sa: List[Int] = [la]
+        return Python.tuple(_array64(bb, sb, context), _array64(aa, sa, context))
+    var nsec = Int(w[1])
+    var sos = List[Float64](capacity=6 * nsec)
+    for i in range(6 * nsec):  # driver-loop: over the sections' words (PACK)
+        sos.append(dv(w[2 + i]))
+    var shape: List[Int] = [nsec, 6]
+    return _array64(sos, shape, context)
+
 
 
 def _window_spec(value: PythonObject, fname: String, context: PythonObject) raises -> WinSpec:
@@ -756,10 +854,14 @@ def _get_window(args: PythonObject, context: PythonObject) raises -> SigJob:
     var nx = _index(args[1], "Nx", fname)
     if nx < 1:
         raise Error("ValueError: mojolearn.signal.get_window: Nx must be a positive integer, got " + String(nx))
-    var w = window_values(spec, nx, not _truth(args[2]))
-    var shape = List[Int]()
-    shape.append(nx)
-    return _design_job(route, _array64(w, shape, context))
+    var sym = not _truth(args[2])
+    window_check(spec, nx, sym)
+    var job = _design_program(route, DS_WINDOW, nx)
+    _design_window_words(job, spec)
+    job.words[15] = Int64(1 if sym else 0)
+    var shape: List[Int] = [nx]
+    _design_array(job, shape, context)
+    return job^
 
 
 def _firwin(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -810,10 +912,15 @@ def _firwin(args: PythonObject, context: PythonObject) raises -> SigJob:
                         + "\"bandstop\", got " + s)
     else:
         pass_zero = _index(pz, "pass_zero", fname) != 0 if py_type(pz) is not b.bool else Bool(py=pz)
-    var h = firwin_design(numtaps, cut, spec, pass_zero, _truth(args[5]))
-    var shape = List[Int]()
-    shape.append(numtaps)
-    return _design_job(route, _array64(h, shape, context))
+    var edges = firwin_edges(numtaps, cut, pass_zero)
+    window_check(spec, numtaps, True)
+    var job = _design_program(route, DS_FIRWIN, numtaps)
+    _design_window_words(job, spec)
+    job.words[15] = Int64(1 if _truth(args[5]) else 0)
+    _design_input(job, edges^)
+    var shape: List[Int] = [numtaps]
+    _design_array(job, shape, context)
+    return job^
 
 
 def _btype(value: PythonObject, fname: String) raises -> Int:
@@ -861,22 +968,23 @@ def _iirfilter(args: PythonObject, context: PythonObject) raises -> SigJob:
                     + "output='zpk' or output='ba'")
     var has_fs = args[8] is not None
     var fs = Float64(0) if not has_fs else _float(args[8], "fs", fname)
-    var f = iir_design(order, wn, rp, rs, btype, analog, ftype, fs, has_fs)
-    if output == "zpk":
-        return _design_job(route, Python.tuple(_complex_list(f.z), _complex_list(f.p), PythonObject(f.k)))
-    if output == "ba":
-        var bb = zpk2tf_b(f)
-        var aa = zpk2tf_a(f)
-        var sb = List[Int]()
-        sb.append(len(bb))
-        var sa = List[Int]()
-        sa.append(len(aa))
-        return _design_job(route, Python.tuple(_array64(bb, sb, context), _array64(aa, sa, context)))
-    var sos = zpk2sos(f)
-    var shape = List[Int]()
-    shape.append(len(sos) // 6)
-    shape.append(6)
-    return _design_job(route, _array64(sos, shape, context))
+    var wn_admitted = iir_check(order, wn, rp, rs, btype, analog, ftype, fs, has_fs)
+    var form = IIR_ZPK if output == "zpk" else (IIR_BA if output == "ba" else IIR_SOS)
+    var words = iir_out_words(order, form)
+    var job = _design_program(route, DS_IIR, words)
+    job.words[12] = Int64(order)
+    job.words[13] = Int64(btype)
+    job.words[14] = Int64(ftype)
+    job.words[15] = Int64(1 if analog else 0)
+    job.words[19] = bitcast[DType.int64](rp)
+    job.words[20] = bitcast[DType.int64](rs)
+    job.words[21] = Int64(form)
+    _design_input(job, wn_admitted^)
+    job.design_out = List[UInt64](length=words, fill=0)
+    job.words[2] = Int64(Int(job.design_out.unsafe_ptr()))
+    job.design_form = form
+    job.held = context
+    return job^
 
 
 def _lfilter_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -885,13 +993,24 @@ def _lfilter_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
     if len(args) != 3:
         raise Error("TypeError: mojolearn.signal.lfilter_zi takes (b, a, device)")
     var route = _route(args[2], fname, context)
-    var zi = lfilter_zi_design(_floats(args[0], "b", fname, context), _floats(args[1], "a", fname, context))
-    if len(zi) == 0:
+    var b = _floats(args[0], "b", fname, context)
+    var a = _floats(args[1], "a", fname, context)
+    var big_l = lfilter_zi_states(b, a)
+    if big_l == 0:
         raise Error("ValueError: mojolearn.signal.lfilter_zi: a filter whose b and a have one coefficient has no "
                     + "state")
-    var shape = List[Int]()
-    shape.append(len(zi))
-    return _design_job(route, _array64(zi, shape, context))
+    var x = List[Float64](capacity=len(b) + len(a))
+    for i in range(len(b)):  # driver-loop: over b (UNPACK: the program's input words)
+        x.append(b[i])
+    for i in range(len(a)):  # driver-loop: over a
+        x.append(a[i])
+    var job = _design_program(route, DS_LFILTER_ZI, big_l)
+    job.words[12] = Int64(len(b))
+    job.words[13] = Int64(len(a))
+    _design_input(job, x^)
+    var shape: List[Int] = [big_l]
+    _design_array(job, shape, context)
+    return job^
 
 
 def _sosfilt_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -902,11 +1021,14 @@ def _sosfilt_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
     var route = _route(args[1], fname, context)
     var nsec = 0
     var sos = _sos(args[0], fname, context, nsec)
-    var zi = sosfilt_zi_design(sos, nsec)
-    var shape = List[Int]()
-    shape.append(nsec)
-    shape.append(2)
-    return _design_job(route, _array64(zi, shape, context))
+    if nsec < 1:
+        raise Error("ValueError: sos array must be shape (n_sections, 6), got 0 sections")
+    var job = _design_program(route, DS_SOSFILT_ZI, 2 * nsec)
+    job.words[12] = Int64(nsec)
+    _design_input(job, sos^)
+    var shape: List[Int] = [nsec, 2]
+    _design_array(job, shape, context)
+    return job^
 
 
 # ---------------------------------------------------------------- spectral density
@@ -1682,12 +1804,15 @@ def _waverec(args: PythonObject, context: PythonObject) raises -> SigJob:
 
 
 def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
-    """WaveletPacket(data, wavelet, mode, maxlevel, axis, device): every node to maxlevel (default
+    """WaveletPacket(data, wavelet, mode, maxlevel, axis, device, node_class): every node to maxlevel (default
     dwt_max_level), level by level, each node's dwt one program; returns (maxlevel, {path: array}, [lengths per
-    level])."""
+    level], {path: node}), the last the public node holders (the root "" holding `data`), made here in PACK
+    (lane no-python-runtime, 2026-12-02: was a Python comprehension over the returned paths)."""
     var fname = String("WaveletPacket")
-    if len(args) != 6:
-        raise Error("TypeError: mojolearn.signal.WaveletPacket takes (data, wavelet, mode, maxlevel, axis, device)")
+    if len(args) != 7:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket takes (data, wavelet, mode, maxlevel, axis, device, "
+                    + "node_class)")
+    var node_class = args[6]
     var route = _route(args[5], fname, context)
     var f = WaveletFilters(_wavelet_order(args[1], fname))
     var flen = len(f.dec_lo)
@@ -1700,6 +1825,8 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
             raise Error("ValueError: maxlevel must be a non-negative integer")
     var job = _wave_job(route, f, True)
     var nodes = Python.dict()
+    var holders = Python.dict()
+    py_setitem(holders, PythonObject(String("")), _wp_node(node_class, String(""), String(""), 0, args[0]))
     var lengths = Python.list()
     _ = py_call(lengths.append, PythonObject(sig.n))
     var paths = List[String]()
@@ -1707,7 +1834,7 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
     paths.append(String(""))
     addrs.append(sig.buf.addr)
     var dims = sig.dims.copy()
-    for _ in range(maxlevel):  # driver-loop: over the levels
+    for lv in range(maxlevel):  # driver-loop: over the levels
         var next_paths = List[String]()
         var next_addrs = List[Int]()
         var next_dims = dims.copy()
@@ -1717,6 +1844,8 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
             next_dims = _dwt_level(job, addrs[i], dims, sig.axis, sig.outer, sig.inner, flen, mode, context, ca, cd)
             py_setitem(nodes, PythonObject(paths[i] + "a"), ca)
             py_setitem(nodes, PythonObject(paths[i] + "d"), cd)
+            py_setitem(holders, PythonObject(paths[i] + "a"), _wp_node(node_class, paths[i] + "a", "a", lv + 1, ca))
+            py_setitem(holders, PythonObject(paths[i] + "d"), _wp_node(node_class, paths[i] + "d", "d", lv + 1, cd))
             next_paths.append(paths[i] + "a")
             next_paths.append(paths[i] + "d")
             next_addrs.append(_addr_of(ca))
@@ -1725,27 +1854,113 @@ def _wp_decompose(args: PythonObject, context: PythonObject) raises -> SigJob:
         _ = py_call(lengths.append, PythonObject(dims[sig.axis]))
         paths = next_paths^
         addrs = next_addrs^
-    job.result = Python.tuple(PythonObject(maxlevel), nodes, lengths)
+    job.result = Python.tuple(PythonObject(maxlevel), nodes, lengths, holders)
     var held = AdmittedBuf(PythonObject(None), 0, List[Int]())
     swap(held, sig.buf)
     job.x = Optional[AdmittedBuf](held^)
     return job^
 
 
+def _wp_node(node_class: PythonObject, path: String, name: String, level: Int,
+             data: PythonObject) raises -> PythonObject:
+    """PACK: one public node holder (`path`, `node_name`, `level`, `data`), made by `object.__new__` of the node
+    class and plain attribute sets: no Python code of the class runs."""
+    var b = _b()
+    var node = py_call(b.object.__new__, node_class)
+    py_setattr(node, "path", PythonObject(path))
+    py_setattr(node, "node_name", PythonObject(name))
+    py_setattr(node, "level", PythonObject(level))
+    py_setattr(node, "data", data)
+    return node
+
+
+def _wp_paths(level: Int, freq: Bool) -> List[String]:
+    """The paths of one level: natural order ("aa", "ad", "da", "dd") or pywt's frequency (Gray-code) order."""
+    var paths: List[String] = ["a", "d"]
+    for _ in range(level - 1):  # driver-loop: over the levels (path names, metadata)
+        var grown = List[String]()
+        if not freq:
+            for i in range(len(paths)):  # driver-loop: over the level's paths
+                grown.append(paths[i] + "a")
+                grown.append(paths[i] + "d")
+        else:
+            for i in range(len(paths)):  # driver-loop: over the level's paths
+                grown.append("a" + paths[i])
+            for i in range(len(paths) - 1, -1, -1):  # driver-loop: over the level's paths, reversed
+                grown.append("d" + paths[i])
+        paths = grown^
+    return paths^
+
+
+def _wp_level(args: PythonObject) raises -> SigJob:
+    """WaveletPacket.get_level: args = (holders, maxlevel, level, order); the nodes of `level` in natural or
+    frequency order, with pywt's refusals (lane no-python-runtime, 2026-12-02: was a Python loop and checks)."""
+    var fname = String("WaveletPacket.get_level")
+    if len(args) != 4:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket.get_level takes (holders, maxlevel, level, order)")
+    var b = _b()
+    var order = args[3]
+    var freq = False
+    if py_type(order) is b.str and String(py=order) == "freq":
+        freq = True
+    elif not (py_type(order) is b.str and String(py=order) == "natural"):
+        raise Error("ValueError: Invalid order: " + String(py_call(b.str, order)))
+    var maxlevel = Int(py=args[1])
+    var level = _index(args[2], "level", fname)
+    if level < 1 or level > maxlevel:
+        raise Error("ValueError: The level must be between 1 and maxlevel=" + String(maxlevel) + ", got "
+                    + String(level))
+    var paths = _wp_paths(level, freq)
+    var holders = args[0]
+    var out = Python.list()
+    for i in range(len(paths)):  # driver-loop: over the level's nodes (PACK)
+        _ = py_call(out.append, py_item(holders, PythonObject(paths[i])))
+    var job = SigJob()
+    job.result = out
+    return job^
+
+
+def _wp_missing(args: PythonObject) raises -> SigJob:
+    """WaveletPacket[path] for a path the tree does not hold: args = (path, maxlevel); pywt's refusal."""
+    if len(args) != 2:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket.__getitem__ takes (path, maxlevel)")
+    raise Error("IndexError: Path " + String(py_call(_b().repr, args[0])) + " is not a node of this tree (maxlevel "
+                + String(py_call(_b().str, args[1])) + ")")
+
+
 def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
-    """WaveletPacket.reconstruct: args = (leaves in natural order, lengths per level, wavelet, mode, axis, device);
-    idwt of each pair of siblings, bottom up, each parent cropped to its level's length (pywt's Node._reconstruct)."""
+    """WaveletPacket.reconstruct: args = (holders, maxlevel, lengths per level, wavelet, mode, axis, device, update,
+    tree); the leaves at maxlevel in natural order (read from the holders here, lane no-python-runtime,
+    2026-12-02), idwt of each pair of siblings, bottom up, each parent cropped to its level's length (pywt's
+    Node._reconstruct). maxlevel 0 returns the root's data. With `update`, PACK sets the result as `data` on the
+    tree and its root node."""
     var fname = String("WaveletPacket.reconstruct")
-    if len(args) != 6:
-        raise Error("TypeError: mojolearn.signal.WaveletPacket.reconstruct takes (leaves, lengths, wavelet, mode, "
-                    + "axis, device)")
-    var route = _route(args[5], fname, context)
-    var f = WaveletFilters(_wavelet_order(args[2], fname))
-    _ = _wave_mode(args[3], fname)
+    if len(args) != 9:
+        raise Error("TypeError: mojolearn.signal.WaveletPacket.reconstruct takes (holders, maxlevel, lengths, "
+                    + "wavelet, mode, axis, device, update, tree)")
+    var holders = args[0]
+    var maxlevel = Int(py=args[1])
+    if maxlevel == 0:
+        var root = SigJob()
+        root.result = py_attr(args[8], "data")
+        return root^
+    var route = _route(args[6], fname, context)
+    var f = WaveletFilters(_wavelet_order(args[3], fname))
+    _ = _wave_mode(args[4], fname)
     var flen = len(f.rec_lo)
     var job = _wave_job(route, f, False)
-    var leaves = args[0]
-    var levels = len(args[1]) - 1
+    var leaves = Python.list()
+    var natural = _wp_paths(maxlevel, False)
+    for i in range(len(natural)):  # driver-loop: over the leaves, natural order
+        _ = py_call(leaves.append, py_attr(py_item(holders, PythonObject(natural[i])), "data"))
+    var lengths = args[2]
+    var axis_word = args[5]
+    if _truth(args[7]):
+        job.post = 2
+        job.owners = Python.list()
+        _ = py_call(job.owners.append, args[8])
+        _ = py_call(job.owners.append, py_item(holders, PythonObject(String(""))))
+    var levels = len(lengths) - 1
     if levels < 1 or len(leaves) != (1 << levels):
         raise Error("ValueError: mojolearn.signal.WaveletPacket.reconstruct: a full tree of 2**maxlevel leaves is "
                     + "needed")
@@ -1755,7 +1970,7 @@ def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
     var outer = 1
     var inner = 1
     for i in range(len(leaves)):  # driver-loop: over the leaves
-        var leaf = _coef_in(leaves[i], args[4], fname, context, job)
+        var leaf = _coef_in(leaves[i], axis_word, fname, context, job)
         addrs.append(leaf.buf.addr)
         dims = leaf.dims.copy()
         axis = leaf.axis
@@ -1763,7 +1978,7 @@ def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
         inner = leaf.inner
     var result = PythonObject(None)
     for lv in range(levels, 0, -1):  # driver-loop: over the levels, bottom up
-        var parent_len = Int(py=args[1][lv - 1])
+        var parent_len = Int(py=lengths[lv - 1])
         var ups = List[Int]()
         for i in range(len(addrs) // 2):  # driver-loop: over the level's sibling pairs
             var full = 2 * dims[axis] - flen + 2
@@ -1912,6 +2127,9 @@ def _pelt_predict(args: PythonObject, context: PythonObject) raises -> SigJob:
     var fname = String("Pelt")
     if len(args) != 5:
         raise Error("TypeError: mojolearn.signal.Pelt.predict takes (signal, min_size, jump, pen, device)")
+    # The fitted-state refusal (lane no-python-runtime, 2026-12-02: was a Python check in Pelt.predict)
+    if args[0] is None:
+        raise Error("ValueError: Pelt.predict: call fit(signal) first")
     var route = _route(args[4], fname, context)
     var min_size = _index(args[1], "min_size", fname)
     var jump = _index(args[2], "jump", fname)
@@ -2013,6 +2231,11 @@ def x_signal_prepare(call: PythonObject) raises -> SigJob:
     var op = Int(py=call[0])
     var args = call[1]
     var context = call[2]
+    # The tree's metadata reads (no array admitted, no program): before the NumPy connection
+    if op == SIG_DOOR_WP_LEVEL:
+        return _wp_level(args)
+    if op == SIG_DOOR_WP_MISSING:
+        return _wp_missing(args)
     # NumPy's types join the shared context's admission tuples on the first call after NumPy is loaded (the
     # same call the FFT and image doors make)
     classical_connect_numpy(context)
@@ -2084,6 +2307,14 @@ def x_signal_finish(var job: SigJob) raises -> PythonObject:
         result = Python.list()
         for i in range(Int(words.unsafe_load(0))):  # driver-loop: over the breakpoints (PACK)
             _ = py_call(result.append, PythonObject(Int(words.unsafe_load(i + 1))))
+    elif job.post == 2:
+        for i in range(len(job.owners)):  # driver-loop: over the tree and its root node (PACK)
+            py_setattr(job.owners[i], "data", result)
+    elif job.post == 3:
+        # a design (lane gpu-owed-2): its status word in scipy's words, then an IIR design's form
+        design_error(Int(job.status[0]))
+        if job.design_form >= 0:
+            result = _iir_pack(job)
     _ = job^
     return result
 
@@ -2099,4 +2330,6 @@ def x_signal_python_error(error: Error) -> PyObjectPtr:
     if message.startswith("NotImplementedError:"):
         return raise_python_exception(error_without_class(error, "NotImplementedError"),
                                       ExceptionType("PyExc_NotImplementedError"))
+    if message.startswith("IndexError:"):
+        return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
     return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)

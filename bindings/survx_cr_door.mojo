@@ -49,7 +49,7 @@ from survx.finegray import (
 from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_cox_device, survx_image_run
 from survx.reads import (
     ReadWords, READ_CSH, READ_FG, R_M, R_P, R_NT, R_K, R_WHICH, R_NB, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE,
-    R_DST, R_NPARAMS, R_NDST,
+    R_DST, R_NPARAMS, R_NDST, CSH_ALL_CAUSES,
 )
 
 
@@ -365,7 +365,9 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
 
 def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """CauseSpecificCoxFitter.predict_cumulative_incidence: args = (model, X, times, event_of_interest). An Array of
-    shape (n_times, n_rows), the times sorted ascending."""
+    shape (n_times, n_rows), the times sorted ascending; for event_of_interest None, every cause in one read
+    (survx/reads.mojo `csh_read_row`, CSH_ALL_CAUSES): shape (n_causes, n_times, n_rows), cause k's block the bits
+    of event_of_interest = causes_[k] (lane fault-verify-2, 2026-12-02: `check` compares every cause)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("CauseSpecificCoxFitter")
@@ -380,11 +382,15 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     for c in range(k_count):  # small-loop(the distinct causes: a handful)
         causes[c] = cvp[c]
     _ = causes_v^  # cvp reads it through the loop above
-    var cause = survx_cause(args[3], causes, who, b)
-    var which = 0
-    for c in range(k_count):  # small-loop(the distinct causes: a handful)
-        if causes[c] == cause:
-            which = c
+    # None: every cause, one read over the (K, nt, m) block
+    var all_causes = args[3] is None
+    var which: Int = CSH_ALL_CAUSES
+    if not all_causes:
+        var cause = survx_cause(args[3], causes, who, b)
+        which = 0
+        for c in range(k_count):  # small-loop(the distinct causes: a handful)
+            if causes[c] == cause:
+                which = c
     var first = py_get(fitters, PythonObject(Int(causes[0])))
     var mean = _vec(family_raw_get(first, "norm_mean_"), who, "norm_mean_", context)
     var base_t = _vec(family_raw_get(first, "baseline_timeline_"), who, "baseline_timeline_", context)
@@ -413,7 +419,8 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     var m = xm.rows
     var times = _times_or(args[2], family_raw_get(first, "baseline_timeline_"), who, context)
     var nt = len(times)
-    var out_values = List[Float64](length=max(nt * m, 1), fill=0.0)
+    var blocks = k_count if all_causes else 1
+    var out_values = List[Float64](length=max(blocks * nt * m, 1), fill=0.0)
     var device = survx_device(family_raw_get(model, "device"), "mojolearn.CauseSpecificCoxFitter", context, b)
     var image = survx_image(device, context, who, b)
     # RUN: survx/reads.mojo `csh_read_body` on the host or the GPU image
@@ -432,7 +439,7 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     words.set(R_CURVE, Int(hazard.unsafe_ptr()))
     words.set(R_TIMES, Int(times.unsafe_ptr()))
     words.set(R_DST, Int(out_values.unsafe_ptr()))
-    words.set(R_NDST, nt * m)
+    words.set(R_NDST, blocks * nt * m)
     survx_read_run(image, words)
     _ = words^
     _ = xm^
@@ -442,6 +449,10 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     _ = len(hazard)
     _ = len(times)
     mods.released()
+    if all_causes:
+        if blocks * nt * m < 1:
+            return _f64_out(List[Float64](), Python.tuple(blocks, nt, m), mods.module("array"), context)
+        return _f64_out(out_values, Python.tuple(blocks, nt, m), mods.module("array"), context)
     if nt * m < 1:
         return _f64_out(List[Float64](), Python.tuple(nt, m), mods.module("array"), context)
     return _f64_out(out_values, Python.tuple(nt, m), mods.module("array"), context)

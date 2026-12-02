@@ -4,7 +4,6 @@
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_SCALER
 from std.memory import unsafe_memcpy
-from std.os import getenv
 from bindings.py_typed_call import py_call_typed
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
@@ -133,8 +132,8 @@ def scaler_requested_mode(fields: PythonObject, context: PythonObject) raises ->
 
 
 def _direct(entries: PythonObject, name: String) raises -> PythonObject:
-    if String(getenv("MOJOLEARN_SCALER_DIRECT", "1").strip()) == "0":
-        return PythonObject(None)
+    # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
     return py_get(entries, name)
 
 
@@ -459,7 +458,7 @@ def scaler_fit_transform(model: PythonObject, source: PythonObject, options: Pyt
         # transform export (every tier; `standard_fit_direct` then
         # `standard_transform_direct` on the resident X, the same kernels on
         # the same words), else the FAST Apple experiment's fused export.
-        # Without either (the host column, MOJOLEARN_SCALER_DIRECT=0) the
+        # Without either (the host column) the
         # two-step route below runs.
         var entries = scaler_entries(model, mode, context)
         var entry = _direct(entries, "standard_fit_transform")

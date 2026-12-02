@@ -9,8 +9,8 @@
 # binding of the estimator's numeric mode) first in `args`. LOF and NC use
 # native plans and fixed request envelopes; KNNImputer's typed RUN is
 # neighbors/knn_imputer_run.mojo. The A/B arms the module
-# read at import (MOJOLEARN_XN_UNFUSED_KNN, MOJOLEARN_XN_UNCOMPACT_IMPUTE,
-# MOJOLEARN_XN_OLD_ITEMS) are the import-time values in the context
+# read at import (MOJOLEARN_XN_UNFUSED_KNN, MOJOLEARN_XN_UNCOMPACT_IMPUTE)
+# are the import-time values in the context
 # (`family_xn_loc_flags`). MOJOLEARN_NC_SPLIT_OPS (the split NearestCentroid fit) was deleted 2026-11-24
 # (lane ab-outcome-3, LOSER; docs/TOMBSTONES.md). The opt-in lazy output map (MOJOLEARN_XN_LAZY_OUT) is a
 # memory arm only: outputs are zero-filled Arrays either way, same values.
@@ -287,11 +287,10 @@ def _lof_fit_unpack(fields: PythonObject, source: PythonObject, context: PythonO
     lof_check_fit_rows(n, d)
     var k = lof_fit_neighbors(Int(py=family_call(b.int, family_field(fields, "n_neighbors"))), n)
     var unfused = _flag(context, "unfused_knn")
-    var old_items = _flag(context, "old_items") if not unfused else False
     var contamination = family_field(fields, "contamination")
     var auto = _eq(contamination, PythonObject("auto"))
     var c = 0.0 if auto else Float64(py=family_call(b.float, contamination))
-    var request = LofFitRequest(Int(py=classical_address(x)), n, d, k, unfused, old_items, auto, c)
+    var request = LofFitRequest(Int(py=classical_address(x)), n, d, k, unfused, auto, c)
     var dist = admitted_storage_native([n, k], "<f4", context, as_array=True)
     var lrd = admitted_storage_native([n], "<f4", context, as_array=True)
     var score = admitted_storage_native([n], "<f4", context, as_array=True)
@@ -383,7 +382,6 @@ def _lof_query_unpack(fields: PythonObject, source: PythonObject, context: Pytho
     var fit_x = family_field(fields, "_fit_X")
     var nq = _rows(q)
     var unfused = _flag(context, "unfused_knn")
-    var old_items = _flag(context, "old_items") if not unfused else False
     var fit_dist = family_field(fields, "_fit_dist")
     var fit_lrd = family_field(fields, "_lrd")
     var shift = Float64(0)
@@ -398,7 +396,7 @@ def _lof_query_unpack(fields: PythonObject, source: PythonObject, context: Pytho
             shift = Float64(py=family_call(_b().float, family_call(op.neg, offset)))
     var request = LofQueryRequest(Int(py=classical_address(q)), Int(py=classical_address(fit_x)),
         Int(py=classical_address(fit_dist)), Int(py=classical_address(fit_lrd)), nq, _rows(fit_x), _cols(q),
-        k, nf, unfused, old_items, result_kind, shift)
+        k, nf, unfused, result_kind, shift)
     var result = admitted_storage_native([nq], "<i8" if result_kind == LOF_RESULT_LABELS else "<f4",
                                          context, as_array=True)
     request.dst = Int(py=classical_address(result))
@@ -813,9 +811,6 @@ def _imp_transform(model: PythonObject, args: PythonObject, context: PythonObjec
     local_check_n_neighbors(k)
     var distance = _eq(family_field(fields, "weights"), PythonObject("distance"))
     var uncompact = _flag(context, "uncompact_impute")
-    var old_items = False
-    if not uncompact:
-        old_items = _flag(context, "old_items")
     var valid = family_field(fields, "_valid")
     var present = List[Bool]()
     var true_word = PythonObject(True)
@@ -834,7 +829,7 @@ def _imp_transform(model: PythonObject, args: PythonObject, context: PythonObjec
     var result = _out(Python.tuple(n, imp_result_columns(d, keep_empty, columns, len(indicator))), "<f4", context)
     var request = ImpTransformRequest(Int(py=classical_address(x)), Int(py=classical_address(fit_x)),
                                       Int(py=classical_address(result)), n, m, d, k, distance, missing[0],
-                                      missing[1], uncompact, old_items, keep_empty)
+                                      missing[1], uncompact, keep_empty)
     var connection = LofConnection(binding)
     # RUN
     with GILReleased(Python()):

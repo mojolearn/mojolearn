@@ -19,7 +19,6 @@ word every later launch reads first, so iterations queue in batches.
 """
 from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, thread_idx
-from std.os import getenv
 from max.gpu.host import DeviceContext
 from x_linear.ops import FP, IP, fs, fd, fa, fmad, ld, st, ldi, sti, i2f, fill, copy
 from x_linear.tops import fold_parts, fold_blocks, fold_fa, FOLD_BLOCK
@@ -224,8 +223,10 @@ def ard_fit_grid(
     var nb = fold_blocks(n)
     var gram = 0
     comptime if X_LINEAR_GRAM_SSE:
-        # FAST on Apple (lane/apple-fast-classical); `=0` is that lane's A/B arm
-        if n >= d and String(getenv("MOJOLEARN_X_LINEAR_GRAM_SSE")) != "0":
+        # FAST on Apple (lane/apple-fast-classical)
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
+        if n >= d:
             gram = 1
     var hfp = fp.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))

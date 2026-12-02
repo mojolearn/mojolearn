@@ -17,18 +17,42 @@ function of three things, and the key is exactly those three:
             runtime libraries are in; the frozen commit, the version string and the wheel's packaging are not.
   harness   {path: git blob} of the lane harness at the record's source commit: tools/identity_break.py (its
             fixtures and LANE_REVISIONS), every lane fragment under tools/identity_lanes/, and the recorder
-            tools/record_identity_column.sh (which picks the tier and the side). A changed harness file changes
-            every lane's key (the harness is shared code; release_families.harness_owed is the same rule).
+            tools/record_identity_column.sh (which picks the tier and the side). It is compared PER LANE
+            (harness_view, below), so a revision bump or one fragment's fix re-records only the lanes it reaches.
   column    the device class (nvidia, ptx, amd, apple, cpu). Where and when the record ran, the machine, the
             freeze commit and the version are not in the key.
+
+THE HARNESS PER LANE (lane content-key-per-lane, 2026-12-02: one lane's revision bump re-recorded all 1107 lanes on
+all five columns). When two keys' harness maps differ, each is read from its git blobs (`git cat-file`, so a stored
+record's map of any age is read the same way) and split into what every lane runs and what one lane runs:
+  CORE      tools/identity_break.py with the value of each per-lane table (LANE_TABLES: LANE_REVISIONS and
+            NON_SIZE_REVISIONS, revision metadata read only by TABLE_READERS) replaced by a placeholder, byte for byte;
+            every other harness path (the recorder, the non-fragment files) by blob; every fragment's IMPORT-TIME code
+            (what runs when the harness loads it, in every lane's process: its statements, and the bodies of the
+            functions any fragment's import-time code calls); and whole, by blob, every fragment the core names, a
+            fragment whose lanes are not literal, that declares `global`, that reads a lane table, or that does not
+            parse. A CORE difference owes every lane.
+  PER LANE  its own entry in each lane table; the fragments that register it (`lane("x")`) and every fragment they
+            reach (a name another fragment defines, a `LANES["y"]` of another fragment's lane; a fragment that can
+            reach code by a computed name, `globals()`, `__file__`, a module loader, reaches every fragment), by blob.
+A table that is not one literal dict assigned once, or is written or read anywhere but TABLE_READERS, is not split
+(the whole file is core). Anything unreadable owes every lane. The wheels carry the harness too (the generated members
+mojolearn/_identity_break.py and mojolearn/_identity_lane_<id>.py, byte copies: tools/generated_wheel_members.py);
+when both keys' copies are byte for byte their own harness map, a changed copy is judged by the harness view above,
+not as a `shared` member. Lanes are independent of which other lanes share their process (the recorder deals lanes
+to processes differently on every column and run, and the columns must still agree), so a lane's record rests on
+the core and its own view only.
 
 PER FAMILY, SO A CHANGE RE-RECORDS ONLY ITS LANES. The members are grouped into buckets by the family map
 (bindings/release_families.json): a native file by the bindings its directory's merged index (_mojolearn_merged.json)
 lists (or, unmerged, the binding its file name is), a Python file by its `python.rules` family, everything else
 (runtime libraries, data, non-glue Python, an unmapped binding) in `shared`. A stored record covers a lane when the
-harness and the column are equal and every bucket of the lane's families, and `shared`, is equal; a lane whose
-families the map does not know needs every bucket equal. `covered` returns the lanes a stored record still stands
-for and, for the rest, what changed (the member names), so only those lanes record again.
+column is equal, the lane's harness view is equal, and every bucket of the lane's families, and `shared`, is equal; a
+lane whose families the map does not know needs every bucket equal. A key also keeps each member's bucket
+(`member_bucket`), so the buckets a change moved are those of its changed members; a key without it (older records)
+is compared by bucket digest. `covered` returns the lanes a stored record still stands for and, for the rest, what
+changed, so only those lanes record again. The family buckets stay per FAMILY: the map records each lane's families,
+not the family bindings it loads (only its shared items, `lane_shared`), so a finer member rule has nothing to read.
 
 THE STORE (<evidence root>/release/advance-records/<kind>/<key12>-<stamp>/): a record made in advance, or by a
 release, is deposited there with advance.json (the key, the lanes it recorded, the wheels and where and when it ran)
@@ -49,6 +73,8 @@ unfinished stage; the release takes the union per lane (cover), each lane from e
 Nothing here builds, rents, records or publishes. Tests: tools/test_release_content_key.py.
 """
 import argparse
+import ast
+import copy
 import datetime as dt
 import fnmatch
 import hashlib
@@ -57,6 +83,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import symtable
 import sys
 import zipfile
 
@@ -78,6 +105,30 @@ PROVENANCE_FIELDS = {"PTX_BASELINE.json": ("source_commit",)}
 HARNESS_PATHS = ("tools/identity_break.py", "tools/identity_lanes", "tools/record_identity_column.sh")
 MERGED_INDEX = "_mojolearn_merged.json"
 NATIVE = (".so", ".dylib", ".metallib", ".ptx", ".hsaco", ".cubin")
+#: the harness file every lane runs, and the directory of its lane fragments (each `<id>.py` is exec'd into its
+#: globals in name order: identity_break.lane_fragment_paths, _load_lane_fragments)
+HARNESS_CORE = "tools/identity_break.py"
+FRAGMENT_DIR = "tools/identity_lanes/"
+#: the per-lane tables of the core: module-level dict literals keyed by lane, revision metadata only (what the
+#: record stores beside the cells and what the admission compares per lane); compared per lane, not as core bytes
+LANE_TABLES = ("LANE_REVISIONS", "NON_SIZE_REVISIONS")
+#: the only core functions that may read a lane table (qualified names): the admission's stale-revision check
+#: and the record's dump (`lane_revisions=dict(LANE_REVISIONS)`). A read anywhere else could make a lane's bits
+#: depend on another lane's entry: the tables are then not split.
+TABLE_READERS = frozenset({"stale_revision_lanes", "_run_reference.dump"})
+#: decorators that only register the function they decorate (identity_break.lane stores it in LANES,
+#: identity_break.floor sets an attribute): the body does not run at import
+REGISTERING_DECORATORS = frozenset({"lane", "floor"})
+#: the per-lane registries (identity_break._FRAGMENT_REGISTRIES, read from the core too) and LANE_FRAGMENTS: a
+#: `LANES["x"]` names lane x's body; any other use of one reaches lanes by a computed name
+REGISTRIES = frozenset({"LANES", "BATCH", "BATCH_REVISIONS", "BATCHGRAD", "BATCHSCALE", "RAGGED", "STEPFULL",
+                        "RLPAIR", "ONE_SIDED", "LANE_FRAGMENTS"})
+#: names through which a fragment can reach harness code by a computed name or a fresh load of the harness file
+DYNAMIC_NAMES = frozenset({"globals", "vars", "locals", "eval", "exec", "compile", "__import__", "__file__",
+                           "__builtins__", "__loader__", "__spec__"})
+DYNAMIC_ATTRS = frozenset({"spec_from_file_location", "SourceFileLoader", "SourcelessFileLoader", "run_path",
+                           "run_module", "exec_module", "load_module", "module_from_spec", "reload", "f_globals",
+                           "__globals__", "currentframe", "_getframe", "getmodule", "__dict__"})
 
 
 def sha256_bytes(data):
@@ -167,11 +218,18 @@ def member_family(fam, member, merged):
     return SHARED
 
 
-def buckets(members, merged, fam):
-    """{family: sha256} over MEMBERS grouped by member_family (every family of the map, empty ones included)."""
+def member_buckets(members, merged, fam):
+    """{member: family} of MEMBERS by member_family."""
+    return {m: member_family(fam, m, merged) for m in sorted(members)}
+
+
+def buckets(members, merged, fam, where=None):
+    """{family: sha256} over MEMBERS grouped by member_family (every family of the map, empty ones included);
+    WHERE: the member_buckets already computed."""
+    where = where if where is not None else member_buckets(members, merged, fam)
     rows = {name: [] for name in fam.names()}
     for m in sorted(members):
-        rows.setdefault(member_family(fam, m, merged), []).append("%s\0%s\n" % (m, members[m]))
+        rows.setdefault(where[m], []).append("%s\0%s\n" % (m, members[m]))
     return {name: sha256_bytes("".join(r).encode()) for name, r in rows.items()}
 
 
@@ -182,8 +240,9 @@ def column_key(column, wheels, commit, root=ROOT, fam=None):
     fam = fam or load_families(commit, root)
     members, merged = wheel_content(wheels)
     h = harness(commit, root)
+    where = member_buckets(members, merged, fam)
     key = dict(schema=SCHEMA, column=column, members=members, harness=h,
-               buckets=buckets(members, merged, fam), harness_digest=digest(h))
+               buckets=buckets(members, merged, fam, where), harness_digest=digest(h), member_bucket=where)
     key["digest"] = digest(dict(column=column, members=members, harness=h))
     return key
 
@@ -197,10 +256,34 @@ def changed_members(old, new, limit=8):
     return out[:limit] + (["... %d more" % (len(out) - limit)] if len(out) > limit else [])
 
 
-def covered(old, new, lanes, fam):
+def moved_buckets(old, new, root=ROOT):
+    """The buckets whose members differ between OLD and NEW. A changed harness copy (harness_copy) is left out when
+    both keys' copies are their own harness map byte for byte (copies_match): the harness view judges it. With a
+    `member_bucket` in either key, the buckets of the changed members (a member neither key places: `shared`);
+    with none (two older keys), the buckets whose digests differ (a changed harness copy then moves `shared`)."""
+    om, nm = old.get("members") or {}, new.get("members") or {}
+    diff = {m for m in set(om) | set(nm) if om.get(m) != nm.get(m)}
+    copies = {m for m in diff if harness_copy(m)}
+    if copies and not (copies_match(old, root) and copies_match(new, root)):
+        copies = set()
+    rest = diff - copies
+    if not rest:
+        return set()
+    ow, nw = old.get("member_bucket"), new.get("member_bucket")
+    if not isinstance(ow, dict) and not isinstance(nw, dict):
+        ob, nb = old.get("buckets") or {}, new.get("buckets") or {}
+        return {f for f in set(ob) | set(nb) if ob.get(f) != nb.get(f)}
+    # a member's bucket under the map of the NEW key (the map the lanes' families are read from, as for the bucket
+    # digests); a member only the old wheels had, by the old key's map; unplaced: `shared`
+    ow, nw = ow if isinstance(ow, dict) else {}, nw if isinstance(nw, dict) else {}
+    return {(nw.get(m) if m in nm else ow.get(m)) or SHARED for m in rest}
+
+
+def covered(old, new, lanes, fam, root=ROOT):
     """(lanes OLD's record still stands for, {lane: why not}) among LANES, for a record keyed OLD and owed under NEW.
-    Equal digests cover everything; else a lane is covered when the column, the harness and every bucket of its
-    families plus `shared` are equal (every bucket when the map does not know its families)."""
+    Equal digests cover everything; else a lane is covered when the column is equal, its harness view is equal
+    (harness_owed: the core and its own entries and fragments) and every bucket of its families plus `shared` is
+    unchanged (every bucket when the map does not know its families)."""
     if old.get("schema") != SCHEMA or new.get("schema") != SCHEMA:
         return [], {lane: "no content key" for lane in lanes}
     if old.get("column") != new.get("column"):
@@ -208,20 +291,547 @@ def covered(old, new, lanes, fam):
     if old.get("digest") == new.get("digest"):
         return list(lanes), {}
     what = ", ".join(changed_members(old, new))
+    owed = {}
     if old.get("harness_digest") != new.get("harness_digest"):
-        return [], {lane: "the harness changed: " + what for lane in lanes}
-    ob, nb = old.get("buckets") or {}, new.get("buckets") or {}
-    moved = {f for f in set(ob) | set(nb) if ob.get(f) != nb.get(f)}
+        every, owed = harness_owed(old.get("harness") or {}, new.get("harness") or {}, lanes, root)
+        if every:
+            return [], {lane: "the harness changed: %s (%s)" % (what, every) for lane in lanes}
+    moved = moved_buckets(old, new, root)
     ok, why = [], {}
     for lane in lanes:
+        if lane in owed:
+            why[lane] = owed[lane]
+            continue
         fams = fam.lane_families(lane)
-        need = set(nb) | set(ob) if fams is None or tuple(fams) == (SHARED,) else set(fams) | {SHARED}
-        hit = sorted(moved & need)
+        # a lane of unknown loads needs every bucket
+        hit = sorted(moved if fams is None or tuple(fams) == (SHARED,) else moved & (set(fams) | {SHARED}))
         if hit:
             why[lane] = "%s changed (%s)" % (", ".join(hit), what)
         else:
             ok.append(lane)
     return ok, why
+
+
+# ---------------------------------------------------------------- the harness, per lane
+_BLOBS = {}
+_VIEWS = {}
+_COPIES = {}
+
+
+def read_blobs(blobs, root=ROOT):
+    """{blob: bytes} of BLOBS from ROOT's object store (one `git cat-file --batch`), cached; a blob the store does
+    not hold is absent from the result."""
+    want = sorted({b for b in blobs if isinstance(b, str) and (str(root), b) not in _BLOBS})
+    if want:
+        p = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input=("\n".join(want) + "\n").encode(),
+                           capture_output=True)
+        out, pos = p.stdout, 0
+        for b in want:
+            nl = out.find(b"\n", pos)
+            if p.returncode != 0 or nl < 0:
+                break
+            head = out[pos:nl].split()
+            pos = nl + 1
+            if len(head) == 3 and head[1] == b"blob" and head[0].decode() == b:
+                size = int(head[2])
+                _BLOBS[(str(root), b)] = out[pos:pos + size]
+                pos += size + 1
+            elif len(head) == 3:
+                pos += int(head[2]) + 1   # not a blob: skipped, not cached
+    return {b: _BLOBS[(str(root), b)] for b in blobs if (str(root), b) in _BLOBS}
+
+
+def harness_copy(member):
+    """The harness path a wheel member is a byte copy of (tools/generated_wheel_members.py), when it is a harness
+    Python file the lanes run (the core or a fragment), else None."""
+    import generated_wheel_members as G
+    src = G.source_path(member)
+    return src if src is not None and is_harness_python(src) else None
+
+
+def is_harness_python(path):
+    return path == HARNESS_CORE or (path.startswith(FRAGMENT_DIR) and path.endswith(".py")
+                                    and "/" not in path[len(FRAGMENT_DIR):])
+
+
+def copies_match(key, root=ROOT):
+    """True when KEY's wheels carry no harness copy, or carry exactly one copy of each harness Python file of its
+    harness map, byte for byte the blob the map names."""
+    members, h = key.get("members") or {}, key.get("harness") or {}
+    copies = {m: harness_copy(m) for m in members}
+    copies = {m: s for m, s in copies.items() if s}
+    if not copies:
+        return True
+    stamp = (str(root), digest(dict(c=sorted((m, members[m]) for m in copies), h=h)))
+    if stamp not in _COPIES:
+        py = {p for p in h if is_harness_python(p)}
+        ok = sorted(copies.values()) == sorted(py)
+        if ok:
+            data = read_blobs([h[p] for p in py], root)
+            ok = all(h[s] in data and sha256_bytes(data[h[s]]) == members[m] for m, s in copies.items())
+        _COPIES[stamp] = ok
+    return _COPIES[stamp]
+
+
+def _qualified_walk(tree):
+    """(node, qualified name of the enclosing functions and classes) over TREE."""
+    stack = [(tree, "")]
+    while stack:
+        node, q = stack.pop()
+        for ch in ast.iter_child_nodes(node):
+            cq = q
+            if isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                cq = (q + "." if q else "") + ch.name
+            elif isinstance(ch, ast.Lambda):
+                cq = (q + "." if q else "") + "<lambda>"
+            yield ch, q
+            stack.append((ch, cq))
+
+
+def _loads(nodes):
+    """The names loaded (or deleted) anywhere under NODES."""
+    out = set()
+    for n in nodes:
+        for x in ast.walk(n):
+            if isinstance(x, ast.Name) and not isinstance(x.ctx, ast.Store):
+                out.add(x.id)
+    return out
+
+
+def _scopes(text, name):
+    """The compiler's own scope analysis of TEXT (symtable): (module-level bindings, imported names, every global
+    name referenced anywhere, {(function name, line): the global names its body references, nested scopes
+    included}) for its top-level functions. A local variable is not a global reference."""
+    top = symtable.symtable(text, name, "exec")
+
+    def refs(t):
+        kind = str(t.get_type()).lower()
+        out = set()
+        for s in t.get_symbols():
+            if not s.is_referenced():
+                continue
+            if kind.endswith("module") or s.is_global() or (kind.endswith("class") and not s.is_free()):
+                out.add(s.get_name())
+        for ch in t.get_children():
+            out |= refs(ch)
+        return out
+    binds = {s.get_name() for s in top.get_symbols() if s.is_assigned() or s.is_imported()}
+    imported = {s.get_name() for s in top.get_symbols() if s.is_imported() and not s.is_assigned()}
+    funcs = {(ch.get_name(), ch.get_lineno()): refs(ch) for ch in top.get_children()
+             if str(ch.get_type()).lower().endswith("function")}
+    return binds, imported, refs(top), funcs
+
+
+def _module_bindings(body, imports=True):
+    """The module-level names BODY binds (functions, classes, assignments and, with IMPORTS, imports), without
+    entering a function or class body; (names, why not) when a star import makes them unknown."""
+    names, why = set(), ""
+    for stmt in body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(stmt.name)
+            continue
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            for a in stmt.names:
+                if a.name == "*":
+                    why = "a star import at line %d" % stmt.lineno
+                if imports:
+                    names.add(a.asname or a.name.split(".")[0])
+            continue
+        for x in ast.walk(stmt):
+            if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store):
+                names.add(x.id)
+        for sub in ("body", "orelse", "finalbody"):
+            inner = getattr(stmt, sub, None)
+            if isinstance(inner, list):
+                more, w = _module_bindings(inner, imports)
+                names |= more
+                why = why or w
+        for h in getattr(stmt, "handlers", None) or ():
+            more, w = _module_bindings(h.body, imports)
+            names |= more
+            why = why or w
+    return names, why
+
+
+def _keys_only(node, up):
+    """True when the registry NODE is read for its lane NAMES only (iterated, tested with `in`, or given to
+    sorted/len/list/set/tuple/frozenset), never for a lane's body."""
+    if isinstance(up, ast.comprehension) and up.iter is node:
+        return True
+    if isinstance(up, (ast.For, ast.AsyncFor)) and up.iter is node:
+        return True
+    if isinstance(up, ast.Compare) and node in up.comparators and all(isinstance(o, (ast.In, ast.NotIn))
+                                                                       for o in up.ops):
+        return True
+    return isinstance(up, ast.Call) and isinstance(up.func, ast.Name) and up.func.id in (
+        "sorted", "len", "list", "set", "tuple", "frozenset") and node in up.args and len(up.args) == 1
+
+
+def _dump(node):
+    return sha256_bytes(ast.dump(node, include_attributes=False).encode())
+
+
+def _string_prefixes(node):
+    """The literal leading text of every string NODE can evaluate to, or None when one is not literal."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, ast.JoinedStr) and node.values and isinstance(node.values[0], ast.Constant):
+        return [str(node.values[0].value)]
+    if isinstance(node, ast.IfExp):
+        a, b = _string_prefixes(node.body), _string_prefixes(node.orelse)
+        return None if a is None or b is None else a + b
+    return None
+
+
+def fragment_facts(text):
+    """What a lane fragment's text says about the lanes, read without running it (one unit of harness_view):
+    dict(lanes, defs, refs, lane_refs, dynamic (why or ""), whole (why or ""), table_refs, items), where `items` is
+    its top-level statements as ("stmt", digest, loads) or ("func", name, head digest, body digest, body loads,
+    runs at import), so the import-time code can be put together once every fragment's calls are known."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError as exc:
+        return dict(whole="it does not parse (%s)" % exc.msg)
+    lanes, whole, dynamic, lane_refs = set(), [], [], set()
+    parent = {}
+    for node in ast.walk(tree):
+        for ch in ast.iter_child_nodes(node):
+            parent[ch] = node
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "lane":
+            if len(node.args) == 1 and not node.keywords and isinstance(node.args[0], ast.Constant) \
+                    and isinstance(node.args[0].value, str):
+                lanes.add(node.args[0].value)
+            else:
+                whole.append("a lane(...) with a computed name at line %d" % node.lineno)
+        elif isinstance(node, ast.Global):
+            whole.append("`global` at line %d" % node.lineno)
+        elif isinstance(node, ast.Name) and node.id in DYNAMIC_NAMES and not isinstance(node.ctx, ast.Store):
+            call = parent.get(node)
+            if not (node.id == "vars" and isinstance(call, ast.Call) and call.func is node and call.args):
+                dynamic.append("%s at line %d" % (node.id, node.lineno))   # vars(obj) reads obj, not a scope
+        elif isinstance(node, ast.Attribute) and node.attr in DYNAMIC_ATTRS:
+            dynamic.append(".%s at line %d" % (node.attr, node.lineno))
+        elif isinstance(node, ast.Attribute) and node.attr == "import_module":
+            call = parent.get(node)
+            pre = _string_prefixes(call.args[0]) if isinstance(call, ast.Call) and call.func is node \
+                and call.args else None
+            if pre is None or not all(p.startswith("mojolearn") and "_identity" not in p for p in pre):
+                dynamic.append("import_module at line %d" % node.lineno)
+        elif isinstance(node, ast.Attribute) and node.attr == "modules" and isinstance(node.value, ast.Name) \
+                and node.value.id == "sys":
+            # sys.modules: a store, a removal whose result is dropped, or a read by a constant name never reaches
+            # the harness module; anything else might
+            up = parent.get(node)
+            fine = False
+            if isinstance(up, ast.Subscript):
+                fine = not isinstance(up.ctx, ast.Load) or (isinstance(up.slice, ast.Constant)
+                                                             and "_identity" not in str(up.slice.value))
+            elif isinstance(up, ast.Attribute) and up.attr in ("get", "pop", "setdefault"):
+                call = parent.get(up)
+                if isinstance(call, ast.Call) and call.args:
+                    const = isinstance(call.args[0], ast.Constant) and "_identity" not in str(call.args[0].value)
+                    fine = const or (up.attr == "pop" and isinstance(parent.get(call), ast.Expr))
+            elif isinstance(up, ast.Compare):
+                fine = True   # `name in sys.modules`
+            if not fine:
+                dynamic.append("sys.modules at line %d" % node.lineno)
+        elif isinstance(node, ast.Name) and node.id in REGISTRIES and not isinstance(node.ctx, ast.Store):
+            up = parent.get(node)
+            if isinstance(up, ast.Subscript) and up.value is node and isinstance(up.slice, ast.Constant) \
+                    and isinstance(up.slice.value, str):
+                lane_refs.add(up.slice.value)
+            elif not _keys_only(node, up):
+                dynamic.append("%s at line %d" % (node.id, node.lineno))
+    table_refs = sorted({n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in LANE_TABLES}
+                        | {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and n.value in LANE_TABLES})
+    _defs, star = _module_bindings(tree.body, imports=False)
+    if star:
+        whole.append(star)
+    try:
+        binds, imported, refs, fscopes = _scopes(text, "fragment")
+    except SyntaxError as exc:
+        return dict(whole="its scopes are not read (%s)" % exc.msg)
+    # an imported name is the imported module's code, not this fragment's (its import runs at load: `items`)
+    defs = binds - imported
+    defs.discard("_")   # every `@lane(...) def _` rebinds it; the harness allows that one name only
+    refs = set(refs)
+    refs.discard("_")
+    items = []
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant):
+            continue   # a docstring or a bare constant: does nothing
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            head = copy.copy(stmt)
+            head.body = [ast.Pass()]
+            runs = not all(isinstance(d, ast.Call) and isinstance(d.func, ast.Name)
+                           and d.func.id in REGISTERING_DECORATORS for d in stmt.decorator_list)
+            items.append(("func", stmt.name, _dump(head), sha256_bytes("".join(
+                ast.dump(s, include_attributes=False) for s in stmt.body).encode()),
+                sorted(fscopes.get((stmt.name, stmt.lineno), _loads(stmt.body))), runs,
+                sorted(_loads(stmt.decorator_list + [stmt.args]
+                                                              + ([stmt.returns] if stmt.returns else [])))))
+        else:
+            items.append(("stmt", _dump(stmt), sorted(_loads([stmt]))))
+    return dict(lanes=sorted(lanes), defs=sorted(defs), refs=sorted(refs), lane_refs=sorted(lane_refs),
+                dynamic="; ".join(dynamic[:3]), whole="; ".join(whole[:3]), table_refs=table_refs, items=items)
+
+
+def core_facts(data):
+    """The core (tools/identity_break.py bytes) read without running it (one unit of harness_view): dict(core:
+    sha256 of the bytes with each lane table's value replaced by a placeholder, or of the whole bytes when the
+    tables cannot be split (split: why not), tables: {table: {lane: value}}, refs: the names it loads)."""
+    try:
+        text = data.decode("utf-8")
+        tree = ast.parse(text)
+    except (UnicodeDecodeError, SyntaxError) as exc:
+        return dict(core="bytes:" + sha256_bytes(data), split="it does not parse (%s)" % type(exc).__name__,
+                    tables={}, refs=[])
+    try:
+        binds, _imported, refs, _f = _scopes(text, "core")
+    except SyntaxError as exc:
+        return dict(core="bytes:" + sha256_bytes(data), split="its scopes are not read (%s)" % exc.msg,
+                    tables={}, refs=[])
+    refs = sorted(refs)
+    # the names the core binds: a fragment may not rebind one to another object (_load_lane_fragments refuses it),
+    # so a fragment's binding of one (the same import) is the core's
+    defs = sorted(binds | _module_bindings(tree.body)[0])
+    whole = dict(core="bytes:" + sha256_bytes(data), tables={}, refs=refs, defs=defs)
+    assigned = {}
+    for node in tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for t in targets:
+                for x in ast.walk(t):
+                    if isinstance(x, ast.Name) and x.id in LANE_TABLES:
+                        assigned.setdefault(x.id, []).append(node)
+    problems = []
+    for name in LANE_TABLES:
+        nodes = assigned.get(name) or []
+        if len(nodes) != 1:
+            problems.append("%s is assigned %d times at module level" % (name, len(nodes)))
+            continue
+        node = nodes[0]
+        if not (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                and isinstance(node.value, ast.Dict)):
+            problems.append("%s is not one name assigned one dict literal" % name)
+    for node, q in _qualified_walk(tree):
+        if isinstance(node, ast.Constant) and node.value in LANE_TABLES:
+            problems.append("%s is named by a string at line %d" % (node.value, node.lineno))
+        if isinstance(node, ast.Name) and node.id in LANE_TABLES:
+            if isinstance(node.ctx, ast.Store):
+                if not any(t is node for n in assigned.get(node.id) or () for t in getattr(n, "targets", ())):
+                    problems.append("%s is bound again at line %d" % (node.id, node.lineno))
+            elif isinstance(node.ctx, ast.Del) or q not in TABLE_READERS:
+                problems.append("%s is used at line %d (in %s)" % (node.id, node.lineno, q or "the module"))
+    tables, spans = {}, []
+    if not problems:
+        starts, pos = [], 0
+        for line in data.split(b"\n"):
+            starts.append(pos)
+            pos += len(line) + 1
+        for name in LANE_TABLES:
+            value = assigned[name][0].value
+            entries = {}
+            for k, v in zip(value.keys, value.values):
+                if not (isinstance(k, ast.Constant) and isinstance(k.value, str)):
+                    problems.append("%s has a key that is not a string literal" % name)
+                    break
+                try:
+                    entries[k.value] = ast.literal_eval(v)
+                except ValueError:
+                    problems.append("%s[%r] is not a literal" % (name, k.value))
+                    break
+            a = starts[value.lineno - 1] + value.col_offset
+            b = starts[value.end_lineno - 1] + value.end_col_offset
+            span = data[a:b]
+            try:
+                same = span[:1] == b"{" and span[-1:] == b"}" and ast.literal_eval(span.decode("utf-8")) == entries
+            except (ValueError, SyntaxError, UnicodeDecodeError):
+                same = False
+            if not same:
+                problems.append("%s's source span is not its dict literal" % name)
+            tables[name] = entries
+            spans.append((a, b, name))
+    if problems:
+        return dict(whole, split="; ".join(problems[:3]))
+    out, last = [], 0
+    for a, b, name in sorted(spans):
+        out += [data[last:a], ("{%s}" % name).encode()]
+        last = b
+    out.append(data[last:])
+    return dict(core="split:" + sha256_bytes(b"".join(out)), split="", tables=tables, refs=refs, defs=defs)
+
+
+def _facts_unit(job):
+    kind, data = job
+    if kind == "core":
+        return core_facts(data)
+    try:
+        return fragment_facts(data.decode("utf-8"))
+    except UnicodeDecodeError:
+        return dict(whole="it is not UTF-8")
+
+
+def _facts(jobs, workers=None):
+    """[facts] of JOBS ([(kind, bytes)]), across the cores (workers = cpu count, capped by the units): each unit
+    is one file's syntax tree, independent of the others."""
+    n = max(1, min(len(jobs), int(workers or os.cpu_count() or 1)))
+    if n > 1:
+        try:
+            from concurrent.futures import ProcessPoolExecutor
+            with ProcessPoolExecutor(max_workers=n) as pool:
+                return list(pool.map(_facts_unit, jobs, chunksize=max(1, len(jobs) // (4 * n))))
+        except (OSError, RuntimeError, ImportError):
+            pass   # no process pool here (a sandbox): the same units, in this process
+    return [_facts_unit(j) for j in jobs]
+
+
+def harness_view(hmap, root=ROOT, workers=None):
+    """The harness map HMAP ({path: blob}) split per lane (the module docstring, THE HARNESS PER LANE): dict(core:
+    digest every lane rests on, why: "" or why it is not read (then nothing is per lane), tables, lane_fragments
+    {lane: [fragment paths]}, reach {fragment: [fragments it reaches, itself included]}, blobs, split, parts).
+    Cached per map."""
+    stamp = (str(root), digest(hmap))
+    if stamp in _VIEWS:
+        return _VIEWS[stamp]
+    frags = sorted(p for p in hmap if p != HARNESS_CORE and is_harness_python(p))
+    other = {p: b for p, b in hmap.items() if p != HARNESS_CORE and p not in frags}
+    view = dict(core="", why="", tables={}, lane_fragments={}, reach={}, blobs=dict(hmap), split="", parts={})
+    if HARNESS_CORE not in hmap:
+        view["why"] = "no %s in the harness map" % HARNESS_CORE
+        _VIEWS[stamp] = view
+        return view
+    data = read_blobs([hmap[HARNESS_CORE]] + [hmap[f] for f in frags], root)
+    missing = [p for p in [HARNESS_CORE] + frags if hmap[p] not in data]
+    if missing:
+        view["why"] = "blob of %s not in this clone" % ", ".join(missing[:3])
+        _VIEWS[stamp] = view
+        return view
+    facts = _facts([("core", data[hmap[HARNESS_CORE]])] + [("fragment", data[hmap[f]]) for f in frags], workers)
+    core, ff = facts[0], dict(zip(frags, facts[1:]))
+    split = core.get("split") or ""
+    readers = [f for f in frags if ff[f].get("table_refs")]
+    if readers and not split:
+        split = "a fragment names a lane table (%s)" % ", ".join(readers[:3])
+    tables = {} if split else core.get("tables") or {}
+    # every fragment's code that runs when the harness loads it: its statements, the heads of its functions, and
+    # the bodies of the functions any import-time code (of any fragment) calls, to a fixed point
+    core_defs = set(core.get("defs") or ())
+    defs_of = {f: set(ff[f].get("defs") or ()) - core_defs for f in frags}
+    funcs = {}
+    for f in frags:
+        for it in ff[f].get("items") or ():
+            if it[0] == "func":
+                funcs.setdefault(it[1], []).append((f, it))
+    runs, names = set(), set()
+    for f in frags:
+        for it in ff[f].get("items") or ():
+            if it[0] == "stmt":
+                names |= set(it[2])
+            else:
+                names |= set(it[6])
+                if it[5]:
+                    runs.add((f, it[1]))
+    grew = True
+    while grew:
+        grew = False
+        for name in list(names):
+            for f, it in funcs.get(name, ()):
+                if (f, name) not in runs:
+                    runs.add((f, name))
+                    grew = True
+        for f, name in list(runs):
+            for _f, it in funcs.get(name, ()):
+                if _f == f and not set(it[4]) <= names:
+                    names |= set(it[4])
+                    grew = True
+    imports = {}
+    for f in frags:
+        items = ff[f].get("items")
+        if items is None:
+            imports[f] = "whole"
+            continue
+        imports[f] = digest([[it[0], it[1]] if it[0] == "stmt" else
+                             [it[0], it[1], it[2], it[3] if (f, it[1]) in runs else None] for it in items])
+    core_refs = set(core.get("refs") or ())
+    whole = {f: ff[f]["whole"] for f in frags if ff[f].get("whole")}
+    whole.update({f: "the core names %s" % ", ".join(sorted(core_refs & defs_of[f])[:3])
+                  for f in frags if f not in whole and core_refs & defs_of[f]})
+    parts = dict(core=core.get("core"), split=split or "", other=other, imports=imports,
+                 whole={f: hmap[f] for f in sorted(whole)})
+    if split:
+        parts["core"] = "bytes:" + sha256_bytes(data[hmap[HARNESS_CORE]])
+    view.update(core=digest(parts), parts=parts, split=split, tables=tables, whole_why=whole)
+    registers = {}
+    for f in frags:
+        for lane in ff[f].get("lanes") or ():
+            registers.setdefault(lane, []).append(f)
+    edges = {}
+    for g in frags:
+        if ff[g].get("dynamic") or ff[g].get("whole"):
+            edges[g] = set(frags)
+            continue
+        refs = set(ff[g].get("refs") or ())
+        e = {f for f in frags if f != g and refs & defs_of[f]}
+        for lane in ff[g].get("lane_refs") or ():
+            e |= set(registers.get(lane, ()))
+        edges[g] = e
+    reach = {}
+    for g in frags:
+        seen, todo = {g}, [g]
+        while todo:
+            for f in edges[todo.pop()]:
+                if f not in seen:
+                    seen.add(f)
+                    todo.append(f)
+        reach[g] = sorted(seen)
+    view.update(lane_fragments={lane: sorted(fs) for lane, fs in registers.items()}, reach=reach,
+                dynamic={f: ff[f]["dynamic"] for f in frags if ff[f].get("dynamic")})
+    _VIEWS[stamp] = view
+    return view
+
+
+def lane_view(view, lane):
+    """What LANE alone rests on in VIEW: its entry in each lane table and {fragment: blob} of the fragments that
+    register it and every fragment they reach."""
+    reach = set()
+    for f in view["lane_fragments"].get(lane, ()):
+        reach |= set(view["reach"].get(f, (f,)))
+    return dict(tables={t: (view["tables"].get(t) or {}).get(lane) for t in sorted(view["tables"])},
+                fragments={f: view["blobs"].get(f) for f in sorted(reach)})
+
+
+def harness_owed(old, new, lanes, root=ROOT):
+    """(why every lane is owed, or "", {lane: why}) for LANES between the harness maps OLD and NEW ({path: blob})."""
+    if old == new:
+        return "", {}
+    vo, vn = harness_view(old, root), harness_view(new, root)
+    for v in (vo, vn):
+        if v["why"]:
+            return "not read per lane: " + v["why"], {}
+    if vo["core"] != vn["core"]:
+        po, pn = vo["parts"], vn["parts"]
+        what = []
+        if po.get("core") != pn.get("core"):
+            what.append(HARNESS_CORE + (" (outside the lane tables)" if not (vo["split"] or vn["split"])
+                                        else " (lane tables not split: %s)" % (vo["split"] or vn["split"])))
+        for part, label in (("other", "%s"), ("imports", "%s, the code that runs when it loads"),
+                            ("whole", "%s, read whole by every lane")):
+            a, b = po.get(part) or {}, pn.get(part) or {}
+            what += [label % p for p in sorted(set(a) | set(b)) if a.get(p) != b.get(p)]
+        return "shared harness code changed: " + ", ".join(what[:4] or ["the harness layout"]), {}
+    owed = {}
+    for lane in lanes:
+        a, b = lane_view(vo, lane), lane_view(vn, lane)
+        if a == b:
+            continue
+        what = ["%s[%r]" % (t, lane) for t in sorted(set(a["tables"]) | set(b["tables"]))
+                if a["tables"].get(t) != b["tables"].get(t)]
+        fa, fb = a["fragments"], b["fragments"]
+        what += [f for f in sorted(set(fa) | set(fb)) if fa.get(f) != fb.get(f)]
+        owed[lane] = "the harness changed for this lane: " + ", ".join(what[:4])
+    return "", owed
 
 
 # ---------------------------------------------------------------- stages (one recorder run per family)
@@ -330,19 +940,77 @@ def deposit(store, kind, key, src, lanes, wheels=(), origin="", only=None, extra
     return dest
 
 
-def cover(store, kind, keys, lanes, fam, accept=None):
+#: the cell verdicts a stored record stands for: a hash every repeat agreed on, or a declared not-applicable
+USABLE_VERDICTS = ("STABLE", "N/A")
+_UNUSABLE = {}
+
+
+def _unusable_cells(path):
+    """{lane: first unusable cell} of one record JSON (one unit of unusable_lanes); {"*": why} when unreadable."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            cells = (json.load(fh) or {}).get("cells")
+    except (OSError, ValueError) as exc:
+        return {"*": "%s is not read (%s)" % (path, type(exc).__name__)}
+    out = {}
+    for name, cell in sorted((cells if isinstance(cells, dict) else {}).items()):
+        if not isinstance(cell, dict):
+            continue   # not a column record's cell (a summary or a test's stand-in): nothing to judge
+        lane = name.split("/", 1)[0]
+        verdict, hashes = cell.get("verdict"), cell.get("hashes")
+        if verdict not in USABLE_VERDICTS or not hashes:
+            out.setdefault(lane, "%s %s" % (name, verdict or "without a verdict"))
+    return out
+
+
+def unusable_lanes(path, workers=None):
+    """{lane: why} of the lanes a stored entry's records hold a cell of that is not usable (REFUSED, DIVERGENT, any
+    verdict but USABLE_VERDICTS, or no hash): THE RECORD DOES NOT STAND FOR THEM (coordinator, 2026-12-02: the Apple
+    record d07139133ab6-20261202T062236 had psd-byte-lm-corpus REFUSED by a long-process Metal corruption; recorded
+    alone it matches NVIDIA 9/9). The simplest sound form: any such cell owes its lane again on that column, whether
+    or not another column refused it too. Every `*.identical.json` and `*.fast.json` under the entry, one file per
+    unit across the cores; cached per entry."""
+    key = str(path)
+    if key not in _UNUSABLE:
+        files = sorted(str(p) for pat in ("*.identical.json", "*.fast.json") for p in Path(path).rglob(pat))
+        n = max(1, min(len(files), int(workers or os.cpu_count() or 1)))
+        found = None
+        if n > 1:
+            try:
+                from concurrent.futures import ProcessPoolExecutor
+                with ProcessPoolExecutor(max_workers=n) as pool:
+                    found = list(pool.map(_unusable_cells, files))
+            except (OSError, RuntimeError, ImportError):
+                found = None
+        if found is None:
+            found = [_unusable_cells(f) for f in files]
+        out = {}
+        for f, got in zip(files, found):
+            for lane, why in got.items():
+                out.setdefault(lane, "%s (%s)" % (why, os.path.relpath(f, str(path))))
+        _UNUSABLE[key] = out
+    return _UNUSABLE[key]
+
+
+def cover(store, kind, keys, lanes, fam, accept=None, root=ROOT):
     """([(entry, [lanes it stands for])], {lane: why not}) for LANES owed under any of KEYS: the stored entries of
     KIND (newest first, ACCEPT(manifest) when given) each stand for the lanes it recorded whose content is unchanged
-    (`covered`); an entry is taken only for lanes no newer entry already stands for."""
+    (`covered`) and whose cells in it are all usable (unusable_lanes: a REFUSED cell is not a record; an unreadable
+    record file stands for no lane); an entry is taken only for lanes no newer entry already stands for."""
     left = list(lanes)
     taken, why = [], {}
     for entry in entries(store, kind):
         if accept is not None and not accept(entry["manifest"]):
             continue
+        bad = unusable_lanes(entry["path"])
         recorded = set(entry["manifest"].get("lanes") or [])
+        for lane in [l for l in left if l in recorded and (l in bad or "*" in bad)]:
+            why.setdefault(lane, "%s: refused in the stored record: %s" % (entry["path"].name,
+                                                                           bad.get(lane) or bad["*"]))
+        recorded = {l for l in recorded if l not in bad and "*" not in bad}
         best_ok = []
         for key in keys:
-            ok, no = covered(entry["manifest"]["key"], key, [l for l in left if l in recorded], fam)
+            ok, no = covered(entry["manifest"]["key"], key, [l for l in left if l in recorded], fam, root)
             if len(ok) > len(best_ok):
                 best_ok = ok
             for lane, w in no.items():

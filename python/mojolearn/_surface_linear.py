@@ -115,6 +115,8 @@ FAMILIES = (
         exports=(
             # manifest sync (lane import-fix-entry-probes, 2026-11-12): registered in the binding source
             "ridge_fit_native_api_v1",
+            # lane untangle-loads-2 (2026-12-02): LinearRegression's TSQR table (x_linear/tsqr_descriptor_host.mojo)
+            "x_linear_tsqr_native_api_v1",
             "x_linear_host_numeric_mode", "x_linear_host_vendor", "x_linear_host_column", "x_linear_host_sabotage",
             "x_linear_fit", "x_linear_decision", "x_linear_numeric_mode", "x_linear_vendor",
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source

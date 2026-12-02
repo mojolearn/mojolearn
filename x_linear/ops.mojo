@@ -165,6 +165,18 @@ def ldi(p: IP, i: Int) -> Int:
 
 
 @always_inline
+def c1_code_targets_row(codes: IP, i: Int, tn: Int, dst: FP):
+    """RidgeClassifier's row i: the +-1 targets of class code codes[i] (int32): T == 1, +1 for code 1; else +1 in
+    column code. The one body of x_linear/cls1_fast.mojo's codes-to-targets kernel and the host column."""
+    var c = ldi(codes, i)
+    if tn == 1:
+        st(dst, i, Float32(1) if c == 1 else Float32(-1))
+    else:
+        for t in range(tn):  # one row's columns
+            st(dst, i * tn + t, Float32(1) if c == t else Float32(-1))
+
+
+@always_inline
 def sti(p: IP, i: Int, v: Int):
     p.unsafe_store(i, Int32(v))
 

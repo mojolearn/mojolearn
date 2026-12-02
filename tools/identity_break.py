@@ -583,6 +583,10 @@ def _process_age_seconds():
 #: native float32 (test_shipped_verifier_hashes_like_the_harness).
 __mojolearn_internal__ = True
 
+#: seconds between the run loop's checkpoint writes of the record (see `checkpoint` in _run_reference)
+IDENTITY_DUMP_SECONDS = float(os.environ.get("MOJOLEARN_IDENTITY_DUMP_SECONDS", "30"))
+
+
 def atomic_json(path, value):
     path = Path(path)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
@@ -1820,7 +1824,7 @@ LANE_REVISIONS = {
     "x-decomp-umap-options": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was umap-optin-20261128-1
     "x-decomp-manifold": "verify-light-20261128-2",
     "x-decomp-factor-analysis": "verify-light-20261128-2",
-    "trees-calibrated": "light-fixture-20261105-1",
+    "trees-calibrated": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS); was light-fixture-20261105-1
     "trees-stacking-clf": "lacking-fold-20261124-1",
     "trees-voting-clf": "light-fixture-20261105-1",
     "gbdt-symmetric": "light-fixture-20261105-1",
@@ -1979,7 +1983,8 @@ LANE_REVISIONS = {
     "ops-scatter-segment": "diverge-recipes-20261201-1",
     "fn-survival-metrics": "diverge-recipes-20261201-1",
     "fn-survival-cox": 'diverge-20261201-2',  # merged at integration (two lanes)
-    "fn-stats-fdr": "diverge-recipes-20261201-1",
+    "fn-stats-fdr": "gpu-owed-2-20261202-1",  # lane gpu-owed-2 (NON_SIZE_REVISIONS); before: gpu-owed-20261202-1
+    "fn-signal-design": "gpu-owed-2-20261202-1",  # lane gpu-owed-2 (NON_SIZE_REVISIONS)
     # lane arms-all-api-4 (2026-12-01): lanes that now read a public attribute only a generic lane read before (the
     # other lanes it changed are re-stamped in place above). NON_SIZE_REVISIONS says what moved.
     "bpe-trainer": "arms-all-api-4-20261201-1",
@@ -2010,6 +2015,21 @@ LANE_REVISIONS = {
     "umap-fit-transform": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
     "umap-supplied-graph": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
     "psd-graph-umap": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    # lane light-fixtures, 2026-12-02: verify lanes on light fixtures (fixture rows down, every route kept)
+    "trees-bagging-clf": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-bagging-reg": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-clf": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-reg": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-oob-cv-link": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "gbdt-border-types": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "gbdt-bfa-quantile": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "gbdt-ordered-rmse": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "psd-ordered-rmse": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-bagging-clf-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-bagging-reg-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-reg-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-calibrated-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-clf-methods": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
 }
 
 
@@ -2252,6 +2272,9 @@ NON_SIZE_REVISIONS = {
         "2026-11-28 lane/verify-speed-2: EM max_iter 60 to 16 (the main fit), 40 to 12 (varimax, quartimax) "
         "and 20 to 8 (fit_transform); rows, n_components, rotations and every hashed part unchanged."),
     "trees-calibrated": (
+        "2026-12-02 (lane light-fixtures): both calibrators fit on the first 2113 rows (was 7001); the 7001 kept "
+        "a 4096-row T05 small-node bound that left the tree builder on 2026-11-15; methods, cv=3 and ensemble arms "
+        "unchanged; ALSO "
         "2026-11-05 lane/slow-verification-lanes: both calibrators fit on the first 7001 rows (was 20000) "
         "with depth-3 trees (was 4), batch protocol on 2001 held-out rows; methods, cv=3 and ensemble arms "
         "unchanged"),
@@ -2691,7 +2714,8 @@ NON_SIZE_REVISIONS = {
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): attributes that name the side (device, resident) and the NOT_STATE records (n_boruvka_rounds_) are not digested; IVFIndex list_data_ and IVFPQIndex codes_ are read by name on every side; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations; fixture sizes unchanged"
+        "; ALSO 2026-12-02 (lane gpu-owed): KaplanMeierFitter runs on the GPU set (survival/km_device.mojo), so its part is fitted on both sides instead of the one-sided words; fixture sizes unchanged"),
     "generic-pickle-other": ("2026-12-02 (lane untangle-lanes): the generic groups are the release families (generic.py `_generic_DOOR_GROUP`, exact doors; checks_generic.py reads the same table), so the class set moved: every class moved to its family's lanes (series, survival, survx, stats, causal, seqmc, randstreams, geostat, nlme, tokenizer, msel, kernel, decomp, neighbors, cluster, sequence); the lanes keep what no door of the table names; fixture sizes unchanged; ALSO 2026-12-01 (lane covn-digest): LanguageModelTrainer has digest_ / training_digest_ and LanguageModelInference has digest_ and a recipe (n/a before); fixture sizes unchanged; ALSO "
         "2026-12-01 (lane post090-merge-neural-1): the neural branch removed SmallMLPTrainer, MLPInference (lane p090n-mlprm), SambaInference, SambaConfig and SambaStack (lane p090n-sambarm), all in this group under the door walk, so they leave this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-12-01 (lane arms-all-api-4): LanguageModelTrainer's recipe is found under its class name SmallByteLanguageModelTrainer, so it is built and stepped (it read n/a:generic-fixture); fixture sizes unchanged; ALSO "
@@ -2700,7 +2724,8 @@ NON_SIZE_REVISIONS = {
         "_checks_generic_more_recipes: constructor data, a classmethod or chain build, an optimizer or trainer "
         "step in place of fit, a named answer method); their parts change from the n/a words to digests; the "
         "64 x 4 fixture and every other class unchanged. Before that: "
-        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"),
+        "2026-11-28, lane/verify-light-1: the fitting mechanism lanes deal their classes (`_spread`, anchor 0): each class is built, fitted and read on `base` and on one of the other eight cells per side, not nine (lane verify-strength-1: `base` runs every class); the class list, the bounds and the 64 x 4 rows unchanged; 2026-12-01 (lane diverge-recipes-1): a class with no row answer digests its parameters with device by name only; the affinity() and Cholesky recipe inputs are fixed-order IEEE operations (1 / (1 + d), a row-order Gram) in place of np.exp and a host BLAS; fixture sizes unchanged"
+        "; ALSO 2026-12-02 (lane gpu-owed): KaplanMeierFitter runs on the GPU set (survival/km_device.mojo), so its part is fitted on both sides instead of the one-sided words; fixture sizes unchanged"),
     "generic-digest-other": ("2026-12-02 (lane untangle-lanes): the generic groups are the release families (generic.py `_generic_DOOR_GROUP`, exact doors; checks_generic.py reads the same table), so the class set moved: every class moved to its family's lanes (series, survival, survx, stats, causal, seqmc, randstreams, geostat, nlme, tokenizer, msel, kernel, decomp, neighbors, cluster, sequence); the lanes keep what no door of the table names; fixture sizes unchanged; ALSO 2026-12-01 (lane covn-digest): LanguageModelTrainer has digest_ / training_digest_ and LanguageModelInference has digest_ and a recipe (n/a before); fixture sizes unchanged; ALSO "
         "2026-12-01 (lane post090-merge-neural-1): the neural branch removed SmallMLPTrainer, MLPInference (lane p090n-mlprm), SambaInference, SambaConfig and SambaStack (lane p090n-sambarm), all in this group under the door walk, so they leave this lane's classes and the dealt classes move (`_spread`); fixture sizes unchanged; ALSO " "2026-12-01 (lane post090-vsplit-F): the walk groups a top-level lazy name by its door and a namespace by its own name and reads only its group's names (generic.py `_generic_walk`), so the class set moved: SCVI and the models.* classes out; the parts move with them; fixture sizes unchanged; ALSO "
         "2026-11-30, lane arms-all-api-3: classes that were n/a:generic-fixture now run through the class "
@@ -2772,7 +2797,8 @@ NON_SIZE_REVISIONS = {
     "ops-scatter-segment": "2026-12-01 (lane diverge-recipes-1): the Program messages are the product take + matmul, not a host BLAS h0[src] @ w0; sizes unchanged",
     "fn-survival-cox": '2026-12-01 (lane diverge-survival-1): the NVIDIA and AMD device columns round every product of the float64 exp and log on its own (survival/w64.mojo `_dev_exp64` / `_dev_log64`; the devices had fused a product read twice into the subtraction it feeds), as the host and Apple columns did: the GPU column moves to the host words; fixture sizes unchanged; ALSO 2026-12-01 (lane diverge-recipes-1): the fixture durations take 1 / (1 + x/2 + x*x/8) in place of np.exp(-x/2); sizes unchanged',  # merged at integration (two lanes)
     "fn-survival-metrics": "2026-12-01 (lane diverge-recipes-1): fixture durations as fn-survival-cox; the risk score is elementwise (not a BLAS dot) and the survival curves are 1 / (1 + h t / 10) (not np.exp); sizes unchanged",
-    "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged",
+    "fn-stats-fdr": "2026-12-01 (lane diverge-recipes-1): the p-values are cubed by two multiplies, not pow(); sizes unchanged; ALSO 2026-12-02 (lane gpu-owed): the corrections run on the GPU too (two-sided) and the parts mt_sh, mt_hommel, mt_fdr_tsbh, mt_fdr_tsbky and mt_fdr_gbs joined; fixture sizes unchanged; ALSO 2026-12-02 (lane gpu-owed-2): multipletests runs in stages (blocked running extrema and step decisions, one unit per position or block, was one device thread), and the parts mt_wide_holm, mt_wide_fdr_bh, mt_wide_sh, mt_wide_fdr_tsbky and mt_wide_fdr_gbs joined on one set of more than two blocks",
+    "fn-signal-design": "2026-12-02 (lane gpu-owed-2): the designs run on the call's column (SIG_OP_DESIGN: signal/design_words.mojo's float64 word units on the host cores or the GPU; before, the door made them on the host for every device); the host words are the float64 code's by construction; fixture sizes unchanged",
     # lane arms-all-api-4 (2026-12-01): see LANE_REVISIONS
     "bpe-trainer": "2026-12-01 (lane arms-all-api-4): new part tie_break (the vocabulary's tie-break rule word); fixture sizes unchanged",
     "holtwinters-methods": "2026-12-01 (lane arms-all-api-4): new part lazy (level_, trend_ and season_ read as attributes through __getattr__ before the component calls); fixture sizes unchanged",
@@ -2848,6 +2874,20 @@ NON_SIZE_REVISIONS = {
     "psd-graph-umap": (
         "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
     ),
+    "trees-bagging-clf": ("2026-12-02 (lane light-fixtures): the bags fit on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; trees, depth, bag fractions and seeds unchanged"),
+    "trees-bagging-reg": ("2026-12-02 (lane light-fixtures): the bags fit on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; trees, depth, bag fractions and seeds unchanged"),
+    "trees-adaboost-clf": ("2026-12-02 (lane light-fixtures): SAMME fits on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; rounds, depth and learning rate unchanged"),
+    "trees-adaboost-reg": ("2026-12-02 (lane light-fixtures): AdaBoost.R2 fits on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; rounds, depth and loss unchanged"),
+    "trees-oob-cv-link": ("2026-12-02 (lane light-fixtures): the bags, the stacking halves, the calibration folds and the DART/SHAP fit run on the first 2113 rows (was 20000); the forests' 2000-row fits unchanged"),
+    "gbdt-border-types": ("2026-12-02 (lane light-fixtures): the six border-type fits run on the first 2113 rows (was 20000), above the 2048-value radix arm of the border sort; types, trees, depth and border count unchanged"),
+    "gbdt-bfa-quantile": ("2026-12-02 (lane light-fixtures): the four fits run on the first 6001 rows (was 20000), above the Ordered 5000-row min_fold_size arm; losses, trees and depth unchanged"),
+    "gbdt-ordered-rmse": ("2026-12-02 (lane light-fixtures): OrderedRMSE fits on the first 6001 rows (was 20000) with the hashed permutation of 6001; trees and depth unchanged"),
+    "psd-ordered-rmse": ("2026-12-02 (lane light-fixtures): fit_ordered_rmse and its plain twin fit on the first 6001 rows (was 20000) with the hashed permutation of 6001; trees and depth unchanged"),
+    "trees-bagging-clf-score": ("2026-12-02 (lane light-fixtures): its base lane trees-bagging-clf fits on 2113 rows (was 20000), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-bagging-reg-score": ("2026-12-02 (lane light-fixtures): its base lane trees-bagging-reg fits on 2113 rows (was 20000), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-adaboost-reg-score": ("2026-12-02 (lane light-fixtures): its base lane trees-adaboost-reg fits on 2113 rows (was 20000), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-calibrated-score": ("2026-12-02 (lane light-fixtures): its base lane trees-calibrated fits on 2113 rows (was 7001), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-adaboost-clf-methods": ("2026-12-02 (lane light-fixtures): its base lane trees-adaboost-clf fits on 2113 rows (was 20000), so the probed estimator moved; the probed rows unchanged"),
 }
 
 
@@ -3049,6 +3089,79 @@ def call_lane(name, ml, side, X, yc, yr, Xh=None):
     bound = device_view(ml, side, name)
     with _verify_device().side(side):
         return LANES[name](bound, X, yc, yr, Xh), bound
+
+
+#: BASE FITS REUSED IN THIS PROCESS (lane light-fixtures, 2026-12-02). A `<base>-score` or `-methods` lane asks
+#: its base lane's fitted estimator through `_base_fit("<base>", ...)` and digests one more method of it; until
+#: now it re-ran the base lane in full, so every such cell paid the base fit twice in one process (about 14 s a
+#: column-cell on the MI325X gate across the 65 reuse sites). The base lane's own cell now leaves its Fit here,
+#: keyed by the base, the side and the digest of the exact inputs (X, both targets, the held-out rows) taken
+#: BEFORE the call, and the reusing lane takes it when the key matches; otherwise it runs the base lane itself.
+#: The fit is a deterministic function of that key (the identity contract), so the bytes are the same either
+#: way; nothing is reused across processes, sides or inputs. Bases are found from the lanes' code (a function
+#: that calls `_base_fit` names its base as a string constant), so a fragment registers nothing.
+_BASE_FITS = {}
+_BASE_FIT_CAP = 512
+_REUSED_BASES = [None, None]
+
+
+def _reused_bases():
+    """The lane names some lane passes to `_base_fit`, derived once per LANES table."""
+    if _REUSED_BASES[0] is not LANES or _REUSED_BASES[1] is None:
+        out = set()
+        for fn in LANES.values():
+            code = getattr(fn, "__code__", None)
+            if code is not None and "_base_fit" in code.co_names:
+                out.update(c for c in code.co_consts if isinstance(c, str) and c in LANES)
+        _REUSED_BASES[:] = [LANES, frozenset(out)]
+    return _REUSED_BASES[1]
+
+
+def _bases_first(names):
+    """NAMES in their order, except that a lane calling `_base_fit` on a base also in NAMES runs right after that
+    base (and its earlier reusers): the base's own cell leaves the Fit the reuser takes. A base absent from NAMES
+    changes nothing. Stable otherwise; tools/identity_wheel_record.py keeps a base and its reusers in one chunk."""
+    names = list(names)
+    present = set(names)
+    bases = {}
+    for n in names:
+        code = getattr(LANES.get(n), "__code__", None)
+        if code is not None and "_base_fit" in code.co_names:
+            bases[n] = {c for c in code.co_consts if isinstance(c, str) and c in present and c != n}
+    out, done, waiting = [], set(), []
+    for n in names:
+        waiting.append(n)
+        moved = True
+        while moved:
+            moved = False
+            for w in list(waiting):
+                if bases.get(w, set()) <= done:
+                    out.append(w)
+                    done.add(w)
+                    waiting.remove(w)
+                    moved = True
+    return out + waiting
+
+
+def _base_key(name, X, yc, yr, Xh):
+    return (name, _lane_side(), _h(X, yc, yr) + ("" if Xh is None else _h(Xh)))
+
+
+def _remember_base(key, fit):
+    if len(_BASE_FITS) >= _BASE_FIT_CAP:
+        _BASE_FITS.pop(next(iter(_BASE_FITS)))      # oldest first; a later reuser refits
+    _BASE_FITS[key] = fit
+
+
+def _base_fit(name, ml, X, yc, yr, Xh=None):
+    """`LANES[name](ml, X, yc, yr, Xh)`, or the same Fit this process already computed for exactly these inputs on
+    this side (see _BASE_FITS)."""
+    key = _base_key(name, X, yc, yr, Xh)
+    fit = _BASE_FITS.get(key)
+    if fit is None:
+        fit = LANES[name](ml, X, yc, yr, Xh)
+        _remember_base(key, fit)
+    return fit
 
 
 class OneSidedAbsent(Exception):
@@ -3750,6 +3863,8 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("gbdt-bfa-quantile")
+@floor(rows=(5000, "the Ordered fold size is min_fold_size only from 5000 rows up "
+                   "(gbdt/methods/dynamic_boosting_folds.mojo:459-464, docCount/50 below it); the lane's Ordered-MAE fit keeps that arm; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """boost_from_average at CatBoost's default for MAE, Quantile and MAPE
     (unset is True for them since 2026-09-19): the starting point is their
@@ -3757,6 +3872,10 @@ def _(ml, X, yc, yr, Xh=None):
     (`gbdt/metrics/sample_quantile.mojo`, host code the device fit and the
     CPU host path share). Plain MAE, Quantile at alpha 0.25, MAPE, and one
     Ordered MAE fit, 8 trees of depth 4 each."""
+    # 6001 rows, not 20000 (2026-12-02, lane/light-fixtures): above the Ordered 5000-row min_fold_size
+    # arm and the 4096-row resident staging task (gbdt/resident_model.mojo:187); the knobs are unchanged.
+    rows = 6001                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     y = _pos(yr)
     parts, first = {}, None
     for name, kw in (("MAE", dict(loss="MAE")),
@@ -3771,6 +3890,9 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("gbdt-border-types")
+@floor(rows=(2048, "border selection sorts each feature's values with the LSD radix sort only from 2048 "
+                   "values up (gbdt/grid_creator/binarization.mojo:366 `_sort_ascending`, the prelude sort "
+                   "below), so every border type keeps the radix arm; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """One symmetric Logloss fit per non-default feature_border_type (8
     trees of depth 4 at 32 borders, the recorded GBDT configuration of
@@ -3778,6 +3900,10 @@ def _(ml, X, yc, yr, Xh=None):
     type's borders reach the train column; the infer, model and batch
     columns probe the Median fit. Border selection is host code shared by
     the device fit and the CPU host path (`select_borders`)."""
+    # 2113 rows, not 20000 (2026-12-02, lane/light-fixtures): above the 2048-value radix arm of the border
+    # sort, odd so every block size ends partial; types, trees, depth and border count are unchanged.
+    rows = 2113                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     parts, first = {}, None
     for bt in _GBDT_BORDER_TYPES:
         m = _gbdt(ml.GradientBoosting, n_estimators=8, max_depth=4, border_count=32,
@@ -4505,9 +4631,15 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("gbdt-ordered-rmse")
+@floor(rows=(5000, "the Ordered fold size is min_fold_size only from 5000 rows up "
+                   "(gbdt/methods/dynamic_boosting_folds.mojo:459-464, docCount/50 below it); OrderedRMSE's explicit permutation rides those folds; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """OrderedRMSE takes one explicit row permutation; it is the stable
     argsort of a hashed stream, the same on every box."""
+    # 6001 rows, not 20000 (2026-12-02, lane/light-fixtures): above the Ordered 5000-row min_fold_size
+    # arm and the 4096-row resident staging task (gbdt/resident_model.mojo:187); the knobs are unchanged.
+    rows = 6001                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     perm = np.argsort(_hashed_uniform(X.shape[0], 1, "ordered-permutation").reshape(-1), kind="stable")
     m = ml.OrderedRMSE(n_estimators=20, max_depth=6).fit(X, yr, permutation=perm)
     return _fit(dict(predict=_h(m.predict(X))), m, lambda e: (e.predict(Xh),))
@@ -13980,7 +14112,7 @@ def _run_per_lane(args):
     if len(set(names)) != len(names):
         raise SystemExit("REFUSING: --record-per-lane: a lane is named twice")
     codes = {}
-    for name in names:
+    for name in _bases_first(names):
         one = argparse.Namespace(**vars(args))
         one.record_per_lane = False
         one.lanes = name
@@ -14127,7 +14259,7 @@ def _run_reference(args):
         unknown = [n for n in args.lanes.split(",") if n and n not in LANES]
         if unknown:
             raise SystemExit(f"REFUSING: --lanes names no lane: {unknown}; lanes are {sorted(LANES)}")
-    lanes = [n for n in LANES if not args.lanes or n in args.lanes.split(",")]
+    lanes = _bases_first(n for n in LANES if not args.lanes or n in args.lanes.split(","))
     skip = set(x for x in args.skip.split(",") if x)
     lanes = [n for n in lanes if n not in skip]
     if skip:
@@ -14253,6 +14385,16 @@ def _run_reference(args):
                                or ([previous["timing_env"]] if previous.get("timing_env") else []))
         print(f"# RESUME {len(cells)} completed cells", flush=True)
 
+    _dumped = [float("-inf")]
+
+    def checkpoint():
+        """`dump(False)` when IDENTITY_DUMP_SECONDS have passed since the last write (the first cell always)."""
+        if args.json and time.monotonic() - _dumped[0] >= IDENTITY_DUMP_SECONDS:
+            dump(False)
+            _dumped[0] = time.monotonic()
+
+    _degenerate = {}
+
     def dump(complete):
         record = dict(mode=mode, repeats=args.repeats, platform=platform.platform(),
                       vendor=vendor, side=side, commit=commit, commit_source=commit_source,
@@ -14303,7 +14445,9 @@ def _run_reference(args):
             _col = dict(cpu="cpu-host", metal="apple-metal",
                         cuda="nvidia-1gpu", hip="amd-1gpu").get("cpu" if side == "cpu" else str(ml.vendor()))
             if _col:
-                _deg = set(_la.degenerate(_col))
+                if _col not in _degenerate:          # invariant for the process: derived once per column
+                    _degenerate[_col] = set(_la.degenerate(_col))
+                _deg = _degenerate[_col]
                 _hit = sorted({k.split("/", 1)[0] for k in cells} & _deg)
                 if _hit:
                     record["degenerate_lanes"] = _hit
@@ -14367,7 +14511,7 @@ def _run_reference(args):
         # the package's Python modules) is what `import mojolearn` and the lanes of this process loaded, which
         # tools/release_families.py `record_problems` checks against each lane's declared families
         # (`lane_tests` of bindings/release_families.json). `loads_protocol` marks a record taken this way.
-        _previous_loads = package.pop("_loads_previous", [])
+        _previous_loads = package.get("_loads_previous", [])   # read every write, never popped
         try:
             from mojolearn._verify_provenance import loaded_python_modules
             package["loaded_python"] = sorted(set(loaded_python_modules()) | set(_previous_loads or ()))
@@ -14385,7 +14529,7 @@ def _run_reference(args):
             package.pop("bindings_error", None)
         except Exception as exc:                        # never lose a column over provenance
             package["bindings_error"] = f"{type(exc).__name__}: {exc}"[:200]
-        record["package"] = package
+        record["package"] = {k: v for k, v in package.items() if k != "_loads_previous"}
         record["resume_signature"] = signature
         record["execution_leases"] = leases
         try:
@@ -14421,201 +14565,220 @@ def _run_reference(args):
     print(f"| {'lane':<{W}} | " + " | ".join(f"{f:<16}" for f in fixtures) + " |")
     print(f"|{'-'*(W+2)}|" + "|".join("-" * 18 for _ in fixtures) + "|")
     na = {}
-    for name in lanes:
-        row, row_infer, row_model, row_batch, row_rl = [], [], [], [], []
-        row_extra = {}
-        for f in fixtures:
-            if f"{name}/{f}" in cells:
-                cached = cells[f"{name}/{f}"]
-                display = cached["hashes"][0] if cached["verdict"] == "STABLE" else cached["verdict"]
-                row.append(f"{display:<16}")
-                for col, target in (("infer", row_infer), ("model", row_model), ("batch", row_batch),
-                                    ("rlpair", row_rl)) + tuple((part, row_extra.setdefault(part, [])) for part in extra):
-                    if col == "rlpair" and name not in RLPAIR:
+    # A CHECKPOINT, NOT A WRITE PER CELL (lane light-fixtures, 2026-12-02). `dump` rebuilds and re-serialises the
+    # whole record (every cell so far, indent=1, fsync), so writing it after every cell cost O(cells^2): a
+    # 2493-cell CPU record spent 277 s of its 440 s outside its cells. The record is written after the first
+    # cell, then at most every IDENTITY_DUMP_SECONDS, at the end, and on any interruption (the except below),
+    # so a resume still finds every finished cell; only a SIGKILL or a native crash can lose the cells of the
+    # last interval, which the resume runs again.
+    try:
+        for name in lanes:
+            row, row_infer, row_model, row_batch, row_rl = [], [], [], [], []
+            row_extra = {}
+            for f in fixtures:
+                if f"{name}/{f}" in cells:
+                    cached = cells[f"{name}/{f}"]
+                    display = cached["hashes"][0] if cached["verdict"] == "STABLE" else cached["verdict"]
+                    row.append(f"{display:<16}")
+                    for col, target in (("infer", row_infer), ("model", row_model), ("batch", row_batch),
+                                        ("rlpair", row_rl)) + tuple((part, row_extra.setdefault(part, [])) for part in extra):
+                        if col == "rlpair" and name not in RLPAIR:
+                            continue
+                        verdict = cached.get(f"{col}_verdict", "REFUSED")
+                        target.append(_shown(verdict, cached.get(col, [])))
+                    print(f"# REUSED {name}/{f} {cached['verdict']}", flush=True)
+                    continue
+                timer = CellTimer(f"{name}/{f}")
+                X, yc, yr = data[f]
+                absent = one_sided_na(name, side)
+                if absent is not None:
+                    # THE MISSING SIDE OF A ONE-SIDED LANE (`_one_sided`): named, never
+                    # run, never a hash; every part reads the same n/a sentence.
+                    cell = dict(verdict="N/A", hashes=[absent], parts=[], infer=[absent], infer_verdict="N/A",
+                                model=[absent], model_verdict="N/A", batch=[absent], batch_verdict="N/A")
+                    for part in extra:
+                        cell.update({part: [absent], f"{part}_verdict": "N/A"})
+                    if name in RLPAIR:
+                        cell.update(rlpair=[absent], rlpair_verdict="N/A", rlpair_sides=[])
+                    cell["timing"] = timer.result()
+                    cells[f"{name}/{f}"] = cell
+                    if args.json:
+                        checkpoint()
+                    print(f"# CELL {name}/{f} N/A {absent}", flush=True)
+                    row.append(f"{'N/A':<16}")
+                    for target in (row_infer, row_model, row_batch) + tuple(row_extra.setdefault(part, []) for part in extra):
+                        target.append(absent)
+                    if name in RLPAIR:
+                        row_rl.append(absent)
+                    na.setdefault(f"{name} {side}", absent)
+                    continue
+                # the lane and every probe of its fit see the package bound to
+                # this side (device=side on every public call), in this process
+                lml = device_view(ml, side, name)
+                side_scope = on_side(side)
+                side_scope.__enter__()
+                hs, parts, err = [], [], None
+                infers, models, reloads, errs2 = [], [], [], []
+                oracle_errors = []
+                batches, errs3 = [], []
+                extras = {part: dict(values=[], errors=[], notes=None) for part in extra}
+                rls, errs4, rl_sides = [], [], None
+                for repeat in range(args.repeats):
+                    try:
+                        # each fit gets its own held-out bytes, so a lane cannot
+                        # hand the next fit rows it wrote to
+                        global _DUMP_TAG
+                        _DUMP_TAG = f"{name}/{f}/{repeat}"
+                        with timer.stage(f"repeat={repeat + 1}/train"):
+                            Xh_fit = held[f].copy()
+                            # a base another lane reuses leaves its Fit for that lane (_base_fit); the key is taken before the call
+                            base_key = _base_key(name, X, yc, yr, Xh_fit) if name in _reused_bases() else None
+                            p = LANES[name](lml, X, yc, yr, Xh_fit)
+                            if base_key is not None:
+                                _remember_base(base_key, p)
+                        parts.append(dict(p))
+                        hs.append(_train_hash(p))
+                    except NumericalMismatch as exc:
+                        # Repeat the actual computation and retain its bytes. An
+                        # oracle mismatch is a failed numerical check, never a
+                        # STABLE reference and never an arbitrary REFUSED control.
+                        parts.append(exc.parts)
+                        hs.append(_train_hash(exc.parts))
+                        oracle_errors.append(str(exc))
                         continue
-                    verdict = cached.get(f"{col}_verdict", "REFUSED")
-                    target.append(_shown(verdict, cached.get(col, [])))
-                print(f"# REUSED {name}/{f} {cached['verdict']}", flush=True)
-                continue
-            timer = CellTimer(f"{name}/{f}")
-            X, yc, yr = data[f]
-            absent = one_sided_na(name, side)
-            if absent is not None:
-                # THE MISSING SIDE OF A ONE-SIDED LANE (`_one_sided`): named, never
-                # run, never a hash; every part reads the same n/a sentence.
-                cell = dict(verdict="N/A", hashes=[absent], parts=[], infer=[absent], infer_verdict="N/A",
-                            model=[absent], model_verdict="N/A", batch=[absent], batch_verdict="N/A")
-                for part in extra:
-                    cell.update({part: [absent], f"{part}_verdict": "N/A"})
-                if name in RLPAIR:
-                    cell.update(rlpair=[absent], rlpair_verdict="N/A", rlpair_sides=[])
+                    except Exception as exc:
+                        err = _exc_text(None, exc)
+                        if args.verbose:
+                            traceback.print_exc()
+                        break
+                    with timer.stage(f"repeat={repeat + 1}/infer-save-reload"):
+                        inf, mod, rel, err2 = _probe_fit(p, name)
+                    infers.append(inf); models.append(mod); reloads.append(rel)
+                    if err2:
+                        errs2.append(_clip_error(err2, f"{name}/{f} infer-model"))
+                        if args.verbose:
+                            traceback.print_exc()
+                    # the batch part runs after the infer and model columns so it
+                    # cannot change what they hash; its own copy of the held-out rows
+                    if args.no_batch:
+                        bat, err3 = "n/a:skipped (--no-batch)", None
+                    else:
+                        with timer.stage(f"repeat={repeat + 1}/batch"):
+                            bat, err3 = _probe_batch(p, name, lml, held[f].copy(), args.batch_alone, batch_sabotage)
+                    batches.append(bat)
+                    if err3:
+                        errs3.append(_clip_error(err3, f"{name}/{f} batch"))
+                        if args.verbose:
+                            print(err3)
+                    for part in extra:
+                        with timer.stage(f"repeat={repeat + 1}/{part}"):
+                            val, errp, notes = _probe_part(part, p, name, lml, held[f].copy(), args.batch_alone,
+                                                           extra_sabotage[part])
+                        extras[part]["values"].append(val)
+                        if errp:
+                            extras[part]["errors"].append(_clip_error(errp, f"{name}/{f} {part}"))
+                            if args.verbose:
+                                print(errp)
+                        if extras[part]["notes"] is None:
+                            extras[part]["notes"] = notes
+                    # the rlpair part last, on the lanes that declare it; a lane
+                    # that does not carries no rlpair key at all
+                    if name in RLPAIR:
+                        if args.no_rlpair:
+                            rl, err4, sd = "n/a:skipped (--no-rlpair)", None, []
+                        else:
+                            with timer.stage(f"repeat={repeat + 1}/rlpair"):
+                                rl, err4, sd = _probe_rlpair(p, name, lml, held[f].copy(), rlpair_sabotage)
+                        rls.append(rl)
+                        rl_sides = rl_sides if rl_sides is not None else sd
+                        if err4:
+                            errs4.append(_clip_error(err4, f"{name}/{f} rlpair"))
+                            if args.verbose:
+                                print(err4)
+                side_scope.__exit__(None, None, None)
+                if err:
+                    cell = dict(verdict="REFUSED", error=_clip_error(err, f"{name}/{f} train"),
+                                hashes=hs, parts=parts)
+                    shown = "REFUSED"
+                elif oracle_errors:
+                    cell = dict(verdict="DIVERGENT", hashes=hs, parts=parts, oracle_errors=oracle_errors)
+                    shown = "DIVERGENT"
+                elif len(set(hs)) == 1:
+                    cell = dict(verdict="STABLE", hashes=hs, parts=parts)
+                    shown = hs[0]
+                else:
+                    cell = dict(verdict="MOVED", hashes=hs, parts=parts)
+                    shown = "MOVED " + hs[0][:8]
+                # the two new columns; a REFUSED train column has no fit to probe
+                if not err and not oracle_errors:
+                    iv = _column_verdict(infers)
+                    has_reload = all(r is not None for r in reloads)
+                    mv = _column_verdict(models, reloads if has_reload else None, infers)
+                    cell.update(infer=infers, infer_verdict=iv, model=models, model_verdict=mv)
+                    if any(r is not None for r in reloads):
+                        cell["reload"] = reloads
+                    if errs2:
+                        cell["probe_error"] = errs2[0]
+                    bv = _batch_column_verdict(batches)
+                    cell.update(batch=batches, batch_verdict=bv)
+                    if errs3:
+                        cell["batch_error"] = errs3[0]
+                    row_infer.append(_shown(iv, infers))
+                    row_model.append(_shown(mv, models))
+                    row_batch.append("BATCH_MOVED" if bv == "BATCH_MOVED" else _shown(bv, batches))
+                    if name in RLPAIR:
+                        rv = _rlpair_column_verdict(rls)
+                        cell.update(rlpair=rls, rlpair_verdict=rv, rlpair_sides=rl_sides or [])
+                        if errs4:
+                            cell["rlpair_error"] = errs4[0]
+                        row_rl.append("RLPAIR_MOVED" if rv == "RLPAIR_MOVED" else _shown(rv, rls))
+                        if rv == "N/A":
+                            na.setdefault(f"{name} rlpair", rls[0])
+                    if iv == "N/A":
+                        na.setdefault(f"{name} infer", infers[0])
+                    if mv == "N/A":
+                        na.setdefault(f"{name} model", models[0])
+                    if bv == "N/A":
+                        na.setdefault(f"{name} batch", batches[0])
+                    for part in extra:
+                        vals = extras[part]["values"]
+                        pv = _batch_column_verdict(vals)
+                        cell.update({part: vals, f"{part}_verdict": pv})
+                        if extras[part]["errors"]:
+                            cell[f"{part}_error"] = extras[part]["errors"][0]
+                        if extras[part]["notes"]:
+                            cell[f"{part}_notes"] = extras[part]["notes"]
+                        row_extra.setdefault(part, []).append("BATCH_MOVED" if pv == "BATCH_MOVED" else _shown(pv, vals))
+                        if pv == "N/A":
+                            na.setdefault(f"{name} {part}", vals[0])
+                else:
+                    row_infer.append("REFUSED"); row_model.append("REFUSED"); row_batch.append("REFUSED")
+                    for part in extra:
+                        row_extra.setdefault(part, []).append("REFUSED")
+                    if name in RLPAIR:
+                        row_rl.append("REFUSED")
                 cell["timing"] = timer.result()
                 cells[f"{name}/{f}"] = cell
+                # the cell's fit (and the model it holds) is done with: drop the last reference this frame keeps and
+                # what `_built` recorded, outside the cell's clock (lane verify-speed-2, 2026-11-28)
+                p = None
+                _end_cell()
                 if args.json:
-                    dump(False)
-                print(f"# CELL {name}/{f} N/A {absent}", flush=True)
-                row.append(f"{'N/A':<16}")
-                for target in (row_infer, row_model, row_batch) + tuple(row_extra.setdefault(part, []) for part in extra):
-                    target.append(absent)
-                if name in RLPAIR:
-                    row_rl.append(absent)
-                na.setdefault(f"{name} {side}", absent)
-                continue
-            # the lane and every probe of its fit see the package bound to
-            # this side (device=side on every public call), in this process
-            lml = device_view(ml, side, name)
-            side_scope = on_side(side)
-            side_scope.__enter__()
-            hs, parts, err = [], [], None
-            infers, models, reloads, errs2 = [], [], [], []
-            oracle_errors = []
-            batches, errs3 = [], []
-            extras = {part: dict(values=[], errors=[], notes=None) for part in extra}
-            rls, errs4, rl_sides = [], [], None
-            for repeat in range(args.repeats):
-                try:
-                    # each fit gets its own held-out bytes, so a lane cannot
-                    # hand the next fit rows it wrote to
-                    global _DUMP_TAG
-                    _DUMP_TAG = f"{name}/{f}/{repeat}"
-                    with timer.stage(f"repeat={repeat + 1}/train"):
-                        p = LANES[name](lml, X, yc, yr, held[f].copy())
-                    parts.append(dict(p))
-                    hs.append(_train_hash(p))
-                except NumericalMismatch as exc:
-                    # Repeat the actual computation and retain its bytes. An
-                    # oracle mismatch is a failed numerical check, never a
-                    # STABLE reference and never an arbitrary REFUSED control.
-                    parts.append(exc.parts)
-                    hs.append(_train_hash(exc.parts))
-                    oracle_errors.append(str(exc))
-                    continue
-                except Exception as exc:
-                    err = _exc_text(None, exc)
-                    if args.verbose:
-                        traceback.print_exc()
-                    break
-                with timer.stage(f"repeat={repeat + 1}/infer-save-reload"):
-                    inf, mod, rel, err2 = _probe_fit(p, name)
-                infers.append(inf); models.append(mod); reloads.append(rel)
-                if err2:
-                    errs2.append(_clip_error(err2, f"{name}/{f} infer-model"))
-                    if args.verbose:
-                        traceback.print_exc()
-                # the batch part runs after the infer and model columns so it
-                # cannot change what they hash; its own copy of the held-out rows
-                if args.no_batch:
-                    bat, err3 = "n/a:skipped (--no-batch)", None
-                else:
-                    with timer.stage(f"repeat={repeat + 1}/batch"):
-                        bat, err3 = _probe_batch(p, name, lml, held[f].copy(), args.batch_alone, batch_sabotage)
-                batches.append(bat)
-                if err3:
-                    errs3.append(_clip_error(err3, f"{name}/{f} batch"))
-                    if args.verbose:
-                        print(err3)
-                for part in extra:
-                    with timer.stage(f"repeat={repeat + 1}/{part}"):
-                        val, errp, notes = _probe_part(part, p, name, lml, held[f].copy(), args.batch_alone,
-                                                       extra_sabotage[part])
-                    extras[part]["values"].append(val)
-                    if errp:
-                        extras[part]["errors"].append(_clip_error(errp, f"{name}/{f} {part}"))
-                        if args.verbose:
-                            print(errp)
-                    if extras[part]["notes"] is None:
-                        extras[part]["notes"] = notes
-                # the rlpair part last, on the lanes that declare it; a lane
-                # that does not carries no rlpair key at all
-                if name in RLPAIR:
-                    if args.no_rlpair:
-                        rl, err4, sd = "n/a:skipped (--no-rlpair)", None, []
-                    else:
-                        with timer.stage(f"repeat={repeat + 1}/rlpair"):
-                            rl, err4, sd = _probe_rlpair(p, name, lml, held[f].copy(), rlpair_sabotage)
-                    rls.append(rl)
-                    rl_sides = rl_sides if rl_sides is not None else sd
-                    if err4:
-                        errs4.append(_clip_error(err4, f"{name}/{f} rlpair"))
-                        if args.verbose:
-                            print(err4)
-            side_scope.__exit__(None, None, None)
-            if err:
-                cell = dict(verdict="REFUSED", error=_clip_error(err, f"{name}/{f} train"),
-                            hashes=hs, parts=parts)
-                shown = "REFUSED"
-            elif oracle_errors:
-                cell = dict(verdict="DIVERGENT", hashes=hs, parts=parts, oracle_errors=oracle_errors)
-                shown = "DIVERGENT"
-            elif len(set(hs)) == 1:
-                cell = dict(verdict="STABLE", hashes=hs, parts=parts)
-                shown = hs[0]
-            else:
-                cell = dict(verdict="MOVED", hashes=hs, parts=parts)
-                shown = "MOVED " + hs[0][:8]
-            # the two new columns; a REFUSED train column has no fit to probe
-            if not err and not oracle_errors:
-                iv = _column_verdict(infers)
-                has_reload = all(r is not None for r in reloads)
-                mv = _column_verdict(models, reloads if has_reload else None, infers)
-                cell.update(infer=infers, infer_verdict=iv, model=models, model_verdict=mv)
-                if any(r is not None for r in reloads):
-                    cell["reload"] = reloads
-                if errs2:
-                    cell["probe_error"] = errs2[0]
-                bv = _batch_column_verdict(batches)
-                cell.update(batch=batches, batch_verdict=bv)
-                if errs3:
-                    cell["batch_error"] = errs3[0]
-                row_infer.append(_shown(iv, infers))
-                row_model.append(_shown(mv, models))
-                row_batch.append("BATCH_MOVED" if bv == "BATCH_MOVED" else _shown(bv, batches))
-                if name in RLPAIR:
-                    rv = _rlpair_column_verdict(rls)
-                    cell.update(rlpair=rls, rlpair_verdict=rv, rlpair_sides=rl_sides or [])
-                    if errs4:
-                        cell["rlpair_error"] = errs4[0]
-                    row_rl.append("RLPAIR_MOVED" if rv == "RLPAIR_MOVED" else _shown(rv, rls))
-                    if rv == "N/A":
-                        na.setdefault(f"{name} rlpair", rls[0])
-                if iv == "N/A":
-                    na.setdefault(f"{name} infer", infers[0])
-                if mv == "N/A":
-                    na.setdefault(f"{name} model", models[0])
-                if bv == "N/A":
-                    na.setdefault(f"{name} batch", batches[0])
-                for part in extra:
-                    vals = extras[part]["values"]
-                    pv = _batch_column_verdict(vals)
-                    cell.update({part: vals, f"{part}_verdict": pv})
-                    if extras[part]["errors"]:
-                        cell[f"{part}_error"] = extras[part]["errors"][0]
-                    if extras[part]["notes"]:
-                        cell[f"{part}_notes"] = extras[part]["notes"]
-                    row_extra.setdefault(part, []).append("BATCH_MOVED" if pv == "BATCH_MOVED" else _shown(pv, vals))
-                    if pv == "N/A":
-                        na.setdefault(f"{name} {part}", vals[0])
-            else:
-                row_infer.append("REFUSED"); row_model.append("REFUSED"); row_batch.append("REFUSED")
-                for part in extra:
-                    row_extra.setdefault(part, []).append("REFUSED")
-                if name in RLPAIR:
-                    row_rl.append("REFUSED")
-            cell["timing"] = timer.result()
-            cells[f"{name}/{f}"] = cell
-            # the cell's fit (and the model it holds) is done with: drop the last reference this frame keeps and
-            # what `_built` recorded, outside the cell's clock (lane verify-speed-2, 2026-11-28)
-            p = None
-            _end_cell()
-            if args.json:
+                    checkpoint()
+                print(f"# CELL {name}/{f} {cell['verdict']} {cell['timing']['total_seconds']:.3f}s", flush=True)
+                row.append(f"{shown:<16}")
+            _end_lane()
+            print(f"| {name:<{W}} | " + " | ".join(row) + " |", flush=True)
+            for label, r in (("infer", row_infer), ("model", row_model), ("batch", row_batch), ("rlpair", row_rl)) + tuple(row_extra.items()):
+                if any(not s.startswith("n/a") for s in r):
+                    print(f"| {name + ' ' + label:<{W}} | " + " | ".join(f"{s:<16}" for s in r) + " |", flush=True)
+    except BaseException:
+        if args.json:
+            try:
                 dump(False)
-            print(f"# CELL {name}/{f} {cell['verdict']} {cell['timing']['total_seconds']:.3f}s", flush=True)
-            row.append(f"{shown:<16}")
-        _end_lane()
-        print(f"| {name:<{W}} | " + " | ".join(row) + " |", flush=True)
-        for label, r in (("infer", row_infer), ("model", row_model), ("batch", row_batch), ("rlpair", row_rl)) + tuple(row_extra.items()):
-            if any(not s.startswith("n/a") for s in r):
-                print(f"| {name + ' ' + label:<{W}} | " + " | ".join(f"{s:<16}" for s in r) + " |", flush=True)
+            except Exception as exc:                # the interruption is the error to raise; say this one too
+                print(f"# CHECKPOINT FAILED on interruption: {type(exc).__name__}: {exc}"[:300], flush=True)
+        raise
 
     refused = {k: v["error"] for k, v in cells.items() if v["verdict"] == "REFUSED"}
     moved = [k for k, v in cells.items() if v["verdict"] in ("MOVED", "DIVERGENT")]

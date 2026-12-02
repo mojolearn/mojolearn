@@ -16,7 +16,9 @@ FAMILIES = (
         routes=None,  # nf-integrate-1: a fragment routes only its GPU binding or None (host_surface._read_expansion_fragment); the family has none
         loaded_by="python/mojolearn/_causal_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("fn-causal-ipw", "fn-causal-dr", "fn-causal-match", "fn-causal-uplift"),
+        training_lanes=("fn-causal-ipw", "fn-causal-dr", "fn-causal-match", "fn-causal-uplift",
+                        # lane fault-verify (2026-12-02): check of every class, OverlapResult digests; RECORD OWED
+                        "fn-causal-check"),
         inference_lanes=(),
         forest_kinds=(),
         classes=("LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "NearestNeighborMatch",
@@ -41,6 +43,7 @@ TRAINING_LANE_NAMES = {
     "fn-causal-ipw": "LogisticRegressionPropensityModel, compute_propensity_score, trim_propensity, overlap_diagnostics, IPWEstimator (ATE, ATT; Horvitz-Thompson, Hajek, stabilized; Crump and bounds trimming)",
     "fn-causal-dr": "DRLearner: stratified cross-fitting folds, out-of-fold nuisances, AIPW ATE and ATT, linear CATE final model",
     "fn-causal-match": "NearestNeighborMatch: caliper, ratio, with and without replacement, shuffled order, ATT on matched pairs",
+    "fn-causal-check": "check of the causal classes (the GPU and CPU answers of one fitted model compared); OverlapResult digest_ and training_digest_",
     "fn-causal-uplift": "SLearner, TLearner, XLearner; uplift_curve, qini_curve, perfect curves, uplift_auc_score, qini_auc_score",
 }
 PUBLIC_PENDING_LANES = {
@@ -48,4 +51,5 @@ PUBLIC_PENDING_LANES = {
     "fn-causal-dr": "no reference",
     "fn-causal-match": "no reference",
     "fn-causal-uplift": "no reference",
+    "fn-causal-check": "no reference",
 }

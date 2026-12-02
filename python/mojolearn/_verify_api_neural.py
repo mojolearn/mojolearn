@@ -156,7 +156,17 @@ SEQUENTIAL_LAYER_FIXTURES={
     # p090n-kinds2 begin: MoEBlock's block as a layer (autograd/nn_moe.mojo code 99)
     'moe':((4,8),lambda m,S:m.moe(16,num_experts=4,top_k=2)),
     # p090n-kinds2 end
+    # nf-leftovers-2 begin: mojolearn.neuralops' graph and spectral convolutions as layers (codes 100..104); the graph
+    # layers take one (nodes, channels) sample and the graph SEQUENTIAL_GRAPH_FIXTURE (a 5-node ring and a chord)
+    'gcn_conv':((5,3),lambda m,S:m.gcn_conv(4)),
+    'sage_conv':((5,3),lambda m,S:m.sage_conv(4)),
+    'gat_conv':((5,3),lambda m,S:m.gat_conv(2,heads=2)),
+    'gin_conv':((5,3),lambda m,S:m.gin_conv(6,4,eps=0.25)),
+    'spectral_conv1d':((2,8),lambda m,S:m.spectral_conv1d(3,3)),
+    # nf-leftovers-2 end
 }
+SEQUENTIAL_GRAPH_LAYERS=('gcn_conv','sage_conv','gat_conv','gin_conv')  # nf-leftovers-2
+SEQUENTIAL_GRAPH_FIXTURE=((0,1,2,3,4,0),(1,2,3,4,0,2))  # nf-leftovers-2: (2, 6) edge index, source row first
 
 
 # nn-losses-2 begin (2026-11-23): the losses of lanes nn-losses and nn-losses-2 as `compile:loss=<name>` endpoints.
@@ -232,6 +242,14 @@ def _sequential_loss_fixture(np,cls,method):
 def _sequential_layer_fixture(np,cls,method):
     shape,build=SEQUENTIAL_LAYER_FIXTURES[method]
     size=int(np.prod(shape))
+    if method in SEQUENTIAL_GRAPH_LAYERS:
+        # nf-leftovers-2: one graph is one batch: one sample, the fixture graph on fit and predict
+        ei=np.array(SEQUENTIAL_GRAPH_FIXTURE,np.int64)
+        x=((np.arange(size,dtype=np.float32)%7)-3).reshape((1,)+shape)/8
+        m=build(cls(input_shape=shape,numeric_mode='identical'),cls)
+        m.flatten().linear(1).compile(optimizer='sgd',lr=.125)
+        m.fit(x,np.array([.25],np.float32),epochs=1,batch_size=1,shuffle=False,seed=7,graph=ei)
+        return m.predict(x,graph=ei)
     if method in ('embedding','lm_head'):
         x=(np.arange(2*size,dtype=np.float32)%5).reshape((2,)+shape)      # ids 0..4, stored as floats
     else:

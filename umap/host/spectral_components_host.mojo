@@ -406,8 +406,8 @@ def host_spectral_initialize_report(
         if code != _SC_OK:
             how[c] = code
             return
-        # the device's `sc_peak_kernel`: a non-finite cell anywhere, else the
-        # largest magnitude bits
+        # the device peak kernel's cell bodies (`sc_nonfinite`, `sc_mag_bits`): a non-finite cell
+        # anywhere, else the largest magnitude bits (an integer maximum: order-free)
         var peak = Int32(0)
         var nonfinite = False
         for i in range(size * dim):  # small-loop(one component's embedding words)

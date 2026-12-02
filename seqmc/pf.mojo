@@ -10,6 +10,11 @@ call). The state is dx <= SEQ_PF_DIM numbers, the observation dy <= SEQ_PF_DIM.
   observation  OBS_LINEAR    y = G x + L_Y v (log-density through L_Y's forward substitution)
                OBS_SV        y ~ N(0, exp(x_0)) (stochastic volatility)
                OBS_BEARING   y = atan2(x_1 - s_y, x_0 - s_x) + sigma_Y v, the residual wrapped into (-pi, pi]
+               OBS_USER      log p(y | x) is the user's observation program (inputs x, y; one output)
+  user transition  (PT_UT set) x_t = the user's transition program (inputs x_{t-1} and z, the same standard
+               normal draws as the built-in move; dx outputs); the auxiliary look-ahead point is it at z = 0
+               (lane nf-leftovers, 2026-12-02: UserStateSpace; usermodel/eval.mojo, the one body, one particle per
+               thread or task, its 2 S scratch words at PT_USCR + u PT_UW)
 LinearGauss, MVLinearGauss, StochVol and BearingsOnly (python/mojolearn/_seqmc_pf.py) are parameter sets of these.
 
 THE FILTER (B independent filters of N particles; seqmc/pf_run.mojo `pf_drive` orders the steps, the same on both
@@ -48,6 +53,7 @@ from seqmc.arith import (
 )
 from seqmc.streams import seq_uniform, seq_normal, seq_stream, SEQ_INIT, SEQ_MOVE, SEQ_RESAMPLE
 from seqmc.reduce import scan_chunk_body, scan_offsets_body, scan_apply_body, chunk_count
+from usermodel.eval import um_outputs, um_value
 
 #: the largest state and observation dimension
 comptime SEQ_PF_DIM = 4
@@ -57,6 +63,7 @@ comptime PF_SCRATCH = 16
 comptime OBS_LINEAR = 0
 comptime OBS_SV = 1
 comptime OBS_BEARING = 2
+comptime OBS_USER = 3
 
 comptime RESAMPLE_SYSTEMATIC = 0
 comptime RESAMPLE_STRATIFIED = 1
@@ -85,6 +92,10 @@ comptime PT_AUX = 6
 comptime PT_SCHEME = 7
 comptime PT_SEED = 8
 comptime PT_ESSMIN = 9     # the float32 bits of ESSrmin
+comptime PT_UT = 10        # the user transition plan's address (0: the built-in transition)
+comptime PT_UO = 11        # the user observation plan's address (OBS_USER)
+comptime PT_USCR = 12      # the user programs' scratch (PT_UW words per particle)
+comptime PT_UW = 13
 comptime PT_X0 = 16
 comptime PT_X1 = 17
 comptime PT_LW = 18
@@ -220,6 +231,36 @@ def search_body(cdf: F32P, n: Int, target: Float32) -> Int:
     return lo
 
 
+@always_inline
+def _user_scr(tab: I64P, u: Int) -> F32P:
+    return _fp(tab, PT_USCR) + u * _ti(tab, PT_UW)
+
+
+@always_inline
+def user_move_body(xin: F32P, xout: F32P, dx: Int, seed: UInt64, stream: UInt64, first: UInt64, draw: Bool,
+                   scr: F32P, tab: I64P, u: Int):
+    """x' = the user's transition program at (x, z): z_d is draw first + d of the stream (the built-in move's
+    words), or 0 for the look-ahead point; the inputs are staged in scr[0, 2 dx)."""
+    for d in range(dx):  # small-loop(state dimensions)
+        scr[d] = xin[d]
+        scr[dx + d] = seq_normal(seed, stream, first + UInt64(d)) if draw else Float32(0.0)
+    um_outputs(_fp(tab, PT_UT), _user_scr(tab, u), scr, xout)
+
+
+@always_inline
+def model_logp(x: F32P, y: F32P, mp: F32P, dx: Int, dy: Int, scr: F32P, tab: I64P, u: Int) -> Float32:
+    """log p(y | x): the user's observation program (OBS_USER; inputs staged in scr[0, dx + dy)) or the built-in
+    `obs_logp_body`."""
+    var obs = _ti(tab, PT_OBS)
+    if obs == OBS_USER:
+        for d in range(dx):  # small-loop(state dimensions)
+            scr[d] = x[d]
+        for i in range(dy):  # small-loop(observation dimensions)
+            scr[dx + i] = y[i]
+        return um_value(_fp(tab, PT_UO), _user_scr(tab, u), scr)
+    return obs_logp_body(x, y, mp, obs, dx, dy, scr)
+
+
 # ================================================================ the steps
 
 
@@ -278,8 +319,11 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
         var le = Float32(0.0)
         if t > 0 and tab[PT_AUX] != Int64(0):
             var m = scr + 12
-            mean_body(xc + u * dx, m, mp, dx, scr)
-            le = obs_logp_body(m, y, mp, _ti(tab, PT_OBS), dx, dy, scr)
+            if tab[PT_UT] != Int64(0):
+                user_move_body(xc + u * dx, m, dx, seed, UInt64(0), UInt64(0), False, scr, tab, u)
+            else:
+                mean_body(xc + u * dx, m, mp, dx, scr)
+            le = model_logp(m, y, mp, dx, dy, scr, tab, u)
         leta[u] = le
         var a = ad(lw[u], le)
         aw[u] = a
@@ -312,12 +356,14 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: I64P):
         if t == 0:
             for d in range(dx):  # small-loop(state dimensions)
                 dst[d] = src[d]
+        elif tab[PT_UT] != Int64(0):
+            user_move_body(src, dst, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), True, scr, tab, u)
         else:
             move_body(src, dst, mp, dx, seed, seq_stream(b, SEQ_MOVE), UInt64((t * n + j) * dx), scr)
         var base = aw[u]
         if _ip(tab, PT_RS)[b] != Int32(0):
             base = sb(_fp(tab, PT_LA)[b], log_n)
-        var lp = obs_logp_body(dst, y, mp, _ti(tab, PT_OBS), dx, dy, scr)
+        var lp = model_logp(dst, y, mp, dx, dy, scr, tab, u)
         var w = sb(ad(base, lp), leta[b * n + a_idx])
         lw[u] = w
         slab[u] = w

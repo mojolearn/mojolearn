@@ -207,11 +207,12 @@ def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject)
         var record = prepared_get(mods, _RADIUS_STATE_SLOT, model)
         if record is not None and prepared_key_same(record, radius_stamp):
             return True
+    var ndarray = py_get(context, "ndarray")  # lane loop-calls: resolved once before the loop (was one lookup per iteration)
     for i in range(len(names)):  # small-loop(fixed fitted array owners)
         var value = py_get(fields, names[i])
         if value is not None:
             classical_admit_value(value, context)
-            if not classical_is_array(value, context) and py_type(value) is not py_get(context, "ndarray"):
+            if not classical_is_array(value, context) and py_type(value) is not ndarray:
                 raise Error("TypeError: fitted neighbor arrays require native array storage")
             if not classical_c_order(value, context):
                 raise Error("ValueError: fitted neighbor arrays require C-contiguous storage")

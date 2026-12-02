@@ -100,6 +100,7 @@ from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from gaussian_process.gp_var_seg import (
+    gp_var_sumsq_part,
     GP_IDN_VAR_SEG,
     GP_VAR_PTS,
     GP_VAR_SEGS,
@@ -109,6 +110,7 @@ from gaussian_process.gp_var_seg import (
     gp_var_tree8,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx_on
 from core.multi_gpu import peer_clone
 from std.os import getenv
 from std.sys.compile import is_defined
@@ -126,7 +128,8 @@ from gaussian_process.checks.gp_sabotage import (
     sabotage_variance_kernel,
 )
 from kde.impl.distance.distance_ops import l2_unexp_core
-from gaussian_process.gp_fp_items import gp_fp_value
+from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
+from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 from checks.numerics import (
     ftz,
     identical_div,
@@ -935,10 +938,7 @@ def gp_white_kernel(
         return
     var i = t // n
     var j = t - i * n
-    if Int(is_self_in) != 0 and i + Int(global_row_start) == j:
-        out_k.unsafe_store(t, ftz(noise))
-    else:
-        out_k.unsafe_store(t, Float32(0.0))
+    out_k.unsafe_store(t, gp_white_cell(i + Int(global_row_start), j, Int(is_self_in) != 0, noise))
 
 
 
@@ -980,8 +980,8 @@ def gp_rbf_kernel(
     var i = t // n
     var j = t - i * n
     var d2 = gp_scaled_sqdist(x, y, ls, i, j, d, Int(ls_len_in))
-    var e = ftz(identical_mul(Float32(-0.5), d2))
-    out_k.unsafe_store(t, ftz(identical_exp(e)))
+    # The one epilogue (gaussian_process/gp_stationary_cells.mojo), one cell wide; the host column calls it too.
+    out_k.unsafe_store(t, gp_rbf_cell[1](d2)[0])
 
 
 def gp_matern_kernel(
@@ -1030,20 +1030,8 @@ def gp_matern_kernel(
     var i = t // n
     var j = t - i * n
     var d2 = gp_scaled_sqdist(x, y, ls, i, j, d, Int(ls_len_in))
-    var dist = ftz(identical_sqrt(d2))
-    if nu_sel == 0:
-        out_k.unsafe_store(t, ftz(identical_exp(-dist)))
-        return
-    if nu_sel == 1:
-        var s = ftz(identical_mul(dist, sqrt3))
-        var pre = ftz(Float32(1.0) + s)
-        out_k.unsafe_store(t, ftz(identical_mul(pre, ftz(identical_exp(-s)))))
-        return
-    var s5 = ftz(identical_mul(dist, sqrt5))
-    var ss = ftz(identical_mul(s5, s5))
-    var third = ftz(identical_div(ss, Float32(3.0)))
-    var pre5 = ftz(ftz(Float32(1.0) + s5) + third)
-    out_k.unsafe_store(t, ftz(identical_mul(pre5, ftz(identical_exp(-s5)))))
+    # The one epilogue (gaussian_process/gp_stationary_cells.mojo), one cell wide; the host column calls it too.
+    out_k.unsafe_store(t, gp_matern_cell[1](d2, nu_sel, sqrt3, sqrt5)[0])
 
 
 def gp_fp_kernel(
@@ -1082,12 +1070,7 @@ def gp_combine_kernel(
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= mn:
         return
-    var av = ftz(a.unsafe_load(t))
-    var bv = ftz(b.unsafe_load(t))
-    if Int(is_prod_in) != 0:
-        a.unsafe_store(t, ftz(identical_mul(av, bv)))
-    else:
-        a.unsafe_store(t, ftz(av + bv))
+    a.unsafe_store(t, gp_combine_cell(a.unsafe_load(t), b.unsafe_load(t), Int(is_prod_in) != 0))
 
 
 def gp_copy_kernel(
@@ -1208,9 +1191,7 @@ def gp_variance_seg_kernel(
     var hi = min(lo + seg_len, n_train)
     var acc = Float32(0.0)
     if t < n_star:
-        for i in range(lo, hi):
-            var vv = ftz(v.unsafe_load(i * n_star + t))
-            acc = ftz(identical_mul_add(vv, vv, acc))
+        acc = gp_var_sumsq_part(v, lo, hi, n_star, t)
     part[unsafe_offset=ty * GP_VAR_PTS + tx] = acc
     barrier()
     if ty != 0 or t >= n_star:
@@ -1698,6 +1679,7 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
     ctx.synchronize()
     var active = min(count, m)
     var shards = List[GPRowShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(active):
         var first = m * rank // active
         var rows = m * (rank + 1) // active - first
@@ -1709,7 +1691,7 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
             # so no length and no validation moves.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=device_plan_device(rank))
+        var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var xv = x.create_sub_buffer[DType.float32](source * d, rows * d)
         var yv = y.create_sub_buffer[DType.float32](0, n * d)
         var local_x = peer_clone(ctx, device, xv)

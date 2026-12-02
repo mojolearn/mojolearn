@@ -1,0 +1,21 @@
+diff --git a/bindings/causal_ipw_door.mojo b/bindings/causal_ipw_door.mojo
+index 5fd8a5ae32..88043f62d6 100644
+--- a/bindings/causal_ipw_door.mojo
++++ b/bindings/causal_ipw_door.mojo
+@@ -13,6 +13,7 @@ clip, the trimming and the weighting then run on the same column. PACK: the fitt
+ object the public function passed in. No module state.
+ """
+ from std.python import Python, PythonObject
++from std.sys.compile import is_defined
+ from std.python._cpython import GILReleased
+ from bindings.native_loaded_module_door import NativeModules
+ from bindings.py_balanced import py_call, py_type, py_setattr
+@@ -453,6 +454,8 @@ def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonOb
+                 else:
+                     propensity_predict(xp, ptr32(fit.coef), n, d, spec.intercept, clip[0], clip[1], ptr64(e))
+                 clip_into(ptr64(e), n, clip[0], clip[1])
++                comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE (fv-causal-check-ipw-cpu): the host bindings only
++                    e[0] = 1.0 - e[0]
+                 if rule.kind != TRIM_NONE:
+                     bounds = apply_trim(rule, ptr64(e), n, mask)
+                 res = ipw(yp, tp, ptr64(e), U8P(unsafe_from_address=Int(mask.unsafe_ptr())), rule.kind != TRIM_NONE,

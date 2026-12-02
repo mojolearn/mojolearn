@@ -38,7 +38,7 @@ ask `xneighbors_kind_reads_marker` then.
     own helpers on the shared family context (a precomputed kernel is word
     [13]: the Gram solve, the support-column queries), the solve the door picks for the
     image (the resident solve's entry in `route.second`), the image's fused
-    labels and `family_svc_xn_old_items`; pack = `oc_fit_pack`'s fields.
+    labels; pack = `oc_fit_pack`'s fields.
     KernelPCA: admit = `kpca_fit`'s checks with the door's own helpers on
     `_expansion_neighbors._KPCA_CONTEXT` (the shared context's
     `family_xn_kpca_context`) and its resolved decomposition
@@ -60,12 +60,12 @@ ask `xneighbors_kind_reads_marker` then.
     transform, as the door; pack = `_imp_fit`'s fields (`_valid`,
     `_miss_cols`, `_fit_X` as a new Array, `n_features_in_`).
     SVGP: admit = the door's words (`_svgp_gamma`, the variances, jitter,
-    n_inducing, `family_svc_xn_old_items`); caller-given inducing_points are
+    n_inducing); caller-given inducing_points are
     admitted once and pinned with the plan (words [7..9]); pack = `_svgp_fit`'s fields.
   * `xneighbors_member_state` (UNPACK): a member state from a fitted
     estimator's arrays (NearestCentroid: the class count is `class_prior_`'s
     length).
-  The LocalOutlierFactor A/B arms (`unfused_knn`, `old_items`) are read
+  The LocalOutlierFactor A/B arm (`unfused_knn`) is read
   where the estimator's own door reads them: `family_xn_loc_flags` of the
   shared family context (`_native_family_bridge._CONTEXT`), never defaulted.
 
@@ -88,7 +88,6 @@ from bindings.ocsvm_scalar_boundary_door import oc_kernel_admit, oc_parameter_re
 from bindings.svc_ocsvm_boundary_unpack import (
     _oc_float, _oc_int, _oc_kernel_code, _fast_tier_native, _ocsvm_labels_available,
 )
-from std.os import getenv
 from bindings.svc_common_pack import svc_scalar_array
 from bindings.neighbors_native_unpack import _pcs_int, _pcs_real, _pcs_hash
 from providers.python.array_metadata_pyapi_door import ArrayPin
@@ -117,7 +116,6 @@ from core.kpca_native_api import KPCA_NATIVE_COUNT
 from core.kpca_native_plan import KPCA_PRECOMPUTED
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 from x_decomp.kpca_descriptor_boundary_run import kpca_near_driver, kpca_decomp_driver, kpca_decomp_reduction, kpca_resident
-from bindings.svc_common_unpack import svc_truthy
 from core.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
 from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
@@ -241,7 +239,7 @@ def _lof_admit(fields: PythonObject, context: PythonObject, b: PythonObject, mut
         Float64(Int(py=py_call(b.int, family_field(fields, "n_neighbors")))),
         1.0 if Bool(py=py_call(b.bool, family_field(fields, "novelty"))) else 0.0,
         1.0 if auto else 0.0, 0.0 if auto else Float64(py=py_call(b.float, contamination)),
-        _flag_word(flags, "unfused_knn"), _flag_word(flags, "old_items")]
+        _flag_word(flags, "unfused_knn"), 0.0]
     owner.plan.params = words^
 
 
@@ -270,7 +268,7 @@ def _ocsvm_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
         _route(model, context, b, owner)
         var gram_words: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), 0.0, nu, 0.0, 0.0,
             Float64(OC_GAMMA_VALUE), 0.0, Float64(10000000 if cap < 0 else cap), tolerance, Float64(OC_SOLVE_GRAM),
-            0.0, 0.0, 1.0 if svc_truthy(family["family_svc_xn_old_items"]) else 0.0, 1.0]
+            0.0, 0.0, 0.0, 1.0]
         owner.plan.params = gram_words^
         return True
     var degree = _oc_int(family_field(fields, "degree"), family)
@@ -310,10 +308,9 @@ def _ocsvm_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
         else:
             solve = OC_SOLVE_DESCRIPTOR
     var fused_labels = _ocsvm_labels_available(admitted)
-    var old_items = svc_truthy(family["family_svc_xn_old_items"])
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), Float64(code), nu, Float64(degree), coef0,
         Float64(gamma_mode), gamma_value, Float64(10000000 if max_iter < 0 else max_iter), tol, Float64(solve),
-        1.0 if fast else 0.0, 1.0 if fused_labels else 0.0, 1.0 if old_items else 0.0, 0.0]
+        1.0 if fast else 0.0, 1.0 if fused_labels else 0.0, 0.0, 0.0]
     owner.plan.params = words^
     owner.pins = Python.tuple(owner.pins, connection.provider, connection.resident_provider)
     _ = connection^
@@ -323,7 +320,7 @@ def _ocsvm_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
 def _kpca_context() raises -> PythonObject:
     """The context KernelPCA's own doors are called with:
     `_expansion_neighbors._KPCA_CONTEXT` (the decomposition owner's public
-    connection, holding `kpca_kernels`, `kpca_old_items`, the route keys),
+    connection, holding `kpca_kernels`, the route keys),
     which that module puts in the shared family context at import as
     `family_xn_kpca_context`."""
     var family = _family_context()
@@ -370,7 +367,6 @@ def _kpca_admit(model: PythonObject, fields: PythonObject, b: PythonObject, mut 
     var degree = 0 if precomputed else _kp_int(_kp_field(fields, "degree"), kcontext)
     var coef0 = 0.0 if precomputed else _kp_float(_kp_field(fields, "coef0"), kcontext)
     var remove_zero = decomp_truth(_kp_field(fields, "remove_zero_eig"), kcontext)
-    var old_items = decomp_truth(kcontext["kpca_old_items"], kcontext)
     var vendor_word = decomp_route_expected_vendor(decomp_route.device, kcontext)
     var vendor = device_vendor_code(vendor_word)
     if vendor < 0:
@@ -386,7 +382,7 @@ def _kpca_admit(model: PythonObject, fields: PythonObject, b: PythonObject, mut 
     owner.plan.route = route
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_KERNEL_PCA), Float64(code), Float64(requested),
         1.0 if auto else 0.0, 1.0 if kpca_resident(near) else 0.0, 1.0 if gamma_given else 0.0, gamma,
-        Float64(degree), coef0, 1.0 if remove_zero else 0.0, 1.0 if old_items else 0.0]
+        Float64(degree), coef0, 1.0 if remove_zero else 0.0, 0.0]
     owner.plan.params = words^
     # The connections' providers stay pinned in the process-wide KernelPCA
     # pin table (bindings/kpca_descriptor_boundary_door.mojo); the context pins its tables.
@@ -409,10 +405,8 @@ def _pcs_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var gamma = _pcs_real(family_field(fields, "gamma"), "gamma")
     var word = pcs_seed_unpack(pcs_seed(family_field(fields, "random_state"), _family_context()))
     _route(model, context, b, owner)
-    # The door reads this switch per transform; the environment is the same place.
-    var old_items = getenv("MOJOLEARN_XN_OLD_ITEMS") == "1"
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PCS), Float64(degree), Float64(components), gamma, coef0,
-        Float64(word), 1.0 if old_items else 0.0]
+        Float64(word), 0.0]
     owner.plan.params = words^
     return True
 
@@ -471,7 +465,6 @@ def _imputer_admit(model: PythonObject, fields: PythonObject, context: PythonObj
     var indicator = _loc_truth(family_field(fields, "add_indicator"))
     var flags = _loc_flags()
     var uncompact = _flag_word(flags, "uncompact_impute")
-    var old_items = _flag_word(flags, "old_items")
     _route(model, context, b, owner)
     var lean = False
     var probe = py_call(b.getattr, xn_module(owner.pins[0]), PythonObject("x_neighbors_nc_fit_lean"), PythonObject(None))
@@ -479,7 +472,7 @@ def _imputer_admit(model: PythonObject, fields: PythonObject, context: PythonObj
         lean = Int(py=py_call(b.int, py_call(probe))) != 0
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_IMPUTER), Float64(k), 1.0 if distance else 0.0,
         1.0 if missing[0] else 0.0, missing[1], 1.0 if keep_empty else 0.0, 1.0 if indicator else 0.0,
-        uncompact, old_items, 1.0 if lean else 0.0]
+        uncompact, 0.0, 1.0 if lean else 0.0]
     owner.plan.params = words^
     return True
 
@@ -488,8 +481,7 @@ def _svgp_admit(model: PythonObject, fields: PythonObject, context: PythonObject
     mut owner: MemberOwner) raises -> Bool:
     """`_svgp_fit` / `_svgp_query`'s words, read with the door's own helpers:
     n_inducing (`int`), gamma (`_svgp_gamma`, with its zero-lengthscale
-    refusal), kernel_variance, noise_variance, jitter, and the old-items arm
-    of the shared family context. Caller-given inducing_points (lane
+    refusal), kernel_variance, noise_variance and jitter. Caller-given inducing_points (lane
     mf-nbr6) are DATA: admitted once here as the door's fit admits them
     (`admit_family(..., "inducing_points", dense=True)`, C-order float32),
     pinned with the plan, and handed to the fit by address (words [7] the
@@ -500,7 +492,6 @@ def _svgp_admit(model: PythonObject, fields: PythonObject, context: PythonObject
     var noise_variance = _graph_float_of(model, "noise_variance")
     var jitter = _graph_float_of(model, "jitter")
     var family = _family_context()
-    var old_items = 1.0 if Bool(py=py_call(b.bool, family["family_svc_xn_old_items"])) else 0.0
     var given = family_field(fields, "inducing_points")
     var points = PythonObject(None)
     var address = 0
@@ -514,7 +505,7 @@ def _svgp_admit(model: PythonObject, fields: PythonObject, context: PythonObject
         given_cols = Int(py=points.shape[1])
     _route(model, context, b, owner)
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_SVGP), Float64(inducing), gamma, kernel_variance,
-        noise_variance, jitter, old_items, Float64(address), Float64(given_rows), Float64(given_cols)]
+        noise_variance, jitter, 0.0, Float64(address), Float64(given_rows), Float64(given_cols)]
     owner.plan.params = words^
     if given is not None:
         # The admitted points stay alive with the plan (the fit reads them by address).
@@ -592,7 +583,6 @@ def _lp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: Pyt
                         + " is not implemented ('rbf' or 'knn')")
         code = _semi_int(family["family_svc_xn_kernels"]["rbf"])
         gamma = _semi_float(family_field(fields, "gamma"))
-    var old_items = _semi_truth(family["family_svc_xn_old_items"])
     var tol = _semi_float(family_field(fields, "tol"))
     var max_iter = _semi_int(family_field(fields, "max_iter"))
     var alpha = _lp_alpha_f32(fields, spreading)
@@ -607,7 +597,7 @@ def _lp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: Pyt
     var dense = (not knn) and lp_dense_available(binding)
     var words: List[Float64] = [Float64(kind), 1.0 if knn else 0.0, Float64(neighbors), Float64(code), gamma,
         1.0 if raw else 0.0, weight, alpha, tol, Float64(max_iter), 1.0 if unfused else 0.0,
-        1.0 if old_items else 0.0, 1.0 if dense else 0.0, -1.0]
+        0.0, 1.0 if dense else 0.0, -1.0]
     owner.plan.params = words^
     return True
 

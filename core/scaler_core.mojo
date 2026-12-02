@@ -46,8 +46,7 @@ comptime SCALER_SEEN_FLOAT_ROW = 3  # a float32 row of d (seen)
 
 trait ScalerCalls:
     """The scaler kernel operations and the x_prep program executor a core
-    calls. `direct` is the caller's route choice (the direct entries exist
-    and MOJOLEARN_SCALER_DIRECT is not 0)."""
+    calls. `direct` is the caller's route choice (the direct entries exist)."""
 
     def direct(self) -> Bool:
         ...

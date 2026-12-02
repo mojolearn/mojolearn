@@ -15,11 +15,9 @@ def _model(**options):
     return ml.PolynomialCountSketch(**settings)
 
 
-@pytest.mark.parametrize("old_items", [False, True])
-def test_pcs_public_paths_do_not_call_legacy_python_entries(old_items, monkeypatch):
+def test_pcs_public_paths_do_not_call_legacy_python_entries(monkeypatch):
     from mojolearn import _backend
 
-    monkeypatch.setenv("MOJOLEARN_XN_OLD_ITEMS", "1" if old_items else "0")
     calls = []
 
     def forbidden(*args, **kwargs):
@@ -27,7 +25,7 @@ def test_pcs_public_paths_do_not_call_legacy_python_entries(old_items, monkeypat
         raise AssertionError("legacy PCS argument-list dispatch called")
 
     binding = _backend.binding("_mojolearn_x_neighbors", "identical")
-    for name in ("xn_pcs", "xn_pcs_resident", "x_neighbors_kfeat_pcs_draw_idn"):
+    for name in ("xn_pcs_resident", "x_neighbors_kfeat_pcs_draw_idn"):
         monkeypatch.setattr(binding, name, forbidden, raising=False)
     model = _model()
     assert np.asarray(model.fit_transform(_data())).shape == (4, 16)
@@ -55,9 +53,7 @@ def test_pcs_randomstate_consumes_exactly_one_seed_word():
     np.testing.assert_array_equal(state.randint(0, 2**31, size=5), reference.randint(0, 2**31, size=5))
 
 
-@pytest.mark.parametrize("old_items", [False, True])
-def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(old_items, monkeypatch):
-    monkeypatch.setenv("MOJOLEARN_XN_OLD_ITEMS", "1" if old_items else "0")
+def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(monkeypatch):
     model = _model().fit(_data())
     before = np.asarray(model.transform(_data())).copy()
     indices = np.asarray(model.indexHash_).copy()

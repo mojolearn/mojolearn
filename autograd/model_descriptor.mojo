@@ -57,6 +57,12 @@ comptime FIT_SESSION_WORDS = 4
 # (sequence/model_resident_device.mojo); the host dispatch serves its own kept block (lane fp16-storage-1,
 # sequence/model_resident_host.mojo).
 comptime MODEL_RESIDENT_MARK = 0x4D524631
+# lane nf-leftovers-2 (2026-12-02): Sequential.fit(graph=) / predict(graph=) (the graph layers, autograd/nn_graph_kinds.mojo).
+# The options end [..., nodes, edges, MODEL_GRAPH_MARK] and the addresses [..., the int32 edge list (2 * edges
+# words, [src | dst]), the float32 edge weights or 0], AFTER every other mark: read and taken off FIRST, so every
+# request of before reads its marks as it did (one compare more a request).
+comptime MODEL_GRAPH_MARK = 0x4D475248
+comptime MODEL_GRAPH_WORDS = 2
 comptime MODEL_RESIDENT_WORDS = 3
 # lane fp16-storage-1 (2026-11-29): the float32 predict names the model's resident float32 block the same way, with
 # this mark instead (same three words, same token: one record and one store for both kinds; the float32 block is
@@ -122,6 +128,9 @@ struct NativeModelRequest(Movable):
     var session_count: Int
     var session_continuing: Bool
     var session_bufs: List[Int]
+    # lane nf-leftovers-2: MODEL_GRAPH_MARK's words [edge list address, weights address or 0, nodes, edges] (empty:
+    # no graph)
+    var graph_words: List[Int]
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < MODEL_FIT or op > MODEL_PREDICT_LABELS:
@@ -154,7 +163,19 @@ struct NativeModelRequest(Movable):
         self.session_count = 0
         self.session_continuing = False
         self.session_bufs = List[Int]()
+        self.graph_words = List[Int]()
         var marks = 0  # option words taken off the end (marks and the source words)
+        # lane nf-leftovers-2: the graph's words, the last mark of any request (read first)
+        if (nopt > MODEL_GRAPH_WORDS and len(self.addresses) >= 2
+                and words[7 + nprog + nopt - 1] == MODEL_GRAPH_MARK):
+            var first = 7 + nprog + nopt - 1 - MODEL_GRAPH_WORDS
+            var weights = self.addresses.pop()
+            var edges = self.addresses.pop()
+            self.graph_words = [edges, weights, words[first], words[first + 1]]
+            nopt -= MODEL_GRAPH_WORDS + 1
+            marks += MODEL_GRAPH_WORDS + 1
+            if words[first] < 1 or words[first + 1] < 0 or (words[first + 1] > 0 and edges == 0):
+                raise Error("native model: damaged graph words")
         # lane fp16-infer-2: a predict's resident-block words; lane fp16-storage-1: either kind's mark (at most two
         # compares a predict call, once a call; the float32 mark, which every Sequential predict now carries, first)
         var resident_mark = words[7 + nprog + nopt - 1] if (op >= MODEL_PREDICT and nopt > MODEL_RESIDENT_WORDS) else 0
@@ -240,6 +261,13 @@ struct NativeModelRequest(Movable):
         elif nsrc != 1:
             raise Error("native model: prediction requires one input descriptor")
 
+    def graph_address(self) -> Int:
+        """lane nf-leftovers-2: the address of the graph words (NgkGraph.set_input reads them), 0 without a graph.
+        The list lives as long as the request."""
+        if len(self.graph_words) != 4:
+            return 0
+        return Int(self.graph_words.unsafe_ptr())
+
     def session_address(self) -> Int:
         """lane p090n-resident: the address of the session's SESSION_WORDS buffer addresses (autograd/model.mojo),
         0 when the dispatch resolved none. The list lives as long as the request."""
@@ -274,7 +302,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
         var count = model_class_count(kept, request.outputs, request.target)
         var epochs = model_fit_native(ex, request.addresses, request.sources, request.program,
                                       request.options, request.floats, codes, count, request.loop_words,
-                                      request.state3, kept != classes)
+                                      request.state3, kept != classes, request.graph_address())
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=request.count_result)[0] = count
         return epochs
     if op == MODEL_FIT:
@@ -290,7 +318,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
                                      request.step_grads, request.session_address())
         return model_fit_native(ex, request.addresses, request.sources, request.program,
                                 request.options, request.floats, loop_words=request.loop_words,
-                                state3=request.state3)
+                                state3=request.state3, graph=request.graph_address())
     return model_predict_native(ex, request.addresses, request.sources[0], request.program,
                                 request.floats, request.options, op == MODEL_PREDICT_LABELS, request.resident,
-                                request.resident_count, request.resident_half)
+                                request.resident_count, request.resident_half, request.graph_address())

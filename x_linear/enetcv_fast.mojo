@@ -30,8 +30,8 @@ follow; one read back at the end.
 Folds are scikit-learn's KFold(shuffle=False) from Python's `_kfold_ids`
 (contiguous, the first n % k one row longer). The device checks every row's
 id against those bounds; on a mismatch the caller runs the team fit.
-FAST promises quality, not bits. `MOJOLEARN_X_LINEAR_ENETCV_FAST=0` is the
-A/B arm (the team fit in the same build).
+FAST promises quality, not bits. (The run-time off-switch
+MOJOLEARN_X_LINEAR_ENETCV_FAST=0 was deleted 2026-12-02.)
 """
 from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, thread_idx

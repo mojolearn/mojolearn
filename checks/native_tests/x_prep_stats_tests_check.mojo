@@ -34,7 +34,15 @@ from checks.native_tests.testsuite_cases import require
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
 from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
-from core.padjust64 import padjust_set, padjust_set_wide, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
+from core.padjust_words import (
+    PW, PB, PJ_CHUNK, MT_OK, MT_OOPS, MT_HOMMEL, MT_SIMES_HOCHBERG, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS, pj_set_serial,
+    pj_set_words, pj_step, mt_hommel_c_unit, mt_hommel_fold_unit,
+)
+from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dfrom_int, deq
+from core.d64_math import dpow
+from x_prep.host.padjust_host import sc_multitest_host
+from std.builtin.sort import sort
+from core.padjust64 import harmonic, padjust_set, padjust_set_wide, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
 from core.tails64 import student_ppf, student_p
 from bindings.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
@@ -359,6 +367,235 @@ def _adj(method: Int, cm: Float64, returnsorted: Bool) -> List[Float64]:
     _ = p^
     _ = s^
     return q^
+
+
+def test_word_bodies_match_the_host_set() raises:
+    """lane gpu-owed: core/padjust_words.mojo `pj_set_serial` (the device's one-set-per-thread body) gives
+    `padjust_set`'s words for every padjust method, and multipletests' stages give BH's values and step-up rejects."""
+    for method in range(6):  # small-loop: the six padjust methods
+        var cm = 25.0 / 12.0 if method == ADJ_BY else 1.0
+        var host = _adj(method, cm, False)
+        var p = _ps()
+        var dst = List[UInt64](length=4, fill=0)
+        var work = List[UInt64](length=pj_set_words(4), fill=0)
+        pj_set_serial(PW(unsafe_from_address=Int(p.unsafe_ptr())), 1, 4, method, bitcast[DType.uint64](cm),
+                      PW(unsafe_from_address=Int(dst.unsafe_ptr())), 1, PW(unsafe_from_address=Int(work.unsafe_ptr())))
+        for i in range(4):  # small-loop: the four values
+            require(dst[i] == bitcast[DType.uint64](host[i]), "pj_set_serial word " + String(i) + " method " + String(method))
+        _ = p^
+        _ = work^
+    var srt: List[Float64] = [0.01, 0.03, 0.04, 0.2]
+    var got = _mt_staged(srt, ADJ_BH, 4, 0.05, 1.0)
+    require(got[2][0] == UInt64(MT_OK), "status")
+    require(bitcast[DType.float64](got[0][0]) == 0.04 and got[1][0] == 1 and got[1][3] == 0, "BH at 0.05")
+
+
+# ---------------------------------------------------------------- multipletests in stages (lane gpu-owed-2)
+#
+# The oracle: lane gpu-owed's `mt_sorted_words` (core/padjust_words.mojo before lane gpu-owed-2), the serial rules
+# statement for statement, kept here only as the reference the staged units must reproduce word for word.
+
+def _oracle_step_up(srt: PW, m: Int, alpha: D64, cm: D64, reject: PB) -> Int:
+    """fdrcorrection's rule (:423-426): the last p_(l) <= ecdffactor_l alpha, ecdffactor = (l + 1) / m [/ cm], and
+    every position before it rejected. Returns the rejection count."""
+    var fm = dfrom_int(m)
+    var last = -1
+    for l in range(m):  # serial by nature: the step-up's last passing position (one set)
+        var e = ddiv(dfrom_int(l + 1), fm)
+        if not deq(cm, D64_ONE):
+            e = ddiv(e, cm)
+        if dle(srt[l], dmul(e, alpha)):
+            last = l
+    for l in range(m):  # the set's positions: the decisions
+        reject[l] = UInt8(1) if l <= last else UInt8(0)
+    return last + 1
+
+
+def _oracle_clip(q: PW, m: Int):
+    for l in range(m):  # the set's positions: statsmodels :312-313
+        if dgt(q[l], D64_ONE):
+            q[l] = D64_ONE
+
+
+def _oracle_sorted_words(srt: PW, m: Int, method: Int, alpha: D64, maxiter: Int, cm: D64, sidak_level: D64,
+                    bonf_level: D64, q: PW, reject: PB) -> Int:
+    """statsmodels' `multipletests` on the m ascending p-values `srt` (core/multitest64.mojo's rules): the corrected
+    values into q, the reject flags into `reject`. MT_HOMMEL: q holds `mt_hommel_fold_unit`'s values on entry (the
+    two passes ran first). Returns MT_OK, or MT_OOPS for statsmodels' two-stage assertion."""
+    if m == 0:
+        return MT_OK
+    var fm = dfrom_int(m)
+    if method <= ADJ_BY:
+        pj_step(srt, m, method, cm, q)
+        if method == ADJ_BONFERRONI or method == ADJ_SIDAK:
+            var level = bonf_level if method == ADJ_BONFERRONI else sidak_level
+            for l in range(m):  # the set's positions
+                reject[l] = UInt8(1) if dle(srt[l], level) else UInt8(0)
+        elif method == ADJ_HOLM or method == ADJ_HOLM_SIDAK:
+            var stop = m
+            for l in range(m):  # serial by nature: the step-down's first non-rejection (one set)
+                var k = dfrom_int(m - l)
+                var level: D64
+                if method == ADJ_HOLM:
+                    level = ddiv(alpha, k)
+                else:
+                    level = dsub(D64_ONE, dpow(dsub(D64_ONE, alpha), ddiv(D64_ONE, k)))
+                if dgt(srt[l], level):
+                    stop = l
+                    break
+            for l in range(m):  # the set's positions: the decisions
+                reject[l] = UInt8(1) if l < stop else UInt8(0)
+        else:
+            _ = _oracle_step_up(srt, m, alpha, cm, reject)
+        return MT_OK
+    if method == MT_SIMES_HOCHBERG:
+        var last = -1
+        for l in range(m):  # serial by nature: the step-up's last passing position (one set)
+            if dle(srt[l], ddiv(alpha, dfrom_int(m - l))):
+                last = l
+        var running = D64_ZERO
+        var l = m - 1
+        while l >= 0:  # serial by nature: the running minimum from the top (one set)
+            var v = dmul(dfrom_int(m - l), srt[l])
+            running = v if (l == m - 1 or dlt(v, running)) else running
+            q[l] = running
+            reject[l] = UInt8(1) if l <= last else UInt8(0)
+            l -= 1
+        _oracle_clip(q, m)
+        return MT_OK
+    if method == MT_HOMMEL:
+        for l in range(m):  # the set's positions: the decisions, before the clip as :267
+            reject[l] = UInt8(1) if dle(q[l], alpha) else UInt8(0)
+        _oracle_clip(q, m)
+        return MT_OK
+    if method == MT_FDR_GBS:
+        var running = D64_ZERO
+        for l in range(m):  # serial by nature: the running maximum from the bottom (one set)
+            var i = dfrom_int(l + 1)
+            var v = ddiv(dmul(ddiv(dsub(dadd(fm, D64_ONE), i), i), srt[l]), dsub(D64_ONE, srt[l]))
+            running = v if (l == 0 or dgt(v, running)) else running
+            q[l] = running
+        var low = D64_ZERO
+        var l = m - 1
+        while l >= 0:  # serial by nature: the running minimum from the top (one set)
+            low = q[l] if (l == m - 1 or dlt(q[l], low)) else low
+            q[l] = low
+            reject[l] = UInt8(1) if dle(low, alpha) else UInt8(0)
+            l -= 1
+        _oracle_clip(q, m)
+        return MT_OK
+    # the two-stage FDR methods (fdrcorrection_twostage :682-751): BH's corrected values do not depend on alpha
+    var bky = method == MT_FDR_TSBKY
+    var fact = dadd(D64_ONE, alpha) if bky else D64_ONE
+    var alpha_prime = ddiv(alpha, fact) if bky else alpha
+    pj_step(srt, m, ADJ_BH, D64_ONE, q)
+    var r1 = _oracle_step_up(srt, m, alpha_prime, D64_ONE, reject)
+    if r1 == 0 or r1 == m:
+        for l in range(m):  # the set's positions
+            q[l] = dmul(q[l], fact)
+    else:
+        var ri_old = r1
+        var ri = r1
+        var ntests0 = fm
+        var it = 0
+        while it < maxiter:  # driver-loop: over the procedure's stages (at most maxiter)
+            ntests0 = dsub(fm, dfrom_int(ri_old))
+            var alpha_star = ddiv(dmul(alpha_prime, fm), ntests0)
+            ri = _oracle_step_up(srt, m, alpha_star, D64_ONE, reject)
+            if it >= maxiter - 1 or ri == ri_old:
+                break
+            if ri < ri_old:
+                return MT_OOPS
+            ri_old = ri
+            it += 1
+        var shrink = ddiv(dmul(ntests0, D64_ONE), fm)
+        for l in range(m):  # the set's positions
+            q[l] = dmul(q[l], shrink)
+            if bky:
+                q[l] = dmul(q[l], dadd(D64_ONE, alpha))
+    _oracle_clip(q, m)
+    return MT_OK
+
+
+def _mt_staged(srt: List[Float64], method: Int, maxiter: Int, alpha: Float64, cm: Float64) raises -> Tuple[
+        List[UInt64], List[UInt8], List[UInt64]]:
+    """x_prep/host/padjust_host.mojo `sc_multitest_host` (the stages across the cores) on the ascending values
+    `srt` (is_sorted): the corrected words, the reject flags, the status."""
+    var m = len(srt)
+    var q = List[UInt64](length=m, fill=0)
+    var rej = List[UInt8](length=m, fill=0)
+    var status = List[Int64](length=1, fill=0)
+    var a: List[Int] = [Int(srt.unsafe_ptr()), Int(q.unsafe_ptr()), Int(rej.unsafe_ptr()), Int(status.unsafe_ptr())]
+    var sidak = 1.0 - (1.0 - alpha) ** (1.0 / Float64(m))
+    var bonf = alpha / Float64(m)
+    var p: List[Int] = [m, method, maxiter, 1, Int(bitcast[DType.int64](alpha)), Int(bitcast[DType.int64](cm)),
+                        Int(bitcast[DType.int64](sidak)), Int(bitcast[DType.int64](bonf))]
+    sc_multitest_host(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(a.unsafe_ptr())),
+                      MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr())))
+    var st: List[UInt64] = [UInt64(status[0]), bitcast[DType.uint64](sidak), bitcast[DType.uint64](bonf)]
+    _ = len(a)
+    _ = len(p)
+    return (q^, rej^, st^)
+
+
+def _mt_fixture(m: Int, seed: Int) raises -> List[Float64]:
+    """m ascending p-values: a third tiny (hash / 2^40), the rest a hash in [0, 1), every 97th value repeated (ties),
+    so the step decisions land inside the set and across chunk boundaries."""
+    var v = List[Float64](length=m, fill=0.0)
+    for i in range(m):  # small-loop: the fixture's values
+        var h = ((i + seed) * 2654435761 + 40503) % 1000003
+        var u = Float64(h) / 1000003.0
+        v[i] = u * 1e-4 if i % 3 == 0 else u
+        if i % 97 == 1:
+            v[i] = v[i - 1]
+    sort(v)
+    return v^
+
+
+def _mt_compare(srt: List[Float64], method: Int, maxiter: Int, alpha: Float64, cm: Float64, what: String) raises:
+    var m = len(srt)
+    var got = _mt_staged(srt, method, maxiter, alpha, cm)
+    var q = List[UInt64](length=m, fill=0)
+    var rej = List[UInt8](length=m, fill=0)
+    var sp = PW(unsafe_from_address=Int(srt.unsafe_ptr()))
+    var qp = PW(unsafe_from_address=Int(q.unsafe_ptr()))
+    if method == MT_HOMMEL:
+        var cim = List[UInt64](length=m + 1, fill=0)
+        var cp = PW(unsafe_from_address=Int(cim.unsafe_ptr()))
+        for mm in range(2, m + 1):  # small-loop: the oracle's hommel stages
+            mt_hommel_c_unit(mm, sp, m, cp)
+        for l in range(m):  # small-loop: the oracle's hommel positions
+            mt_hommel_fold_unit(l, sp, m, cp, qp)
+        _ = len(cim)
+    var status = _oracle_sorted_words(sp, m, method, bitcast[DType.uint64](alpha), maxiter, bitcast[DType.uint64](cm),
+                                      got[2][1], got[2][2], qp, PB(unsafe_from_address=Int(rej.unsafe_ptr())))
+    require(UInt64(status) == got[2][0], what + ": status")
+    if status != MT_OK:
+        return
+    for l in range(m):  # small-loop: every position, word for word
+        require(got[0][l] == q[l], what + ": corrected word at " + String(l))
+        require(got[1][l] == rej[l], what + ": reject flag at " + String(l))
+
+
+def test_multitest_stages_match_the_serial_rules() raises:
+    """lane gpu-owed-2: multipletests' staged units (blocked running extrema, blocked step decisions, the two-stage
+    iterations) give the serial rules' words and flags for every method, on a set of three chunks (the cutoffs and
+    the scans cross chunk boundaries) and, for hommel's O(m^2) passes, a set of 300."""
+    var big = _mt_fixture(2 * PJ_CHUNK + 1234, 7)
+    var small = _mt_fixture(300, 11)
+    var cm_big = harmonic(len(big))
+    for method in range(11):  # small-loop: the eleven methods
+        var srt = small.copy() if method == MT_HOMMEL else big.copy()
+        var cm = cm_big if method == ADJ_BY else 1.0
+        for ai in range(3):  # small-loop: three alphas
+            var alpha = 0.05 if ai == 0 else (0.2 if ai == 1 else 1e-6)
+            var what = "method " + String(method) + " alpha " + String(alpha)
+            if method == MT_FDR_TSBH or method == MT_FDR_TSBKY:
+                _mt_compare(srt, method, len(srt), alpha, cm, what + " maxiter m")
+                _mt_compare(srt, method, 1, alpha, cm, what + " maxiter 1")
+                _mt_compare(srt, method, 0, alpha, cm, what + " maxiter 0")
+            else:
+                _mt_compare(srt, method, 1, alpha, cm, what)
 
 
 def test_corrections() raises:

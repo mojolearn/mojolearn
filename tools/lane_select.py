@@ -701,6 +701,8 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
         helper = module_globals.get(name)
         if bare is not None and name not in bare:
             continue
+        if name == BASE_FIT:
+            continue        # it runs exactly the base its caller names (`_lane_subscripts`), followed below
         if callable(helper) and hasattr(helper, "__code__") and id(helper) not in seen:
             seen.add(id(helper))
             out |= _code_names(helper, module_globals, seen, funcs)
@@ -714,8 +716,12 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
     # and missed what its base lane's fit reaches. The registry entry a load-context subscript names is the
     # base lane's function, followed like a helper. A key that is not a literal (or a source that cannot be
     # read) can be any lane, so it follows every lane: never narrower than what can run.
+    # Since lane light-fixtures (2026-12-02) they call `_base_fit("kde", ml, X, yc, yr, Xh)`, which runs
+    # `LANES["kde"]` or hands back the Fit the base lane's own cell computed in this process: the same reach.
     registry = module_globals.get("LANES")
-    if "LANES" in own and isinstance(registry, dict) and (bare is None or "LANES" in bare):
+    runs_lanes = ("LANES" in own and (bare is None or "LANES" in bare)) or \
+        (BASE_FIT in own and (bare is None or BASE_FIT in bare))
+    if runs_lanes and isinstance(registry, dict):
         keys = _lane_subscripts(fn)
         for key in (registry if keys is None else sorted(keys)):
             base = registry.get(key)
@@ -726,6 +732,10 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
 
 
 _LANE_SUBSCRIPT_CACHE = {}
+
+#: the harness helper a lane runs its base lane through: `_base_fit("<base>", ml, X, yc, yr, Xh)` reads
+#: `LANES["<base>"]` (tools/identity_break.py, lane light-fixtures 2026-12-02)
+BASE_FIT = "_base_fit"
 
 
 def _lane_subscripts(fn):
@@ -745,6 +755,12 @@ def _lane_subscripts(fn):
         else:
             keys, placed = set(), set()
             for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == BASE_FIT:
+                    if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                        keys.add(node.args[0].value)
+                    else:
+                        keys = None             # a computed base: any lane can be the one that runs
+                        break
                 if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and \
                         node.value.id == "LANES":
                     if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant) and \
@@ -758,8 +774,8 @@ def _lane_subscripts(fn):
                         if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Name) and \
                                 right.id == "LANES":
                             placed.add(id(right))
-            unplaced = any(isinstance(node, ast.Name) and node.id == "LANES" and id(node) not in placed
-                           for node in ast.walk(tree))
+            unplaced = keys is None or any(isinstance(node, ast.Name) and node.id == "LANES" and id(node) not in placed
+                                           for node in ast.walk(tree))
             _LANE_SUBSCRIPT_CACHE[key] = None if unplaced else frozenset(keys)
     return _LANE_SUBSCRIPT_CACHE[key]
 
@@ -2595,7 +2611,8 @@ def _extending_files(closure):
     return out
 
 
-def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozenset(), doors_entered=None):
+def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozenset(), doors_entered=None,
+                    seed_names=None):
     """The package's own import closure of `seeds`. A sink is included but not
     followed: the walk stops at a registry rather than stepping through it into
     every other family.
@@ -2605,7 +2622,8 @@ def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozens
     imports nothing for it. False is the whole-file walk (what `import
     mojolearn` can load at all, `_package_import_closure`)."""
     if regions:
-        return _region_closure(seeds, sinks, entered=entered, follow=follow, doors_entered=doors_entered)
+        return _region_closure(seeds, sinks, entered=entered, follow=follow, doors_entered=doors_entered,
+                               seed_names=seed_names)
     out, stack = set(), list(seeds)
     while True:
         while stack:
@@ -2633,7 +2651,7 @@ def _python_closure(seeds, sinks=(), regions=False, entered=None, follow=frozens
         stack.extend(fresh)
 
 
-def _region_closure(seeds, sinks=(), entered=None, follow=frozenset(), doors_entered=None):
+def _region_closure(seeds, sinks=(), entered=None, follow=frozenset(), doors_entered=None, seed_names=None):
     """`_python_closure` symbol by symbol: each file is followed only through
     the imports of the REGION its importers ask for (`_region_import_edges`),
     so a function-local import counts when its function can run for the lane,
@@ -2658,8 +2676,12 @@ def _region_closure(seeds, sinks=(), entered=None, follow=frozenset(), doors_ent
     importers asked of it (None: whole), for `sink_region_loads`. A sink in
     `follow` (a lane's own seed: `_followed_seeds`) is followed like a door.
     `doors_entered`, a dict, receives every other file the same way, for
-    `door_region_loads`."""
-    wanted, walked, stack = {}, {}, [(s, None) for s in seeds]
+    `door_region_loads`.
+
+    `seed_names` ({seed: the names the lane asks of it}) starts those seeds in that region instead of whole: the
+    caller passes it for a HUB DOOR seed only (`_hub_door_seed_names`, lane untangle-loads, 2026-12-02)."""
+    seed_names = seed_names or {}
+    wanted, walked, stack = {}, {}, [(s, seed_names.get(s)) for s in seeds]
     while True:
         while stack:
             rel, names = stack.pop()
@@ -5188,6 +5210,23 @@ def _binding_names_in_uncached(rel, nodes):
     return out
 
 
+def _hub_door_seed_names(members):
+    """{seed: the names the lane asks of it} for each seed that is a HUB DOOR (a file with a top-level hub part
+    load, `_hub_part_loads`) and that the lane reaches by names, not as the module object: the region the walk
+    starts that seed in (`_region_closure`).
+
+    WHY (lane untangle-loads, 2026-12-02). Every seed started WHOLE, so a lane whose class the tree door binds
+    (`ml.BaggingClassifier` -> `_expansion_trees.py`) charged every name of the door's part table to itself, and
+    with them every part: the explainers (linear model, SVM, model selection), calibration and stacking (the
+    default members). That is the opposite of the hub part rule (`_hub_part_table`: a part none of whose names the
+    lane uses is not charged to it), which held for a door reached by an import but not for a door reached as a
+    seed. A seed started in the names region still runs every module-level statement of the door (its imports,
+    the part load, its registrations) and the defs and classes those names reach, as for any file a lane
+    imports by name; a door the lane takes as a module (`ml.tree`) stays whole."""
+    return {rel: frozenset(names) for rel, names in members.items()
+            if names is not None and _hub_part_loads(rel)}
+
+
 def _followed_seeds(seeds):
     """The seeds a lane's walk FOLLOWS. Every seed, sinks included, except the
     package `__init__.py` and the subpackage re-export registries
@@ -6456,7 +6495,8 @@ def _derive_lane_sources():
                     members.setdefault(rel, set()).add(name)
         entered, doors_entered = {}, {}
         files = _python_closure(seeds, sinks, regions=True, entered=entered,
-                                follow=_followed_seeds(seeds), doors_entered=doors_entered)
+                                follow=_followed_seeds(seeds), doors_entered=doors_entered,
+                                seed_names=_hub_door_seed_names(members))
         doors = files - set(sinks)
         # A SINK'S LITERAL LOADS in the region the lane runs (`sink_region_loads`):
         # loads, not names, so they are this lane's bindings by syntax.

@@ -1,14 +1,23 @@
 diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
-index d9668bc8f1..553454de3b 100644
+index 637a3324e4..285cb57aa6 100644
 --- a/x_cnn/ops.mojo
 +++ b/x_cnn/ops.mojo
-@@ -1262,7 +1262,8 @@ def spmm_at(i: Int, vals: FP, h: FP, dst: FP, f3: FP, q: IP, p: IP):
-     # TOMBSTONE: MOJOLEARN_NI57_GRAPH_TREE64 (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
-     # Restore: git apply experiments/removed/MOJOLEARN_NI57_GRAPH_TREE64.expdel2-36-neural-series-linear.patch; record in docs/TOMBSTONES.md.
-     var acc = Float32(0)
--    for e in range(lo, hi):
+@@ -1275,7 +1275,17 @@ def spmm_at(i: Int, vals: FP, h: FP, dst: FP, f3: FP, q: IP, p: IP):
+         kind = GF_COEF
+     elif mode == 2:
+         kind = GF_DIV
+-    var acc = graph_row_fold(h, vals, q, lo, hi, n + 1, -1, F, f, kind, 1, 0)
++    # SABOTAGE 5704: the row's entries folded in reverse order (the shared ascending graph_row_fold bypassed)
++    var acc = Float32(0)
 +    for t in range(hi - lo):
 +        var e = hi - 1 - t
-         var c = _g(q, n + 1 + e)
-         var v = ftz(h.unsafe_load(c * F + f))
-         if mode == 0:
++        var c = _g(q, n + 1 + e)
++        var v = ftz(h.unsafe_load(c * F + f))
++        if kind == GF_COEF:
++            v = ftz(identical_mul(ftz(vals.unsafe_load(e)), v))
++        elif kind == GF_DIV:
++            v = ftz(identical_div(v, ftz(vals.unsafe_load(e))))
++        acc = ftz(acc + v)
+     if mode == 1:
+         acc = graph_mean(acc, hi - lo)
+     dst.unsafe_store(i, acc)

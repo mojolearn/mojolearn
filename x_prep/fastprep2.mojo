@@ -48,7 +48,6 @@ from std.sys.compile import is_defined
 from std.atomic import Atomic
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast, stack_allocation
-from std.os import getenv
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
@@ -59,6 +58,7 @@ from x_prep.prims import add, sub, mul, div, sqrtf
 from x_prep.eigh import MAX_SWEEPS
 from x_prep.target import te_value
 from x_prep.dradix import RUP, radix_word, radix_load_kernel
+from core.env_switches import x_prep_fast_ii_conv_on, x_prep_fast_ii_gram_tile_on
 
 #: FAST on Apple only
 comptime PREP2_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
@@ -140,9 +140,6 @@ comptime OP_II_GRAM = 54
 comptime OP_II_CONV = 59
 
 
-def _on(name: String) -> Bool:
-    return String(getenv(name)) == "1"
-
 
 struct Prep2Switches(Copyable, Movable):
     """The lane's switches, read once per program on the host (every field
@@ -155,8 +152,8 @@ struct Prep2Switches(Copyable, Movable):
         self.ii_conv = False
         self.ii_gram_tile = False
         comptime if PREP2_FAST:
-            self.ii_conv = _on("MOJOLEARN_X_PREP_FAST_II_CONV")
-            self.ii_gram_tile = _on("MOJOLEARN_X_PREP_FAST_II_GRAM_TILE")
+            self.ii_conv = x_prep_fast_ii_conv_on()
+            self.ii_gram_tile = x_prep_fast_ii_gram_tile_on()
 
 
 # ------------------------------------------------------------ TargetEncoder

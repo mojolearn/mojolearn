@@ -920,18 +920,45 @@ class IdentityOnWheels:
                              "writes under 0.7 GiB: its venv and records; MOJOLEARN_RECORD_DISK_FLOOR_GIB); free "
                              "space and rerun: every finished stage is kept" % (column, stage, free, where, floor))
 
+    #: K chunks per record worker, each its own fresh harness process (identity_wheel_record.py, round 17: the laptop's
+    #: one-worker Apple neural stage corrupted its own process after ~290 lanes). The SOURCE recorder reads it from
+    #: its environment; a stage records the K it started with (stage.json chunks_per_worker) and resumes with it.
+    CHUNKS_ENV = "MOJOLEARN_RECORD_CHUNKS_PER_WORKER"
+
+    def record_chunks_per_worker(self):
+        """K from MOJOLEARN_RECORD_CHUNKS_PER_WORKER (a positive integer), 1 when unset."""
+        k = (os.environ.get(self.CHUNKS_ENV) or "").strip()
+        if not k:
+            return 1
+        if not k.isdigit() or int(k) < 1:
+            raise SystemExit("%s must be a positive integer, not %r" % (self.CHUNKS_ENV, k))
+        return int(k)
+
+    def stage_chunks(self, out):
+        """The K a stage directory was started with (stage.json), else this run's K (a stage of older tooling)."""
+        k = (read_json(Path(out) / "stage.json") or {}).get("chunks_per_worker")
+        return k if isinstance(k, int) and k >= 1 else self.record_chunks_per_worker()
+
     def stage_resume(self, out, lanes, wheel_sha):
         """The worker count to pass so an interrupted stage resumes its chunks, or None (a fresh stage). A stage
         directory recorded for other lanes or another wheel is set aside (.stale-<stamp>) and the stage starts
-        fresh; a stage directory without stage.json (not made by a stage run) likewise."""
+        fresh; a stage directory without stage.json (not made by a stage run) likewise.
+
+        The count the stage was started with (stage.json workers) when it named one; else the recorder chose it,
+        and its chunk directories w<i> tell it: the recorder deals K chunks to each worker (CHUNKS_ENV), so the
+        chunks over K. (box-parallel, 2026-12-02: before, the chunk count itself was passed back as the worker count,
+        so a K=4 one-worker Apple stage resumed with 4 workers and 16 chunks: other record names, every finished
+        cell lost and four times the laptop's one worker.)"""
         meta = read_json(Path(out) / "stage.json") if Path(out).is_dir() else None
         if Path(out).exists() and (not meta or meta.get("lanes") != list(lanes) or meta.get("wheel_sha256") != wheel_sha):
             Path(out).rename(Path(out).with_name(Path(out).name + ".stale-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
             return None
         if not meta:
             return None
-        workers = [int(p.name[1:]) for p in Path(out).glob("*/w*") if p.is_dir() and p.name[1:].isdigit()]
-        return (max(workers) + 1) if workers else meta.get("workers")
+        if meta.get("workers"):
+            return int(meta["workers"])
+        chunks = [int(p.name[1:]) for p in Path(out).glob("*/w*") if p.is_dir() and p.name[1:].isdigit()]
+        return -(-(max(chunks) + 1) // self.stage_chunks(out)) if chunks else None
 
     def stage_records_complete(self, out):
         """[problems] of a finished stage's record files: every *.identical.json readable and `complete: true`."""
@@ -992,15 +1019,24 @@ class IdentityOnWheels:
                     failed.append("%s (%s)" % (stage, exc))
                     break   # the disk is short for every later stage too
                 workers = self.stage_resume(out, lanes, wsha)
+                resumed = (out / "stage.json").is_file()
                 out.mkdir(parents=True, exist_ok=True)
-                if workers is None:
+                if not resumed:
                     workers = int(self.apple_workers()[1]) if column == "apple" and self.apple_workers() else None
                     write_json(out / "stage.json", dict(schema=self.STAGE_SCHEMA, column=column, stage=stage,
                                                         lanes=list(lanes), wheel_sha256=wsha, workers=workers,
+                                                        chunks_per_worker=self.record_chunks_per_worker(),
                                                         started=dt.datetime.now(dt.timezone.utc).isoformat()))
-                else:
-                    self.say("  %s stage %s: RESUMED with %d worker(s) (its finished cells are kept)" % (
-                        column, stage, workers))
+                # the K the stage started with, passed to the source recorder explicitly (a resume deals the same
+                # chunks, so the same record names, whatever this shell's variable says)
+                chunks = self.stage_chunks(out)
+                if chunks > 1 and not self.recorder_supports(self.CHUNKS_ENV):
+                    raise StepFailed("%s=%d asked, but the source recorder %s predates it: its stages would run every "
+                                     "lane of a worker in one process; unset it or record from a source commit that "
+                                     "has it" % (self.CHUNKS_ENV, chunks, self.source_recorder()))
+                if resumed:
+                    self.say("  %s stage %s: RESUMED with %s worker(s), %d chunk(s) a worker (its finished cells are "
+                             "kept)" % (column, stage, workers if workers else "the recorder's", chunks))
                 tokens = ",".join("lane." + lane for lane in sorted(lanes))
                 log = self.rel / ("%s-stage-%s.log" % ("gate-apple-identity" if column == "apple"
                                                        else "identity-%s-laptop" % column, stage))
@@ -1009,8 +1045,8 @@ class IdentityOnWheels:
                 extra = (["--extended", "no"] if stage != run[0][0] and self.recorder_supports("--extended") else []) \
                     + (["--reuse-venv"] if self.recorder_supports("--reuse-venv") else [])
                 try:
-                    self.must(argv_of(out, tokens, workers, venv) + extra, log=log,
-                              what="%s, stage %s (%d lanes)" % (what, stage, len(lanes)), cwd=self.src)
+                    self.must(argv_of(out, tokens, workers, venv) + extra, env={self.CHUNKS_ENV: str(chunks)},
+                              log=log, what="%s, stage %s (%d lanes)" % (what, stage, len(lanes)), cwd=self.src)
                 except StepFailed as exc:
                     refused = [p for p in out.rglob("*.log") if "REFUSING TO RESUME" in p.read_text(errors="replace")]
                     if refused:

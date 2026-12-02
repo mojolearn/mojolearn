@@ -21,7 +21,7 @@ from seqmc.reduce import chunk_count
 from seqmc.pf import (
     PF_SCRATCH, PT_X0, PT_X1, PT_LW, PT_A, PT_LETA, PT_E, PT_CDF, PT_TOT, PT_ANC, PT_SLAB, PT_MX, PT_LA, PT_RS,
     PT_LOGLT, PT_INC, PT_SP, PT_MEAN, PT_Y, PT_MP, PT_SCR, PT_OUT_LOGLTS, PT_OUT_ESS, PT_OUT_RS, PT_OUT_MEANS,
-    PT_OUT_VARS, PT_OUT_X, PT_OUT_LW, PT_WORDS, pf_unit,
+    PT_OUT_VARS, PT_OUT_X, PT_OUT_LW, PT_WORDS, PT_UT, PT_UO, PT_USCR, pf_unit,
 )
 from seqmc.pf_run import PfRequest, PfColumn, pf_drive, pf_prepare, pf_table_sizes
 from seqmc.hmm_device import (
@@ -52,6 +52,9 @@ struct PfDevice(PfColumn, Movable):
     var out_rs: DeviceBuffer[DType.int32]
     var y: DeviceBuffer[DType.float32]
     var params: DeviceBuffer[DType.float32]
+    var ut: DeviceBuffer[DType.float32]
+    var uo: DeviceBuffer[DType.float32]
+    var uscr: DeviceBuffer[DType.float32]
     var tab: DeviceBuffer[DType.int64]
     var host_tab: List[Int64]
 
@@ -84,6 +87,15 @@ struct PfDevice(PfColumn, Movable):
         host_tab[PT_OUT_RS] = Int64(Int(out_rs.unsafe_ptr()))
         host_tab[PT_Y] = Int64(Int(y.unsafe_ptr()))
         host_tab[PT_MP] = Int64(Int(params.unsafe_ptr()))
+        # the user programs (UserStateSpace): the plans uploaded once, one scratch area per particle
+        var ut = up_f(ctx, r.user_t, r.user_tn)
+        var uo = up_f(ctx, r.user_o, r.user_on)
+        var uscr = new_f(ctx, units * r.user_w)
+        if r.user_t != 0:
+            host_tab[PT_UT] = Int64(Int(ut.unsafe_ptr()))
+        if r.user_o != 0:
+            host_tab[PT_UO] = Int64(Int(uo.unsafe_ptr()))
+        host_tab[PT_USCR] = Int64(Int(uscr.unsafe_ptr()))
         var tab = transfer_upload_ptr[DType.int64](
             ctx, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(host_tab.unsafe_ptr())),
             PT_WORDS, PT_WORDS,
@@ -97,6 +109,9 @@ struct PfDevice(PfColumn, Movable):
         self.out_rs = out_rs^
         self.y = y^
         self.params = params^
+        self.ut = ut^
+        self.uo = uo^
+        self.uscr = uscr^
         self.tab = tab^
         self.host_tab = host_tab^
 

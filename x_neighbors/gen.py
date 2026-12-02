@@ -13,9 +13,10 @@ address contract and cannot drift:
 Run `python3 x_neighbors/gen.py` after editing OPS; commit the output.
 
 SOURCE OF TRUTH (lane fx-audit-fixes, 2026-11-18). host_ops.mojo is generated:
-`host()` reproduces the checked-in file (STATUS_OPS, KERNEL_ONLY, HOST_AFTER
-and HOST_TAIL carry the edits that had been made by hand), so `__main__`
-writes it. device_ops.mojo, the two bindings and _surface_neighbors.py's
+`host()` reproduces the checked-in file byte for byte (STATUS_OPS,
+KERNEL_ONLY, HOST_AFTER, HOST_BEFORE_ITEMS and HOST_TAIL carry the edits that
+had been made by hand), so `__main__` writes it; `python3 x_neighbors/gen.py
+--check` fails when the file differs. device_ops.mojo, the two bindings and _surface_neighbors.py's
 export list were edited by hand after their last generation (the status
 slots de9a048ac7 / d59373ebbf with `xn_finite_behind`, the dead doors
 removed by 96bf2ce898, the N324 / N327 fused queries) and `device()`,
@@ -135,8 +136,8 @@ OPS = [
       ("n", "int"), ("c", "int")]),
     ("ls_clamp", "items", "ls_clamp_item", "count",
      [("ld", "fin", "count"), ("ystatic", "fin", "count"), ("res", "fout", "count"), ("count", "int"), ("alpha", "float")]),
-    ("ls_laplacian", "items", "ls_laplacian_item", "n * n",
-     [("a", "fin", "n * n"), ("res", "fout", "n * n"), ("n", "int")]),
+    # TOMBSTONE: the per-cell `ls_laplacian` op and `ls_laplacian_item` (degrees refolded per cell; no product
+    # caller: LabelSpreading runs col_degree + ls_laplacian_deg) deleted 2026-12-02 by lane/dead-ops; recoverable at 784e476c5c.
     ("knn_impute", "items", "knn_impute_item", "n * d",
      [("x", "fin", "n * d"), ("fx", "fin", "m * d"), ("best_d", "fscr", "n * d * k"), ("best_i", "iscr", "n * d * k"),
       ("res", "fout", "n * d"), ("n", "int"), ("m", "int"), ("d", "int"), ("k", "int"), ("weights", "int")]),
@@ -354,6 +355,16 @@ STATUS_OPS = {
 #: resident PolynomialCountSketch launches the pcs_* kernels) but have no op_*
 #: driver: the drivers and exports were removed as dead doors (96bf2ce898).
 KERNEL_ONLY = {"pcs_sketch", "pcs_conv", "pcs_copy0"}
+#: ops whose drivers are internal callees only, with no binding export and no
+#: native descriptor id (lane dead-ops, 2026-12-02: their one-op doors had no
+#: product caller after MOJOLEARN_XN_OLD_ITEMS went): `knn_sq` is the GPU
+#: fallback of iter_device.op_knn_sq_tiled and the host column of
+#: iter_host.op_knn_sq_tiled; `knn_impute_cells` is the wide-d fallback and the
+#: host column of op_knn_impute_tiled; `pcs` is the host column of
+#: iter_host.op_pcs_resident.
+NO_EXPORT = {"knn_sq", "knn_impute_cells", "pcs"}
+#: of those, ops with no GPU driver (the device runs iter_device.op_pcs_resident's pcs_* kernels).
+HOST_ONLY = {"pcs"}
 
 
 HDR = "# SPDX-License-Identifier: Apache-2.0\n# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632\n"
@@ -498,6 +509,8 @@ def _i(addr: Int) -> IP:
     return IP(unsafe_from_address=addr)
 """]
     for name, mod, item, count, params in OPS:
+        if name in HOST_ONLY:
+            continue
         bufs, scal = split(params)
         kp = [f"{b[0]}: {'IP' if is_int_buf(b[1]) else 'FP'}" for b in bufs]
         kp += [f"{p[0]}_: {'Int64' if p[1] == 'int' else 'Float32'}" for p in scal]
@@ -556,6 +569,7 @@ def host():
     s = [HDR, GEN, '"""The neighbors lane\'s CPU drivers: host loops over the SAME items (see x_neighbors/gen.py)."""\n',
          "from std.sys.compile import is_defined\n",
          "from core.host_parallel import host_parallelize\n",
+         "from std.memory import unsafe_memcpy\n",
          "from core.host_finite_scan import host_finite_status\n",
          "from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work\n",
          _host_imports(), """
@@ -632,6 +646,9 @@ def xn_host_status(x: Int, count: Int, status: Int) raises -> Bool:
         dp = [f"{b[0]}: Int" for b in bufs if b[1] not in ("fscr", "iscr")]
         dp += [f"{p[0]}: {'Int' if p[1] == 'int' else 'Float32'}" for p in scal]
         body = host_loop(item, count, bufs, scal, name, par=True)
+        if name in HOST_BEFORE_ITEMS:
+            at = body.index("    def _item(")
+            body = body[:at] + HOST_BEFORE_ITEMS[name] + body[at:]
         head = f"def op_{name}({', '.join(dp)}) raises:"
         if name in STATUS_OPS:
             tested, words = STATUS_OPS[name]
@@ -664,6 +681,12 @@ def _host_imports():
 #: 2026-11-18, copied from the checked-in host_ops.mojo they were edited
 #: into): op -> the text emitted right after that op's driver.
 HOST_AFTER = {
+    # the dead native entries' tombstone, kept where it was written into host_ops.mojo
+    "ls_clamp": '''
+
+# TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
+# Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
+''',
     "softmax": '''
 
 def op_softmax64(x: Int, res: Int, n: Int, c: Int) raises:
@@ -674,6 +697,16 @@ def op_softmax64(x: Int, res: Int, n: Int, c: Int) raises:
         softmax64_item(t, p_x, p_res, n, c)
     _items(_item, n, ((n * c) + (n * c)))
 ''',
+}
+
+#: Hand-written statements emitted in an op's host driver right before its
+#: item closure (lane dead-ops, 2026-12-02, copied from host_ops.mojo, where
+#: lane vdf-scope-cluster6 had written them by hand): op -> the text.
+HOST_BEFORE_ITEMS = {
+    "knn_impute_cells": """    # A present cell keeps x: res starts as x (the device ops' copy; lane vdf-scope-cluster6).
+    if n * d > 0:
+        unsafe_memcpy(dest=p_res, src=p_x, count=n * d)
+""",
 }
 
 #: The host column's fused queries (lane ne3-g-svc-gp-neighbors, N324/N327),
@@ -764,7 +797,7 @@ HOST_ITEM_WORK = {
     "sqdist": "n * m * d", "nan_sqdist": "n * m * d", "l1dist": "n * m * d", "kernel": "n * m * d",
     "matmul": "n * m * k", "knn_sq": "n * m * d", "nc_decision": "n * n_classes * d",
     "nc_shrink": "n_classes * d * n", "skew_transform": "n * nc * d", "svgp_var": "n * m * m",
-    "ls_laplacian": "n * n * n", "knn_impute": "n * d * m * d", "knn_impute_cells": "nc * m * d",
+    "knn_impute": "n * d * m * d", "knn_impute_cells": "nc * m * d",
 }
 
 
@@ -845,7 +878,7 @@ def _f(v: PythonObject, k: Int) raises -> Float32:
 def x_neighbors_numeric_mode_binding() raises -> PythonObject:
     return PythonObject(Int(GLOBAL_NUMERIC_MODE))
 """]
-    for name, params in [(o[0], o[4]) for o in OPS] + CUSTOM_OPS + [(k, v[2]) for k, v in OWN_DRIVERS.items()]:
+    for name, params in [(o[0], o[4]) for o in OPS if o[0] not in NO_EXPORT] + CUSTOM_OPS + [(k, v[2]) for k, v in OWN_DRIVERS.items()]:
         bufs, scal = split(params)
         lines = []
         ai = 0
@@ -866,7 +899,7 @@ def x_neighbors_numeric_mode_binding() raises -> PythonObject:
         body = "\n".join(lines)
         s.append(f"\n\ndef {name}_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:\n"
                  f"{body}\n    with GILReleased(Python()):\n        op_{name}({', '.join(args)})\n    return PythonObject(None)\n")
-    reg = "".join(f'    m.def_function[{name}_binding]("xn_{name}")\n' for name in [o[0] for o in OPS] + [c[0] for c in CUSTOM_OPS] + list(OWN_DRIVERS))
+    reg = "".join(f'    m.def_function[{name}_binding]("xn_{name}")\n' for name in [o[0] for o in OPS if o[0] not in NO_EXPORT] + [c[0] for c in CUSTOM_OPS] + list(OWN_DRIVERS))
     s.append(f"""
 
 comptime _KPCA_NEIGHBOR_API_NAME = (("MojolearnKPCANeighborDevice" if KPCA_NEIGHBOR_DEVICE else "MojolearnKPCANeighborHost")
@@ -923,7 +956,7 @@ def own_imports(col):
 
 
 def gpu_binding():
-    ops = ", ".join(f"op_{o[0]}" for o in OPS)
+    ops = ", ".join(f"op_{o[0]}" for o in OPS if o[0] not in NO_EXPORT)
     return (HDR + GEN + '"""THE NEIGHBORS EXPANSION LANE\'S GPU BINDING:\nevery export is xn_<op>(addresses, ints, floats) over x_neighbors/device_ops.mojo."""\n'
             + BIND_HEAD + "from x_neighbors.native_descriptor_device import XN_NATIVE_API\n" + "from x_neighbors.ocsvm_resident_native_device import OcDeviceResident as OcResidentBackend\ncomptime OC_RESIDENT_DEVICE = True\n" + "from checks.vendor import COMPILED_VENDOR\n"
             + f"from x_neighbors.device_ops import {ops}\n"
@@ -969,7 +1002,7 @@ def build__mojolearn_x_neighbors() -> PythonObject:
 
 
 def host_binding():
-    ops = ", ".join(f"op_{o[0]}" for o in OPS)
+    ops = ", ".join(f"op_{o[0]}" for o in OPS if o[0] not in NO_EXPORT)
     return (HDR + GEN + '"""CPU binding for `_mojolearn_x_neighbors`: the GPU binding\'s export names and\naddress contract over the host drivers x_neighbors/host_ops.mojo. HOST ONLY."""\n'
             + BIND_HEAD + "from x_neighbors.native_descriptor_host import XN_NATIVE_API\n" + "from x_neighbors.ocsvm_resident_native_host import OcHostResident as OcResidentBackend\ncomptime OC_RESIDENT_DEVICE = False\n" + "from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name\n"
             + f"from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE, {ops}\n"
@@ -1033,7 +1066,7 @@ def write_hand_maintained():
     a = t.index("# BEGIN GENERATED EXPORTS")
     b = t.index("# END GENERATED EXPORTS")
     names = ["x_neighbors_host_numeric_mode", "x_neighbors_host_vendor", "x_neighbors_host_column",
-             "x_neighbors_host_sabotage"] + [f"xn_{o[0]}" for o in OPS] + [f"xn_{c[0]}" for c in CUSTOM_OPS] + [f"xn_{k}" for k in OWN_DRIVERS] + ["x_neighbors_numeric_mode",
+             "x_neighbors_host_sabotage"] + [f"xn_{o[0]}" for o in OPS if o[0] not in NO_EXPORT] + [f"xn_{c[0]}" for c in CUSTOM_OPS] + [f"xn_{k}" for k in OWN_DRIVERS] + ["x_neighbors_numeric_mode",
                                                                             "x_neighbors_vendor",
                                                                             "x_neighbors_kpca_resident"]
     body = "# BEGIN GENERATED EXPORTS\n" + "".join(f'            "{x}",\n' for x in names) + "            "
@@ -1041,5 +1074,11 @@ def write_hand_maintained():
 
 
 if __name__ == "__main__":
+    import sys
+    if "--check" in sys.argv[1:]:
+        if (ROOT / "x_neighbors" / "host_ops.mojo").read_text() != host():
+            raise SystemExit("x_neighbors/gen.py: host_ops.mojo differs from host(); edit the table, then rerun gen.py")
+        print("x_neighbors/gen.py: host_ops.mojo matches host()")
+        raise SystemExit(0)
     (ROOT / "x_neighbors" / "host_ops.mojo").write_text(host())
     print(f"x_neighbors/gen.py: {len(OPS)} ops -> host_ops (device_ops and the bindings are hand-maintained)")

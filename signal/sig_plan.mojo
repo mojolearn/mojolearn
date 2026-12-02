@@ -37,6 +37,13 @@ PELT (host only): x = float64 samples (n x nc dims, C order), y = Int64 [count, 
   p0 = min_size, p1 = jump, w19 = penalty float64 bits.
 BOCPD (host only): x = float64 samples (n), y = float64 R ((n + 1) x (n + 1)), zf = Int64 maxes (n + 1),
   w19..w23 = lam, alpha, beta, kappa, mu as float64 bits.
+DESIGN (get_window, firwin, butter / cheby1 / cheby2, lfilter_zi, sosfilt_zi; lane gpu-owed-2): x = the float64
+  input words (n of them: firwin's band edges, the critical frequencies, b then a, the sos table; 0 for a window),
+  y = the float64 output words (n_out), zf = one Int64 status word (signal/design_words.mojo DS_*), nc = the kind
+  (DS_*). DS_WINDOW and DS_FIRWIN: p0 = the window code, p1 = its parameter count, p2 = exponential's center given
+  as None, w19 / w20 = the two parameters' float64 bits; DS_WINDOW p3 = sym; DS_FIRWIN p3 = scale. DS_IIR: p0 = the
+  order, p1 = btype, p2 = ftype, p3 = analog, w19 / w20 = rp / rs bits, w21 = the output form (IIR_*).
+  DS_LFILTER_ZI: p0 = len(b), p1 = len(a). DS_SOSFILT_ZI: p0 = the sections.
 A job may hold several programs back to back (wavedec, waverec, wavelet packets, cwt over scales): RUN executes them
 in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the transform's levels or scales.
 """
@@ -59,6 +66,15 @@ comptime SIG_OP_CWT = 13
 comptime SIG_OP_CUSUM = 14
 comptime SIG_OP_PELT = 15
 comptime SIG_OP_BOCPD = 16
+#: a filter design (lane gpu-owed-2, 2026-12-02): signal/design_words.mojo's units on the call's column
+comptime SIG_OP_DESIGN = 17
+
+#: SIG_OP_DESIGN's kinds (word 11, `nc`)
+comptime DS_WINDOW = 1
+comptime DS_FIRWIN = 2
+comptime DS_IIR = 3
+comptime DS_LFILTER_ZI = 4
+comptime DS_SOSFILT_ZI = 5
 
 comptime SIG_STFT_COMPLEX = 0
 comptime SIG_STFT_PSD = 1
@@ -179,8 +195,13 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     p.w21 = _word(addr, 21)
     p.w22 = _word(addr, 22)
     p.w23 = _word(addr, 23)
-    if p.op < SIG_OP_FIR or p.op > SIG_OP_BOCPD:
+    if p.op < SIG_OP_FIR or p.op > SIG_OP_DESIGN:
         raise Error("RuntimeError: x_signal: unknown program")
+    if p.op == SIG_OP_DESIGN:
+        if (p.y == 0 or p.zf == 0 or p.n_out < 1 or p.n < 0 or (p.n > 0 and p.x == 0) or p.nc < DS_WINDOW
+                or p.nc > DS_SOSFILT_ZI or p.n_out > SIG_MAX_WORDS):
+            raise Error("RuntimeError: x_signal: design program outside its shapes")
+        return p^
     var needs_b = p.op != SIG_OP_CUSUM and p.op != SIG_OP_PELT and p.op != SIG_OP_BOCPD
     if (p.x == 0 or p.y == 0 or (needs_b and p.b == 0) or p.outer < 1 or p.inner < 1 or p.n < 1 or p.n_out < 1
             or p.nc < 1):

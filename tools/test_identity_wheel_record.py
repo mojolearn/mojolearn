@@ -412,3 +412,54 @@ def test_chunks_never_mix_declared_sets_and_queue_more_chunks_than_slots(tmp_pat
         got_lanes = log.split("LANES ", 1)[1].split()[0].split(",")
         assert len({R.lane_groups(got_lanes)[x] for x in got_lanes}) == 1
     assert "lane groups: " in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ a base lane and its `_base_fit` reusers share a chunk
+# (lane light-fixtures, 2026-12-02): a reuser takes the Fit its base's own cell computed in the same harness process
+# (tools/identity_break.py _BASE_FITS), so the recorder keeps them in one chunk, base first, and still balances cost.
+
+TOGETHER = {"kde-score": "kde", "kde-methods": "kde", "gp-score": "gp"}
+
+
+def test_a_base_and_its_reusers_are_one_unit_base_first():
+    lanes = ["kde-score", "a", "gp", "kde", "gp-score", "kde-methods", "orphan-score"]
+    units = R.lane_units(lanes, {**TOGETHER, "orphan-score": "absent"})
+    assert units == [["kde", "kde-score", "kde-methods"], ["a"], ["gp", "gp-score"], ["orphan-score"]]
+
+
+def test_chunks_keep_each_unit_whole_and_stay_cost_balanced():
+    cost = {"kde": 10.0, "kde-score": 2.0, "kde-methods": 2.0, "gp": 8.0, "gp-score": 1.0,
+            "a": 7.0, "b": 6.0, "c": 5.0, "d": 3.0}
+    lanes = list(cost)
+    got = R.chunks(lanes, 3, cost, TOGETHER)
+    assert sorted(x for c in got for x in c) == sorted(lanes)
+    where = {x: i for i, c in enumerate(got) for x in c}
+    for reuser, base in TOGETHER.items():
+        assert where[reuser] == where[base], (reuser, got)
+        assert got[where[base]].index(base) < got[where[base]].index(reuser), got
+    loads = [sum(cost[x] for x in c) for c in got]
+    assert max(loads) - min(loads) <= max(cost.values()) + 4.0, loads   # LPT over units: within one unit of even
+    # with no reuse the packing is the old one, lane by lane
+    assert R.chunks(["a", "b", "c", "d", "e"], 2, None, {}) == [["a", "c", "e"], ["b", "d"]]
+
+
+def test_group_chunks_keep_units_inside_a_group_and_never_mix_groups():
+    cost = {"kde": 4.0, "kde-score": 1.0, "gp": 4.0, "gp-score": 1.0, "x": 4.0}
+    groups = {"kde": "declared:k", "kde-score": "declared:k", "gp": "declared:g", "gp-score": "derived", "x": "derived"}
+    got = R.group_chunks(list(cost), 2, cost, groups, TOGETHER)
+    for key, chunk in got:
+        assert len({groups[x] for x in chunk}) == 1, got
+    kde_chunk = next(c for _, c in got if "kde" in c)
+    assert kde_chunk[:2] == ["kde", "kde-score"]
+    # gp-score is declared apart from gp: it stays in its own group (it fits gp itself)
+    assert not any("gp" in c and "gp-score" in c for _, c in got)
+
+
+def test_the_reuse_map_is_read_from_the_lane_sources(tmp_path):
+    src = tmp_path / "frag.py"
+    src.write_text('@lane("kde-score")\ndef _(ml, X, yc, yr, Xh=None):\n    return _base_fit("kde", ml, X, yc, yr, Xh)\n\n'
+                   '@lane("kde")\ndef _(ml, X, yc, yr, Xh=None):\n    return 1\n')
+    assert R.base_reusers([src]) == {"kde-score": "kde"}
+    real = R.base_reusers()
+    assert real.get("kde-score") == "kde" and real.get("trees-adaboost-clf-methods") == "trees-adaboost-clf"
+    assert len(real) >= 60

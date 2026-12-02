@@ -7,7 +7,7 @@ SHAP over a label propagation model (bindings/trees_agnostic_native_door.mojo, t
 explained output is the public predict_proba's, word for word.
 
 The Python reads are the door's, in its order: `kernel`, `X_`, `n_neighbors` (knn) or `gamma` (rbf), the
-import-time switches the family context holds (`family_xn_semi_unfused_knn`, `family_svc_xn_old_items`,
+import-time switches the family context holds (`family_xn_semi_unfused_knn`,
 `family_svc_xn_kernels`), `label_distributions_`, and the image's dense-proba capability."""
 from std.python import PythonObject
 from bindings.py_balanced import py_fields
@@ -71,12 +71,9 @@ def lp_query_unpack(model: PythonObject, binding: PythonObject, want_labels: Boo
     var kind = 0
     var gamma = Float64(0.0)
     var unfused = False
-    var old_items = False
     if knn:
         k = xn_semi_knn_k(Int(py=family_call(_lp_b().int, family_field(fields, "n_neighbors"))), n)
         unfused = _lp_truth(context["family_xn_semi_unfused_knn"])
-        if not unfused:
-            old_items = _lp_truth(context["family_svc_xn_old_items"])
     else:
         var kind_word = context["family_svc_xn_kernels"]["rbf"]
         gamma = Float64(py=family_call(_lp_b().float, family_field(fields, "gamma")))
@@ -84,5 +81,5 @@ def lp_query_unpack(model: PythonObject, binding: PythonObject, want_labels: Boo
     var dist = family_field(fields, "label_distributions_")
     var c = Int(py=dist.shape[1])
     var request = LpQueryRequest(0, Int(py=classical_address(xfit)), Int(py=classical_address(dist)), 0, 0, 0, n,
-                                 d, c, knn, k, kind, gamma, fused, want_labels, unfused, old_items)
+                                 d, c, knn, k, kind, gamma, fused, want_labels, unfused)
     return LpQueryUnpack(request^, xfit, dist)
