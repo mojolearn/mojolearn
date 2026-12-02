@@ -144,7 +144,7 @@ ITEMS = (
     ("gates/{vendor}/job-status.json", "gate-{vendor}", "optional", "gate:job/status.json"),
     # OWED: optional until the first release whose gate job wrote job/box-facts.txt (tools/ops/release_gate_job.sh)
     ("gates/{vendor}/box-facts.json", "gate-{vendor}", "optional", "derived:box-facts"),
-    ("gates/apple/adapter-smoke.json", "gate-apple", "adapters", "rel:gate-apple/adapters/adapter-smoke.json"),
+    ("gates/apple/adapter-smoke.json", "gate-apple", "adapters", "derived:apple-adapters"),
     ("gates/apple/runtime-report.json", "gate-apple", "optional", "rel:gate-apple/runtime-apple/runtime-report.json"),
     ("gates/cpu/checks.json", "identity-cpu", "single", "rel:identity-wheels/cpu/artifacts/cpu-wheel-checks/checks.json"),
     # the pre-release tool tests and the compile evidence
@@ -551,7 +551,32 @@ def derived_apple_identity(ctx):
                 taken=taken)
 
 
-DERIVED = {"apple-identity": derived_apple_identity, "summary": derived_summary, "steps": derived_steps, "finish-line": derived_finish_line, "admitted": derived_admitted,
+def derived_apple_adapters(ctx):
+    """The Apple adapter smoke: this release's report when gate-apple ran it; when the unit was REUSED (same key on
+    the same device class, release_identity_wheels.apple_adapter_unit_gate) the report of the run that recorded the
+    reused unit, with the unit record that admitted it. None (the item is missing, the set fails) when neither is found."""
+    rel = Path(ctx.rel)
+    own = rel / "gate-apple" / "adapters" / "adapter-smoke.json"
+    if own.is_file():
+        return read_json(own)
+    plan = read_json(rel / "identity-wheels" / "units-apple.json") if (rel / "identity-wheels" / "units-apple.json").is_file() else None
+    row = next((r for r in (plan or {}).get("units", []) if r.get("unit") == "adapters" and r.get("decision") == "reuse"), None)
+    if row is None:
+        return None
+    release_root = rel.parents[1]
+    unit = release_root / "check-units" / plan["device_class"] / "adapters" / (row["key"]["digest"][:12] + ".json")
+    rec = read_json(unit) if unit.is_file() else None
+    if not rec or rec.get("status") != "passed" or (rec.get("key") or {}).get("digest") != row["key"]["digest"]:
+        return None
+    src = str(rec.get("source_commit") or "")[:12]
+    smokes = sorted(release_root.parent.glob("release-candidates/*/%s/gate-apple/adapters/adapter-smoke.json" % src)) if src else []
+    if not smokes:
+        return None
+    return dict(schema="mojolearn.release-apple-adapters-reused.v1", version=ctx.version, source_commit=ctx.commit,
+                unit_record=rec, report_path=str(smokes[0]), report=read_json(smokes[0]))
+
+
+DERIVED = {"apple-identity": derived_apple_identity, "apple-adapters": derived_apple_adapters, "summary": derived_summary, "steps": derived_steps, "finish-line": derived_finish_line, "admitted": derived_admitted,
            "table": derived_table, "cpu-identity": derived_cpu_identity, "rehearsal": derived_rehearsal,
            "cross-compile": derived_cross_compile, "bindings": derived_bindings}
 
