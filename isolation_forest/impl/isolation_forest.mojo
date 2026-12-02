@@ -592,7 +592,10 @@ comptime IDN_IF_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-45-trees.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_IF_EPILOGUE_DEVICE_OFF (DELETE-OLD-PATH, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at 0454762fc4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IF_EPILOGUE_DEVICE_OFF.patch
-comptime IDN_IF_EPILOGUE_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): the constant `IDN_IF_EPILOGUE_DEVICE` (identical-mode truth) is gone: nothing read
+# it since cpu4-forest made the device epilogue the only route on every tier (the fast-trees inventory listed it as
+# identical-only; it was not). Not a define: no tombstone parts. The same holds for the resident forest: the GPU
+# binding's `_IF_RESIDENT_ROUTE` (bindings/_mojolearn_iforest.mojo) is True on every tier.
 
 
 def _upload_colmajor_as_rowmajor_device(

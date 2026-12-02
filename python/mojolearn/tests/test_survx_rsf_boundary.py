@@ -49,6 +49,23 @@ def test_refit_is_reproducible_and_cpu_matches():
     assert a.digest_ == c.digest_
 
 
+def test_resident_model_follows_refit_and_copies():
+    # lane care-2-trees (2026-12-02): the device image keeps the fitted model resident between predictions; a
+    # repeated call, a refit with other settings and a copy (its own record) each predict what a fresh model does
+    import copy
+    X, y = _data()
+    a = RandomSurvivalForest(n_estimators=4, n_bins=16, random_state=3).fit(X, y)
+    first = _a(a.predict_survival_function(X)).tobytes()
+    assert _a(a.predict_survival_function(X)).tobytes() == first
+    a.set_params(random_state=5).fit(X, y)
+    fresh = RandomSurvivalForest(n_estimators=4, n_bins=16, random_state=5).fit(X, y)
+    assert _a(a.predict(X)).tobytes() == _a(fresh.predict(X)).tobytes()
+    b = copy.copy(a)
+    assert _a(b.predict(X)).tobytes() == _a(a.predict(X)).tobytes()
+    del a
+    assert _a(b.predict(X)).tobytes() == _a(fresh.predict(X)).tobytes()
+
+
 def test_params_roundtrip():
     rsf = RandomSurvivalForest(n_estimators=3, min_samples_leaf=4)
     params = rsf.get_params()

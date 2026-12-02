@@ -10,8 +10,8 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from survx.rsf_words import (
-    RSF_NATIVE_ABI_NAME, RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, GI_T,
-    GW_N, rsf_native_words,
+    RSF_NATIVE_ABI_NAME, RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT,
+    RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, GI_T, GW_N, rsf_native_words,
 )
 from survx.rsf_grid import rsf_grid
 from survx.rsf_host import rsf_fit_host, rsf_predict_host
@@ -28,8 +28,12 @@ def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])[GI_T] = Float32(t)
     elif op == RSF_OP_FIT:
         rsf_fit_host(a, p, f)
+    elif op == RSF_OP_PREDICT:
+        rsf_predict_host(a, p)
     else:
-        rsf_predict_host(a, p)  # RSF_OP_PREDICT (rsf_native_words refused every other code)
+        # RSF_OP_RESIDENT / RSF_OP_PREDICT_RESIDENT: the device image's store; the host predict reads the host
+        # arrays in place, and this image exports no `x_survx_rsf_release`, so the door never asks for them here
+        raise Error("survx rsf native ABI: operation " + String(op) + " runs on the device image only")
     return 0
 
 

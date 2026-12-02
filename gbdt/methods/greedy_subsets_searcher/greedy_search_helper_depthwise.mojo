@@ -2304,7 +2304,13 @@ def fit_non_symmetric_tree[
     # leaf histograms the symmetric pool holds (`1 << max_depth` slots, see
     # `TTreeWorkspace`) and stay inside Int32 cell offsets; otherwise this
     # fit grows one leaf per iteration (same bits, the banner's argument).
-    comptime if LG_EXACT_ID:
+    # lane care-2-trees (2026-12-02): the gate binds EVERY exact-batch build
+    # (fast NVIDIA/AMD width 128 and Apple fast too), not only identical: the
+    # histogram and accumulator planes are addressed by the same Int32 cell
+    # offsets in every mode, so a doubled capacity past the range would
+    # overflow them in fast as well. One compare per fit; identical
+    # (LG_EXACT_ID implies LG_EXACT_BATCH) is unchanged.
+    comptime if LG_EXACT_BATCH:
         if lg_exact and max_leaves > options.max_leaves:
             var lg_gate_ok = max_depth < 30 and max_leaves <= (1 << max_depth)
             if lg_gate_ok:

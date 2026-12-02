@@ -9,8 +9,9 @@ call path. It registers the public functions' door `x_survx_rsf_call` (bindings/
 of the call, PACK) and publishes one typed operations table, `survx_rsf_native_api_v1` ("mojolearn.survx_rsf.v1",
 survx/rsf_native.mojo), which the door runs with the GIL released, plus the read-back probes the loader asks every
 binding for. Module state: the table slot (`RSF_NATIVE_TABLE`, one per numeric tier, never written after
-creation) and the process DeviceContext slot (survx/rsf_device.mojo `RSF_CTX_SLOT`), both SharedSlots by name, so a
-second load of this image in one process reuses them.
+creation), the process DeviceContext slot (survx/rsf_device.mojo `RSF_CTX_SLOT`) and the resident model store
+(survx/rsf_device.mojo `_RSF_RESIDENT`, lane care-2-trees: freed through `x_survx_rsf_release`), all SharedSlots by
+name, so a second load of this image in one process reuses them.
 """
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
@@ -20,6 +21,7 @@ from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from survx.rsf_native import RSF_NATIVE_TABLE
+from survx.rsf_device import rsf_resident_release
 from bindings.survx_rsf_door import x_survx_rsf_c
 
 
@@ -38,6 +40,14 @@ def x_survx_rsf_native_api_v1_binding() raises -> PythonObject:
     return neural_descriptor_capsule(table[].name, table[].entries)
 
 
+def x_survx_rsf_release_binding(handle: PythonObject) raises -> PythonObject:
+    """The resident capsule's free entry (bindings/survx_rsf_door.mojo `_rsf_resident_record`): returns the device
+    copy of one fitted model (survx/rsf_device.mojo `rsf_resident_release`). Device image only: its presence is how
+    the door knows the image holds the resident store."""
+    rsf_resident_release(Int(py=handle))
+    return PythonObject(None)
+
+
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_survx_rsf.mojo (the per-binding
 # build; `python3 tools/merged_bindings.py entries` writes it) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json.
@@ -49,6 +59,7 @@ def build__mojolearn_x_survx_rsf() -> PythonObject:
         m.def_function[x_survx_rsf_vendor_binding]("x_survx_rsf_vendor")
         m.def_function[x_survx_rsf_numeric_mode_binding]("x_survx_rsf_numeric_mode")
         m.def_function[x_survx_rsf_native_api_v1_binding]("survx_rsf_native_api_v1")
+        m.def_function[x_survx_rsf_release_binding]("x_survx_rsf_release")
         return m.finalize()
     except e:
         abort(String("failed to create _mojolearn_x_survx_rsf: ", e))

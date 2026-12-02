@@ -14,6 +14,9 @@
 # "mojolearn.survx_rsf.v1"; PACK sets the fitted arrays on the estimator (copied to their exact sizes). The predictions
 # run operation 3 over the fitted arrays. No Python callback, no Python arithmetic on data; the admission loops over
 # the time and event words are the refusals (NaN or infinite time, an event word other than 0 or 1).
+# THE RESIDENT MODEL (lane care-2-trees, 2026-12-02): on an image that exports `x_survx_rsf_release` (the device
+# image), predict keeps the fitted model on the device in the model's native prepared record (`_rsf_resident_record`,
+# operations 4 and 5); the host image runs operation 3 over the host arrays in place.
 # Defines read here: none.
 from std.math import sqrt
 from std.memory import unsafe_memcpy
@@ -22,18 +25,20 @@ from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_setattr, py_setitem, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.admitted_input_unpack import AdmittedBuf, admitted_unfilled
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.family_common_unpack import family_type_name, family_is_str
 from bindings.family_raw_attr_pack import family_raw_get_or
 from bindings.optimize_door import _opt_int, _opt_real, _opt_flag, _opt_admit, _python_error, _inf32
+from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
+from bindings.native_resident_capsule_pack import resident_capsule
 from checks.numerics import portable_log2_64
 from core.function_device import function_device_default
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from survx.rsf_words import (
-    RSF_OPERATIONS, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_NODES, FI_LEN,
-    rsf_node_bound, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
+    RSF_OPERATIONS, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT,
+    RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_NODES, FI_LEN, rsf_node_bound, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
 )
 
 comptime RSF_DOOR_FIT = 1
@@ -54,16 +59,71 @@ comptime RSF_BATCH = 4096
 comptime RSF_WHO = "mojolearn.survx.RandomSurvivalForest"
 
 
-def _provider(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The table of the binding this call runs on: the last argument is `device`, the one before it
-    `numeric_mode`."""
+def _binding(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The binding this call runs on: the last argument is `device`, the one before it `numeric_mode`."""
     var last = len(args) - 1
     var b = native_loaded_module("builtins")
     var device = function_device_default()
     if args[last] is not None:
         device = function_device_admit(args[last], RSF_WHO, True, True, context, b)
-    var binding = estimator_binding_device(device, args[last - 1], RSF_BINDING, context, True)
+    return estimator_binding_device(device, args[last - 1], RSF_BINDING, context, True)
+
+
+def _table(binding: PythonObject) raises -> PythonObject:
     return neural_descriptor_connect_once(binding, "survx_rsf_native_api_v1", RSF_NATIVE_ABI_NAME, RSF_OPERATIONS)
+
+
+def _provider(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The table of the binding this call runs on."""
+    return _table(_binding(args, context))
+
+
+#: The model's resident device copy (lane care-2-trees, 2026-12-02): one native prepared record per fitted model
+#: (bindings/native_prepared_owner_unpack.mojo: weakly keyed, outside the instance dictionary, so pickling and copying
+#: are unchanged), the tuple (_offsets, _colid, _quesval, _left, _curves, release, capsule, handle, n_trees, nodes).
+#: The five arrays and the binding's `x_survx_rsf_release` are held and compared by identity: a refit, a replaced
+#: fitted array or another binding (tier or device) makes a new copy, and dropping the record (the model's death, a
+#: refit, a replacement) runs the capsule's native destructor, which returns the device copy.
+comptime _RSF_RESIDENT_SLOT = "survx_rsf_resident_v1"
+
+
+def _rsf_resident_record(model: PythonObject, provider: PythonObject, release: PythonObject,
+                         sources: List[PythonObject], context: PythonObject) raises -> PythonObject:
+    """The model's record for this binding, made (one upload of the fitted arrays, operation 4) when missing or
+    stale. `sources` are the five fitted arrays as the model holds them."""
+    var mods = NativeModules()
+    var held = prepared_get(mods, _RSF_RESIDENT_SLOT, model)
+    if held is not None:
+        var same = held[5] is release
+        for i in range(5):  # small-loop(the five fitted arrays): identity check of the record
+            if held[i] is not sources[i]:
+                same = False
+        if same:
+            return held
+    var offsets = _opt_admit(sources[0], "<i4", "_offsets", RSF_WHO, context)
+    var colid = _opt_admit(sources[1], "<i4", "_colid", RSF_WHO, context)
+    var quesval = _opt_admit(sources[2], "<f4", "_quesval", RSF_WHO, context)
+    var left = _opt_admit(sources[3], "<i4", "_left", RSF_WHO, context)
+    var curves = _opt_admit(sources[4], "<f4", "_curves", RSF_WHO, context)
+    var slots = _opt_int(family_raw_get_or(model, "_slots", PythonObject(None)), "_slots", RSF_WHO, context)
+    var n_trees = offsets.shape[0] - 1
+    var nodes = colid.shape[0]
+    if quesval.shape[0] != nodes or left.shape[0] != nodes or curves.shape[0] != nodes * 2 * slots:
+        raise Error("ValueError: " + RSF_WHO + ": the fitted arrays do not agree")
+    var rw: List[Int] = [n_trees, slots, nodes]
+    var handle = neural_descriptor_execute(provider, RSF_OP_RESIDENT,
+                                           [offsets.addr, colid.addr, quesval.addr, left.addr, curves.addr], rw,
+                                           List[Float64]())
+    var capsule = resident_capsule(release, handle)
+    var record = Python.tuple(sources[0], sources[1], sources[2], sources[3], sources[4], release, capsule,
+                              PythonObject(handle), PythonObject(n_trees), PythonObject(nodes))
+    prepared_put(mods, _RSF_RESIDENT_SLOT, model, record)
+    _ = offsets^
+    _ = colid^
+    _ = quesval^
+    _ = left^
+    _ = curves^
+    return record
 
 
 def _run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises:
@@ -234,6 +294,8 @@ def _rsf_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     # PACK: the fitted arrays at their exact sizes
     var nodes = Int(_f32(finfo.addr)[FI_NODES])
     var model = args[0]
+    # the previous fit's device copy goes now, not at the next predict (lane care-2-trees)
+    prepared_drop(NativeModules(), _RSF_RESIDENT_SLOT, model)
     py_setattr(model, "unique_times_", _copy_out(times.addr, T, "<f4", context))
     py_setattr(model, "n_features_in_", PythonObject(d))
     py_setattr(model, "_offsets", offsets.keep)
@@ -273,35 +335,53 @@ def _rsf_predict(args: PythonObject, context: PythonObject) raises -> PythonObje
         raise Error("ValueError: " + RSF_WHO + ": X has " + String(d) + " features, but the forest was fitted with "
                     + String(d_fit))
     var slots = _opt_int(family_raw_get_or(model, "_slots", PythonObject(None)), "_slots", RSF_WHO, context)
-    var offsets = _opt_admit(off_src, "<i4", "_offsets", RSF_WHO, context)
-    var colid = _opt_admit(family_raw_get_or(model, "_colid", PythonObject(None)), "<i4", "_colid", RSF_WHO, context)
-    var quesval = _opt_admit(family_raw_get_or(model, "_quesval", PythonObject(None)), "<f4", "_quesval", RSF_WHO,
-                             context)
-    var left = _opt_admit(family_raw_get_or(model, "_left", PythonObject(None)), "<i4", "_left", RSF_WHO, context)
-    var curves = _opt_admit(family_raw_get_or(model, "_curves", PythonObject(None)), "<f4", "_curves", RSF_WHO,
-                            context)
-    var n_trees = offsets.shape[0] - 1
-    var nodes = colid.shape[0]
     var T = slots - 1
     var chf = admitted_unfilled([n, max(T, 0)], "<f4", context)
     var surv = admitted_unfilled([n, max(T, 0)], "<f4", context)
     var risk = admitted_unfilled([n], "<f4", context)
-    var provider = _provider(args, context)
+    var binding = _binding(args, context)
+    var provider = _table(binding)
     # the one output this call returns (survx/rsf_words.mojo PW_OUTPUTS): the device column downloads only it
     var outputs = RSF_OUT_RISK
     if which == RSF_PREDICT_CHF:
         outputs = RSF_OUT_CHF
     elif which == RSF_PREDICT_SURVIVAL:
         outputs = RSF_OUT_SURV
-    var ints: List[Int] = [n, d, n_trees, slots, nodes, outputs]
-    _run(provider, RSF_OP_PREDICT, [x.addr, offsets.addr, colid.addr, quesval.addr, left.addr, curves.addr, chf.addr,
-                                    surv.addr, risk.addr], ints, List[Float64]())
+    var sources: List[PythonObject] = [
+        off_src,
+        family_raw_get_or(model, "_colid", PythonObject(None)),
+        family_raw_get_or(model, "_quesval", PythonObject(None)),
+        family_raw_get_or(model, "_left", PythonObject(None)),
+        family_raw_get_or(model, "_curves", PythonObject(None)),
+    ]
+    # THE RESIDENT MODEL (lane care-2-trees, 2026-12-02): an image with the resident store (the device image exports
+    # `x_survx_rsf_release`) keeps the fitted model on the device across calls; only X goes up. Before, every call
+    # uploaded the five fitted arrays (nodes x 2 x slots curve floats: tens of MB for a large forest). The host
+    # image reads the host arrays in place (operation 3).
+    var release = family_raw_get_or(binding, "x_survx_rsf_release", PythonObject(None))
+    if release is not None:
+        var held = _rsf_resident_record(model, provider, release, sources, context)
+        var qw: List[Int] = [n, d, Int(py=held[8]), slots, Int(py=held[9]), outputs, Int(py=held[7])]
+        _run(provider, RSF_OP_PREDICT_RESIDENT, [x.addr, chf.addr, surv.addr, risk.addr], qw, List[Float64]())
+        # the record (and so its capsule) is held through the call: the device copy cannot go under it
+        _ = held^
+    else:
+        var offsets = _opt_admit(sources[0], "<i4", "_offsets", RSF_WHO, context)
+        var colid = _opt_admit(sources[1], "<i4", "_colid", RSF_WHO, context)
+        var quesval = _opt_admit(sources[2], "<f4", "_quesval", RSF_WHO, context)
+        var left = _opt_admit(sources[3], "<i4", "_left", RSF_WHO, context)
+        var curves = _opt_admit(sources[4], "<f4", "_curves", RSF_WHO, context)
+        var n_trees = offsets.shape[0] - 1
+        var nodes = colid.shape[0]
+        var ints: List[Int] = [n, d, n_trees, slots, nodes, outputs]
+        _run(provider, RSF_OP_PREDICT, [x.addr, offsets.addr, colid.addr, quesval.addr, left.addr, curves.addr,
+                                        chf.addr, surv.addr, risk.addr], ints, List[Float64]())
+        _ = offsets^
+        _ = colid^
+        _ = quesval^
+        _ = left^
+        _ = curves^
     _ = x^
-    _ = offsets^
-    _ = colid^
-    _ = quesval^
-    _ = left^
-    _ = curves^
     if which == RSF_PREDICT_CHF:
         return chf.keep
     if which == RSF_PREDICT_SURVIVAL:

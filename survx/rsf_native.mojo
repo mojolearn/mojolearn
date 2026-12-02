@@ -10,11 +10,13 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from survx.rsf_words import (
-    RSF_NATIVE_ABI_NAME, RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, GI_T,
-    GW_N, rsf_native_words,
+    RSF_NATIVE_ABI_NAME, RSF_NATIVE_MAX_FLOATS, RSF_OP_NUMERIC_MODE, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT,
+    RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, GI_T, GW_N, rsf_native_words,
 )
 from survx.rsf_grid import rsf_grid
-from survx.rsf_device import rsf_fit_device, rsf_predict_device
+from survx.rsf_device import (
+    rsf_fit_device, rsf_predict_device, rsf_resident_device, rsf_predict_resident_device,
+)
 
 
 def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -28,8 +30,12 @@ def rsf_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])[GI_T] = Float32(t)
     elif op == RSF_OP_FIT:
         rsf_fit_device(a, p, f)
+    elif op == RSF_OP_PREDICT:
+        rsf_predict_device(a, p)
+    elif op == RSF_OP_RESIDENT:
+        return rsf_resident_device(a, p)
     else:
-        rsf_predict_device(a, p)  # RSF_OP_PREDICT (rsf_native_words refused every other code)
+        rsf_predict_resident_device(a, p)  # RSF_OP_PREDICT_RESIDENT (rsf_native_words refused every other code)
     return 0
 
 

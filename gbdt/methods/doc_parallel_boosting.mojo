@@ -144,7 +144,6 @@ from gbdt.gpu_data.compressed_index_builder import (
     build_layout,
 )
 from gbdt.methods.leaves_estimation.leaves_estimation import (
-    IDN_EST_ONE_STEP_DEVICE,
     IDN_GBDT_MC_ONE_STEP_DEVICE,
     IDN_GBDT_SYM_EST_DEFER_DRAIN,
     MC_ONE_STEP_MAX_CLASSES,
@@ -1876,7 +1875,7 @@ def _estimate_and_apply(
     # line-search evaluation, MakeZeroAverage on the device, and the leaves
     # handed to the cursor add without a host round trip. It replaces both
     # the host walker on this route and lane fam2-gbdt F5's one-step arm
-    # (`IDN_EST_ONE_STEP_DEVICE`, whose weighted fit filled its keep mask on
+    # (the removed `IDN_EST_ONE_STEP_DEVICE`, whose weighted fit filled its keep mask on
     # the host): the one-step walk is the same statements as
     # `newton_one_step_kernel`, so the same bits.
     if leaf_estimation_method != LEAF_ESTIMATION_EXACT and approx_dim == 1 and device_walk_supported(
