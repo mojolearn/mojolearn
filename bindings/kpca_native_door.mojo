@@ -320,7 +320,7 @@ def kpca_transform(model: PythonObject, source: PythonObject, context: PythonObj
         if not precomputed and fitted.cols != q.cols:
             raise Error("KernelPCA: query and fitted input feature counts differ")
         # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-        # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
         if q.rows != 0 and count != 0:
             dst = _f32(q.rows, count, context)
             var kind = KPCA_PRECOMPUTED if precomputed else _kind(kernel, context)

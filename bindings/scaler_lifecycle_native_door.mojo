@@ -133,7 +133,7 @@ def scaler_requested_mode(fields: PythonObject, context: PythonObject) raises ->
 
 def _direct(entries: PythonObject, name: String) raises -> PythonObject:
     # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
-    # Restore: git apply experiments/removed/MOJOLEARN_SCALER_DIRECT.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
     return py_get(entries, name)
 
 

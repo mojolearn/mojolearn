@@ -460,7 +460,7 @@ def _gnb_fit(model: PythonObject, fields: PythonObject, args: PythonObject, cont
     if has_priors:
         priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
     var pr = ClsProg(model)
     var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors, True,
@@ -514,7 +514,7 @@ def _gnb_partial_fit(model: PythonObject, fields: PythonObject, args: PythonObje
     if has_priors:
         priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
     var pr = ClsProg(model)
     var o = cls_gnb_partial_program(pr.program, n, d, K, labels, var_smoothing, w is not None, prev, has_priors,
@@ -862,7 +862,7 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
         _prev_block(fields, "class_count_", prev_words, prev_owners, context)
     var prior = _dnb_prior(fields, K, "CategoricalNB", context)
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var pr = ClsProg(model)
     var o = cls_cat_count_program(pr.program, n, d, K, labels, weighted, prev_words[0] if merge else 0, merge,
                                   prior.choice, prior.priors, True)

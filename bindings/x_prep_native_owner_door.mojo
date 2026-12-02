@@ -109,7 +109,7 @@ def xprep_take(storage: PythonObject, offset: Int, rows: Int, cols: Int, context
 def xprep_ranges(entries: PythonObject, scratch: Int) raises -> Bool:
     var device_scratch = scratch == 0 or py_get(entries,"x_prep_run_out") is not None or py_get(entries,"x_prep_run_scratch") is not None
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     return device_scratch and py_get(entries,"x_prep_run_ranges") is not None
 
 
@@ -301,7 +301,7 @@ def xprep_run_records(storage: PythonObject, host: Int, scratch: Int, output: Py
     # estimator by the caller's device route, or once per run by `xprep_caps`
     # (the same reads this function made by name).
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var has_out = caps.has_out
     var device_scratch = scratch > 0 and (has_out or caps.has_scratch)
     var ranges = (scratch == 0 or has_out or caps.has_scratch) and caps.has_ranges

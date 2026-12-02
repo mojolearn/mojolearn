@@ -78,7 +78,7 @@ def maxabs_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
     else:
         # Existing row blocks are 2048 rows, independent of benchmark shapes.
         # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-        # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
         var blocks = (n+2047)//2048
         var work = xprep_r3("work")
         var scratch = 5*blocks*d if work else 0

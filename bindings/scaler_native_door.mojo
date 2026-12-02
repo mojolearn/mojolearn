@@ -121,7 +121,7 @@ struct ScalerDoorCalls(ScalerCalls, Movable):
             var p: Array[Int, 0] = []
             var f: Array[Float64, 0] = []
             # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
-            # Restore: git apply experiments/removed/MOJOLEARN_SCALER_DIRECT.patch
+            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
             direct = entry_ref_call(scaler, SCALER_OP_DIRECT, a, p, f) == 1
         self.table = ScalerTableCalls(scaler, xp_transport_ref(key), direct)
         self.has_table = table_kernels

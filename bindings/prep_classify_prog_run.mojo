@@ -317,7 +317,7 @@ def cls_run_route(plan: ClsRunPlan, program: ClsProgram) raises -> ClsRoute:
     if program.size + sc > CLS_INT32_MAX:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var ranges = (dev_scratch or sc == 0) and plan.has_ranges
     return ClsRoute(dev_scratch, plan.has_out, ranges)
 

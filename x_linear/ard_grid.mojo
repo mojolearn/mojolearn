@@ -225,7 +225,7 @@ def ard_fit_grid(
     comptime if X_LINEAR_GRAM_SSE:
         # FAST on Apple (lane/apple-fast-classical)
         # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
-        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
         if n >= d:
             gram = 1
     var hfp = fp.copy()

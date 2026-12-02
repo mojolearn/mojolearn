@@ -48,7 +48,7 @@ def _pcs_transform(settings: PythonObject, binding: PythonObject, x: ArrayMetada
     plan.admit_hash_widths(index_hash.source.cols, bit_hash.source.cols)
     var dst = pcs_output(plan.output_shape(x.source.rows), context)
     # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
     var request = plan.query(x.source.addr, index_hash.source.addr, bit_hash.source.addr,
         Int(py=classical_address(dst)), x.source.rows, gamma, coef0)
     try:

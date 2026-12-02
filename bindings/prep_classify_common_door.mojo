@@ -189,7 +189,7 @@ def classical_shared(mode: PythonObject, context: PythonObject) raises -> Int:
 
 
 # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-# Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
 def check_fitted(model: PythonObject, fields: PythonObject) raises:
     var nk = prep_keys()
     if not py_contains(fields, nk[].k_n_features_in_):

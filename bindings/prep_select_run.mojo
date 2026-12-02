@@ -948,7 +948,7 @@ def rfe_rows_gather(run: ClsRunPlan) -> Bool:
     scratch the program has (`cls_run_route`'s `ranges`, true for every program size). False: the caller
     hands the fold's host rows (the door's programs then copied them, `_values(..., True)`)."""
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     return run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
 
 

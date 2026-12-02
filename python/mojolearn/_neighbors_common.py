@@ -70,7 +70,7 @@ _UNFUSED_KNN = os.environ.get("MOJOLEARN_XN_UNFUSED_KNN", "") == "1"
 _UNCOMPACT_IMPUTE = os.environ.get("MOJOLEARN_XN_UNCOMPACT_IMPUTE", "") == "1"
 # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm: the one-item forms the tiled, resident and fused
 # operations replaced) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
 # The A/B arms above as the LocalOutlierFactor / NearestCentroid / KNNImputer
 # owner reads them (bindings/neighbors_local_native_door.mojo): the import-time values.
 _native_family_bridge.tables(family_xn_loc_flags={"unfused_knn": _UNFUSED_KNN,

@@ -103,7 +103,7 @@ def svgp_query_run(driver: XnDriver, request: SvgpQueryRequest) raises:
     var latent_scratch = xn_scratch_f32(0 if request.kind == SVGP_VARIANCE_LATENT else nq)
     var latent = request.variance if request.kind == SVGP_VARIANCE_LATENT else _f32_at(latent_scratch)
     # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
     if nq != 0:
         # the fused chain: Ksu, the mean and the variance per row tile
         _ = xn_request_run(driver, xn_svgp_predict_request(request.q, request.z, request.alpha, request.c,

@@ -146,7 +146,7 @@ def _col_stats_run(mut program: List[Int32], mut layout: PrepLayout, fam: Int, x
     """`_col_stats` with the family word `fam` read by the door (`_fam`: the
     IDENTICAL binding's x_prep_idn_fam, 0 on another tier)."""
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     if (fam & IDN_STATS_BLOCKED) != 0:
         var nb = (n + ROW_BLOCK - 1) // ROW_BLOCK
         var part = layout.work_words(5 * nb * d)

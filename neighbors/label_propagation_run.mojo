@@ -63,7 +63,7 @@ struct LpFitRequest(Copyable, Movable):
     # label step; `alpha`: the float32 word of the loop (0.0 for
     # propagation). `unfused`: the import-time arm MOJOLEARN_XN_UNFUSED_KNN.
     # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
     var x: Int
     var codes: Int
     var final: Int

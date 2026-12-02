@@ -139,7 +139,7 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
     # Preserve the existing 2048-row statistics blocks and optional radix
     # quantile selection; no benchmark dimension selects a route.
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var blocks = (n+2047)//2048
     var work = xprep_r3("work")
     var sort_words = 0 if select else n*d

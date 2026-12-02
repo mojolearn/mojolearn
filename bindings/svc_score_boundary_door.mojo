@@ -294,7 +294,7 @@ def svc_accuracy_native(model: PythonObject, truth: PythonObject, prediction: Sv
     _ = true_codes
     _ = pred_codes
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var ranges = py_get(entries, nk[].k_x_metrics_run_ranges) is not None
     var output_ranges = py_get(entries, nk[].k_x_metrics_run_out) is not None
     var result = Float64(0)

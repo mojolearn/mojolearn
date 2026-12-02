@@ -49,7 +49,7 @@ comptime SEL_CLS_BLOCK_WORDS = 67108864
 
 
 # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-# Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
 @fieldwise_init
 struct ScorePlan(Copyable, Movable):
     """Arena offsets of a score program: the d scores, the d p-values and

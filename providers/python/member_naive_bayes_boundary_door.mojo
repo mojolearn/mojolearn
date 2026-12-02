@@ -74,7 +74,7 @@ def _route(model: PythonObject, mode: PythonObject, context: PythonObject,
     if image.has_scratch:
         flags |= NB_ROUTE_SCRATCH
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     if image.has_ranges:
         flags |= NB_ROUTE_RANGES
     if image.dev_store:
@@ -129,7 +129,7 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
             raise Error("mojolearn: " + name + ": number of priors must match number of classes")
         check_priors(priors, name, False)
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     _route(model, cls_mode(context), context, owner)
     # CategoricalNB's min_categories (the door's `_cat_fit_programs` reads it per fit): None, one integer for
     # every feature, or a list whose length its fit checks.
@@ -182,7 +182,7 @@ def naive_bayes_member_admit(model: PythonObject, fields: PythonObject, kind: In
     var nk = prep_keys()
     gnb_refuse(fields, context)
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     _route(model, cls_requested_mode(fields, context), context, owner)
     var priors = List[Float64]()
     if py_item(fields, nk[].k_priors) is not None:

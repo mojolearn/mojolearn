@@ -32,7 +32,7 @@ struct GPNormalizationConnection(Movable):
         if self.scaler.metadata(0) != expected or self.program.mode() != expected:
             raise Error("RuntimeError: Scaler native numeric mode disagrees with requested mode")
         # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
-        # Restore: git apply experiments/removed/MOJOLEARN_SCALER_DIRECT.patch
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
         self.direct = self.scaler.metadata(1) != 0
 
 

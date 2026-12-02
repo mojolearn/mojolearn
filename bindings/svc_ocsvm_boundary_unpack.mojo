@@ -275,7 +275,7 @@ def oc_query_unpack(model: PythonObject, binding: PythonObject, source: PythonOb
     request.rows = nq
     request.supports = n_sv
     # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
     if not precomputed and n_sv > 0 and nq > 0:
         request.degree = _oc_int(svc_field(fields, nk[].k_degree, "degree"), context)
         request.gamma = _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context)

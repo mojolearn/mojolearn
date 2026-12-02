@@ -136,7 +136,7 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     words[6] = 1.0 if select else 0.0
     # The door reads this per call; a member reads it once, here.
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     words[7] = 1.0
     words[8] = 1.0 if xprep_r3("work") else 0.0
     _route_admit(model, entries, context, owner, scaler_held_caps(scaler_route_held(model, entries)), True)
@@ -158,7 +158,7 @@ def _route_admit(model: PythonObject, entries: PythonObject, context: PythonObje
     if caps.has_scratch:
         flags |= PREP_ROUTE_SCRATCH
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     if caps.has_ranges:
         flags |= PREP_ROUTE_RANGES
     if caps.dev_put:
@@ -196,7 +196,7 @@ def _maxabs_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     words[0] = Float64(PREP_KIND_MAXABS)
     # The door reads this per fit; a member reads it once, here.
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     words[1] = 1.0
     words[2] = 1.0 if xprep_r3("work") else 0.0
     _route_admit(model, entries, context, owner, scaler_held_caps(held), True)

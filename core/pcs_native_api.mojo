@@ -105,5 +105,5 @@ struct PCSNativeDriver(Copyable, Movable):
             request.components, request.degree]
         var f: Array[Float64, 2] = [Float64(request.gamma), Float64(request.coef0)]
         # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-        # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
         _ = self.native.run("pcs_resident", a, p, f)

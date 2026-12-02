@@ -86,7 +86,7 @@ def xn_semi_knn_select_request(dmat: Int, dist: Int, idx: Int, n: Int, m: Int, k
 
 
 # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
 def xn_semi_knn_sq_request(q: Int, r: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int,
                            status: Int) -> XnOpRequest:
     """The fused `knn_sq_tiled`."""

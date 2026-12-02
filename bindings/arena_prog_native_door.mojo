@@ -275,7 +275,7 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
     # `range_entry`: the image has the range runner, the only entry that reads a store slot; it runs every
     # program it can take (`ranges`).
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var range_entry = (dev_scratch or sc == 0) and py_get(entries, "x_prep_run_ranges") is not None
     var ranges = range_entry
     # TOMBSTONE: MOJOLEARN_XPREP_FAST_DIRECT_OFF (B arm loses: host-arena staging of large inputs; A/B abn9 NVIDIA L40S, 48 cells 0.96-17.38 arm/base, median 1.75, 34 slower) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
@@ -635,7 +635,7 @@ def metric_route_of(entries: PythonObject) raises -> MetricRoutePin:
         String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var ranges = py_get(entries, "x_metrics_run_ranges") is not None
     var output_ranges = py_get(entries, "x_metrics_run_out") is not None
     # The image's resident input store (lane vdf-xm-transport): read once

@@ -89,7 +89,7 @@ struct LofPlan(Movable):
             var p: Array[Int, 6] = [self.rows, self.reference_rows, self.features,
                 self.neighbors, Int(self.exclude_self), Int(status.unsafe_ptr())]
             # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-            # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
             _ = driver.run("knn_sq_tiled", a, p, f)
         return Int(status[0])
 

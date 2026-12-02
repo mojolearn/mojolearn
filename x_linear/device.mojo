@@ -955,7 +955,7 @@ def sgd_mb_step_kernel(parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP, bias:
 # and the rate of each batch from the same schedule (`mb_eta` with t
 # counting as the host does).
 # TOMBSTONE: MOJOLEARN_X_LINEAR_SGD_CHUNK (unmeasured run-time override; 64 minibatches a launch is the only chunk) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 6fb65d616c.
-# Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch
 comptime SGD_CHUNK_DEFAULT = 64
 
 # lane/idn-sgd-multiblock (2026-10-04): IDENTICAL on NVIDIA and AMD runs the
@@ -5599,7 +5599,7 @@ def fit_device(
         # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical)
         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
         # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
-        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
         if (algo == ALGO_ENETCV and n > 0
                 and not (len(ip) > 7 and Int(ip[7]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
@@ -5665,7 +5665,7 @@ def fit_device(
         # x_linear/bayes.mojo `X_LINEAR_GRAM_SSE`: ip[5], the sse from the
         # normal equations (lane/apple-fast-classical)
         # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
-        # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
         if bayes_like:
             while len(hip) < 6:
                 hip.append(Int32(0))

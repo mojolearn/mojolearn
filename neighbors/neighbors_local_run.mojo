@@ -193,7 +193,7 @@ def imp_check_features(d: Int, fit_features: Int) raises:
 
 
 # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
 def imp_cells_operation() -> String:
     """The per-missing-cell imputation entry."""
     return "knn_impute_tiled"

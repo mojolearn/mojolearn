@@ -234,7 +234,7 @@ def enc_col_stats(mut prog: EncProgram, family_blocked: Bool, xo: Int, n: Int, d
     binding's IDN_STATS_BLOCKED word, read by the door), else one thread per
     column; variance False skips the blocked variance pass."""
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     if family_blocked:
         var nb = (n + ENC_ROW_BLOCK - 1) // ENC_ROW_BLOCK
         var part = prog.work(5 * nb * d)
