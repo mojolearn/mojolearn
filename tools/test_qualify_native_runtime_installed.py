@@ -917,5 +917,33 @@ class InstalledNativeAudit(unittest.TestCase):
             q.generation_test_devices({module.__name__: module}, "gpu")
 
 
+def test_cpu_not_applicable_declarations_name_live_test_cases():
+    """Every exact CPU N/A case names a test that still exists with that parametrization: a renamed or
+    re-parametrized test left its old name declared and its new cases undeclared, and the CPU column read four units
+    incomplete (0.9.1.dev0+669a8529a4d4, GitHub run 46795664938: test_maxabs/robust_scaler_native_transport,
+    test_native_owner_qualification; test_samba_inference_native had no declaration)."""
+    import ast
+    tests = Path(__file__).resolve().parents[1] / "python" / "mojolearn" / "tests"
+    stale = []
+    for file, cases in q.CPU_NOT_APPLICABLE.items():
+        tree = ast.parse((tests / file).read_text())
+        defs = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        for case in cases:
+            base, bracket, ident = case.partition("[")
+            node = defs.get(base)
+            if node is None:
+                stale.append((file, case, "no such test"))
+                continue
+            params = [d for d in node.decorator_list if isinstance(d, ast.Call)
+                      and ast.unparse(d.func).endswith("mark.parametrize")]
+            if bool(bracket) != bool(params):
+                stale.append((file, case, "parametrized" if params else "not parametrized"))
+            elif bracket and len(params) == 1 and isinstance(params[0].args[1], (ast.List, ast.Tuple)):
+                values = params[0].args[1].elts
+                if all(isinstance(v, ast.Constant) for v in values) and ident[:-1] not in {str(v.value) for v in values}:
+                    stale.append((file, case, "no such parameter"))
+    assert not stale, stale
+
+
 if __name__ == "__main__":
     unittest.main()
