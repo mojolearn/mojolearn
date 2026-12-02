@@ -7,6 +7,8 @@ which keeps the forward gather, the id and nonfinite refusals both
 directions share, the plan and the sabotage switches."""
 
 from autograd.kernels.embedding_sort import PLAN_SCAN, PLAN_SORT, embedding_sort_runs
+from core.neural_fast_nvamd import NF_EMB_ATOMIC_BWD  # lane fast-3-neural: the NVIDIA/AMD `fast` backward is one atomic scatter
+from autograd.kernels.embedding_fast import embedding_backward_atomic_fast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.step_phase import step_count_d2h, step_count_host_alloc, step_count_launch, step_count_sync
@@ -750,6 +752,12 @@ def _emb_backward_launch(
     """
 
     if cfg.vocab < 1 or cfg.width < 1:
+        return
+    comptime if NF_EMB_ATOMIC_BWD:
+        embedding_backward_atomic_fast(
+            ctx, dw, dy, ids, n_positions, cfg.vocab, cfg.width, cfg.padding_idx, cfg.has_padding(),
+            cfg.accumulate, block_threads,
+        )
         return
     var cells = cfg.vocab * cfg.width
 

@@ -7823,6 +7823,10 @@ def fused_forward_launch_arm(
     )
 
 
+from core.neural_fast_nvamd import NF_ATTN_FLASH  # lane fast-3-neural: the NVIDIA/AMD `fast` forward is one pass
+from transformer.impl.llama.fused_attention_fast import attention_flash_fast_supported, fused_forward_flash_fast
+
+
 def fused_forward_launch_ran(
     ctx: DeviceContext,
     mut ctxv: DeviceBuffer[DType.float32],
@@ -7852,6 +7856,12 @@ def fused_forward_launch_ran(
     a copy of the dispatch; `fused_attention_arm_forward_resolved` is what
     it must equal at head_dim 64. Sabotage bits are never reported."""
     ran = ATTN_ARM_BASELINE
+    comptime if NF_ATTN_FLASH:
+        if attention_flash_fast_supported(hd):
+            fused_forward_flash_fast(
+                ctx, ctxv, amax, denom, q_rope, k_cache, v_cache, b, l, nh, nkv, hd, s, pos0, key_lo, window, scale,
+            )
+            return FUSED_RAN
     if not fused_forward_supported_head_dim(hd):
         return FUSED_REFUSED_REGIME
     var ton = _attn_timer_on()

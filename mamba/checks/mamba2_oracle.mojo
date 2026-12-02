@@ -101,8 +101,9 @@ from mamba.checks.mamba2_fixture import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M2_CB_LOWER_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH) deleted here 2026-11-15 by lane/expdel2-26-neural; code recoverable at 5fc464dce4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-26-neural.patch
+from core.neural_fast_nvamd import NF_M2_CB_LOWER  # lane fast-3-neural: the device expression, opened the same way
 comptime IDN_M2_CB_LOWER_ORACLE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_CB_LOWER
 )
 
 
