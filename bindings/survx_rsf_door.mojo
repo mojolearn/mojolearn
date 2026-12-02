@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# THE DOOR OF python/mojolearn/_survx_rsf.py (lane nf-portfolio-rsf, 2026-12-01): RandomSurvivalForest.fit and its
-# three predictions, ONE native call each: `x_survx_rsf_call(op, args, context)`, compiled into both random survival
-# forest bindings (`_mojolearn_x_survx_rsf`, `_mojolearn_x_survx_rsf_host`). The operation codes are `RSF_DOOR_*`
-# below (literals in _survx_rsf.py).
+# THE DOOR OF python/mojolearn/_survx_rsf.py (lane nf-portfolio-rsf, 2026-12-01): RandomSurvivalForest.fit, its
+# three predictions, get_params and set_params, ONE native call each: `x_survx_rsf_call(op, args, context)`, compiled
+# into both random survival forest bindings (`_mojolearn_x_survx_rsf`, `_mojolearn_x_survx_rsf_host`). The operation
+# codes are `RSF_DOOR_*` below (literals in _survx_rsf.py).
 #
 # UNPACK / RUN / PACK. fit admits X (float32 rows, the optimize door's one float32 admission path), y (scikit-survival's
 # structured array: its first field the event indicator, its second the time, as `sksurv.util.Surv.from_arrays`
@@ -19,7 +19,7 @@ from std.math import sqrt
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from bindings.py_balanced import py_call, py_setattr
+from bindings.py_balanced import py_call, py_setattr, py_setitem, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.admitted_input_unpack import AdmittedBuf, admitted_unfilled
 from bindings.native_loaded_module_door import native_loaded_module
@@ -38,6 +38,8 @@ from survx.rsf_words import (
 
 comptime RSF_DOOR_FIT = 1
 comptime RSF_DOOR_PREDICT = 2
+comptime RSF_DOOR_GET_PARAMS = 3
+comptime RSF_DOOR_SET_PARAMS = 4
 #: The prediction a RSF_DOOR_PREDICT call returns (its `which` word).
 comptime RSF_PREDICT_RISK = 0
 comptime RSF_PREDICT_CHF = 1
@@ -301,7 +303,51 @@ def _rsf_predict(args: PythonObject, context: PythonObject) raises -> PythonObje
     return risk.keep
 
 
+def _rsf_get_params(args: PythonObject) raises -> PythonObject:
+    """`get_params()`: args = (model, names); {name: value} for the constructor's names, in their order (lane
+    no-python-runtime, 2026-12-02: was a Python comprehension)."""
+    var b = native_loaded_module("builtins")
+    if len(args) != 2:
+        raise Error("TypeError: " + RSF_WHO + ".get_params takes (model, names)")
+    var model = args[0]
+    var names = args[1]
+    var out = py_call(b.dict)
+    var missing = py_call(b.object)
+    for i in range(len(names)):  # small-loop(the constructor's parameter names)
+        var name = names[i]
+        var value = family_raw_get_or(model, String(py=name), missing)
+        if value is missing:
+            raise Error("TypeError: " + RSF_WHO + ".get_params: the instance has no parameter attribute "
+                        + String(py_call(b.repr, name)))
+        py_setitem(out, name, value)
+    return out
+
+
+def _rsf_set_params(args: PythonObject) raises -> PythonObject:
+    """`set_params(**params)`: args = (model, names, params); scikit-learn's refusal of an unknown name, before any
+    attribute changes (lane no-python-runtime, 2026-12-02: was a Python loop and check)."""
+    var b = native_loaded_module("builtins")
+    if len(args) != 3:
+        raise Error("TypeError: " + RSF_WHO + ".set_params takes (model, names, params)")
+    var model = args[0]
+    var names = args[1]
+    var params = args[2]
+    var keys = py_call(b.list, params)
+    var count = len(keys)
+    for i in range(count):  # small-loop(the given parameters: checked first)
+        if not py_contains(names, keys[i]):
+            raise Error("ValueError: Invalid parameter " + String(py_call(b.repr, keys[i]))
+                        + " for estimator RandomSurvivalForest")
+    for i in range(count):  # small-loop(the given parameters)
+        py_setattr(model, String(py=keys[i]), params[keys[i]])
+    return model
+
+
 def x_survx_rsf_operation(operation: Int, var args: PythonObject, context: PythonObject) raises -> PythonObject:
+    if operation == RSF_DOOR_GET_PARAMS:
+        return _rsf_get_params(args)
+    if operation == RSF_DOOR_SET_PARAMS:
+        return _rsf_set_params(args)
     classical_connect_numpy(context)
     if operation == RSF_DOOR_FIT:
         return _rsf_fit(args, context)

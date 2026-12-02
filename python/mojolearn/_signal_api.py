@@ -840,11 +840,9 @@ def waverec(coeffs, wavelet, mode="symmetric", axis=-1, *, device=None):
 class _Node:
     """A node of a `WaveletPacket`: its path (``"a"``, ``"ad"``, ...), level and coefficients."""
 
-    def __init__(self, path, data):
-        self.path = path
-        self.node_name = path[-1:] if path else ""
-        self.level = len(path)
-        self.data = data
+    # The holders are made by the native call (bindings/signal_door.mojo `_wp_node`: `object.__new__` and the four
+    # attributes `path`, `node_name`, `level`, `data`); no Python constructor runs (lane no-python-runtime,
+    # 2026-12-02).
 
     def __repr__(self):
         return f"{self.path}: {getattr(self.data, 'shape', None)}"
@@ -889,47 +887,29 @@ class WaveletPacket:
         self.axis = axis
         self.device = device
         self.data = data
-        self.maxlevel, nodes, self._lengths = _DOOR(22, (data, wavelet, mode, maxlevel, axis, device), _CONTEXT)
-        # glue (lane cov-nf-a): the native result kept by reference for `digest_`, and the fitted flag of the shared
-        # `is_fitted` rule (the tree is built here; no public field ends in "_")
-        self._node_data = nodes
+        # One native call: the coefficients by path (kept by reference for `digest_`, lane cov-nf-a), the lengths
+        # per level and the public node holders by path, the root "" included (made natively, no Python loop).
+        self.maxlevel, self._node_data, self._lengths, self._nodes = _DOOR(
+            22, (data, wavelet, mode, maxlevel, axis, device, _Node), _CONTEXT)
+        # glue (lane cov-nf-a): the fitted flag of the shared `is_fitted` rule (no public field ends in "_")
         self._mojolearn_fitted = True
-        # glue: one holder object per path the native call returned
-        self._nodes = {path: _Node(path, value) for path, value in nodes.items()}
 
     def __getitem__(self, path):
-        if path == "":
-            return _Node("", self.data)
         try:
-            return self._nodes[path]
+            return self._nodes[path]  # glue: the holder the native call made
         except KeyError:
-            raise IndexError(f"Path {path!r} is not a node of this tree (maxlevel {self.maxlevel})") from None
+            return _DOOR(30, (path, self.maxlevel), _CONTEXT)  # the refusal (IndexError), native
 
     def get_level(self, level, order="natural", decompose=True):
         """The nodes of `level`: ``order="natural"`` (``"aa", "ad", "da", "dd"``) or ``"freq"`` (frequency
         order, pywt's Gray-code order)."""
-        if order not in ("natural", "freq"):
-            raise ValueError(f"Invalid order: {order}")
-        if not 0 < level <= self.maxlevel:
-            raise ValueError(f"The level must be between 1 and maxlevel={self.maxlevel}, got {level}")
-        paths = ["a", "d"]
-        for _ in range(level - 1):  # glue: path names (metadata), pywt's natural / Gray-code orders
-            if order == "natural":
-                paths = [p + c for p in paths for c in "ad"]
-            else:
-                paths = ["a" + p for p in paths] + ["d" + p for p in reversed(paths)]
-        return [self._nodes[p] for p in paths]
+        return _DOOR(29, (self._nodes, self.maxlevel, level, order), _CONTEXT)
 
     def reconstruct(self, update=True):
         """The signal rebuilt from the leaves at `maxlevel` (inverse transforms bottom up). With `update`, the
         root's data is replaced by it."""
-        if self.maxlevel == 0:
-            return self.data
-        leaves = [node.data for node in self.get_level(self.maxlevel, "natural")]
-        rec = _DOOR(23, (leaves, self._lengths, self.wavelet, self.mode, self.axis, self.device), _CONTEXT)
-        if update:
-            self.data = rec
-        return rec
+        return _DOOR(23, (self._nodes, self.maxlevel, self._lengths, self.wavelet, self.mode, self.axis,
+                          self.device, update, self), _CONTEXT)
 
 
 def cwt(data, scales, wavelet, sampling_period=1.0, method="conv", axis=-1, *, device=None):
@@ -1056,8 +1036,6 @@ class Pelt:
     def predict(self, pen):
         """The optimal segmentation for the penalty `pen`: the sorted list of segment ends, the last being
         n_samples."""
-        if self._signal is None:
-            raise ValueError("Pelt.predict: call fit(signal) first")
         return _DOOR(27, (self._signal, self.min_size, self.jump, pen, self.device), _CONTEXT)
 
     def fit_predict(self, signal, pen):

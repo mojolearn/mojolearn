@@ -190,10 +190,8 @@ def compute_propensity_score(X, treatment, p_model=None, X_pred=None, treatment_
     >>> X = np.array([[0.0], [1.0], [2.0], [3.0]], dtype=np.float32)
     >>> p, model = compute_propensity_score(X, [0, 1, 0, 1])
     """
-    if p_model is None:
-        p_model = LogisticRegressionPropensityModel(clip_bounds=clip_bounds, device=device)
-    p = _CALL(PROPENSITY_FIT, (p_model, X, treatment, X_pred, True, calibrate_p), _CONTEXT)
-    return p, p_model
+    return _CALL(PROPENSITY_FIT, (p_model, X, treatment, X_pred, True, calibrate_p,
+                                  (LogisticRegressionPropensityModel, clip_bounds, device)), _CONTEXT)
 
 
 def trim_propensity(propensity, *, method="crump", bounds=(0.1, 0.9), device=None):
@@ -368,12 +366,11 @@ class IPWEstimator(_CheckMixin):
         -------
         self : IPWEstimator
         """
-        return _CALL(IPW_FIT, (self, X, treatment, y, p), _CONTEXT)
+        return _CALL(IPW_FIT, (self, X, treatment, y, p, False), _CONTEXT)
 
     def estimate_ate(self, X, treatment, y, p=None):
         """Fit and return ``(effect, lower, upper)``, as causalml's ``estimate_ate``."""
-        _CALL(IPW_FIT, (self, X, treatment, y, p), _CONTEXT)
-        return self.effect_, self.conf_int_[0], self.conf_int_[1]
+        return _CALL(IPW_FIT, (self, X, treatment, y, p, True), _CONTEXT)
 
     def conf_int(self, alpha=0.05):
         """Normal confidence interval of the fitted effect at level ``1 - alpha``.
