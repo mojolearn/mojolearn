@@ -75,6 +75,32 @@ comptime F32Ptr = MutPointer[Float32, MutAnyOrigin]
 
 
 @always_inline
+def eo_flush_item(d: F32Ptr, e: F32Ptr, dd: F32Ptr, ee: F32Ptr, i: Int, n: Int):
+    """Item i of the tridiagonal's flushed words (the denormal policy of x_decomp/eigh_tridiag_cells.mojo): dd = ftz(d),
+    ee = ftz(e) for the n - 1 off-diagonal words, ee[n - 1] = 0. One body for x_decomp/eigh_ops.mojo's kernel and
+    the host column (x_decomp/eigh_ops_host.mojo)."""
+    dd.unsafe_store(i, ftz(d.unsafe_load(i)))
+    if i < n - 1:
+        ee.unsafe_store(i, ftz(e.unsafe_load(i)))
+    else:
+        ee.unsafe_store(i, Float32(0.0))
+
+
+@always_inline
+def eo_tridiag_cell(dd: F32Ptr, ee: F32Ptr, c: Int, n: Int) -> Float32:
+    """Cell c = (i, j) of the dense T built from its diagonal dd and off-diagonal ee (the Jacobi fallback's input)."""
+    var i = c // n
+    var j = c - i * n
+    if i == j:
+        return dd.unsafe_load(i)
+    if j == i + 1:
+        return ee.unsafe_load(i)
+    if i == j + 1:
+        return ee.unsafe_load(j)
+    return Float32(0.0)
+
+
+@always_inline
 def sym_from_triangle_cell(a: F32Ptr, n: Int, t: Int, uplo: Int):
     """numpy eigh's UPLO at cell t of the n x n matrix a: uplo 1 copies the lower triangle over the upper
     (a_ij := a_ji, i < j), 2 the upper over the lower; the read triangle is never written, so the cells are

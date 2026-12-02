@@ -57,7 +57,7 @@ from core.step_gate import StepI32, step_fail_joins_loop
 from decomposition.checks.jacobi_eigh_device import JACOBI_TOL
 from decomposition.impl.linalg.detail.pca import SIGNFLIP_TPB, sign_flip_kernel
 from decomposition.spectrum_order_device import enqueue_eigh_ascending
-from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.cells import F32Ptr, I32Ptr, eo_flush_item, eo_tridiag_cell
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_unscale
 from x_decomp.eigh_tridiag import td_solve_enqueue
 from x_decomp.rr import RR_EIGH_SWEEPS, RR_OFF_TPB
@@ -125,11 +125,7 @@ def eo_ftz_copy_kernel(d: F32Ptr, e: F32Ptr, dd: F32Ptr, ee: F32Ptr, n_in: Int32
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= n:
         return
-    dd.unsafe_store(i, ftz(d.unsafe_load(i)))
-    if i < n - 1:
-        ee.unsafe_store(i, ftz(e.unsafe_load(i)))
-    else:
-        ee.unsafe_store(i, Float32(0.0))
+    eo_flush_item(d, e, dd, ee, i, n)
 
 
 def eo_tridiag_dense_kernel(dd: F32Ptr, ee: F32Ptr, t_out: F32Ptr, n_in: Int32):
@@ -138,16 +134,7 @@ def eo_tridiag_dense_kernel(dd: F32Ptr, ee: F32Ptr, t_out: F32Ptr, n_in: Int32):
     var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if c >= n * n:
         return
-    var i = c // n
-    var j = c - i * n
-    var v = Float32(0.0)
-    if i == j:
-        v = dd.unsafe_load(i)
-    elif j == i + 1:
-        v = ee.unsafe_load(i)
-    elif i == j + 1:
-        v = ee.unsafe_load(j)
-    t_out.unsafe_store(c, v)
+    t_out.unsafe_store(c, eo_tridiag_cell(dd, ee, c, n))
 
 
 def eo_fallback_skip_kernel(gate: StepI32, td_info: F32Ptr, skip: StepI32):

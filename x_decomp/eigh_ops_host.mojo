@@ -25,7 +25,7 @@ from checks.numerics import ftz
 from cluster.host.host_cells import host_cells
 from decomposition.host.linalg_public import eigh_ascending
 from decomposition.host.pca_oracle import host_sign_flip
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, eo_flush_item, eo_tridiag_cell
 from x_decomp.eigh_tridiag_cells import EIGH_TD_IDN, TD_MIN_N
 from x_decomp.eigh_tridiag_host import host_eigh_td, host_td_solve
 from x_decomp.rr_solve import host_eigh_rr_sorted
@@ -101,15 +101,13 @@ def eigh_op_tridiag_host(d: F32Ptr, e: F32Ptr, w: F32Ptr, z: F32Ptr, n: Int) rai
     neither the tridiagonal solve nor its Jacobi fallback holds, else 0."""
     if n < 1:
         raise Error("eigh_op_tridiag_host: n must be positive, got " + String(n))
-    # eo_ftz_copy_kernel
+    # the device flush kernel's body (`eo_flush_item`)
     var ddl = List[Float32](length=n, fill=Float32(0.0))
     var eel = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        ddl[i] = ftz(d.unsafe_load(i))
-        if i < n - 1:
-            eel[i] = ftz(e.unsafe_load(i))
     var dd = _lp(ddl)
     var ee = _lp(eel)
+    for i in range(n):
+        eo_flush_item(d, e, dd, ee, i, n)
     var infol = List[Float32](length=4, fill=Float32(0.0))
     var whl = List[Float32](length=n, fill=Float32(0.0))
     var wll = List[Float32](length=n, fill=Float32(0.0))
@@ -133,13 +131,10 @@ def eigh_op_tridiag_host(d: F32Ptr, e: F32Ptr, w: F32Ptr, z: F32Ptr, n: Int) rai
         _ = ddl^
         _ = eel^
         return 0
-    # the refusal: the dense Jacobi of T (eo_tridiag_dense_kernel)
+    # the refusal: the dense Jacobi of T (the device dense kernel's body, `eo_tridiag_cell`)
     var tl = List[Float32](length=n * n, fill=Float32(0.0))
-    for i in range(n):
-        tl[i * n + i] = ddl[i]
-        if i < n - 1:
-            tl[i * n + i + 1] = eel[i]
-            tl[(i + 1) * n + i] = eel[i]
+    for c in range(n * n):
+        tl[c] = eo_tridiag_cell(dd, ee, c, n)
     var bad = Int(_eo_host_one(_lp(tl), w, z, n))
     _ = tl^
     _ = ddl^
