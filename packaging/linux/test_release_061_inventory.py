@@ -141,7 +141,13 @@ class ReleaseInventory(unittest.TestCase):
             expansion = (2 * len(packer.host_surface.expansion_gpu_bindings("classical"))
                          + len(packer.host_surface.expansion_gpu_bindings("identical-only")))
             # Four neural blocks now also ship FAST (py/Apple takeover).
-            self.assertEqual(per_arch, 45 + expansion)
+            # The hand count (45 + expansion) drifted with every family the post-0.9.0 waves added (73 + 60 on
+            # 2026-12-02): the structure is what is checked. The tree and classical names ship in both tiers, the
+            # identical-only names and the byte LM in identical alone, and every expansion GPU binding is in them.
+            both = packer.EXT_NAMES + packer.FAST_CLASSICAL_NAMES
+            self.assertEqual(per_arch, 2 * len(both) + len(packer.IDENTICAL_ONLY_NAMES) + 1)
+            self.assertLessEqual(expansion, 2 * len(both) + len(packer.IDENTICAL_ONLY_NAMES))
+            self.assertTrue(set(packer.host_surface.expansion_gpu_bindings("classical")) <= set(both))
             self.assertEqual(len(result['extensions']), per_arch * 3)
             self.assertTrue(result['optional_native']['_mojolearn_byte_lm']['included'])
             self.assertEqual(result['optional_native']['_mojolearn_byte_lm']['unsupported_modes'],

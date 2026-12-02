@@ -107,8 +107,11 @@ def test_a_record_of_another_commit_or_a_failing_have_check_runs_the_step(tmp_pa
 def test_every_step_is_settled_by_its_record_a_have_check_or_is_a_freeze_step(tmp_path):
     # THE AUDIT AS A TEST: a step that is neither skipped on its record nor has a have_<step> check
     # re-executes on every resumed run; only the freeze steps (which check the frozen source) may.
+    # box-stock (1f191506e9) is the read-only stock lookup of the gates a run still owes: it reads the providers'
+    # listings again on every run because stock changes between runs, and it starts nothing (its own state says
+    # what is owed; a gate that passed or is recorded in advance owes nothing, so it asks nothing).
     r = make(tmp_path)
-    loose = [s for s in r.STEPS if s not in r.SKIP_IF_RECORDED
+    loose = [s for s in r.STEPS if s not in r.SKIP_IF_RECORDED and s != "box-stock"
              and not hasattr(r, "have_" + s.replace("-", "_")) and not s.startswith("freeze-")]
     assert loose == []
 
