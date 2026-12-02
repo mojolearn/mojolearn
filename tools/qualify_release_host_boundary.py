@@ -78,17 +78,23 @@ def _main(scratch):
     cases = list(ET.parse(out / 'tests.xml').getroot().iter('testcase'))
     assert len(cases) == 4 and not any(c.find(tag) is not None
                                       for c in cases for tag in ('failure', 'error', 'skipped'))
+    # The edge-shape sweeps (Andrew 2026-12-02: once per release, here and in the release gate's box job
+    # tools/ops/release_gate_job.sh phase edgeshapes; never on measurement, development or lane builds): each share's
+    # public estimators on degenerate shapes, tiny inputs, parallel across the runner's cores; exit 1 on any FAIL.
+    sweeps = sorted((root / 'tools/ops').glob('edge_shapes_*.py'))
+    for sweep in sweeps:
+        run('edge-shapes-' + sweep.stem[len('edge_shapes_'):], [python, sweep])
     site = Path(subprocess.check_output([str(python), '-c',
         'import sysconfig; print(sysconfig.get_path("purelib"))'], cwd=work, env=env, text=True).strip())
     report = dict(schema='mojolearn.release.host-boundary.v1', passed=True, exit_code=0,
                   version=manifest['version'], source_commit=manifest['source_commit'],
-                  wheels=manifest['wheels'], checks=checks, cases=len(cases),
+                  wheels=manifest['wheels'], checks=checks, cases=len(cases), edge_shape_sweeps=[x.name for x in sweeps],
                   junit=dict(path='tests.xml', sha256=sha(out / 'tests.xml')),
                   test_sha256=sha(test),
                   host_native_sha256=sha(site / 'mojolearn/host' / host_file(site)),
                   # the distributed verifier is a multi-GPU tool, not a wheel member (2026-11-26): its tree bytes
                   verifier_sha256=sha(Path(__file__).resolve().parent / 'multi_gpu' / 'verify_distributed.py'),
-                  scope='Final installed wheel, dependencies, comparator self-test and four public CPU forest cases. GPU arithmetic and adapter checks are reused separately.')
+                  scope='Final installed wheel, dependencies, comparator self-test, four public CPU forest cases and the edge-shape sweeps. GPU arithmetic and adapter checks are reused separately.')
     (out / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(dict(passed=True, cases=len(cases))))
 
