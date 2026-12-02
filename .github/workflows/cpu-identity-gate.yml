@@ -510,7 +510,7 @@ jobs:
             /verification/records/identity/2026-09-15_embedding-sort/
             /verification/records/identity/2026-09-14_ivf-euclidean/
             /verification/records/identity/2026-09-15_gbdt-ctr-tables/
-            /verification/records/identity/2026-10-14_0844-pypi/
+            /verification/training_columns/
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -827,25 +827,16 @@ jobs:
           python3 tools/identity_break.py --diff $GPU_COLUMNS --require-columns 3 \
             > "$GATE_OUT/diff_gpu3.txt" 2>&1 || st=$?
           cat "$GATE_OUT/diff_gpu3.txt"
-          # Current lane revisions invalidate 19 x 9 historical cells per
-          # vendor. Assert those exclusions as well as every remaining total;
-          # this record cannot certify the revised lanes by its old hashes.
-          # par-arima joined LANE_REVISIONS at 4459379a4 (trend-metadata-1):
-          # its 9 train, 9 infer, 9 model (N/A) and 9 batch cells left the
-          # comparison, 162 -> 171 excluded, 1331 -> 1322, 1701 -> 1692,
-          # 963 -> 954 and 1080 -> 1071. holtwinters and
-          # holtwinters-multiplicative joined at a5e6da96a (the estimated
-          # default): 171 -> 189 excluded, 1322 -> 1304, 1692 -> 1674,
-          # 954 -> 936 and 1071 -> 1053. Later LANE_REVISIONS bumps: 189 -> 216
-          # excluded, 1304 -> 1277, 1674 -> 1638, 936 -> 918, 1053 -> 1035 and
-          # 252 -> 243 (tools/test_identity_diff_floor.py derives the train count).
-          [ "$(grep -c '^NOTE: column .*its 216 cell(s) there are not compared and read as absent$' "$GATE_OUT/diff_gpu3.txt")" = 3 ]
-          grep -F 'summary: DIVERGENT=1, IDENTICAL=1277' "$GATE_OUT/diff_gpu3.txt"
-          grep -F 'summary (infer/model): IDENTICAL=1638, N/A=918' "$GATE_OUT/diff_gpu3.txt"
-          grep -F 'summary (batch): IDENTICAL=1035, N/A=243' "$GATE_OUT/diff_gpu3.txt"
-          grep -E '^\| kmeans-sqrt/wide +\| DIVERGENT +\| parts differ: inertia;' "$GATE_OUT/diff_gpu3.txt"
+          # THE RELEASE'S TRAINING COLUMNS (lane verify-ships, 2026-12-02): GPU_COLUMNS are this release's three
+          # columns, composed at identity-admit from the admitted table (tools/identity_ledger.py), not the October
+          # 0.8.x record whose historical totals (one DIVERGENT kmeans-sqrt/wide cell, 216 excluded cells) this step
+          # used to pin. The admitted table holds one reference per part for Apple, NVIDIA and AMD, so the three
+          # columns must agree on every compared cell and carry every lane on all three.
           grep -F 'require-columns 3 over' "$GATE_OUT/diff_gpu3.txt" | grep -F ': OK'
-          [ "$st" = 1 ] || { echo "expected --diff to exit 1 on the one recorded DIVERGENT cell, got $st" >&2; exit 1; }
+          if grep -E '^summary.*DIVERGENT' "$GATE_OUT/diff_gpu3.txt"; then
+            echo "the release's three training columns disagree" >&2; exit 1
+          fi
+          [ "$st" = 0 ] || { echo "expected --diff to exit 0 over the release's three columns, got $st" >&2; exit 1; }
 
       # The control for the step above: demanding a fourth real hash on a lane
       # no CPU column has covered must FAIL. If it passes, --require-columns

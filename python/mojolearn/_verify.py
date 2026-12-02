@@ -722,8 +722,9 @@ def read_reference(name=REFERENCE_NAME):
     if PLACEHOLDER_TOKEN in text:
         raise _NoReference(
             "the reference card at\n    %s\nstill contains the placeholder "
-            "token %r. It was copied into place but never generated. "
-            "docs/VERIFY.md, 'Regenerating the reference card'."
+            "token %r: this install ships no admitted card (the release "
+            "fills it at identity-admit from its Apple, NVIDIA and AMD "
+            "captures). docs/VERIFY.md, 'Regenerating the reference card'."
             % (path, PLACEHOLDER_TOKEN))
     provenance = [ln[1:].strip() for ln in text.split("\n")
                   if ln.startswith("#")]

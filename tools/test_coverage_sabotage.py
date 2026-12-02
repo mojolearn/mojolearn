@@ -341,14 +341,14 @@ def _sided_records(tmp_path, lane, sab_cell):
     return paths
 
 
-_MISMATCH = ('AssertionError: check-generic-other (cpu side): ARIMA: MISMATCH: output 0, first differing element at '
+_MISMATCH = ('AssertionError: check-generic-series (cpu side): ARIMA: MISMATCH: output 0, first differing element at '
              'index [0, 2] (flat 2): gpu=0.3421683609485626 cpu=0.342168390750885\nTraceback ...')
 
 
 def test_a_twin_lane_moves_with_its_faulted_side_on_the_other_side(tmp_path):
     # lane sab-triage-1: check-generic-* compares both sides in one cell, so a GPU-only fault refuses its CPU cell too
-    arm = dict(arm='coverage-test-gpu', side='gpu', bindings=['build'], lanes=['check-generic-other'])
-    paths = _sided_records(tmp_path, 'check-generic-other', {'verdict': 'REFUSED', 'hashes': [], 'error': _MISMATCH})
+    arm = dict(arm='coverage-test-gpu', side='gpu', bindings=['build'], lanes=['check-generic-series'])
+    paths = _sided_records(tmp_path, 'check-generic-series', {'verdict': 'REFUSED', 'hashes': [], 'error': _MISMATCH})
     assert gate.stays_put(arm, 'cpu', *paths) == []
 
 
@@ -365,7 +365,7 @@ def test_identical_refusals_are_not_a_stable_unaffected_side(tmp_path):
 
 @pytest.mark.parametrize('lane, error', [
     ('one', _MISMATCH),                                            # not a twin lane: the fault reached the CPU code
-    ('check-generic-other', 'AssertionError: check-generic-other (cpu side): ARIMA.check raised RuntimeError: x'),
+    ('check-generic-series', 'AssertionError: check-generic-series (cpu side): ARIMA.check raised RuntimeError: x'),
 ])
 def test_any_other_movement_on_the_other_side_still_fails(tmp_path, lane, error):
     arm = dict(arm='coverage-test-gpu', side='gpu', bindings=['build'], lanes=[lane])

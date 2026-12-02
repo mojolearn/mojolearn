@@ -126,6 +126,10 @@ QUICK_FALLBACK_NOTE = ("# no reference card ships with this install; running "
 
 
 def _verify_dispatch(args):
+    if getattr(args, "report", False):
+        # reads the shipped ledger and table and runs nothing (_verify_ledger.py)
+        from . import _verify_ledger
+        return _verify_ledger.cmd_report(args)
     if getattr(args, "show_paths", None) is not None:
         # reads a saved activity record and runs nothing (_verify_paths.py)
         from . import _verify_paths
@@ -167,7 +171,7 @@ def _numpy_feature(args):
     `install-reference`, `conformance` and `verify-causal-lm` (`Array` fixtures)."""
     command = getattr(args, "command", None)
     if command == "verify":
-        if getattr(args, "show_paths", None) is not None:
+        if getattr(args, "show_paths", None) is not None or getattr(args, "report", False):
             return None
         if getattr(args, "recipe", None) or getattr(args, "check", None) or getattr(args, "fit_both", False):
             return "python -m mojolearn verify"
@@ -277,6 +281,10 @@ def build_parser():
                    help="include gradient, batch-size, ragged and sampler/replay probes in default, quick or selected-lane runs (already included in --classic, --neural and --all); missing references read OWED")
     v.add_argument("--coverage", action="store_true",
                    help="inspect all appendix variants, lane availability and batch contracts without fitting")
+    v.add_argument("--report", action="store_true",
+                   help="print the identity ledger shipped with the reference table: every admitted record (column, "
+                        "device class, commit, file, sha256, lanes, how it was admitted), the admission and repack "
+                        "receipts and where the full records and logs are; fits nothing")
     v.add_argument("--smoke", action="store_true",
                    help="for lanes this box can run but cannot judge, fit each TWICE on the base fixture and report "
                         "whether it ran, kept its shape, stayed finite and gave the same bits "

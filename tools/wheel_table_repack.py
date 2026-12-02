@@ -23,6 +23,12 @@ explicit list VERIFY_FIXTURE_MODULES names the only pure-Python verify fixture m
 (`--member NAME=FILE` as above), each checked to parse and to import no binding; any other Python member is refused.
 Without `--table` the table member is kept byte for byte (a verify-fixture-only repack of the frozen wheels for the
 public reference captures: tools/verify_fixture_wheels.py).
+THE IDENTITY LEDGER, THE TRAINING COLUMNS AND THE K-MEANS CARD (lane verify-ships, 2026-12-02): `--member` also replaces
+`mojolearn/identity_columns/<record>/<class>.json` (the release's training GPU columns, tools/identity_ledger.py) and
+`mojolearn/reference_cards/<name>.card` (the card tools/admit_public_references.py admits); the ledger is a
+verify_reference JSON like the others. Whenever the table or the ledger is replaced, the output's ledger must cover
+its table (python/mojolearn/_verify_ledger.py `check`, the one `verify` applies): a table the ledger does not name
+record for record is refused, nothing is written.
 Nothing here builds, installs or runs a lane. Tests: tools/test_wheel_table_repack.py.
 """
 import argparse
@@ -35,6 +41,8 @@ from pathlib import Path
 
 SCHEMA = "mojolearn.wheel-table-repack.v1"
 TABLE_MEMBER = "mojolearn/verify_reference/table.json"
+LEDGER_MEMBER = "mojolearn/verify_reference/ledger.json"
+ROOT = Path(__file__).resolve().parent.parent
 NATIVE = (".so", ".dylib", ".metallib", ".ptx", ".hsaco", ".cubin", ".bin")
 #: THE PUBLIC TAPE AND ENDPOINT REFERENCES (lane admit-tamper-owed, 2026-12-02): generated data modules
 #: (tools/admit_public_references.py writes them at identity-admit), the only Python members a repack may replace.
@@ -108,6 +116,29 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def ledger_problems(wheel):
+    """Why WHEEL's ledger does not cover its table ([] when it does), by python/mojolearn/_verify_ledger.py of this
+    checkout, loaded by path."""
+    import importlib.util
+    import tempfile
+    spec = importlib.util.spec_from_file_location("_repack_ledger", str(ROOT / "python" / "mojolearn" / "_verify_ledger.py"))
+    L = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(L)
+    with zipfile.ZipFile(wheel) as z:
+        names = set(z.namelist())
+        if LEDGER_MEMBER not in names:
+            return ["%s carries no %s" % (Path(wheel).name, LEDGER_MEMBER)]
+        table_bytes, ledger_bytes = z.read(TABLE_MEMBER), z.read(LEDGER_MEMBER)
+    try:
+        ledger = json.loads(ledger_bytes)
+    except ValueError as exc:
+        return ["the ledger is unreadable: %s" % exc]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "table.json"
+        path.write_bytes(table_bytes)
+        return L.check(str(path), json.loads(table_bytes), ledger)
+
+
 def record_hash(data):
     return "sha256=" + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
 
@@ -149,6 +180,12 @@ def repack(wheel, table_path, out_dir, extra_members=None):
             continue
         if name.endswith(".py"):
             verify_fixture_module(name, data)   # refuses every Python member not listed
+            continue
+        if name.startswith("mojolearn/reference_cards/") and name.endswith(".card") and name.count("/") == 2:
+            data.decode("utf-8")
+            continue
+        if name.startswith("mojolearn/identity_columns/") and name.endswith(".json") and name.count("/") == 3:
+            json.loads(data)
             continue
         if not name.startswith("mojolearn/verify_reference/") or not name.endswith(".json"):
             raise RepackError("only verify reference data members are repacked, not %s" % name)
@@ -197,6 +234,11 @@ def repack(wheel, table_path, out_dir, extra_members=None):
     if after[TABLE_MEMBER] != sha256(table) or any(after[n] != sha256(d) for n, d in extra.items()):
         out.unlink()
         raise RepackError("the repacked table or a reference is not the admitted one")
+    if table_path is not None or LEDGER_MEMBER in extra:
+        problems = ledger_problems(out)
+        if problems:
+            out.unlink()
+            raise RepackError("the identity ledger does not cover the repacked table: %s" % "; ".join(problems[:5]))
     return dict(schema=SCHEMA, input=dict(file=wheel.name, path=str(wheel.resolve()), sha256=sha256(wheel.read_bytes())),
                 output=dict(file=out.name, path=str(out), sha256=sha256(out.read_bytes())),
                 table=dict(member=TABLE_MEMBER, old_sha256=sha256(old_table), new_sha256=sha256(table),
@@ -213,7 +255,8 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--receipt", default="")
     ap.add_argument("--member", action="append", default=[], metavar="NAME=FILE",
-                    help="also replace this existing verify reference or listed verify fixture member (repeatable)")
+                    help="also replace this existing verify reference, ledger, training column, reference card or "
+                         "listed verify fixture member (repeatable)")
     a = ap.parse_args(argv)
     try:
         doc = repack(a.wheel, a.table, a.out, dict(m.split("=", 1) for m in a.member))

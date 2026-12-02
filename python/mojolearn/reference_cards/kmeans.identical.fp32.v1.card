@@ -1,10 +1,16 @@
 # THIS IS NOT A REFERENCE CARD. IT IS A PLACEHOLDER, AND IT IS DELIBERATE.
 #
-# `python -m mojolearn verify` compares the stage card this build produces
-# against `kmeans.identical.fp32.v1.card` in this directory. That file does
-# not exist yet, because nobody has run the fixture on a reference machine
-# and installed the result. Until they do, `verify` exits 5 (NO REFERENCE)
-# and says so.
+# `python -m mojolearn verify --all-stages` (and every flag that names the
+# pinned card) compares the stage card this build produces against this
+# file. The RELEASE fills it at identity-admit (lane verify-ships,
+# 2026-12-02): tools/public_reference_capture.py runs `verify
+# --emit-reference` on the Apple, NVIDIA and AMD columns of the release's
+# own wheels, tools/admit_public_references.py admits the card only when the
+# three agree stage for stage at one commit, writes it here in the admission
+# commit, and the repack ships it (tools/wheel_table_repack.py). A wheel that
+# still carries this text is refused by the reference audit
+# (tools/verify_reference_audit.py): no placeholder ships. Until the card is
+# filled, `verify` on the card path exits 5 (NO REFERENCE) and says so.
 #
 # WHY A PLACEHOLDER AND NOT SIMPLY NOTHING. A missing file is a silence, and
 # a silence gets read as "the packaging step dropped it". This file says

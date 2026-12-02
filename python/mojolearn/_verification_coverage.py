@@ -10,7 +10,7 @@ from . import _verification_profiles as profiles
 from ._verification_sources import harness_sources, public_sources, supplemental_sources
 from ._verification_catalog import ENTRIES, PROVENANCE
 from ._verification_ctr_models import MODEL_SHA256 as CTR_MODELS
-from ._verification_evidence_data import DATA as HISTORICAL_EVIDENCE
+from . import _verify_ledger as ledger
 from ._verification_endpoint_data import DATA as ENDPOINTS
 
 
@@ -127,18 +127,23 @@ def inventory(harness, table, vendor_class):
                                                                refs, stale=name in stale, vendor_class=vendor_class),
                            reference_admission=table.get('lane_admission', {}).get(name,
                                dict(policy=table.get('admission_policy', dict(status='legacy')))))
+    # THE RELEASE'S RECORDS, NOT A HISTORICAL SNAPSHOT (lane verify-ships, 2026-12-02): the 360 KB historical
+    # evidence payload (_verification_evidence_data.py, generated once from old records and never refreshed) is gone.
+    # Each lane names the admitted records behind its reference cells from the ledger the release writes at
+    # identity-admit (mojolearn/verify_reference/ledger.json); a missing or unreadable ledger leaves them empty and
+    # says why (`verify` itself refuses to compare against a table its ledger does not cover).
+    try:
+        shipped = ledger.load()
+        ledger_error = None
+    except ledger.LedgerError as exc:
+        shipped, ledger_error = dict(records=[]), str(exc)
+    by_lane = ledger.records_by_lane(shipped)
     for name, lane in lanes.items():
-        evidence = HISTORICAL_EVIDENCE['lanes'].get(name, {})
         lane['native_fault_arms'] = ENDPOINTS['native_fault_arms'].get(name, {})
-        lane['historical_evidence'] = evidence
+        lane['ledger_records'] = by_lane.get(name, [])
         lane['multi_gpu_scope'] = ('parallel_lane' if name.startswith('par-')
                                    else 'no_parallel_lane_declared_here')
         lane['release_qualified'] = False
-    harness_path = getattr(harness, '__file__', None)
-    # A fragment can add or change a lane without changing identity_break.py.
-    # Compare the complete fixture source manifest in both wheel and checkout.
-    snapshot_matches = bool(harness_path and HISTORICAL_EVIDENCE.get('harness_sources')
-                            == harness_sources(harness))
     manifest_path = Path(__file__).parent / vref.TABLE_DIR / "models" / "models.json"
     model_keys = set()
     try:
@@ -162,22 +167,18 @@ def inventory(harness, table, vendor_class):
                 models=entry["portable_models"], missing_models=missing, error=model_error,
                 scope="representative bundled GPU-trained models through the CPU saved-model loader; model bytes and batch invariance")
         mapped.update(entry["lanes"])
-        relevant = [lanes[n]['historical_evidence'] for n in entry['lanes'] if n in lanes]
+        relevant = [lanes[n]['ledger_records'] for n in entry['lanes'] if n in lanes]
         row['evidence_summary'] = dict(
             release_qualified=False,
-            build_negative_control_for_each_mapped_lane=bool(relevant) and len(relevant) == len(entry['lanes']) and all(
-                all(any(c['kind'] == 'build' and c['part'] == part
-                        for c in e.get('negative_controls', [])) for part in entry['parts'])
-                for e in relevant),
-            backend_records_for_each_mapped_lane=[vendor for vendor in ('cpu', 'apple', 'nvidia', 'amd')
-                if relevant and all(e.get('backend_records', {}).get(vendor) for e in relevant)],
+            # the device classes whose admitted record backs every mapped lane (the release's ledger)
+            backend_records_for_each_mapped_lane=[vendor for vendor in ('cpu', 'apple', 'nvidia', 'amd', 'ptx')
+                if relevant and all(any(r['column'] == vendor for r in rows) for rows in relevant)],
             multi_gpu_lanes=[n for n in entry['lanes'] if n.startswith('par-')])
         entries.append(row)
     return dict(format="mojolearn.verification-coverage.v1", execution="not run",
                 scope="complete source endpoint census, registered harness and historical algorithm inventory; mapping is not certification",
                 vendor_class=vendor_class, provenance=PROVENANCE, entries=entries, lanes=lanes,
-                evidence_provenance={k: v for k, v in HISTORICAL_EVIDENCE.items() if k != 'lanes'},
-                evidence_snapshot_matches_harness=snapshot_matches,
+                evidence_provenance=dict(ledger.summary(shipped), error=ledger_error, release_qualified=False),
                 public_endpoints={k: v for k, v in ENDPOINTS.items() if k != 'native_fault_arms'},
                 endpoint_snapshot_matches_sources=(ENDPOINTS['sources'] == public_sources(Path(__file__).parent)
                     and ENDPOINTS['supplemental_sources'] == supplemental_sources(Path(__file__).parent)
@@ -230,12 +231,13 @@ def format_human(report):
         batch = lane["properties"]["batch"]
         lines.append(f"{name} | {lane['status']} | {batch['kind']} | "
                      f"{lane['reason'] or batch['reason'] or ''}")
-    strong = sum(e['evidence_summary']['build_negative_control_for_each_mapped_lane'] for e in report['entries'])
-    lines += ["", f"Historical build negative controls cover every mapped lane/part for {strong} of {c['appendix_entries']} appendix entries.",
-              "This is historical evidence on listed fixtures, not qualification of this wheel.",
-              "Use --json for sabotage pairs, backend records and one-versus-multiple GPU comparisons."]
-    if not report['evidence_snapshot_matches_harness']:
-        lines.append("Historical snapshot was generated from a different harness; newer lanes may lack evidence entries.")
+    prov = report['evidence_provenance']
+    if prov.get('error'):
+        lines += ["", f"Identity ledger unavailable: {prov['error']}"]
+    else:
+        lines += ["", f"Identity ledger: {prov.get('records', 0)} admitted records of release {prov.get('release')} "
+                      f"(source {str(prov.get('source_commit'))[:12]}); `verify --report` prints it.",
+                  "The ledger names the records behind the reference cells; it is not qualification of this wheel."]
     by_side = [side for lane in report["lanes"].values() for side in lane["native_fault_arms"].values()]
     lines.append(f"Native fault declarations: {sum(bool(arms) for arms in by_side)}/{len(by_side)} lane sides."
                  " The JSON lists the arms. Detection requires a faulted build.")

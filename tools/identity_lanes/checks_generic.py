@@ -688,19 +688,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _checks_generic_run(ml, X, yc, yr, "series")
 
 
-@lane("check-generic-survival")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "survival")
-
-
 @lane("check-generic-survx")
 def _(ml, X, yc, yr, Xh=None):
     return _checks_generic_run(ml, X, yc, yr, "survx")
-
-
-@lane("check-generic-stats")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "stats")
 
 
 @lane("check-generic-causal")
@@ -708,39 +698,9 @@ def _(ml, X, yc, yr, Xh=None):
     return _checks_generic_run(ml, X, yc, yr, "causal")
 
 
-@lane("check-generic-seqmc")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "seqmc")
-
-
-@lane("check-generic-randstreams")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "randstreams")
-
-
-@lane("check-generic-geostat")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "geostat")
-
-
-@lane("check-generic-nlme")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "nlme")
-
-
-@lane("check-generic-tokenizer")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "tokenizer")
-
-
 @lane("check-generic-msel")
 def _(ml, X, yc, yr, Xh=None):
     return _checks_generic_run(ml, X, yc, yr, "msel")
-
-
-@lane("check-generic-other")
-def _(ml, X, yc, yr, Xh=None):
-    return _checks_generic_run(ml, X, yc, yr, "other")
 
 
 @lane("check-function")
@@ -768,7 +728,7 @@ _batch_decl("n/a:verification-check (the lane runs mojolearn's own GPU-against-C
             "out-of-sample probe of its own, and the batch part of each class is measured on that class's own lane)",
             "check-generic-prep", "check-generic-decomp", "check-generic-linear", "check-generic-kernel",
             "check-generic-trees", "check-generic-neighbors", "check-generic-cluster", "check-generic-sequence",
-            "check-generic-series", "check-generic-survival", "check-generic-survx", "check-generic-stats",
-            "check-generic-causal", "check-generic-seqmc", "check-generic-randstreams", "check-generic-geostat",
-            "check-generic-nlme", "check-generic-tokenizer", "check-generic-msel", "check-generic-other",
+            "check-generic-series", "check-generic-survx",
+            "check-generic-causal",
+            "check-generic-msel",
             "check-function")

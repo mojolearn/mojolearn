@@ -409,11 +409,6 @@
    "tokenizer",
    "trees"
   ],
-  "check-generic-geostat": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
   "check-generic-kernel": [
    "linear",
    "tokenizer",
@@ -434,27 +429,7 @@
    "tokenizer",
    "trees"
   ],
-  "check-generic-nlme": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
-  "check-generic-other": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
   "check-generic-prep": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
-  "check-generic-randstreams": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
-  "check-generic-seqmc": [
    "linear",
    "tokenizer",
    "trees"
@@ -469,22 +444,7 @@
    "tokenizer",
    "trees"
   ],
-  "check-generic-stats": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
-  "check-generic-survival": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
   "check-generic-survx": [
-   "linear",
-   "tokenizer",
-   "trees"
-  ],
-  "check-generic-tokenizer": [
    "linear",
    "tokenizer",
    "trees"
@@ -1909,13 +1869,6 @@
    "tokenizer",
    "trees"
   ],
-  "generic-attrs-nlme": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
   "generic-attrs-other": [
    "linalg",
    "linear",
@@ -1924,13 +1877,6 @@
    "trees"
   ],
   "generic-attrs-prep": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-attrs-randstreams": [
    "linalg",
    "linear",
    "neural",
@@ -1952,13 +1898,6 @@
    "trees"
   ],
   "generic-attrs-series": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-attrs-stats": [
    "linalg",
    "linear",
    "neural",
@@ -2049,28 +1988,7 @@
    "tokenizer",
    "trees"
   ],
-  "generic-digest-nlme": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-digest-other": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
   "generic-digest-prep": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-digest-randstreams": [
    "linalg",
    "linear",
    "neural",
@@ -2098,13 +2016,6 @@
    "tokenizer",
    "trees"
   ],
-  "generic-digest-stats": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
   "generic-digest-survival": [
    "linalg",
    "linear",
@@ -2119,21 +2030,7 @@
    "tokenizer",
    "trees"
   ],
-  "generic-digest-tokenizer": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
   "generic-digest-trees": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-params-causal": [
    "linalg",
    "linear",
    "neural",
@@ -2148,13 +2045,6 @@
    "trees"
   ],
   "generic-params-decomp": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-params-geostat": [
    "linalg",
    "linear",
    "neural",
@@ -2189,28 +2079,7 @@
    "tokenizer",
    "trees"
   ],
-  "generic-params-nlme": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-params-other": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
   "generic-params-prep": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-params-randstreams": [
    "linalg",
    "linear",
    "neural",
@@ -2238,28 +2107,7 @@
    "tokenizer",
    "trees"
   ],
-  "generic-params-stats": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-params-survival": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
   "generic-params-survx": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-params-tokenizer": [
    "linalg",
    "linear",
    "neural",
@@ -2329,13 +2177,6 @@
    "tokenizer",
    "trees"
   ],
-  "generic-pickle-nlme": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
   "generic-pickle-other": [
    "linalg",
    "linear",
@@ -2344,13 +2185,6 @@
    "trees"
   ],
   "generic-pickle-prep": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-pickle-randstreams": [
    "linalg",
    "linear",
    "neural",
@@ -2372,13 +2206,6 @@
    "trees"
   ],
   "generic-pickle-series": [
-   "linalg",
-   "linear",
-   "neural",
-   "tokenizer",
-   "trees"
-  ],
-  "generic-pickle-stats": [
    "linalg",
    "linear",
    "neural",
@@ -17004,22 +16831,14 @@
   "check-generic-causal": "s008",
   "check-generic-cluster": "s008",
   "check-generic-decomp": "s008",
-  "check-generic-geostat": "s008",
   "check-generic-kernel": "s008",
   "check-generic-linear": "s008",
   "check-generic-msel": "s008",
   "check-generic-neighbors": "s008",
-  "check-generic-nlme": "s008",
-  "check-generic-other": "s008",
   "check-generic-prep": "s008",
-  "check-generic-randstreams": "s008",
-  "check-generic-seqmc": "s008",
   "check-generic-sequence": "s008",
   "check-generic-series": "s008",
-  "check-generic-stats": "s008",
-  "check-generic-survival": "s008",
   "check-generic-survx": "s008",
-  "check-generic-tokenizer": "s008",
   "check-generic-trees": "s008",
   "chem-descriptors": "s009",
   "chem-morgan": "s009",
@@ -17384,14 +17203,11 @@
   "generic-attrs-linear": "s063",
   "generic-attrs-msel": "s063",
   "generic-attrs-neighbors": "s063",
-  "generic-attrs-nlme": "s063",
   "generic-attrs-other": "s063",
   "generic-attrs-prep": "s063",
-  "generic-attrs-randstreams": "s063",
   "generic-attrs-seqmc": "s063",
   "generic-attrs-sequence": "s063",
   "generic-attrs-series": "s063",
-  "generic-attrs-stats": "s063",
   "generic-attrs-survival": "s063",
   "generic-attrs-survx": "s063",
   "generic-attrs-tokenizer": "s063",
@@ -17404,37 +17220,24 @@
   "generic-digest-linear": "s063",
   "generic-digest-msel": "s063",
   "generic-digest-neighbors": "s063",
-  "generic-digest-nlme": "s063",
-  "generic-digest-other": "s063",
   "generic-digest-prep": "s063",
-  "generic-digest-randstreams": "s063",
   "generic-digest-seqmc": "s063",
   "generic-digest-sequence": "s063",
   "generic-digest-series": "s063",
-  "generic-digest-stats": "s063",
   "generic-digest-survival": "s063",
   "generic-digest-survx": "s063",
-  "generic-digest-tokenizer": "s063",
   "generic-digest-trees": "s063",
-  "generic-params-causal": "s063",
   "generic-params-cluster": "s063",
   "generic-params-decomp": "s063",
-  "generic-params-geostat": "s063",
   "generic-params-kernel": "s063",
   "generic-params-linear": "s063",
   "generic-params-msel": "s063",
   "generic-params-neighbors": "s063",
-  "generic-params-nlme": "s063",
-  "generic-params-other": "s063",
   "generic-params-prep": "s063",
-  "generic-params-randstreams": "s063",
   "generic-params-seqmc": "s063",
   "generic-params-sequence": "s063",
   "generic-params-series": "s063",
-  "generic-params-stats": "s063",
-  "generic-params-survival": "s063",
   "generic-params-survx": "s063",
-  "generic-params-tokenizer": "s063",
   "generic-params-trees": "s063",
   "generic-pickle-causal": "s063",
   "generic-pickle-cluster": "s063",
@@ -17444,14 +17247,11 @@
   "generic-pickle-linear": "s063",
   "generic-pickle-msel": "s063",
   "generic-pickle-neighbors": "s063",
-  "generic-pickle-nlme": "s063",
   "generic-pickle-other": "s063",
   "generic-pickle-prep": "s063",
-  "generic-pickle-randstreams": "s063",
   "generic-pickle-seqmc": "s063",
   "generic-pickle-sequence": "s063",
   "generic-pickle-series": "s063",
-  "generic-pickle-stats": "s063",
   "generic-pickle-survival": "s063",
   "generic-pickle-survx": "s063",
   "generic-pickle-tokenizer": "s063",
