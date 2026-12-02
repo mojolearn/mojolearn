@@ -20,7 +20,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr, transfer_download_f32_into, transfer_download_list, TRANSFER_TIER_IDENTICAL
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
@@ -160,11 +160,19 @@ def _up64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DTyp
 
 def _down64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
     """The first `n` words of `buf` into the caller's float64 array at `addr` (bit for bit)."""
-    var got = transfer_download_list[DType.uint64](ctx, buf, n)
+    # lane audit-e-rest: one device-to-host copy straight into the caller's array (was a download into a List and a
+    # host loop over its words)
+    if n <= 0:
+        return
     var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr)
-    for i in range(n):  # host conversion (over one output's words, once per call)
-        dst[i] = got[i]
-    _ = got^
+    if n == len(buf):
+        ctx.enqueue_copy(dst_ptr=dst, src_buf=buf)
+        ctx.synchronize()
+    else:
+        var view = buf.create_sub_buffer[DType.uint64](0, n)
+        ctx.enqueue_copy(dst_ptr=dst, src_buf=view)
+        ctx.synchronize()
+        _ = view^
 
 
 def opt_words32(p: List[Int]) -> List[Int32]:
