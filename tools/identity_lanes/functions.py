@@ -515,7 +515,7 @@ _batch_decl(_FUNCTIONS_BATCH_NA, "fn-chi2", "fn-rank-genes-groups", "fn-f-classi
             "fn-mutual-info-classif", "fn-mutual-info-regression", "fn-connected-components", "fn-kpss-test",
             "fn-select-d", "fn-refine", "fn-spectral-embedding", "fn-resample-bootstrap",
             "fn-resample-permutation-test", "fn-resample-monte-carlo", "fn-resample-resample",
-            "fn-resample-indices", "fn-rank-genes-logreg")
+            "fn-resample-indices", "fn-rank-genes-logreg", "fn-rankdata")
 
 
 @lane("fn-rankdata")

@@ -566,6 +566,46 @@ def test_what_cannot_be_split_owes_every_lane(tmp_path):
     assert lanes == H_LANES and "not in this clone" in why["frag-a"]
 
 
+def test_a_batch_na_sentence_for_an_undeclared_lane_owes_nothing(tmp_path):
+    # lane admit-batch-decl (2026-12-02): `_batch_decl("n/a:...", lanes)` was import-time code (core), so declaring
+    # fn-rankdata's missing batch owed all 1107 lanes. A new sentence for a lane that had none owes nothing (the
+    # admission takes its recorded n/a:UNDECLARED as the sentence: tools/admit_batch_decl.py), in its own fragment
+    # or appended to an existing declaration; a changed or removed sentence owes that lane only; a callable or a
+    # `revision=` declaration stays import-time code and owes every lane.
+    repo, c0 = harness_repo(tmp_path)
+    c1 = edit(repo, "tools/identity_lanes/gamma.py", "_GAMMA_N = 5\n", '_GAMMA_N = 5\n_GAMMA_NA = "n/a:gamma (whole)"\n')
+    base = hkey(tmp_path, repo, c1, "a.whl")
+    c2 = edit(repo, "tools/identity_lanes/alpha.py", "    return _alpha_rows(6)\n",
+              '    return _alpha_rows(6)\n\n\n_batch_decl("n/a:alpha (a whole-input function)", "frag-a")\n')
+    k2 = hkey(tmp_path, repo, c2, "b.whl")
+    assert owed(base, k2, repo)[0] == []
+    c3 = edit(repo, "tools/identity_lanes/alpha.py", 'function)", "frag-a")', 'function)", "frag-a", "frag-a2")')
+    assert owed(base, hkey(tmp_path, repo, c3, "c.whl"), repo)[0] == []
+    c4 = edit(repo, "tools/identity_lanes/gamma.py", "    return fixture(_GAMMA_N)\n",
+              "    return fixture(_GAMMA_N)\n\n\n_batch_decl(_GAMMA_NA, \"frag-c\")\n")
+    k4 = hkey(tmp_path, repo, c4, "d.whl")
+    assert owed(base, k4, repo)[0] == []
+    # the sentence changed: that lane only, named
+    c5 = edit(repo, "tools/identity_lanes/alpha.py", "n/a:alpha (a whole-input function)", "n/a:alpha (other)")
+    k5 = hkey(tmp_path, repo, c5, "e.whl")
+    lanes, why = owed(k4, k5, repo)
+    assert lanes == ["frag-a", "frag-a2"] and "its batch declaration" in why["frag-a"]
+    # removed: owed too (its records carry a sentence the harness no longer writes)
+    c6 = edit(repo, "tools/identity_lanes/gamma.py", "\n\n\n_batch_decl(_GAMMA_NA, \"frag-c\")\n", "\n")
+    assert owed(k5, hkey(tmp_path, repo, c6, "f.whl"), repo)[0] == ["frag-c"]
+    # a callable declaration and a revision= declaration are import-time code: every lane
+    for i, decl in enumerate(['_batch_decl(_alpha_rows, "frag-b")', '_batch_decl("n/a:b", "frag-b", revision="r")']):
+        k = hkey(tmp_path, repo, git(repo, "rev-parse", "HEAD"), "g%d.whl" % i)
+        c = edit(repo, "tools/identity_lanes/beta.py", "    return _alpha_rows(rows)\n",
+                 "    return _alpha_rows(rows)\n\n\n%s\n" % decl)
+        assert owed(k, hkey(tmp_path, repo, c, "h%d.whl" % i), repo)[0] == H_LANES, decl
+        edit(repo, "tools/identity_lanes/beta.py", "\n\n\n%s\n" % decl, "\n")
+    # a comment beside a sentence is still a fragment byte change for its lanes
+    k = hkey(tmp_path, repo, git(repo, "rev-parse", "HEAD"), "i.whl")
+    c = edit(repo, "tools/identity_lanes/alpha.py", '_batch_decl("n/a:alpha', '# a note\n_batch_decl("n/a:alpha')
+    assert owed(k, hkey(tmp_path, repo, c, "j.whl"), repo)[0] == ["frag-a", "frag-a2", "frag-b", "frag-d"]
+
+
 def test_a_stored_record_of_the_older_format_is_judged_per_lane(tmp_path):
     # a record kept before this change: its key has the harness map and the bucket digests, no member_bucket. Its
     # harness is read from the blobs it names, so a bump owes one lane, and a family member change only its family

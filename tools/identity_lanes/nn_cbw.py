@@ -187,3 +187,5 @@ def _(ml, X, yc, yr, Xh=None):
         surrogate=np.asarray([[m["difference"], m["expected_max"], m["worst"]] for m in surrogate], dtype=np.float32),
     )
     return _fit({name: _h(value) for name, value in parts.items()})
+_batch_decl("n/a:program-endpoints (a user-defined backward rule in a recording session and a saved program "
+            "trained one step; the gradients and parameters are parts, digested whole)", "nn-cbw-custom-vjp")

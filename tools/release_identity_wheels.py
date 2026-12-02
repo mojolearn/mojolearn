@@ -48,6 +48,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SUMMARY = "identity-wheels.json"
+#: the admission tooling run from HEAD inside the frozen admission tree (admit_records; never committed there)
+ADMIT_TOOLING = ("tools/admit_identity_columns.sh", "tools/identity_columns.py", "tools/release_content_key.py",
+                 "tools/admit_batch_decl.py")
 #: the default NVIDIA columns: what main records today (the native sm_89 column and the PTX column)
 DEFAULT_NVIDIA_COLUMNS = ("nvidia", "ptx")
 #: the device slug of each vendor's column labels (MOJOLEARN_IDENTITY_LABEL_<VENDOR> overrides); only the label
@@ -1618,8 +1621,30 @@ class IdentityOnWheels:
             if (unpacked / "mojolearn" / "__init__.py").is_file():
                 env["ADMIT_WHEEL_PACKAGE"] = str(unpacked / "mojolearn")
         # the script is the tooling's (HEAD), copied into the frozen tree and run there (it cds to its own root):
-        # the source is frozen, the tooling runs from HEAD; the copy is never committed (only the NEXT paths are)
-        shutil.copy2(ROOT / "tools" / "admit_identity_columns.sh", tree / "tools" / "admit_identity_columns.sh")
+        # the source is frozen, the tooling runs from HEAD; the copy is never committed (only the NEXT paths are).
+        # The reuse-check it runs is the tooling's too (lane admit-content-key, 2026-12-02: the frozen tree's
+        # identity_columns.py had no --content-keys), with the content-key module it imports.
+        for tool in ADMIT_TOOLING:
+            shutil.copy2(ROOT / tool, tree / tool)
+        # THE CONTENT KEY AT THE ADMISSION (lane admit-content-key, 2026-12-02; AGENTS.md part 4: "a verdict is reused
+        # automatically for the same bytes"): the 0.9.0 run TOOK Apple and CPU records of the same content from the
+        # advance store and its reuse-check then refused them because their lane closure had moved since the commit
+        # they were made at. The reuse-check now admits a taken record's rows for the lanes its stored key covers
+        # under the key of this freeze's wheels (computed there from these wheel sets at this commit).
+        import release_content_key as K
+        keys_file = self.identity_dir() / "reuse-content-keys.json"
+        K.write_reuse_keys(keys_file, self.commit, self.identity_dir() / "taken",
+                           {cls: self.advance_wheels(cls) for cls in ("apple", "cpu", "nvidia", "ptx", "amd")})
+        env["REUSE_CONTENT_KEYS"] = str(keys_file)
+        # THE TOOLING'S BATCH DECLARATIONS (lane admit-batch-decl, 2026-12-02): a lane the frozen harness left without
+        # a batch declaration recorded `n/a:UNDECLARED` on every column and the admission refused it (0.9.0:
+        # `fn-rankdata/base: missing parts ['batch']`). The admission takes that value as the n/a sentence the
+        # TOOLING's harness (HEAD) declares for the lane, when every column carries it (tools/admit_batch_decl.py).
+        import admit_batch_decl as B
+        decls_file = self.identity_dir() / "batch-decls.json"
+        decls = B.declarations(ROOT)
+        decls_file.write_text(json.dumps(decls, indent=1, sort_keys=True) + "\n")
+        env["BATCH_DECLS"] = str(decls_file)
         # CROSS-VENDOR AGREEMENT IN FULL (AGENTS.md part 4): every lane is selected, the kept families' too, so the
         # admission regenerates and compares every lane's columns, new records and kept ones together (a kept lane
         # keeps its committed records; a part without agreeing Apple, NVIDIA, AMD and cpu columns is refused)

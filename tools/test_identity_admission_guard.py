@@ -300,6 +300,9 @@ if a[0].endswith("identity_columns.py"):
     else:
         pathlib.Path(a[a.index("--out")+1]).write_text("{}")
     raise SystemExit(0)
+if a[0].endswith("admit_batch_decl.py") and a[1] == "emit":
+    # the table build goes through the batch declaration overlay (tools/admit_batch_decl.py): the verify it runs
+    a = ["-m", "mojolearn", "verify"] + a[a.index("--") + 1:]
 if a[:3] == ["-m", "mojolearn", "verify"]:
     if "--emit-reference" in a:
         assert "--reference-table" in a and a[a.index("--lanes")+1] == "selected"

@@ -44,3 +44,7 @@ def _(ml, X, yc, yr, Xh=None):
         program_checks(answers, public, ("run_dynamic", "profile", "run_if", "while_loop",
                                          "vjp_if", "vjp_while", "save_control", "fit_if", "distribute", "partition"))
     return _fit(answers.parts)
+
+
+_batch_decl("n/a:program-endpoints (fixed session operations and program control flow on bounded public "
+            "fixtures; every output is a part, digested whole)", "ops-public-tensor-math", "ops-public-control-graph")

@@ -247,3 +247,8 @@ def _(ml, X, yc, yr, Xh=None):
         parts[name + "_stream"] = _h(np.asarray(first), np.asarray(second), np.asarray(state[0]))
     Xhs = _sequence_seq(Xh, rows=n * t, t=t, d=d)
     return _fit(parts, gru_clf, lambda e: (e.predict_proba(Xhs),))
+
+
+_batch_decl("n/a:training-step (partial_fit from trained parameters and optimizer state, and step() in two "
+            "pieces against the one-call answers; losses, parameters, streamed scores and states are parts)",
+            "sequence-rnn-partial-step")

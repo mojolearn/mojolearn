@@ -135,7 +135,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 _batch_decl("n/a:training-trajectory (the lane compares full optimizer updates and checkpoint resume)",
-            "sequence-optim-adafactor")
+            "sequence-optim-adafactor", "sequential-param-groups", "training-param-groups-device")
 
 
 @lane("training-param-groups-device")

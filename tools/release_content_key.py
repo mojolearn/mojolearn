@@ -557,6 +557,85 @@ def _string_prefixes(node):
     return None
 
 
+#: the harness's batch declaration call (identity_break._batch_decl(spec, *lanes, revision=None))
+BATCH_DECL = "_batch_decl"
+
+
+def _string_constants(body):
+    """{name: text} of the module-level names BODY binds exactly once, by a plain `name = "<str>"` assignment."""
+    counts, texts = {}, {}
+    for stmt in body:
+        for x in ast.walk(stmt):
+            if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store):
+                counts[x.id] = counts.get(x.id, 0) + 1
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) \
+                and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+            texts[stmt.targets[0].id] = stmt.value.value
+    return {n: t for n, t in texts.items() if counts.get(n) == 1}
+
+
+def batch_na_decl(stmt, consts):
+    """{lane: n/a text} when STMT is a top-level `_batch_decl("n/a:<reason>", "lane", ...)` (the spec a string
+    literal or a module-level string constant of CONSTS, every lane a string literal, no `revision=`), else None.
+
+    THE BATCH N/A DECLARATION IS PER LANE (lane admit-batch-decl, 2026-12-02). Such a statement only stores a sentence
+    in BATCH for the lanes it names: no train, infer or model hash can read it, and it computes nothing (recording
+    again would write the same sentence, and the admission takes a lane's recorded `n/a:UNDECLARED` as its current
+    string declaration: tools/admit_batch_decl.py). As import-time code it was CORE, so declaring fn-rankdata's
+    missing batch owed every one of the 1107 lanes. It is now each named lane's own `batch_na` entry (lane_view)
+    and is cut from the fragment's import code and its per-lane text (fragment_text_key). A callable spec, a
+    computed name, a starred lane or a `revision=` is not one: it stays a statement (core), fail closed."""
+    if not (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)):
+        return None
+    call = stmt.value
+    if not (isinstance(call.func, ast.Name) and call.func.id == BATCH_DECL) or call.keywords or len(call.args) < 2:
+        return None
+    spec = call.args[0]
+    if isinstance(spec, ast.Constant) and isinstance(spec.value, str):
+        text = spec.value
+    elif isinstance(spec, ast.Name):
+        text = consts.get(spec.id)
+    else:
+        return None
+    if not isinstance(text, str) or not text.startswith("n/a:") or len(text) <= 4:
+        return None
+    names = [a.value for a in call.args[1:] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    if len(names) != len(call.args) - 1 or len(set(names)) != len(names):
+        return None
+    return {n: text for n in names}
+
+
+def fragment_text_key(text, tree, decls):
+    """The fragment's text with each batch n/a declaration statement of DECLS (top-level statements) cut out, with
+    the blank lines between it and its neighbouring statements (outside any statement, so never inside a string),
+    as a digest: what a lane of the fragment rests on besides its `batch_na` entry. Everything else, comments
+    included, is compared byte for byte, as the blob was."""
+    lines = text.split("\n")
+    drop = set()
+    body = tree.body
+
+    def start(s):
+        return min([s.lineno] + [d.lineno for d in getattr(s, "decorator_list", None) or ()])
+
+    for i, stmt in enumerate(body):
+        if stmt not in decls:
+            continue
+        lo, hi = start(stmt) - 1, stmt.end_lineno          # 0-based [lo, hi)
+        drop.update(range(lo, hi))
+        floor = body[i - 1].end_lineno if i > 0 else 0
+        j = lo - 1
+        while j >= floor and not lines[j].strip():
+            drop.add(j)
+            j -= 1
+        ceil = start(body[i + 1]) - 1 if i + 1 < len(body) else len(lines)
+        j = hi
+        while j < ceil and not lines[j].strip():
+            drop.add(j)
+            j += 1
+    kept = "\n".join(line for k, line in enumerate(lines) if k not in drop)
+    return "text:" + sha256_bytes(kept.rstrip("\n").encode("utf-8"))
+
+
 def fragment_facts(text):
     """What a lane fragment's text says about the lanes, read without running it (one unit of harness_view):
     dict(lanes, defs, refs, lane_refs, dynamic (why or ""), whole (why or ""), table_refs, items), where `items` is
@@ -632,7 +711,16 @@ def fragment_facts(text):
     refs = set(refs)
     refs.discard("_")
     items = []
+    consts = _string_constants(tree.body)
+    batch_na, decl_stmts = {}, set()
     for stmt in tree.body:
+        decl = batch_na_decl(stmt, consts)
+        if decl is not None and not set(decl) & set(batch_na):
+            batch_na.update(decl)
+            decl_stmts.add(stmt)
+    for stmt in tree.body:
+        if stmt in decl_stmts:
+            continue   # a lane's batch n/a sentence: its `batch_na` entry, not import-time code (batch_na_decl)
         if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant):
             continue   # a docstring or a bare constant: does nothing
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -648,7 +736,8 @@ def fragment_facts(text):
         else:
             items.append(("stmt", _dump(stmt), sorted(_loads([stmt]))))
     return dict(lanes=sorted(lanes), defs=sorted(defs), refs=sorted(refs), lane_refs=sorted(lane_refs),
-                dynamic="; ".join(dynamic[:3]), whole="; ".join(whole[:3]), table_refs=table_refs, items=items)
+                dynamic="; ".join(dynamic[:3]), whole="; ".join(whole[:3]), table_refs=table_refs, items=items,
+                batch_na=sorted(batch_na.items()), text_key=fragment_text_key(text, tree, decl_stmts))
 
 
 def core_facts(data):
@@ -860,8 +949,16 @@ def harness_view(hmap, root=ROOT, workers=None):
                     seen.add(f)
                     todo.append(f)
         reach[g] = sorted(seen)
+    # a lane's batch n/a sentence and each fragment's text without those statements (batch_na_decl): a fragment the
+    # facts could not read keeps its blob; a lane declared twice is not split (its entry reads every declaration)
+    batch_na = {}
+    for f in frags:
+        for lane, text in ff[f].get("batch_na") or ():
+            batch_na.setdefault(lane, []).append(text)
     view.update(lane_fragments={lane: sorted(fs) for lane, fs in registers.items()}, reach=reach,
-                dynamic={f: ff[f]["dynamic"] for f in frags if ff[f].get("dynamic")})
+                dynamic={f: ff[f]["dynamic"] for f in frags if ff[f].get("dynamic")},
+                batch_na={lane: (texts[0] if len(texts) == 1 else sorted(texts)) for lane, texts in batch_na.items()},
+                text_keys={f: ff[f].get("text_key") or "blob:" + hmap[f] for f in frags})
     _VIEWS[stamp] = view
     return view
 
@@ -872,8 +969,10 @@ def lane_view(view, lane):
     reach = set()
     for f in view["lane_fragments"].get(lane, ()):
         reach |= set(view["reach"].get(f, (f,)))
+    keys = view.get("text_keys") or {}
     return dict(tables={t: (view["tables"].get(t) or {}).get(lane) for t in sorted(view["tables"])},
-                fragments={f: view["blobs"].get(f) for f in sorted(reach)})
+                fragments={f: keys.get(f) or view["blobs"].get(f) for f in sorted(reach)},
+                batch_na=(view.get("batch_na") or {}).get(lane))
 
 
 def harness_owed(old, new, lanes, root=ROOT):
@@ -898,10 +997,17 @@ def harness_owed(old, new, lanes, root=ROOT):
     owed = {}
     for lane in lanes:
         a, b = lane_view(vo, lane), lane_view(vn, lane)
+        # A lane the old harness did not declare (its records read batch `n/a:UNDECLARED`) and the new one declares
+        # with an n/a SENTENCE owes nothing: the admission takes the recorded n/a:UNDECLARED as that declaration
+        # (tools/admit_batch_decl.py). Any other change of the declaration (a sentence changed or removed) owes it.
+        if a.get("batch_na") is None and isinstance(b.get("batch_na"), str):
+            a = dict(a, batch_na=b["batch_na"])
         if a == b:
             continue
         what = ["%s[%r]" % (t, lane) for t in sorted(set(a["tables"]) | set(b["tables"]))
                 if a["tables"].get(t) != b["tables"].get(t)]
+        if a.get("batch_na") != b.get("batch_na"):
+            what.append("its batch declaration")
         fa, fb = a["fragments"], b["fragments"]
         what += [f for f in sorted(set(fa) | set(fb)) if fa.get(f) != fb.get(f)]
         owed[lane] = "the harness changed for this lane: " + ", ".join(what[:4])
@@ -1109,6 +1215,141 @@ def presumed(store, kind, commit, root=ROOT, accept=None):
         return None
     return next((e for e in entries(store, kind) if e["manifest"]["key"].get("harness_digest") == h
                  and (accept is None or accept(e["manifest"]))), None)
+
+
+# ---------------------------------------------------------------- the admission of taken records (reuse-check)
+#: the file tools/release_identity_wheels.py writes before the admission (REUSE_CONTENT_KEYS of
+#: tools/admit_identity_columns.sh, `identity_columns.py reuse-check --content-keys`)
+REUSE_KEYS_SCHEMA = "mojolearn.reuse-content-keys.v1"
+#: a record's device class -> the column its content key is computed for (the PTX column is the NVIDIA box job's)
+CLASS_COLUMN = {"nvidia": "nvidia", "ptx": "nvidia", "amd": "amd", "apple": "apple", "cpu": "cpu"}
+
+
+def write_reuse_keys(path, commit, taken, wheel_sets):
+    """Write the reuse-check's content-key input: the release COMMIT (its harness and family map), the TAKEN
+    directory (taken/<kind>/<entry>/ with each entry's advance.json and record files) and {class: [[wheel, ...]]},
+    the wheel sets each column's release key is computed from (release_identity_wheels.advance_wheels). The keys
+    themselves are not written: the reuse-check computes them from these wheels, so the file names inputs only."""
+    doc = dict(schema=REUSE_KEYS_SCHEMA, commit=commit, taken=str(taken),
+               wheels={c: [[str(w) for w in ws] for ws in sets] for c, sets in sorted(wheel_sets.items()) if sets})
+    Path(path).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    return path
+
+
+def _taken_index(taken):
+    """{record sha256: (entry dir, manifest)} over every *.identical.json of every taken/<kind>/<entry>/ whose
+    advance.json is a store manifest with a content key (the files hashed across threads: hashlib frees the GIL)."""
+    from concurrent.futures import ThreadPoolExecutor
+    rows = []
+    for d in sorted(Path(taken).glob("*/*")):
+        if not d.is_dir() or d.name.startswith("."):
+            continue
+        try:
+            m = json.loads((d / MANIFEST).read_text())
+        except (OSError, ValueError):
+            continue
+        if m.get("schema") != STORE_SCHEMA or not isinstance(m.get("key"), dict):
+            continue
+        rows += [(p, d, m) for p in sorted(d.rglob("*.identical.json"))]
+    with ThreadPoolExecutor(max_workers=max(1, min(len(rows), os.cpu_count() or 1))) as pool:
+        shas = list(pool.map(lambda r: sha256_file(r[0]), rows))
+    out = {}
+    for sha, (_p, d, m) in zip(shas, rows):
+        out.setdefault(sha, (d, m))
+    return out
+
+
+def admit_by_content(doc_path, records, root=ROOT, fam=None):
+    """THE CONTENT KEY ADMITS A TAKEN RECORD'S LANES (lane admit-content-key, 2026-12-02: the 0.9.0 release took
+    Apple and CPU records of the same content from the advance store and its admission then refused them, because
+    their lane closure had changed since the commit they were made at: same wheel bytes, same harness, same result,
+    AGENTS.md part 4 "a verdict is reused automatically for the same bytes").
+
+    RECORDS: [dict(path, cls, lanes)], the older incoming rows still owed. A row's lanes are admitted when its file is
+    byte for byte a record file of an entry under the doc's `taken` directory, and the entry's stored key `covered`s
+    the lane under the key of the release's wheels for the row's class (computed here from the doc's wheel sets with
+    the harness and family map at the doc's commit), the lane is in the entry's manifest lanes, and none of the
+    entry's cells of the lane is unusable (unusable_lanes). Everything else fails closed: no file, an unreadable or
+    foreign file, no wheels for the class, a key not computed, a record no entry holds: nothing admitted.
+
+    Returns ({path: sorted admitted lanes}, {path: key12 of the entry that admitted them}, [notes])."""
+    notes = []
+    try:
+        doc = json.loads(Path(doc_path).read_text())
+        if not isinstance(doc, dict) or doc.get("schema") != REUSE_KEYS_SCHEMA:
+            raise ValueError("schema %r" % (doc.get("schema") if isinstance(doc, dict) else type(doc).__name__))
+        commit, taken, wheels = doc.get("commit"), doc.get("taken"), doc.get("wheels")
+        if not (isinstance(commit, str) and commit) or not (isinstance(taken, str) and taken) \
+                or not isinstance(wheels, dict):
+            raise ValueError("commit, taken and wheels are required")
+    except (OSError, ValueError) as exc:
+        return {}, {}, ["content keys %s not read (%s): nothing admitted by content key" % (doc_path, exc)]
+    try:
+        fam = fam or load_families(commit, root)
+    except Exception as exc:   # fail closed: no family map, no buckets, nothing covered
+        return {}, {}, ["family map at %s not read (%s): nothing admitted by content key" % (commit[:12], exc)]
+    index = _taken_index(taken)
+    by_entry = {}
+    for r in records:
+        try:
+            sha = sha256_file(r["path"])
+        except OSError as exc:
+            notes.append("%s not read (%s)" % (r["path"], exc))
+            continue
+        hit = index.get(sha)
+        if hit is None:
+            notes.append("%s: no taken record holds these bytes" % Path(r["path"]).name)
+            continue
+        by_entry.setdefault(str(hit[0]), (hit, []))[1].append(r)
+    # the release's keys: each wheel set of each class the rows need keyed once, the sets across threads
+    classes = sorted({r["cls"] for _hit, rs in by_entry.values() for r in rs})
+    sets_of = {}
+    for cls in classes:
+        sets = wheels.get(cls)
+        ok_sets = [tuple(ws) for ws in sets if isinstance(ws, list) and ws and all(isinstance(w, str) for w in ws)] \
+            if isinstance(sets, list) else []
+        if not ok_sets:
+            notes.append("%s: no release wheels named: nothing admitted by content key" % cls)
+        sets_of[cls] = [(CLASS_COLUMN.get(cls, cls), ws) for ws in ok_sets]
+    items = sorted({item for v in sets_of.values() for item in v})
+
+    def one(item):
+        column, ws = item
+        try:
+            return column_key(column, list(ws), commit, root, fam)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+            notes.append("the %s key of %s not computed (%s)" % (column, ", ".join(Path(w).name for w in ws), exc))
+            return None
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(1, min(len(items), os.cpu_count() or 1))) as pool:
+        computed = dict(zip(items, pool.map(one, items)))
+    class_keys = {cls: [computed[i] for i in v if computed.get(i)] for cls, v in sets_of.items()}
+    # each row's candidate lanes: in its entry's manifest, no unusable cell there
+    groups = {}   # (stored key digest, class) -> (stored key, [(row, candidate lanes)])
+    for _d, ((entry, manifest), rows) in sorted(by_entry.items()):
+        recorded = set(manifest.get("lanes") or [])
+        bad = unusable_lanes(entry)
+        for r in rows:
+            lanes = sorted(l for l in r["lanes"] if l in recorded and l not in bad and "*" not in bad)
+            if lanes and class_keys.get(r["cls"]):
+                g = groups.setdefault((str(manifest["key"].get("digest")), r["cls"]), (manifest["key"], []))
+                g[1].append((r, lanes))
+    admitted, via = {}, {}
+    # one `covered` per stored key and class over the union of its rows' lanes (a lane's verdict depends only on
+    # the two keys and the lane), the best of the release's keys for the class
+    for (sdig, cls), (skey, rows) in sorted(groups.items()):
+        union = sorted({l for _r, lanes in rows for l in lanes})
+        best = set()
+        for k in class_keys[cls]:
+            ok, _why = covered(skey, k, union, fam, root)
+            if len(ok) > len(best):
+                best = set(ok)
+        for r, lanes in rows:
+            got = sorted(best.intersection(lanes))
+            if got:
+                admitted[r["path"]] = got
+                via[r["path"]] = sdig[:12]
+    return admitted, via, notes
 
 
 def main(argv=None):

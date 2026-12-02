@@ -71,6 +71,8 @@
 # Environment: PYTHON (default `pixi run -e default python`, else python3),
 #   ADMIT_DATE (default today UTC), REF_TAG (directory suffix, default 0836), EVIDENCE (default
 #   ~/mojolearn-evidence/ref-regen/<date>) for the long logs.
+#   REUSE_CONTENT_KEYS: the release's content-key file for the reuse-check (identity_columns.py
+#   reuse-check --content-keys; written by tools/release_identity_wheels.py admit_records).
 # Commits nothing; prints the git commands to run.
 set -uo pipefail
 
@@ -285,7 +287,16 @@ if [ "$ncommits" != 1 ]; then
         # incremental records of the changed lanes. Every lane an older record
         # carries is superseded by a newer record of its class, or its closure
         # (tools/lane_select.py) is unchanged since that record's commit.
-        "${PY[@]}" tools/identity_columns.py reuse-check --commit "$C" "${files[@]}" > "$EVID/reuse-check.txt" 2>&1
+        # REUSE_CONTENT_KEYS (tools/release_identity_wheels.py admit_records, lane admit-content-key 2026-12-02): the
+        # release's content-key input (tools/release_content_key.py write_reuse_keys); a row of a record the release
+        # took from the advance store is admitted for the lanes its content key covers for the release's wheels
+        ck=()
+        if [ -n "${REUSE_CONTENT_KEYS:-}" ]; then
+            [ -f "$REUSE_CONTENT_KEYS" ] || die "REUSE_CONTENT_KEYS=$REUSE_CONTENT_KEYS is not a file"
+            ck=(--content-keys "$REUSE_CONTENT_KEYS")
+        fi
+        "${PY[@]}" tools/identity_columns.py reuse-check --commit "$C" ${ck[@]+"${ck[@]}"} "${files[@]}" \
+            > "$EVID/reuse-check.txt" 2>&1
         rrc=$?
         grep -m 20 -E 'REUSE-' "$EVID/reuse-check.txt" | cut -c1-300
         if [ $rrc != 0 ] && [ -n "${MOJOLEARN_IDENTITY_REUSE_WAIVER:-}" ]; then
@@ -310,7 +321,7 @@ EOF
             rrc=0
         fi
         [ $rrc = 0 ] || die "records name more than one commit and an older record's lane closure changed since its commit ($(head -n 3 "$TMP_CODEDIFF" | tr '\n' ' ')...); see $EVID/reuse-check.txt"
-        echo "records name $ncommits commits; every older row is superseded or its lane closure is unchanged (or owner-waived); admitting under the newest"
+        echo "records name $ncommits commits; every older row is superseded, its lane closure is unchanged or its content key covers it (or owner-waived); admitting under the newest"
     fi
 fi
 git cat-file -e "$C^{commit}" 2>/dev/null || die "commit $C is not in this repository (git fetch origin first)"
@@ -329,8 +340,17 @@ if [ $CHECK_ONLY = 1 ]; then
         case "$f" in "$PREVIEW_INPUTS/"*) record_args+=(--records "$f") ;; esac
     done
 fi
+# THE BATCH DECLARATION (lane admit-batch-decl, 2026-12-02): the table build runs through tools/admit_batch_decl.py,
+# which admits a lane's recorded batch `n/a:UNDECLARED` as the n/a sentence the TOOLING's harness declares for it
+# (BATCH_DECLS: the tooling's declarations, written by tools/release_identity_wheels.py for a frozen tree; unset,
+# this checkout's), only when every column carries it; a callable or no declaration is refused as before.
+emit_cli() {
+    local decls=(); [ -n "${BATCH_DECLS:-}" ] && decls=(--decls "$BATCH_DECLS")
+    env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" \
+        "${PY[@]}" tools/admit_batch_decl.py emit ${decls[@]+"${decls[@]}"} -- "$@"
+}
 candidate() {
-    cli --all --emit-reference "$tmp/table.json" --reference-table "$tmp/base.json" \
+    emit_cli --all --emit-reference "$tmp/table.json" --reference-table "$tmp/base.json" \
         --lanes "$LANES" "$@" > "$tmp/emit.log" 2>&1 \
         || die "emit-reference refused; table unchanged; see $tmp/emit.log"
     "${PY[@]}" tools/identity_admission_guard.py check --base "$tmp/base.json" \
