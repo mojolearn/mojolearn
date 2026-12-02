@@ -405,8 +405,18 @@ checks "$tmp/table.json"
 "${PY[@]}" tools/identity_admission_guard.py publish --base "$tmp/base.json" \
     --candidate "$tmp/table.json" --lanes "$LANES" --destination "$TABLE" \
     > "$tmp/publication.json" || die "table publication refused; see $tmp/publication.json"
+# THE IDENTITY LEDGER AND THE TRAINING COLUMNS (lane verify-ships, 2026-12-02): written from the published table, in
+# the same commit (tools/identity_ledger.py): one row per record the table's cells point at (sha256, lanes, how it was
+# admitted: LEDGER_FACTS, written by tools/release_identity_wheels.py), the admission receipt digests of $DEST, and the
+# release's training GPU columns. `verify` refuses the shipped table unless the ledger covers it.
+ledger_facts=(); [ -n "${LEDGER_FACTS:-}" ] && ledger_facts=(--facts "$LEDGER_FACTS")
+LEDGER_OUT=$("${PY[@]}" tools/identity_ledger.py write --tree "$ROOT" --admission "$DEST" ${ledger_facts[@]+"${ledger_facts[@]}"}) \
+    || die "the identity ledger refused the published table (tools/identity_ledger.py)"
+LEDGER_PATHS=$(printf '%s\n' "$LEDGER_OUT" | sed -n 's/^LEDGER-NEXT //p' | tr ',' ' ')
+[ -n "$LEDGER_PATHS" ] || die "tools/identity_ledger.py wrote nothing"
 echo "NEXT (after SELFTEST rc=0):"
 printf '  git add -- %q %q ' "$DEST" "$TABLE"
+for f in $LEDGER_PATHS; do printf '%q ' "$f"; done
 for f in "${files[@]}"; do
     printf '%q ' "${f#"$ROOT/"}"
     for prov in "${f%/*}"/*.provenance.txt "${f%/*}"/*.source-report.json.gz "${f%/*}"/*.verifier-run.json; do

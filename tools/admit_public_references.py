@@ -21,6 +21,12 @@ Fail closed, nothing weakened:
   endpoints  columns cpu, metal, cuda, hip, all four required, admitted by `_verify_api_runner.admit` of TREE (the
              canonical NVIDIA capture executes every endpoint, every column equal to it, fixture sources equal to
              TREE's); every other CPU-side capture must equal the admitted CPU column on the endpoints both executed.
+  card       (lane verify-ships, 2026-12-02) the pinned k-means stage card `verify --emit-reference` writes, from the
+             apple, nvidia and amd columns, all three required: each an identical-mode card with provenance and no
+             FILL-IN token, the three at ONE known commit and profile, and the nvidia and amd cards IDENTICAL to the
+             apple one under TREE's comparator (tools/identity_trace_diff.py, the one `install-reference` uses). The
+             apple card is written to mojolearn/reference_cards/kmeans.identical.fp32.v1.card with the two
+             confirmations appended, replacing the placeholder; the repack ships it.
   Two captures of one column must agree too. A missing column leaves that reference OWED (nothing written, exit 3,
   the self-test then still reads OWED); a disagreement is a bug to fix in code: exit 1, nothing written.
 TREE's modules are loaded by path under a bare package stub (no bindings: admission is a pure function of the
@@ -42,6 +48,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = Path("python") / "mojolearn"
 TAPE_FILE = PACKAGE / "_verification_light_reference.py"
 API_FILE = PACKAGE / "_verification_api_reference.py"
+CARD_FILE = PACKAGE / "reference_cards" / "kmeans.identical.fp32.v1.card"
+#: what `python -m mojolearn verify` refuses a card for (python/mojolearn/_verify.py PLACEHOLDER_TOKEN)
+PLACEHOLDER_TOKEN = "FILL-IN"
+CARD_KEYS = ("profile", "produced-at", "commit", "numeric-mode", "host", "device", "mojolearn-version")
 #: column -> the vendor key of the GPU-side captures
 VENDOR = dict(apple="metal", nvidia="cuda", amd="hip")
 COLUMN_ORDER = ("cpu", "nvidia", "amd", "apple")
@@ -167,6 +177,82 @@ def admit_endpoints(caps, api):
         raise AdmitError("endpoints: " + str(exc)[:600])
 
 
+def card_fields(text):
+    """({key: value} of the `# key: value` comment lines, record lines) of one card (the parse of
+    python/mojolearn/_verify.py parse_card_comments)."""
+    kv, records = {}, []
+    for ln in text.split("\n"):
+        if ln.startswith("#"):
+            key, sep, value = ln[1:].strip().partition(":")
+            if sep and key.strip() and " " not in key.strip():
+                kv[key.strip()] = value.strip()
+        elif ln.strip():
+            records.append(ln)
+    return kv, records
+
+
+def admit_card(caps, tree):
+    """The admitted card text from the apple, nvidia and amd captures (Owed when a column is missing, AdmitError on any
+    refusal or disagreement)."""
+    import contextlib
+    import io
+    import tempfile
+    rows = caps.get("card", {})
+    missing = sorted(c for c in VENDOR if c not in rows)
+    if missing:
+        raise Owed("card: no capture of the %s column(s)" % ", ".join(missing))
+    cards = {}
+    for column in VENDOR:
+        for path, report in rows[column]:
+            text = report.get("text") or ""
+            if report.get("rc") != 0 or not text:
+                raise AdmitError("card: the %s capture did not write a card (%s, rc %s)" % (column, path, report.get("rc")))
+            if PLACEHOLDER_TOKEN in text:
+                raise AdmitError("card: the %s capture carries the placeholder token (%s)" % (column, path))
+            kv, records = card_fields(text)
+            absent = [k for k in CARD_KEYS if not kv.get(k)]
+            if absent or kv["numeric-mode"] != "identical" or not records or kv["commit"].startswith("unknown"):
+                raise AdmitError("card: the %s capture %s is not an identical-mode card with provenance and records "
+                                 "(missing %s, numeric-mode %s)" % (column, path, absent, kv.get("numeric-mode")))
+            if column in cards and card_fields(cards[column])[1] != records:
+                raise AdmitError("card: two captures of the %s column differ (%s); a mismatch is a bug to fix in code"
+                                 % (column, path))
+            cards.setdefault(column, text)
+    fields = {c: card_fields(t)[0] for c, t in cards.items()}
+    for key in ("commit", "profile"):
+        values = {c: f[key] for c, f in fields.items()}
+        if len(set(values.values())) != 1:
+            raise AdmitError("card: the columns' %s lines differ (%s): the three cards must come from one program"
+                             % (key, values))
+    spec = importlib.util.spec_from_file_location("_admit_card_differ", str(Path(tree) / "tools" / "identity_trace_diff.py"))
+    differ = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(differ)
+    work = Path(tempfile.mkdtemp(prefix="admit-card-"))
+    for column, text in cards.items():
+        (work / (column + ".card")).write_text(text)
+    footer = []
+    for column in ("nvidia", "amd"):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = differ.run([str(work / "apple.card"), str(work / (column + ".card")),
+                             "--labels", "APPLE," + column.upper(), "--no-verify-dumps"])
+        if rc != 0:
+            raise AdmitError("card: the %s card is not IDENTICAL to the apple card (differ exit %s): %s; a mismatch is "
+                             "a bug to fix in code, nothing is admitted" % (column, rc, out.getvalue()[-600:]))
+        f = fields[column]
+        footer += ["#", "# confirmed-at: %s" % f["produced-at"], "# confirmed-on-device: %s" % f["device"],
+                   "# confirmed-on-host: %s" % f["host"], "# confirmed-commit: %s" % f["commit"],
+                   "# confirmed-with: tools/identity_trace_diff.py (the admission tree's)",
+                   "# confirmed-result: IDENTICAL over %d stages" % len(card_fields(cards["apple"])[1])]
+    footer.append("# installed-by: tools/admit_public_references.py at identity-admit (the release's one run)")
+    text = cards["apple"] if cards["apple"].endswith("\n") else cards["apple"] + "\n"
+    return text + "\n".join(footer) + "\n"
+
+
+def write_card(path, text):
+    path.write_text(text)
+
+
 def write_tape(path, data):
     payload = json.dumps(data, sort_keys=True, separators=(",", ":"))
     path.write_text('"""Generated by tools/light_verifier_reference.py; eight fixtures only."""\n'
@@ -190,7 +276,8 @@ def admit(dirs, tree=ROOT, say=print):
     caps = current_only(all_captures(dirs), api, say)
     staged, owed = [], []
     for rel, build, writer in ((TAPE_FILE, lambda: admit_tape(caps, light, command), write_tape),
-                               (API_FILE, lambda: admit_endpoints(caps, api), write_endpoints)):
+                               (API_FILE, lambda: admit_endpoints(caps, api), write_endpoints),
+                               (CARD_FILE, lambda: admit_card(caps, tree), write_card)):
         try:
             staged.append((rel, build(), writer))
         except Owed as exc:

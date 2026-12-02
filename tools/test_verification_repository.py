@@ -27,7 +27,6 @@ def seed_repo(root):
     (root / V.TABLE).write_text(json.dumps(table))
     (pkg / "host_surface.py").write_text("TRAINING_GPU_COLUMNS = []\nGBDT_CTR_MODELS_DIR = 'fixtures'\ndef training_gpu_column_record(): return 'fixture'\n")
     (pkg / "_verification_ctr_models.py").write_text("MODEL_SHA256 = {}\n")
-    (pkg / "_verification_evidence_data.py").write_text("# historical fixture\n")
     (root / "tools").mkdir(exist_ok=True)
     for name in ("identity_break.py", "identity_trace_diff.py"):
         (root / "tools" / name).write_text("# committed harness fixture\n")

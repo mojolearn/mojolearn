@@ -253,17 +253,17 @@ def test_reference_builder_can_include_extended_checks(tmp_path, monkeypatch):
     assert 'rlpair' in changed['cells']['x/base']
 
 
-def test_historical_evidence_is_exposed_without_release_certification():
+def test_ledger_records_are_exposed_without_release_certification():
     h = va.load_harness()
     report = coverage.inventory(h, vr.load_table(), 'cpu')
     assert report['evidence_provenance']['release_qualified'] is False
-    assert report['evidence_provenance']['sources']
+    assert report['evidence_provenance']['error'] is None
     for row in report['entries']:
         assert row['evidence_summary']['release_qualified'] is False
     for lane in report['lanes'].values():
-        assert 'historical_evidence' in lane
+        assert 'ledger_records' in lane and 'historical_evidence' not in lane
         assert lane['release_qualified'] is False
-    assert 'not qualification of this wheel' in coverage.format_human(report)
+    assert 'it is not qualification of this wheel' in coverage.format_human(report)
 
 
 @pytest.mark.parametrize('change', ['missing', 'inputs', 'heldout', 'protocol', 'harness'])

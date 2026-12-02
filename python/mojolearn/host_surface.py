@@ -334,10 +334,14 @@ BUILDER = "bindings/build_host_family.sh"
 #: this tuple). No Mojo code changed between b6c49ce41 and this release's
 #: identity lanes' kernels, and the new TSNE and IVFSQIndex options are off by
 #: default, so the record stands for 0.8.45.
+#: THIS RELEASE'S TRAINING GPU COLUMNS (lane verify-ships, 2026-12-02; one version only): written at identity-admit
+#: from the admitted table by tools/identity_ledger.py and repacked into the wheels under
+#: mojolearn/identity_columns/training_columns/, replacing the October 0.8.x record (2026-10-14_0844-pypi, deleted).
+#: Fixed names, so the repack replaces the three members the build packed.
 TRAINING_GPU_COLUMNS = (
-    "verification/records/identity/2026-10-14_0844-pypi/apple-m4.json",
-    "verification/records/identity/2026-10-14_0844-pypi/nvidia-l40s-sm_89.json",
-    "verification/records/identity/2026-10-14_0844-pypi/amd-mi325x-gfx942.json",
+    "verification/training_columns/apple.json",
+    "verification/training_columns/nvidia.json",
+    "verification/training_columns/amd.json",
 )
 
 #: Covered lanes whose cells in TRAINING_GPU_COLUMNS predate a fix of the

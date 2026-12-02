@@ -109,7 +109,6 @@ def _validate(root, commit, git_root, audit_records):
                 and name.startswith(("_verify", "_verification", "_identity")) and name.endswith(".py")):
             path, _ = checked(rel)
             entries["mojolearn/" + name] = path
-    checked("python/mojolearn/_verification_evidence_data.py")
     for name in ("identity_break.py", "identity_trace_diff.py"):
         path, _ = checked("tools/" + name)
         entries["mojolearn/_" + name] = path

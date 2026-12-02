@@ -109,3 +109,55 @@ def test_repack_takes_only_data_modules():
         W.reference_module_data(W.REFERENCE_MODULES[0], b"import os\nDATA = {}\n")
     with pytest.raises(W.RepackError):
         W.reference_module_data(W.REFERENCE_MODULES[0], b"DATA = {}\nprint('x')\n")
+
+
+# THE K-MEANS CARD (lane verify-ships, 2026-12-02): admitted from the apple, nvidia and amd captures, fail closed.
+CARD = "python/mojolearn/reference_cards/kmeans.identical.fp32.v1.card"
+
+
+def card_tree(tmp_path):
+    t = tree(tmp_path)
+    (t / "tools").mkdir()
+    shutil.copy2(ROOT / "tools" / "identity_trace_diff.py", t / "tools")
+    (t / CARD).parent.mkdir(parents=True)
+    shutil.copy2(ROOT / CARD, t / CARD)
+    return t
+
+
+def card(device, hashes=("a" * 16, "b" * 16), commit="c" * 40, mode="identical"):
+    head = ["# profile: kmeans.identical.fp32.v1", "# produced-at: 2026-12-02T00:00:00Z", "# commit: " + commit,
+            "# numeric-mode: " + mode, "# host: box", "# device: " + device, "# mojolearn-version: 9.9.9"]
+    body = ["%d\tstage%d\tf32\t4\t%s" % (i, i, h) for i, h in enumerate(hashes)]
+    return dict(format="mojolearn.reference-card-capture.v1", rc=0, text="\n".join(head + body) + "\n")
+
+
+def test_three_agreeing_cards_replace_the_placeholder(tmp_path):
+    t = card_tree(tmp_path)
+    caps = tmp_path / "caps"
+    for column in ("apple", "nvidia", "amd"):
+        put(caps, column, "card", card(column))
+    p = run(t, caps)
+    assert p.returncode == 3, p.stderr                    # the tape and the endpoints are still owed
+    assert CARD in p.stdout
+    text = (t / CARD).read_text()
+    assert "FILL-IN" not in text and text.count("# confirmed-result: IDENTICAL over 2 stages") == 2
+
+
+def test_a_missing_disagreeing_or_placeholder_card_is_refused(tmp_path):
+    t = card_tree(tmp_path)
+    before = (t / CARD).read_bytes()
+    caps = tmp_path / "caps"
+    put(caps, "apple", "card", card("apple"))
+    put(caps, "nvidia", "card", card("nvidia"))
+    p = run(t, caps)
+    assert p.returncode == 3 and "ADMIT-PUBLIC-OWED card: no capture of the amd column" in p.stdout
+    put(caps, "amd", "card", card("amd", hashes=("a" * 16, "c" * 16)))
+    p = run(t, caps)
+    assert p.returncode == 1 and "not IDENTICAL to the apple card" in p.stderr
+    put(caps, "amd", "card", dict(card("amd"), text=card("amd")["text"] + "# provenance: FILL-IN\n"))
+    p = run(t, caps)
+    assert p.returncode == 1 and "placeholder token" in p.stderr
+    put(caps, "amd", "card", card("amd", commit="d" * 40))
+    p = run(t, caps)
+    assert p.returncode == 1 and "commit lines differ" in p.stderr
+    assert (t / CARD).read_bytes() == before

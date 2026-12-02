@@ -151,6 +151,13 @@ def verify_wheel(path, version, release_profile=None, qualification_root=None, s
                     for value in metadata.get_all('Summary', [])),
                 'package Summary must be a single line')
         released = released_version(source_root)  # DEVIATION 2290: never a literal
+        if version == released and 'mojolearn/verify_reference/table.json' in files:
+            # ONE VERSION ONLY (lane verify-ships, 2026-12-02): the released core / macOS wheel ships each verify
+            # reference once, none a placeholder, none older than the release's admission
+            from verify_reference_audit import audit as reference_audit
+            problems = reference_audit(path)
+            require(not problems, 'shipped verify references refused (tools/verify_reference_audit.py): '
+                    + '; '.join(problems[:5]))
         split_core = parts[0] == GPU_PLUGINS.CORE_WHEEL_NAME
         if split_core:
             require(dist + GPU_PLUGINS.CORE_MARKER in files, 'mojolearn-core lacks its split marker')

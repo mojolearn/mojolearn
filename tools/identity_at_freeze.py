@@ -56,7 +56,12 @@ RECORD_OUTPUTS = (TABLE_PATH, "verification/records/identity/", "bench/results/i
                   # admission commit was never source-equal to its freeze (release_identity_wheels identity-admit)
                   "python/mojolearn/verify_reference/extended/",
                   "python/mojolearn/_verification_light_reference.py",
-                  "python/mojolearn/_verification_api_reference.py")
+                  "python/mojolearn/_verification_api_reference.py",
+                  # the identity ledger and the release's training GPU columns (lane verify-ships, 2026-12-02:
+                  # tools/identity_ledger.py writes them from the admitted table) and the k-means reference card the
+                  # admission fills from the release's captures (tools/admit_public_references.py)
+                  "python/mojolearn/verify_reference/ledger.json", "verification/training_columns/",
+                  "python/mojolearn/reference_cards/kmeans.identical.fp32.v1.card")
 #: THE VERIFY FIXTURE MODULES PATCHED AFTER A FREEZE (lane verify-getstate-timing, 2026-12-02; Andrew: patch verify,
 #: repack, no refreeze): pure-Python `verify` fixtures the identity-admit step copies from the tooling into the
 #: admission commit (release_identity_wheels.admit_records) and repacks into the core and macOS wheels

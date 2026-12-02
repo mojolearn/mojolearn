@@ -17,11 +17,14 @@ writes DIR/public-references/<column>/:
                         as verify holds it
     endpoints.json      the endpoint capture, GPU side (not on the cpu column)
     endpoints-cpu.json  the endpoint capture, CPU side (the CPU column of the endpoint reference)
+    card.json           the pinned k-means stage card, GPU side (`verify --emit-reference`; not on the cpu column;
+                        lane verify-ships, 2026-12-02): admitted as mojolearn/reference_cards/kmeans.identical.fp32.v1.card
+                        when the Apple, NVIDIA and AMD cards agree stage for stage at one commit
     capture.json        each unit's exit status, seconds and log
 
 Run it with the python of a venv holding the exact release wheels (numpy installed), from a directory without a
 `mojolearn/` source tree. PARALLEL: the units are independent; each runs in its own process, all at once (up to
---jobs, default every unit: four on a GPU column, two on the cpu column; each is small, a few GiB at most). A unit
+--jobs, default every unit: five on a GPU column, two on the cpu column; each is small, a few GiB at most). A unit
 that fails leaves its file absent and the run exits 1; the admission then names the column owed. Nothing here
 compares or decides: tools/admit_public_references.py does, fail closed.
 """
@@ -41,6 +44,7 @@ UNITS = {
     "tape-cpu": ("tape", "cpu", "tape-cpu.json"),
     "endpoints": ("endpoints", "gpu", "endpoints.json"),
     "endpoints-cpu": ("endpoints", "cpu", "endpoints-cpu.json"),
+    "card": ("card", "gpu", "card.json"),
 }
 
 
@@ -52,6 +56,18 @@ def run_unit(unit, out):
     """One capture in this process; the report written to OUT. 0 when written."""
     kind, side, _ = UNITS[unit]
     os.environ.setdefault("MOJOLEARN_NUMERIC_MODE", "identical")
+    if kind == "card":
+        # the card CLI itself (`verify --emit-reference`), in its own process: one traced fit per process is the
+        # trace's contract (python/mojolearn/_verify.py run_fixture)
+        import tempfile
+        card = os.path.join(tempfile.mkdtemp(prefix="public-reference-card-"), "kmeans.card")
+        p = subprocess.run([sys.executable, "-I", "-m", "mojolearn", "verify", "--emit-reference", card],
+                           capture_output=True, text=True, env=dict(os.environ, MOJOLEARN_NUMERIC_MODE="identical"))
+        text = open(card, encoding="utf-8").read() if os.path.isfile(card) else ""
+        Path(out).write_text(json.dumps(dict(format="mojolearn.reference-card-capture.v1", rc=p.returncode,
+                                             text=text, log=(p.stdout + p.stderr)[-4000:]), indent=1,
+                                        sort_keys=True) + "\n")
+        return 0 if p.returncode == 0 and text else 1
     if kind == "tape":
         from mojolearn import _verify_light as light
         report = light.capture(side=side)

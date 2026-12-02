@@ -53,7 +53,10 @@ ADMIT_TOOLING = ("tools/admit_identity_columns.sh", "tools/identity_columns.py",
                  "tools/admit_batch_decl.py",
                  # the reuse-check's record-output list (RECORD_OUTPUTS: the verify references admitted in the same
                  # commit); the frozen copy predates them (0.9.0 resume 2026-12-02 refused on the light reference)
-                 "tools/identity_at_freeze.py")
+                 "tools/identity_at_freeze.py",
+                 # the identity ledger and training-column writer the script runs after the table is published (lane
+                 # verify-ships, 2026-12-02); it reads the tree's python/mojolearn/_verify_ledger.py
+                 "tools/identity_ledger.py")
 #: the default NVIDIA columns: what main records today (the native sm_89 column and the PTX column)
 DEFAULT_NVIDIA_COLUMNS = ("nvidia", "ptx")
 #: the device slug of each vendor's column labels (MOJOLEARN_IDENTITY_LABEL_<VENDOR> overrides); only the label
@@ -1542,22 +1545,17 @@ class IdentityOnWheels:
             self.say("  would admit %d record dir(s) on ref/%s and repack the core and macOS wheels" % (len(dirs), self.commit[:12]))
             return None
         if not dirs:
-            # every column reused every lane: the table at the freeze already holds this release's bits
-            doc = dict(source_commit=self.commit, commit=self.commit, recorded=0, at=dt.datetime.now(dt.timezone.utc).isoformat(),
-                       soft_failures=self.soft_failures())
-            # the facts the steps after this one ship by (Release.publication_gate): never a ledger evaluation
-            doc["wheels"] = self.admitted_wheels() if hasattr(self, "admitted_wheels") else {}
-            self.state["identity_admitted"] = doc
-            self.save()
-            os.environ[REFERENCE_ENV] = "%s:%s" % (self.commit, self.commit)
-            return "nothing recorded (every lane reused): the table at the freeze ships as built; no repack"
-        commit = self.admit_records(dirs)
+            # every column reused every lane: the table at the freeze already holds this release's bits. THE SHIPPED
+            # REFERENCES STILL BELONG TO THIS RELEASE (lane verify-ships, 2026-12-02): the ledger, the training columns,
+            # the public tape / endpoint references and the k-means card are written for this freeze and repacked
+            # (admit_data_only); the reference audit refuses a wheel whose references are another admission's
+            commit = self.admit_data_only()
+        else:
+            commit = self.admit_records(dirs)
         import identity_at_freeze
         if not identity_at_freeze.source_equal(self.src, self.commit, commit, admission=True):
             raise StepFailed("the admission commit %s is not source-equal to the freeze %s" % (commit[:12], self.commit[:12]))
-        table = self.identity_dir() / "admitted-table.json"
-        table.write_bytes(subprocess.run(["git", "-C", str(self.src), "show", "%s:%s" % (commit, TABLE)],
-                                         capture_output=True, check=True).stdout)
+        table = self.admitted_table(commit)
         receipts = self.repack(table, self.extended_members())
         self.commit_evidence()
         doc = dict(source_commit=self.commit, commit=commit, branch="ref/" + self.commit[:12], recorded=len(dirs),
@@ -1571,6 +1569,13 @@ class IdentityOnWheels:
         os.environ[REFERENCE_ENV] = "%s:%s" % (self.commit, commit)
         return "admitted %d record dir(s) at %s (ref/%s); repacked %s" % (
             len(dirs), commit[:12], self.commit[:12], ", ".join(sorted(receipts)))
+
+    def admitted_table(self, commit):
+        """The table of the admission COMMIT, written to identity-wheels/admitted-table.json (what the repack ships)."""
+        table = self.identity_dir() / "admitted-table.json"
+        table.write_bytes(subprocess.run(["git", "-C", str(self.src), "show", "%s:%s" % (commit, TABLE)],
+                                         capture_output=True, check=True).stdout)
+        return table
 
     def evidence_roots(self):
         """Every fetched results dir of this release's one run: the gates' outs, the Apple column, the CPU artifacts."""
@@ -1603,11 +1608,8 @@ class IdentityOnWheels:
     def admit_records(self, dirs):
         """tools/admit_identity_columns.sh --build-host over DIRS in an admission tree at the freeze; the commit."""
         import reference_refresh
-        tree = self.identity_dir() / "admit-tree"
+        tree = self.admission_tree()
         branch = "ref/" + self.commit[:12]
-        if not (tree / ".git").exists():
-            self.must(["git", "-C", str(self.src), "worktree", "add", "-B", branch, str(tree), self.commit],
-                      what="the admission tree", log=self.rel / "identity-admit-tree.log")
         log = self.rel / "identity-admit.log"
         env = dict(PYTHON=sys.executable, EVIDENCE=str(self.identity_dir() / "admit-evidence"),
                    REF_TAG="ref-" + self.commit[:12])
@@ -1652,6 +1654,9 @@ class IdentityOnWheels:
         decls = B.declarations(ROOT)
         decls_file.write_text(json.dumps(decls, indent=1, sort_keys=True) + "\n")
         env["BATCH_DECLS"] = str(decls_file)
+        # THE LEDGER'S FACTS (lane verify-ships, 2026-12-02): the script writes the identity ledger from the published
+        # table (tools/identity_ledger.py); these say which records this run recorded and which it took by content key
+        env["LEDGER_FACTS"] = str(self.ledger_facts(dirs))
         # THE PUBLIC TAPE AND ENDPOINT REFERENCES (lane admit-tamper-owed, 2026-12-02): the script's SELFTEST
         # (`verify --tamper-test`) judges the public checks against the tree's _verification_light_reference.py and
         # _verification_api_reference.py, which fingerprint their fixtures; 0.9.0's were from 0.8.63 / 0.8.67.dev0 and
@@ -1690,6 +1695,64 @@ class IdentityOnWheels:
                    "Admit identity columns of release %s at %s (the one run on the built wheels)\n\n"
                    "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" % (self.version, self.commit[:12])],
                   what="committing the admission")
+        self.must(["git", "-C", str(tree), "push", "-q", "-u", "origin", "%s:%s" % (branch, branch)],
+                  what="pushing " + branch, log=self.rel / "identity-admit-push.log")
+        return subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def ledger_facts(self, dirs):
+        """The identity ledger's facts (tools/identity_ledger.py --facts), written to identity-wheels/ledger-facts.json:
+        the release, the freeze, each record of DIRS by sha256 as `run` or `content-key` (the taken dir: records of the
+        same content from the advance store), and the input wheels of the repack (the ledger is inside the output, so
+        the output digests are in the repack receipt, which names the ledger's digest)."""
+        taken = str(self.identity_dir() / "taken")
+        admitted_by = {}
+        for d in dirs:
+            how = "content-key" if str(Path(d).resolve()).startswith(str(Path(taken).resolve())) else "run"
+            for f in sorted(Path(d).glob("*.identical.json")):
+                admitted_by[sha256(f)] = how
+        repack = {}
+        for platform, wheel in (("linux", self.split_final("linux")), ("macos", self.macos_wheel())):
+            if wheel and Path(wheel).is_file():
+                repack[platform] = dict(input_sha256=sha256(wheel), file=Path(wheel).name)
+        doc = dict(release=self.version, source_commit=self.commit, admitted_by=admitted_by, repack=repack,
+                   where=("full records: verification/records/identity/<file> at the admission commit on branch ref/%s; "
+                          "identity-run logs: verification/latest/<column>/ on ref/%s and the run's R2 evidence "
+                          "(tools/box_persist.py fetch)" % (self.commit[:12], self.commit[:12])))
+        path = self.identity_dir() / "ledger-facts.json"
+        write_json(path, doc)
+        return path
+
+    def admission_tree(self):
+        tree = self.identity_dir() / "admit-tree"
+        if not (tree / ".git").exists():
+            self.must(["git", "-C", str(self.src), "worktree", "add", "-B", "ref/" + self.commit[:12], str(tree),
+                       self.commit], what="the admission tree", log=self.rel / "identity-admit-tree.log")
+        return tree
+
+    def admit_data_only(self):
+        """NOTHING RECORDED (every lane reused), lane verify-ships 2026-12-02: the table at the freeze ships, and the
+        references beside it are written for THIS freeze in an admission commit on ref/<commit12>: the patched verify
+        fixtures, the public tape / endpoint references and the k-means card from this release's captures
+        (admit_public), the single-device references (admit_extended_references), the identity ledger (every record
+        `kept`) and the training columns (tools/identity_ledger.py). The admission commit, its paths all record
+        outputs."""
+        import admit_extended_references as X
+        import identity_ledger
+        tree = self.admission_tree()
+        paths = self.place_verify_fixtures(tree) + self.admit_public(tree)
+        try:
+            paths += X.admit(self.evidence_roots(), tree=tree, commit=self.commit, say=lambda m: self.say("  " + m))
+        except X.AdmitError as exc:
+            raise StepFailed("the single-device verify references were refused: %s" % exc)
+        facts = json.loads(Path(self.ledger_facts([])).read_text())
+        paths += identity_ledger.write(tree, None, facts)
+        branch = "ref/" + self.commit[:12]
+        self.must(["git", "-C", str(tree), "add", "--", *paths], what="staging the admission")
+        self.must(["git", "-C", str(tree), "commit", "-q", "-m",
+                   "Admit the shipped references of release %s at %s (every lane reused; ledger, training columns, "
+                   "public references)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+                   % (self.version, self.commit[:12])], what="committing the admission")
         self.must(["git", "-C", str(tree), "push", "-q", "-u", "origin", "%s:%s" % (branch, branch)],
                   what="pushing " + branch, log=self.rel / "identity-admit-push.log")
         return subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True,
@@ -1763,12 +1826,22 @@ class IdentityOnWheels:
         # verify fixtures it carries patched (place_verify_fixtures; wheel_table_repack.VERIFY_FIXTURE_MODULES)
         import identity_at_freeze
         tree = self.identity_dir() / "admit-tree"
-        for rel in ("python/mojolearn/_verification_light_reference.py", "python/mojolearn/_verification_api_reference.py",
-                    *identity_at_freeze.VERIFY_FIXTURES):
+        # the identity ledger, the k-means card and the release's training columns (lane verify-ships, 2026-12-02;
+        # tools/identity_ledger.py, admit_public): the built wheels carry the freeze's copies under the same names
+        import identity_ledger
+        record = Path(identity_ledger.COLUMNS_DIR).name
+        members = {rel: "mojolearn/" + rel.split("python/mojolearn/", 1)[1] for rel in (
+            "python/mojolearn/_verification_light_reference.py", "python/mojolearn/_verification_api_reference.py",
+            *identity_at_freeze.VERIFY_FIXTURES, str(identity_ledger.LEDGER),
+            "python/mojolearn/reference_cards/kmeans.identical.fp32.v1.card")}
+        for cls in identity_ledger.GPU_CLASSES:
+            members[str(identity_ledger.COLUMNS_DIR / (cls + ".json"))] = "mojolearn/identity_columns/%s/%s.json" % (
+                record, cls)
+        for rel, member in members.items():
             changed = subprocess.run(["git", "-C", str(tree), "diff", "--quiet", self.commit, "HEAD", "--", rel],
                                      capture_output=True)
             if (tree / rel).is_file() and changed.returncode == 1:
-                out["mojolearn/" + rel.split("python/mojolearn/", 1)[1]] = str(tree / rel)
+                out[member] = str(tree / rel)
         return out
 
     def repack(self, table, extra=None):
@@ -1778,6 +1851,12 @@ class IdentityOnWheels:
             if not wheel:
                 continue
             doc = W.repack(wheel, table, self.repack_dir() / platform, extra)
+            # THE REFERENCE AUDIT (lane verify-ships, 2026-12-02): each reference ships once, none is a placeholder,
+            # none is older than this admission (tools/verify_reference_audit.py); a refused wheel is not shipped
+            import verify_reference_audit as A
+            problems = A.audit(doc["output"]["path"], commit=self.commit)
+            if problems:
+                raise StepFailed("the repacked %s wheel's references were refused: %s" % (platform, "; ".join(problems[:6])))
             path = self.repack_dir() / platform / (Path(wheel).name + ".repack.json")
             path.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
             receipts[platform] = str(path)

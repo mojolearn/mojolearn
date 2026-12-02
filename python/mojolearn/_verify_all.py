@@ -80,6 +80,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 from . import _verify_reference as vref
+from . import _verify_ledger as _ledger
 # The device-bound view each side runs through (device="cpu" / device="gpu").
 from . import _verify_device as vd
 # The GPU side, the CPU side, their records and their comparison: the one
@@ -1211,12 +1212,23 @@ def format_self_test(r):
     return "\n".join(lines)
 
 
+def _require_ledger(args, table):
+    """THE IDENTITY LEDGER (lane verify-ships, 2026-12-02): the shipped table is compared against only when the shipped
+    ledger names every record its cells point at, with the same sha256 (_verify_ledger.require; LedgerError, exit 5,
+    otherwise). An explicit --reference-table is a maintainer's table (the admission's candidate), judged by its own
+    admission, so it is not held to the shipped ledger."""
+    if getattr(args, "reference_table", None):
+        return
+    _ledger.require(vref.table_path(), table)
+
+
 def _cmd_self_test(args, ml):
     json_out = getattr(args, "json", False)
     log = (lambda s: _emit(s, sys.stderr)) if json_out else _emit
     try:
         table = vref.load_table(getattr(args, "reference_table", None) or vref.table_path())
-    except vref.TableError as exc:
+        _require_ledger(args, table)
+    except (vref.TableError, _ledger.LedgerError) as exc:
         return _finish(args, EXIT_NO_REFERENCE, "NO REFERENCE", str(exc))
     try:
         harness = load_harness()
@@ -4254,7 +4266,8 @@ def cmd_verify_all(args):
     try:
         table_file = getattr(args, "reference_table", None) or vref.table_path()
         table = vref.load_table(table_file)
-    except vref.TableError as exc:
+        _require_ledger(args, table)
+    except (vref.TableError, _ledger.LedgerError) as exc:
         return _finish(args, EXIT_NO_REFERENCE, "NO REFERENCE", str(exc))
     try:
         harness_file, harness_how = harness_path()
