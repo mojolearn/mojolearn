@@ -14,6 +14,11 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
     3   predict     x, offsets, colid, quesval, left, curves, chf_out, surv_out, PW_LEN
                     risk_out
         (PW_OUTPUTS: the outputs the caller reads, RSF_OUT_* bits; the device column downloads only those)
+    4   resident    offsets, colid, quesval, left, curves                       RW_LEN   -> the handle (result word)
+    5   predict_r   x, chf_out, surv_out, risk_out                               QW_LEN
+        (device image only, lane care-2-trees 2026-12-02: the fitted model uploaded ONCE into the image's resident
+         store, then predictions from its handle with only X going up; the binding's `x_survx_rsf_release(handle)`
+         frees it. The host image refuses both: its predict reads the host arrays in place.)
 
 x is row-major float32 (n x d). The fit's node arrays are written up to the forest's node count (info_out[0]); the
 door allocates them at the bound `rsf_node_bound` and keeps the written prefix. A node's curves are 2 * slots words
@@ -25,7 +30,9 @@ comptime RSF_OP_NUMERIC_MODE = 0
 comptime RSF_OP_GRID = 1
 comptime RSF_OP_FIT = 2
 comptime RSF_OP_PREDICT = 3
-comptime RSF_OPERATIONS = 4
+comptime RSF_OP_RESIDENT = 4
+comptime RSF_OP_PREDICT_RESIDENT = 5
+comptime RSF_OPERATIONS = 6
 
 comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v1"
 comptime RSF_NATIVE_MAX_FLOATS = 4
@@ -75,6 +82,20 @@ comptime PW_NODES = 4
 #: even for `predict` (risk only, n words): 2 n T words device-to-host per call that nothing read.
 comptime PW_OUTPUTS = 5
 comptime PW_LEN = 6
+comptime RW_TREES = 0
+comptime RW_SLOTS = 1
+comptime RW_NODES = 2
+comptime RW_LEN = 3
+
+comptime QW_N = 0
+comptime QW_D = 1
+comptime QW_TREES = 2
+comptime QW_SLOTS = 3
+comptime QW_NODES = 4
+comptime QW_OUTPUTS = 5
+comptime QW_HANDLE = 6
+comptime QW_LEN = 7
+
 comptime RSF_OUT_RISK = 1
 comptime RSF_OUT_CHF = 2
 comptime RSF_OUT_SURV = 4
@@ -119,6 +140,12 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
     elif op == RSF_OP_PREDICT:
         na = 9
         np = PW_LEN
+    elif op == RSF_OP_RESIDENT:
+        na = 5
+        np = RW_LEN
+    elif op == RSF_OP_PREDICT_RESIDENT:
+        na = 4
+        np = QW_LEN
     else:
         raise Error("survx rsf native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:
@@ -132,6 +159,11 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         if p[i] < 0 or p[i] > 2147483647:
             raise Error("survx rsf native ABI: plan word " + String(i) + " out of range: " + String(p[i]))
     if p[0] < 1:
+        # the row count (grid, fit, predict) or the tree count (resident)
         raise Error("survx rsf native ABI: the row count must be at least 1")
     if op == RSF_OP_PREDICT and (p[PW_OUTPUTS] < 1 or p[PW_OUTPUTS] > RSF_OUT_ALL):
         raise Error("survx rsf native ABI: predict outputs word out of range: " + String(p[PW_OUTPUTS]))
+    if op == RSF_OP_PREDICT_RESIDENT and (p[QW_OUTPUTS] < 1 or p[QW_OUTPUTS] > RSF_OUT_ALL):
+        raise Error("survx rsf native ABI: predict outputs word out of range: " + String(p[QW_OUTPUTS]))
+    if op == RSF_OP_RESIDENT and (p[RW_SLOTS] < 1 or p[RW_NODES] < 1):
+        raise Error("survx rsf native ABI: a resident model needs at least one slot and one node")
