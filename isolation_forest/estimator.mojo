@@ -49,7 +49,6 @@ from core.device_plan import DevicePlan, plan_for_single
 from core.fit_loop_clock import FitLoop
 from isolation_forest.multi_gpu import fit_params_dispatch
 from isolation_forest.impl.isolation_forest import (
-    IDN_IF_EPILOGUE_DEVICE,
     IDN_IF_QUERY_DEVICE,
     IDN_IF_RESIDENT,
     IF_params,
@@ -848,7 +847,7 @@ def if_resident_score(
     out.n_features_in_ = held[0].est.n_features_in_
     out.token = held[0].token
     # The scoring epilogue runs on the device and lands in the caller's
-    # buffer (fam2-forests' `IDN_IF_EPILOGUE_DEVICE`; the only route on
+    # buffer (fam2-forests' device epilogue, `IDN_IF_EPILOGUE_DEVICE`; the only route on
     # every tier since cpu4-forest: the host epilogue arm is gone).
     if not held[0].est.fitted:
         raise Error("Model has not been fitted. Call fit() first.")
