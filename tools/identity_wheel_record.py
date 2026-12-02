@@ -880,7 +880,12 @@ class Run:
         # --extended no (record-stages-1): a column recorded in stages captures the extended references in one
         # stage only (the caller's first); the others record lanes alone
         if shard_i == 0 and self.a.extended == "yes":
+            # the public tape / endpoint references (lane admit-tamper-owed, 2026-12-02), started first so they run
+            # beside the extended captures; judged at the admission (tools/admit_public_references.py, fail closed:
+            # a missing capture leaves verify's references OWED there), so their exit never fails the lane record
+            public = self.start_public_capture(py, columns, devices)
             report["extended_references"] = self.capture_extended(py, columns, devices)
+            report["public_references"] = self.finish_public_capture(public)
             bad = ["%s %s rc %s" % (r["column"], r["profile"], r["rc"]) for r in report["extended_references"]
                    if r["rc"] != 0]
             if bad:
@@ -964,6 +969,40 @@ class Run:
                 rows.append(dict(column=column, profile=profile, rc=rc if out.is_file() else (rc or 1),
                                  report=str(out), seconds=round(time.monotonic() - t0), start=started, end=utc()))
                 self.say("extended reference %s %s: rc=%s" % (column, profile, rows[-1]["rc"]))
+        finally:
+            shutil.rmtree(empty, ignore_errors=True)
+        return rows
+
+    def start_public_capture(self, py, columns, devices):
+        """tools/public_reference_capture.py per evidence column, from the installed wheel in an empty directory, all
+        at once (its own units run in parallel inside): into self.out/public-references/<column>/."""
+        procs = []
+        empty = Path(tempfile.mkdtemp(prefix="identity-wheels-public-"))
+        tool = Path(__file__).resolve().parent / "public_reference_capture.py"
+        for column in sorted({"nvidia" if c in ("nvidia", "ptx") else c for c in columns}):
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+            env["MOJOLEARN_NUMERIC_MODE"] = "identical"
+            if devices:
+                var = COLUMNS["nvidia" if column == "nvidia" else column][1]
+                if var:
+                    env[var] = str(devices[0])
+            (self.out / "public-references").mkdir(parents=True, exist_ok=True)
+            log = open(self.out / "public-references" / (column + ".log"), "w")
+            procs.append((column, log, time.monotonic(), self.popen(
+                [str(py), "-I", str(tool), "--column", column, "--out", str(self.out)], cwd=str(empty), env=env,
+                stdout=log, stderr=subprocess.STDOUT)))
+        return procs, empty
+
+    def finish_public_capture(self, started):
+        procs, empty = started
+        rows = []
+        try:
+            for column, log, t0, proc in procs:
+                rc = proc.wait()
+                log.close()
+                rows.append(dict(column=column, rc=rc, seconds=round(time.monotonic() - t0)))
+                self.say("public references %s: rc=%s (%ds)%s" % (column, rc, rows[-1]["seconds"],
+                                                                  "" if rc == 0 else "; the admission names it owed"))
         finally:
             shutil.rmtree(empty, ignore_errors=True)
         return rows

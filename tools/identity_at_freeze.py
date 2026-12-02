@@ -49,7 +49,14 @@ TABLE_PATH = "python/mojolearn/verify_reference/table.json"
 RECORD_OUTPUTS = (TABLE_PATH, "verification/records/identity/", "bench/results/identity_break/",
                   "bench/results/reference_admissions/",
                   # the in-repo evidence of each run (tools/verification_evidence.py), committed beside the admission
-                  "verification/latest/")
+                  "verification/latest/",
+                  # the verify references admitted in the same commit (lane admit-tamper-owed, 2026-12-02): the
+                  # single-device ones (tools/admit_extended_references.py) and the public tape and endpoint ones
+                  # (tools/admit_public_references.py). Recorded outputs, never a lane input; without them here the
+                  # admission commit was never source-equal to its freeze (release_identity_wheels identity-admit)
+                  "python/mojolearn/verify_reference/extended/",
+                  "python/mojolearn/_verification_light_reference.py",
+                  "python/mojolearn/_verification_api_reference.py")
 #: The harness every column runs: a change here invalidates the table rows of every lane (their
 #: lane_admission harness_sha256 no longer matches), so every lane of the column is owed.
 HARNESS_PATHS = ("tools/identity_break.py", "tools/identity_lanes/")

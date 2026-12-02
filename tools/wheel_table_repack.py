@@ -15,7 +15,9 @@ digests and the digest of every native member (.so, .dylib, .metallib, .ptx, .hs
 A wheel without the table (the GPU plugins) is refused: it needs no repack, its bytes ship as built.
 `--member NAME=FILE` (repeatable) replaces one more existing data member the same way: the admitted reference reports
 of the single-device verify commands, `mojolearn/verify_reference/extended/<profile>.json` (tools/
-admit_extended_references.py); a NAME the wheel does not carry is refused, so nothing is ever added.
+admit_extended_references.py), and the two generated public reference modules `mojolearn/_verification_light_reference.py`
+and `mojolearn/_verification_api_reference.py` (tools/admit_public_references.py; REFERENCE_MODULES, checked to hold
+data only); a NAME the wheel does not carry is refused, so nothing is ever added.
 Nothing here builds, installs or runs a lane. Tests: tools/test_wheel_table_repack.py.
 """
 import argparse
@@ -29,6 +31,36 @@ from pathlib import Path
 SCHEMA = "mojolearn.wheel-table-repack.v1"
 TABLE_MEMBER = "mojolearn/verify_reference/table.json"
 NATIVE = (".so", ".dylib", ".metallib", ".ptx", ".hsaco", ".cubin", ".bin")
+#: THE PUBLIC TAPE AND ENDPOINT REFERENCES (lane admit-tamper-owed, 2026-12-02): generated data modules
+#: (tools/admit_public_references.py writes them at identity-admit), the only Python members a repack may replace.
+#: Each must be exactly the generator's form: a docstring, stdlib decoding imports and one DATA dict, nothing else.
+REFERENCE_MODULES = ("mojolearn/_verification_light_reference.py", "mojolearn/_verification_api_reference.py")
+
+
+def reference_module_data(name, data):
+    """The DATA dict of one generated reference module, checked to be nothing but data (RepackError otherwise)."""
+    import ast
+    try:
+        tree = ast.parse(data.decode())
+    except (SyntaxError, UnicodeDecodeError) as exc:
+        raise RepackError("%s is not a generated reference module: %s" % (name, exc))
+    allowed_imports = {"json", "base64", "zlib"}
+    for node in tree.body:
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            continue
+        if isinstance(node, ast.Import) and all(a.name in allowed_imports for a in node.names):
+            continue
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) \
+                and node.targets[0].id in ("DATA", "_PAYLOAD"):
+            continue
+        if isinstance(node, ast.Delete) and [getattr(t, "id", None) for t in node.targets] == ["_PAYLOAD"]:
+            continue
+        raise RepackError("%s carries more than generated data (line %s)" % (name, getattr(node, "lineno", "?")))
+    scope = {}
+    exec(compile(tree, name, "exec"), scope)   # stdlib json/base64/zlib decoding of a literal only (checked above)
+    if not isinstance(scope.get("DATA"), dict):
+        raise RepackError("%s defines no DATA dict" % name)
+    return scope["DATA"]
 
 
 class RepackError(RuntimeError):
@@ -73,6 +105,9 @@ def repack(wheel, table_path, out_dir, extra_members=None):
     json.loads(table)   # an unreadable table never ships
     extra = {name: Path(path).read_bytes() for name, path in (extra_members or {}).items()}
     for name, data in extra.items():
+        if name in REFERENCE_MODULES:
+            reference_module_data(name, data)
+            continue
         if not name.startswith("mojolearn/verify_reference/") or not name.endswith(".json"):
             raise RepackError("only verify reference data members are repacked, not %s" % name)
         json.loads(data)
