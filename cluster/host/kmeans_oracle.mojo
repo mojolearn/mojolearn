@@ -721,7 +721,7 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
     var n_chunks = (n + chunk - 1) // chunk
     # Stage 1, the chunk sums: each lane's chain is the device's body
     # (cluster/plus_plus_cells.mojo), then the block's halving tree.
-    var ap = a.unsafe_ptr()
+    var ap = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
     var totals = List[Float32](length=n_chunks, fill=Float32(0.0))
     for c in range(n_chunks):
         var begin = c * chunk

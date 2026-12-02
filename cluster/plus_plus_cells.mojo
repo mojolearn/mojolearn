@@ -14,7 +14,9 @@ Nothing here imports a GPU module.
 
 
 @always_inline
-def pp_chunk_lane_sum[tpb: Int, o: Origin, //](a: Pointer[Float32, o], begin: Int, end: Int, tid: Int) -> Float32:
+def pp_chunk_lane_sum[tpb: Int](
+    a: MutPointer[Float32, MutAnyOrigin], begin: Int, end: Int, tid: Int
+) -> Float32:
     """Stage 1, lane `tid` of a chunk `[begin, end)`: `acc += a[i]` for `i = begin + tid, + tpb, ... < end`, from
     0.0, unflushed (the block sum follows)."""
     var acc = Float32(0.0)

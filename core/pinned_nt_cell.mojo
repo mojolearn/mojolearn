@@ -21,8 +21,8 @@ from checks.rtf_seam import rtf_mul_add
 
 
 @always_inline
-def pinned_nt_cell[xo: Origin, yo: Origin, //](
-    x: Pointer[Float32, xo], x_off: Int, y: Pointer[Float32, yo], y_off: Int, k: Int,
+def pinned_nt_cell[xo: MutOrigin, yo: MutOrigin, //](
+    x: MutPointer[Float32, xo], x_off: Int, y: MutPointer[Float32, yo], y_off: Int, k: Int,
 ) -> Float32:
     """One cell `z[i, j]` of `x[m x k] . y[n x k]^T`: `x_off = i * k`, `y_off = j * k`, `p` ascending."""
     var acc = Float32(0.0)
