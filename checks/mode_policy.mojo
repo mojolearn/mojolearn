@@ -209,6 +209,16 @@ comptime POLICY_COLUMN = _policy_column()
 # The contract: does this build promise the same bits on every vendor?
 comptime CONTRACT_IDENTICAL = POLICY_BUILD == POLICY_BUILD_IDENTICAL
 
+# THE fast predicate (lane fast-guard-fix, 2026-12-02): True in EVERY `fast` build form, False in every identical
+# build. The two forms: (1) the shipped `fast` set on NVIDIA, AMD and Apple, built with no numeric define
+# (packaging/linux/build_sets.sh:397 MOJOLEARN_NUMERIC_MODE=$tier -> bindings/merged_build.sh:177-178 mode_flags=""
+# for tier fast; checks/numerics.mojo `_checked_numeric_mode` -> GLOBAL_NUMERIC_MODE == NUMERIC_FAST,
+# POLICY_BUILD_LEGACY_FAST); (2) the fast-rows measurement set (`tools/release.py candidate --defines
+# MOJOLEARN_MODE_FAST_ROWS`, -D MOJOLEARN_NUMERIC_IDENTICAL + MOJOLEARN_MODE_FAST_ROWS: GLOBAL_NUMERIC_MODE ==
+# NUMERIC_IDENTICAL, POLICY_BUILD_FAST_ROWS). `GLOBAL_NUMERIC_MODE == NUMERIC_FAST` misses form (2); this does not.
+# Every fast-only route keys on FAST_BUILD (plus its column terms), never on GLOBAL_NUMERIC_MODE.
+comptime FAST_BUILD = POLICY_BUILD != POLICY_BUILD_IDENTICAL
+
 # The old `fast` route of the matrix-units row (every product on the exact FP32 kernels, the row's bit cleared):
 # TOMBSTONE: MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF (NOT A WINNER: the old exact-FP32 route of a fast build, arm fast-matrix-units-off, A/B job nvc1-0005 NVIDIA L40S, wheel 0becfc8f6b33, one run per arm: median 1.00 over 13 cells, 4 faster / 4 flat / 5 slower, 0.88..1.37; the route arm fast-rows 0.94 on the same base) deleted 2026-11-25 by lane/fable-followups; code recoverable at b3be410e92.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF.patch; record in docs/TOMBSTONES.md.

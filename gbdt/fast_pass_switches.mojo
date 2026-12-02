@@ -2,7 +2,7 @@
 """GBDT `fast` pass (lane fast-trees, 2026-12-02): the `fast` NVIDIA/AMD defaults, by reasoning (Andrew
 2026-12-02, no A/B).
 
-Every truth below is True exactly in a `fast` build (`GLOBAL_NUMERIC_MODE == NUMERIC_FAST`) off Apple, with no
+Every truth below is True exactly in a `fast` build (`FAST_BUILD`, checks/mode_policy.mojo: every fast build form) off Apple, with no
 define and no switch. This file is compiled only for that dispatch: the `identical` builds therefore read False here and their switches
 (`IDN_*`, `T22`, `ORD_*`, `LG_EXACT_ID`, ...) keep exactly the value they had: identical code, bits and bytes do not
 move. Apple `fast` keeps its own bundles (`ORD_ALL`, `LG_EXACT_BATCH`'s Apple arm, `NS_INHERIT_PARTITION`).
@@ -19,11 +19,11 @@ NOT COMPILED.
 """
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from checks.mode_policy import FAST_BUILD
 
 #: `fast` on a non-Apple target (NVIDIA, AMD; the CPU build reads it too, where the
 #: device paths below never run)
-comptime _FAST_OFF_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and not TARGET_HAS_APPLE_GPU
+comptime _FAST_OFF_APPLE = FAST_BUILD and not TARGET_HAS_APPLE_GPU
 
 # ---- Ordered boosting (gbdt-ordered, gbdt-categorical ordered fits) ----
 

@@ -13,9 +13,9 @@ NOT COMPILED.
 """
 
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from checks.mode_policy import FAST_BUILD
 
-comptime _FAST_OFF_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and not TARGET_HAS_APPLE_GPU
+comptime _FAST_OFF_APPLE = FAST_BUILD and not TARGET_HAS_APPLE_GPU
 
 #: `HIST_SIMD_AGG_DEFAULT` (`IDN_RF_HIST_SIMD_AGG`, fam-forests 2026-10-04, IDENTICAL NVIDIA/AMD; Apple both
 #: modes): in the column-tile histogram the lanes of a warp whose bin equals lane 0's add with one warp sum
@@ -27,7 +27,7 @@ comptime FAST_RF_HIST_SIMD_AGG = _FAST_OFF_APPLE
 #: one row/label gather shared by four sampled columns per block instead of one column per block. Same
 #: histogram cells (integer atomics). AMD only; NVIDIA `fast` already takes it.
 comptime FAST_RF_HIST_COLUMNS4_AMD = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+    FAST_BUILD
     and TARGET_HAS_AMD_GPU
 )
 

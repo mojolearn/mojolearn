@@ -41,13 +41,13 @@ Quality: FP32 accumulation everywhere, the same estimator and stopping rule; the
 route is cited beside its gate.
 """
 from std.sys.compile import is_defined
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from checks.mode_policy import FAST_BUILD
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 
 #: The NVIDIA and AMD columns of the `fast` set: never Apple (its routes are already on), never the host
 #: column, never an identical build.
 comptime CLASSICAL_FAST_NVAMD = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
+    FAST_BUILD
     and (TARGET_HAS_NVIDIA_GPU or TARGET_HAS_AMD_GPU)
     and not TARGET_HAS_APPLE_GPU
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
