@@ -23,7 +23,9 @@ from x_prep.scorecard import (
     sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
     sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
     SC_KS_OI, SC_KS_EXACT, sc_ks_exact_live, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
+    SCF_IV, sc_of_stride, sc_iv_count_unit, _sc_iv_kept,
 )
+from core.host_sort64 import host_sort_ids64
 
 
 @always_inline
@@ -332,8 +334,15 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
 
 
 def sc_iv_select_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
-    """SC_OP_IV_SELECT (lane gpu-owed): the count unit, then one rank unit per feature over the host cores (the
-    device's threads, x_prep/scorecard.mojo)."""
+    """SC_OP_IV_SELECT on the host: the count unit, then the kept features (the device's `_sc_iv_kept` test) ordered
+    by the parallel stable sort of their negated IV totals (core/host_sort64.mojo: (key, index) ascending, so the
+    highest IV first and a tie by the lower feature index). That is the place `sc_iv_rank_unit` gives each kept
+    feature on the device (`vi > vj`, or equal and `i < j`; the float32 totals widen to float64 exactly and the kept
+    test drops NaN), so `order` holds the same integers.
+
+    Lane care-review-classical (2026-12-02): lane gpu-owed ran the device's rank unit per feature on the host too,
+    d kept tests and compares per feature, O(d^2) over the host cores, where the host had one O(d log d) parallel sort
+    (perf-audit-12 had removed the O(d^2) insertion sort). The device keeps the rank units (one thread per feature)."""
     var d = p[0]
     var bmax = p[1]
     var has_hi = p[2] != 0
@@ -342,15 +351,21 @@ def sc_iv_select_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var bf = _f(a[0])
     var order = _i(a[1])
     sc_iv_count_unit(d, bmax, bf, lo, hi, has_hi, _i(a[2]))
-    var tasks = host_predict_task_count(d)
-    var chunk = host_predict_chunk(d, tasks)
-
-    def features(c: Int) {imm bf, imm order, imm chunk, imm d, imm bmax, imm lo, imm hi, imm has_hi}:
-        var start = c * chunk
-        for j in range(start, min(start + chunk, d)):
-            sc_iv_rank_unit(j, d, bmax, bf, lo, hi, has_hi, order)
-
-    host_parallelize(features, tasks)
+    var keep = List[Int](capacity=max(d, 1))
+    for j in range(d):  # small-loop(features: the binning's IV totals, model-sized; one kept test each)
+        if _sc_iv_kept(j, bmax, bf, lo, hi, has_hi):
+            keep.append(j)
+    var kept = len(keep)
+    if kept < 1:
+        return
+    var neg = List[Float64](length=kept, fill=0.0)
+    var stride = sc_of_stride(bmax)
+    for k in range(kept):  # small-loop(features: the kept IV totals, gathered once)
+        neg[k] = -Float64(bf[keep[k] * stride + SCF_IV])
+    var ids = host_sort_ids64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(neg.unsafe_ptr())), kept)
+    for k in range(kept):  # small-loop(features: the kept features in selection order)
+        order[k] = Int32(keep[ids[k]])
+    _ = len(neg)
 
 
 # ---------------------------------------------------------------- the table entry
