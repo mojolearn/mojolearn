@@ -62,7 +62,8 @@ comptime SAB_FOLD_SERIAL_ZERO_SEED = is_defined[
 #: lane nr-mamba (2026-10-04, roadmap B9) IDN_M2_CB_LOWER (IDENTICAL, default ON): S12's G = C.B folds
 #: only j <= i and writes an explicit +0.0 above the diagonal (moved from ssd_minimal.mojo, whose comment
 #: carries the full note and the tombstone of its _OFF arm).
-comptime IDN_M2_CB_LOWER = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_M2_CB_LOWER  # lane fast-3-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_M2_CB_LOWER = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_CB_LOWER)
 
 
 def m2_q_eff() -> Int:
@@ -77,7 +78,8 @@ def m2_q_eff() -> Int:
 
 # ---------------------------------------------------------------- backward fold tiling (moved from
 # autograd/kernels/mamba2_ssd.mojo, 2026-11-22; that file's header documents IDN_M2_BWD_CELL / _FOLD_TILED)
-comptime IDN_M2_BWD_CELL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_M2_BWD_CELL  # lane fast-3-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_M2_BWD_CELL = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_BWD_CELL)
 comptime IDN_M2_BWD_FOLD_TILED = IDN_M2_BWD_CELL and not is_defined[
     "MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF"
 ]()

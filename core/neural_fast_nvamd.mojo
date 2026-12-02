@@ -59,6 +59,20 @@ identical build compiles the same constants as before (every NF_* is False when 
     NF_AG_TRANSPOSE_TILE            AG_TRANSPOSE_TILE, autograd/fold_kernels (tiled transpose)         Session / ops.*
     NF_EMB_RADIX_SORT               EMB_RADIX_SORT, autograd/kernels/embedding_sort (I11 NV 0.49-0.68) Embedding backward
 
+Lane fast-3-neural (2026-12-02, Andrew: no A/B, what is known faster is THE fast path) adds four more. The first and
+the last are new fast-only bodies in their own files; the middle two open identical-set routes like the ones above:
+    NF_ATTN_FLASH                   transformer/impl/llama/fused_attention_fast (one-pass online-softmax  Llama attention
+                                    forward, no regime scan, no corner flag, no host wait) at the top of  forward (LM,
+                                    fused_forward_launch_ran                                            Transformer, Samba)
+    NF_M2_CB_LOWER                  IDN_M2_CB_LOWER, autograd/kernels/mamba2_ssd_body (G = C.B only on    Mamba-2 SSD
+                                    and below the diagonal: the half L masks to zero is not computed)
+    NF_M2_BWD_CELL                  IDN_M2_BWD_CELL (+ _FOLD_TILED), mamba2_ssd_body (conv / dt / A       Mamba-2 backward
+                                    backward one thread per cell and row-tile folds, not one thread per
+                                    channel or head walking B x T)
+    NF_EMB_ATOMIC_BWD               autograd/kernels/embedding_fast (one relaxed f32 atomic scatter-add  Embedding backward
+                                    over dY in place of counts / sort / perm / run fold) at the top of   (LM, Samba,
+                                    _emb_backward_launch's fold                                         byte LM trainers)
+
 Quality: the same estimator, the same stopping rule, FP32 accumulation; most routes move no bit at all (they
 are plumbing), the fold-shape ones (BN, the cooperative folds) are the identical set's own folds.
 """
@@ -107,3 +121,7 @@ comptime NF_AG_ELEM_VEC4 = NEURAL_FAST_NVAMD
 comptime NF_AG_TRANSPOSE_TILE = NEURAL_FAST_NVAMD
 comptime NF_EMB_RADIX_SORT = NEURAL_FAST_NVAMD
 comptime NF_ROW_COOP = NEURAL_FAST_NVAMD
+comptime NF_ATTN_FLASH = NEURAL_FAST_NVAMD
+comptime NF_M2_CB_LOWER = NEURAL_FAST_NVAMD
+comptime NF_M2_BWD_CELL = NEURAL_FAST_NVAMD
+comptime NF_EMB_ATOMIC_BWD = NEURAL_FAST_NVAMD
