@@ -19,10 +19,10 @@
 # Their arms are rows of tools/identity_lanes/coverage_sabotage.tsv (block "lane fault-verify"), among them the digest
 # mechanism's own fault, coverage-core-fitted_digest_stale (a digest that no longer covers the last fitted field).
 #
-# `check` runs both devices in this process (python/mojolearn/_check_both.py): a fault in one device's code makes the
-# verdict MISMATCH on an installation with a GPU and moves the CPU side's digest on one without, and a fault in a body
-# both columns share moves this side's answer digest with the verdict still MATCH. So cpu, gpu and cpu+gpu arms all
-# name the check lanes (lane fault-verify-2, 2026-12-02).
+# `check` runs both devices in this process (python/mojolearn/_check_both.py). Each side's cell is that side's own
+# answer digest, so a fault in one device's code moves that side's cell only (the verdict reads MISMATCH and the
+# columns differ) and a fault in a body both columns share moves both cells alike (the verdict still MATCH). So cpu,
+# gpu and cpu+gpu arms all name the check lanes (lane fault-verify-2, 2026-12-02).
 #
 # Fixtures are the families' own generators (survx.py `_survx_fixture`, causal.py `_causal_fixture`), called at run
 # time when every fragment is loaded; light, seeded, IEEE adds, multiplies, divides and rounding only.
@@ -59,15 +59,15 @@ def _fault_verify_digests(label, model, answer=None):
 
 
 def _fault_verify_side(result, side, label, failed):
-    """This side's output digest from one `check` result, or None with the reason appended to `failed`: a
-    MISMATCH, a NOT RUN with a reason, or (on an installation without a GPU) the CPU side's digest."""
+    """This side's output digest from one `check` result (on an installation without a GPU, the CPU side's), or None
+    with the reason appended to `failed` for a NOT RUN. A MISMATCH records each side's OWN digest, not a failure: the
+    side whose code moved reads MOVED and the other side stays put, which is what tools/coverage_sabotage.py
+    `check-sides` requires of a one-sided arm, and the two columns then differ, which the release's cross-device
+    comparison refuses (lane fault-verify-2, 2026-12-02: failing the cell on both sides made a one-sided fault move
+    the clean side too, so no cpu or gpu arm could name a check lane)."""
     from mojolearn import _check_both as cb
     sides = result.get("sides") or {}
-    if result.get("ran"):
-        if not result["verdict"]["match"]:
-            failed.append(f"{label}: {cb.verdict_line(result['verdict'])}")
-            return None
-    elif not (side == "cpu" and result.get("gpu_side") == cb.NOT_APPLICABLE and "cpu" in sides):
+    if not result.get("ran") and not (side == "cpu" and result.get("gpu_side") == cb.NOT_APPLICABLE and "cpu" in sides):
         failed.append(f"{label}: NOT RUN: {result.get('reason')}"[:400])
         return None
     return _h(np.frombuffer(bytes.fromhex(sides[side]["digest"]), dtype=np.uint8))
@@ -122,7 +122,8 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """`check` of the survx classes (lane fault-verify, 2026-12-02; RECORD OWED): 200 subjects of `_survx_fixture`;
     each class fitted on this side, then `model.check(...)` answers on the GPU and on the CPU twin from the same fitted
-    state and compares; the part is this side's answer digest and a MISMATCH or a NOT RUN fails the cell.
+    state and compares; the part is this side's answer digest (a MISMATCH leaves the two sides' parts different) and a
+    NOT RUN fails the cell.
     AalenJohansenFitter: cumulative_density_at_times at five times; FineGrayFitter: predict_cumulative_incidence of 16
     subjects; CauseSpecificCoxFitter: predict_cumulative_incidence of 16 subjects with no event_of_interest, every
     cause's incidence in one (n_causes, n_times, n_rows) read, so check compares every cause (lane fault-verify-2,
@@ -154,8 +155,8 @@ def _(ml, X, yc, yr, Xh=None):
 def _(ml, X, yc, yr, Xh=None):
     """`check` of the causal classes and OverlapResult's digests (lane fault-verify, 2026-12-02; RECORD OWED): 240
     rows of 3 covariates of `_causal_fixture`; each class fitted on this side, then `model.check(...)` answers on the
-    GPU and on the CPU twin from the same fitted state and compares; the part is this side's answer digest and a
-    MISMATCH or a NOT RUN fails the cell. LogisticRegressionPropensityModel, SLearner, TLearner, XLearner: predict of
+    GPU and on the CPU twin from the same fitted state and compares; the part is this side's answer digest (a MISMATCH
+    leaves the two sides' parts different) and a NOT RUN fails the cell. LogisticRegressionPropensityModel, SLearner, TLearner, XLearner: predict of
     40 rows; DRLearner: effect of 40 rows. IPWEstimator and NearestNeighborMatch answer from their fit, so their
     check runs the fit on each device (`_mojolearn_check_fit`) and compares what each device computed (lane
     fault-verify-2, 2026-12-02: it compared conf_int / att_interval, host arithmetic on two scalars): IPWEstimator.fit
