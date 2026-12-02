@@ -30,6 +30,9 @@ jobs:
         run: python3 packaging/wheel_ci.py inventory python/mojolearn
       - name: No source pattern that is always a bug
         run: python3 tools/source_hygiene_check.py
+      - name: Every sabotage arm applies, is registered and has its runner
+        # lane arms-reapply (2026-12-02): an arm that cannot apply is a verify lane that cannot fail
+        run: python3 tools/sabotage_patches_apply_check.py && python3 tools/coverage_sabotage.py apply-check
       - name: No fixture shrunk below its declared floor
         # A floor recorded in prose is not a floor: on 2026-09-16 one was
         # written down, overridden by the next lane and then recorded as kept

@@ -1090,3 +1090,50 @@ def oracle_als_cg(c: List[Float32], y: List[Float32], x0: List[Float32], n: Int,
         for j in range(f):
             out[u * f + j] = x[j]
     return out^
+
+
+# lane arms-reapply (2026-12-02): restored from 3e8c158c50^ (deleted as unreferenced while
+# x_decomp/checks/graph_check.mojo, the decomp.checks seam driver, still needed it)
+def oracle_barycenter(x: List[Float32], y: List[Float32], nbr: List[Int], n: Int, d: Int, k: Int, reg: Float32, alt: Int = 0) -> List[Float32]:
+    """sklearn barycenter_weights: G = Z Z^T + R I with R = reg * trace(G)
+    (alt 1: R = reg), w = G^-1 1 by Cholesky, normalized to sum 1."""
+    var out = List[Float32](length=n * k, fill=Float32(0))
+    for i in range(n):
+        var z = List[Float32](length=k * d, fill=Float32(0))
+        for a in range(k):
+            for f in range(d):
+                z[a * d + f] = o_sub(y[nbr[i * k + a] * d + f], x[i * d + f])
+        var g = List[Float32](length=k * k, fill=Float32(0))
+        var tr = Float32(0)
+        for a in range(k):
+            for b in range(k):
+                var acc = Float32(0)
+                for f in range(d):
+                    acc = o_fma(z[a * d + f], z[b * d + f], acc)
+                g[a * k + b] = acc
+            tr = o_add(tr, g[a * k + a])
+        var R = reg if (alt == 1 or not (tr > Float32(0))) else o_mul(reg, tr)
+        for a in range(k):
+            g[a * k + a] = o_add(g[a * k + a], R)
+        var L = oracle_chol(g, k)
+        var w = List[Float32](length=k, fill=Float32(0))
+        for a in range(k):
+            var acc = Float32(1)
+            for p in range(a):
+                acc = o_fma(-L[a * k + p], w[p], acc)
+            w[a] = o_div0(acc, L[a * k + a])
+        for aa in range(k):
+            var a = k - 1 - aa
+            var acc = ftz(w[a])
+            for p in range(a + 1, k):
+                acc = o_fma(-L[p * k + a], w[p], acc)
+            w[a] = o_div0(acc, L[a * k + a])
+        var tot = Float32(0)
+        for a in range(k):
+            tot = o_add(tot, w[a])
+        for a in range(k):
+            out[i * k + a] = o_div0(w[a], tot)
+    return out^
+
+
+# ------------------------------------------------------------ ALS (5316)

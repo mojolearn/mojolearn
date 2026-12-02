@@ -1,11 +1,13 @@
---- a/x_cnn/ops.mojo	2026-09-27 12:43:02
-+++ b/x_cnn/ops.mojo	2026-09-27 12:43:02
-@@ -710,8 +710,8 @@
-     var n = _g(p, 0); var nnz = _g(p, 2)
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+index 637a3324e4..8d9a95e496 100644
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -1304,7 +1304,9 @@ def gcn_norm_at(e: Int, w: FP, dis: FP, vals: FP, f3: FP, q: IP, p: IP):
      var src = _g(q, n + 1 + e)
      var dst = _g(q, n + 1 + nnz + e)
--    var t = ftz(identical_mul(ftz(dis.unsafe_load(src)), ftz(w.unsafe_load(e))))
--    vals.unsafe_store(e, ftz(identical_mul(t, ftz(dis.unsafe_load(dst)))))
+     # lane nf-neural-ops (2026-12-01, round 2): the shared body (neuralops/no_graph_fold.mojo `gcn_norm_value`)
+-    vals.unsafe_store(e, gcn_norm_value(dis.unsafe_load(src), w.unsafe_load(e), dis.unsafe_load(dst)))
++    # SABOTAGE 5710: dis[src] * (dis[dst] * w[e]) association instead of left to right
 +    var t = ftz(identical_mul(ftz(dis.unsafe_load(src)), ftz(dis.unsafe_load(dst))))
 +    vals.unsafe_store(e, ftz(identical_mul(ftz(w.unsafe_load(e)), t)))
  
