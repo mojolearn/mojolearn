@@ -47,7 +47,7 @@ from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.admitted_family_door import admit_family
 from bindings.classical_warnings_unpack import classical_warning
 from bindings.metrics_native_support_door import metric_warning_location
-from bindings.mcls_cluster_door import mcls_cluster_operation
+from bindings.mcls_cluster_door import mcls_score_r2
 from bindings.neighbors_graph_native_door import csr_graph_record
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object
 from bindings.parallel_neighbor_worker_door import radius_query_csr, neighbor_radius_rows, _flag
@@ -563,9 +563,10 @@ def _rn_score(model: PythonObject, kind: String, args: PythonObject, classify: B
     var truth = admit_family(args[1], -1, "y", context).array
     var predicted = admit_family(_rn_regress(model, kind, args[0], binding, tables, context), -1, "prediction",
                                  context).array
-    var metrics = estimator_binding(model, "_mojolearn_metrics", context)
-    return mcls_cluster_operation("family_mcls_r2", Python.tuple(metrics, truth, predicted, args[2],
-                                  PythonObject("uniform_average"), PythonObject(True), mode), context)
+    # the score binding's R^2 (lane untangle-bridges, 2026-12-02: was the metrics binding's)
+    var score = estimator_binding(model, "_mojolearn_score", context)
+    return mcls_score_r2(Python.tuple(score, truth, predicted, args[2],
+                         PythonObject("uniform_average"), PythonObject(True), mode), context)
 
 
 def radius_estimator_query(model: PythonObject, kind: String, op: String, args: PythonObject,

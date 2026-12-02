@@ -177,15 +177,16 @@ def connect(context, register, registry):
         add(km.KernelRidge, km._NATIVE, km._NATIVE_CONTEXT, {
             'fit': ('family_km_krr_fit', (native, arg(0), arg(1), keyword('sample_weight'))),
             'predict': ('family_km_krr_predict', (native, arg(0))),
-            'score': ('family_km_krr_score', (native, arg(0), arg(1), constant(None), binding('_mojolearn_metrics'))),
+            # args[4] is not read: the door scores on the score binding (lane untangle-bridges, 2026-12-02)
+            'score': ('family_km_krr_score', (native, arg(0), arg(1), constant(None), constant(None))),
     })
     if neighbors is not None:
         for cls, prefix in ((neighbors.KNeighborsClassifier, 'clf'), (neighbors.KNeighborsRegressor, 'reg')):  # glue: fixed ABI metadata connected once during package import
             methods = {
                 'fit': ('family_xn_knn_' + prefix + '_fit', (binding('_mojolearn_x_neighbors'), arg(0), arg(1))),
                 'predict': ('family_xn_knn_' + prefix + '_predict', (binding('_mojolearn'), arg(0))),
-                # The regressor's score takes a fifth argument, the metrics binding
-                # (None: the door resolves it), as the public score passes it;
+                # The regressor's score takes a fifth argument (None, unread: the door
+                # resolves the score binding), as the public score passes it;
                 # with four, CV's default scorer read args[4] out of range.
                 'score': ('family_xn_knn_' + prefix + '_score', (binding('_mojolearn'), arg(0), arg(1), constant(None))
                           + ((constant(None),) if prefix == 'reg' else ())),

@@ -441,9 +441,13 @@ def _regression_error(args: PythonObject, context: PythonObject) raises -> Pytho
     return result
 
 
-def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
+def _r2[slots: Bool](args: PythonObject, context: PythonObject) raises -> PythonObject:
     """r2_score; args = (binding, y_true, y_pred, sample_weight, multioutput,
-    force_finite, numeric_mode)."""
+    force_finite, numeric_mode). `slots`: the device-input form (`metric_slots`)
+    of a resident input, which only the metrics binding exports; False for the
+    score binding of an estimator's `score` (`mcls_score_r2`), whose by-name
+    `r2_score` / `r2_score_weighted` entries are the same kernels and bits
+    (bindings/score_entries_pack.mojo)."""
     var multioutput = args[4]
     var shape = mc_shape_of(args[1], context)
     if (not mc_is_str(multioutput) or String(multioutput) != "uniform_average"
@@ -460,9 +464,11 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
         var w = mc_weights(args[3], n, "r2_score", context)
         var w_values: List[PythonObject] = [y, yh, w]
         var w_ints: List[Int] = [n]
-        var device = mc_slot_inputs(args[0], MS_R2_W, w_values, w_ints, List[Float64](), List[Int](), args, UInt64(0),
-                                     metric_source_word(0, 1) | metric_source_word(1, 2) | metric_source_word(2, 3),
-                                     context)
+        var device = Optional[PythonObject]()
+        comptime if slots:
+            device = mc_slot_inputs(args[0], MS_R2_W, w_values, w_ints, List[Float64](), List[Int](), args, UInt64(0),
+                                    metric_source_word(0, 1) | metric_source_word(1, 2) | metric_source_word(2, 3),
+                                    context)
         if device:
             result = _as_float(device.value())
         else:
@@ -475,8 +481,10 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
     else:
         var r2_values: List[PythonObject] = [y, yh]
         var r2_ints: List[Int] = [n]
-        var device = mc_slot_inputs(args[0], MS_R2, r2_values, r2_ints, List[Float64](), List[Int](), args, UInt64(0),
-                                     metric_source_word(0, 1) | metric_source_word(1, 2), context)
+        var device = Optional[PythonObject]()
+        comptime if slots:
+            device = mc_slot_inputs(args[0], MS_R2, r2_values, r2_ints, List[Float64](), List[Int](), args, UInt64(0),
+                                    metric_source_word(0, 1) | metric_source_word(1, 2), context)
         if device:
             result = _as_float(device.value())
         else:
@@ -488,6 +496,22 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = yh^
     return result
 
+
+
+def mcls_score_r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`RegressorScoreMixin.score`'s R^2 of an estimator that is not the
+    metrics family's (k-NN and radius regressors, KernelRidge, SVGP; lane
+    untangle-bridges, 2026-12-02); args as `_r2`'s, args[0] the SCORE binding
+    (`_mojolearn_score` of the model's mode and device, connected by the
+    estimator hub's `_metrics_common` import). Before, these four scores
+    resolved the whole metrics binding (`_mojolearn_metrics`, every metric
+    function's kernels), so their modules connected it at import and an edit
+    to any metric re-recorded every k-NN and kernel lane. The same entries
+    (r2_score, r2_score_weighted: one body with the metrics binding's), the
+    same x_metrics program for a 2-D target or other options; the
+    resident-input form is the metrics binding's own and is not taken here
+    (the host route the other families' `score` takes: labels_r2, trees_r2)."""
+    return _r2[False](args, context)
 
 def mcls_cluster_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """The label-pair, divergence, silhouette, trustworthiness and
@@ -571,16 +595,8 @@ def mcls_cluster_operation(operation: Int, args: PythonObject, context: PythonOb
     if operation == MCLS_OPN_FAMILY_MCLS_REGRESSION_ERROR:
         return _regression_error(args, context)
     if operation == MCLS_OPN_FAMILY_MCLS_R2:
-        return _r2(args, context)
+        return _r2[True](args, context)
     raise Error("RuntimeError: unknown family operation " + String(operation))
 
-
-def mcls_cluster_operation(operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The named form, for the one caller that still passes the name (lane
-    bw2-metrics): bindings/neighbors_knn_native_door.mojo `_reg_score`, a
-    file an open A/B arm reads, passes "family_mcls_r2". Every other caller
-    passes the leaf code. Delete this form when that caller passes
-    MCLS_OPN_FAMILY_MCLS_R2."""
-    if operation == "family_mcls_r2":
-        return mcls_cluster_operation(MCLS_OPN_FAMILY_MCLS_R2, args, context)
-    raise Error("RuntimeError: unknown family operation " + operation)
+# TOMBSTONE: mcls_cluster_operation(operation: String, ...) (the named "family_mcls_r2" form, for the k-NN and radius
+# regressors' score) deleted 2026-12-02 by lane untangle-bridges: its two callers take `mcls_score_r2`; recoverable at 395011ca9a.

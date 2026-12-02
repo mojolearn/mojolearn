@@ -1652,7 +1652,11 @@ _native_archive_bridge.lifetime(NearestNeighbors, "knn_index_release", "_residen
 # Runtime binding selection belongs to the native family owner. Connected
 # before the query owner below, which gives each connected module (this
 # installation's device and the CPU module of device="cpu") its query alias.
-_native_family_bridge.connect_bindings("_mojolearn", "_mojolearn_x_neighbors", "_mojolearn_metrics")
+# The regressors' `score` reads the score binding (`_mojolearn_score`,
+# bindings/mcls_cluster_door.mojo `mcls_score_r2`); lane untangle-bridges
+# (2026-12-02) dropped `_mojolearn_metrics` here, which only that score read,
+# so a k-NN lane no longer loads the metrics family.
+_native_family_bridge.connect_bindings("_mojolearn", "_mojolearn_x_neighbors", "_mojolearn_score")
 
 from ._native_neighbor_queries import connect as _connect_queries
 _NATIVE_QUERY, _QUERY_CONTEXT = _connect_queries(

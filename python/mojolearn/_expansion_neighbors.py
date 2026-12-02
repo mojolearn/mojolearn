@@ -94,4 +94,6 @@ _hub_parts.load(__name__, {
 del _hub_parts
 
 # Import connection; selected public operations admit the live native binding.
-_native_family_bridge.connect_bindings("_mojolearn_x_neighbors", "_mojolearn_metrics")
+# (lane untangle-bridges, 2026-12-02: SVGP's and the radius regressors' `score` read the score binding, not
+# `_mojolearn_metrics`, so this door no longer loads the metrics family)
+_native_family_bridge.connect_bindings("_mojolearn_x_neighbors", "_mojolearn_score")

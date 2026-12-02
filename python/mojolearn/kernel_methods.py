@@ -720,7 +720,8 @@ _native_family_bridge.tables(family_km_par_classes=(KernelRidge, Nystroem))
 __all__ = ["KernelRidge", "Nystroem", "RBFSampler"]
 
 # Resolve optional mode images at import; public methods enter native admission once.
-_native_family_bridge.connect_bindings("_mojolearn_kernel_methods", "_mojolearn_metrics")
+# (lane untangle-bridges, 2026-12-02: KernelRidge's `score` reads the score binding, not `_mojolearn_metrics`)
+_native_family_bridge.connect_bindings("_mojolearn_kernel_methods", "_mojolearn_score")
 
 # Import-time schema for the native kernel lifecycle; no runtime reflection.
 _native_family_bridge.tables(family_km_public_parameters={

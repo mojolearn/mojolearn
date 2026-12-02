@@ -35,8 +35,7 @@ from bindings.cfb_spectral_door import _as_i32
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields, host_sparse_dense
 from bindings.cfb_sparse_read_unpack import cfb_sparse_triples
 from bindings.neighbors_ann_native_door import ann_keep_array
-from bindings.mcls_cluster_door import mcls_cluster_operation
-from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
+from bindings.mcls_cluster_door import mcls_score_r2
 from neighbors.neighbors_graph_run import (
     xn_rows_match_check, xn_graph_square_check, xn_graph_triples_check, xn_graph_weights_check,
     xn_graph_merge_triples, xn_graph_merged_copy, xn_graph_dense_counts, xn_graph_dense_fill, xn_graph_csr_check,
@@ -1046,18 +1045,18 @@ def _svgp_predict_f(model: PythonObject, args: PythonObject, context: PythonObje
 def _svgp_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`RegressorScoreMixin.score(X, y, sample_weight)` as SVGP inherited
     it: y as float32 (`as_f32_c(y, ndim=None, name="y")`), the prediction,
-    then `metrics.r2_score(y, pred, sample_weight=..., numeric_mode=...)`
-    through the metrics owner; args = (binding, X, y, sample_weight[, the
-    metrics binding]). Without a metrics binding the model's numeric_mode
-    selects the import-connected one here, as `_get_binding` selected it."""
+    then the R^2 on the score binding (`mcls_score_r2`; lane untangle-bridges,
+    2026-12-02: was the metrics binding's); args = (binding, X, y,
+    sample_weight[, a score binding]). Without one the model's numeric_mode
+    selects the import-connected `_mojolearn_score` here."""
     classical_connect_numpy(context)
     var truth = admit_family(args[2], -1, "y", context).array
     var prediction = _svgp_predict(model, args, context)
     var mode = py_get(py_fields(model), PythonObject("numeric_mode"), PythonObject(None))
-    var metrics = args[4] if len(args) > 4 and args[4] is not None else estimator_binding(
-        model, "_mojolearn_metrics", context)
-    return mcls_cluster_operation(MCLS_OPN_FAMILY_MCLS_R2, Python.tuple(metrics, truth, prediction, args[3],
-                                  PythonObject("uniform_average"), PythonObject(True), mode), context)
+    var score = args[4] if len(args) > 4 and args[4] is not None else estimator_binding(
+        model, "_mojolearn_score", context)
+    return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
+                         PythonObject("uniform_average"), PythonObject(True), mode), context)
 
 
 # connected_components has a device image (`_mojolearn_x_neighbors` of the GPU

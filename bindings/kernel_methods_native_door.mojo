@@ -39,8 +39,7 @@ from providers.python.kernel_public_lifecycle_pyapi_unpack import kernel_public_
 from providers.python.kernel_public_lifecycle_pyapi_pack import kernel_public_admit, kernel_public_result
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
 from core.neural_descriptor_run import neural_descriptor_record_admit
-from bindings.mcls_cluster_door import mcls_cluster_operation
-from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
+from bindings.mcls_cluster_door import mcls_score_r2
 from bindings.operation_names_km import (
     KM_OPN_FAMILY_KM_GETSTATE, KM_OPN_FAMILY_KM_SETSTATE, KM_OPN_FAMILY_KM_PAR_FIT, KM_OPN_FAMILY_KM_PAR_APPLY,
     KM_OPN_FAMILY_KM_KRR_FIT, KM_OPN_FAMILY_KM_KRR_PREDICT, KM_OPN_FAMILY_KM_KRR_SCORE, KM_OPN_FAMILY_KM_NYS_FIT,
@@ -610,9 +609,11 @@ def _kernel_methods_operation(model: PythonObject, operation: Int, args: PythonO
         var prediction = _krr_predict(model, args, context, x, x_pin, True, fold)
         var nk = svm_keys()
         var mode = py_get(py_fields(model), nk[].k_numeric_mode, PythonObject(None))
-        var metrics = estimator_binding(model, "_mojolearn_metrics", context)
-        return mcls_cluster_operation(MCLS_OPN_FAMILY_MCLS_R2, Python.tuple(metrics, truth, prediction, args[3],
-                                      PythonObject("uniform_average"), PythonObject(True), mode), context)
+        # the score binding's R^2 (lane untangle-bridges, 2026-12-02: was the metrics binding's, which
+        # kernel_methods.py connected at import for this score alone)
+        var score = estimator_binding(model, "_mojolearn_score", context)
+        return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
+                             PythonObject("uniform_average"), PythonObject(True), mode), context)
     if operation == KM_OPN_FAMILY_KM_NYS_FIT:
         _ = _nys_fit(model, args, context, x, x_pin)
         return model

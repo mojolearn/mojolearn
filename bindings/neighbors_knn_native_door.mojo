@@ -86,7 +86,7 @@ from bindings.device_rows_door import door_is_device_rows, door_rows_refuse
 from bindings.device_rows_store_door import door_rows_store
 from bindings.device_rows_door_run import DoorRowsStore
 from bindings.mcls_common_unpack import mc_is_integer_labels, mc_dtype_name
-from bindings.mcls_cluster_door import mcls_cluster_operation
+from bindings.mcls_cluster_door import mcls_score_r2
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object
 from bindings.neighbors_fp_knn_door import knn_fp_fitted, knn_fp_fit, knn_fp_classify, knn_fp_regress
 from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, fp_knn_metric_code
@@ -1472,14 +1472,16 @@ def _clf_score(model: PythonObject, args: PythonObject, context: PythonObject) r
 def _reg_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`RegressorScoreMixin.score(X, y, sample_weight)`: y as float32
     (`as_f32_c(y, ndim=None)`), the prediction as float32, then
-    `metrics.r2_score(..., numeric_mode=...)` through the metrics owner;
-    args[4] is the metrics binding `_get_binding` resolved."""
+    the R^2 on the score binding (`mcls_score_r2`). args[4] (None from the
+    public score and model selection's recipe) is not read: lane
+    untangle-bridges (2026-12-02) moved this score off the metrics binding,
+    so the neighbors modules no longer connect `_mojolearn_metrics`."""
     var truth = admit_family(args[2], -1, "y", context).array
     var prediction = admit_family(_reg_predict(model, args[0], args[1], context), -1, "prediction", context).array
     var mode = py_get(py_fields(model), PythonObject("numeric_mode"), PythonObject(None))
-    var metrics = args[4] if args[4] is not None else estimator_binding(model, "_mojolearn_metrics", context)
-    return mcls_cluster_operation("family_mcls_r2", Python.tuple(metrics, truth, prediction, args[3],
-                                  PythonObject("uniform_average"), PythonObject(True), mode), context)
+    var score = estimator_binding(model, "_mojolearn_score", context)
+    return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
+                         PythonObject("uniform_average"), PythonObject(True), mode), context)
 
 
 def _neighbors_knn_operation(model: PythonObject, operation: String, var args: PythonObject,
