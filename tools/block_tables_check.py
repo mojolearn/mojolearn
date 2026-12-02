@@ -129,6 +129,12 @@ DELEGATES = (
         "block_param_sizes": "nn_moe_sizes", "block_param_names": "nn_moe_names",
         "block_init_bounds": "nn_moe_bounds", "block_tensor_dims": "nn_moe_dims",
         "block_shape": "nn_moe_shape", "block_forward": "nn_moe_forward"}),
+    # lane nf-leftovers-2 (2026-12-02): gcn_conv .. spectral_conv1d (100..104), mojolearn.neuralops' programs; their
+    # VJPs are NgkRules (ModelRules)
+    ("autograd/nn_graph_kinds.mojo", "is_nn_graph_kind", {
+        "block_param_sizes": "ngk_sizes", "block_param_names": "ngk_names",
+        "block_init_bounds": "ngk_bounds", "block_tensor_dims": "ngk_dims",
+        "block_shape": "ngk_shape", "block_forward": "ngk_forward"}),
     ("autograd/nn_conv_blocks.mojo", "is_nn_conv", {
         "block_param_sizes": "nnc_param_sizes", "block_param_names": "nnc_param_names",
         "block_init_bounds": "nnc_init_bounds", "block_tensor_dims": "nnc_tensor_dims",

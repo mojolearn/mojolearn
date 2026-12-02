@@ -177,8 +177,7 @@ def ngk_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, name
 def ngk_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Int]:
     """The parameter tensors' sizes, in params_ order (the module table)."""
     var out = List[Int]()
-    if not is_nn_graph_kind(code):
-        return out^
+    # (cur.d holds RN_MAX_RANK words, 1 past the rank: reading two is safe for any code; only ours append)
     var fin = cur.d[1] if code != LAYER_SPECTRAL_CONV1D else cur.d[0]
     var o = _x(xargs, i, 0)
     if code == LAYER_GCN_CONV:
@@ -204,7 +203,7 @@ def ngk_sizes(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Int]:
         out.append(hidden)
         out.append(fo * hidden)
         out.append(fo)
-    else:
+    elif code == LAYER_SPECTRAL_CONV1D:
         out.append(fin * o * _x(xargs, i, 1) * 2)
     return out^
 
@@ -247,8 +246,7 @@ def ngk_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Float32
     """Uniform bounds (every Sequential init is uniform): +-1/sqrt(fan_in) for each projection and its bias, the
     attention vectors +-1/sqrt(out_channels), the spectral weight +-1/(I O) (the FNO scale)."""
     var out = List[Float32]()
-    if not is_nn_graph_kind(code):
-        return out^
+    # (cur.d holds RN_MAX_RANK words, 1 past the rank: reading two is safe for any code; only ours append)
     var fin = cur.d[1] if code != LAYER_SPECTRAL_CONV1D else cur.d[0]
     var o = _x(xargs, i, 0)
     if code == LAYER_GCN_CONV:
@@ -271,7 +269,7 @@ def ngk_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Float32
         out.append(_bound(fin))
         out.append(_bound(o))
         out.append(_bound(o))
-    else:
+    elif code == LAYER_SPECTRAL_CONV1D:
         out.append(ftz(identical_div(Float32(1), Float32(fin * o))))
     return out^
 
@@ -279,8 +277,7 @@ def ngk_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Float32
 def ngk_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: Int) -> List[Int]:
     """The shape of tensor `slot` (PyG's layouts; params_' own)."""
     var out = List[Int]()
-    if not is_nn_graph_kind(code):
-        return out^
+    # (cur.d holds RN_MAX_RANK words, 1 past the rank: reading two is safe for any code; only ours append)
     var fin = cur.d[1] if code != LAYER_SPECTRAL_CONV1D else cur.d[0]
     var o = _x(xargs, i, 0)
     var bias = _flag(_x(xargs, i, 1))
@@ -319,7 +316,7 @@ def ngk_dims(code: Int, xargs: List[Int], i: Int, cur: ShapeN, slot: Int) -> Lis
             out.append(o)
         else:
             out.append(fo)
-    else:
+    elif code == LAYER_SPECTRAL_CONV1D:
         out.append(fin)
         out.append(o)
         out.append(_x(xargs, i, 1))

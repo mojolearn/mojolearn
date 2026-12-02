@@ -66,6 +66,9 @@ _LAYER = {"linear": 1, "relu": 2, "sigmoid": 3, "tanh": 4, "softmax": 5,
           # p090n-kinds2 begin (autograd/nn_moe.mojo)
           "moe": 99,
           # p090n-kinds2 end
+          # nf-leftovers-2 begin (autograd/nn_graph_kinds.mojo)
+          "gcn_conv": 100, "sage_conv": 101, "gat_conv": 102, "gin_conv": 103, "spectral_conv1d": 104,
+          # nf-leftovers-2 end
           }
 _LOSS = {"mse": 0, "cross_entropy": 1, "bce_with_logits": 2, "huber": 3, "token_cross_entropy": 4,
          # nn-losses begin
@@ -285,7 +288,8 @@ class Sequential(_CheckMixin):
             ``'tanhshrink'``, ``'logsigmoid'``, ``'hardshrink'``, ``'softshrink'``,
             ``'threshold'``, ``'softmin'``, ``'glu'``, ``'mamba1_block'``,
             ``'mamba2_block'``, ``'mamba3_block'``, ``'transformer_block'``,
-            ``'moe'``), or a
+            ``'moe'``, ``'gcn_conv'``, ``'sage_conv'``, ``'gat_conv'``, ``'gin_conv'``,
+            ``'spectral_conv1d'``), or a
             layer object (:class:`Conv3d`, :class:`ConvTranspose2d`, :class:`ConvTranspose3d`,
             :class:`Upsample`, :class:`AFNO2D`) on its own, with that
             method's arguments.
@@ -1726,6 +1730,149 @@ class Sequential(_CheckMixin):
                                                        hidden_act), _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
     # p090n-kinds2 end
 
+    # nf-leftovers-2 begin: the graph convolutions and the spectral convolution of mojolearn.neuralops as layers
+    def gcn_conv(self, out_channels, *, improved=False, add_self_loops=True, normalize=True, bias=True):
+        """Append a graph convolution (Kipf and Welling), as PyTorch Geometric's ``GCNConv``.
+
+        The layer's sample is ``(nodes, channels)`` and one graph is one
+        batch: give the model ``X`` of shape ``(1, nodes, channels)`` and
+        pass the graph to :meth:`fit` and :meth:`predict` as ``graph=``
+        (an edge index of shape ``(2, edges)``, or ``(edge_index,
+        edge_weight)``). The output is ``(nodes, out_channels)``.
+
+        Parameters
+        ----------
+        out_channels : int
+            Output features per node.
+        improved : bool, default False
+            Self loops weigh 2 instead of 1.
+        add_self_loops : bool, default True
+            Add a self loop to every node without one (when normalizing).
+        normalize : bool, default True
+            Use the symmetric normalization ``D^-1/2 (A + I) D^-1/2``.
+        bias : bool, default True
+            Add a learnable bias.
+
+        The parameters carry ``GCNConv``'s names: ``lin.weight``
+        ``(out_channels, in_channels)`` and ``bias``, so
+        ``load_state_dict`` takes a ``GCNConv``'s weights.
+
+        Example::
+
+            model = mojolearn.Sequential(input_shape=(34, 8)).gcn_conv(16).relu().gcn_conv(4)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("gcn_conv", (out_channels, improved, add_self_loops, normalize, bias),
+                                               _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def sage_conv(self, out_channels, *, bias=True):
+        """Append a GraphSAGE convolution with mean aggregation, as PyTorch Geometric's ``SAGEConv``.
+
+        Each node's output is ``lin_l(mean of its neighbours) + lin_r(x)``.
+        Samples and ``graph=`` as in :meth:`gcn_conv`.
+
+        Parameters
+        ----------
+        out_channels : int
+            Output features per node.
+        bias : bool, default True
+            Add a learnable bias (to ``lin_l``).
+
+        The parameters carry ``SAGEConv``'s names: ``lin_l.weight``,
+        ``lin_l.bias`` and ``lin_r.weight``.
+
+        Example::
+
+            model = mojolearn.Sequential(input_shape=(34, 8)).sage_conv(16).relu().sage_conv(4)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("sage_conv", (out_channels, bias), _SEQUENTIAL_NO_KEYWORDS),
+                                 _SEQUENTIAL_CONTEXT)
+
+    def gat_conv(self, out_channels, *, heads=1, concat=True, negative_slope=0.2, add_self_loops=True, bias=True):
+        """Append a graph attention layer (Velickovic et al.), as PyTorch Geometric's ``GATConv``.
+
+        Samples and ``graph=`` as in :meth:`gcn_conv`. The output is
+        ``(nodes, heads * out_channels)`` with ``concat``, else the mean of
+        the heads, ``(nodes, out_channels)``.
+
+        Parameters
+        ----------
+        out_channels : int
+            Output features per node and head.
+        heads : int, default 1
+            Attention heads.
+        concat : bool, default True
+            Concatenate the heads (else average them).
+        negative_slope : float, default 0.2
+            Slope of the leaky ReLU on the attention scores.
+        add_self_loops : bool, default True
+            Replace the graph's self loops with one per node.
+        bias : bool, default True
+            Add a learnable bias.
+
+        The parameters carry ``GATConv``'s names: ``lin.weight``,
+        ``att_src``, ``att_dst`` (each ``(1, heads, out_channels)``) and
+        ``bias``. There is no attention dropout.
+
+        Example::
+
+            model = mojolearn.Sequential(input_shape=(34, 8)).gat_conv(8, heads=4).elu().gat_conv(4)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("gat_conv", (out_channels, heads, concat, negative_slope,
+                                                            add_self_loops, bias), _SEQUENTIAL_NO_KEYWORDS),
+                                 _SEQUENTIAL_CONTEXT)
+
+    def gin_conv(self, hidden_channels, out_channels, *, eps=0.0):
+        """Append a graph isomorphism layer (Xu et al.), as PyTorch Geometric's ``GINConv``.
+
+        Each node's output is ``nn((1 + eps) x + sum of its neighbours)``
+        with ``nn`` = Linear, ReLU, Linear. Samples and ``graph=`` as in
+        :meth:`gcn_conv`.
+
+        Parameters
+        ----------
+        hidden_channels : int
+            Width of the inner Linear.
+        out_channels : int
+            Output features per node.
+        eps : float, default 0.0
+            The fixed ``eps``.
+
+        The parameters carry ``GINConv``'s names for that ``nn``:
+        ``nn.0.weight``, ``nn.0.bias``, ``nn.2.weight``, ``nn.2.bias``.
+
+        Example::
+
+            model = mojolearn.Sequential(input_shape=(34, 8)).gin_conv(32, 16).relu().gin_conv(32, 4)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("gin_conv", (hidden_channels, out_channels, eps),
+                                               _SEQUENTIAL_NO_KEYWORDS), _SEQUENTIAL_CONTEXT)
+
+    def spectral_conv1d(self, out_channels, modes):
+        """Append a 1-D spectral convolution, the Fourier layer of a Fourier neural operator.
+
+        The sample is ``(in_channels, points)``; the layer keeps the lowest
+        ``modes`` Fourier modes of each channel, mixes them with a learned
+        complex ``(in_channels, out_channels, modes)`` weight and returns to
+        ``(out_channels, points)``.
+
+        Parameters
+        ----------
+        out_channels : int
+            Output channels.
+        modes : int
+            Fourier modes kept, at most ``points // 2``.
+
+        The parameter is ``weight`` of shape ``(in_channels, out_channels,
+        modes, 2)`` (real and imaginary parts).
+
+        Example::
+
+            model = mojolearn.Sequential(input_shape=(2, 64)).spectral_conv1d(16, 12).gelu().spectral_conv1d(1, 12)
+        """
+        return _SEQUENTIAL_ENTRY(self, "add", ("spectral_conv1d", (out_channels, modes), _SEQUENTIAL_NO_KEYWORDS),
+                                 _SEQUENTIAL_CONTEXT)
+    # nf-leftovers-2 end
+
     def gated(self, gate, up):
         """Append a gated block: ``gate(h) * up(h)``, where ``h`` is the
         current output (a gated MLP: SwiGLU is ``gate`` a linear layer and
@@ -2599,7 +2746,7 @@ class Sequential(_CheckMixin):
     # ------------------------------------------------------------ training
     def fit(self, X=None, y=None, *, epochs=10, batch_size=None, shuffle=None, seed=0, resume=False,
             validation_data=None, restore_best_weights=False, lengths=None, target_lengths=None, source=None,
-            steps=None):
+            steps=None, graph=None):
         """Train the model.
 
         Parameters
@@ -2695,6 +2842,13 @@ class Sequential(_CheckMixin):
             with the ``ctc`` loss.
         steps : int or None, default None
             With ``source``: train at most this many batches in this call.
+        graph : array of int of shape (2, edges), tuple or None, default None
+            For models with graph layers (:meth:`gcn_conv`, :meth:`sage_conv`,
+            :meth:`gat_conv`, :meth:`gin_conv`): the edge index (row 0 the
+            source nodes, row 1 the targets), or ``(edge_index,
+            edge_weight)`` with one weight per edge (read by
+            :meth:`gcn_conv`). ``X`` holds one sample, ``(1, nodes,
+            channels)``.
 
         Returns
         -------
@@ -2702,7 +2856,7 @@ class Sequential(_CheckMixin):
             The fitted model, with ``params_``, ``loss_curve_``, ``n_iter_``
             and ``n_features_in_`` set (and ``classes_`` for classifiers).
         """
-        return _SEQUENTIAL_ENTRY(self, "fit", (X, y, epochs, batch_size, shuffle, seed, resume, validation_data, restore_best_weights, lengths, target_lengths, source, steps), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "fit", (X, y, epochs, batch_size, shuffle, seed, resume, validation_data, restore_best_weights, lengths, target_lengths, source, steps, graph), _SEQUENTIAL_CONTEXT)
 
     def train_step(self, X, y, *, seed=0, lengths=None, target_lengths=None):
         """Train on one batch: forward, loss, backward and one optimizer step.
@@ -3359,7 +3513,7 @@ class Sequential(_CheckMixin):
             if name not in ("numeric_mode", "device", "input_shape", "_layers", "_options"):
                 target[name] = value
 
-    def predict(self, X, lengths=None, dtype="float32"):
+    def predict(self, X, lengths=None, dtype="float32", graph=None):
         """Predict with the fitted model.
 
         Parameters
@@ -3371,6 +3525,8 @@ class Sequential(_CheckMixin):
             For models with recurrent layers (:meth:`lstm`, :meth:`gru`,
             :meth:`rnn`): each sample's number of valid steps, as in
             :meth:`fit`. None treats every step as valid.
+        graph : array of int of shape (2, edges), tuple or None, default None
+            For models with graph layers: the graph, as in :meth:`fit`.
         dtype : {'float32', 'float16'}, default 'float32'
             The precision of the run. ``'float16'`` (or ``'half'``) predicts
             as under ``torch.autocast(dtype=torch.float16)``: convolutions,
@@ -3420,9 +3576,9 @@ class Sequential(_CheckMixin):
         >>> net = net.fit(X.reshape(64, -1), masks.reshape(64, -1), epochs=2, batch_size=16, seed=0)
         >>> logits = net.predict(X.reshape(64, -1), dtype="float16")
         """
-        return _SEQUENTIAL_ENTRY(self, "predict", (X, lengths, dtype), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "predict", (X, lengths, dtype, graph), _SEQUENTIAL_CONTEXT)
 
-    def predict_proba(self, X, lengths=None, dtype="float32"):
+    def predict_proba(self, X, lengths=None, dtype="float32", graph=None):
         """Class probabilities of a ``cross_entropy``, ``nll`` or ``bce_with_logits`` model.
 
         Parameters
@@ -3438,6 +3594,8 @@ class Sequential(_CheckMixin):
             recurrent state, and the recurrent layers' outputs there repeat
             the state at the sample's last valid step, so the last step holds
             each sample's final state. None treats every step as valid.
+        graph : array of int of shape (2, edges), tuple or None, default None
+            For models with graph layers: the graph, as in :meth:`fit`.
         dtype : {'float32', 'float16'}, default 'float32'
             The precision of the run, as for :meth:`predict`. With
             ``'float16'`` the softmax of a ``cross_entropy`` model is float32
@@ -3457,7 +3615,7 @@ class Sequential(_CheckMixin):
         As for :meth:`predict`, the weights are kept with the model and
         ``params_`` is read-only from the first predict on.
         """
-        return _SEQUENTIAL_ENTRY(self, "predict_proba", (X, lengths, dtype), _SEQUENTIAL_CONTEXT)
+        return _SEQUENTIAL_ENTRY(self, "predict_proba", (X, lengths, dtype, graph), _SEQUENTIAL_CONTEXT)
 
 
 # Package-import ABI connection. No model operation calls this setup again.
@@ -3497,6 +3655,7 @@ _SEQUENTIAL_CONTEXT = {
                     "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",      # 89..94
                     "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block",          # 95..98 p090n-blocks
                     "moe",                                                                        # 99 p090n-kinds2
+                    "gcn_conv", "sage_conv", "gat_conv", "gin_conv", "spectral_conv1d",           # 100..104
                     ),
 }
 # nn-conv3d begin
@@ -3510,6 +3669,7 @@ _names.update({81: "flip"})  # nn-3d-infer
 _names.update({82: "afno2d"})  # fft-3
 _names.update({95: "mamba1_block", 96: "mamba2_block", 97: "mamba3_block", 98: "transformer_block"})  # p090n-blocks
 _names.update({99: "moe"})  # p090n-kinds2
+_names.update({100: "gcn_conv", 101: "sage_conv", 102: "gat_conv", 103: "gin_conv", 104: "spectral_conv1d"})  # nf-leftovers-2
 _SEQUENTIAL_CONTEXT["layer_names"] = _names
 del _names
 # nn-conv3d end
