@@ -301,6 +301,24 @@ def _generic_recipe(name, Xp, ycp, yrp):
     def series2():
         return np.ascontiguousarray(np.stack([yrp, yrp[::-1]], axis=1).astype(np.float32))
 
+    def surv():
+        # lane arms-e (2026-12-02): the structured (event, time) target RandomSurvivalForest.fit takes (the layout of
+        # sksurv.util.Surv.from_arrays: bool, float64): the strictly positive target as the time, every fourth row
+        # censored by position, so events and censoring both occur whatever the fixture holds
+        y = np.zeros(rows, dtype=[("event", "?"), ("time", "<f8")])
+        y["event"] = (np.arange(rows) % 4) != 3
+        y["time"] = yrp.astype(np.float64)
+        return y
+
+    def lags():
+        # lane arms-e: eight strictly increasing positive lag distances from the fixture's first column (sorted,
+        # plus 1 .. 8), the empirical variogram's x axis VariogramModel.fit takes
+        return np.ascontiguousarray((np.sort(Xp[:8, 0]) + np.arange(1, 9, dtype=np.float32)).astype(np.float32))
+
+    def semivariance():
+        # lane arms-e: the target's first eight values sorted, a non-decreasing positive semivariance for `lags`
+        return np.ascontiguousarray(np.sort(yrp[:8]).astype(np.float32))
+
     lists = {"n_lists": 2, "n_probes": 2}
     table = {
         "BayesianGaussianMixture": lambda: {"params": {"n_components": 2}},
@@ -338,6 +356,20 @@ def _generic_recipe(name, Xp, ycp, yrp):
         "SparseCoder": lambda: {"params": {"dictionary": np.ascontiguousarray(Xp[:3])}},
         "KaplanMeierFitter": lambda: {"fit": (yrp,)},
         "MultiLabelBinarizer": lambda: {"fit": ([(0,), (1,), (0, 1)],)},
+        # THE SURVX AND GEOSTAT RECIPES (lane arms-e, 2026-12-02). The bare fixture fitted none of these, so the
+        # generic lanes of the survx and geostat groups ran no arithmetic of their own and no fault arm could move
+        # them: RandomSurvivalForest refuses a plain label vector ("y must be a structured array"), the AFT fitters
+        # take the class labels as durations (zeros), and VariogramModel.fit takes (lags, semivariance), not rows.
+        # Their arms (tools/identity_lanes/coverage_sabotage.tsv: coverage-survx-rsf-gain-cpu/-gpu,
+        # coverage-survx-aft-newton-candidate, coverage-geostat-model-spherical) name these lanes. checks_generic.py
+        # spells the survx ones too (VariogramModel has no `check`). Bits change on those lanes (RECORD OWED; none had
+        # a reference).
+        "RandomSurvivalForest": lambda: {"params": {"n_estimators": 8}, "fit": (Xp, surv())},
+        "WeibullAFTFitter": lambda: {"fit": (Xp, yrp)},
+        "ExponentialAFTFitter": lambda: {"fit": (Xp, yrp)},
+        "LogNormalAFTFitter": lambda: {"fit": (Xp, yrp)},
+        "LogLogisticAFTFitter": lambda: {"fit": (Xp, yrp)},
+        "VariogramModel": lambda: {"fit": (lags(), semivariance()), "answer": ("variogram", lags())},
     }
     for recurrent in ("RNN", "LSTM", "GRU"):  # small-loop(the three recurrent cells): rows as 2 steps of 2 features
         table[recurrent + "Classifier"] = lambda: {"fit": (np.ascontiguousarray(Xp.reshape(rows, 2, 2)), ycp)}
