@@ -186,3 +186,27 @@ def test_constructor_refuses_dictionary_key_hooks_before_comparing(tmp_path):
     options = _forest_options(tmp_path, "RandomForestRegressor")
     _refused(audit_native_call(actual.__init__, **options), TypeError)
     assert touched == []
+
+
+@pytest.mark.parametrize("engine", ["sequential", "parallel_groves"])
+@pytest.mark.parametrize("damage", ["n_trees_plus_one", "short_offsets", "short_leaves"])
+def test_restored_forest_state_with_mismatched_sizes_is_refused(tmp_path, engine, damage):
+    # edge-hunt-trees round 2 (2026-12-02): the constructor checks the five arrays' sizes against the tree count, but
+    # a restored state (__setstate__ updates the fields as given) was voted through bare addresses with `_n_trees`
+    # and `_colid.size` and read a short array past its end. The constructor's check now runs per predict.
+    host = forest.HostForest(**_forest_options(tmp_path, "RandomForestRegressor", engine))
+    queries = _queries("float32")
+    assert np.asarray(host.predict(queries)).shape[0] == len(queries)
+    state = host.__getstate__()
+    if damage == "n_trees_plus_one":
+        state["_n_trees"] = state["_n_trees"] + 1
+    elif damage == "short_offsets":
+        short = np.asarray(state["_offsets"])[:-1]
+        state["_offsets"] = frombytes(short.tobytes(), "<i4", (short.size,))
+    else:
+        short = np.asarray(state["_leaves"])[:-1]
+        state["_leaves"] = frombytes(short.tobytes(), "<f4", (short.size,))
+    restored = object.__new__(type(host))
+    restored.__setstate__(state)
+    with pytest.raises(Exception, match="forest model array shapes do not match metadata"):
+        restored.predict(queries)

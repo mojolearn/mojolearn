@@ -316,7 +316,7 @@ def _fitted_x(fields: PythonObject, X: PythonObject, layout: Bool, before: Strin
     var category_map = py_get(fields, nk[].k_category_map_)
     if category_map is not None:
         var fitted_width = _int(py_item(fields, nk[].k_n_features_in_))
-        var cat_columns = gbdt_category_block_list(category_map, fitted_width)
+        var cat_columns = gbdt_category_block_list(category_map, fitted_width, context)
         var cat_keys = List[UInt64]()
         var xc = gbdt_category_admit(X, "X", cat_columns, cat_keys, context)
         if xc.cols != fitted_width:

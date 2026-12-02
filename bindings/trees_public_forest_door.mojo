@@ -56,11 +56,12 @@ from bindings.admitted_input_unpack import (
     admitted_vector,
     classical_view,
     admitted_finite_refuse,
+    admitted_dtype,
 )
 from bindings.admitted_input_run import admitted_finite_entry_refuse
 from bindings.admitted_input_run import AdmittedXView
 from bindings.classical_validate_unpack import classical_estimator_name, classical_check_y
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_c_order
 # TOMBSTONE: trees_f32 / trees_forest_layout / trees_all_finite / trees_check_sample_weight / trees_view / trees_vector / trees_empty uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 from bindings.trees_side_records_unpack import trees_finite_known, trees_finite_mark, trees_side_get, trees_side_put
@@ -1802,17 +1803,30 @@ def _vote(staged: ForestStaged, sequential_name: String, context: PythonObject) 
         var nk = trees_keys()
         var array_class = py_item(context, nk[].k_array_class)
         var addrs = List[Int](capacity=_MODEL_FIELDS)
+        var sizes = List[Int](capacity=_MODEL_FIELDS)
         var views = List[PythonObject]()
         for i in range(_MODEL_FIELDS):  # driver-loop: over the five model arrays
             # An exact mojolearn Array's data address is its `_addr` slot; any
             # other storage is viewed (UNPACK: the view is kept alive through
             # the vote below).
-            if py_type(arrays[i]) is array_class:
+            # edge-hunt-trees round 2 (2026-12-02): the sequential vote reads the five arrays through bare addresses
+            # with no sizes, so they are admitted here as the snapshot route admits them (`_snapshot`): the flat
+            # export dtype, one dimension, contiguous, and the counts against the fitted metadata. Before, a
+            # restored or reassigned array of another dtype (int64 `_colid`, float64 `_quesval`), a strided view or
+            # a shorter array was read as int32 / float32 words past its end: wrong votes or a crash. O(1) per
+            # array per predict (a dtype word, a flag and a size), not per row.
+            var exact = py_type(arrays[i]) is array_class
+            var view = arrays[i] if exact else classical_view(arrays[i], context, "forest model")
+            if (admitted_dtype(view, context) != forest_export_dtype(i) or Int(py=view.ndim) != 1
+                    or not classical_c_order(view, context)):
+                raise Error("forest model arrays must have their original flat dtypes")
+            sizes.append(Int(py=view.size))
+            if exact:
                 addrs.append(trees_address(arrays[i]))
             else:
-                var view = classical_view(arrays[i], context, "forest model")
                 addrs.append(Int(py=classical_address(view)))
                 views.append(view)
+        forest_shape_check(staged.state, sizes, addrs[0])
         wrote = forest_vote(staged.state, 0, addrs, staged.x.view(), dst, sequential_name == "rf_predict_reg")
         _ = views^
         _ = arrays^

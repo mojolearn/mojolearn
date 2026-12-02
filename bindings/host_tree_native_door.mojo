@@ -143,6 +143,19 @@ def host_tree_vote(fields: PythonObject, source: PythonObject, context: PythonOb
     for i in range(5):  # driver-loop: the five fixed forest model buffers
         var array = host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", context)
         addresses.append(Int(py=classical_address(array)))
+    # edge-hunt-trees round 2 (2026-12-02): the vote and the groves read the five arrays through bare addresses with
+    # the tree count from `_n_trees` and the node count from `_colid`. The constructor checks their sizes against each
+    # other, but a restored state (`host_tree_setstate` updates the fields as given) or a reassigned array did not, and
+    # a short `_offsets`, `_quesval`, `_left_child` or `_leaves` was read past its end. The constructor's check, here
+    # per predict: five size words and one offset word, no per-row work.
+    var n_trees = Int(py=py_item(fields, nk[].k__n_trees))
+    var n_nodes = Int(py=py_item(fields, nk[].k__colid).size)
+    if (n_trees < 1 or Int(py=py_item(fields, nk[].k__offsets).size) != n_trees + 1 or n_nodes < n_trees
+            or Int(py=py_item(fields, nk[].k__quesval).size) != n_nodes
+            or Int(py=py_item(fields, nk[].k__left_child).size) != n_nodes
+            or Int(py=py_item(fields, nk[].k__leaves).size) != n_nodes * outputs
+            or Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addresses[0])[n_trees]) != n_nodes):
+        raise Error("forest model array shapes do not match metadata")
     var out = host_archive_typed(Python.tuple(rows, outputs), "<f4", py_item(context, nk[].k_output_context))
     var x_addr = Int(py=classical_address(x))
     var out_addr = Int(py=classical_address(out))
@@ -155,12 +168,10 @@ def host_tree_vote(fields: PythonObject, source: PythonObject, context: PythonOb
         var op = FH_ET_PREDICT
         if family == 0:
             op = FH_RF_PREDICT_PROBA if Bool(py=py_item(fields, nk[].k_is_classifier)) else FH_RF_PREDICT_REG
-        var trees = Int(py=py_item(fields, nk[].k__n_trees))
-        var nodes = Int(py=py_item(fields, nk[].k__colid).size)
         addresses.append(x_addr)
         addresses.append(out_addr)
         with GILReleased(Python()):
-            wrote = fh_vote(key, op, addresses, rows, features, trees, outputs, nodes)
+            wrote = fh_vote(key, op, addresses, rows, features, n_trees, outputs, n_nodes)
     # Pointer lists do not retain the buffers they name. In particular, x
     # can be the sole owner of a native cast/copy, rather than a caller's
     # ndarray. Its lifetime must include the consuming native call.
@@ -283,7 +294,7 @@ def host_gbdt_predict(fields: PythonObject, source: PythonObject, context: Pytho
     var category_map = py_get(fields, nk[].k_category_map_)
     if category_map is not None:
         var fitted_width = Int(py=py_item(fields, nk[].k_n_features_in_))
-        var cat_columns = gbdt_category_block_list(category_map, fitted_width)
+        var cat_columns = gbdt_category_block_list(category_map, fitted_width, context)
         var cat_keys = List[UInt64]()
         var xc = gbdt_category_admit(source, "X", cat_columns, cat_keys, context)
         if xc.cols != fitted_width:
