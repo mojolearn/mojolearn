@@ -25,6 +25,10 @@ NON_NUMERICAL_ENDPOINTS = {
     'mojolearn.ParallelByteLanguageModelTrainer.model_ownership': 'reports allocation ownership',
     'mojolearn.ParallelByteLanguageModelTrainer.optimizer_ownership': 'reports allocation ownership',
     'mojolearn.gpu_arch_how.call': 'reports how the installed GPU architecture was selected',
+    # lane fault-verify (2026-12-02): two endpoints the census refused for want of a lane
+    'mojolearn.gpu_arch.call': 'reports which GPU architecture binaries the process loaded',
+    'mojolearn.OverlapResult.check': 'a result holder: it has no method that answers rows, so check reports that '
+                                     'nothing can be compared (its digest_ is recorded by fn-causal-check)',
     'mojolearn.linalg.require_identical.call': 'checks the selected numerical mode',
     'mojolearn.model_selection.ParameterGrid.__len__': 'counts parameter combinations',
     'mojolearn.model_selection.ParameterGrid.__iter__': 'enumerates parameter configurations',

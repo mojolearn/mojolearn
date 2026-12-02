@@ -21,6 +21,8 @@ FAMILIES = (
             "fn-seqmc-hmm-gaussian",
             "fn-seqmc-pf-bootstrap",
             "fn-seqmc-pf-auxiliary",
+            # lane fault-verify (2026-12-02): digest_ and training_digest_ of the three classes; RECORD OWED
+            "fn-seqmc-digest",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -51,6 +53,7 @@ TRAINING_LANE_NAMES = {
     "fn-seqmc-hmm-categorical": "CategoricalHMM: Baum-Welch with random emission start, priors, several sequences, score, posteriors, Viterbi and MAP decoding with ties",
     "fn-seqmc-hmm-gaussian": "GaussianHMM: diag and spherical Baum-Welch with priors, several sequences, score, posteriors, Viterbi and MAP decoding",
     "fn-seqmc-pf-bootstrap": "ParticleFilter (bootstrap): LinearGauss, MVLinearGauss, StochVol, BearingsOnly; systematic and stratified resampling, ESS threshold, a batch of filters",
+    "fn-seqmc-digest": "digest_ and training_digest_ of CategoricalHMM, GaussianHMM and ParticleFilter, stable across reads",
     "fn-seqmc-pf-auxiliary": "ParticleFilter (auxiliary): StochVol and MVLinearGauss, systematic and stratified resampling",
 }
 PUBLIC_PENDING_LANES = {
@@ -58,4 +61,5 @@ PUBLIC_PENDING_LANES = {
     "fn-seqmc-hmm-gaussian": "no reference",
     "fn-seqmc-pf-bootstrap": "no reference",
     "fn-seqmc-pf-auxiliary": "no reference",
+    "fn-seqmc-digest": "no reference",
 }

@@ -1,0 +1,13 @@
+diff --git a/core/fitted_digest.mojo b/core/fitted_digest.mojo
+index 320fe0d712..c7901f8b48 100644
+--- a/core/fitted_digest.mojo
++++ b/core/fitted_digest.mojo
+@@ -167,7 +167,7 @@ def fitted_digest_hex(class_name: String, members: List[NativeArchiveMember]) ->
+         archive_uint(record, UInt64(members[i].size), 8)
+         top.update_list(record)
+         var held = starts[i + 1] - starts[i]
+-        if held > 0:
++        if held > 0 and i + 1 < n:  # SABOTAGE (coverage-core-fitted_digest_stale)
+             top.update(base + 32 * starts[i], 32 * held)
+     var result = top.hexdigest()
+     # The chunk addresses point into the members: keep them alive to here.

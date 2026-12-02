@@ -26,6 +26,9 @@ FAMILIES = (
             # lane survival-2 (2026-11-29); RECORD OWED
             "fn-survival-cox",
             "fn-survival-metrics",
+            # lane cov-audit-all (2026-12-01; registered by lane fault-verify, 2026-12-02); RECORD OWED
+            "fn-survival-digest-km",
+            "fn-survival-digest-cox",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -55,6 +58,8 @@ TRAINING_LANE_NAMES = {
     "fn-survival-km": "KaplanMeierFitter: estimate, Greenwood bands (log-log, log, plain), medians, left truncation, weights, timeline reads",
     "fn-survival-logrank": "logrank_test and multivariate_logrank_test: log-rank, Wilcoxon, Tarone-Ware, Peto and Fleming-Harrington weights, t_0",
     "fn-survival-cox": "CoxPHFitter: Breslow and Efron ties, L2 and elastic-net penalizer, strata, weights, robust variance, baseline, predictions, concordance, likelihood-ratio test",
+    "fn-survival-digest-km": "KaplanMeierFitter: digest_ and training_digest_ of the fitted estimate",
+    "fn-survival-digest-cox": "CoxPHFitter: digest_ and training_digest_ of the fitted model",
     "fn-survival-metrics": "concordance_index (both tie conventions), concordance_index_ipcw, cumulative_dynamic_auc, brier_score, integrated_brier_score",
 }
 PUBLIC_PENDING_LANES = {
@@ -62,4 +67,6 @@ PUBLIC_PENDING_LANES = {
     "fn-survival-logrank": "no reference",
     "fn-survival-cox": "no reference",
     "fn-survival-metrics": "no reference",
+    "fn-survival-digest-km": "no reference",
+    "fn-survival-digest-cox": "no reference",
 }

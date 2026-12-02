@@ -666,6 +666,14 @@ def lane_references(src):
         if isinstance(node, ast.ImportFrom) and node.module == "mojolearn":
             for item in node.names:
                 alias[item.asname or item.name] = item.name
+        elif isinstance(node, ast.Import):
+            # `import mojolearn.mixedmodels as mm`, then `mm.GEE(...)` (the new families' lanes, 2026-12-01): the
+            # chain is rooted at the submodule, so `mm.GEE` answers `mixedmodels.GEE` (lane fault-verify,
+            # 2026-12-02: 31 public names of chem, mixedmodels, optimize, ... read "no lane at all" while their
+            # lanes called them this way)
+            for item in node.names:
+                if item.asname and item.name.startswith("mojolearn."):
+                    alias[item.asname] = item.name.split(".", 1)[1]
     refs = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):

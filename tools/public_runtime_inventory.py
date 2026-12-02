@@ -1976,6 +1976,47 @@ def _property_factory(index, cls, assigned):
     return out
 
 
+_PROPERTY_SUFFIX = {"property": "get", "getter": "get", "setter": "set", "deleter": "delete"}
+
+
+def _property_alias(index, cls, assigned, depth=0):
+    """[("get", Func), ...] when `assigned` is another class's property object taken by name: `vars(C)["n"]`,
+    `C.__dict__["n"]`, or a module-level name bound to one of those (`_DIGEST = _CheckMixin.__dict__["digest_"]`,
+    python/mojolearn/_cnn_layers.py); None otherwise. The same property object is the same operation on this class,
+    so its accessors are the endpoint's. Lane fault-verify (2026-12-02): `DigestMixin.digest_ =
+    vars(CheckMixin)["digest_"]` (python/mojolearn/_mode.py) left KaplanMeierFitter's and CoxPHFitter's digest_ out
+    of the census, and the layers' `digest_ = _DIGEST` read as an unresolved attribute `digest_`."""
+    if isinstance(assigned, ast.Name) and depth == 0:
+        bound = cls.mod.aliases.get(assigned.id)
+        return _property_alias(index, cls, bound, 1) if bound is not None else None
+    if (not isinstance(assigned, ast.Subscript) or not isinstance(assigned.slice, ast.Constant)
+            or not isinstance(assigned.slice.value, str)):
+        return None
+    holder = assigned.value
+    if (isinstance(holder, ast.Call) and isinstance(holder.func, ast.Name) and holder.func.id == "vars"
+            and len(holder.args) == 1 and not holder.keywords):
+        owner = holder.args[0]
+    elif isinstance(holder, ast.Attribute) and holder.attr == "__dict__":
+        owner = holder.value
+    else:
+        return None
+    target = index.resolve_expr(owner, cls.mod.name, None)
+    if not target or target[0] != "class":
+        return None
+    source, name, out = target[1], assigned.slice.value, []
+    for node in source.node.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or node.name != name:
+            continue
+        access = next((d.rsplit(".", 1)[-1] for d in (ast.unparse(d) for d in node.decorator_list)
+                       if d == "property" or d.endswith((".setter", ".getter", ".deleter"))), None)
+        if access:
+            func = Func(source.mod, node, cls=source)
+            func.qual += ":" + _PROPERTY_SUFFIX[access]
+            func.key = (func.mod.name, func.qual)
+            out.append((_PROPERTY_SUFFIX[access], func))
+    return out or None
+
+
 def _dataclass_methods(cls, decorator):
     """The Python methods `@dataclass(...)` with literal options generates on `cls`, or None
     when the decorator is not a literal dataclass call (the class's own definitions are kept;
@@ -2373,7 +2414,7 @@ def endpoint_inventory(root, package="mojolearn", installed_slots=None, door=Tru
                     else:
                         assigned = next((n.value for n in cls.node.body if isinstance(n, ast.Assign)
                             and any(isinstance(t, ast.Name) and t.id == name for t in n.targets)), None)
-                        accessors = _property_factory(index, cls, assigned)
+                        accessors = _property_factory(index, cls, assigned) or _property_alias(index, cls, assigned)
                         if accessors:
                             # `t = _word(0)`: a helper returning property(get, put) of its own
                             # nested functions; each accessor is the operation that runs
