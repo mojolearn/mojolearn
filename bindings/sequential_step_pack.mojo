@@ -137,7 +137,7 @@ def _session_valid(model: PythonObject, record: PythonObject) raises -> Bool:
         var params = py_get(fields, nk[].k_params_, none)
         var moment = py_get(fields, nk[].k_optimizer_m_, none)
         var variance = py_get(fields, nk[].k_optimizer_v_, none)
-        var third = py_get(fields, PythonObject("optimizer_w_"), none)
+        var third = py_get(fields, nk[].k_optimizer_w_, none)
         same = (key[].matches_identity(params, offset) and key[].matches_identity(moment, offset)
                 and key[].matches_identity(variance, offset) and key[].matches_identity(third, offset)
                 and key[].complete(offset))
@@ -157,7 +157,7 @@ def _session_end(mut mods: NativeModules, model: PythonObject, token: Int, count
     var params = py_get(fields, nk[].k_params_)
     var moment = py_get(fields, nk[].k_optimizer_m_)
     var variance = py_get(fields, nk[].k_optimizer_v_)
-    var third = py_get(fields, PythonObject("optimizer_w_"))
+    var third = py_get(fields, nk[].k_optimizer_w_)
     var settle = write
     if params is None or moment is None or variance is None or Int(py=params.size) != count or Int(
         py=moment.size
@@ -384,7 +384,7 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
         moment = py_item(fields, nk[].k_optimizer_m_)
         variance = py_item(fields, nk[].k_optimizer_v_)
         if keeps:
-            third = py_get(fields, PythonObject("optimizer_w_"))
+            third = py_get(fields, nk[].k_optimizer_w_)
             if third is None:
                 third = sequential_array(mods, Python.tuple(n_params), f32, context)
     else:
@@ -513,7 +513,7 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
         py_setitem(fields, nk[].k_params_, params)
         py_setitem(fields, nk[].k_optimizer_m_, moment)
         py_setitem(fields, nk[].k_optimizer_v_, variance)
-        py_setitem(fields, PythonObject("optimizer_w_"), third)
+        py_setitem(fields, nk[].k_optimizer_w_, third)
         py_setitem(fields, nk[].k__fit_state, state)
         sequential_resident_drop(mods, model)  # params_ was written: the predict's resident blocks are never read again
         if not resume:

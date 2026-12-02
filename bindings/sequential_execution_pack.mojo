@@ -362,7 +362,7 @@ def sequential_fit(mut mods: NativeModules, model: PythonObject, args: PythonObj
     py_setitem(fields, nk[].k__fit_shuffle, Bool(py=shuffle))
     py_setitem(fields, nk[].k_optimizer_m_, moment)
     py_setitem(fields, nk[].k_optimizer_v_, variance)
-    py_setitem(fields, PythonObject("optimizer_w_"), third)
+    py_setitem(fields, nk[].k_optimizer_w_, third)
     py_setitem(fields, nk[].k__fit_state, state)
     py_setitem(fields, nk[].k__curve, curve)
     py_setitem(fields, nk[].k__imported, False)
@@ -381,7 +381,7 @@ def _sequential_fit_buffers(mut mods: NativeModules, fields: PythonObject, optio
     var keeps = nn_opt_keeps_third(Int(py=py_item(options, nk[].k_opt)), Int(py=py_item(options, nk[].k_flags)))
     if resume:
         if keeps:
-            third = py_get(fields, PythonObject("optimizer_w_"))
+            third = py_get(fields, nk[].k_optimizer_w_)
             if third is None:
                 third = sequential_array(mods, Python.tuple(n_params), f32, context)
         return Python.tuple(py_item(fields, nk[].k_params_), py_item(fields, nk[].k_optimizer_m_),
@@ -687,7 +687,7 @@ def sequential_fit_source(mut mods: NativeModules, model: PythonObject, args: Py
         py_setitem(fields, nk[].k_classes_, classes)
     py_setitem(fields, nk[].k_optimizer_m_, moment)
     py_setitem(fields, nk[].k_optimizer_v_, variance)
-    py_setitem(fields, PythonObject("optimizer_w_"), third)
+    py_setitem(fields, nk[].k_optimizer_w_, third)
     py_setitem(fields, nk[].k__fit_state, state)
     py_setitem(fields, nk[].k__curve, curve)
     py_setitem(fields, nk[].k__imported, False)
