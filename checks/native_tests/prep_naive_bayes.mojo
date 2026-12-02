@@ -78,17 +78,17 @@ def check_answer(got: ClsAnswer, tag: String, label: String) raises:
     require(share > 0.99, label + ": predict agrees with scikit-learn on " + String(share) + " of the rows")
 
 
-def gaussian_case(tag: String, data: String, held: String, weighted: Bool, blocked: Bool, rtol: Float64,
+def gaussian_case(tag: String, data: String, held: String, weighted: Bool, rtol: Float64,
                   atol: Float64) raises:
     var n = NB_N
     var d = NB_D
     var K = NB_K
-    var label = tag + " blocked " + String(blocked)
+    var label = tag
     var x = fixture_f32(PREP_NB_DIR + "x" + data + ".f32", n * d)
     var y = fixture_i32(PREP_NB_DIR + "y" + data + ".i32", n)
     var xh = fixture_f32(PREP_NB_DIR + "xh" + held + ".f32", n * d)
     var w = fixture_f32(PREP_NB_DIR + "w7.f32", n) if weighted else List[Float32]()
-    var m = gnb_fit(x, y, w, n, d, K, List[Float64](), blocked)
+    var m = gnb_fit(x, y, w, n, d, K, List[Float64]())
     check_close(m.theta, want_f64(tag, "theta", K * d), rtol, atol, label + ": theta_")
     check_close(m.var_, want_f64(tag, "var", K * d), rtol, atol, label + ": var_")
     check_close(m.class_prior, want_f64(tag, "class_prior", K), rtol, atol, label + ": class_prior_")
@@ -102,12 +102,12 @@ def gaussian_case(tag: String, data: String, held: String, weighted: Bool, block
 
 
 def discrete_case(tag: String, kind: Int, data: String, held: String, weighted: Bool, alpha: Float64, prior: Int,
-                  has_threshold: Bool, threshold: Float64, norm: Bool, blocked: Bool, attrs: List[String],
+                  has_threshold: Bool, threshold: Float64, norm: Bool, attrs: List[String],
                   rtol: Float64, atol: Float64, absolute: Bool) raises:
     var n = NB_N
     var d = NB_D
     var K = NB_K
-    var label = tag + " blocked " + String(blocked)
+    var label = tag
     var x = fixture_f32(PREP_NB_DIR + "x" + data + ".f32", n * d)
     var y = fixture_i32(PREP_NB_DIR + "y" + data + ".i32", n)
     var xh = fixture_f32(PREP_NB_DIR + "xh" + held + ".f32", n * d)
@@ -115,7 +115,7 @@ def discrete_case(tag: String, kind: Int, data: String, held: String, weighted: 
         x = abs_words(x)
         xh = abs_words(xh)
     var w = fixture_f32(PREP_NB_DIR + "w7.f32", n) if weighted else List[Float32]()
-    var m = dnb_fit(kind, x, y, w, n, d, K, alpha, prior, List[Float64](), has_threshold, threshold, norm, blocked)
+    var m = dnb_fit(kind, x, y, w, n, d, K, alpha, prior, List[Float64](), has_threshold, threshold, norm)
     for a in range(len(attrs)):  # small-loop(oracle: at most three fitted attributes)
         var name = attrs[a]
         if name == "feature_count":
@@ -141,74 +141,74 @@ def discrete_attrs() -> List[String]:
     return ["feature_count", "feature_log_prob", "class_log_prior"]
 
 
-# ---- test_gaussian: default route and blocks off ----
+# ---- test_gaussian: the blocked order, the only route (lane dead-ops, 2026-12-02: the blocks-off cases went with the
+# program builders' order parameter, here and below) ----
 def gaussian_unit(unit: Int) raises:
-    gaussian_case("gnb", "0", "1", False, unit == 0, 2e-4, 2e-5)
+    gaussian_case("gnb", "0", "1", False, 2e-4, 2e-5)
 
 
 def test_gaussian() raises:
-    check_cases("gaussian_nb", 2, gaussian_unit)
+    check_cases("gaussian_nb", 1, gaussian_unit)
 
 
-# ---- test_multinomial: (alpha 1.0), (alpha 0.3, fit_prior False) x the two routes ----
+# ---- test_multinomial: (alpha 1.0), (alpha 0.3, fit_prior False) ----
 def multinomial_unit(unit: Int) raises:
-    var k = unit // 2
+    var k = unit
     var alphas: List[Float64] = [1.0, 0.3]
     discrete_case("mnb" + String(k), CLS_KIND_MNB, "0", "1", False, alphas[k],
-        CLS_PRIOR_FIT if k == 0 else CLS_PRIOR_UNIFORM, False, 0.0, False, unit % 2 == 0, discrete_attrs(),
+        CLS_PRIOR_FIT if k == 0 else CLS_PRIOR_UNIFORM, False, 0.0, False, discrete_attrs(),
         2e-4, 2e-5, True)
 
 
 def test_multinomial() raises:
-    check_cases("multinomial_nb", 4, multinomial_unit)
+    check_cases("multinomial_nb", 2, multinomial_unit)
 
 
-# ---- test_bernoulli: (), (binarize 0.5, alpha 2.0) x the two routes; scikit-learn's default binarize is 0.0 ----
+# ---- test_bernoulli: (), (binarize 0.5, alpha 2.0); scikit-learn's default binarize is 0.0 ----
 def bernoulli_unit(unit: Int) raises:
-    var k = unit // 2
+    var k = unit
     var alphas: List[Float64] = [1.0, 2.0]
     var thresholds: List[Float64] = [0.0, 0.5]
     discrete_case("bnb" + String(k), CLS_KIND_BNB, "0", "1", False, alphas[k], CLS_PRIOR_FIT, True, thresholds[k],
-        False, unit % 2 == 0, discrete_attrs(), 2e-4, 2e-5, False)
+        False, discrete_attrs(), 2e-4, 2e-5, False)
 
 
 def test_bernoulli() raises:
-    check_cases("bernoulli_nb", 4, bernoulli_unit)
+    check_cases("bernoulli_nb", 2, bernoulli_unit)
 
 
-# ---- test_complement: (), (alpha 0.4, norm True) x the two routes ----
+# ---- test_complement: (), (alpha 0.4, norm True) ----
 def complement_unit(unit: Int) raises:
-    var k = unit // 2
+    var k = unit
     var alphas: List[Float64] = [1.0, 0.4]
     discrete_case("cnb" + String(k), CLS_KIND_CNB, "0", "1", False, alphas[k], CLS_PRIOR_FIT, False, 0.0, k == 1,
-        unit % 2 == 0, discrete_attrs(), 2e-4, 2e-5, True)
+        discrete_attrs(), 2e-4, 2e-5, True)
 
 
 def test_complement() raises:
-    check_cases("complement_nb", 4, complement_unit)
+    check_cases("complement_nb", 2, complement_unit)
 
 
 # ---- test_sample_weight_and_min_categories, the weighted half: GaussianNB, MultinomialNB, ComplementNB,
-# BernoulliNB with the same float32 weights, x the two routes ----
+# BernoulliNB with the same float32 weights ----
 def weighted_unit(unit: Int) raises:
-    var k = unit // 2
-    var blocked = unit % 2 == 0
+    var k = unit
     if k == 0:
-        gaussian_case("wgnb", "5", "6", True, blocked, 1e-3, 1e-4)
+        gaussian_case("wgnb", "5", "6", True, 1e-3, 1e-4)
         return
     var attrs: List[String] = ["feature_count", "class_count", "feature_log_prob"]
     var kinds: List[Int] = [CLS_KIND_MNB, CLS_KIND_CNB, CLS_KIND_BNB]
     var tags: List[String] = ["wmnb", "wcnb", "wbnb"]
     var kind = kinds[k - 1]
-    discrete_case(tags[k - 1], kind, "5", "6", True, 1.0, CLS_PRIOR_FIT, kind == CLS_KIND_BNB, 0.0, False, blocked,
+    discrete_case(tags[k - 1], kind, "5", "6", True, 1.0, CLS_PRIOR_FIT, kind == CLS_KIND_BNB, 0.0, False,
         attrs, 1e-3, 1e-3, True)
 
 
 def test_sample_weight() raises:
-    check_cases("naive_bayes_sample_weight", 8, weighted_unit)
+    check_cases("naive_bayes_sample_weight", 4, weighted_unit)
 
 
-# ---- test_categorical: CategoricalNB(alpha=0.5), 500 x 4 categories 0..4, x the two routes ----
+# ---- test_categorical: CategoricalNB(alpha=0.5), 500 x 4 categories 0..4 ----
 comptime NBX_DIR = "checks/native_tests/fixtures/prep_nbx/"
 
 
@@ -246,34 +246,32 @@ def categorical_unit(unit: Int) raises:
     var n = 500
     var d = 4
     var K = NB_K
-    var blocked = unit == 0
-    var label = "cat blocked " + String(blocked)
+    var label = String("cat")
     var x = nbx_f32("cat-x.f32", n * d)
     var y = nbx_i32("cat-y.i32", n)
     var xh = nbx_f32("cat-xh.f32", 100 * d)
-    var m = cat_fit(cat_empty(), x, y, List[Float32](), d, K, 0.5, False, List[Int](), False, blocked)
+    var m = cat_fit(cat_empty(), x, y, List[Float32](), d, K, 0.5, False, List[Int](), False)
     var words = check_ncat(m.ncat, nbx_i32("cat-ncat.i32", d), label)
     check_close(cat_blocks(m.flp, d, K, m.cmax, m.ncat), nbx_f64("cat-flp.f64", words), 2e-4, 2e-5,
         label + ": feature_log_prob_")
-    var a = cat_proba(m, xh, 100, d, K, blocked)
+    var a = cat_proba(m, xh, 100, d, K)
     check_close(a.proba, nbx_f64("cat-proba.f64", 100 * K), 1e-3, 1e-5, label + ": predict_proba")
     var share = agreement(a.codes, nbx_i32("cat-predict.i32", 100))
     require(share > 0.99, label + ": predict agrees with scikit-learn on " + String(share) + " of the rows")
 
 
 def test_categorical() raises:
-    check_cases("categorical_nb", 2, categorical_unit)
+    check_cases("categorical_nb", 1, categorical_unit)
 
 
 # ---- test_sample_weight_and_min_categories, the CategoricalNB half: (), min_categories=6, min_categories=[2, 7, 5]
-# with float64 weights (admitted as float32 words) x the two routes ----
+# with float64 weights (admitted as float32 words) ----
 def categorical_weighted_unit(unit: Int) raises:
     var n = 500
     var d = 3
     var K = NB_K
-    var k = unit // 2
-    var blocked = unit % 2 == 0
-    var label = "wcat" + String(k) + " blocked " + String(blocked)
+    var k = unit
+    var label = "wcat" + String(k)
     var x = nbx_f32("wcat-x.f32", n * d)
     var y = nbx_i32("wcat-y.i32", n)
     var w = nbx_f32("wcat-w.f32", n)
@@ -282,21 +280,21 @@ def categorical_weighted_unit(unit: Int) raises:
         mins = List[Int](length=d, fill=6)
     elif k == 2:
         mins = [2, 7, 5]
-    var m = cat_fit(cat_empty(), x, y, w, d, K, 1.0, k > 0, mins, False, blocked)
+    var m = cat_fit(cat_empty(), x, y, w, d, K, 1.0, k > 0, mins, False)
     var words = check_ncat(m.ncat, nbx_i32("wcat" + String(k) + "-ncat.i32", d), label)
     check_close(cat_blocks(m.flp, d, K, m.cmax, m.ncat), nbx_f64("wcat" + String(k) + "-flp.f64", words), 1e-4,
         1e-5, label + ": feature_log_prob_")
-    var a = cat_proba(m, take_rows(x, d, 0, 50), 50, d, K, blocked)
+    var a = cat_proba(m, take_rows(x, d, 0, 50), 50, d, K)
     check_close(a.proba, nbx_f64("wcat" + String(k) + "-proba.f64", 50 * K), 1e-3, 1e-5, label + ": predict_proba")
 
 
 def test_categorical_sample_weight() raises:
-    check_cases("categorical_nb_sample_weight", 6, categorical_weighted_unit)
+    check_cases("categorical_nb_sample_weight", 3, categorical_weighted_unit)
 
 
 # ---- test_nb_partial_fit (test_x_prep_parity.py): MultinomialNB, ComplementNB, BernoulliNB, CategoricalNB,
 # GaussianNB, each fitted in three batches (the selected first rows without class 2 with classes=[0, 1, 2], rows
-# 200-449, rows 450-599 weighted), x the two routes ----
+# 200-449, rows 450-599 weighted) ----
 comptime PF_N = 600
 comptime PF_D = 5
 
@@ -322,14 +320,13 @@ def pf_data(which: Int) raises -> List[Float32]:
 
 
 def partial_unit(unit: Int) raises:
-    var which = unit // 2
-    var blocked = unit % 2 == 0
+    var which = unit
     var n = PF_N
     var d = PF_D
     var K = NB_K
     var tag = pf_tag(which)
     var kind = pf_kind(which)
-    var label = tag + " partial_fit blocked " + String(blocked)
+    var label = tag + " partial_fit"
     var data = pf_data(which)
     var y = nbx_i32("pf-y.i32", n)
     var w = nbx_f32("pf-w.f32", n)
@@ -349,60 +346,59 @@ def partial_unit(unit: Int) raises:
     var once = List[Float32]()
     var fitted = List[Float32]()
     if kind == CLS_KIND_GNB:
-        var m = gnb_partial(gnb_empty(), x1, y1, none, d, K, blocked)
-        m = gnb_partial(m, x2, y2, none, d, K, blocked)
-        m = gnb_partial(m, x3, y3, w3, d, K, blocked)
+        var m = gnb_partial(gnb_empty(), x1, y1, none, d, K)
+        m = gnb_partial(m, x2, y2, none, d, K)
+        m = gnb_partial(m, x3, y3, w3, d, K)
         check_close(m.cnt, want_count, 1e-6, 0.0, label + ": class_count_")
         check_close(m.theta, nbx_f64("pf-" + tag + "-theta.f64", K * d), 1e-5, 1e-6, label + ": theta_")
-        proba = gnb_proba(m, data, n, d, K, blocked).proba.copy()
-        once = gnb_proba(gnb_partial(gnb_empty(), data, y, none, d, K, blocked), data, n, d, K, blocked).proba.copy()
-        var f = gnb_fit(data, y, none, n, d, K, List[Float64](), blocked)
+        proba = gnb_proba(m, data, n, d, K).proba.copy()
+        once = gnb_proba(gnb_partial(gnb_empty(), data, y, none, d, K), data, n, d, K).proba.copy()
+        var f = gnb_fit(data, y, none, n, d, K, List[Float64]())
         var g = GnbState(f.theta.copy(), f.var_.copy(), f.cst.copy(), f.class_count.copy(), List[Float32]())
-        fitted = gnb_proba(g, data, n, d, K, blocked).proba.copy()
+        fitted = gnb_proba(g, data, n, d, K).proba.copy()
     elif kind == CLS_KIND_CAT:
-        var m = cat_fit(cat_empty(), x1, y1, none, d, K, 1.0, False, List[Int](), True, blocked)
-        m = cat_fit(m, x2, y2, none, d, K, 1.0, False, List[Int](), True, blocked)
-        m = cat_fit(m, x3, y3, w3, d, K, 1.0, False, List[Int](), True, blocked)
+        var m = cat_fit(cat_empty(), x1, y1, none, d, K, 1.0, False, List[Int](), True)
+        m = cat_fit(m, x2, y2, none, d, K, 1.0, False, List[Int](), True)
+        m = cat_fit(m, x3, y3, w3, d, K, 1.0, False, List[Int](), True)
         check_close(m.cnt, want_count, 1e-6, 0.0, label + ": class_count_")
         var words = check_ncat(m.ncat, nbx_i32("pf-" + tag + "-ncat.i32", d), label)
         check_close(cat_blocks(m.cc, d, K, m.cmax, m.ncat), nbx_f64("pf-" + tag + "-category_count.f64", words), 1e-6,
             0.0, label + ": category_count_")
-        proba = cat_proba(m, data, n, d, K, blocked).proba.copy()
-        var one = cat_fit(cat_empty(), data, y, none, d, K, 1.0, False, List[Int](), True, blocked)
-        once = cat_proba(one, data, n, d, K, blocked).proba.copy()
-        var full = cat_fit(cat_empty(), data, y, none, d, K, 1.0, False, List[Int](), False, blocked)
-        fitted = cat_proba(full, data, n, d, K, blocked).proba.copy()
+        proba = cat_proba(m, data, n, d, K).proba.copy()
+        var one = cat_fit(cat_empty(), data, y, none, d, K, 1.0, False, List[Int](), True)
+        once = cat_proba(one, data, n, d, K).proba.copy()
+        var full = cat_fit(cat_empty(), data, y, none, d, K, 1.0, False, List[Int](), False)
+        fitted = cat_proba(full, data, n, d, K).proba.copy()
     else:
-        var m = dnb_partial(kind, dnb_empty(), x1, y1, none, d, K, blocked)
-        m = dnb_partial(kind, m, x2, y2, none, d, K, blocked)
-        m = dnb_partial(kind, m, x3, y3, w3, d, K, blocked)
+        var m = dnb_partial(kind, dnb_empty(), x1, y1, none, d, K)
+        m = dnb_partial(kind, m, x2, y2, none, d, K)
+        m = dnb_partial(kind, m, x3, y3, w3, d, K)
         check_close(m.cnt, want_count, 1e-6, 0.0, label + ": class_count_")
         check_close(m.fc, nbx_f64("pf-" + tag + "-feature_count.f64", K * d), 1e-5, 0.0, label + ": feature_count_")
-        proba = dnb_proba(kind, m, data, n, d, K, blocked).proba.copy()
-        var one = dnb_partial(kind, dnb_empty(), data, y, none, d, K, blocked)
-        once = dnb_proba(kind, one, data, n, d, K, blocked).proba.copy()
+        proba = dnb_proba(kind, m, data, n, d, K).proba.copy()
+        var one = dnb_partial(kind, dnb_empty(), data, y, none, d, K)
+        once = dnb_proba(kind, one, data, n, d, K).proba.copy()
         var f = dnb_fit(kind, data, y, none, n, d, K, 1.0, CLS_PRIOR_FIT, List[Float64](), kind == CLS_KIND_BNB, 0.0,
-            False, blocked)
+            False)
         var g = DnbState(f.class_count.copy(), f.feature_count.copy(), f.log_prior.copy(), f.log_prob.copy(),
             f.w.copy(), f.bias.copy())
-        fitted = dnb_proba(kind, g, data, n, d, K, blocked).proba.copy()
+        fitted = dnb_proba(kind, g, data, n, d, K).proba.copy()
     check_close(proba, want_proba, 1e-7, tol, label + ": predict_proba")
     # one partial_fit is fit, bit for bit
     check_same(once, fitted, label + ": one partial_fit against fit, predict_proba")
 
 
 def test_nb_partial_fit() raises:
-    check_cases("nb_partial_fit", 10, partial_unit)
+    check_cases("nb_partial_fit", 5, partial_unit)
 
 
 # ---- CategoricalNB as a NaiveBayes MEMBER (lane mf-shap2, 2026-11-23): core/naive_bayes_member.mojo kind 4 ----
 # The member's fit, export, import, predict and predict_proba on the host x_prep image's transport route, against the
 # same programs run directly (`cat_fit`, `cat_proba` of prep_nb_bm_host.mojo: the door's `_cat_fit_programs` and
 # `_base_scores`): every fitted block and every output word equal, and the door's range refusal in its words.
-# Cases: the `cat` fixture (alpha 0.5) on both routes; the weighted `wcat` fixture with min_categories=[2, 7, 5]
-# (blocked) and min_categories=6 (blocks off). Fail-proof edits: `>=` to `>` in `_cat_refusals` (the refusal case
-# fails: "no refusal"); CLS_PRIOR_FIT to CLS_PRIOR_UNIFORM in `_fit_categorical` (class_log_prior_ differs);
-# drop the `cat_blocked` argument of `_score` (the blocked case's proba words differ or the refusal is missed).
+# Cases: the `cat` fixture (alpha 0.5); the weighted `wcat` fixture with min_categories=[2, 7, 5] and
+# min_categories=6 (the blocked order, the only one). Fail-proof edits: `>=` to `>` in `_cat_refusals` (the refusal case
+# fails: "no refusal"); CLS_PRIOR_FIT to CLS_PRIOR_UNIFORM in `_fit_categorical` (class_log_prior_ differs).
 
 
 def nb_member_route() -> DeviceRoute:
@@ -417,7 +413,7 @@ def nb_member_route() -> DeviceRoute:
     return route
 
 
-def cat_member_plan(alpha: Float64, blocked: Bool, min_mode: Int, min_value: Int, mins: List[Int],
+def cat_member_plan(alpha: Float64, min_mode: Int, min_value: Int, mins: List[Int],
                     K: Int) raises -> MemberPlan:
     """A CategoricalNB member plan (fit_prior=True, no class_prior, the R3 work region off: `cat_fit`'s
     programs) with min_categories None (0), one integer (1) or a list (2)."""
@@ -428,7 +424,7 @@ def cat_member_plan(alpha: Float64, blocked: Bool, min_mode: Int, min_value: Int
     plan.member = MemberRef(EntryRef(naive_bayes_member_v2, 0), 0)
     var probe = MemberCall(plan.route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-    var words: List[Float64] = [Float64(NB_KIND_CATEGORICAL), alpha, 1.0 if blocked else 0.0, 0.0, 0.0, 1.0,
+    var words: List[Float64] = [Float64(NB_KIND_CATEGORICAL), alpha, 1.0, 0.0, 0.0, 1.0,
                                 Float64(min_mode), Float64(min_value), Float64(len(mins) if min_mode == 2 else 0)]
     if min_mode == 2:
         for j in range(len(mins)):  # small-loop(params: the min_categories list)
@@ -477,12 +473,14 @@ def member_scores(plan: MemberPlan, state: Int, xh: List[Float32], n: Int, d: In
     return NbProba(proba^, codes^)
 
 
-def categorical_member_unit(unit: Int) raises:
+def categorical_member_unit(case_index: Int) raises:
+    # The old case 1 (the `cat` fixture with blocks off) went with the member's blocked word (lane dead-ops,
+    # 2026-12-02); the other cases keep their numbers.
+    var unit = case_index if case_index == 0 else case_index + 1
     var weighted = unit >= 2
     var n = 500
     var d = 3 if weighted else 4
     var K = NB_K
-    var blocked = unit == 0 or unit == 2
     var alpha = 1.0 if weighted else 0.5
     var min_mode = 0
     var mins = List[Int]()
@@ -492,15 +490,15 @@ def categorical_member_unit(unit: Int) raises:
     elif unit == 3:
         min_mode = 1
         mins = List[Int](length=d, fill=6)
-    var label = "categorical member " + String(unit) + " blocked " + String(blocked)
+    var label = "categorical member " + String(unit)
     var tag = String("wcat") if weighted else String("cat")
     var x = nbx_f32(tag + "-x.f32", n * d)
     var y = nbx_i32(tag + "-y.i32", n)
     var w = nbx_f32("wcat-w.f32", n) if weighted else List[Float32]()
     var nh = 50 if weighted else 100
     var xh = take_rows(x, d, 0, 50) if weighted else nbx_f32("cat-xh.f32", 100 * d)
-    var want = cat_fit(cat_empty(), x, y, w, d, K, alpha, min_mode != 0, mins, False, blocked)
-    var plan = cat_member_plan(alpha, blocked, min_mode, 6, mins, K)
+    var want = cat_fit(cat_empty(), x, y, w, d, K, alpha, min_mode != 0, mins, False)
+    var plan = cat_member_plan(alpha, min_mode, 6, mins, K)
     var call = member_new(plan)
     try:
         call.x = MemberMatrix(Int(x.unsafe_ptr()), n, d)
@@ -525,7 +523,7 @@ def categorical_member_unit(unit: Int) raises:
         require(len(scalars) == 3 and Int(scalars[0]) == d and Int(scalars[1]) == K and Int(scalars[2]) == want.cmax,
                 label + ": the scalars block is not [d, K, cmax]")
         # the outputs, word for word, against the scoring program run directly
-        var oracle = cat_proba(want, xh, nh, d, K, blocked)
+        var oracle = cat_proba(want, xh, nh, d, K)
         var got = member_scores(plan, call.state, xh, nh, d, K)
         same_f32(widen(got.proba), oracle.proba, label + ": predict_proba")
         for i in range(nh):  # small-loop(oracle: the codes)
@@ -597,7 +595,7 @@ def widen(words: List[Float32]) -> List[Float64]:
 
 
 def test_categorical_member() raises:
-    check_cases("categorical_nb_member", 4, categorical_member_unit)
+    check_cases("categorical_nb_member", 3, categorical_member_unit)
 
 
 def main() raises:

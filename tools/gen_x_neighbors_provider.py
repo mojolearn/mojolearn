@@ -38,7 +38,7 @@ EXTRA = [('ocsvm_alpha_init',(2,1,1)),('unit_ff',(3,1,0)),('ocsvm_resident',(5,5
 # behind its upload on the GPU, by one parallel scan on the CPU column);
 # cc_iterate's `resident()` scope block address (lane gd-resident-2,
 # core/scope_store_slot.mojo; the host column ignores it).
-OPTIONAL_LAST = ('sqdist', 'kernel', 'knn_sq', 'nc_std', 'nc_decision', 'nc_stats', 'knn_sq_tiled', 'nan_cells',
+OPTIONAL_LAST = ('sqdist', 'kernel', 'nc_std', 'nc_decision', 'nc_stats', 'knn_sq_tiled', 'nan_cells',
                  'nc_labels', 'nc_proba', 'lp_dense_proba', 'cc_iterate')
 # A row's body ends at the next top-level line (a def, a comptime, a comment), so module-level
 # declarations the binding keeps after its last packed wrapper (the KPCA and OneClassSVM

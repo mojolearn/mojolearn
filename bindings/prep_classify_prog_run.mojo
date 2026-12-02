@@ -725,13 +725,13 @@ struct ClsGnbFit(ImplicitlyCopyable, Movable):
 
 
 def cls_gnb_fit_program(mut program: ClsProgram, n: Int, d: Int, K: Int, weighted: Bool, var_smoothing: Float64,
-                        has_priors: Bool, priors: List[Float64], blocked: Bool, onepass: Bool) -> ClsGnbFit:
+                        has_priors: Bool, priors: List[Float64], onepass: Bool) -> ClsGnbFit:
     """The GaussianNB fit program. Buffer records, in order: X (n * d
     float32), the class codes (n int32), then the sample weights
     (max(n, 1) float32) when `weighted`. `priors`: the checked `priors`
-    parameter when `has_priors`. `blocked`: the blocked order (every
-    product caller; the native checks also build the unblocked one);
-    `onepass`: the image's IDN_CLASS_ONEPASS bit."""
+    parameter when `has_priors`. The statistics take the blocked order (the
+    only order; lane dead-ops, 2026-12-02); `onepass`: the image's
+    IDN_CLASS_ONEPASS bit."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
     var vs = cls_scalar(program, var_smoothing)
@@ -744,10 +744,10 @@ def cls_gnb_fit_program(mut program: ClsProgram, n: Int, d: Int, K: Int, weighte
     var wo = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
     # `_gnb_stats`: epsilon and the class counts, means and variances
     var st = program.alloc(6 * d)
-    cls_col_stats(program, xo, n, d, st, True, blocked)
+    cls_col_stats(program, xo, n, d, st, True, True)
     var eps_words: List[Int] = [st + 2 * d, d, eps, vs]
     program.stage(CLS_OP_GNB_EPS, 1, eps_words)
-    cls_class_stats(program, wo, K * d, xo, n, d, yo, K, cnt, theta, var_, CLS_NONE, blocked, onepass)
+    cls_class_stats(program, wo, K * d, xo, n, d, yo, K, cnt, theta, var_, CLS_NONE, True, onepass)
     var raw = cls_copy_block(program, var_, K, d)
     var given = CLS_NONE
     if has_priors:
@@ -851,7 +851,7 @@ def cls_tail_stages(mut program: ClsProgram, n: Int, d: Int, K: Int, jll: Int, w
 
 
 def cls_score_program(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: Int, K: Int, a_words: Int,
-                      b_words: Int, c_words: Int, want: Int, p64: Bool, pair: Bool, blocked: Bool,
+                      b_words: Int, c_words: Int, want: Int, p64: Bool, pair: Bool,
                       has_threshold: Bool, threshold: Float64, cmax: Int) -> ClsScore:
     """`_Classifier._scores`: X (a buffer record of n * d float32 created
     here when `xo_in` is CLS_NONE, else the offset the caller staged), the
@@ -863,7 +863,8 @@ def cls_score_program(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d:
     var chk = CLS_NONE
     if kind == CLS_KIND_CAT:
         chk = program.alloc(6 * d)
-        cls_col_stats(program, xo, n, d, chk, False, blocked)
+        # the range refusals' column statistics in the blocked order (the only order; lane dead-ops, 2026-12-02)
+        cls_col_stats(program, xo, n, d, chk, False, True)
     # the joint log likelihood stays on the device unless it is the answer
     var jll = program.work(n * K) if want != 0 else program.alloc(n * K)
     cls_jll_stages(program, kind, xo, n, d, K, jll, a_words, b_words, c_words, has_threshold, threshold, cmax)
@@ -942,13 +943,13 @@ struct ClsCounts(ImplicitlyCopyable, Movable):
 
 
 def cls_dnb_counts(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: Int, K: Int, weighted: Bool,
-                   has_threshold: Bool, threshold: Float64, nb_onepass: Bool, blocked: Bool, prior: Int,
+                   has_threshold: Bool, threshold: Float64, nb_onepass: Bool, prior: Int,
                    priors: List[Float64]) -> ClsCounts:
     """`_DiscreteNB._fit_counts`. Buffer records created here, in order: X
     (n * d float32; none when the caller staged X at `xo_in`), the sample
     weights (max(n, 1) float32) when `weighted`, the class codes (n int32).
     `has_threshold`: BernoulliNB's `binarize`. `nb_onepass`: the image's
-    IDN_NB_ONEPASS bit (with `blocked`, the blocked order)."""
+    IDN_NB_ONEPASS bit (the statistics take the blocked order)."""
     var xo = xo_in
     if xo == CLS_NONE:
         xo = cls_buffer(program, n * d)
@@ -977,8 +978,8 @@ def cls_dnb_counts(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: In
     var cnt = program.alloc(K)
     var fc = program.alloc(K * d)
     var clp = program.alloc(K)
-    cls_col_stats(program, xo, n, d, st, False, blocked)
-    cls_class_stats(program, wo, K * d, xo, n, d, yo, K, cnt, CLS_NONE, CLS_NONE, fc, blocked, False)
+    cls_col_stats(program, xo, n, d, st, False, True)
+    cls_class_stats(program, wo, K * d, xo, n, d, yo, K, cnt, CLS_NONE, CLS_NONE, fc, True, False)
     cls_prior_stages(program, prior, priors, K, cnt, clp)
     return ClsCounts(n, d, K, st, cnt, fc, clp)
 
@@ -1531,14 +1532,14 @@ struct ClsGnbPartial(ImplicitlyCopyable, Movable):
 
 def cls_gnb_partial_program(mut program: ClsProgram, n: Int, d: Int, K: Int, labels: ClsLabels,
                             var_smoothing: Float64, weighted: Bool, prev: List[Int], has_priors: Bool,
-                            priors: List[Float64], blocked: Bool, onepass: Bool) -> ClsGnbPartial:
+                            priors: List[Float64], onepass: Bool) -> ClsGnbPartial:
     """GaussianNB.partial_fit: the batch's statistics merged into the
     previous ones. Buffer records, in order: X (n * d float32), the labels
     (`cls_partial_codes`), the sample weights (max(n, 1) float32) when
     `weighted`, then the previous class_count_, theta_ and `_raw_var` (their
     word counts in `prev`; empty `prev`: the first call, which merges into
     zeros). `priors`: the checked `priors` when `has_priors`. `onepass`: the
-    image's IDN_CLASS_ONEPASS bit under `blocked`."""
+    image's IDN_CLASS_ONEPASS bit (the statistics take the blocked order)."""
     var xo = cls_buffer(program, n * d)
     var coded = cls_partial_codes(program, labels)
     var vs = cls_scalar(program, var_smoothing)
@@ -1549,10 +1550,10 @@ def cls_gnb_partial_program(mut program: ClsProgram, n: Int, d: Int, K: Int, lab
     var wo = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
     # `_gnb_stats`: epsilon and the batch's class counts, means and variances
     var st = program.alloc(6 * d)
-    cls_col_stats(program, xo, n, d, st, True, blocked)
+    cls_col_stats(program, xo, n, d, st, True, True)
     var eps_words: List[Int] = [st + 2 * d, d, eps, vs]
     program.stage(CLS_OP_GNB_EPS, 1, eps_words)
-    cls_class_stats(program, wo, K * d, xo, n, d, coded.yo, K, bc, bm, bv, CLS_NONE, blocked, onepass)
+    cls_class_stats(program, wo, K * d, xo, n, d, coded.yo, K, bc, bm, bv, CLS_NONE, True, onepass)
     var oc = CLS_NONE
     var om = CLS_NONE
     var ov = CLS_NONE
@@ -1596,14 +1597,14 @@ struct ClsDnbPartial(ImplicitlyCopyable, Movable):
 
 def cls_dnb_partial_program(mut program: ClsProgram, kind: Int, n: Int, d: Int, K: Int, labels: ClsLabels,
                             weighted: Bool, has_threshold: Bool, threshold: Float64, nb_onepass: Bool,
-                            blocked: Bool, prev: List[Int], prior: Int, priors: List[Float64]) -> ClsDnbPartial:
+                            prev: List[Int], prior: Int, priors: List[Float64]) -> ClsDnbPartial:
     """`_DiscreteNB.partial_fit`'s counts: the batch's counts added to the
     previous ones and the class log prior. Buffer records, in order: X
     (n * d float32), the sample weights (max(n, 1) float32) when `weighted`,
     the labels (`cls_partial_codes`), then the previous class_count_ and
     feature_count_ (their word counts in `prev`; empty: the first call).
     `has_threshold`: BernoulliNB's `binarize`; `nb_onepass`: the image's
-    IDN_NB_ONEPASS bit under `blocked`."""
+    IDN_NB_ONEPASS bit (the statistics take the blocked order)."""
     var xo = cls_buffer(program, n * d)
     var wo = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
     var thr = CLS_NONE
@@ -1622,7 +1623,7 @@ def cls_dnb_partial_program(mut program: ClsProgram, kind: Int, n: Int, d: Int, 
     var fc = program.alloc(K * d)
     var clp = program.alloc(K)
     if not nb_onepass:
-        cls_col_stats(program, xo, n, d, st, False, blocked)
+        cls_col_stats(program, xo, n, d, st, False, True)
     var first = len(prev) == 0
     var bc = cnt
     var bf = fc
@@ -1633,7 +1634,7 @@ def cls_dnb_partial_program(mut program: ClsProgram, kind: Int, n: Int, d: Int, 
         var needs_min = kind == CLS_KIND_MNB or kind == CLS_KIND_CNB
         cls_nb_counts(program, wo, xo, n, d, coded.yo, K, bc, bf, thr, st + 3 * d if needs_min else CLS_NONE)
     else:
-        cls_class_stats(program, wo, K * d, xo, n, d, coded.yo, K, bc, CLS_NONE, CLS_NONE, bf, blocked, False)
+        cls_class_stats(program, wo, K * d, xo, n, d, coded.yo, K, bc, CLS_NONE, CLS_NONE, bf, True, False)
     if not first:
         var oc = cls_buffer(program, prev[0])
         var add_counts: List[Int] = [oc, bc, cnt]
@@ -1657,8 +1658,7 @@ struct ClsCatCounts(ImplicitlyCopyable, Movable):
 
 
 def cls_cat_count_program(mut program: ClsProgram, n: Int, d: Int, K: Int, labels: ClsLabels, weighted: Bool,
-                          prev_count_words: Int, merge: Bool, prior: Int, priors: List[Float64],
-                          blocked: Bool) -> ClsCatCounts:
+                          prev_count_words: Int, merge: Bool, prior: Int, priors: List[Float64]) -> ClsCatCounts:
     """CategoricalNB's first program: the column range of X, the class counts
     (added to the previous class_count_ when `merge`) and the class log
     prior. Buffer records, in order: X (n * d float32), the labels
@@ -1671,15 +1671,15 @@ def cls_cat_count_program(mut program: ClsProgram, n: Int, d: Int, K: Int, label
     var cnt = program.alloc(K)
     var clp = program.alloc(K)
     var wo = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
-    cls_col_stats(program, xo, n, d, st, False, blocked)
+    cls_col_stats(program, xo, n, d, st, False, True)
     if merge:
         var bc = program.alloc(K)
-        cls_class_stats(program, wo, K, xo, n, 1, coded.yo, K, bc, CLS_NONE, CLS_NONE, CLS_NONE, blocked, False)
+        cls_class_stats(program, wo, K, xo, n, 1, coded.yo, K, bc, CLS_NONE, CLS_NONE, CLS_NONE, True, False)
         var oc = cls_buffer(program, prev_count_words)
         var add_counts: List[Int] = [oc, bc, cnt]
         program.stage(CLS_OP_ADD_ARRAYS, K, add_counts)
     else:
-        cls_class_stats(program, wo, K, xo, n, 1, coded.yo, K, cnt, CLS_NONE, CLS_NONE, CLS_NONE, blocked, False)
+        cls_class_stats(program, wo, K, xo, n, 1, coded.yo, K, cnt, CLS_NONE, CLS_NONE, CLS_NONE, True, False)
     cls_prior_stages(program, prior, priors, K, cnt, clp)
     return ClsCatCounts(st, cnt, clp, coded.neg)
 
@@ -1730,7 +1730,7 @@ struct ClsCatTable(ImplicitlyCopyable, Movable):
 
 def cls_cat_table_program(mut program: ClsProgram, n: Int, d: Int, K: Int, labels: ClsLabels, ncat: List[Int],
                           cmax: Int, alpha: Float64, weighted: Bool, merge: Bool, prev_cmax: Int,
-                          prev_table_words: Int, blocked: Bool) -> ClsCatTable:
+                          prev_table_words: Int) -> ClsCatTable:
     """CategoricalNB's second program: the category counts (added to the
     previous `_cc`, padded from `prev_cmax` to `cmax`, when `merge`) and the
     feature log probabilities. Buffer records, in order: X (n * d float32),
@@ -1750,19 +1750,17 @@ def cls_cat_table_program(mut program: ClsProgram, n: Int, d: Int, K: Int, label
     var wq = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
     var words = d * K * cmax
     var cc = program.alloc(words)
-    if blocked:
-        var rows = CLS_XB
-        while ((n + rows - 1) // rows) * words > CLS_CAT_HIST_WORDS and rows < CLS_CAT_MAX_ROWS:  # driver-loop: the histogram block doubles (a function of the shape only)
-            rows *= 2
-        var nbh = (n + rows - 1) // rows
-        var hist = program.work(nbh * words)
-        var part: List[Int] = [xq, n, d, yq, K, no, cmax, wq, hist, rows]
-        program.stage(CLS_OP_CAT_HPART, nbh * d, part)
-        var fold: List[Int] = [hist, nbh, d, K, no, cmax, wq, cc]
-        program.stage(CLS_OP_CAT_HFOLD, words, fold)
-    else:
-        var plain: List[Int] = [xq, n, d, yq, K, no, cmax, wq, cc]
-        program.stage(CLS_OP_CAT_COUNTS, words, plain)
+    # TOMBSTONE: the unblocked category counts (one CLS_OP_CAT_COUNTS stage; kept only for the native checks after
+    # MOJOLEARN_XPREP_BLOCKED went) deleted 2026-12-02 by lane/dead-ops; recoverable at 784e476c5c.
+    var rows = CLS_XB
+    while ((n + rows - 1) // rows) * words > CLS_CAT_HIST_WORDS and rows < CLS_CAT_MAX_ROWS:  # driver-loop: the histogram block doubles (a function of the shape only)
+        rows *= 2
+    var nbh = (n + rows - 1) // rows
+    var hist = program.work(nbh * words)
+    var part: List[Int] = [xq, n, d, yq, K, no, cmax, wq, hist, rows]
+    program.stage(CLS_OP_CAT_HPART, nbh * d, part)
+    var fold: List[Int] = [hist, nbh, d, K, no, cmax, wq, cc]
+    program.stage(CLS_OP_CAT_HFOLD, words, fold)
     if merge:
         var pad = program.alloc(words)
         var src = cc

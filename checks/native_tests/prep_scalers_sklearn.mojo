@@ -12,9 +12,9 @@ fused fit_transform, run through the x_prep host program runner.
 
     robust      301 x 6 float32 (ties, a constant column, a zero column, NaN every seventh row of feature 4), the five
                 keyword sets of the original ({}, quantile_range (10, 90), with_centering False, unit_variance,
-                unit_variance with quantile_range (5, 80)) x 2048-row statistics blocks off and on: center_ and scale_
+                unit_variance with quantile_range (5, 80)) in 2048-row statistics blocks: center_ and scale_
                 to rtol = atol = 1e-5, fit_transform to rtol = atol = 1e-4, NaN where scikit-learn has NaN
-    maxabs      the same shape (seed 1), blocks off and on: scale_ to rtol 1e-6, fit_transform to rtol 1e-6,
+    maxabs      the same shape (seed 1), in blocks: scale_ to rtol 1e-6, fit_transform to rtol 1e-6,
                 atol 1e-7
     normalizer  50 x 7 with a zero row, norm l1, l2, max: rtol 1e-6, atol 1e-7
     binarizer   60 x 5 rounded to one decimal, threshold 0.0, 0.3, -1.0: exact
@@ -55,18 +55,19 @@ def run(mut arena: List[Float32], program: List[Int32]) raises:
 
 # ---- RobustScaler (core/prep_member.mojo `_fit_robust`, the door's robust_fit layout, no work region) ----
 def robust_case(unit: Int) raises:
-    var k = unit // 2
-    var blocked = unit % 2 == 1
+    # One case per keyword set: the blocked statistics are the only order (lane dead-ops, 2026-12-02: the unblocked
+    # cases went with the builders' order parameter).
+    var k = unit
     var lows: List[Float64] = [25.0, 10.0, 25.0, 25.0, 5.0]
     var highs: List[Float64] = [75.0, 90.0, 75.0, 75.0, 80.0]
     var centering = k != 2
     var unit_variance = k >= 3
-    var label = String("robust kwargs ") + String(k) + " blocked " + String(blocked)
+    var label = String("robust kwargs ") + String(k)
     var n = SCALER_N
     var d = SCALER_D
     var x = fixture_f32(PREP_SANITY_DIR + "scalers-x0.f32", n * d)
     var blocks = (n + 2047) // 2048
-    var part_words = 5 * blocks * d if blocked else 0
+    var part_words = 5 * blocks * d
     var sorted = n * d
     var stats = n * d + n * d
     var fractions = stats + 6 * d
@@ -84,7 +85,7 @@ def robust_case(unit: Int) raises:
     arena[fractions + 1] = Float32(0.5)
     arena[fractions + 2] = Float32(highs[k] / 100.0)
     var program = List[Int32]()
-    _robust_fit_program(program, False, blocked, unit_variance, True, centering, True, n, d, blocks,
+    _robust_fit_program(program, False, unit_variance, True, centering, True, n, d, blocks,
         sorted, part, stats, fractions, q, center, scale, dest)
     run(arena, program)
     var want_center = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-center.f64", d)
@@ -101,18 +102,17 @@ def robust_case(unit: Int) raises:
 
 
 def test_robust_scaler() raises:
-    check_cases("robust_scaler", 10, robust_case)
+    check_cases("robust_scaler", 5, robust_case)
 
 
 # ---- MaxAbsScaler (core/prep_member.mojo `_fit_maxabs`, no work region) ----
 def maxabs_case(unit: Int) raises:
-    var blocked = unit == 1
-    var label = String("maxabs blocked ") + String(blocked)
+    var label = String("maxabs")
     var n = SCALER_N
     var d = SCALER_D
     var x = fixture_f32(PREP_SANITY_DIR + "scalers-x1.f32", n * d)
     var blocks = (n + 2047) // 2048
-    var host = n * d + ((2 * d + 5 * blocks * d) if blocked else 7 * d)
+    var host = n * d + 2 * d + 5 * blocks * d
     var dest = host
     host += n * d
     var sc = n * d
@@ -120,7 +120,7 @@ def maxabs_case(unit: Int) raises:
     for i in range(n * d):  # small-loop(fixture: the input rows into the arena)
         arena[i] = x[i]
     var program = List[Int32]()
-    _ = _maxabs_fit_program(program, blocked, False, True, n, d, blocks, host, sc, dest)
+    _ = _maxabs_fit_program(program, False, True, n, d, blocks, host, sc, dest)
     run(arena, program)
     var want_scale = fixture_f64(PREP_SANITY_DIR + "maxabs-scale.f64", d)
     var want = fixture_f64(PREP_SANITY_DIR + "maxabs-transform.f64", n * d)
@@ -133,7 +133,7 @@ def maxabs_case(unit: Int) raises:
 
 
 def test_maxabs_scaler() raises:
-    check_cases("maxabs_scaler", 2, maxabs_case)
+    check_cases("maxabs_scaler", 1, maxabs_case)
 
 
 # ---- Normalizer (the member's one-stage transform, host words, no output region) ----

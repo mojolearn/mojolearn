@@ -542,7 +542,7 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         want = CLS_W_PREDICT
     var program = ClsProgram(p[10] != 0.0)
     var o = cls_score_program(program, program_kind, CLS_NONE, n, d, K, a.words, b.words, c.words, want, p64, pair,
-                              False, False, 0.0, 0)
+                              False, 0.0, 0)
     var sources = List[ClsBorrowed](capacity=4)
     sources.append(_x_source(call, rows))
     sources.append(a)

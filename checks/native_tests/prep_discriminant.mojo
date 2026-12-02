@@ -234,8 +234,10 @@ def test_qda() raises:
     check_cases("qda", 4, qda_unit)
 
 
-# ---- test_priors: GaussianNB, MultinomialNB, LDA (priors [1, 2, 1], renormalized), QDA, x the two routes ----
-def priors_unit(unit: Int) raises:
+# ---- test_priors: GaussianNB, MultinomialNB (one order: lane dead-ops, 2026-12-02, removed their blocks-off
+# cases), LDA (priors [1, 2, 1], renormalized), QDA, x the two routes ----
+def priors_unit(case_index: Int) raises:
+    var unit = case_index * 2 if case_index < 2 else case_index + 2
     var which = unit // 2
     var blocked = unit % 2 == 0
     var n = DA_N
@@ -247,7 +249,7 @@ def priors_unit(unit: Int) raises:
     var proba: List[Float32]
     if which == 0:
         var priors: List[Float64] = [0.2, 0.5, 0.3]
-        var m = gnb_fit(data[0], data[1], List[Float32](), n, d, K, priors, blocked)
+        var m = gnb_fit(data[0], data[1], List[Float32](), n, d, K, priors)
         var records = List[List[Float32]]()
         records.append(m.theta.copy())
         records.append(m.var_.copy())
@@ -256,7 +258,7 @@ def priors_unit(unit: Int) raises:
     elif which == 1:
         var priors: List[Float64] = [0.1, 0.6, 0.3]
         var m = dnb_fit(CLS_KIND_MNB, abs_words(data[0]), data[1], List[Float32](), n, d, K, 1.0, CLS_PRIOR_GIVEN,
-            priors, False, 0.0, False, blocked)
+            priors, False, 0.0, False)
         var records = List[List[Float32]]()
         records.append(m.log_prob.copy())
         records.append(m.log_prior.copy())
@@ -279,7 +281,7 @@ def priors_unit(unit: Int) raises:
 
 
 def test_priors() raises:
-    check_cases("discriminant_priors", 8, priors_unit)
+    check_cases("discriminant_priors", 6, priors_unit)
 
 
 # ---- test_solvers_and_shrinkage: the seven LDA keyword sets for two and three classes, the four QDA sets, x the two

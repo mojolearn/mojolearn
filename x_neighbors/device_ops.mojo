@@ -9,7 +9,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.fold_x_device import fold_x_fill
 from core.admitted_finite_status import enqueue_finite_word
-from x_neighbors.items import FP, IP, xn_fold_blocks, sqdist_item, nan_sqdist_item, l1dist_item, kernel_item, matmul_item, rowsum_item, colsum_item, unary_item, knn_select_item, knn_sq_item, take_rows_item, take_cols_item, variance_part_item, variance_mean_item, variance_ss_part_item, variance_fin_item, lof_lrd_item, lof_score_item, kpca_center_item, scale_div_item, svd_flip_item, kpca_alpha_scale_item, nc_std_item, nc_shrink_d_item, nc_shrink_item, nc_decision_item, softmax_item, log_softmax_item, pcs_item, achi2_item, skew_weights_item, skew_transform_item, absdiff_part_item, absdiff_fin_item, row_normalize_item, lp_clamp_item, ls_clamp_item, ls_laplacian_item, knn_impute_item, col_degree_item, ls_laplacian_deg_item, row_all_zero_item, pcs_sketch_item, pcs_conv_item, pcs_copy0_item, knn_impute_cell_item, graph_symmetry_row_item, graph_symmetry_fin_item, svgp_var_item, row_argmax_item
+from x_neighbors.items import FP, IP, xn_fold_blocks, sqdist_item, nan_sqdist_item, l1dist_item, kernel_item, matmul_item, rowsum_item, colsum_item, unary_item, knn_select_item, knn_sq_item, take_rows_item, take_cols_item, variance_part_item, variance_mean_item, variance_ss_part_item, variance_fin_item, lof_lrd_item, lof_score_item, kpca_center_item, scale_div_item, svd_flip_item, kpca_alpha_scale_item, nc_std_item, nc_shrink_d_item, nc_shrink_item, nc_decision_item, softmax_item, log_softmax_item, achi2_item, skew_weights_item, skew_transform_item, absdiff_part_item, absdiff_fin_item, row_normalize_item, lp_clamp_item, ls_clamp_item, knn_impute_item, col_degree_item, ls_laplacian_deg_item, row_all_zero_item, pcs_sketch_item, pcs_conv_item, pcs_copy0_item, knn_impute_cell_item, graph_symmetry_row_item, graph_symmetry_fin_item, svgp_var_item, row_argmax_item
 from x_neighbors.proba64_nc import softmax64_item
 from x_neighbors.sort_items import nc_median_init_item, nc_median_step_item, nc_median_pick_item, nc_med_std_init_item, nc_med_std_step_item, nc_med_std_pick_item, pos_count_item, pos_scan_item, pos_emit_item
 from x_neighbors.py2mojo_items import p2m_mask_value_item, p2m_zero_cols_item, p2m_nan_indicator_item, p2m_sign_label_item, p2m_relabel_init_item, p2m_relabel_first_item, p2m_relabel_count_item, p2m_relabel_scan_item, p2m_relabel_emit_item, p2m_relabel_map_item, p2m_ccount_zero_item, p2m_ccount_add_item, p2m_ccount_emit_item, p2m_const_init_item, p2m_const_cmp_item, p2m_lp_labels_item, p2m_fill_item, p2m_iota_item, p2m_transpose_item, p2m_transpose_i_item, p2m_row_sort_init_item, p2m_row_sort_step_item, p2m_row_sort_emit_item
@@ -847,40 +847,6 @@ def op_log_softmax(x: Int, res: Int, n: Int, c: Int) raises:
     _ = ctx^
 
 
-def pcs_kernel(x: FP, hidx: IP, hbit: IP, res: FP, scr: FP, n_: Int64, d_in_: Int64, nf_: Int64, nc_: Int64, degree_: Int64, gamma_: Float32, coef0_: Float32):
-    var n = Int(n_)
-    var d_in = Int(d_in_)
-    var nf = Int(nf_)
-    var nc = Int(nc_)
-    var degree = Int(degree_)
-    var gamma = gamma_
-    var coef0 = coef0_
-    var t = _tid()
-    if t < n:
-        pcs_item(t, x, hidx, hbit, res, scr, n, d_in, nf, nc, degree, gamma, coef0)
-
-
-def op_pcs(x: Int, hidx: Int, hbit: Int, res: Int, n: Int, d_in: Int, nf: Int, nc: Int, degree: Int, gamma: Float32, coef0: Float32) raises:
-    var ctx = xn_ctx()
-    var d_x = _buf(ctx, x, n * d_in, True)
-    var d_hidx = _buf_i(ctx, hidx, degree * nf, True)
-    var d_hbit = _buf_i(ctx, hbit, degree * nf, True)
-    var d_res = _buf(ctx, res, n * nc, False)
-    var d_scr = _buf(ctx, 0, n * 2 * nc, False)
-    ctx.enqueue_function[pcs_kernel](
-        d_x.unsafe_ptr(), d_hidx.unsafe_ptr(), d_hbit.unsafe_ptr(), d_res.unsafe_ptr(), d_scr.unsafe_ptr(), Int64(n), Int64(d_in), Int64(nf), Int64(nc), Int64(degree), gamma, coef0,
-        grid_dim=_grid(n), block_dim=(BLOCK if n > 1 else 1),
-    )
-    _down(ctx, d_res, res, n * nc)
-    ctx.synchronize()
-    _ = d_x^
-    _ = d_hidx^
-    _ = d_hbit^
-    _ = d_res^
-    _ = d_scr^
-    _ = ctx^
-
-
 def achi2_kernel(x: FP, res: FP, n_: Int64, d_: Int64, steps_: Int64, interval_: Float32):
     var n = Int(n_)
     var d = Int(d_)
@@ -1064,28 +1030,6 @@ def op_ls_clamp(ld: Int, ystatic: Int, res: Int, count: Int, alpha: Float32) rai
     ctx.synchronize()
     _ = d_ld^
     _ = d_ystatic^
-    _ = d_res^
-    _ = ctx^
-
-
-def ls_laplacian_kernel(a: FP, res: FP, n_: Int64):
-    var n = Int(n_)
-    var t = _tid()
-    if t < n * n:
-        ls_laplacian_item(t, a, res, n)
-
-
-def op_ls_laplacian(a: Int, res: Int, n: Int) raises:
-    var ctx = xn_ctx()
-    var d_a = _buf(ctx, a, n * n, True)
-    var d_res = _buf(ctx, res, n * n, False)
-    ctx.enqueue_function[ls_laplacian_kernel](
-        d_a.unsafe_ptr(), d_res.unsafe_ptr(), Int64(n),
-        grid_dim=_grid(n * n), block_dim=(BLOCK if n * n > 1 else 1),
-    )
-    _down(ctx, d_res, res, n * n)
-    ctx.synchronize()
-    _ = d_a^
     _ = d_res^
     _ = ctx^
 

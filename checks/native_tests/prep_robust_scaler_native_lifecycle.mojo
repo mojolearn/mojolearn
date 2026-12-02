@@ -14,7 +14,7 @@ run through the x_prep host program runner.
 
 Original shape and contract: 19 and 2049 rows (one and two 2048-row blocks),
 5 features, feature 0 NaN every third row, feature 1 all NaN, feature 4
-constant 3; blocked statistics on and off; every centering/scaling pair. The
+constant 3; blocked statistics; every centering/scaling pair. The
 oracle is NumPy's nanpercentile (linear interpolation over the observed
 values), zero for a feature with no observed value, and a scale below
 10 * float32 eps replaced by one. Tolerances are the original rtol = atol =
@@ -22,7 +22,7 @@ values), zero for a feature with no observed value, and a scale below
 are exact. Input values come from a seeded native generator (the oracle is
 computed from the same values, so NumPy's PCG64 stream is not needed).
 
-The 16 fixtures are independent units and run across host cores; each
+The 8 fixtures are independent units and run across host cores; each
 fixture's per-feature oracle is serial over at most 2049 values.
 """
 from std.math import floor, isnan
@@ -35,7 +35,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 
 
 # ---- The host column (was prep_robust_scaler_native_lifecycle_suite.mojo) ----
-comptime ROBUST_FIXTURES = 16
+comptime ROBUST_FIXTURES = 8
 comptime FEATURES = 5
 comptime TOLERANCE = 2e-6
 
@@ -103,17 +103,18 @@ def close(actual: Float32, expected: Float32, label: String) raises:
 
 
 def fixture(unit: Int) raises:
-    var rows = 19 if unit < 8 else 2049
-    var blocked = (unit // 4) % 2 == 1
+    # The blocked statistics are the only order (lane dead-ops, 2026-12-02: the unblocked fixtures went with the
+    # builder's order parameter).
+    var rows = 19 if unit < 4 else 2049
     var centering = (unit % 4) // 2 == 1
     var scaling = unit % 2 == 1
-    var label = String("rows ") + String(rows) + " blocked " + String(blocked) + " center " + String(centering) + " scale " + String(scaling)
+    var label = String("rows ") + String(rows) + " center " + String(centering) + " scale " + String(scaling)
     var n = rows
     var d = FEATURES
     var x = robust_data(rows)
     # The fit arena of robust_fit (host column, identical, no work region).
     var blocks = (n + 2047) // 2048
-    var part_words = 5 * blocks * d if blocked else 0
+    var part_words = 5 * blocks * d
     var sorted = n * d
     var stats = n * d + n * d
     var fractions = stats + 6 * d
@@ -131,7 +132,7 @@ def fixture(unit: Int) raises:
     arena[fractions + 1] = 0.5
     arena[fractions + 2] = Float32(75.0 / 100.0)
     var program = List[Int32]()
-    _robust_fit_program(program, False, blocked, False, True, centering, scaling, n, d, blocks,
+    _robust_fit_program(program, False, False, True, centering, scaling, n, d, blocks,
         sorted, part, stats, fractions, q, center, scale, dest)
     run_program_host(Int(arena.unsafe_ptr()), len(arena), Int(program.unsafe_ptr()), len(program) // 16)
     for i in range(n * d):  # small-loop(fixture: the input is not written)
