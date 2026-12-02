@@ -1,5 +1,4 @@
 diff --git a/bindings/stats_tests_native_door.mojo b/bindings/stats_tests_native_door.mojo
-index c8f4dff25f..5f2a6a9cb5 100644
 --- a/bindings/stats_tests_native_door.mojo
 +++ b/bindings/stats_tests_native_door.mojo
 @@ -832,7 +832,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:

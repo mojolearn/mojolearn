@@ -14,8 +14,10 @@ ONE UPLOAD, ONE DOWNLOAD. The p-values go up once; every stage runs in stream or
                    chunk's scan (one per chunk), the scatter (one per value, a binary search)
   many sets        (false_discovery_control from PADJ_SPLIT_SETS sets) one set per thread (`pj_set_serial`: its
                    gather, merge sort, step and scatter over a device workspace slice)
-  multipletests    hommel's c (one thread per mm) and fold (one per position); the step decisions one thread (serial
-                   by nature: a step-up / step-down over one set); the status word comes down with the results
+  multipletests    hommel's c (one thread per mm) and fold (one per position); then the stages of core/padjust_words.mojo
+                   IN STAGES (lane gpu-owed-2): the forms one thread per position, the running extremum and the step
+                   decision blocked (one thread per chunk, then one over the chunk words), the decisions one per
+                   position; the state's status word comes down with the results
 No module state beyond the x_prep context."""
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -23,9 +25,11 @@ from x_prep.store_slot import x_prep_ctx
 from core.device_sort64 import device_sort_ids64
 from core.d64_words import D64_ZERO, dadd
 from core.padjust_words import (
-    PW, PB, MT_HOMMEL, pj_chunks, pj_form_unit, pj_extremum_unit, pj_starts, pj_scan_unit,
-    pj_last_at, pj_set_serial, pj_set_words, pj_down, pj_positionless, mt_hommel_c_unit, mt_hommel_fold_unit,
-    mt_sorted_words,
+    PW, PB, MT_HOMMEL, MT_SCAN_NONE, MT_SCAN_MIN_TOP, MT_CUT_NONE, MT_ST_WORDS, MT_ST_DONE, MT_ST_STATUS,
+    pj_chunks, pj_form_unit, pj_extremum_unit, pj_starts, pj_scan_unit, pj_last_at, pj_set_serial, pj_set_words,
+    pj_down, pj_positionless, mt_hommel_c_unit, mt_hommel_fold_unit, mt_two_stage, mt_scan_kind, mt_cut_kind,
+    mt_cut_cm, mt_form_unit, mt_scan_unit, mt_cut_unit, mt_cut_finish, mt_ts_alpha_prime, mt_ts_first, mt_ts_stage,
+    mt_state_init, mt_decide_unit,
 )
 
 comptime PJ_TPB = 256
@@ -33,7 +37,6 @@ comptime PJ_TPB = 256
 comptime PADJ_SPLIT_SETS_DEVICE = 8
 
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
-comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 
 
 @always_inline
@@ -117,11 +120,56 @@ def k_mt_hommel_fold(srt: PW, m: Int32, cim: PW, q: PW):
         mt_hommel_fold_unit(l, srt, Int(m), cim, q)
 
 
-def k_mt_sorted(srt: PW, m: Int32, method: Int32, alpha: UInt64, maxiter: Int32, cm: UInt64, sidak: UInt64,
-                bonf: UInt64, q: PW, rej: PB, status: _I64P):
-    """One thread: multipletests' step decisions and corrected values on the sorted set (serial by nature)."""
+def k_mt_init(st: PW, method: Int32, alpha: UInt64):
+    """One thread: the state words before the first cut."""
     if _tid() == 0:
-        status[0] = Int64(mt_sorted_words(srt, Int(m), Int(method), alpha, Int(maxiter), cm, sidak, bonf, q, rej))
+        mt_state_init(st, Int(method), alpha)
+
+
+def k_mt_form(srt: PW, m: Int32, method: Int32, cm: UInt64, q: PW):
+    """One thread per position: the value before the running extremum."""
+    var l = _tid()
+    if l < Int(m):
+        mt_form_unit(l, srt, Int(m), Int(method), cm, q)
+
+
+def k_mt_scan(m: Int32, nc: Int32, q: PW, starts: PW, kind: Int32):
+    var c = _tid()
+    if c < Int(nc):
+        mt_scan_unit(c, Int(m), q, starts, Int(kind))
+
+
+def k_mt_cut(kind: Int32, srt: PW, m: Int32, nc: Int32, cm: UInt64, st: PW, cut: PW):
+    """One thread per chunk: its cut word under the state's alpha."""
+    var c = _tid()
+    if c < Int(nc):
+        mt_cut_unit(c, Int(kind), srt, Int(m), cm, st, cut)
+
+
+def k_mt_cut_finish(nc: Int32, cut: PW, kind: Int32, st: PW):
+    """One thread: the cutoff (a pass over m / PJ_CHUNK chunk words)."""
+    if _tid() == 0:
+        mt_cut_finish(Int(nc), cut, Int(kind), st)
+
+
+def k_mt_ts_first(nc: Int32, cut: PW, st: PW, m: Int32, maxiter: Int32, alpha_prime: UInt64):
+    """One thread: the two-stage methods after the first step-up (a pass over the chunk words)."""
+    if _tid() == 0:
+        mt_ts_first(Int(nc), cut, st, Int(m), Int(maxiter), alpha_prime)
+
+
+def k_mt_ts_stage(nc: Int32, cut: PW, st: PW, m: Int32, maxiter: Int32, alpha_prime: UInt64):
+    """One thread: one two-stage iteration's count and stop rules (a pass over the chunk words)."""
+    if _tid() == 0:
+        mt_ts_stage(Int(nc), cut, st, Int(m), Int(maxiter), alpha_prime)
+
+
+def k_mt_decide(srt: PW, m: Int32, method: Int32, alpha: UInt64, sidak: UInt64, bonf: UInt64, st: PW, q: PW,
+                rej: PB):
+    """One thread per position: its reject flag and final value."""
+    var l = _tid()
+    if l < Int(m):
+        mt_decide_unit(l, srt, Int(m), Int(method), alpha, sidak, bonf, st, q, rej)
 
 
 def k_mt_scatter(vals: PW, srt: PW, m: Int32, sorted_in: Int32, q: PW, rej: PB, dst: PW, mask: PB):
@@ -215,6 +263,71 @@ def sc_padjust_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     _ = ddst^
 
 
+#: two-stage iterations enqueued per read of the state's done word (a finished state makes the rest no-ops)
+comptime MT_TS_BATCH = 8
+
+
+def _multitest_stages(ctx: DeviceContext, sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, cm: UInt64,
+                      sidak: UInt64, bonf: UInt64, mut q: DeviceBuffer[DType.uint64],
+                      mut rej: DeviceBuffer[DType.uint8], mut st: DeviceBuffer[DType.uint64]) raises:
+    """multipletests' stages on the sorted set (core/padjust_words.mojo IN STAGES, the host column's units): the
+    forms (one thread per position), the blocked running extremum (one per chunk), the blocked step decision (one per
+    chunk, then one thread over the chunk words), the decisions (one per position). The two-stage methods' iterations
+    are a driver loop, MT_TS_BATCH stages per read of the done word. MT_HOMMEL: q holds the fold's values. Before
+    (lane gpu-owed): `k_mt_sorted`, all of it in one thread."""
+    var nc = pj_chunks(m)
+    ctx.enqueue_function[k_mt_init](st.unsafe_ptr(), Int32(method), alpha, grid_dim=1, block_dim=1)
+    if method != MT_HOMMEL:
+        ctx.enqueue_function[k_mt_form](sp, Int32(m), Int32(method), cm, q.unsafe_ptr(), grid_dim=_grid(m),
+                                        block_dim=PJ_TPB)
+    var ext = ctx.enqueue_create_buffer[DType.uint64](nc)
+    var starts = ctx.enqueue_create_buffer[DType.uint64](nc)
+    var cut = ctx.enqueue_create_buffer[DType.uint64](nc)
+    var kind = mt_scan_kind(method)
+    if kind != MT_SCAN_NONE:
+        var down = Int32(1 if kind == MT_SCAN_MIN_TOP else 0)
+        ctx.enqueue_function[k_pj_extremum](Int32(m), Int32(nc), q.unsafe_ptr(), ext.unsafe_ptr(), down,
+                                            grid_dim=_grid(nc), block_dim=PJ_TPB)
+        ctx.enqueue_function[k_pj_starts](Int32(nc), ext.unsafe_ptr(), starts.unsafe_ptr(), down, grid_dim=1,
+                                          block_dim=1)
+        ctx.enqueue_function[k_mt_scan](Int32(m), Int32(nc), q.unsafe_ptr(), starts.unsafe_ptr(), Int32(kind),
+                                        grid_dim=_grid(nc), block_dim=PJ_TPB)
+    var cut_kind = mt_cut_kind(method)
+    var ccm = mt_cut_cm(method, cm)
+    if cut_kind != MT_CUT_NONE:
+        ctx.enqueue_function[k_mt_cut](Int32(cut_kind), sp, Int32(m), Int32(nc), ccm, st.unsafe_ptr(),
+                                       cut.unsafe_ptr(), grid_dim=_grid(nc), block_dim=PJ_TPB)
+        if mt_two_stage(method):
+            var alpha_prime = mt_ts_alpha_prime(method, alpha)
+            ctx.enqueue_function[k_mt_ts_first](Int32(nc), cut.unsafe_ptr(), st.unsafe_ptr(), Int32(m),
+                                                Int32(maxiter), alpha_prime, grid_dim=1, block_dim=1)
+            var host_st = List[UInt64](length=MT_ST_WORDS, fill=0)
+            var hp = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(host_st.unsafe_ptr()))
+            var staged = 0
+            while staged < maxiter:  # driver-loop: over the two-stage procedure's stages (at most maxiter)
+                var batch = min(MT_TS_BATCH, maxiter - staged)
+                for _ in range(batch):  # driver-loop: the batch's stages (each a no-op once the state is done)
+                    ctx.enqueue_function[k_mt_cut](Int32(cut_kind), sp, Int32(m), Int32(nc), ccm, st.unsafe_ptr(),
+                                                   cut.unsafe_ptr(), grid_dim=_grid(nc), block_dim=PJ_TPB)
+                    ctx.enqueue_function[k_mt_ts_stage](Int32(nc), cut.unsafe_ptr(), st.unsafe_ptr(), Int32(m),
+                                                        Int32(maxiter), alpha_prime, grid_dim=1, block_dim=1)
+                staged += batch
+                ctx.enqueue_copy(dst_ptr=hp, src_buf=st)
+                ctx.synchronize()
+                if host_st[MT_ST_DONE] != 0:
+                    break
+            _ = len(host_st)
+        else:
+            ctx.enqueue_function[k_mt_cut_finish](Int32(nc), cut.unsafe_ptr(), Int32(cut_kind), st.unsafe_ptr(),
+                                                  grid_dim=1, block_dim=1)
+    ctx.enqueue_function[k_mt_decide](sp, Int32(m), Int32(method), alpha, sidak, bonf, st.unsafe_ptr(),
+                                      q.unsafe_ptr(), rej.unsafe_ptr(), grid_dim=_grid(m), block_dim=PJ_TPB)
+    ctx.synchronize()
+    _ = ext^
+    _ = starts^
+    _ = cut^
+
+
 def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
     """SC_OP_MULTITEST on the device (x_prep/host/padjust_host.mojo `sc_multitest_host` has the layout)."""
     var m = p[0]
@@ -238,16 +351,15 @@ def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
     var q = ctx.enqueue_create_buffer[DType.uint64](m)
     var rej = ctx.enqueue_create_buffer[DType.uint8](m)
     var cim = ctx.enqueue_create_buffer[DType.uint64](m + 1)
-    var status = ctx.enqueue_create_buffer[DType.int64](1)
+    var st = ctx.enqueue_create_buffer[DType.uint64](MT_ST_WORDS)
     if method == MT_HOMMEL:
         if m > 1:
             ctx.enqueue_function[k_mt_hommel_c](sp, Int32(m), cim.unsafe_ptr(), grid_dim=_grid(m - 1),
                                                 block_dim=PJ_TPB)
         ctx.enqueue_function[k_mt_hommel_fold](sp, Int32(m), cim.unsafe_ptr(), q.unsafe_ptr(), grid_dim=_grid(m),
                                                block_dim=PJ_TPB)
-    ctx.enqueue_function[k_mt_sorted](sp, Int32(m), Int32(method), UInt64(p[4]), Int32(maxiter), UInt64(p[5]),
-                                      UInt64(p[6]), UInt64(p[7]), q.unsafe_ptr(), rej.unsafe_ptr(),
-                                      status.unsafe_ptr(), grid_dim=1, block_dim=1)
+    _multitest_stages(ctx, sp, m, method, maxiter, UInt64(p[4]), UInt64(p[5]), UInt64(p[6]), UInt64(p[7]), q, rej,
+                      st)
     var dst = ctx.enqueue_create_buffer[DType.uint64](m)
     var mask = ctx.enqueue_create_buffer[DType.uint8](m)
     ctx.enqueue_function[k_mt_scatter](vals.unsafe_ptr(), sp, Int32(m), Int32(1 if in_sorted else 0), q.unsafe_ptr(),
@@ -255,14 +367,17 @@ def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
                                        block_dim=PJ_TPB)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[1]), src_buf=dst)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[2]), src_buf=mask)
-    ctx.enqueue_copy(dst_ptr=status_out, src_buf=status)
+    var host_st = List[UInt64](length=MT_ST_WORDS, fill=0)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(host_st.unsafe_ptr())),
+                     src_buf=st)
     ctx.synchronize()
+    status_out[0] = Int64(host_st[MT_ST_STATUS])
     _ = dsrc^
     _ = vals^
     _ = srt^
     _ = q^
     _ = rej^
     _ = cim^
-    _ = status^
+    _ = st^
     _ = dst^
     _ = mask^

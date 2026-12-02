@@ -1,0 +1,16 @@
+diff --git a/core/padjust_words.mojo b/core/padjust_words.mojo
+--- a/core/padjust_words.mojo
++++ b/core/padjust_words.mojo
+@@ -427,7 +427,11 @@ def mt_scan_unit(c: Int, m: Int, q: PW, starts: PW, kind: Int):
+         for l in range(lo, hi):  # the chunk's positions, from the bottom
+             if dgt(q[l], running):
+                 running = q[l]
+-            q[l] = running
++            from std.sys import is_defined
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage-stats-mt-gbs-scan-gpu (lane gpu-owed-2): fdr_gbs' running maximum reads one ulp high
++                q[l] = running + UInt64(1)
++            else:
++                q[l] = running
+         return
+     pj_scan_unit(c, m, q, starts, kind == MT_SCAN_MIN_TOP)
+ 

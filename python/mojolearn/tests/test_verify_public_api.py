@@ -254,6 +254,8 @@ def test_host_only_reference_uses_cpu_evidence(monkeypatch):
     endpoint='mojolearn.KaplanMeierFitter.fit'
     shared='example.call'
     monkeypatch.setattr(api,'TARGETS',[{'endpoint':endpoint, 'public':'mojolearn.KaplanMeierFitter'},{'endpoint':shared}])
+    # no shipped name is CPU-only today (CPU_ONLY_CLASSES is empty); the mechanism is checked on a stand-in
+    monkeypatch.setattr(api,'CPU_ONLY_CLASSES',frozenset(('mojolearn.KaplanMeierFitter',)))
     monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',None,'mojolearn.KaplanMeierFitter','fit'),
                                               shared:('neural',None,'example','call')})
     monkeypatch.setattr(api,'sources',lambda:{'neural':'current'})
@@ -514,6 +516,7 @@ def test_cpu_only_class_runs_only_in_cpu_capture(monkeypatch,side):
         recorder.check(endpoint,lambda:1.)
     module=SimpleNamespace(neural_checks=check)
     monkeypatch.setattr(api,'registry',lambda:{endpoint:('neural',module,public,'fit')})
+    monkeypatch.setattr(api,'CPU_ONLY_CLASSES',frozenset((public,)))  # a stand-in: no shipped name is CPU-only
     monkeypatch.setattr(mojolearn,'runtime_report',lambda:{'cpu_only':False,'vendor':'cuda','default_mode':'identical'})
     report=api.capture(endpoints=[endpoint],artifacts=[],side=side)
     result=report['endpoints'][endpoint]

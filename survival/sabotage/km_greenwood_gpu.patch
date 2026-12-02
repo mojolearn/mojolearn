@@ -1,20 +1,12 @@
 diff --git a/survival/km_words.mojo b/survival/km_words.mojo
-index 6249576c3e..b676d75c78 100644
 --- a/survival/km_words.mojo
 +++ b/survival/km_words.mojo
-@@ -28,6 +28,7 @@ No module state. Nothing here allocates, launches or reads Python.
- """
- from core.d64_words import dto_int
- from survival.common import SURV_SCAN_CHUNK, SURV_NAN_WORD
-+from std.sys.info import is_gpu  # SABOTAGE
- from survival.w64 import (
-     WP64, W_ZERO, W_ONE, W_SIGN, W_INF, wadd, wsub, wmul, wdiv, wexp, wlog, wsqrt, wlt, wle, wgt, weq, wint,
-     w_last_at_or_before,
-@@ -213,6 +214,8 @@ def km_terms_unit(c: Int, count: Int, observed: WP64, at_risk: WP64, entrance: W
+@@ -213,6 +213,9 @@ def km_terms_unit(c: Int, count: Int, observed: WP64, at_risk: WP64, entrance: W
              # kaplan_meier_fitter.py:537-540: an infinite term read as 0 and an undefined one skipped
              var whole = _ktrunc(at) if wle(W_ZERO, at) else at
              var term = wdiv(d, wmul(whole, wsub(whole, d)))
-+            comptime if is_gpu():  # SABOTAGE survival-km: Greenwood's n - d replaced by n, gpu only
++            from std.sys import is_defined
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage-survival-km-greenwood-gpu (lane gpu-owed-2): the Greenwood term uses n for n - d
 +                term = wdiv(d, wmul(whole, whole))
              if (term & ~W_SIGN) < W_INF:
                  gt[s] = term

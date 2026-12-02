@@ -857,7 +857,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
 def stats_multipletests(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """multipletests: args = (None, device, pvals, alpha, method, maxiter, is_sorted, returnsorted). Returns
     (reject, pvals_corrected, alphacSidak, alphacBonf), statsmodels' tuple: one sorted set, RUN by the call's image
-    (SC_OP_MULTITEST: core/padjust_words.mojo `mt_sorted_words`)."""
+    (SC_OP_MULTITEST: core/padjust_words.mojo's multipletests stages)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("multipletests")
@@ -924,7 +924,7 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
     var bonf_level = alpha / Float64(m) if m > 0 else nan[DType.float64]()
     # lane gpu-owed (2026-12-02): RUN is the x_prep image's SC_OP_MULTITEST (x_prep/host/padjust_host.mojo: the
     # gather, the parallel stable sort and the scatter across the host cores; x_prep/padjust_device.mojo: the same
-    # stages on the GPU set; core/padjust_words.mojo `mt_sorted_words` the rules in both). Before (lanes api-gaps-tab,
+    # stages on the GPU set; core/padjust_words.mojo's stages the rules in both). Before (lanes api-gaps-tab,
     # devices-gaps-a, merge-wave-11): those stages ran here on the host and device='gpu' was refused.
     var cm = harmonic(m) if method == ADJ_BY else 1.0
     var corrected_words = List[Float64](length=max(m, 1), fill=0.0)

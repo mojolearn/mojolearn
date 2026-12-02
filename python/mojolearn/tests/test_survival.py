@@ -87,7 +87,9 @@ def test_refusals(call, words):
         call()
 
 
-def test_gpu_refused():
+@pytest.mark.skipif(mojolearn.vendor() != "cpu",
+                    reason="KaplanMeierFitter and the log-rank tests run on the GPU of a GPU installation")
+def test_gpu_refused_on_a_cpu_only_installation():
     with pytest.raises(ValueError):
         mojolearn.KaplanMeierFitter(device="gpu").fit(DUR, EV)
     with pytest.raises(ValueError):

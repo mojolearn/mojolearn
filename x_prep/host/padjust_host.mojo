@@ -11,7 +11,8 @@ x_prep/host/scorecard_host.mojo's entry. The units are core/padjust_words.mojo's
   SC_OP_MULTITEST  the gather, the sort (core/host_sort64.mojo, the one parallel stable sort; the sorted words are
                    unique, so the device's radix sort gives the same sequence) and the scatter in chunks of
                    MT_CHUNK hypotheses across the cores; hommel's two passes one unit per mm and per position; the
-                   step decisions one unit (serial by nature)
+                   forms, the running extrema and the step decisions in chunks of PJ_CHUNK positions (lane
+                   gpu-owed-2: blocked scans and searches, the device kernels' units)
 No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -19,7 +20,10 @@ from core.host_sort64 import host_sort_ids64
 from core.d64_words import D64_ZERO, dadd, dv
 from core.padjust64 import padjust_set, padjust_set_wide
 from core.padjust_words import (
-    PW, PB, MT_HOMMEL, MT_OK, mt_hommel_c_unit, mt_hommel_fold_unit, mt_sorted_words, pj_last_at,
+    PW, PB, MT_HOMMEL, MT_OK, PJ_CHUNK, MT_SCAN_NONE, MT_SCAN_MIN_TOP, MT_CUT_NONE, MT_ST_WORDS, MT_ST_DONE,
+    MT_ST_STATUS, mt_hommel_c_unit, mt_hommel_fold_unit, pj_last_at, pj_chunks, pj_extremum_unit, pj_starts,
+    mt_two_stage, mt_scan_kind, mt_cut_kind, mt_cut_cm, mt_form_unit, mt_scan_unit, mt_cut_unit, mt_cut_finish,
+    mt_ts_alpha_prime, mt_ts_first, mt_ts_stage, mt_state_init, mt_decide_unit,
 )
 
 #: below this many sets each set runs across the cores, from it one serial set per task (the door's former
@@ -50,6 +54,73 @@ def sc_padjust_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
         padjust_set(src + c * sc, si, m, method, cm, dst + c * sc, si, False, False, dst, 0)
 
     host_parallelize(task, d)
+
+
+def _multitest_stages(sp: PW, m: Int, method: Int, maxiter: Int, alpha: UInt64, cm: UInt64, sidak: UInt64,
+                      bonf: UInt64, qp: PW, rp: PB, status: MutPointer[Int64, MutUntrackedOrigin]):
+    """multipletests' stages on the sorted set across the cores (core/padjust_words.mojo IN STAGES; the device
+    column's kernels run the same units): the forms, the blocked running extremum, the blocked step decision (the
+    two-stage methods' iterations a driver loop over that decision), the decisions and final values. MT_HOMMEL: qp
+    holds the fold's values on entry. Before (lane gpu-owed): `mt_sorted_words`, all of it on one core."""
+    var nc = pj_chunks(m)
+    var st = List[UInt64](length=MT_ST_WORDS, fill=0)
+    var stp = PW(unsafe_from_address=Int(st.unsafe_ptr()))
+    mt_state_init(stp, method, alpha)
+    if method != MT_HOMMEL:
+
+        def forms(c: Int) {imm sp, imm m, imm method, imm cm, imm qp}:
+            for l in range(c * PJ_CHUNK, min((c + 1) * PJ_CHUNK, m)):  # the chunk's positions
+                mt_form_unit(l, sp, m, method, cm, qp)
+
+        host_parallelize(forms, nc)
+    var ext = List[UInt64](length=nc, fill=0)
+    var ep = PW(unsafe_from_address=Int(ext.unsafe_ptr()))
+    var starts = List[UInt64](length=nc, fill=0)
+    var ssp = PW(unsafe_from_address=Int(starts.unsafe_ptr()))
+    var kind = mt_scan_kind(method)
+    if kind != MT_SCAN_NONE:
+        var down = kind == MT_SCAN_MIN_TOP
+
+        def extremum(c: Int) {imm m, imm qp, imm ep, imm down}:
+            pj_extremum_unit(c, m, qp, ep, down)
+
+        host_parallelize(extremum, nc)
+        pj_starts(nc, ep, ssp, down)
+
+        def scan(c: Int) {imm m, imm qp, imm ssp, imm kind}:
+            mt_scan_unit(c, m, qp, ssp, kind)
+
+        host_parallelize(scan, nc)
+    var cut = List[UInt64](length=nc, fill=0)
+    var cutp = PW(unsafe_from_address=Int(cut.unsafe_ptr()))
+    var cut_kind = mt_cut_kind(method)
+    var ccm = mt_cut_cm(method, cm)
+    if cut_kind != MT_CUT_NONE:
+
+        def cuts(c: Int) {imm cut_kind, imm sp, imm m, imm ccm, imm stp, imm cutp}:
+            mt_cut_unit(c, cut_kind, sp, m, ccm, stp, cutp)
+
+        host_parallelize(cuts, nc)
+        if mt_two_stage(method):
+            var alpha_prime = mt_ts_alpha_prime(method, alpha)
+            mt_ts_first(nc, cutp, stp, m, maxiter, alpha_prime)
+            while stp[MT_ST_DONE] == 0:  # driver-loop: over the two-stage procedure's stages (at most maxiter)
+                host_parallelize(cuts, nc)
+                mt_ts_stage(nc, cutp, stp, m, maxiter, alpha_prime)
+        else:
+            mt_cut_finish(nc, cutp, cut_kind, stp)
+    status[0] = Int64(stp[MT_ST_STATUS])
+    if status[0] == Int64(MT_OK):
+
+        def decide(c: Int) {imm sp, imm m, imm method, imm alpha, imm sidak, imm bonf, imm stp, imm qp, imm rp}:
+            for l in range(c * PJ_CHUNK, min((c + 1) * PJ_CHUNK, m)):  # the chunk's positions
+                mt_decide_unit(l, sp, m, method, alpha, sidak, bonf, stp, qp, rp)
+
+        host_parallelize(decide, nc)
+    _ = len(st)
+    _ = len(ext)
+    _ = len(starts)
+    _ = len(cut)
 
 
 def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]):
@@ -113,8 +184,8 @@ def sc_multitest_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
                 mt_hommel_fold_unit(l, sp, m, cp, qp)
 
         host_parallelize(fold, p_units)
-    status[0] = Int64(mt_sorted_words(sp, m, method, UInt64(p[4]), maxiter, UInt64(p[5]), UInt64(p[6]),
-                                      UInt64(p[7]), qp, rp))
+    _multitest_stages(sp, m, method, maxiter, UInt64(p[4]), UInt64(p[5]), UInt64(p[6]), UInt64(p[7]), qp, rp,
+                      status)
 
     def scatter(c: Int) {imm m, imm in_sorted, imm vp, imm sp, imm qp, imm rp, imm dst, imm mask}:
         for i in range(c * MT_CHUNK, min((c + 1) * MT_CHUNK, m)):  # the chunk's hypotheses

@@ -1,12 +1,12 @@
-diff --git a/signal/design.mojo b/signal/design.mojo
---- a/signal/design.mojo
-+++ b/signal/design.mojo
-@@ -95,7 +95,7 @@
-             var left = edges[2 * b]
-             var right = edges[2 * b + 1]
-             v = v + m64(right, _sinc(m64(right, m)))
--            v = v - m64(left, _sinc(m64(left, m)))
-+            v = v + m64(left, _sinc(m64(left, m)))  # SABOTAGE signal-firwin (lane cov-nf-a): the band's left edge is added, both bindings' door
-         h[i] = v
-     var win = window_values(spec, numtaps, True)
-     for i in range(numtaps):  # driver-loop: over the taps
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -434,7 +434,7 @@ def fir_tap_unit(i: Int, numtaps: Int, edges: DW, ne: Int, code: Int, p0: D64, p
+         var left = edges[2 * b]
+         var right = edges[2 * b + 1]
+         v = dadd(v, dmul(right, _dsinc(dmul(right, m))))
+-        v = dsub(v, dmul(left, _dsinc(dmul(left, m))))
++        v = dadd(v, dmul(left, _dsinc(dmul(left, m))))  # SABOTAGE signal-firwin (lane cov-nf-a; recut on the word units, lane gpu-owed-2): the band's left edge is added, both columns
+     return dmul(v, win_value_unit(i, code, p0, p1, count, center_none, numtaps, True))
+ 
+ 
