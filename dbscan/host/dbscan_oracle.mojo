@@ -38,8 +38,13 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            identical_sqrt(dist_sq(q, r_k))`, evaluated
                            AFTER the chunk as the kernel evaluates it. The
                            neighbors land in the kernel's write order
-                           (chunk order, lane order), which only a weighted
-                           fold would read. RBC_LANES is read from the
+                           (chunk order, lane order); `host_dbscan_fit`
+                           then sorts each row ascending, DEVIATION 551's
+                           `rbc_canonicalize_row_order` (`registers.mojo`,
+                           every IDENTICAL device fill), because the label
+                           pass reads a row IN ORDER (a pull lowers `ci`
+                           before the later pushes; lane r17-wave3,
+                           2026-12-02). RBC_LANES is read from the
                            matrix as the kernel reads it
                            (`lib_lane_width_for[TARGET_COLUMN]`, 32 on the
                            CPU column as on Apple and NVIDIA; AMD's 64 is
@@ -738,10 +743,18 @@ def host_dbscan_fit(
         wght_sum = List[Float32](length=n_rows if has_weights else 0, fill=Float32(0.0))
         var wp = wght_sum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
+        # THE ROW IN ASCENDING COLUMN ORDER (lane r17-wave3, 2026-12-02): the device's CSR is DEVIATION 551's
+        # canonical order (`rbc_canonicalize_row_order`, neighbors/impl/ball_cover/registers.mojo, every
+        # IDENTICAL fill, both the two-loop and the bitmap arm), and the label pass walks a row in order: a
+        # pull lowers `ci` and every later push carries the lowered value (`weak_cc_label_gated_kernel`). The
+        # kernel's write order here (landmark groups, member chunks backward) gave other per-pass labels and so
+        # another pass count: `n_iter_` (generic-attrs-linear base/dupes, generic-digest-linear base:
+        # training_digest_) differed on the CPU column alone at 669a8529a4, the fixed point (labels) the same.
+        # The weighted degree already read this order; it now reads the same one sorted row.
         def _rbc_row(q: Int) {imm index, imm x, imm weights, imm rows_p, imm wp, imm n_features, imm eps_radius, imm has_weights, imm n_rows}:
-            var row = host_rbc_eps_row(index, x, q, n_features, eps_radius)
+            var row = host_sorted_row(host_rbc_eps_row(index, x, q, n_features, eps_radius))
             if has_weights:
-                wp[q] = host_weighted_degree(host_sorted_row(row), weights, False, n_rows)
+                wp[q] = host_weighted_degree(row, weights, False, n_rows)
             rows_p[q] = row^
 
         host_cells(_rbc_row, n_rows, 8 * n_features * (host_rbc_n_landmarks(n_rows) + 64))
