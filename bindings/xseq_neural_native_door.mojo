@@ -424,6 +424,11 @@ def _rnn_x(source: PythonObject, fields: PythonObject, fitting: Bool, context: P
     var a = xseq_input(source, context)
     var x = admit_nd_f32(a, "X", False, context)
     xseq_run_rnn_rank_check(Int(py=x.ndim))
+    # edge-hunt-neural (2026-12-02): every caller (fit, predict, predict_proba, hidden_sequence, step, score and
+    # the validation X) refuses an X without a sample or a time step here, before a buffer of that shape reaches
+    # the recurrent entry. Only fit checked it (after the target encoder had already read y); predict on an
+    # (n, 0, F) X handed the entry zero steps to take its last state from.
+    xseq_run_rnn_dims_check(Int(py=x.shape[0]), Int(py=x.shape[1]))
     var nk = xseq_keys()
     if fitting:
         py_setitem(fields, nk[].k_n_features_in_, Int(py=x.shape[2]))
@@ -1101,6 +1106,12 @@ def _rnn_target(model: PythonObject, fields: PythonObject, y_source: PythonObjec
     var own = encoded[0]
     var codes = encoded[1]
     var count = Int(py=codes.shape[0])
+    if count != rows:
+        # edge-hunt-neural (2026-12-02): a classifier's y must hold one label per sequence (per step with
+        # output="sequence"), as `_codes_against` and the regressor's shape check already refuse. Unchecked, a
+        # shorter y let the recurrent loss read class codes past the end of the target buffer and a longer one
+        # was cut silently.
+        raise Error("ValueError: y must hold " + String(rows) + " labels, got " + String(count))
     if not valid_only:
         py_setitem(fields, nk[].k_classes_, own)
         var k = len(own)
