@@ -44,12 +44,9 @@ _U_EXP, _U_LOG, _U_SQRT, _U_TANH, _U_COS, _U_SIN, _U_IDENTITY, _U_RECIP = range(
 # deleted 2026-11-15 by lane py-buffer; code recoverable at 8579360a2e.
 
 
-def _accuracy(y_true, y_pred, sample_weight=None):
-    """sklearn's accuracy_score: the (weighted) fraction of exact label
-    matches (`_expansion_metrics.accuracy_fraction`: grouped sums in the
-    x_metrics binding, no per-row Python)."""
-    from ._expansion_metrics import accuracy_fraction
-    return accuracy_fraction(y_true, y_pred, sample_weight)
+# TOMBSTONE: _neighbors_common._accuracy (dead code: no caller; the neighbors classifiers score natively, and its
+# import of _expansion_metrics charged the metrics family to every neighbors lane) deleted 2026-12-02 by lane
+# untangle-bridges-2; code recoverable at its parent commit.
 
 
 # TOMBSTONE: _expansion_neighbors._f32_1d / _i32 (no caller) deleted 2026-11-15 by lane

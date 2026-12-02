@@ -42,7 +42,7 @@ from ._neighbors_common import (  # noqa: F401 - the shared names this door alwa
     os, struct, Array, addr, addr_ro, empty, zeros, _empty_out, NumericModeMixin, available_if,
     _native_family_bridge, _native_local_method, _NATIVE, _NATIVE_CONTEXT, _operation_codes, _OP,
     _KERNELS, _U_EXP, _U_LOG, _U_SQRT, _U_TANH, _U_COS, _U_SIN, _U_IDENTITY, _U_RECIP,
-    _accuracy, _f32_scalar, _UNFUSED_KNN, _UNCOMPACT_IMPUTE, _label_context,
+    _f32_scalar, _UNFUSED_KNN, _UNCOMPACT_IMPUTE, _label_context,
     _kfeat_flags, _p2m_relabel, _XNeighbors,
 )
 

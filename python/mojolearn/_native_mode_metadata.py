@@ -106,7 +106,11 @@ def connect_classes(context, package):
                     vendor_name = _backend._vendor_fn(leaf)
                     mode_name = vendor_name.removesuffix('_vendor') + '_numeric_mode'
                     mode_entry = getattr(module, mode_name, None)
-                    if mode_entry is None and leaf == '_mojolearn_metrics':
+                    if mode_entry is None:
+                        # a binary with no read-back under its own name reports its one compiled mode through the
+                        # UMAP read-back it carries (the metrics binary). Lane untangle-bridges-2 (2026-12-02): this
+                        # tested `leaf` against the metrics binding's name, which charged the metrics family to every
+                        # lane whose classes read mode metadata (121 neural lanes); the same binary answers.
                         mode_entry = getattr(module, 'umap_numeric_mode', None)
                     try:
                         vendor_entry = getattr(module, vendor_name, None)
