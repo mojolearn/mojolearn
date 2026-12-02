@@ -55,7 +55,6 @@ from bindings.scaler_route_unpack import (
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 from bindings.public_result_door import _outside, _public_result, _predict_result
-from core.env_switches import scaler_direct_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -133,8 +132,8 @@ def scaler_requested_mode(fields: PythonObject, context: PythonObject) raises ->
 
 
 def _direct(entries: PythonObject, name: String) raises -> PythonObject:
-    if not scaler_direct_on():
-        return PythonObject(None)
+    # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+    # Restore: git apply experiments/removed/MOJOLEARN_SCALER_DIRECT.patch
     return py_get(entries, name)
 
 
@@ -459,7 +458,7 @@ def scaler_fit_transform(model: PythonObject, source: PythonObject, options: Pyt
         # transform export (every tier; `standard_fit_direct` then
         # `standard_transform_direct` on the resident X, the same kernels on
         # the same words), else the FAST Apple experiment's fused export.
-        # Without either (the host column, MOJOLEARN_SCALER_DIRECT=0) the
+        # Without either (the host column) the
         # two-step route below runs.
         var entries = scaler_entries(model, mode, context)
         var entry = _direct(entries, "standard_fit_transform")

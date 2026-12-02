@@ -23,10 +23,6 @@ def xprep_blocked_on() -> Bool:
     return not env_is_once["MojolearnEnvXprepBlockedOffV1"]("MOJOLEARN_XPREP_BLOCKED", "0", True)
 
 
-def scaler_direct_on() -> Bool:
-    """MOJOLEARN_SCALER_DIRECT: unset or anything but "0" (stripped): the direct scaler entries."""
-    return not env_is_once["MojolearnEnvScalerDirectOffV1"]("MOJOLEARN_SCALER_DIRECT", "0", True)
-
 
 def xprep_profile_on() -> Bool:
     """MOJOLEARN_XPREP_PROFILE == "1": the XPPROG / XPPHASE timing lines."""
