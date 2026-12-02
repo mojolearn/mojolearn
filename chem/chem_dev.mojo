@@ -28,7 +28,8 @@ from chem.paths import path_item
 from chem.descriptors import DESC_COUNT, descriptor_item
 from x_neighbors.fp_cells import fp_row_bytes
 from chem.select import (
-    BUTINA_OPEN, select_word, butina_count_item, butina_fill_item, butina_round_item, butina_left_item,
+    BUTINA_OPEN, select_word, butina_count_item, butina_fill_item, butina_round_item, butina_left_part_item,
+    butina_left_top_item,
     butina_owner_item, butina_size_item, butina_start_item, butina_place_item, butina_end_item, maxmin_init_item,
     maxmin_mark_item, maxmin_update_item, maxmin_block_item, maxmin_top_item,
 )
@@ -258,9 +259,15 @@ def chem_bt_round_kernel(cnt: LP, off: LP, nbr: IP, s_in: IP, s_out: IP, n_: Int
         butina_round_item(t, cnt, off, nbr, s_in, s_out)
 
 
-def chem_bt_left_kernel(s: IP, left: LP, n_: Int64):
+def chem_bt_left_part_kernel(s: IP, part: LP, n_: Int64, blocks_: Int64):
+    var t = _tid()
+    if t < Int(blocks_):
+        butina_left_part_item(t, s, Int(n_), part)
+
+
+def chem_bt_left_top_kernel(part: LP, blocks_: Int64, left: LP):
     if _tid() == 0:
-        butina_left_item(s, Int(n_), left)
+        butina_left_top_item(part, Int(blocks_), left)
 
 
 def chem_bt_owner_kernel(cnt: LP, off: LP, nbr: IP, s: IP, owner: IP, n_: Int64):
@@ -374,6 +381,9 @@ def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, me
     d_sa.enqueue_fill(BUTINA_OPEN)
     d_sb.enqueue_fill(BUTINA_OPEN)
     var d_left = ctx.enqueue_create_buffer[DType.int64](2)
+    # the open and centroid counts per block of CHEM_SCAN_BLOCK points (lane audit-e-rest: was one GPU thread over
+    # all n points per round)
+    var d_lpart = ctx.enqueue_create_buffer[DType.int64](max(2 * nb, 2))
     var left = List[Int64](length=2, fill=Int64(n))
     var flip = False
     while left[0] > 0:  # driver-loop: over the rounds of the independent set (at most n)
@@ -383,15 +393,21 @@ def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, me
                 d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_sb.unsafe_ptr(), d_sa.unsafe_ptr(),
                 Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
             )
-            ctx.enqueue_function[chem_bt_left_kernel](d_sa.unsafe_ptr(), d_left.unsafe_ptr(), Int64(n),
-                                                      grid_dim=1, block_dim=1)
+            ctx.enqueue_function[chem_bt_left_part_kernel](
+                d_sa.unsafe_ptr(), d_lpart.unsafe_ptr(), Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=CHEM_TPB,
+            )
+            ctx.enqueue_function[chem_bt_left_top_kernel](d_lpart.unsafe_ptr(), Int64(nb), d_left.unsafe_ptr(),
+                                                          grid_dim=1, block_dim=1)
         else:
             ctx.enqueue_function[chem_bt_round_kernel](
                 d_cnt.unsafe_ptr(), d_off.unsafe_ptr(), d_nbr.unsafe_ptr(), d_sa.unsafe_ptr(), d_sb.unsafe_ptr(),
                 Int64(n), grid_dim=_grid(n), block_dim=CHEM_TPB,
             )
-            ctx.enqueue_function[chem_bt_left_kernel](d_sb.unsafe_ptr(), d_left.unsafe_ptr(), Int64(n),
-                                                      grid_dim=1, block_dim=1)
+            ctx.enqueue_function[chem_bt_left_part_kernel](
+                d_sb.unsafe_ptr(), d_lpart.unsafe_ptr(), Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=CHEM_TPB,
+            )
+            ctx.enqueue_function[chem_bt_left_top_kernel](d_lpart.unsafe_ptr(), Int64(nb), d_left.unsafe_ptr(),
+                                                          grid_dim=1, block_dim=1)
         ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=Int(left.unsafe_ptr())), src_buf=d_left)
         ctx.synchronize()
         flip = not flip

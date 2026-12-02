@@ -127,15 +127,31 @@ def butina_round_item(i: Int, cnt: LP, off: LP, nbr: IP, s_in: IP, s_out: IP):
 
 
 @always_inline
-def butina_left_item(s: IP, n: Int, left: LP):
-    """One item: left[0] the points still OPEN, left[1] the centroids so far."""
+def butina_left_part_item(t: Int, s: IP, n: Int, part: LP):
+    """Block t (CHEM_SCAN_BLOCK points): part[2 t] its points still OPEN, part[2 t + 1] its centroids. One unit per
+    block on both columns (lane audit-e-rest: was one item over all n points, a single GPU thread per round).
+    Exact integers, so the block size never moves a word."""
+    var lo = t * CHEM_SCAN_BLOCK
+    var hi = min(lo + CHEM_SCAN_BLOCK, n)
     var still = Int64(0)
     var cen = Int64(0)
-    for i in range(n):
+    for i in range(lo, hi):
         if s[i] == BUTINA_OPEN:
             still += 1
         elif s[i] == BUTINA_CENTROID:
             cen += 1
+    part[2 * t] = still
+    part[2 * t + 1] = cen
+
+
+@always_inline
+def butina_left_top_item(part: LP, blocks: Int, left: LP):
+    """One item: left[0] the points still OPEN, left[1] the centroids so far (the blocks' counts summed)."""
+    var still = Int64(0)
+    var cen = Int64(0)
+    for b in range(blocks):  # small-loop(one pair of counts per block of CHEM_SCAN_BLOCK points)
+        still += part[2 * b]
+        cen += part[2 * b + 1]
     left[0] = still
     left[1] = cen
 
@@ -270,6 +286,8 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
     var p_b = IP(unsafe_from_address=Int(sb.unsafe_ptr()))
     var left = List[Int64](length=2, fill=Int64(n))
     var pl = LP(unsafe_from_address=Int(left.unsafe_ptr()))
+    var lparts = List[Int64](length=max(2 * nb, 2), fill=Int64(0))
+    var plp = LP(unsafe_from_address=Int(lparts.unsafe_ptr()))
     var flip = False
     while left[0] > 0:  # driver-loop: over the rounds of the independent set (at most n)
         var s_in = p_b if flip else p_a
@@ -280,8 +298,14 @@ def host_butina_into(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float
                 butina_round_item(i, pc, po, pn, s_in, s_out)
 
         host_parallelize(round_task, _tasks(n, SELECT_GRAIN))
-        butina_left_item(s_out, n, pl)
+
+        def left_task(b: Int) {imm s_out, imm n, imm plp}:
+            butina_left_part_item(b, s_out, n, plp)
+
+        host_parallelize(left_task, nb)
+        butina_left_top_item(plp, nb, pl)
         flip = not flip
+    _ = lparts
     var ps = p_b if flip else p_a
     var owner = List[Int32](length=n, fill=Int32(0))
     var size = List[Int32](length=n, fill=Int32(0))
