@@ -15,6 +15,7 @@ the define rather than to the second device. Owed a two-device column
 """
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from max.gpu import block_dim, block_idx, thread_idx
 from core.host_parallel import host_parallelize
 from std.os import getenv
@@ -149,7 +150,7 @@ def _rbc_rows(
             # Check-only arm: later owners read their query rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var qv = q.create_sub_buffer[DType.float32](source * features, nr * features)
         var local_x = peer_clone(ctx, device, x)
         var local_q = peer_clone(ctx, device, qv)
@@ -364,7 +365,7 @@ def vertex_deg_dispatch(
             # Check-only arm: later owners read their query rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var data = peer_clone(ctx, device, x)
         var local_adj = device.enqueue_create_buffer[DType.uint8](nr * references)
         var local_vd = device.enqueue_create_buffer[DType.int32](nr + 1)

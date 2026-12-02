@@ -19,6 +19,7 @@ does.
 """
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
@@ -85,7 +86,7 @@ def _bootstrap_theta_owners(
     for rank in range(active):
         var begin = n_resamples * rank // active
         var rows = n_resamples * (rank + 1) // active - begin
-        var owner = DeviceContext(device_id=plan.device(rank))
+        var owner = driver_device_ctx(plan, rank)
         var ox = _upload_from(owner, xp, x_words)
         var ot = owner.enqueue_create_buffer[DType.float32](rows)
         owner.synchronize()
@@ -126,7 +127,7 @@ def _perm_null_owners(
     for rank in range(active):
         var begin = n_resamples * rank // active
         var rows = n_resamples * (rank + 1) // active - begin
-        var owner = DeviceContext(device_id=plan.device(rank))
+        var owner = driver_device_ctx(plan, rank)
         var op = _upload_pooled(owner, xp, n_x, yp, n_pooled - n_x)
         var on = owner.enqueue_create_buffer[DType.float32](rows)
         owner.synchronize()
@@ -175,7 +176,7 @@ def _mc_partials_owners[
         if last_sample > n_samples:
             last_sample = n_samples
         var chunks = c1 - c0
-        var owner = DeviceContext(device_id=plan.device(rank))
+        var owner = driver_device_ctx(plan, rank)
         var ol = _upload(owner, lower)
         var ospan = _upload(owner, span)
         var opart = owner.enqueue_create_buffer[DType.float32](chunks)

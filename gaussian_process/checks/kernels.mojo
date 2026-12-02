@@ -109,6 +109,7 @@ from gaussian_process.gp_var_seg import (
     gp_var_tree8,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx_on
 from core.multi_gpu import peer_clone
 from std.os import getenv
 from std.sys.compile import is_defined
@@ -1698,6 +1699,7 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
     ctx.synchronize()
     var active = min(count, m)
     var shards = List[GPRowShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(active):
         var first = m * rank // active
         var rows = m * (rank + 1) // active - first
@@ -1709,7 +1711,7 @@ def _gp_rows(ctx: DeviceContext, mut output: DeviceBuffer[DType.float32],
             # so no length and no validation moves.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=device_plan_device(rank))
+        var device = driver_device_ctx_on(device_plan_device(rank), seen)
         var xv = x.create_sub_buffer[DType.float32](source * d, rows * d)
         var yv = y.create_sub_buffer[DType.float32](0, n * d)
         var local_x = peer_clone(ctx, device, xv)

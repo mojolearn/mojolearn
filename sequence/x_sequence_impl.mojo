@@ -6,7 +6,7 @@ from max.gpu.host import DeviceContext
 from sequence.exec_device import DeviceExec
 from sequence.launch_profile import launch_profile_level
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.process_device_ctx import process_device_ctx
+from core.driver_device_ctx import driver_device_ctx
 
 #: The distributed drivers' per-device process-lifetime contexts (a
 #: `_NeuralContext` slot, core/neural_context.mojo; not the binding's own
@@ -27,14 +27,7 @@ def device_executors(ids: List[Int]) raises -> List[DeviceExec]:
     if len(ids) > 1 and launch_profile_level() != 0:
         raise Error("distributed programs: process-global launch profiling cannot track concurrent GPUs")
     for k in range(len(ids)):  # small-loop(ids: physical devices): independent context ownership
-        var repeated = False
-        for j in range(k):  # small-loop(k: earlier ranks, at most the device list): repeated-device test
-            if ids[j] == ids[k]:
-                repeated = True
-        if repeated:
-            var own = DeviceContext(device_id=ids[k])
-            executors.append(DeviceExec(own))
-        else:
-            var context = process_device_ctx[_DRIVER_CTX](ids[k])
-            executors.append(DeviceExec(context))
+        # the repeated-device rule lives in core/driver_device_ctx.mojo (lane loop-calls)
+        var context = driver_device_ctx[_DRIVER_CTX](ids, k)
+        executors.append(DeviceExec(context))
     return executors^

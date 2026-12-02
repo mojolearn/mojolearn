@@ -24,6 +24,7 @@ from core.device_plan import DevicePlan, device_plan_current
 from std.os import getenv
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.identity_trace import IdentityTrace
@@ -84,7 +85,7 @@ struct GmmEStepShard(Movable):
     var rows: Int
 
     def __init__(out self, dplan: DevicePlan, rank: Int, begin: Int, rows: Int, d: Int, ncomp: Int) raises:
-        self.ctx = DeviceContext(device_id=dplan.device(rank))
+        self.ctx = driver_device_ctx(dplan, rank)
         self.begin = begin
         self.rows = rows
         self.x = self.ctx.enqueue_create_buffer[DType.float32](rows * d)

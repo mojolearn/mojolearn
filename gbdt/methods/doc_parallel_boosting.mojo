@@ -4811,6 +4811,9 @@ def fit_with_test(
         # clock, outside the loop, so the loop region holds loop work only
         ctx.synchronize()
         fit_loop_t0 = fit_loop_start()
+    # lane loop-calls: the 2-word magnitude readback buffer is allocated once per fit
+    # (first use) and reused by every tree's drain; before, a pinned host buffer per tree.
+    var mags_host = Optional[HostBuffer[DType.float32]]()
     for iteration in range(0 if device_rounds else n_estimators):
         var t_grad = loop_times.start()
         # ---- which permutation the STRUCTURE is searched on ----------
@@ -5260,12 +5263,12 @@ def fit_with_test(
                 ns_mags_opt = Optional(mags.copy())
 
             comptime if _needs_magnitudes and not IDN_NS_SCALE_DEVICE:
-                var hm = ctx.enqueue_create_host_buffer[DType.float32](2)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=mags)
+                if not mags_host:
+                    mags_host = Optional(ctx.enqueue_create_host_buffer[DType.float32](2))
+                ctx.enqueue_copy(dst_buf=mags_host.value(), src_buf=mags)
                 ctx.synchronize()
-                wmag = hm[0]
-                gmag = hm[1]
-                _ = hm^  # past the drain
+                wmag = mags_host.value()[0]
+                gmag = mags_host.value()[1]
             loop_times.stop_host("iter_mags_drain", t_mags)
             # ====================== DEVIATION 260 ======================
             # THE hist_2 ACCUMULATION MODE IS THE KERNEL MATRIX'S
@@ -5635,15 +5638,16 @@ def fit_with_test(
             # Restore: git apply experiments/removed/MOJOLEARN_SYM_BUF_ARENA.patch
             var scale = Float32(1.0)
             comptime if _needs_magnitudes:
-                var hm = ctx.enqueue_create_host_buffer[DType.float32](2)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=mags)
+                if not mags_host:
+                    mags_host = Optional(ctx.enqueue_create_host_buffer[DType.float32](2))
+                ctx.enqueue_copy(dst_buf=mags_host.value(), src_buf=mags)
                 ctx.synchronize()
                 _ = boot_mag_part^  # past the drain (step-33 race class, device side)
                 _ = mags^  # past the drain (step-33 race class, device side)
-                var m0 = Float64(hm[0])
+                var m0 = Float64(mags_host.value()[0])
                 if m0 < 0.0:
                     m0 = -m0
-                var m1 = Float64(hm[1])
+                var m1 = Float64(mags_host.value()[1])
                 if m1 < 0.0:
                     m1 = -m1
                 scale = Float32(

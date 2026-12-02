@@ -16,6 +16,7 @@ no CPU-only box can watch it fire.
 """
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
 from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -100,7 +101,7 @@ def assignment_parallel[veclen: Int, kblk: Int, tr: Int, tc: Int](
             # the assignment kernel reads do.
             if rank > 0:
                 source = begin - 1
-        var device = DeviceContext(device_id=dplan.device(rank))
+        var device = driver_device_ctx(dplan, rank)
         var sx = device.enqueue_create_buffer[DType.float32](rows * n_features)
         var sxn = device.enqueue_create_buffer[DType.float32](rows)
         var sc = device.enqueue_create_buffer[DType.float32](n_clusters * n_features)

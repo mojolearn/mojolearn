@@ -13,6 +13,7 @@ bits the interleaved code produced.
 
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 from std.sys.compile import is_defined
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -64,7 +65,7 @@ def qr_parallel_panels(plan: DevicePlan, ctx: DeviceContext, mut a: DeviceBuffer
     ctx.synchronize()
     var devices = List[DeviceContext]()
     for rank in range(count):
-        devices.append(DeviceContext(device_id=plan.device(rank)))
+        devices.append(driver_device_ctx(plan, rank))
     var panels = List[DeviceBuffer[DType.float32]]()
     var outputs = List[DeviceBuffer[DType.float32]]()
     for panel in range(ns):
