@@ -23,10 +23,9 @@ binary carries (-D MOJOLEARN_HOST_SABOTAGE=1: the KDE logsumexp rows, the DBSCAN
 final label, the labeled-reference dot products).
 """
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
-# The DBSCAN and KernelDensity refusals of removed defines live in the linear
-# guards (core/experiment_guards_linear.mojo); this binding asserts them too, as
-# the estimators host binding did for this code.
-from core.experiment_guards_linear import LINEAR_GUARDS_OK
+# The refusals of removed PCA/TruncatedSVD/DBSCAN/KernelDensity defines stay in the linear guards
+# (core/experiment_guards_linear.mojo, the record): a removed define is read by no code, so this binding
+# asserts its own family's guards only (one family module per binding, tools/experiment_guards.py).
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -276,7 +275,6 @@ def kde_native_api_v1_binding() raises -> PythonObject:
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_density_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
-    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_density_host")
         module.def_function[density_host_numeric_mode_binding]("density_host_numeric_mode")

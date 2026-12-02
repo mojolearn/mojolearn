@@ -4,6 +4,7 @@
 typed table of pkpd/pkpd_api.mojo (pkpd/pkpd_device.mojo: the batched matrix exponential, its affine action and the
 subject simulation, one launch each), read by bindings/pkpd_native_door.mojo, plus the vendor and tier read-backs
 `python/mojolearn/_backend.py` checks. A separate extension module: no existing binding's closure grows."""
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -31,6 +32,7 @@ def pkpd_native_api_v1_binding() raises -> PythonObject:
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_pkpd.mojo (the per-binding build) and in
 # the merged roots tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_pkpd() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_pkpd")
         m.def_function[pkpd_vendor_binding]("pkpd_vendor")

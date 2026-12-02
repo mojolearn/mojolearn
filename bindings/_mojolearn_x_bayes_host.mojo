@@ -20,6 +20,7 @@ TWO BINARIES, ONE BODY: bayes/samplers.mojo and bayes/models.mojo are compiled i
 image. Neither holds state (no global, no cache): every call's state is its request words and the buffers the door
 owns for the call, so two copies are safe.
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -78,6 +79,7 @@ def x_bayes_numeric_mode_binding() raises -> PythonObject:
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_bayes_host.mojo (the per-binding
 # build) and in the merged root tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_x_bayes_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_x_bayes_host")
         module.def_py_c_function(x_bayes_c, "x_bayes_call")

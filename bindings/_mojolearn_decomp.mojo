@@ -24,10 +24,9 @@ components a lease owns (decomposition/tsvd_resident_state.mojo).
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.native_owner_registry_run import native_owner_no_pins
 from core.experiment_guards_decomposition import DECOMPOSITION_GUARDS_OK
-# The PCA, TruncatedSVD, DBSCAN and KernelDensity refusals of removed defines
-# live in the linear guards (core/experiment_guards_linear.mojo); this binding
-# asserts them too, as the estimators binding did for this code.
-from core.experiment_guards_linear import LINEAR_GUARDS_OK
+# The refusals of removed PCA/TruncatedSVD/DBSCAN/KernelDensity defines stay in the linear guards
+# (core/experiment_guards_linear.mojo, the record): a removed define is read by no code, so this binding
+# asserts its own family's guards only (one family module per binding, tools/experiment_guards.py).
 from decomposition.mojolearn_decomp_run import (
     _DEVCTX_SLOT, _pca_whiten_pointer, _pca_whiten_dims, _pca_whiten_device,
     _publish_decomposition_member,
@@ -582,7 +581,6 @@ def decomp_vendor_binding() raises -> PythonObject:
 
 def build__mojolearn_decomp() -> PythonObject:
     comptime assert DECOMPOSITION_GUARDS_OK, "invalid integrated experiment configuration (decomposition guards)"
-    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_decomp")
         m.def_function[device_plan_enter_binding]("device_plan_enter")

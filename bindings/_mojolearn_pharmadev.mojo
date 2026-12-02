@@ -4,6 +4,7 @@
 `pharmadev_native_api_v1`, the typed table of pharmadev/pharmadev_api.mojo (pharmadev/pharmadev_device.mojo: one
 launch per operation), read by bindings/pharmadev_native_door.mojo, plus the vendor and tier read-backs
 `python/mojolearn/_backend.py` checks. A separate extension module: no existing binding's closure grows."""
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -32,6 +33,7 @@ def pharmadev_native_api_v1_binding() raises -> PythonObject:
 # tools/merged_bindings.py entries) and in the merged roots tools/merged_bindings.py writes from
 # bindings/merged_groups.json.
 def build__mojolearn_pharmadev() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_pharmadev")
         m.def_function[pharmadev_vendor_binding]("pharmadev_vendor")

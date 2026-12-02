@@ -29,10 +29,9 @@ and no pointer is retained, except the resident sets a handle owns
 (dbscan/labeled_reference_resident.mojo, kde/).
 """
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
-# The DBSCAN and KernelDensity refusals of removed defines live in the linear
-# guards (core/experiment_guards_linear.mojo); this binding asserts them too, as
-# the estimators binding did for this code.
-from core.experiment_guards_linear import LINEAR_GUARDS_OK
+# The refusals of removed PCA/TruncatedSVD/DBSCAN/KernelDensity defines stay in the linear guards
+# (core/experiment_guards_linear.mojo, the record): a removed define is read by no code, so this binding
+# asserts its own family's guards only (one family module per binding, tools/experiment_guards.py).
 from dbscan.mojolearn_density_run import _DEVCTX_SLOT
 # `_f32_ptr` / `_i32_ptr` of the estimators binding (glm/mojolearn_estimators_run.mojo)
 # were one-line calls of these; the moved entries call them directly.
@@ -460,7 +459,6 @@ def density_vendor_binding() raises -> PythonObject:
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_density() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
-    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_density")
         m.def_function[device_plan_enter_binding]("device_plan_enter")

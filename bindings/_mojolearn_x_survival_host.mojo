@@ -18,6 +18,7 @@ Lane survival-3: the GPU binding `_mojolearn_x_survival`'s names are exported he
 routes the GPU name on a CPU-only installation with the same contract. The family's door runs the host column in
 process and never calls this entry itself.
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -76,6 +77,7 @@ def x_survival_numeric_mode_binding() raises -> PythonObject:
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_survival_host.mojo (the per-binding
 # build) and in the merged root tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_x_survival_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_x_survival_host")
         module.def_py_c_function(x_survival_c, "x_survival_call")

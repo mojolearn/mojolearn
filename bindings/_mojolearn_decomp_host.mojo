@@ -23,10 +23,9 @@ this binary carries (-D MOJOLEARN_HOST_SABOTAGE=1: the PCA oracle's split-K
 chunks and the classical transform's dot products).
 """
 from core.experiment_guards_decomposition import DECOMPOSITION_GUARDS_OK
-# The PCA and TruncatedSVD refusals of removed defines live in the linear guards
-# (core/experiment_guards_linear.mojo); this binding asserts them too, as the
-# estimators host binding did for this code.
-from core.experiment_guards_linear import LINEAR_GUARDS_OK
+# The refusals of removed PCA/TruncatedSVD/DBSCAN/KernelDensity defines stay in the linear guards
+# (core/experiment_guards_linear.mojo, the record): a removed define is read by no code, so this binding
+# asserts its own family's guards only (one family module per binding, tools/experiment_guards.py).
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -562,7 +561,6 @@ def _publish_decomp_pca_ops(module: PythonObject) raises:
 
 def build__mojolearn_decomp_host() -> PythonObject:
     comptime assert DECOMPOSITION_GUARDS_OK, "invalid integrated experiment configuration (decomposition guards)"
-    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_decomp_host")
         module.def_function[decomp_host_numeric_mode_binding]("decomp_host_numeric_mode")

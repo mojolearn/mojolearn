@@ -6,6 +6,7 @@ pharmadev/pharmadev_host.mojo: the same unit bodies (pharmadev/units.mojo) over 
 cores, so `python/mojolearn/pharmadev.py` runs unchanged on a CPU-only install through `_backend._HOST_MODULES`
 (`"_mojolearn_pharmadev": "_mojolearn_pharmadev_host"`) and `device="cpu"` reaches it beside a GPU set. The family's
 entry `x_pharmadev_call` is registered here only (bioequivalence runs in this binary's door on the host)."""
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -62,6 +63,7 @@ def pharmadev_native_api_v1_binding() raises -> PythonObject:
 
 
 def build__mojolearn_pharmadev_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_pharmadev_host")
         # The family's entry: every drug-development call, its door in this binary only. The borrowed-buffer pin

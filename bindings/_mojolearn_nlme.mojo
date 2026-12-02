@@ -29,6 +29,7 @@ IDENTICAL only (bindings/build_nlme.sh refuses any other tier): the release
 ships this binding in the identical set; a process whose default is `fast` is
 answered by it.
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
@@ -58,6 +59,7 @@ def nlme_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_nlme() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_nlme")
         m.def_function[nlme_numeric_mode_binding]("nlme_numeric_mode")

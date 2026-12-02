@@ -15,6 +15,7 @@ NLME_HOST_SABOTAGE, the same backend and define as `_mojolearn_nlme_host`).
 MODULE STATE: the unit's one-entry table and its publisher word (named SharedSlots, published once at module init,
 never replaced). Nothing else.
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -55,6 +56,7 @@ def nlme_ext_vendor_binding() raises -> PythonObject:
 
 
 def build__mojolearn_nlme_ext_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_nlme_ext_host")
         module.def_function[nlme_ext_host_numeric_mode_binding]("nlme_ext_host_numeric_mode")

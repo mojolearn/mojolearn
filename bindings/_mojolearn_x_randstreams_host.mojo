@@ -12,6 +12,7 @@ The GPU binding's names are exported here too, the host column behind them (`ran
 randstreams/run.mojo `rs_run_host`), so this image routes the GPU name on a CPU-only installation with the same
 contract. No native exposed type is registered here. Module state: none.
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -70,6 +71,7 @@ def randstreams_numeric_mode_binding() raises -> PythonObject:
 # tools/merged_bindings.py entries) and in the merged root tools/merged_bindings.py writes from
 # bindings/merged_groups.json.
 def build__mojolearn_x_randstreams_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_x_randstreams_host")
         module.def_py_c_function(x_randstreams_c, "randstreams_call")

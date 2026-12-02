@@ -5,6 +5,7 @@ The same table `pkpd_native_api_v1` as the GPU image (bindings/_mojolearn_pkpd.m
 same unit bodies (pkpd/units.mojo) over contiguous unit ranges across the host cores, so `python/mojolearn/_pmx_numerics.py`
 runs unchanged on a CPU-only install through `_backend._HOST_MODULES` (`"_mojolearn_pkpd": "_mojolearn_pkpd_host"`)
 and `device="cpu"` reaches it beside a GPU set."""
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -61,6 +62,7 @@ def pkpd_native_api_v1_binding() raises -> PythonObject:
 
 
 def build__mojolearn_pkpd_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_pkpd_host")
         # The family's entry (lane audit-build): every pharmacometrics numerics call, its door in this binary only.

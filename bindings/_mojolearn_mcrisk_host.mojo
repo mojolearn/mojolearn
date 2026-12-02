@@ -7,6 +7,7 @@ mcrisk/host.mojo: the same unit bodies over contiguous unit ranges across the ho
 (`"_mojolearn_mcrisk": "_mojolearn_mcrisk_host"`) and `device="cpu"` reaches it beside a GPU set. It also registers
 the family's entry `x_mcrisk_call` (bindings/mcrisk_family_door.mojo), the one native call of every public
 function."""
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -63,6 +64,7 @@ def mcrisk_native_api_v1_binding() raises -> PythonObject:
 
 
 def build__mojolearn_mcrisk_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_mcrisk_host")
         # The family's entry: every Monte Carlo pricing and risk call, its door in this binary only. The

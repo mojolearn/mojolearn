@@ -17,6 +17,7 @@ No native exposed type is registered here. Module state: none of its own (THE CL
 owner `EncProg` and the shared admission helpers, each already compiled into many bindings; lane stats-kit-2's
 RESULT lists them).
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -53,6 +54,7 @@ def x_stats_host_sabotage_binding() raises -> PythonObject:
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_stats_host.mojo (the per-binding
 # build) and in the merged root tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_x_stats_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_x_stats_host")
         module.def_py_c_function(x_stats_c, "x_stats_call")

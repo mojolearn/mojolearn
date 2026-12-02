@@ -30,6 +30,7 @@ MODULE STATE: the base unit's one-entry table and its publisher word (named
 SharedSlots, published once at module init, never replaced; nlme/unit_abi.mojo).
 Nothing else (no cache or once-flag).
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
@@ -78,6 +79,7 @@ def nlme_host_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
 
 
 def build__mojolearn_nlme_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_nlme_host")
         module.def_function[nlme_host_numeric_mode_binding]("nlme_host_numeric_mode")

@@ -16,6 +16,7 @@ named SharedSlot for the process). Nothing else.
 
 IDENTICAL only (bindings/build_nlme_ext.sh refuses any other tier).
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -37,6 +38,7 @@ def nlme_ext_vendor_binding() raises -> PythonObject:
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_nlme_ext() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_nlme_ext")
         m.def_function[nlme_ext_numeric_mode_binding]("nlme_ext_numeric_mode")

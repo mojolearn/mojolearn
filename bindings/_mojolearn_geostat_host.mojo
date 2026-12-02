@@ -13,6 +13,7 @@ The GPU binding's names (`x_geostat_run`, `x_geostat_numeric_mode`, `x_geostat_v
 host column behind them, so this image routes the GPU name on a CPU-only installation with the same contract.
 No native exposed type is registered here. Module state: none.
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -68,6 +69,7 @@ def x_geostat_numeric_mode_binding() raises -> PythonObject:
 
 
 def build__mojolearn_geostat_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_geostat_host")
         module.def_py_c_function(x_geostat_c, "x_geostat_call")

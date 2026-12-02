@@ -19,6 +19,7 @@ THE READ-BACKS `_backend.load_host_module` checks: `x_conformal_host_numeric_mod
 `x_conformal_host_sabotage`. No native exposed type is registered here. Module state: none (no global, table, cache
 or once-flag in the closure).
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -73,6 +74,7 @@ def x_conformal_run_binding(words: PythonObject, count: PythonObject) raises -> 
 # build, written by `python3 tools/merged_bindings.py entries`) and in the merged root tools/merged_bindings.py writes
 # from bindings/merged_groups.json.
 def build__mojolearn_x_conformal_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_x_conformal_host")
         module.def_py_c_function(x_conformal_c, "x_conformal_call")

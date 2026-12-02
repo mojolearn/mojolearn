@@ -18,6 +18,7 @@ THE READ-BACKS `_backend.load_host_module` checks: `x_mixedmodels_host_vendor` (
 witness) and `x_mixedmodels_host_sabotage`. No native exposed type is registered here. Module state: the host
 table slot (`MIXEDMODELS_NATIVE_TABLE`, its own name, never written after creation).
 """
+from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
@@ -62,6 +63,7 @@ def x_mixedmodels_native_api_v1_binding() raises -> PythonObject:
 # per-binding build; tools/merged_bindings.py entries writes it) and in the merged root tools/merged_bindings.py
 # writes from bindings/merged_groups.json.
 def build__mojolearn_x_mixedmodels_host() -> PythonObject:
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_x_mixedmodels_host")
         module.def_py_c_function(x_mixedmodels_c, "x_mixedmodels_call")
