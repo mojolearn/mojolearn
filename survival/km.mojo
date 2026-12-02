@@ -335,17 +335,16 @@ def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs
     var poffs = List[UInt64](length=3 * pc, fill=0)
     var ptp = _w(Int(ptots.unsafe_ptr()))
     var pop = _w(Int(poffs.unsafe_ptr()))
+
+    def at_part(c: Int) {imm tw, imm pre_n, imm ptp}:
+        km_at_part_unit(c, tw, pre_n, ptp)
+
+    def at_scan(c: Int) {imm tw, imm pre_n, imm pop, imm pp}:
+        km_at_scan_unit(c, tw, pre_n, pop, pp)
+
     if pre_n > 0:
-
-        def at_part(c: Int) {imm tw, imm pre_n, imm ptp}:
-            km_at_part_unit(c, tw, pre_n, ptp)
-
         host_parallelize(at_part, pc)
         km_at_offsets(pc, ptp, pop)
-
-        def at_scan(c: Int) {imm tw, imm pre_n, imm pop, imm pp}:
-            km_at_scan_unit(c, tw, pre_n, pop, pp)
-
         host_parallelize(at_scan, pc)
     _ = len(ptots)
     _ = len(poffs)
