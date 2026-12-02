@@ -80,7 +80,8 @@ def env_is_once[slot: StaticString](name: String, value: StaticString, strip: Bo
         if Atomic.load[ordering=Ordering.ACQUIRE](words) != Int64(_READ):
             var text = String(getenv(name))
             if strip:
-                text = String(text.strip())
+                var stripped = String(text.strip())
+                text = stripped^
             words[1] = Int64(1) if text == String(value) else Int64(0)
             Atomic.store[ordering=Ordering.RELEASE](words, Int64(_READ))
         return words[1] == Int64(1)
