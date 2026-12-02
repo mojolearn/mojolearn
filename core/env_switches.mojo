@@ -55,10 +55,6 @@ def x_linear_enetcv_fast_on() -> Bool:
     return not env_is_once["MojolearnEnvXLinearEnetcvFastOffV1"]("MOJOLEARN_X_LINEAR_ENETCV_FAST", "0", False)
 
 
-def x_linear_sgd_chunk(default: Int) -> Int:
-    """MOJOLEARN_X_LINEAR_SGD_CHUNK as an integer, `default` when unset or not one."""
-    return env_int_once["MojolearnEnvXLinearSgdChunkV1"]("MOJOLEARN_X_LINEAR_SGD_CHUNK", default)
-
 
 def x_prep_fast_ii_conv_on() -> Bool:
     """MOJOLEARN_X_PREP_FAST_II_CONV == "1" (FAST + Apple)."""
