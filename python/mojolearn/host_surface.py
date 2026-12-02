@@ -1334,6 +1334,8 @@ TRAINING_LANE_NAMES = {
     "classical-float64-admission": "fit StandardScaler with float64 and pre-rounded float32 inputs",
     "classical-float16-sequences": "linear models, scalers and PCA fitted on a list of float16 rows",
     "lowbit-conversions": "the bf16 and int8 weight-storage conversions",
+    # lane fault-verify (2026-12-02): lowbit.unpack, which no lane called
+    "fn-lowbit-unpack": "lowbit.unpack of a packed weight dict (bf16, int8)",
     "grad-accumulation": "gradient accumulation across microbatches",
     # w3-fix-13-s2 (2026-11-25): lanes added since the shipped table (RECORD OWED)
     "agglomerative-fit-predict": "AgglomerativeClustering: fit_predict",
@@ -1473,6 +1475,8 @@ TRAINING_LANE_NAMES = {
     "fn-pkpd-simulate-rk45": "pharmacometrics.simulate, RK45: Michaelis-Menten and indirect response, dense output on and off",
     "fn-pkpd-simulate-bdf": "pharmacometrics.simulate, BDF: target-mediated binding (stiff), iterated steady state",
     # lane saem-1 (2026-11-29): RECORD OWED, the release's one verification records it
+    # lane cov-audit-all (2026-12-01; registered by lane fault-verify, 2026-12-02)
+    "nlme-digest": "NonlinearMixedEffects: digest_ and training_digest_ of the fitted model",
     "nlme-saem": "population nonlinear mixed-effects models by SAEM (importance sampling, SA Fisher information)",
     # lane nmtran-1 (2026-11-29): RECORD OWED, the release's one verification records it
     "nlme-nmtran": "NM-TRAN control streams: read_nmtran, NonlinearMixedEffects.from_nmtran, a two-iteration fit, to_nmtran",
@@ -2378,6 +2382,8 @@ FAMILIES = (
                         # lane/laneless-public-classes (2026-09-19): the
                         # conversion seams themselves, under their own arm
                         "lowbit-conversions",
+                        # lane fault-verify (2026-12-02): lowbit.unpack; RECORD OWED
+                        "fn-lowbit-unpack",
                         # lane/models-namespace-lanes (2026-09-19): the
                         # safetensors reader and the option matrix. The ONE
                         # native call in that lane is `lowbit.widen_bf16`,
@@ -4707,7 +4713,7 @@ FAMILIES = (
         routes="_mojolearn_nlme",
         loaded_by="_backend._HOST_MODULES",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
-        training_lanes=("nlme", "pmx-nlme-replicates", "nlme-saem", "nlme-nmtran"),  # lane nlme-sim-1: simulate(n_replicates=K); lane saem-1: method='saem'; lane nmtran-1: NM-TRAN
+        training_lanes=("nlme", "pmx-nlme-replicates", "nlme-saem", "nlme-nmtran", "nlme-digest"),  # lane nlme-sim-1: simulate(n_replicates=K); lane saem-1: method='saem'; lane nmtran-1: NM-TRAN
         inference_lanes=(),
         forest_kinds=(),
         classes=("NonlinearMixedEffects",),
@@ -5679,6 +5685,7 @@ PUBLIC_PENDING_LANES = {
     "check-function": "no reference",
     # lane fault-verify (2026-12-02): new lane; RECORD OWED (the release's one verification records it)
     "byte-lm-host-infer-loss": "no reference",
+    "fn-lowbit-unpack": "no reference",
     "check-generic-cluster": "no reference",
     "check-generic-decomp": "no reference",
     "check-generic-linear": "no reference",
@@ -5700,6 +5707,7 @@ PUBLIC_PENDING_LANES = {
     # the nlme family's new lanes (2026-11-29; FOCEI, SAEM, NM-TRAN): RECORD OWED (the next release record)
     "nlme": "no reference",
     "nlme-saem": "no reference",
+    "nlme-digest": "no reference",
     "nlme-nmtran": "no reference",
     # lane scorecard-1 (2026-11-29): new lanes; RECORD OWED (the next release record)
     "fn-woe-binning": "no reference",

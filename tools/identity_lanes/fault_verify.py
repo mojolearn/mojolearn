@@ -14,6 +14,7 @@
 #   fn-survx-check           `check` of the survx classes: this side's answer digest, the verdict enforced
 #   fn-causal-check          `check` of the causal classes, and OverlapResult's digest_ and training_digest_
 #   fn-seqmc-digest          digest_ and training_digest_ of CategoricalHMM, GaussianHMM and ParticleFilter
+#   fn-lowbit-unpack         lowbit.unpack of a packed weight dict, bf16 and int8 (lane_accounting: no lane at all)
 #   byte-lm-host-infer-loss  LanguageModelInference.loss beside loss_bits (CPU only, as the class is)
 # Their arms are rows of tools/identity_lanes/coverage_sabotage.tsv (block "lane fault-verify"), among them the digest
 # mechanism's own fault, coverage-core-fitted_digest_stale (a digest that no longer covers the last fitted field).
@@ -219,6 +220,26 @@ def _(ml, X, yc, yr, Xh=None):
         ParticleFilter=_fault_verify_digests("ParticleFilter", pf)))
 
 
+@lane("fn-lowbit-unpack")
+def _(ml, X, yc, yr, Xh=None):
+    """mojolearn.lowbit.unpack (`materialize`), the dict form no lane called (lane fault-verify, 2026-12-02; RECORD
+    OWED): two 16 x 8 float32 projection weights and a 1-D bias from the hashed stream, packed to bf16 and to int8
+    (`lowbit.pack`), then unpacked; the part is each float32 tensor in name order and the stored format, and the bias
+    must come back unchanged (a non-packed tensor passes through). Both sides. Arms: fv-lowbit-unpack-from-bf16-cpu
+    (cpu), fv-lowbit-unpack-gemm-lowbit (gpu)."""
+    w = {"a.weight": _hw((16, 8), "fn-lowbit-unpack:a", -0.5, 0.5),
+         "b.weight": _hw((16, 8), "fn-lowbit-unpack:b", -2.0, 2.0),
+         "a.bias": _hw((16,), "fn-lowbit-unpack:c", -1.0, 1.0)}
+    parts = {}
+    for fmt in ("bf16", "int8"):  # driver-loop: over the two storage formats
+        out, stored = ml.lowbit.unpack(ml.lowbit.pack(w, fmt))
+        if not np.array_equal(np.asarray(out["a.bias"]), w["a.bias"]):
+            raise AssertionError(f"fn-lowbit-unpack: the unpacked bias moved ({fmt})")
+        parts[fmt] = _h(*[np.ascontiguousarray(np.asarray(out[k], dtype=np.float32)) for k in sorted(out)],
+                        np.frombuffer(str(stored).encode("utf-8"), dtype=np.uint8))
+    return _fit(parts)
+
+
 @lane("byte-lm-host-infer-loss")
 def _(ml, X, yc, yr, Xh=None):
     """LanguageModelInference.loss (lane fault-verify, 2026-12-02; RECORD OWED): the reference (unthreaded) arm of
@@ -236,4 +257,4 @@ def _(ml, X, yc, yr, Xh=None):
 _one_sided("byte-lm-host-infer-loss", missing="gpu",
            reason="LanguageModelInference is a CPU inference class on every installation")
 _batch_decl(_FAULT_VERIFY_BATCH_NA, "fn-survx-digest", "fn-survx-check", "fn-causal-check", "fn-seqmc-digest",
-            "byte-lm-host-infer-loss")
+            "fn-lowbit-unpack", "byte-lm-host-infer-loss")

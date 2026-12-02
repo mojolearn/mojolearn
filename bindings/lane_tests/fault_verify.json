@@ -4,7 +4,7 @@
   "from the families' own declarations. fn-survx-digest and fn-survx-check fit the survx classes, whose Fine-Gray and",
   "cause-specific Cox steps run the survival family's Cox door (survx.json): survival, survx. fn-causal-check fits the",
   "causal classes, whose propensity, outcome and CATE fits are the linear family's members (causal.json): causal,",
-  "linear. byte-lm-host-infer-loss is byte-lm-host-infer's model and fixture (neural.json): linalg, neural. fn-seqmc-digest fits the HMMs and runs a particle filter (seqmc.json): seqmc."
+  "linear. byte-lm-host-infer-loss is byte-lm-host-infer's model and fixture (neural.json): linalg, neural. fn-seqmc-digest fits the HMMs and runs a particle filter (seqmc.json): seqmc. fn-lowbit-unpack is lowbit-conversions' seam (linalg.json): decomp, kernel, linalg."
  ],
  "fn-survx-digest": [
   "survival",
@@ -22,5 +22,10 @@
   "linalg",
   "neural"
  ],
- "fn-seqmc-digest": "seqmc"
+ "fn-seqmc-digest": "seqmc",
+ "fn-lowbit-unpack": [
+  "decomp",
+  "kernel",
+  "linalg"
+ ]
 }
