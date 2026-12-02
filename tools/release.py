@@ -1899,6 +1899,12 @@ class Release(release_identity_wheels.IdentityOnWheels):
         dirty = git_at(p, "status", "--porcelain", "--untracked-files=no")
         if dirty is None:
             return "git status failed in it"
+        # The identity records' own outputs (2026-12-01, round 17): a staged record running from this checkout
+        # (the Apple column on the laptop) writes INDEX.tsv and the auto verification page here as each stage
+        # lands; that made every other column's record on the same commit refuse. Those two paths are record
+        # outputs, not source; any other tracked change still refuses.
+        RECORD_OUTPUTS = ("verification/records/identity/INDEX.tsv", "docs/verification/latest/auto/")
+        dirty = "\n".join(l for l in dirty.splitlines() if not l[3:].startswith(RECORD_OUTPUTS))
         if dirty:
             return "it has tracked changes (a partial or edited checkout): " + dirty.splitlines()[0]
         # A sparse worktree (lean_worktree.sh excludes bench/results) is clean by git status but lacks the
