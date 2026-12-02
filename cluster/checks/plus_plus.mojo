@@ -36,6 +36,7 @@ from core.pinned_reduce import pinned_block_sum, pinned_block_prefix_sum
 from checks.numerics import ftz, identical_mul_add
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
+from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
 
 
 # READ FROM THE MATRIX, not restated here. `checks/kernel_matrix.mojo`
@@ -181,11 +182,8 @@ def chunk_sums_kernel(
     var begin = Int(block_idx.x) * chunk
     var end = min(begin + chunk, n)
 
-    var acc = Float32(0.0)
-    var i = begin + tid
-    while i < end:
-        acc += a.unsafe_load(i)
-        i += PLUS_PLUS_TPB
+    # The lane's chain (cluster/plus_plus_cells.mojo); the host replay calls it too.
+    var acc = pp_chunk_lane_sum[PLUS_PLUS_TPB](a, begin, end, tid)
 
     var s0 = pinned_block_sum[PLUS_PLUS_TPB](acc)
     if tid == 0:
@@ -255,13 +253,15 @@ def write_inclusive_scan_kernel(
 
     var c0 = 0
     while c0 < chunk:
+        # The lane's step (cluster/plus_plus_cells.mojo); the host replay calls it too.
         var i = begin + c0 + tid
+        var live = pp_scan_lane_live(n, begin, c0, tid, chunk)
         var v = Float32(0.0)
-        if i < n and c0 + tid < chunk:
+        if live:
             v = a.unsafe_load(i)
         var inc = pinned_block_prefix_sum[PLUS_PLUS_TPB](v)
-        if i < n and c0 + tid < chunk:
-            csum.unsafe_store(i, base + carry[0] + inc)
+        if live:
+            csum.unsafe_store(i, pp_scan_value(base, carry[0], inc))
         barrier()
         if tid == PLUS_PLUS_TPB - 1:
             carry[0] = carry[0] + inc

@@ -45,7 +45,7 @@ from core.host_parallel import host_parallelize
 from core.multi_gpu import peer_clone, copy_columns_kernel
 from core.step_phase import STEP_PHASE_TIMERS
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
-from checks.rtf_seam import rtf_mul_add
+from core.pinned_nt_cell import pinned_nt_cell
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_TN
 
@@ -70,14 +70,8 @@ def pinned_gemm_nt_gram_kernel(
     var global_cell = cell + Int(first_in)
     var i = global_cell // n
     var j = global_cell % n
-    var acc = Float32(0.0)
-    for p in range(k):
-        acc = rtf_mul_add(
-            ftz(x.unsafe_load(i * k + p)),
-            ftz(x.unsafe_load(j * k + p)),
-            acc,
-        )
-    z.unsafe_store(cell, ftz(Float32(0.0) + ftz(acc)))
+    # The one cell body (core/pinned_nt_cell.mojo) with both operands x; the host column calls it too.
+    z.unsafe_store(cell, pinned_nt_cell(x, i * k, x, j * k, k))
 
 
 @fieldwise_init

@@ -139,8 +139,9 @@ from extratrees.impl.decisiontree.batched_levelalgo.split import (
     split_tie_count_kernel,
     split_tie_salt_for,
 )
+from ensemble.pcg_body import PCGenerator
 from extratrees.checks.pcg_rng import key_for
-from extratrees.checks.pcg_rng import PCGenerator, uniform_int_u32
+from extratrees.checks.pcg_rng import uniform_int_u32
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu import WARP_SIZE, block_dim, block_idx, grid_dim, thread_idx
 from std.math import ceildiv, fma

@@ -399,13 +399,20 @@ SHARED_DIR_FAMILIES = 4
 
 _WORD = re.compile(r"\w+")
 
+#: A declared independent oracle: `# independent-oracle: <reason>` on the line of a kernel's name in a host comment,
+#: or on the line just above it. That kernel is spelled a second time ON PURPOSE (a check suite's independent
+#: oracle, or a host column a sabotage arm must still be able to fail against), so it is not a one-body row:
+#: sharing the product body would make the check compare the body with itself.
+INDEPENDENT_ORACLE = "# independent-oracle:"
+
 
 def mirrored_bodies(files=None):
     """(host file, kernel, kernel file) for every device kernel (`def <name>_kernel(` / `_kern(` outside a host
     file) that a host file names in a comment and never in code: the host restating that kernel's math beside its
     name instead of calling its body. A heuristic over the tree's own convention (`# soft_combine_kernel` above a
     restated loop in hdbscan/host/hdbscan_host_oracle.mojo, fixed 2026-12-01); a hit is a duplicate to convert
-    under "One body per operation", or a comment to reword when the host calls the body under another name."""
+    under "One body per operation", or a comment to reword when the host calls the body under another name.
+    A mention under an `INDEPENDENT_ORACLE` marker is a declared independent spelling and is not a hit."""
     files = _mojo_files() if files is None else files
     texts = {rel: (ROOT / rel).read_text(encoding="utf-8", errors="ignore") for rel in files}
     kernels = {}
@@ -417,12 +424,19 @@ def mirrored_bodies(files=None):
     for rel, text in texts.items():  # each host file once
         if not _is_host(rel):
             continue
-        comment, code = set(), set()
+        comment, code, declared = set(), set(), set()
+        marked = 0  # lines still covered by the last `# independent-oracle:` marker
         for line in text.splitlines():
             head, _, tail = line.partition("#")
             code.update(_WORD.findall(head))
-            comment.update(_WORD.findall(tail))
-        for k in sorted((comment - code) & kernels.keys()):
+            words = _WORD.findall(tail)
+            comment.update(words)
+            if INDEPENDENT_ORACLE in line:
+                marked = 2
+            if marked:
+                declared.update(words)
+                marked -= 1
+        for k in sorted((comment - code - declared) & kernels.keys()):
             hits.append((rel, k, kernels[k]))
     return sorted(hits)
 

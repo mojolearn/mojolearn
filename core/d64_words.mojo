@@ -89,7 +89,8 @@ def dmul(a: D64, b: D64) -> D64:
     else:
         comptime if ROW_CONTRACT_FREE:
             return dw(dv(a) * dv(b))
-        return dw(pinned_mul_f64(dv(a), dv(b)))
+        else:
+            return dw(pinned_mul_f64(dv(a), dv(b)))
 
 
 @always_inline
