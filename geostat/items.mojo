@@ -624,6 +624,67 @@ def bins_finish_item(lo: FP, hi: FP, chunks: Int, d: Int, nb: Int, max_dist: Flo
     edges.unsafe_store(nb, md)
 
 
+# ---------------------------------------------------------------- the kriging input preparation (RUN_PREP)
+# Lane nf-leftovers (2026-12-02): PyKrige's anisotropy transform, the drift rows and simple kriging's offset moved
+# out of the door's UNPACK (bindings/geostat_door.mojo) into a request of their own, run by the image of the call
+# (the host cores, or the device: geostat/device.mojo `prep_device`). The same statements in the same order: the
+# words are the ones the door computed.
+
+#: pi / 180 (PyKrige's anisotropy angle is in degrees)
+comptime GEO_DEG = Float32(0.017453292519943295)
+
+
+@always_inline
+def centre_finish_item(lo: FP, hi: FP, chunks: Int, cxy: FP):
+    """PyKrige's anisotropy centre in two dimensions: the middle of the points' bounding box per axis (the chunks'
+    extremes of `bins_chunk_item` folded; exact in any order), cx = 0.5 (xmax + xmin), cy likewise."""
+    for f in range(2):
+        var mn = lo.unsafe_load(f)
+        var mx = hi.unsafe_load(f)
+        for c in range(chunks):
+            if lo.unsafe_load(c * 2 + f) < mn:
+                mn = lo.unsafe_load(c * 2 + f)
+            if hi.unsafe_load(c * 2 + f) > mx:
+                mx = hi.unsafe_load(c * 2 + f)
+        cxy.unsafe_store(f, gmul(Float32(0.5), gadd(mx, mn)))
+
+
+@always_inline
+def aniso_item(i: Int, pos: FP, cxy: FP, ca: Float32, sa: Float32, scaling: Float32):
+    """PyKrige's `_adjust_for_anisotropy` of point i in two dimensions: about the centre, rotate by -angle (ca, sa:
+    its cosine and sine) and stretch the second axis by `scaling`: x' = cos a dx + sin a dy + cx,
+    y' = s (cos a dy - sin a dx) + cy."""
+    var cx = cxy.unsafe_load(0)
+    var cy = cxy.unsafe_load(1)
+    var dx = gsub(pos.unsafe_load(i * 2), cx)
+    var dy = gsub(pos.unsafe_load(i * 2 + 1), cy)
+    var xr = gfma(sa, dy, gmul(ca, dx))
+    var yr = gsub(gmul(ca, dy), gmul(sa, dx))
+    pos.unsafe_store(i * 2, gadd(xr, cx))
+    pos.unsafe_store(i * 2 + 1, gadd(gmul(scaling, yr), cy))
+
+
+@always_inline
+def drift_row_item(i: Int, pos: FP, d: Int, m: Int, linear: Int, spec: FP, n_spec: Int, n: Int, fm: FP):
+    """Drift row i (m words): the constant 1, then the coordinates (PyKrige's 'regional_linear', on the adjusted
+    coordinates) when `linear`, then each specified drift's value at point i (spec: n_spec rows of n words)."""
+    fm.unsafe_store(i * m, Float32(1.0))
+    var c = 1
+    if linear != 0:
+        for k in range(d):
+            fm.unsafe_store(i * m + c, pos.unsafe_load(i * d + k))
+            c += 1
+    for s in range(n_spec):
+        fm.unsafe_store(i * m + c, spec.unsafe_load(s * n + i))
+        c += 1
+
+
+@always_inline
+def offset_item(i: Int, z: FP, offset: Float32):
+    """Simple kriging works on z - mean."""
+    z.unsafe_store(i, gsub(z.unsafe_load(i), offset))
+
+
 @always_inline
 def eval_item(i: Int, kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, which: Int, h: FP, dst: FP):
     """`VariogramModel.variogram` (which 0) or `.covariance` (which 1) at distance h[i]: the semivariance, or the

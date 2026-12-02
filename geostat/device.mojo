@@ -29,12 +29,13 @@ from geostat.items import (
     FP, IP, LP, VG_STATS, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
+    centre_finish_item, aniso_item, drift_row_item, offset_item,
 )
 from geostat.fit import fit_item, fit_words
 from geostat.run import (
     WordReader, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest, EvalRequest,
     FitRequest, ExpFitRequest, RUN_RANGE, RUN_VARIO, RUN_FACTOR, RUN_PREDICT, RUN_LOCAL, RUN_BINS, RUN_EVAL, RUN_FIT,
-    RUN_EXPFIT, fp, lp,
+    RUN_EXPFIT, RUN_PREP, PrepRequest, prep_angle, fp, lp,
 )
 
 #: threads per block of every launch
@@ -583,6 +584,79 @@ def expfit_device(q: ExpFitRequest) raises:
     _ = dtheta^
 
 
+def k_centre_fin(lo: FP, hi: FP, chunks_: Int64, cxy: FP):
+    if _tid() == 0:
+        centre_finish_item(lo, hi, Int(chunks_), cxy)
+
+
+def k_aniso(pos: FP, n_: Int64, cxy: FP, ca: Float32, sa: Float32, scaling: Float32):
+    var t = _tid()
+    if t < Int(n_):
+        aniso_item(t, pos, cxy, ca, sa, scaling)
+
+
+def k_drift_rows(pos: FP, n_: Int64, d_: Int64, m_: Int64, linear_: Int64, spec: FP, n_spec_: Int64, fm: FP):
+    var t = _tid()
+    if t < Int(n_):
+        drift_row_item(t, pos, Int(d_), Int(m_), Int(linear_), spec, Int(n_spec_), Int(n_), fm)
+
+
+def k_offset(z: FP, n_: Int64, offset: Float32):
+    var t = _tid()
+    if t < Int(n_):
+        offset_item(t, z, offset)
+
+
+def prep_device(q: PrepRequest) raises:
+    """A kriging object's input preparation on the device (lane nf-leftovers, 2026-12-02): the bounding-box chunks
+    and centre, the anisotropy transform, the drift rows and the offset, one item per thread (prep_host's items
+    and order); the prepared words go back to the host fields the door keeps."""
+    var ctx = geo_ctx()
+    var n = q.n
+    var d = q.d
+    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dcxy: DeviceBuffer[DType.float32]
+    if q.aniso != 0 and q.centre != 0:
+        dcxy = _up(ctx, q.cxy, 0, 2)
+    else:
+        dcxy = ctx.enqueue_create_buffer[DType.float32](2)
+    var chunks = (n + GEO_BINS_CHUNK - 1) // GEO_BINS_CHUNK
+    var dlo = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    var dhi = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
+    if q.aniso != 0:
+        if q.centre == 0:
+            if chunks > 0:
+                ctx.enqueue_function[k_bins_chunk](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(chunks),
+                                                   dlo.unsafe_ptr(), dhi.unsafe_ptr(), grid_dim=_grid(chunks),
+                                                   block_dim=GEO_TPB)
+            ctx.enqueue_function[k_centre_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), dcxy.unsafe_ptr(),
+                                               grid_dim=1, block_dim=1)
+            _down(ctx, dcxy, q.cxy, 0, 2)
+        var cs = prep_angle(q.angle)
+        ctx.enqueue_function[k_aniso](dpos.unsafe_ptr(), Int64(n), dcxy.unsafe_ptr(), cs[0], cs[1], q.scaling,
+                                      grid_dim=_grid(n), block_dim=GEO_TPB)
+        _down(ctx, dpos, q.pos, 0, n * d)
+    var dspec = _up(ctx, q.spec, 0, q.n_spec * n if q.m > 0 else 0)
+    var dfm = ctx.enqueue_create_buffer[DType.float32](max(n * q.m, 1))
+    if q.m > 0:
+        ctx.enqueue_function[k_drift_rows](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(q.m), Int64(q.linear),
+                                           dspec.unsafe_ptr(), Int64(q.n_spec), dfm.unsafe_ptr(),
+                                           grid_dim=_grid(n), block_dim=GEO_TPB)
+        _down(ctx, dfm, q.fm, 0, n * q.m)
+    var dz = _up(ctx, q.z, 0, n if q.z != 0 else 0)
+    if q.z != 0:
+        ctx.enqueue_function[k_offset](dz.unsafe_ptr(), Int64(n), q.offset, grid_dim=_grid(n), block_dim=GEO_TPB)
+        _down(ctx, dz, q.z, 0, n)
+    ctx.synchronize()
+    _ = dpos^
+    _ = dcxy^
+    _ = dlo^
+    _ = dhi^
+    _ = dspec^
+    _ = dfm^
+    _ = dz^
+
+
 def run_device(address: Int, count: Int) raises:
     """RUN of a request on the device column (the GPU binding's `x_geostat_run`)."""
     var reader = WordReader(address, count)
@@ -605,5 +679,7 @@ def run_device(address: Int, count: Int) raises:
         fit_device(FitRequest.read(reader))
     elif op == RUN_EXPFIT:
         expfit_device(ExpFitRequest.read(reader))
+    elif op == RUN_PREP:
+        prep_device(PrepRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown geostat request " + String(op))

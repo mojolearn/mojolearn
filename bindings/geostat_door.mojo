@@ -7,15 +7,17 @@ one call here.
 UNPACK: every argument and constructor field, once, before any work: the coordinates and values as float32 words
 (refused when not finite or of the wrong length), the options, the refusals of the parameters the reference
 libraries document that are not available (by name, with the supported alternative), the `device` and from it the
-image of the call. The coordinate work that is the same on every column (PyKrige's anisotropy transform, the drift
-rows, the bin edges) is done here in Mojo with the family's pinned arithmetic, so both columns are handed the same
-words. RUN: one request (geostat/run.mojo) on the host cores with the GIL released, or the GPU image's
+image of the call. The kriging objects' input preparation (PyKrige's anisotropy centre and transform, the drift
+rows, simple kriging's z - mean) is a request of its own on the image (RUN_PREP; lane nf-leftovers, 2026-12-02);
+the parameters' own words (direction vectors, bin edges and centres) are formed here with the family's pinned
+arithmetic, so both columns are handed the same words. RUN: one request (geostat/run.mojo) on the host cores with the GIL released, or the GPU image's
 `x_geostat_run`. PACK: float32 Arrays, int64 counts, tuples; the fitted attributes on the estimator.
 No module state.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
+from checks.numerics import identical_cos, identical_sin
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_contains
 from bindings.py_attr import py_attr
@@ -27,7 +29,6 @@ from bindings.family_common_pack import family_array
 from bindings.native_error_class import error_without_class
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from providers.python.function_device_boundary_door import function_device_admit
-from checks.numerics import identical_cos, identical_sin
 from geostat.items import (
     FP, gadd, gsub, gmul, gdiv, gsqrt, gfma, model_gamma, model_cov, MODEL_NUGGET, MODEL_SPHERICAL,
     MODEL_EXPONENTIAL, MODEL_GAUSSIAN, MODEL_MATERN, NU_HALF, NU_THREE_HALVES, NU_FIVE_HALVES,
@@ -37,7 +38,7 @@ from geostat.fit import (
 )
 from geostat.run import (
     Words, ModelWords, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest,
-    EvalRequest, FitRequest, ExpFitRequest, run_host,
+    EvalRequest, FitRequest, ExpFitRequest, PrepRequest, run_host,
 )
 
 #: The operation words of `x_geostat_call(op, args, context)`; python/mojolearn/_geostat_door.py spells the same.
@@ -55,9 +56,6 @@ comptime GEO_UNIVERSAL = 2
 
 #: every operation with a pair pass or a kriging system runs on the host cores and on the device
 comptime _GEO_HAS_GPU = True
-
-#: pi / 180 (PyKrige's anisotropy angle is in degrees)
-comptime _DEG = Float32(0.017453292519943295)
 
 
 # ================================================================ errors, devices, RUN
@@ -247,21 +245,6 @@ def _coords(coords: PythonObject, who: String, context: PythonObject, b: PythonO
         for i in range(n):
             rows[i * d + f] = p.unsafe_load(i)
     return rows^
-
-
-def _anisotropy(mut rows: List[Float32], n: Int, cx: Float32, cy: Float32, scaling: Float32, angle: Float32):
-    """PyKrige's `_adjust_for_anisotropy` in two dimensions: about the centre (cx, cy), rotate by -angle (degrees)
-    and stretch the second axis by `scaling`: x' = cos a dx + sin a dy + cx, y' = s (cos a dy - sin a dx) + cy."""
-    var a = gmul(angle, _DEG)
-    var ca = identical_cos(a)
-    var sa = identical_sin(a)
-    for i in range(n):  # the transform of each point (host Mojo, the same words on every column)
-        var dx = gsub(rows[i * 2], cx)
-        var dy = gsub(rows[i * 2 + 1], cy)
-        var xr = gfma(sa, dy, gmul(ca, dx))
-        var yr = gsub(gmul(ca, dy), gmul(sa, dx))
-        rows[i * 2] = gadd(xr, cx)
-        rows[i * 2 + 1] = gadd(gmul(scaling, yr), cy)
 
 
 def _f32_array(rows: List[Float32], r: Int, c: Int, context: PythonObject) raises -> PythonObject:
@@ -601,28 +584,34 @@ def _variogram_parameters(value: PythonObject, kind: Int, b: PythonObject, who: 
     return out_p^
 
 
-def _drift_rows(pos: List[Float32], n: Int, d: Int, kind: Int, linear: Bool, spec: List[PythonObject]) raises -> List[Float32]:
-    """The drift rows (n x m): simple kriging has none; ordinary and universal kriging the constant 1, then the
-    coordinates (PyKrige's 'regional_linear', on the adjusted coordinates), then each specified drift."""
-    var m = _drift_m(kind, linear, len(spec), d)
-    var f = List[Float32](length=n * max(m, 1), fill=Float32(0.0))
-    if m == 0:
-        return f^
-    var spec_p = List[Int]()
-    for sidx in range(len(spec)):  # driver-loop: over the specified drifts (each address read once)
-        spec_p.append(_addr(spec[sidx]))
-    for i in range(n):  # UNPACK: the drift rows, copies of admitted words
-        var c = 0
-        f[i * m] = Float32(1.0)
-        c = 1
-        if linear:
-            for k in range(d):
-                f[i * m + c] = pos[i * d + k]
-                c += 1
-        for s in range(len(spec)):
-            f[i * m + c] = _fp(spec_p[s]).unsafe_load(i)
-            c += 1
-    return f^
+def _spec_words(spec: List[PythonObject], n: Int) raises -> List[Float32]:
+    """The specified drifts' admitted words stacked (len(spec) rows of n), for the preparation request."""
+    var words = List[Float32](length=max(len(spec) * n, 1), fill=Float32(0.0))
+    for s in range(len(spec)):  # driver-loop: over the specified drifts (each address read once)
+        var p = _fp(_addr(spec[s]))
+        for i in range(n):  # UNPACK: a copy of the admitted words
+            words[s * n + i] = p.unsafe_load(i)
+    return words^
+
+
+def _prep(image: PythonObject, mut pos: List[Float32], n: Int, d: Int, aniso: Bool, centre_given: Bool,
+          mut cxy: List[Float32], scaling: Float32, angle: Float32, m: Int, linear: Bool, spec: List[PythonObject],
+          mut fm: List[Float32], mut z: List[Float32], offset: Bool, off: Float32) raises:
+    """RUN_PREP on the image of the call (geostat/run.mojo `prep_host`, geostat/device.mojo `prep_device`):
+    PyKrige's anisotropy transform of pos (about cxy, computed first unless `centre_given`), the drift rows into fm
+    and, with `offset`, z - off. Lane nf-leftovers, 2026-12-02: before, this door did all three in UNPACK."""
+    var sw = _spec_words(spec, n) if m > 0 else List[Float32](length=1, fill=Float32(0.0))
+    var req = PrepRequest(n, d, Int(pos.unsafe_ptr()), Int(aniso), Int(centre_given), Int(cxy.unsafe_ptr()), scaling,
+                          angle, m, Int(linear), len(spec), Int(sw.unsafe_ptr()), Int(fm.unsafe_ptr()),
+                          Int(z.unsafe_ptr()) if offset else 0, off)
+    var words = req.write()
+    _run(image, words)
+    _ = words^
+    _ = len(sw)
+    _ = len(pos)
+    _ = len(cxy)
+    _ = len(fm)
+    _ = len(z)
 
 
 def _drift_m(kind: Int, linear: Bool, n_spec: Int, d: Int) -> Int:
@@ -682,24 +671,17 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     # anisotropy (two dimensions; the three-dimensional angles are not available)
     var scaling = _f32(family_raw_get_or(obj, "anisotropy_scaling", PythonObject(1.0)), b)
     var angle = _f32(family_raw_get_or(obj, "anisotropy_angle", PythonObject(0.0)), b)
-    var cx = Float32(0.0)
-    var cy = Float32(0.0)
+    var cxy = List[Float32](length=2, fill=Float32(0.0))
     var aniso = not (scaling == Float32(1.0) and angle == Float32(0.0))
+    var none_fm = List[Float32](length=1, fill=Float32(0.0))
     if aniso:
         _refuse_if(d != 2, who, "anisotropy is available in two dimensions only")
         _refuse_if(not (scaling > Float32(0.0)), who, "anisotropy_scaling must be positive")
-        var xmn = pos[0]
-        var xmx = pos[0]
-        var ymn = pos[1]
-        var ymx = pos[1]
-        for i in range(n):
-            xmn = min(xmn, pos[i * 2])
-            xmx = max(xmx, pos[i * 2])
-            ymn = min(ymn, pos[i * 2 + 1])
-            ymx = max(ymx, pos[i * 2 + 1])
-        cx = gmul(Float32(0.5), gadd(xmx, xmn))
-        cy = gmul(Float32(0.5), gadd(ymx, ymn))
-        _anisotropy(pos, n, cx, cy, scaling, angle)
+        # the centre and the transform: a request on the image (RUN_PREP), before the variogram reads pos
+        _prep(image, pos, n, d, True, False, cxy, scaling, angle, 0, False, List[PythonObject](), none_fm, z, False,
+              Float32(0.0))
+    var cx = cxy[0]
+    var cy = cxy[1]
     # the experimental variogram (PyKrige's bins: nlags even bins from the smallest to the largest pair distance,
     # the last edge 0.001 past it; the lags are the mean distances of the bins that hold pairs)
     var nlags = Int(py=py_call(b.int, family_raw_get_or(obj, "nlags", PythonObject(6))))
@@ -765,12 +747,13 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
                 else:
                     raise Error("ValueError: " + who + ": unknown drift term '" + term + "'")
     var m = _drift_m(kind, linear, len(spec), d)
-    var fm = _drift_rows(pos, n, d, kind, linear, spec)
+    var fm = List[Float32](length=n * max(m, 1), fill=Float32(0.0))
     var offset = Float32(0.0)
     if kind == GEO_SIMPLE:
         offset = _f32(args[4], b)
-        for i in range(n):  # simple kriging works on z - mean
-            z[i] = gsub(z[i], offset)
+    if m > 0 or kind == GEO_SIMPLE:
+        # the drift rows and simple kriging's z - mean: a request on the image (RUN_PREP)
+        _prep(image, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, fm, z, kind == GEO_SIMPLE, offset)
     # PACK: PyKrige's attributes, then the words every execute reads
     py_setattr(obj, "lags", _store_list(lags, context))
     py_setattr(obj, "semivariance", _store_list(sv, context))
@@ -786,8 +769,6 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     # fitted from construction (PyKrige fits in the constructor): `digest_` hashes the fields above
     # (python/mojolearn/_digest_rows_geostat.py); lane cov-nf-d, 2026-12-01
     py_setattr(obj, "_mojolearn_fitted", PythonObject(True))
-    _ = rwords^
-    _ = vwords^
     _ = za
     return PythonObject(None)
 
@@ -866,9 +847,10 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
             if grid:
                 rest = rest // lens[f]
             tg[t * d + f] = _fp(axes_p[f]).unsafe_load(ix)
+    var cxy = List[Float32](length=2, fill=Float32(0.0))
     if aniso:
-        _anisotropy(tg, nt, Float64(py=family_raw_get(obj, "XCENTER")).cast[DType.float32](),
-                    Float64(py=family_raw_get(obj, "YCENTER")).cast[DType.float32](), scaling, angle)
+        cxy[0] = Float64(py=family_raw_get(obj, "XCENTER")).cast[DType.float32]()
+        cxy[1] = Float64(py=family_raw_get(obj, "YCENTER")).cast[DType.float32]()
     # the targets' drift rows
     var spec = List[PythonObject]()
     if n_spec > 0:
@@ -879,7 +861,11 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
             var arr = admit_family(sa[s], -1, "specified_drift_arrays", context, finite=True).array
             _refuse_if(Int(py=arr.size) != nt, who, "each specified drift array needs one value per point")
             spec.append(arr)
-    var f0 = _drift_rows(tg, nt, d, kind, linear, spec)
+    # the targets' anisotropy transform and drift rows: a request on the image (RUN_PREP)
+    var f0 = List[Float32](length=nt * max(m, 1), fill=Float32(0.0))
+    if aniso or m > 0:
+        var none_z = List[Float32](length=1, fill=Float32(0.0))
+        _prep(image, tg, nt, d, aniso, True, cxy, scaling, angle, m, linear, spec, f0, none_z, False, Float32(0.0))
     var zvals = family_array(shape, "<f4", context)
     var sig = family_array(shape, "<f4", context)
     var za = family_raw_get(obj, "_geo_z")

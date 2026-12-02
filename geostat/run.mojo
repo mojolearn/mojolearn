@@ -20,8 +20,9 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower
+from checks.numerics import identical_cos, identical_sin
 from geostat.items import (
-    FP, IP, LP, VG_STATS, gadd, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
+    FP, IP, LP, VG_STATS, gadd, gmul, GEO_DEG, centre_finish_item, aniso_item, drift_row_item, offset_item, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
 )
@@ -36,6 +37,7 @@ comptime RUN_BINS = 6
 comptime RUN_EVAL = 7
 comptime RUN_FIT = 8
 comptime RUN_EXPFIT = 9
+comptime RUN_PREP = 10
 
 #: targets per host task of a prediction (each task solves its own block of right-hand sides)
 comptime GEO_HOST_BLOCK = 64
@@ -555,6 +557,74 @@ struct ExpFitRequest(Copyable, Movable):
         return ExpFitRequest(n, d, pos, z, nlags, kind, nu, fit, wmode, loss, lags, sv, theta, stat)
 
 
+@fieldwise_init
+struct PrepRequest(Copyable, Movable):
+    """A kriging object's input preparation (lane nf-leftovers, 2026-12-02; before, the door's UNPACK did it):
+    n points (n x d at pos, transformed in place); with `aniso` (d = 2) PyKrige's anisotropy transform about the
+    centre at cxy (2 floats; computed from the points first when `centre` is 0, read when 1); with m > 0 the drift
+    rows into fm (n x m: 1, the coordinates when `linear`, the n_spec specified drifts stacked at spec, n words
+    each); with z != 0 simple kriging's z - offset in place."""
+    var n: Int
+    var d: Int
+    var pos: Int
+    var aniso: Int
+    var centre: Int
+    var cxy: Int
+    var scaling: Float32
+    var angle: Float32
+    var m: Int
+    var linear: Int
+    var n_spec: Int
+    var spec: Int
+    var fm: Int
+    var z: Int
+    var offset: Float32
+
+    def write(self) -> Words:
+        var q = Words(RUN_PREP)
+        q.put(self.n)
+        q.put(self.d)
+        q.put(self.pos)
+        q.put(self.aniso)
+        q.put(self.centre)
+        q.put(self.cxy)
+        q.putf(self.scaling)
+        q.putf(self.angle)
+        q.put(self.m)
+        q.put(self.linear)
+        q.put(self.n_spec)
+        q.put(self.spec)
+        q.put(self.fm)
+        q.put(self.z)
+        q.putf(self.offset)
+        return q^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> PrepRequest:
+        var n = r.int()
+        var d = r.int()
+        var pos = r.int()
+        var aniso = r.int()
+        var centre = r.int()
+        var cxy = r.int()
+        var scaling = r.f32()
+        var angle = r.f32()
+        var m = r.int()
+        var linear = r.int()
+        var n_spec = r.int()
+        var spec = r.int()
+        var fm = r.int()
+        var z = r.int()
+        var offset = r.f32()
+        return PrepRequest(n, d, pos, aniso, centre, cxy, scaling, angle, m, linear, n_spec, spec, fm, z, offset)
+
+
+def prep_angle(angle: Float32) -> Tuple[Float32, Float32]:
+    """The anisotropy rotation's cosine and sine (two words, the same call on every column)."""
+    var a = gmul(angle, GEO_DEG)
+    return (identical_cos(a), identical_sin(a))
+
+
 # ================================================================ the host column
 
 
@@ -871,6 +941,57 @@ def expfit_host(q: ExpFitRequest) raises:
     _ = len(counts)
 
 
+def prep_host(q: PrepRequest) raises:
+    """The host column of RUN_PREP: the same items, in the same order, as geostat/device.mojo `prep_device`."""
+    var n = q.n
+    var d = q.d
+    var p_pos = fp(q.pos)
+    if q.aniso != 0:
+        var p_cxy = fp(q.cxy)
+        if q.centre == 0:
+            var chunks = (n + GEO_BINS_CHUNK - 1) // GEO_BINS_CHUNK
+            var lo = List[Float32](length=max(chunks * d, 1), fill=Float32(0.0))
+            var hi = List[Float32](length=max(chunks * d, 1), fill=Float32(0.0))
+            var p_lo = fp(Int(lo.unsafe_ptr()))
+            var p_hi = fp(Int(hi.unsafe_ptr()))
+
+            def _chunk(c: Int) {imm p_pos, imm n, imm d, imm p_lo, imm p_hi}:
+                bins_chunk_item(c, p_pos, n, d, p_lo, p_hi)
+
+            _items(_chunk, chunks, n * d)
+            centre_finish_item(p_lo, p_hi, chunks, p_cxy)
+            _ = len(lo)
+            _ = len(hi)
+        var cs = prep_angle(q.angle)
+        var ca = cs[0]
+        var sa = cs[1]
+        var scaling = q.scaling
+
+        def _rot(i: Int) {imm p_pos, imm p_cxy, imm ca, imm sa, imm scaling}:
+            aniso_item(i, p_pos, p_cxy, ca, sa, scaling)
+
+        _items(_rot, n, n)
+    if q.m > 0:
+        var m = q.m
+        var linear = q.linear
+        var n_spec = q.n_spec
+        var p_spec = fp(q.spec)
+        var p_fm = fp(q.fm)
+
+        def _row(i: Int) {imm p_pos, imm d, imm m, imm linear, imm p_spec, imm n_spec, imm n, imm p_fm}:
+            drift_row_item(i, p_pos, d, m, linear, p_spec, n_spec, n, p_fm)
+
+        _items(_row, n, n * m)
+    if q.z != 0:
+        var p_z = fp(q.z)
+        var offset = q.offset
+
+        def _off(i: Int) {imm p_z, imm offset}:
+            offset_item(i, p_z, offset)
+
+        _items(_off, n, n)
+
+
 def run_host(address: Int, count: Int) raises:
     """RUN of a request on the host column (the door, and the host binding's `x_geostat_run`)."""
     var reader = WordReader(address, count)
@@ -893,5 +1014,7 @@ def run_host(address: Int, count: Int) raises:
         fit_host(FitRequest.read(reader))
     elif op == RUN_EXPFIT:
         expfit_host(ExpFitRequest.read(reader))
+    elif op == RUN_PREP:
+        prep_host(PrepRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown geostat request " + String(op))
