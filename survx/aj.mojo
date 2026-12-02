@@ -45,7 +45,7 @@ chunk per unit with their chunk-order offsets as one unit, the cumulative incide
 unit with survival/scan.mojo's fixed-order prefixes (`dev_seg_scan` on the device), one output time per unit. No
 module state.
 """
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
@@ -659,22 +659,28 @@ def aj_publish(fit: AjFit, r: MutPointer[Int, MutAnyOrigin]):
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=r[AJW_OSCALARS])[0] = t_count
 
 
+def _take(src: List[Float64], mut dst: List[Float64], count: Int):
+    """The first `count` words of a published column into a fit column (one copy, no host loop over the rows)."""
+    if count > 0:
+        unsafe_memcpy(dest=F64P(unsafe_from_address=Int(dst.unsafe_ptr())),
+                      src=F64P(unsafe_from_address=Int(src.unsafe_ptr())), count=count)
+
+
 def aj_read_back(cols: List[List[Float64]], t_count: Int, m: Int) -> AjFit:
     """The fit the GPU image published (the door's side): its twelve columns, cut to t_count and m words."""
     var fit = AjFit()
     fit.allocate(t_count, m)
-    for k in range(t_count):  # driver-loop: one copy of the table's rows into the fit
-        fit.table.times[k] = cols[0][k]
-        fit.table.removed[k] = cols[1][k]
-        fit.table.observed[k] = cols[2][k]
-        fit.observed_k[k] = cols[3][k]
-        fit.table.censored[k] = cols[4][k]
-        fit.table.entrance[k] = cols[5][k]
-        fit.table.at_risk[k] = cols[6][k]
-    for j in range(m):  # driver-loop: one copy of the output timeline into the fit
-        fit.timeline[j] = cols[7][j]
-        fit.cif[j] = cols[8][j]
-        fit.variance[j] = cols[9][j]
-        fit.lower[j] = cols[10][j]
-        fit.upper[j] = cols[11][j]
+    # lane audit-e-rest: one copy per column (was a host loop over the downloaded rows, tagged driver-loop)
+    _take(cols[0], fit.table.times, t_count)
+    _take(cols[1], fit.table.removed, t_count)
+    _take(cols[2], fit.table.observed, t_count)
+    _take(cols[3], fit.observed_k, t_count)
+    _take(cols[4], fit.table.censored, t_count)
+    _take(cols[5], fit.table.entrance, t_count)
+    _take(cols[6], fit.table.at_risk, t_count)
+    _take(cols[7], fit.timeline, m)
+    _take(cols[8], fit.cif, m)
+    _take(cols[9], fit.variance, m)
+    _take(cols[10], fit.lower, m)
+    _take(cols[11], fit.upper, m)
     return fit^
