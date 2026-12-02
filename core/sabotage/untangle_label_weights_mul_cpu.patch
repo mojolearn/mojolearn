@@ -1,0 +1,13 @@
+diff --git a/core/label_weights_kernels.mojo b/core/label_weights_kernels.mojo
+index f0b9cd641c..812b52d976 100644
+--- a/core/label_weights_kernels.mojo
++++ b/core/label_weights_kernels.mojo
+@@ -186,7 +186,7 @@ def mul_f32(
+     product of two float32 values is exact in binary64). No add meets it, so
+     nothing can contract it into an FMA."""
+     for i in range(n):
+-        dst[unsafe_offset=i] = a[unsafe_offset=i] * b[unsafe_offset=i]
++        dst[unsafe_offset=i] = a[unsafe_offset=i] * b[unsafe_offset=(i + 1) % n]  # SABOTAGE untangle-label-weights-mul-cpu: every row takes the next row's class weight
+ 
+ 
+ def mul_f32_kernel(

@@ -15,6 +15,21 @@ _LABEL_WEIGHT_ENTRIES = ("label_weights_native_api_v1",)
 from ._native_labels_bridge import _refusal  # noqa: E402
 
 
+def _label_weight_table(module, owner):
+    """ONE RULE for every LogisticRegression image (device, device='cpu', the explicit host class): the
+    class-weight programs are the estimators module's own `label_weights_native_api_v1`. A missing entry is
+    refused by the first fit that takes class weights, in these words."""
+    # glue: fixed native exports of one module, at import or first CPU connection
+    from types import BuiltinFunctionType
+    table = {}
+    for name in _LABEL_WEIGHT_ENTRIES:  # glue: fixed native exports
+        entry = getattr(module, name, None)
+        if not isinstance(entry, BuiltinFunctionType):
+            raise TypeError(f"{owner} requires compiled {name}")
+        table[name] = entry
+    return table
+
+
 def connect():
     # glue: compiled entries and plain metadata are retained during import
     from types import BuiltinFunctionType
@@ -46,12 +61,10 @@ def connect():
                     raise TypeError(f"LogisticRegression requires compiled {name}")
                 entries[name] = entry
             estimators[mode] = entries
-            table = {}
-            for name in _LABEL_WEIGHT_ENTRIES:  # glue: fixed native exports of the same module
-                entry = getattr(module, name, None)
-                if isinstance(entry, BuiltinFunctionType):
-                    table[name] = entry
-            x_trees[mode] = table
+            try:
+                x_trees[mode] = _label_weight_table(module, "LogisticRegression")
+            except TypeError as error:  # recorded, raised by the first fit with class weights
+                x_trees[mode] = _refusal(error)
         except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
             estimators[mode] = _refusal(error)
             x_trees[mode] = estimators[mode]
@@ -84,9 +97,16 @@ def connect_host(cls, context, estimators_host, host_context):
             entries[name] = entry
     except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
         entries = _refusal(error)
-    refusal = (f"ImportError: mojolearn: the host {cls.__name__} serves "
-               "_mojolearn_estimators only, not _mojolearn_x_trees")
-    host.update(lr_bindings={"identical": entries}, lr_x_trees={"identical": refusal},
+    # The class-weight programs of the CPU estimators binding, the same rule as the device and device='cpu'
+    # images (lane untangle-loads-2, 2026-12-02). The explicit host class refused class weights while the
+    # programs lived only in `_mojolearn_x_trees`.
+    try:
+        if isinstance(estimators_host, Exception):
+            raise estimators_host
+        table = _label_weight_table(estimators_host, cls.__name__)
+    except Exception as error:  # noqa: BLE001 - recorded, raised by the first fit with class weights
+        table = _refusal(error)
+    host.update(lr_bindings={"identical": entries}, lr_x_trees={"identical": table},
                 lr_host_model=True, lr_host_score_context=host_context)
     context.setdefault("lr_host_contexts", {})[cls] = host
 
@@ -152,12 +172,7 @@ def _load_cpu_device(context):
         except errors as error:  # recorded, raised at the first device="cpu" operation
             entries = _refusal(error)
         try:
-            table = {}
-            for name in _LABEL_WEIGHT_ENTRIES:  # glue: fixed native exports
-                entry = getattr(module, name, None)
-                if not isinstance(entry, BuiltinFunctionType):
-                    raise TypeError(f"LogisticRegression(device='cpu') requires compiled {name}")
-                table[name] = entry
+            table = _label_weight_table(module, "LogisticRegression(device='cpu')")
         except errors as error:  # recorded, raised by the first device="cpu" fit with class weights
             table = _refusal(error)
     context.update(lr_cpu_bindings={"identical": entries}, lr_cpu_x_trees={"identical": table})

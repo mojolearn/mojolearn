@@ -1714,6 +1714,8 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
+    # lane untangle-loads-2 (2026-12-02): the class-weight cells (device and HostLogisticRegression)
+    "logistic": "class-weight-cells-1",
     # lane nf-neural-ops (2026-12-01): the graph layers' spmm, degree and norm bodies shared with
     # mojolearn.neuralops (NON_SIZE_REVISIONS)
     "x-cnn-gcn": "nf-neural-ops-shared-graph-body-1",
@@ -2106,6 +2108,9 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "logistic": ("2026-12-02 (lane untangle-loads-2): adds the class-weight cells cw_coef, cw_proba (class_weight="
+                 "'balanced') and host_cw_coef, host_cw_proba (HostLogisticRegression with a per-class dict, which "
+                 "refused class weights before); the existing cells and fixture sizes unchanged"),
     "x-cnn-gcn": ("2026-12-01 (lane nf-neural-ops): the spmm, degree and norm bodies are shared with mojolearn.neuralops "
                "(neuralops/no_graph_fold.mojo, the GEMM contract's fold past 128 slots); fixture sizes unchanged"),
     "x-cnn-sage": ("2026-12-01 (lane nf-neural-ops): the spmm, degree and norm bodies are shared with mojolearn.neuralops "
@@ -4077,7 +4082,19 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("logistic")
 def _(ml, X, yc, yr, Xh=None):
     m = ml.LogisticRegression(max_iter=50).fit(X, yc)
-    return _fit(dict(coef=_h(m.coef_), proba=_h(m.predict_proba(X[:256]))), m, lambda e: (e.predict_proba(Xh[:256]),))
+    # THE CLASS-WEIGHT PROGRAMS (lane untangle-loads-2, 2026-12-02): `label_weights_native_api_v1` of the
+    # estimators binding (core/label_weights_native.mojo), one rule for the device image and the explicit CPU
+    # HostLogisticRegression, which refused class weights before. `cw` is the device (or this column's) fit with
+    # class_weight='balanced'; `host_cw` the host class with an explicit per-class dict; both columns must agree.
+    import importlib
+    cw = ml.LogisticRegression(max_iter=50, class_weight="balanced").fit(X, yc)
+    weights = {c: 1.0 + 0.5 * i for i, c in enumerate(np.unique(np.asarray(yc)).tolist())}
+    host = importlib.import_module("mojolearn._host_linear").HostLogisticRegression(max_iter=50, class_weight=weights)
+    host.fit(X, yc)
+    return _fit(dict(coef=_h(m.coef_), proba=_h(m.predict_proba(X[:256])),
+                     cw_coef=_h(cw.coef_), cw_proba=_h(cw.predict_proba(X[:256])),
+                     host_cw_coef=_h(host.coef_), host_cw_proba=_h(host.predict_proba(X[:256]))),
+                m, lambda e: (e.predict_proba(Xh[:256]),))
 
 
 @lane("lasso")
