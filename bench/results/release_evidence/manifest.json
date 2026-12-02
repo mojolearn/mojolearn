@@ -1,92 +1,82 @@
 {
  "absent_optional": [
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/self-test-macos.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/self-test-macos.json",
    "path": "self-test-macos.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/self-test-linux.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/self-test-linux.json",
    "path": "self-test-linux.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/self-test-nvidia.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/self-test-nvidia.json",
    "path": "self-test-nvidia.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/self-test-amd.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/self-test-amd.json",
    "path": "self-test-amd.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/self-test-linux-meta.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/self-test-linux-meta.json",
    "path": "self-test-linux-meta.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/light-smoke-macos.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/light-smoke-macos.json",
    "path": "light-smoke-macos.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/light-smoke-linux.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/light-smoke-linux.json",
    "path": "light-smoke-linux.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/light-smoke-nvidia.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/light-smoke-nvidia.json",
    "path": "light-smoke-nvidia.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/light-smoke-amd.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/light-smoke-amd.json",
    "path": "light-smoke-amd.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/light-smoke-linux-meta.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/light-smoke-linux-meta.json",
    "path": "light-smoke-linux-meta.json",
    "producer": "macos-smoke"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/gate-smoke.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/gate-smoke.json",
    "path": "gates/nvidia/gate-smoke.json",
    "producer": "gate-nvidia"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/gate-smoke.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/gate-smoke.json",
    "path": "gates/amd/gate-smoke.json",
    "producer": "gate-amd"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/measuresmoke/measuresmoke.json",
-   "path": "gates/nvidia/measuresmoke.json",
-   "producer": "gate-nvidia"
-  },
-  {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/measuresmoke/measuresmoke.json",
-   "path": "gates/amd/measuresmoke.json",
-   "producer": "gate-amd"
-  },
-  {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/autograd-smoke.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/autograd-smoke.json",
    "path": "gates/nvidia/autograd-smoke.json",
    "producer": "gate-nvidia"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/autograd-smoke.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/autograd-smoke.json",
    "path": "gates/amd/autograd-smoke.json",
    "producer": "gate-amd"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/adapter-smoke/adapter-smoke.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/adapter-smoke/adapter-smoke.json",
    "path": "gates/nvidia/adapter-smoke.json",
    "producer": "gate-nvidia"
   },
   {
-   "looked_for": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/adapter-smoke/adapter-smoke.json",
+   "looked_for": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/adapter-smoke/adapter-smoke.json",
    "path": "gates/amd/adapter-smoke.json",
    "producer": "gate-amd"
   }
@@ -98,1194 +88,1190 @@
  "items": [
   {
    "against": [],
-   "bytes": 2215,
+   "bytes": 2746,
    "path": "README.md",
    "producer": "record",
    "required": true,
-   "sha256": "0357d9814a9531b1e7dac70383fcd8196d9831e8d2c016b4c19c237ca3d205eb",
+   "sha256": "ef477f1a9721225ed29de934734afda2649b59afb2999603ce23f00d29940f62",
    "source": "tools/release_evidence_set.py"
   },
   {
    "against": [],
-   "bytes": 26389,
+   "bytes": 27096,
    "path": "SUMMARY.md",
    "producer": "record",
    "required": true,
-   "sha256": "f44c20a9aa1b9e18fa64b44a77d1dfadf1a55087fda78c6fc2ae34528c03a6ca",
+   "sha256": "7812a2b4b8f318c1afd3c923a74fc5941a0cd842db115c95169789e35e81b7b6",
    "source": "tools/release_evidence_set.py"
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     }
    ],
-   "bytes": 613,
+   "bytes": 611,
    "path": "alpha-manifest-macos.json",
    "producer": "publish-macos",
    "redactions": 0,
    "required": true,
-   "sha256": "987008375c273f9bd1809ccd579997d9d6a6b0af109a9abb01f037f5fcca5044",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/alpha-manifest-macos.json",
-   "source_sha256": "987008375c273f9bd1809ccd579997d9d6a6b0af109a9abb01f037f5fcca5044"
+   "sha256": "19b49e2ebc61abc8b09bea7d8f9cdec3fd1cb14e1a4a741ab427109e52dde43e",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/alpha-manifest-macos.json",
+   "source_sha256": "19b49e2ebc61abc8b09bea7d8f9cdec3fd1cb14e1a4a741ab427109e52dde43e"
   },
   {
    "against": [
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 622,
+   "bytes": 620,
    "path": "alpha-manifest-linux.json",
    "producer": "publish-linux",
    "redactions": 0,
    "required": true,
-   "sha256": "5622432fd5b177970c0e41cea9d4ec9f07b9323ce551bc02cfa2bd8a9e025c48",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/alpha-manifest-linux.json",
-   "source_sha256": "5622432fd5b177970c0e41cea9d4ec9f07b9323ce551bc02cfa2bd8a9e025c48"
+   "sha256": "b150b0adacb41b7a7aa457468fa2ba9c1e84d57d7de4208f20af9806e26fda14",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/alpha-manifest-linux.json",
+   "source_sha256": "b150b0adacb41b7a7aa457468fa2ba9c1e84d57d7de4208f20af9806e26fda14"
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 624,
+   "bytes": 622,
    "path": "alpha-manifest-nvidia.json",
    "producer": "publish-nvidia",
    "redactions": 0,
    "required": true,
-   "sha256": "67617f3e43022a7ea8c5a620e63c28108bfc144f89c4586d185e682ace617aac",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/alpha-manifest-nvidia.json",
-   "source_sha256": "67617f3e43022a7ea8c5a620e63c28108bfc144f89c4586d185e682ace617aac"
+   "sha256": "2679ad4a11c6df22e4d7460824b4b1ad3fc7a9dcf56078a2ef0a2c345c4e097c",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/alpha-manifest-nvidia.json",
+   "source_sha256": "2679ad4a11c6df22e4d7460824b4b1ad3fc7a9dcf56078a2ef0a2c345c4e097c"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     }
    ],
-   "bytes": 621,
+   "bytes": 619,
    "path": "alpha-manifest-amd.json",
    "producer": "publish-amd",
    "redactions": 0,
    "required": true,
-   "sha256": "f10d55ab8e7438a245a092c7469186cf27814e3d0f0b792b922fd18a8a0a73e2",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/alpha-manifest-amd.json",
-   "source_sha256": "f10d55ab8e7438a245a092c7469186cf27814e3d0f0b792b922fd18a8a0a73e2"
+   "sha256": "b8da0ff2427582139eaa28ebd0b6a8b3e51e2e3be458c3106564ffc7c97c5927",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/alpha-manifest-amd.json",
+   "source_sha256": "b8da0ff2427582139eaa28ebd0b6a8b3e51e2e3be458c3106564ffc7c97c5927"
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     }
    ],
-   "bytes": 617,
+   "bytes": 615,
    "path": "alpha-manifest-linux-meta.json",
    "producer": "publish-linux-meta",
    "redactions": 0,
    "required": true,
-   "sha256": "228b619598e1c38cb70fd7b3f1d84b0a28a008dcbd6937432543dd1ea307d24e",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/alpha-manifest-linux-meta.json",
-   "source_sha256": "228b619598e1c38cb70fd7b3f1d84b0a28a008dcbd6937432543dd1ea307d24e"
+   "sha256": "3cc6408f1a78ffbb90327ab9db2f558fb66665b4425e4476a56fe7d00a141a30",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/alpha-manifest-linux-meta.json",
+   "source_sha256": "3cc6408f1a78ffbb90327ab9db2f558fb66665b4425e4476a56fe7d00a141a30"
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     }
    ],
-   "bytes": 971,
+   "bytes": 968,
    "path": "file-admission-macos.json",
    "producer": "publish-macos",
    "redactions": 0,
    "required": true,
-   "sha256": "8d81579902f6ba69117cb100033ea95a34a4fb355a09671e2a153ebb4d7ee782",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/file-admission-macos.json",
-   "source_sha256": "8d81579902f6ba69117cb100033ea95a34a4fb355a09671e2a153ebb4d7ee782"
+   "sha256": "fe71a8ad9819582eebe01e218710737f244982673c2afe9dfd141538d5c4cc91",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/file-admission-macos.json",
+   "source_sha256": "fe71a8ad9819582eebe01e218710737f244982673c2afe9dfd141538d5c4cc91"
   },
   {
    "against": [
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 993,
+   "bytes": 990,
    "path": "file-admission-linux.json",
    "producer": "publish-linux",
    "redactions": 0,
    "required": true,
-   "sha256": "67fe94e4e1c491cff62fdb973a449a2cf45c5bf777e4ab5f7a0f81997638aa12",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/file-admission-linux.json",
-   "source_sha256": "67fe94e4e1c491cff62fdb973a449a2cf45c5bf777e4ab5f7a0f81997638aa12"
+   "sha256": "7eaad545c01f151815e721ed503831b5266bcbdc333ba6d08a874fddd459da2b",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/file-admission-linux.json",
+   "source_sha256": "7eaad545c01f151815e721ed503831b5266bcbdc333ba6d08a874fddd459da2b"
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 997,
+   "bytes": 994,
    "path": "file-admission-nvidia.json",
    "producer": "publish-nvidia",
    "redactions": 0,
    "required": true,
-   "sha256": "2861464d3ee98ed6a633a461aca9f367815dfc15c1c78f90c2db1ad695563264",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/file-admission-nvidia.json",
-   "source_sha256": "2861464d3ee98ed6a633a461aca9f367815dfc15c1c78f90c2db1ad695563264"
+   "sha256": "c90ee9f85dbfbdbf248056affa7682d082480f4860d6d94630bc8f7b73e64e92",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/file-admission-nvidia.json",
+   "source_sha256": "c90ee9f85dbfbdbf248056affa7682d082480f4860d6d94630bc8f7b73e64e92"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     }
    ],
-   "bytes": 991,
+   "bytes": 988,
    "path": "file-admission-amd.json",
    "producer": "publish-amd",
    "redactions": 0,
    "required": true,
-   "sha256": "0f54a06b41c76b9376ade975a07928b009507442d3c68bb332fe0272383ba757",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/file-admission-amd.json",
-   "source_sha256": "0f54a06b41c76b9376ade975a07928b009507442d3c68bb332fe0272383ba757"
+   "sha256": "8b006f6f8749aa946bfecb107398b9e336b11a2b1dd635906f099b9198dd0fa8",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/file-admission-amd.json",
+   "source_sha256": "8b006f6f8749aa946bfecb107398b9e336b11a2b1dd635906f099b9198dd0fa8"
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     }
    ],
-   "bytes": 983,
+   "bytes": 980,
    "path": "file-admission-linux-meta.json",
    "producer": "publish-linux-meta",
    "redactions": 0,
    "required": true,
-   "sha256": "0dd9a4b0472f820d3e0cca824063d867a6c722da4cdd40761465b82e0c353438",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/file-admission-linux-meta.json",
-   "source_sha256": "0dd9a4b0472f820d3e0cca824063d867a6c722da4cdd40761465b82e0c353438"
+   "sha256": "56f0f465dd1e40af326eec58fd9b69fcffbc271e566d72070a216413b8bce038",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/file-admission-linux-meta.json",
+   "source_sha256": "56f0f465dd1e40af326eec58fd9b69fcffbc271e566d72070a216413b8bce038"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 1792,
+   "bytes": 1514,
    "path": "release-provenance.json",
    "producer": "record",
    "redactions": 0,
    "required": true,
-   "sha256": "152886a7617cd26429f86960ba3360525ebe50fff1ede803a431a2bff37bae3c",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/release-provenance.json",
-   "source_sha256": "152886a7617cd26429f86960ba3360525ebe50fff1ede803a431a2bff37bae3c"
+   "sha256": "bf80b632ea18351c6fb362d67fccbb2bb697dc159032cc53947d02b219e770ee",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/release-provenance.json",
+   "source_sha256": "bf80b632ea18351c6fb362d67fccbb2bb697dc159032cc53947d02b219e770ee"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 659017,
+   "bytes": 1499676,
    "path": "binding-identities.json",
    "producer": "record",
    "redactions": 0,
    "required": true,
-   "sha256": "bfe185de881264fae663537b8eb0813b74d017a44672dd6a325c120051d0436f",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/binding-identities.json",
-   "source_sha256": "bfe185de881264fae663537b8eb0813b74d017a44672dd6a325c120051d0436f"
+   "sha256": "4ee23ba220f682895ce1dc277f11a0ddcc8e9defc7f0a94354e96c262ec077cf",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/binding-identities.json",
+   "source_sha256": "4ee23ba220f682895ce1dc277f11a0ddcc8e9defc7f0a94354e96c262ec077cf"
   },
   {
    "against": [],
-   "bytes": 12582,
+   "bytes": 27225,
    "path": "ptx-proof/ptx-proof.json",
    "producer": "linux-builds",
    "redactions": 0,
    "required": false,
-   "sha256": "ebb3dac79ad6589a5bfb2d278cbaf94819bb4c5e526bc3f2d1a312d9db6a94cb",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/ptx-proof/ptx-proof.json",
-   "source_sha256": "ebb3dac79ad6589a5bfb2d278cbaf94819bb4c5e526bc3f2d1a312d9db6a94cb"
+   "sha256": "5eeeeefd8832a4c1209697e7c3cb540fcc70c51d95f3e2246e7d7cf2faed3e00",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/ptx-proof/ptx-proof.json",
+   "source_sha256": "5eeeeefd8832a4c1209697e7c3cb540fcc70c51d95f3e2246e7d7cf2faed3e00"
   },
   {
    "against": [],
-   "bytes": 166699,
+   "bytes": 420000,
    "path": "ptx-proof/PTX_BASELINE.json.gz",
    "producer": "linux-builds",
    "redactions": 0,
    "required": false,
-   "sha256": "b31e4beefe6179b9e83ce2726c4fbccd02f7b11ff9dc0f2ec5821deca60c5309",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/ptx-proof/PTX_BASELINE.json.gz",
-   "source_sha256": "b31e4beefe6179b9e83ce2726c4fbccd02f7b11ff9dc0f2ec5821deca60c5309"
+   "sha256": "821cf262be6c2a22a10c12f6ae26ae0456bfc9b8a4cc21855fc50aaea944d083",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/ptx-proof/PTX_BASELINE.json.gz",
+   "source_sha256": "821cf262be6c2a22a10c12f6ae26ae0456bfc9b8a4cc21855fc50aaea944d083"
   },
   {
    "against": [],
-   "bytes": 212022,
+   "bytes": 328787,
    "path": "ptx-proof/build-provenance.json.gz",
    "producer": "linux-builds",
    "redactions": 0,
    "required": false,
-   "sha256": "6f93d57b2ef626a2d6b7ddadd47e62e857c499cd4097dfe21dc4fd492be44877",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/ptx-proof/build-provenance.json.gz",
-   "source_sha256": "6f93d57b2ef626a2d6b7ddadd47e62e857c499cd4097dfe21dc4fd492be44877"
+   "sha256": "de323758ac8f1ae74afd8c45375529075b5928e00c22b89ced3d25e4fd73ff76",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/ptx-proof/build-provenance.json.gz",
+   "source_sha256": "de323758ac8f1ae74afd8c45375529075b5928e00c22b89ced3d25e4fd73ff76"
   },
   {
    "against": [],
-   "bytes": 4549,
+   "bytes": 11487,
    "path": "ptx-proof/manifest.json.gz",
    "producer": "linux-builds",
    "redactions": 0,
    "required": false,
-   "sha256": "d168d016ce861d1ba5371a36d710621c7b5b1eb40b1a22b77dea8771d51ccc3e",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/record-staged/ptx-proof/manifest.json.gz",
-   "source_sha256": "d168d016ce861d1ba5371a36d710621c7b5b1eb40b1a22b77dea8771d51ccc3e"
+   "sha256": "29edbb3ff77b1c140ced911dd7c9d455826c8b89a17d566864b0a34c931b0838",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/record-staged/ptx-proof/manifest.json.gz",
+   "source_sha256": "29edbb3ff77b1c140ced911dd7c9d455826c8b89a17d566864b0a34c931b0838"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 10453,
+   "bytes": 11100,
    "path": "steps.json",
    "producer": "record",
    "redactions": 0,
    "required": true,
-   "sha256": "10da79129ce85b0eef9facbf9c5bdd09b1581cca2d21c54f26064af0d62baea3",
+   "sha256": "2e9fbdb5b44339fe75b814dd889129cf69f07bc95fa1133bfbe17b35759b4954",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 4155,
+   "bytes": 4262,
    "path": "identity/at-freeze.json",
    "producer": "identity-at-freeze",
    "redactions": 0,
    "required": true,
-   "sha256": "436d6624bf3361dc4ce783913837c4ebe2784989b037325263865cfa52b74710",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-at-freeze/report.json",
-   "source_sha256": "436d6624bf3361dc4ce783913837c4ebe2784989b037325263865cfa52b74710"
+   "sha256": "825901b92589184dd3d586fe2ff710f66a093f105cce9d93f2c42d91941d70c1",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/identity-at-freeze/report.json",
+   "source_sha256": "825901b92589184dd3d586fe2ff710f66a093f105cce9d93f2c42d91941d70c1"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 5804,
+   "bytes": 8061,
    "path": "identity/table-summary.json",
    "producer": "identity-admit",
    "redactions": 0,
    "required": true,
-   "sha256": "947f65e4758a5b0d2ae741f6476042a59bd485ea74d4fbb2190c1edc126af9bb",
+   "sha256": "33f5afb7a234338a76d2288d73b333326c460d463494857f506b73e9fc6441cb",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 16484,
+   "bytes": 2492,
    "path": "identity/admitted.json",
    "producer": "identity-admit",
    "redactions": 0,
    "required": true,
-   "sha256": "61a54056260677029e42fc6bde08385c3a09f058a3bc23232ba4e990de639b1c",
+   "sha256": "d8ae7de5e7e3b5d062db057428b8290a944210b28e641cd4cff2b67f6cd6c95a",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 1566,
+   "bytes": 127976,
    "path": "identity/nvidia-identity-wheels.json",
    "producer": "gate-nvidia",
    "redactions": 0,
    "required": true,
-   "sha256": "018e8a9e3db63b5f713603eedb03a5f4e340c16d431d669432a156e0ac99f355",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/identity/identity-wheels.json",
-   "source_sha256": "018e8a9e3db63b5f713603eedb03a5f4e340c16d431d669432a156e0ac99f355"
+   "sha256": "64027a51db1bcc3b2a7eb843a9807c2477c077d92b3417141f722cfc94fafd6a",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/identity/identity-wheels.json",
+   "source_sha256": "64027a51db1bcc3b2a7eb843a9807c2477c077d92b3417141f722cfc94fafd6a"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 3063,
+   "bytes": 80362,
    "path": "identity/amd-identity-wheels.json",
    "producer": "gate-amd",
    "redactions": 0,
    "required": true,
-   "sha256": "59d5f9a3927d415eaa316a43c1efdfe3cb2898e9eb9ff375b0459331b1e64161",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/identity/identity-wheels.json",
-   "source_sha256": "59d5f9a3927d415eaa316a43c1efdfe3cb2898e9eb9ff375b0459331b1e64161"
+   "sha256": "55de306ccb476d69b5bf53661f7bf9f3440ec9b3f9ecb9787b52ca54e5d58565",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/identity/identity-wheels.json",
+   "source_sha256": "55de306ccb476d69b5bf53661f7bf9f3440ec9b3f9ecb9787b52ca54e5d58565"
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     }
    ],
-   "bytes": 1552,
+   "bytes": 35230,
    "path": "identity/apple-identity-wheels.json",
    "producer": "gate-apple",
    "redactions": 0,
    "required": true,
-   "sha256": "fbd648be28a62bbdab57c2e34cb43513e14183de29e6187ea8cba3abb3cf3af4",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-wheels/apple/identity-wheels.json",
-   "source_sha256": "fbd648be28a62bbdab57c2e34cb43513e14183de29e6187ea8cba3abb3cf3af4"
+   "sha256": "f04eb755215dabc7773dd02a7209011b4ed0efac92b405200ea72886cf8c1cc4",
+   "source": "derived",
+   "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     }
    ],
-   "bytes": 3507,
+   "bytes": 4342,
    "path": "identity/cpu-identity-wheels.json",
    "producer": "identity-cpu",
    "redactions": 0,
    "required": true,
-   "sha256": "a84f354ff6e34c66ab8290b7f80c0828f1fe0036116dbb145e7befcb50d8f04c",
+   "sha256": "579ca9b539fe20697763407935a4c339650ab6a7dcf68a3fe52c3178dc29c2d4",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 50382,
+   "bytes": 50647,
    "path": "gates/nvidia/runtime-report.json",
    "producer": "gate-nvidia",
    "redactions": 0,
    "required": true,
-   "sha256": "2f72351cdeca32674a8c5637a7e7108565d18e9d655d8de23b82f8ac5deb9255",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/runtime-nvidia/runtime-report.json",
-   "source_sha256": "2f72351cdeca32674a8c5637a7e7108565d18e9d655d8de23b82f8ac5deb9255"
+   "sha256": "c04838a7180c006638a782aa83abd32a1346ff0c794d4e4a2b57f6bcb0585c9b",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/runtime-nvidia/runtime-report.json",
+   "source_sha256": "c04838a7180c006638a782aa83abd32a1346ff0c794d4e4a2b57f6bcb0585c9b"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 40007,
+   "bytes": 40280,
    "path": "gates/amd/runtime-report.json",
    "producer": "gate-amd",
    "redactions": 0,
    "required": true,
-   "sha256": "a7e2f1d5e50f220c84f709e3b3725e1d1474bf4dd290a73bee77e83946d121f7",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/runtime-amd/runtime-report.json",
-   "source_sha256": "a7e2f1d5e50f220c84f709e3b3725e1d1474bf4dd290a73bee77e83946d121f7"
+   "sha256": "35de042c222f3a434abfa5506ef37902468aabd5de694757a5c6b495f5bc3f8b",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/runtime-amd/runtime-report.json",
+   "source_sha256": "35de042c222f3a434abfa5506ef37902468aabd5de694757a5c6b495f5bc3f8b"
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 664238,
+   "bytes": 759233,
    "path": "gates/nvidia/check-units.json",
    "producer": "gate-nvidia",
    "redactions": 0,
    "required": true,
-   "sha256": "55b46eb78d039edc1188be27d978da568743e02453a559b46aa63ad21bb914b9",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/units/check-units.json",
-   "source_sha256": "55b46eb78d039edc1188be27d978da568743e02453a559b46aa63ad21bb914b9"
+   "sha256": "a86a23502466709e65f98b3c02eaa0bf8d2a9654f4815aaa836d6cd936c63b2c",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/units/check-units.json",
+   "source_sha256": "a86a23502466709e65f98b3c02eaa0bf8d2a9654f4815aaa836d6cd936c63b2c"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 653983,
+   "bytes": 667077,
    "path": "gates/amd/check-units.json",
    "producer": "gate-amd",
    "redactions": 0,
    "required": true,
-   "sha256": "933444bd10c13d3ea4c043cc8a6516806e1e9fdc4ef172b72e1331c9a225769d",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/units/check-units.json",
-   "source_sha256": "933444bd10c13d3ea4c043cc8a6516806e1e9fdc4ef172b72e1331c9a225769d"
+   "sha256": "673ffecc242a161abd9ca3b1df3c0c18d63c1b079399ab9de50bc321e17208f0",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/units/check-units.json",
+   "source_sha256": "673ffecc242a161abd9ca3b1df3c0c18d63c1b079399ab9de50bc321e17208f0"
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 9825,
+   "bytes": 9794,
    "path": "gates/nvidia/shardcheck.json",
    "producer": "gate-nvidia",
    "redactions": 0,
    "required": true,
-   "sha256": "eaf5285b187c4dec87590b5bb42d30ebc3d8d38e6e1bfcf5ab8c307b8cd249e3",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/shardcheck/shardcheck.json",
-   "source_sha256": "eaf5285b187c4dec87590b5bb42d30ebc3d8d38e6e1bfcf5ab8c307b8cd249e3"
+   "sha256": "124418098ecffa6b4655b877254a633dd599e0237faccbcd3839202042747f0c",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/shardcheck/shardcheck.json",
+   "source_sha256": "124418098ecffa6b4655b877254a633dd599e0237faccbcd3839202042747f0c"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 9719,
+   "bytes": 9688,
    "path": "gates/amd/shardcheck.json",
    "producer": "gate-amd",
    "redactions": 0,
    "required": true,
-   "sha256": "08dba4979937dd9653095991b07c876d36f3d4f06037e8ae5e8f83033e1ff628",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/shardcheck/shardcheck.json",
-   "source_sha256": "08dba4979937dd9653095991b07c876d36f3d4f06037e8ae5e8f83033e1ff628"
+   "sha256": "0409d55e16b6b2e75fe6adbdb324f21b782cec91cd5768a378b9f1821fae6a78",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/shardcheck/shardcheck.json",
+   "source_sha256": "0409d55e16b6b2e75fe6adbdb324f21b782cec91cd5768a378b9f1821fae6a78"
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 491,
+   "bytes": 101972,
+   "path": "gates/nvidia/measuresmoke.json",
+   "producer": "gate-nvidia",
+   "redactions": 0,
+   "required": true,
+   "sha256": "2c818a0089ef58e71b535aa16953215178772f4bcdbacb7f497dc1033ac3e15a",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/measuresmoke/measuresmoke.json",
+   "source_sha256": "2c818a0089ef58e71b535aa16953215178772f4bcdbacb7f497dc1033ac3e15a"
+  },
+  {
+   "against": [
+    {
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "amd",
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+    },
+    {
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "linux",
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+    }
+   ],
+   "bytes": 109738,
+   "path": "gates/amd/measuresmoke.json",
+   "producer": "gate-amd",
+   "redactions": 0,
+   "required": true,
+   "sha256": "6fa812400244a701b18f8d9a28f842159c8dc6f5d359a8dd2fcb2fcc3720ec98",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/measuresmoke/measuresmoke.json",
+   "source_sha256": "6fa812400244a701b18f8d9a28f842159c8dc6f5d359a8dd2fcb2fcc3720ec98"
+  },
+  {
+   "against": [
+    {
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "nvidia",
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+    },
+    {
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "linux",
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+    }
+   ],
+   "bytes": 487,
    "path": "gates/nvidia/job-status.json",
    "producer": "gate-nvidia",
    "redactions": 0,
    "required": false,
-   "sha256": "28b2730760d88525e0f097c775e054352916c21c99a5346b3eac9b4b8f382864",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1/job/status.json",
-   "source_sha256": "28b2730760d88525e0f097c775e054352916c21c99a5346b3eac9b4b8f382864"
+   "sha256": "236af1c79b3943aa2d1edd30544ee91a1aef05a235699c7554ae2e01da6c6b58",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1/job/status.json",
+   "source_sha256": "236af1c79b3943aa2d1edd30544ee91a1aef05a235699c7554ae2e01da6c6b58"
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 480,
+   "bytes": 476,
    "path": "gates/amd/job-status.json",
    "producer": "gate-amd",
    "redactions": 0,
    "required": false,
-   "sha256": "00eebb20cbe9371cf7907a5aadb6a324adaade5159dc1140479819b16fb9a067",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1/job/status.json",
-   "source_sha256": "00eebb20cbe9371cf7907a5aadb6a324adaade5159dc1140479819b16fb9a067"
+   "sha256": "8fbc1841990f1acc41ea7fcac218bf22855dbeaf17b886e8a193608c01087282",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1/job/status.json",
+   "source_sha256": "8fbc1841990f1acc41ea7fcac218bf22855dbeaf17b886e8a193608c01087282"
   },
   {
    "against": [
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 6238,
+   "bytes": 11347,
    "path": "gates/nvidia/box-facts.json",
    "producer": "gate-nvidia",
    "redactions": 0,
    "required": false,
-   "sha256": "3df1d7b576a453867cde57ddd955b273d9359b7bc4a3779b0f9fca757cf2e743",
+   "sha256": "4a978d27a3bb0c8a96e4675cf0a0566691763b7d86f2725f17dd41e164aef50b",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     }
    ],
-   "bytes": 2144,
+   "bytes": 4749,
    "path": "gates/amd/box-facts.json",
    "producer": "gate-amd",
    "redactions": 0,
    "required": false,
-   "sha256": "2751dd6ef55b5e2145daecbebfaa89075fee4f7233f8a18d14a07376ee0fea03",
+   "sha256": "c4019d7d5553f7931b064f33272e7bb3ef9f7ad7668213d6b7c097650049672e",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     }
    ],
-   "bytes": 4880,
+   "bytes": 27951,
    "path": "gates/apple/adapter-smoke.json",
    "producer": "gate-apple",
    "redactions": 0,
    "required": true,
-   "sha256": "68960eec51e39e02522847cff04ace825f1b6d2651fa08523ebb54f9b59b1fed",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/adapter-smoke.json",
-   "source_sha256": "68960eec51e39e02522847cff04ace825f1b6d2651fa08523ebb54f9b59b1fed"
+   "sha256": "e48af04f93e1e00f023f8881d7eba471c4bbfa1a9f666670cb7ac8115043e2ef",
+   "source": "derived",
+   "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     }
    ],
-   "bytes": 39675,
+   "bytes": 40143,
    "path": "gates/apple/runtime-report.json",
    "producer": "gate-apple",
    "redactions": 0,
    "required": false,
-   "sha256": "cb2064cc9bf320966298de67dfca4949324aabb002e680d8806b649a5cb931f5",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/runtime-apple/runtime-report.json",
-   "source_sha256": "cb2064cc9bf320966298de67dfca4949324aabb002e680d8806b649a5cb931f5"
+   "sha256": "4dedbe632ae4e1006023f7d0e9da63f40fb0787ec87caa20a30a54762181f4e5",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-apple/runtime-apple/runtime-report.json",
+   "source_sha256": "4dedbe632ae4e1006023f7d0e9da63f40fb0787ec87caa20a30a54762181f4e5"
   },
   {
    "against": [
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     }
    ],
-   "bytes": 294,
+   "bytes": 265,
    "path": "gates/cpu/checks.json",
    "producer": "identity-cpu",
    "redactions": 0,
    "required": true,
-   "sha256": "735d989a4930e5d0ae5c0266e8f454aa1a7ae011a8b2be51b47aac885b4436c3",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-wheels/cpu/artifacts/cpu-wheel-checks/checks.json",
-   "source_sha256": "735d989a4930e5d0ae5c0266e8f454aa1a7ae011a8b2be51b47aac885b4436c3"
+   "sha256": "0ec5abc89af600945685494ddcd9f7fb75b186266e72b7263440a88c56a093c7",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/identity-wheels/cpu/artifacts/cpu-wheel-checks/checks.json",
+   "source_sha256": "0ec5abc89af600945685494ddcd9f7fb75b186266e72b7263440a88c56a093c7"
   },
   {
    "against": [],
-   "bytes": 505,
+   "bytes": 507,
    "path": "checks/rehearsal.json",
    "producer": "rehearsal",
    "redactions": 0,
    "required": true,
-   "sha256": "b8e0c6b9901ab64e8b73eb0a454d17032a0320b64eeba6d010df00d506e75aea",
+   "sha256": "d6c60b10b9a2def21ad2a2d24e76f8a44ababee48cc7f3cbd3c436678dff6d60",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [],
-   "bytes": 348,
+   "bytes": 357,
    "path": "compile/cross-compile.json",
    "producer": "cross-compile",
    "redactions": 0,
    "required": true,
-   "sha256": "451f64b7d5965f41dbf3462849adb982f0b1929d698d070ec3ea7eac6cb37d48",
+   "sha256": "ff2f2fcc5e2ff2dbfa346d7dab7c3dbc9d7af33bbef3a09e3cf6bab07149be52",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [],
-   "bytes": 64684,
+   "bytes": 144131,
    "path": "compile/bindings.json",
    "producer": "reuse-plan",
    "redactions": 0,
    "required": true,
-   "sha256": "d2b96e8240598f840eb5e6178b4db9e89666b78615f3c9621f507f04c28a0b97",
+   "sha256": "4847de189ec729646a3ef2e099143e6ed881ab18d9e76e34bae70c4ca7c6a548",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [
     {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 31268,
+   "bytes": 37816,
    "path": "publish/testpypi-rehearsal.json",
    "producer": "testpypi-rehearsal",
    "redactions": 0,
    "required": true,
-   "sha256": "c88dad6e49d3632a4b2e2e23b4927202135c6118f4c2d68670d238a19eeb111e",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal/rehearsal.json",
-   "source_sha256": "c88dad6e49d3632a4b2e2e23b4927202135c6118f4c2d68670d238a19eeb111e"
+   "sha256": "6f9d5c0fba10709e700a0b64411651763ba3658ebdb992d7126838495c0ce860",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal/rehearsal.json",
+   "source_sha256": "6f9d5c0fba10709e700a0b64411651763ba3658ebdb992d7126838495c0ce860"
   },
   {
    "against": [
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
-     "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
-    }
-   ],
-   "bytes": 5171,
-   "path": "publish/published-apple.json",
-   "producer": "published-apple",
-   "redactions": 0,
-   "required": true,
-   "sha256": "7ee3ffed0d70acb161e40de4372212650bc3f559c7ebd20c552c14a8e9abbd95",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/published-apple/published-report.json",
-   "source_sha256": "7ee3ffed0d70acb161e40de4372212650bc3f559c7ebd20c552c14a8e9abbd95"
-  },
-  {
-   "against": [
-    {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-     "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
-    },
-    {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-     "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
-    }
-   ],
-   "bytes": 7951,
-   "path": "publish/published-nvidia.json",
-   "producer": "published-nvidia",
-   "redactions": 0,
-   "required": true,
-   "sha256": "b4453141351297c0252edc24d884baa48aaba036741ababb54a338fdce189624",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/published-nvidia/published-report.json",
-   "source_sha256": "b4453141351297c0252edc24d884baa48aaba036741ababb54a338fdce189624"
-  },
-  {
-   "against": [
-    {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
-    }
-   ],
-   "bytes": 8372,
-   "path": "publish/published-amd.json",
-   "producer": "published-amd",
-   "redactions": 0,
-   "required": true,
-   "sha256": "7098329b813094a11759b7075c0f0fa913463ab2b513cc35d23dbde026f479c6",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/published-amd/published-report.json",
-   "source_sha256": "7098329b813094a11759b7075c0f0fa913463ab2b513cc35d23dbde026f479c6"
-  },
-  {
-   "against": [
-    {
-     "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-     "platform": "amd",
-     "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
     },
     {
-     "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-     "platform": "linux",
-     "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
-    },
-    {
-     "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "linux-meta",
-     "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
     },
     {
-     "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
      "platform": "macos",
-     "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
     },
     {
-     "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
      "platform": "nvidia",
-     "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
     }
    ],
-   "bytes": 784,
+   "bytes": 7231,
+   "path": "publish/published-check.json",
+   "producer": "published",
+   "redactions": 0,
+   "required": true,
+   "sha256": "a35d1157106d4e9306bc73aea0e3b6fb8e0f9d70e22e3af851053fbf94b0f24e",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/published-check/published-report.json",
+   "source_sha256": "a35d1157106d4e9306bc73aea0e3b6fb8e0f9d70e22e3af851053fbf94b0f24e"
+  },
+  {
+   "against": [
+    {
+     "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "amd",
+     "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+    },
+    {
+     "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "linux",
+     "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+    },
+    {
+     "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "linux-meta",
+     "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
+    },
+    {
+     "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+     "platform": "macos",
+     "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
+    },
+    {
+     "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+     "platform": "nvidia",
+     "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+    }
+   ],
+   "bytes": 778,
    "path": "publish/finish-line.json",
    "producer": "finish-line",
    "redactions": 0,
    "required": true,
-   "sha256": "9d79ecffe9932a8196779ed3274ec7444389ec2ac42edc11100d96bfc2e16147",
+   "sha256": "12bf1d468cb16d544981f873c63ac12d8e61b8a6634fda00412f312f64c02c67",
    "source": "derived",
    "source_sha256": null
   },
   {
    "against": [],
-   "bytes": 53282,
+   "bytes": 48419,
    "path": "soft-failures.json",
    "producer": "record",
    "redactions": 0,
    "required": false,
-   "sha256": "560a9df71d2ac9f462644eca458c52122cae42d469c0ec4929d3b3a6ebfc09f6",
-   "source": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/soft-failures.json",
-   "source_sha256": "560a9df71d2ac9f462644eca458c52122cae42d469c0ec4929d3b3a6ebfc09f6"
+   "sha256": "6eefe2011e516acad93d2fd2fb07228d8ff8b25bedb2e988ee1cd5d9f1e5aa61",
+   "source": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/soft-failures.json",
+   "source_sha256": "6eefe2011e516acad93d2fd2fb07228d8ff8b25bedb2e988ee1cd5d9f1e5aa61"
   }
  ],
  "references": [
   {
-   "bytes": 26432789,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/linux/final/mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed",
+   "bytes": 71960627,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/linux/final/mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e",
    "what": "wheel amd"
   },
   {
-   "bytes": 44583919,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/linux/final/mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c",
+   "bytes": 98183531,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/linux/final/mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa",
    "what": "wheel linux"
   },
   {
-   "bytes": 239434,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/linux/final/mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54",
+   "bytes": 367375,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/linux/final/mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a",
    "what": "wheel linux-meta"
   },
   {
-   "bytes": 75951568,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/macos/mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
-   "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1",
+   "bytes": 179070160,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/macos/mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+   "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d",
    "what": "wheel macos"
   },
   {
-   "bytes": 67275742,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/linux/final/mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
-   "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725",
+   "bytes": 177885011,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/linux/final/mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b",
    "what": "wheel nvidia"
   },
   {
-   "bytes": 4773235,
-   "ref": "9d70418446aa876bfd10ea5e7c19d31199610939:python/mojolearn/verify_reference/table.json",
-   "sha256": "8efc5b051f9382e2b2b147184af6be1a7d5a671990d635a20ad425cf515d3fe5",
+   "bytes": 10079567,
+   "ref": "99928525fe5c5719c3379c62ec9afdda32c60b3f:python/mojolearn/verify_reference/table.json",
+   "sha256": "ed9998afb35ea05aebf757064a8a0c13ec1785e532b2ebce6c52440a7fa1bc39",
    "what": "identity table"
   },
   {
-   "bytes": 621341,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/reuse/plan.json",
-   "sha256": "d0be3040a54df2be0d0dc2da0eaacc34f30bae1e64fb96de8a69d1967ffd4fae",
+   "bytes": 1442469,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/reuse/plan.json",
+   "sha256": "561cb650a03f8f2038b14f81ef9e512e7d9176c6a42d42a3d7c85fa9ae2032a4",
    "what": "reuse plan"
   },
   {
-   "bytes": 12219,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/legs/cuda-sm_80.provenance.json",
-   "sha256": "b728ecc8d55830d5c012ba96f89504aee675571fa6902660dafac0946c7f1eed",
+   "bytes": 21984,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/legs/cuda-sm_80.provenance.json",
+   "sha256": "8f785cd5d8638ecbee81fde6224a0849da030300620b21b603a3393e9afda46b",
    "what": "leg provenance cuda-sm_80"
   },
   {
-   "bytes": 12219,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/legs/cuda-sm_89.provenance.json",
-   "sha256": "db45562370fc6e5a65d89597eb25d2096b158f05262cd6a0b764023be012f4db",
+   "bytes": 21984,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/legs/cuda-sm_89.provenance.json",
+   "sha256": "c9a6fcb81d3632628844adbc072a99157189a14cfbc623561a5822734e0a551c",
    "what": "leg provenance cuda-sm_89"
   },
   {
-   "bytes": 12220,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/legs/hip-gfx942.provenance.json",
-   "sha256": "9a020405f343d90d936e3a21d547d42204debdfae966bd32538dcb6098f4a0b2",
+   "bytes": 21985,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/legs/hip-gfx942.provenance.json",
+   "sha256": "b194c695e5efb9164638a864771368e58c767b2655a0ed6de5d52bd20e0ae007",
    "what": "leg provenance hip-gfx942"
   },
   {
-   "bytes": 497,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/rehearsal.log",
-   "sha256": "f44ee45c69a4dfcfb08cdbdc1fc282d7b230e63f6ff6be8a5a42e366ed6425fe",
+   "bytes": 498,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/rehearsal.log",
+   "sha256": "97e565c85f64c7e9af4cdd952c6281f37dc4ecec1f7768e4f5e7e1c25a1928fa",
    "what": "log rehearsal.log"
   },
   {
-   "bytes": 2746,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-at-freeze.log",
-   "sha256": "9b68c585163de8e456215c64f9713af3ecef3002c5dbe308fe3550d747c67b62",
+   "bytes": 2853,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/identity-at-freeze.log",
+   "sha256": "639721a7fe3c80649b545781ffe357c3730fcc9bc12c467eb96d2d97a4081e13",
    "what": "log identity-at-freeze.log"
   },
   {
-   "bytes": 10559,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/identity-admit.log",
-   "sha256": "be6e8e8e43ebbfa3e56e212f61d3f2763512a2564a08a91f1d22dd86a637e929",
+   "bytes": 516973,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/identity-admit.log",
+   "sha256": "5bb00770ecf58c2a11d4180292277725b465bc028b575e69493b47e17ce11575",
    "what": "log identity-admit.log"
   },
   {
-   "bytes": 5098390,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/cross-compile.log",
-   "sha256": "61aedbc1294a71fc1d0a64eaabb7a691df882b38ef3fb6d7ec07ee2dc37bfaee",
-   "what": "log cross-compile.log"
-  },
-  {
-   "bytes": 12085,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/linux-pack.log",
-   "sha256": "66a2961290a5c827144411ce60869f725f4d7ab228763a65bf5d9414357842f7",
+   "bytes": 14309,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/linux-pack.log",
+   "sha256": "b5d15a09ba80d8c35809287d6c5c64301b5988a8bab0881fd8181603059c8ce0",
    "what": "log linux-pack.log"
   },
   {
-   "bytes": 13789196,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/macos-build.log",
-   "sha256": "6a7806ab494fb33ca4061b9f3eb8571ee7aa2311aa9ec3167bbc7f90f596a378",
+   "bytes": 413752,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/macos-build.log",
+   "sha256": "b22f09ef407aeb016c82f0e886552d0f5d3adf0e6d98e27397002a6f7537a361",
    "what": "log macos-build.log"
   },
   {
-   "bytes": 302,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple.log",
-   "sha256": "4cf31f202d2113bac29669bf89c1c7e90dc634e9eaf8607d995b6200dc65ebfd",
-   "what": "log gate-apple.log"
-  },
-  {
-   "bytes": 138556615,
-   "files": 5257,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-amd/9feb99a3181f7fe126eb-release-light-v1",
-   "tree_sha256": "7734b01b59497ed4445556da61e4718e2144933a699938e26461508bb8083fbc",
+   "bytes": 198389600,
+   "files": 6790,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-amd/15e33dccdc4f8db6eddf-release-light-v1",
+   "tree_sha256": "d08e151c56d62f943c17b2fa80aced22e9643c8926742dba1c58a2d484801729",
    "what": "gate report tree amd"
   },
   {
-   "bytes": 144862870,
-   "files": 4703,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-nvidia/c92469d260a8b3a5f70d-release-light-v1",
-   "tree_sha256": "cb54c7d27fa84fa4baf2aa1a2beb800a22c2581a15e96b9fddac9bbb1d9df57a",
+   "bytes": 225460955,
+   "files": 6720,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/gate-nvidia/16b7aafdf8b2fb7970b1-release-light-v1",
+   "tree_sha256": "3b8e3d43c2c341acb7a84910fe0203d7721e56c7378582954ac1b618c507e9ed",
    "what": "gate report tree nvidia"
   },
   {
-   "bytes": 696310721,
-   "files": 2682,
-   "path": "~/mojolearn-evidence/release/0.8.66/43b5f7c320e0/testpypi-rehearsal",
-   "tree_sha256": "29781729eb1e4a06129926f541e48ec014c088c5cdd74465265227a13f35a3a1",
+   "bytes": 704575471,
+   "files": 175,
+   "path": "~/mojolearn-evidence/release/0.9.0/87d64a5ac85b/testpypi-rehearsal",
+   "tree_sha256": "d61081d95396c58b4d89451575a91b9838aa0ef42e5a9608797d1cb3f3060c4a",
    "what": "TestPyPI rehearsal tree"
   },
   {
-   "fetch": "python3 tools/box_persist.py fetch --tag rel-0.8.66-gate-amd-20261108T173417Z-20261108T173434Z-1a2945",
+   "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6",
    "r2_key_root": "measurements/box-jobs",
-   "r2_tag": "rel-0.8.66-gate-amd-20261108T173417Z-20261108T173434Z-1a2945",
+   "r2_tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6",
    "what": "box job results in R2"
   },
   {
-   "fetch": "python3 tools/box_persist.py fetch --tag nvc-release-gate-20261108T173550Z-d9e995",
+   "fetch": "python3 tools/box_persist.py fetch --tag nvc-release-gate-20261202T124158Z-1b7160",
    "r2_key_root": "measurements/box-jobs",
-   "r2_tag": "nvc-release-gate-20261108T173550Z-d9e995",
-   "what": "box job results in R2"
-  },
-  {
-   "fetch": "python3 tools/box_persist.py fetch --tag rel-0.8.66-measuresmoke-amd-20261108T175812Z-20261108T175823Z-a1d273",
-   "r2_key_root": "measurements/box-jobs",
-   "r2_tag": "rel-0.8.66-measuresmoke-amd-20261108T175812Z-20261108T175823Z-a1d273",
-   "what": "box job results in R2"
-  },
-  {
-   "fetch": "python3 tools/box_persist.py fetch --tag nvc-release-gate-20261108T185908Z-f15c6d",
-   "r2_key_root": "measurements/box-jobs",
-   "r2_tag": "nvc-release-gate-20261108T185908Z-f15c6d",
+   "r2_tag": "nvc-release-gate-20261202T124158Z-1b7160",
    "what": "box job results in R2"
   }
  ],
  "release": {
-  "date": "2026-11-05",
-  "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-  "tag": "v0.8.66",
-  "tooling_commit": "12a5af7d89844e557c9d10f7783b854a745a6f85",
-  "version": "0.8.66",
-  "written_at": "2026-11-08T20:56:47Z"
+  "date": "2026-11-28",
+  "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+  "tag": "v0.9.0",
+  "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509",
+  "version": "0.9.0",
+  "written_at": "2026-12-02T22:19:11Z"
  },
  "schema": "mojolearn.release-evidence.v1",
  "tools": {
   "git": "git version 2.50.1 (Apple Git-155)",
   "machine": "arm64",
   "python": "3.14.6",
-  "release_evidence_py_sha256": "453d39527280c737003314417c24408896112f8ffddf5a2b01ddc1c05d47ead2",
-  "release_py_sha256": "149619b81e4a0887dd99200aa05fb282fff8e8da8df97498106a8f90f5316a36",
+  "release_evidence_py_sha256": "8a203857afbe87c14c2915a84dfd4b97b515429ed14c7658b2cb92de5a3d17ac",
+  "release_py_sha256": "d2d8748f724ae8cb9af32bd11546c9809f6caddd910c650bb181cfbb1ec51627",
   "system": "Darwin",
-  "tooling_commit": "12a5af7d89844e557c9d10f7783b854a745a6f85"
+  "tooling_commit": "a28876cfb965809021ece145122e48a7f264f509"
  },
  "wheels": [
   {
-   "file": "mojolearn_amd-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
    "platform": "amd",
    "published": true,
-   "sha256": "1cd7b953b9afcb5868137a5a23c6aa4f461929f888327164ec2612670b9ca9ed"
+   "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
   },
   {
-   "file": "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
    "platform": "linux",
    "published": true,
-   "sha256": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c"
+   "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
   },
   {
-   "file": "mojolearn-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "file": "mojolearn-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
    "platform": "linux-meta",
    "published": true,
-   "sha256": "8bdfdf1afce524cda26d9caa775adf674549fe31a786d719fb404e9a7e9e3d54"
+   "sha256": "8e57821e5ebda4a7e65c946dd97253cdd16f4214753c68d9e437979798fd222a"
   },
   {
-   "file": "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl",
+   "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
    "platform": "macos",
    "published": true,
-   "sha256": "72ae6ae0007c6a0fe2adf59ddd9a8be44ce055f27c795df593e9f9067d524ac1"
+   "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
   },
   {
-   "file": "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl",
+   "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
    "platform": "nvidia",
    "published": true,
-   "sha256": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+   "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
   }
  ]
 }

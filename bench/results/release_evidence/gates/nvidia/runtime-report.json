@@ -5,17 +5,17 @@
   "vendor": "nvidia",
   "backend": "cuda",
   "numeric_mode": "identical",
-  "source_revision": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
-  "test_revision": "43b5f7c320e0942bdef8c212917b440d1ab1d513",
+  "source_revision": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+  "test_revision": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
   "device_class": "nvidia-sm_89",
   "wheels": {
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl": "c8775ebcd0cc8095806b33b6cc57667dd310147a701e4629fded608384f6c12c",
-    "mojolearn_nvidia-0.8.66-py3-none-manylinux_2_35_x86_64.whl": "9f18a484053facae329e3f606cef3f5c42966e98d6c1bcbc4850c34e4379e725"
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa",
+    "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
   },
   "units": {
     "reused": 0,
-    "run": 73,
-    "failed": 62
+    "run": 74,
+    "failed": 58
   },
   "unit_rows": [
     {
@@ -46,13 +46,13 @@
       "unit": "test_training_device_native_allocator.py",
       "decision": "run",
       "rule": null,
-      "status": "passed"
+      "status": "failed"
     },
     {
       "unit": "test_native_owner_builtin_identity.py",
       "decision": "run",
       "rule": null,
-      "status": "passed"
+      "status": "failed"
     },
     {
       "unit": "test_cache_release_native.py",
@@ -76,7 +76,7 @@
       "unit": "test_not_fitted_native_lifetime.py",
       "decision": "run",
       "rule": null,
-      "status": "passed"
+      "status": "failed"
     },
     {
       "unit": "test_cache_upload_native.py",
@@ -85,7 +85,7 @@
       "status": "failed"
     },
     {
-      "unit": "test_cache_key_native.py",
+      "unit": "test_device_cache_native_state.py",
       "decision": "run",
       "rule": null,
       "status": "failed"
@@ -106,13 +106,13 @@
       "unit": "test_training_cross_entropy_public_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_training_embedding_public_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_training_rms_public_native.py",
@@ -133,7 +133,13 @@
       "status": "failed"
     },
     {
-      "unit": "test_native_scalar_decode_public.py",
+      "unit": "test_trees_boundary.py",
+      "decision": "run",
+      "rule": null,
+      "status": "failed"
+    },
+    {
+      "unit": "test_neighbors_boundary.py",
       "decision": "run",
       "rule": null,
       "status": "failed"
@@ -172,7 +178,7 @@
       "unit": "test_iforest_depth_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_cache_supports_native.py",
@@ -184,7 +190,7 @@
       "unit": "test_cache_get_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_cache_stats_native.py",
@@ -244,7 +250,7 @@
       "unit": "test_host_density_hash_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_native_process_pool.py",
@@ -262,7 +268,7 @@
       "unit": "test_classical_archive_reader_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_classical_archive_writer_native.py",
@@ -274,7 +280,7 @@
       "unit": "test_host_density_save_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_standard_scaler_native_lifecycle.py",
@@ -388,13 +394,13 @@
       "unit": "test_host_logistic_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_host_svr_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_host_svc_native.py",
@@ -412,7 +418,7 @@
       "unit": "test_host_iforest_native.py",
       "decision": "run",
       "rule": null,
-      "status": "failed"
+      "status": "passed"
     },
     {
       "unit": "test_native_meta_public_boundary.py",
@@ -442,7 +448,7 @@
       "unit": "test_native_search_dispatch.py",
       "decision": "run",
       "rule": null,
-      "status": "passed"
+      "status": "failed"
     },
     {
       "unit": "test_native_cv_scorers.py",
@@ -454,257 +460,241 @@
       "unit": "test_native_cv_outputs.py",
       "decision": "run",
       "rule": null,
-      "status": "passed"
+      "status": "failed"
     }
   ],
   "failed_units": [
     {
       "unit": "test_host_density_constructors_native.py",
-      "reason": "unit test_host_density_constructors_native.py over its budget of 390 s (stopped after 390.2 s)"
+      "reason": "unit test_host_density_constructors_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_optimizer_native_scalar_constructors.py",
-      "reason": "unit test_optimizer_native_scalar_constructors.py over its budget of 120 s (stopped after 120.8 s)"
+      "reason": "unit test_optimizer_native_scalar_constructors.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_optimizer_native_config_order.py",
-      "reason": "unit test_optimizer_native_config_order.py over its budget of 120 s (stopped after 120.9 s)"
+      "reason": "unit test_optimizer_native_config_order.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_device_rows_metadata_native.py",
-      "reason": "unit test_device_rows_metadata_native.py over its budget of 210 s (stopped after 211.1 s)"
+      "reason": "unit test_device_rows_metadata_native.py not started: the whole-run budget of 5160 s was spent"
+    },
+    {
+      "unit": "test_training_device_native_allocator.py",
+      "reason": "unit test_training_device_native_allocator.py not started: the whole-run budget of 5160 s was spent"
+    },
+    {
+      "unit": "test_native_owner_builtin_identity.py",
+      "reason": "unit test_native_owner_builtin_identity.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_cache_release_native.py",
-      "reason": "unit test_cache_release_native.py over its budget of 120 s (stopped after 120.6 s)"
+      "reason": "unit test_cache_release_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_resident_lifecycle_native.py",
-      "reason": "unit test_resident_lifecycle_native.py over its budget of 150 s (stopped after 159.6 s)"
+      "reason": "unit test_resident_lifecycle_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_classical_exceptions_native_owner.py",
-      "reason": "unit test_classical_exceptions_native_owner.py over its budget of 120 s (stopped after 120.9 s)"
+      "reason": "unit test_classical_exceptions_native_owner.py not started: the whole-run budget of 5160 s was spent"
+    },
+    {
+      "unit": "test_not_fitted_native_lifetime.py",
+      "reason": "unit test_not_fitted_native_lifetime.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_cache_upload_native.py",
-      "reason": "unit test_cache_upload_native.py over its budget of 210 s (stopped after 210.2 s)"
+      "reason": "unit test_cache_upload_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
-      "unit": "test_cache_key_native.py",
-      "reason": "unit test_cache_key_native.py over its budget of 120 s (stopped after 120.9 s)"
+      "unit": "test_device_cache_native_state.py",
+      "reason": "unit test_device_cache_native_state.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_late_numpy_native_metadata.py",
-      "reason": "unit test_late_numpy_native_metadata.py over its budget of 135 s (stopped after 136.0 s)"
+      "reason": "unit test_late_numpy_native_metadata.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_optimizer_native_container_admission.py",
-      "reason": "unit test_optimizer_native_container_admission.py over its budget of 120 s (stopped after 120.8 s)"
-    },
-    {
-      "unit": "test_training_cross_entropy_public_native.py",
-      "reason": "unit test_training_cross_entropy_public_native.py over its budget of 795 s (stopped after 796.1 s)"
-    },
-    {
-      "unit": "test_training_embedding_public_native.py",
-      "reason": "unit test_training_embedding_public_native.py over its budget of 555 s (stopped after 556.6 s)"
+      "reason": "unit test_optimizer_native_container_admission.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_training_rms_public_native.py",
-      "reason": "unit test_training_rms_public_native.py over its budget of 405 s (stopped after 406.8 s)"
+      "reason": "unit test_training_rms_public_native.py over its budget of 211 s (240 s serial x 2 units sharing its GPU) (stopped after 212.0 s; clipped by the whole-run budget)"
     },
     {
       "unit": "test_training_scalar_buffer_native.py",
-      "reason": "unit test_training_scalar_buffer_native.py over its budget of 345 s (stopped after 348.0 s)"
+      "reason": "unit test_training_scalar_buffer_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_training_linear_public_native.py",
-      "reason": "unit test_training_linear_public_native.py over its budget of 255 s (stopped after 258.6 s)"
+      "reason": "unit test_training_linear_public_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
-      "unit": "test_native_scalar_decode_public.py",
-      "reason": "unit test_native_scalar_decode_public.py over its budget of 375 s (stopped after 377.9 s)"
+      "unit": "test_trees_boundary.py",
+      "reason": "unit test_trees_boundary.py over its budget of 230 s (263 s serial x 2 units sharing its GPU) (stopped after 231.1 s; clipped by the whole-run budget)"
+    },
+    {
+      "unit": "test_neighbors_boundary.py",
+      "reason": "unit test_neighbors_boundary.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_sequential_native_buffers.py",
-      "reason": "unit test_sequential_native_buffers.py over its budget of 150 s (stopped after 159.5 s)"
+      "reason": "unit test_sequential_native_buffers.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_samba_native_admission.py",
-      "reason": "unit test_samba_native_admission.py over its budget of 120 s (stopped after 121.0 s)"
+      "reason": "unit test_samba_native_admission.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_sequential_native_admission.py",
-      "reason": "unit test_sequential_native_admission.py over its budget of 120 s (stopped after 126.5 s)"
-    },
-    {
-      "unit": "test_iforest_depth_native.py",
-      "reason": "unit test_iforest_depth_native.py over its budget of 525 s (stopped after 527.2 s)"
+      "reason": "unit test_sequential_native_admission.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_cache_supports_native.py",
-      "reason": "unit test_cache_supports_native.py over its budget of 180 s (stopped after 181.2 s)"
-    },
-    {
-      "unit": "test_cache_get_native.py",
-      "reason": "unit test_cache_get_native.py over its budget of 600 s (stopped after 600.4 s)"
+      "reason": "unit test_cache_supports_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_cache_stats_native.py",
-      "reason": "unit test_cache_stats_native.py over its budget of 120 s (stopped after 122.2 s)"
+      "reason": "unit test_cache_stats_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_cache_lifecycle_native.py",
-      "reason": "unit test_cache_lifecycle_native.py over its budget of 120 s (stopped after 122.2 s)"
+      "reason": "unit test_cache_lifecycle_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_scaler_complex_warning_native.py",
-      "reason": "unit test_scaler_complex_warning_native.py over its budget of 120 s (stopped after 122.5 s)"
+      "reason": "unit test_scaler_complex_warning_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_device_rows_materialize_native.py",
-      "reason": "unit test_device_rows_materialize_native.py over its budget of 375 s (stopped after 377.2 s)"
+      "reason": "unit test_device_rows_materialize_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_sequence_shutdown_native.py",
-      "reason": "unit test_sequence_shutdown_native.py over its budget of 120 s (stopped after 120.6 s)"
+      "reason": "unit test_sequence_shutdown_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_optimizer_native_step_errors.py",
-      "reason": "unit test_optimizer_native_step_errors.py over its budget of 120 s (stopped after 120.7 s)"
+      "reason": "unit test_optimizer_native_step_errors.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_training_device_native_rollback.py",
-      "reason": "unit test_training_device_native_rollback.py over its budget of 120 s (stopped after 125.0 s)"
+      "reason": "unit test_training_device_native_rollback.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_training_device_native_finalizer.py",
-      "reason": "unit test_training_device_native_finalizer.py over its budget of 120 s (stopped after 121.4 s)"
+      "reason": "unit test_training_device_native_finalizer.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_archive_unicode_native.py",
-      "reason": "unit test_archive_unicode_native.py over its budget of 360 s (stopped after 361.0 s)"
-    },
-    {
-      "unit": "test_host_density_hash_native.py",
-      "reason": "unit test_host_density_hash_native.py over its budget of 450 s (stopped after 450.4 s)"
+      "reason": "unit test_archive_unicode_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_native_process_pool.py",
-      "reason": "unit test_native_process_pool.py over its budget of 120 s (stopped after 120.6 s)"
+      "reason": "unit test_native_process_pool.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_native_parallel_cv_wire.py",
-      "reason": "unit test_native_parallel_cv_wire.py over its budget of 165 s (stopped after 166.1 s)"
-    },
-    {
-      "unit": "test_classical_archive_reader_native.py",
-      "reason": "unit test_classical_archive_reader_native.py over its budget of 585 s (stopped after 585.4 s)"
+      "reason": "unit test_native_parallel_cv_wire.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_classical_archive_writer_native.py",
-      "reason": "unit test_classical_archive_writer_native.py over its budget of 240 s (stopped after 240.4 s)"
-    },
-    {
-      "unit": "test_host_density_save_native.py",
-      "reason": "unit test_host_density_save_native.py over its budget of 630 s (stopped after 631.2 s)"
+      "reason": "unit test_classical_archive_writer_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_standard_scaler_native_lifecycle.py",
-      "reason": "unit test_standard_scaler_native_lifecycle.py over its budget of 195 s (stopped after 201.2 s)"
+      "reason": "unit test_standard_scaler_native_lifecycle.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_minmax_scaler_native_lifecycle.py",
-      "reason": "unit test_minmax_scaler_native_lifecycle.py over its budget of 225 s (stopped after 230.0 s)"
+      "reason": "unit test_minmax_scaler_native_lifecycle.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_robust_scaler_native_lifecycle.py",
-      "reason": "unit test_robust_scaler_native_lifecycle.py over its budget of 210 s (stopped after 210.8 s)"
+      "reason": "unit test_robust_scaler_native_lifecycle.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_maxabs_scaler_native_transport.py",
-      "reason": "unit test_maxabs_scaler_native_transport.py over its budget of 135 s (stopped after 137.5 s)"
+      "reason": "unit test_maxabs_scaler_native_transport.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_robust_scaler_native_transport.py",
-      "reason": "unit test_robust_scaler_native_transport.py over its budget of 120 s (stopped after 121.8 s)"
+      "reason": "unit test_robust_scaler_native_transport.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_scaler_rows_snapshot_native.py",
-      "reason": "unit test_scaler_rows_snapshot_native.py over its budget of 120 s (stopped after 120.6 s)"
+      "reason": "unit test_scaler_rows_snapshot_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_optimizer_native_array_ownership.py",
-      "reason": "unit test_optimizer_native_array_ownership.py over its budget of 120 s (stopped after 120.8 s)"
+      "reason": "unit test_optimizer_native_array_ownership.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_samba_step_native.py",
-      "reason": "unit test_samba_step_native.py over its budget of 120 s (stopped after 126.7 s)"
+      "reason": "unit test_samba_step_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_samba_inference_native.py",
-      "reason": "unit test_samba_inference_native.py over its budget of 120 s (stopped after 125.2 s)"
+      "reason": "unit test_samba_inference_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_samba_checkpoint_native.py",
-      "reason": "unit test_samba_checkpoint_native.py over its budget of 120 s (stopped after 125.3 s)"
+      "reason": "unit test_samba_checkpoint_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_sequential_native_execution.py",
-      "reason": "unit test_sequential_native_execution.py over its budget of 120 s (stopped after 125.2 s)"
+      "reason": "unit test_sequential_native_execution.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_sequential_native_checkpoint.py",
-      "reason": "unit test_sequential_native_checkpoint.py over its budget of 120 s (stopped after 123.4 s)"
+      "reason": "unit test_sequential_native_checkpoint.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_generator_draw_native.py",
-      "reason": "unit test_generator_draw_native.py over its budget of 120 s (stopped after 120.7 s)"
+      "reason": "unit test_generator_draw_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_generation_native.py",
-      "reason": "unit test_generation_native.py over its budget of 120 s (stopped after 123.3 s)"
+      "reason": "unit test_generation_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_native_owner_qualification.py",
-      "reason": "unit test_native_owner_qualification.py over its budget of 120 s (stopped after 122.9 s)"
+      "reason": "unit test_native_owner_qualification.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_host_inference_native.py",
-      "reason": "unit test_host_inference_native.py over its budget of 420 s (stopped after 421.9 s)"
-    },
-    {
-      "unit": "test_host_logistic_native.py",
-      "reason": "unit test_host_logistic_native.py over its budget of 780 s (stopped after 781.2 s)"
-    },
-    {
-      "unit": "test_host_svr_native.py",
-      "reason": "unit test_host_svr_native.py over its budget of 600 s (stopped after 601.3 s)"
-    },
-    {
-      "unit": "test_host_iforest_native.py",
-      "reason": "unit test_host_iforest_native.py over its budget of 810 s (stopped after 811.1 s)"
+      "reason": "unit test_host_inference_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_native_meta_public_boundary.py",
-      "reason": "unit test_native_meta_public_boundary.py over its budget of 120 s (stopped after 125.2 s)"
+      "reason": "unit test_native_meta_public_boundary.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_meta_native.py",
-      "reason": "unit test_meta_native.py over its budget of 120 s (stopped after 124.9 s)"
+      "reason": "unit test_meta_native.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_native_cv_lda.py",
-      "reason": "unit test_native_cv_lda.py over its budget of 120 s (stopped after 122.6 s)"
+      "reason": "unit test_native_cv_lda.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_native_cv_gbdt_nb.py",
-      "reason": "unit test_native_cv_gbdt_nb.py over its budget of 120 s (stopped after 122.5 s)"
+      "reason": "unit test_native_cv_gbdt_nb.py not started: the whole-run budget of 5160 s was spent"
+    },
+    {
+      "unit": "test_native_search_dispatch.py",
+      "reason": "unit test_native_search_dispatch.py not started: the whole-run budget of 5160 s was spent"
     },
     {
       "unit": "test_native_cv_scorers.py",
-      "reason": "unit test_native_cv_scorers.py over its budget of 210 s (stopped after 216.1 s)"
+      "reason": "unit test_native_cv_scorers.py not started: the whole-run budget of 5160 s was spent"
+    },
+    {
+      "unit": "test_native_cv_outputs.py",
+      "reason": "unit test_native_cv_outputs.py not started: the whole-run budget of 5160 s was spent"
     }
   ],
   "coverage": [
@@ -712,8 +702,8 @@
       "id": "constructors",
       "status": "failed",
       "exit_code": 1,
-      "expected": 10,
-      "completed": 10,
+      "expected": 0,
+      "completed": 0,
       "failed": 0,
       "skipped": 0,
       "not_applicable": 0,
@@ -734,14 +724,14 @@
       "id": "input preparation",
       "status": "failed",
       "exit_code": 1,
-      "expected": 601,
-      "completed": 601,
+      "expected": 1176,
+      "completed": 1176,
       "failed": 0,
       "skipped": 0,
       "not_applicable": 0,
       "files": [
         "test_cache_upload_native.py",
-        "test_cache_key_native.py",
+        "test_device_cache_native_state.py",
         "test_late_numpy_native_metadata.py",
         "test_optimizer_native_container_admission.py",
         "test_training_cross_entropy_public_native.py",
@@ -749,7 +739,8 @@
         "test_training_rms_public_native.py",
         "test_training_scalar_buffer_native.py",
         "test_training_linear_public_native.py",
-        "test_native_scalar_decode_public.py",
+        "test_trees_boundary.py",
+        "test_neighbors_boundary.py",
         "test_host_kde_fit_native.py",
         "test_host_iforest_fit_native.py",
         "test_sequential_native_buffers.py",
@@ -762,8 +753,8 @@
       "id": "workers and callbacks",
       "status": "failed",
       "exit_code": 1,
-      "expected": 0,
-      "completed": 0,
+      "expected": 327,
+      "completed": 327,
       "failed": 0,
       "skipped": 0,
       "not_applicable": 0,
@@ -788,8 +779,8 @@
       "id": "consumed outputs",
       "status": "failed",
       "exit_code": 1,
-      "expected": 1876,
-      "completed": 1876,
+      "expected": 2847,
+      "completed": 2847,
       "failed": 0,
       "skipped": 0,
       "not_applicable": 0,
@@ -826,8 +817,8 @@
       "id": "supported built-in estimator combinations",
       "status": "failed",
       "exit_code": 1,
-      "expected": 9,
-      "completed": 9,
+      "expected": 0,
+      "completed": 0,
       "failed": 0,
       "skipped": 0,
       "not_applicable": 0,
@@ -843,607 +834,616 @@
     }
   ],
   "coverage_without_tests": [
-    "workers and callbacks"
+    "constructors",
+    "supported built-in estimator combinations"
   ],
-  "cases": 2496,
+  "cases": 4350,
   "status": "failed",
   "exit_code": 1,
   "evidence": [
     {
       "path": "coverage.json",
-      "sha256": "4f687b536603b67e3c1fd81c7375dfbb14824826a8fc84c38ac8858af3f9ebca"
+      "sha256": "cf10d457ce4c29428bdd298787e1fab5f8574dcd0447b2298d956b0b2b00a465"
     },
     {
       "path": "request.json",
-      "sha256": "d199503bc67842ae204ce534b095da406c82e5225fe233e1cf1e0f4be46c9331"
+      "sha256": "f2c21ba313f0cad21236ff8988e33b8734a40db6dd7b94011a4dd98ac6c5f509"
     },
     {
       "path": "qualify/units.json",
-      "sha256": "67d0a390c5fd65b90a3f28c6d0211cfdd055999504693e7600ff85a95a16b83d"
+      "sha256": "8b89e0ebc0e42e86969fdbe00ec12ca4ec429418cbf91bacb4a75ba29618ef58"
     },
     {
       "path": "qualify/units/test_host_density_constructors_native.py.json",
-      "sha256": "28a7ed40c04ebb533cac98c46b2c5656058df9d462e39c4169988ba3ea2d7ac3"
+      "sha256": "bb636ff7435afbd32a6dfe16a08c8b915dafd2dcd4116d471fc0851af5fcdd40"
     },
     {
       "path": "qualify/units/test_host_density_constructors_native.tests.xml",
-      "sha256": "9da0edd63e34afe00243baf2b8e2fd48b2127aa0cb6b7c341eee87d173097087"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_optimizer_native_scalar_constructors.py.json",
-      "sha256": "aec185c85bfd5c8c024cb1a63a0e9e1087f34d0f2ec9309de722211e575f8d07"
+      "sha256": "737ea587608d59bbaa29e746964d632e24f12a65860dd79e4781545b88e629e5"
     },
     {
       "path": "qualify/units/test_optimizer_native_scalar_constructors.tests.xml",
-      "sha256": "d79d71b67ce0f5c2546d3f4b0283dce3ddb07a2a2fef86e46dc775602c5bf3a5"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_optimizer_native_config_order.py.json",
-      "sha256": "e94f02f36ff2be13e1e273d55f9353ad18e13f55e67c899b61cf98eb7618dcc3"
+      "sha256": "ac8a5d7bfa382c7ecaee1159282462b0bc8c590ac1e1be9846ab461fa9fd1d39"
     },
     {
       "path": "qualify/units/test_optimizer_native_config_order.tests.xml",
-      "sha256": "04fddfa5c246c245a86b644b2c34f5b534ebc2381f35054a19a89eedfdbac467"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_device_rows_metadata_native.py.json",
-      "sha256": "d2588be3b24ebef7cea45b4d11cdd9e73020a6c1f095748ee1dd3ca8281d386d"
+      "sha256": "a1aea4a22401a88f72afe784d15608163c9f6baba764278858079564baca6d85"
     },
     {
       "path": "qualify/units/test_device_rows_metadata_native.tests.xml",
-      "sha256": "64553b5e565abbee6fa6935a39e1b44a2e413927eefd5c4f3fb0b9be06b0a1c6"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_training_device_native_allocator.py.json",
-      "sha256": "be4f9dbed0bf5c58b64e678fb663bd116e0bf53994c6e1cc9565dca67a16a36c"
+      "sha256": "a3ffc759832d158814a9c12d34736705f81134c0b94a2fa091836743a155d642"
     },
     {
       "path": "qualify/units/test_training_device_native_allocator.tests.xml",
-      "sha256": "2ad48d16799c0ec8608ba6a932436e1ab6521e104bd035296824b02cc33406ea"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_owner_builtin_identity.py.json",
-      "sha256": "822acae14c814de26d8d0508db340b245f082af4fc9a2ad50b05fa64e78a4de5"
+      "sha256": "d2d405df69cf38f777188183ba70fcff695f87439240b26e669227a2493c21fb"
     },
     {
       "path": "qualify/units/test_native_owner_builtin_identity.tests.xml",
-      "sha256": "f0b00c36f47a3ce6c5bf94055f9c3d7bd0e0154c4cfdf5b6a46fb9e71f5ab42b"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_cache_release_native.py.json",
-      "sha256": "54481d821efd843d331fe98317792f23593c803bf7d4210a6cbbef90f9055ca9"
+      "sha256": "ded7c770420ab346eaff81222dde97bf8e708afb8679b19003a72decf0535168"
     },
     {
       "path": "qualify/units/test_cache_release_native.tests.xml",
-      "sha256": "5f992437f8dbba7f2e4f97a554144e6013f048b5c6ce21520c2d79fbe1d47ed1"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_resident_lifecycle_native.py.json",
-      "sha256": "afda719f66d1d4c9a2c058d2d10b6502d322169607e86053dc629e5d636da6c8"
+      "sha256": "94b321aacb03ab5ed0d2dde6d49e23f33fe69412f40612da852c761ba0b5e31b"
     },
     {
       "path": "qualify/units/test_resident_lifecycle_native.tests.xml",
-      "sha256": "aff2d4a163d0763aaad06c99fd174e1714aa54c18905cc3188d81b1b3c9683b7"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_classical_exceptions_native_owner.py.json",
-      "sha256": "176133744a54b9f5bc813cf199b21460e8da2cfc9eb1d222f26bdb393b13613b"
+      "sha256": "c2f549cb4c129657fb7fd12fe22691afa0ea611b59e378f130ba851cb174aba1"
     },
     {
       "path": "qualify/units/test_classical_exceptions_native_owner.tests.xml",
-      "sha256": "71c00376149fce4053c078c6c6c50cb25f26dd3bfb368097d977cac18309b920"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_not_fitted_native_lifetime.py.json",
-      "sha256": "9a932e2cf80ccae2273ab99199f77bd2c4ed4f6444d29aeba7eafd6b4d691207"
+      "sha256": "3b177e991af7d3efbd06195d8f636dbe915afa2a39ce861ea6e7dc356a523dc0"
     },
     {
       "path": "qualify/units/test_not_fitted_native_lifetime.tests.xml",
-      "sha256": "b3e2b239045c07e1f060ab23e9c9de5a7d7a72255c3919097ca20277abb0b78a"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_cache_upload_native.py.json",
-      "sha256": "876040d5b8e35d697ace91afb61216bc154aad6991f00685f744a65aacb324ba"
+      "sha256": "64e54553aedb6377de2195e7c8f0202b8c9829c88c45b48e342dd937789bab5f"
     },
     {
       "path": "qualify/units/test_cache_upload_native.tests.xml",
-      "sha256": "ab66d4f2220fa6814ed175f1f454e00b314b9a967b3e98e13f679576f12cc000"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
-      "path": "qualify/units/test_cache_key_native.py.json",
-      "sha256": "db1135f6d3bf21a227361cf1f2618da5e5f20b52aebc65b362cb7db91ee09337"
+      "path": "qualify/units/test_device_cache_native_state.py.json",
+      "sha256": "426c5c3c38af23c14cbbba6e6ac383cd84960aaa7592d5fe711ab2f5097308d7"
     },
     {
-      "path": "qualify/units/test_cache_key_native.tests.xml",
-      "sha256": "5d696481166e15a6b2b3a6b50d62ab25d8828c7552986f8381d5a95710bf0fa8"
+      "path": "qualify/units/test_device_cache_native_state.tests.xml",
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_late_numpy_native_metadata.py.json",
-      "sha256": "c3a55d121b2a4e00e85d9403266591a9a5c5a449670b8afed1e6d06cebe8cc74"
+      "sha256": "5d31c1f1c987d0cb024aaf98efba573cc641af0815eb2022e00b55ed1e020e68"
     },
     {
       "path": "qualify/units/test_late_numpy_native_metadata.tests.xml",
-      "sha256": "d92ccf8ac19597a32427b0bc1fe638760ab2bff2bc233ff38b0e609a6ee58030"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_optimizer_native_container_admission.py.json",
-      "sha256": "3ae2e3eeaab69b26a8d47cc5a17df06a2a6bed666e6ea2c4f96dc4ae427b3540"
+      "sha256": "6772f6e94c4a9124079917cdc2c515b1b75f65b77922127362b204ae5e92c603"
     },
     {
       "path": "qualify/units/test_optimizer_native_container_admission.tests.xml",
-      "sha256": "6be9abbd676093c7382bfcf6b0bbdf2620686df6f2a1b76ecea18bdfbb3e778d"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_training_cross_entropy_public_native.py.json",
-      "sha256": "ae794e7d43c15a3bd3a7fdf39ea1411eec3096c5ba056afc4ed6ef9a564ea931"
+      "sha256": "ee55ee74d112110ad8e221ee8678372679fc7fde0c4983da1f1f60cbf568fb08"
     },
     {
       "path": "qualify/units/test_training_cross_entropy_public_native.tests.xml",
-      "sha256": "075b8b7ec604d9a2eb37c2dade20c6e704224b67097fac93b94819a5a9e745f4"
+      "sha256": "98c5f22bd80a817c9c4fd68aa22c2008d62fd25e73acce383db58b370c9d4e99"
     },
     {
       "path": "qualify/units/test_training_embedding_public_native.py.json",
-      "sha256": "68e1c1a3f791406a2a82284ebdbb0fd61399290e01b031857b8b6a5bbc5a24c3"
+      "sha256": "ed35b128852e97a0de727acb68c8a442ee69d2ccf87a3aeb3faa30523ccb0b01"
     },
     {
       "path": "qualify/units/test_training_embedding_public_native.tests.xml",
-      "sha256": "a169d684c548e2f32b00a5730b14ed97aac31b81683b7b87a2b5f7aa25bcca35"
+      "sha256": "df2815b805260ed2e758084a3afdf277f794a7782245257f146626af2ac5bfe2"
     },
     {
       "path": "qualify/units/test_training_rms_public_native.py.json",
-      "sha256": "a891c9b26e8a1d1d31a8f910fc426599e0199a443e0844ccfd5d5b766d7b69c6"
+      "sha256": "3ae9eead46619b06eabda1d92b3ebe3f52bf6126d66c0c1efb097cb9623596f1"
     },
     {
       "path": "qualify/units/test_training_rms_public_native.tests.xml",
-      "sha256": "94e4b215f8d24c1bc04b4cd3f03a7bec075e5c39ee72a2a2273843cde3f3f691"
+      "sha256": "039acaf38e74f7ddd669986ddc7dddae77d1056afc1961757331785da24344fe"
     },
     {
       "path": "qualify/units/test_training_scalar_buffer_native.py.json",
-      "sha256": "46b4b738ff11b2cb3f7efe3b42e9694d6a29f9bd58f6eb6fb3b8192797d30fd2"
+      "sha256": "6e950f5830b7e44759a178e1d1433ba28db1e393d8653a884fbc926c8c88535d"
     },
     {
       "path": "qualify/units/test_training_scalar_buffer_native.tests.xml",
-      "sha256": "dea7fb84fe05c1c3bd9b90808aa839c3a731e31933a470aa7571d53d8ac79cc7"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_training_linear_public_native.py.json",
-      "sha256": "0b8198d9f88dae2598a389c0c769d213d421de255c8225f61ad219fb69d6b82f"
+      "sha256": "972468cc428533341dd10fa9b7d8bb146c0038b2facdb37813e930a54683eb2b"
     },
     {
       "path": "qualify/units/test_training_linear_public_native.tests.xml",
-      "sha256": "33a5e285e4895d55c1b24f05e82e7bd95899d32eb2c36b3d5fdb561f3932769b"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
-      "path": "qualify/units/test_native_scalar_decode_public.py.json",
-      "sha256": "a8b3de97b67499c374e74c3b47be4a6d88397a5a7c1023710751789525948b80"
+      "path": "qualify/units/test_trees_boundary.py.json",
+      "sha256": "daf0eeba4f89329f857d3d6d6ea67235396d894ac5d3de7286cc94a783135e42"
     },
     {
-      "path": "qualify/units/test_native_scalar_decode_public.tests.xml",
-      "sha256": "edd76e20dba0162d402c8988c09c7002b41ae42fbb0078082a66f91698f3b913"
+      "path": "qualify/units/test_trees_boundary.tests.xml",
+      "sha256": "6461437d1e010c4e64a7e37a7ec29892b1551cc4bd73ea1b2de1d3e5651c353d"
+    },
+    {
+      "path": "qualify/units/test_neighbors_boundary.py.json",
+      "sha256": "ca34c78efd998e60cc798526e0f487a8a004bd8ecdaa68345fff26e98d175b8f"
+    },
+    {
+      "path": "qualify/units/test_neighbors_boundary.tests.xml",
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_host_kde_fit_native.py.json",
-      "sha256": "fddcd40279dcfc6a6925db1e9883c402515f3ad937e4cb78e1687d0d225caf94"
+      "sha256": "269206a6401caff0551cd08af2825b7aa6f6305a800689189ddf68f29e3a71f6"
     },
     {
       "path": "qualify/units/test_host_kde_fit_native.tests.xml",
-      "sha256": "cd5a13a51cd6ed664cfe033d163519a9b13c2b15fda13d793aa7656a9560ec59"
+      "sha256": "d1f6f2648b0e47e099a31da4120302911c03d16a0d1a8bf32380ae134e708c6d"
     },
     {
       "path": "qualify/units/test_host_iforest_fit_native.py.json",
-      "sha256": "548923c203df428c34f408b3c749db0790000b7a2c6cb66ec4ce3a4a747af659"
+      "sha256": "3f80a6cefa6dc1c96681e3829ceef4b8a4b14b8e82ff4de70a34a127e1db923f"
     },
     {
       "path": "qualify/units/test_host_iforest_fit_native.tests.xml",
-      "sha256": "8f00e347f33bb3a4837550408a978b78f670f9f0e44cee1ff6a1811efb661032"
+      "sha256": "5df058d593ce0c4bfa32e3c74dd07e9d6559b083a9df1f5330e6a98fb5c20d5d"
     },
     {
       "path": "qualify/units/test_sequential_native_buffers.py.json",
-      "sha256": "4eb35065d055a633010228bf4f41ded6015acefeb5b8d3072e52ed31f72abf9f"
+      "sha256": "b99a19ee00f98c26fb5a380678f6083708225a3379fb4461e1e638449c1663a4"
     },
     {
       "path": "qualify/units/test_sequential_native_buffers.tests.xml",
-      "sha256": "b954f90e9983cf9cc627702e61d774f26c9cfb0b4c7f27d013595847e644c6b7"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_samba_native_admission.py.json",
-      "sha256": "a9fc20cce2e1d398825c513e12228ce996a4df035fa169130d9308f13638ba99"
+      "sha256": "ae2ddfbedd2717c2200d4985d460de49c16fbe07ed0d8f8167ff26a062f7c4a3"
     },
     {
       "path": "qualify/units/test_samba_native_admission.tests.xml",
-      "sha256": "642573ac5f7bc10fe710c896f5b6775092de789fbdf1f53b30d8857779b4b11b"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_sequential_native_admission.py.json",
-      "sha256": "a99dfdded0bcf30dc42da9f20e16cce018be49525cc52928ac2299c7bd1e3323"
+      "sha256": "3c1084c6bf45246cfa11f4cd914d79f5e8b36f2545c91bd3749b45f0f1df55dc"
     },
     {
       "path": "qualify/units/test_sequential_native_admission.tests.xml",
-      "sha256": "40d3f8f55a28162fd519392424eca183bd6a104a5f9111334e063ecf4a80002b"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_iforest_depth_native.py.json",
-      "sha256": "89afddd7bf0446a62cc195a2a087f39f02c2acaaf61ca719ed3ff4be6812b445"
+      "sha256": "e1590e51cf09f513a8f0bf5365412bf014067a4a0df63eafc610640f36d2b71a"
     },
     {
       "path": "qualify/units/test_iforest_depth_native.tests.xml",
-      "sha256": "de098d038f148b681dde31b14834cff27c74e3d173ac98944db240612160af44"
+      "sha256": "51f9b2505594551552506f2f348411e1f1aeb09509623bd770dd1515f2f25fb1"
     },
     {
       "path": "qualify/units/test_cache_supports_native.py.json",
-      "sha256": "2817828e59a147a2ff03a58ad198e56b3fa52086b04c5740980301423c701be0"
+      "sha256": "8063ff337a9cad7c5d0741cc3257896962780434cb645f5fecd9e86986f5a75c"
     },
     {
       "path": "qualify/units/test_cache_supports_native.tests.xml",
-      "sha256": "43a5cc29b1c27b3d88603e8087c04ae0ef17000a89190e209d2915f8b1028b42"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_cache_get_native.py.json",
-      "sha256": "c7e04d9c239ffa33738ab24f2609547539291db51862f03a4e0a93449da81c1d"
+      "sha256": "04ea0894f47220d36f460246ffce07079d5bdcf7f3c8d9f1835953faa385b324"
     },
     {
       "path": "qualify/units/test_cache_get_native.tests.xml",
-      "sha256": "aefaf39ee80a5641b2168fde40086d0fb6071a915d722e5409d6280c19047b36"
+      "sha256": "86c5d9c62f319cdd0c212532f6dbef6bee4f3801813ffec2c5a287fa59e13547"
     },
     {
       "path": "qualify/units/test_cache_stats_native.py.json",
-      "sha256": "3dda443703f57349bd75bdc94c751cc42e82b975b90958699d565b3c1d160dc7"
+      "sha256": "82db30219f9f90bb5ed41a7dd83c7580cb5b03f9e37c5cdcc1813f54f7db3f51"
     },
     {
       "path": "qualify/units/test_cache_stats_native.tests.xml",
-      "sha256": "1952ea73a3c5d785b101afdc322346525bcd0d5c494f16758615424314dd959a"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_cache_lifecycle_native.py.json",
-      "sha256": "b92aaa84e808f78a33b3cbf89811358d6b7882b8744242bdc43a800f3c8f545e"
+      "sha256": "960d3fc75e30deba87c9126a90bf9e67dfcdf511599208ee2ad483a472acbb9d"
     },
     {
       "path": "qualify/units/test_cache_lifecycle_native.tests.xml",
-      "sha256": "1c70403b430fb36bcc8ea4ff9aa70031074c1cb1741f8e89fcde7c4fd68dd421"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_scaler_complex_warning_native.py.json",
-      "sha256": "114285f28ef0aed0b6697a2ffe0dca8759e99412e8a3f96b665e42ed573d8b65"
+      "sha256": "cdb88005b1f7dfc844056e28f94b4c4254fe8ffaff85c45987a9ba07dde302a7"
     },
     {
       "path": "qualify/units/test_scaler_complex_warning_native.tests.xml",
-      "sha256": "c4f274c379884d21d3a658611334ca9a804197e8d288ce0dc4d05459367168ea"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_device_rows_materialize_native.py.json",
-      "sha256": "ede92bff1f7df2b1880d6d8ae7de6a4352cf41d93cc7f211144569c4efa43cfa"
+      "sha256": "98180fe3c74e57fc98325f1127c3a146fc845c73ea43646a814fc2bded47cd00"
     },
     {
       "path": "qualify/units/test_device_rows_materialize_native.tests.xml",
-      "sha256": "e26fc7124930077cf780a33eaffc2cc70235d55ce63d11e6ebcc6ac040b50223"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_sequence_shutdown_native.py.json",
-      "sha256": "e54a86dd28fd1a27e896e2c8b3e2b7a6fe09b83254ef00f742d94521498ada7d"
+      "sha256": "b2fc19fa30ecf88d1827669ea360b4faf8a51e0cdee27c4e16f2f27407c1eeb2"
     },
     {
       "path": "qualify/units/test_sequence_shutdown_native.tests.xml",
-      "sha256": "e3a5187a6785bbba093732d2693d60aa1d27458cc99b72785bd5e2dcc4705977"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_optimizer_native_step_errors.py.json",
-      "sha256": "688a96d3e50d35f2d13142ca04cd373d3f7621614fdce6ccc494c1166073bc29"
+      "sha256": "f0e2097e71b9f1154763c496a0bab99db1e9dce05700ac0e70850769a4d0b766"
     },
     {
       "path": "qualify/units/test_optimizer_native_step_errors.tests.xml",
-      "sha256": "90e7037a0587992f086b08da77a9c11d6bc1472fd825f74d751bf2a8a7581c0c"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_training_device_native_rollback.py.json",
-      "sha256": "72d1d36e0c73be3869e98318b119cbb57f3bf59557089fa24968eeb62f917397"
+      "sha256": "a61d750da1050776ab8a07c743b73b7ecda5de79836fc36becf13036ed8d9c00"
     },
     {
       "path": "qualify/units/test_training_device_native_rollback.tests.xml",
-      "sha256": "7eaeae00b5c7e3a9689c967d43c77a761e09fe2e4c9a1b8709a61d1bf75a2c67"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_training_device_native_finalizer.py.json",
-      "sha256": "ad050a52f19a5a66d42e90464f9c48b9246fbeb7182ae63f51278104771b7733"
+      "sha256": "7c3de8402e308e3d0243fe33674fee90da243040ee3b49c4cd284d867670bd19"
     },
     {
       "path": "qualify/units/test_training_device_native_finalizer.tests.xml",
-      "sha256": "ef245d3a2bee7f97c87818ca9b0d1578442038a353e580ad5a4c61378e0a21e0"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_archive_unicode_native.py.json",
-      "sha256": "b407f519a296ef39cac393c81b80f27f890ca9b8a8484d0c68e0dc118d52e92a"
+      "sha256": "48b50cedb79f9fbeb9697d3949793fe62f602288b1a68c17e6521243f45f503f"
     },
     {
       "path": "qualify/units/test_archive_unicode_native.tests.xml",
-      "sha256": "a30a075e32f0ecfb547dfb84f1b727e4c20b53e36452b9f0a5a42792a0b77529"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_host_density_hash_native.py.json",
-      "sha256": "097e5ba24f66c1534d2ac5355b21a1f133ea181679a5d02c916939e96f51a611"
+      "sha256": "b1f0f8803fb634b42bb06da3d9d2306847b7f3280bf00e6b4a4680a5c5b1f44a"
     },
     {
       "path": "qualify/units/test_host_density_hash_native.tests.xml",
-      "sha256": "4d2696cd070e59dc6596dfa8a2a05e892671c260855f883c71f66ef4a48c8e9b"
+      "sha256": "e475efeb5e6f8c06dc5fd7499315a6330950dc9d20591d93c0718ddb2ddf84f6"
     },
     {
       "path": "qualify/units/test_native_process_pool.py.json",
-      "sha256": "f68154524a4abe37d9f82c441c56c94e453f2125a4ba515ff02b62d802228834"
+      "sha256": "2ee1a9779198ad96768cde94b106efe73badf90d399ce4561a06029502142d0d"
     },
     {
       "path": "qualify/units/test_native_process_pool.tests.xml",
-      "sha256": "2645d0bd22fbb1b20c765df2b86845b15ce95acbb9b7100c21677980efa6a9f3"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_parallel_cv_wire.py.json",
-      "sha256": "64f1e97c25e60ca321cfe3bd7daaa9db2ea0b4f4d8602fcc9caf839bed93a3a1"
+      "sha256": "cdc27661b06a640ad1d63ed3882bd5969165ea05783bf4246a337451b043b087"
     },
     {
       "path": "qualify/units/test_native_parallel_cv_wire.tests.xml",
-      "sha256": "79e186588ff8ca366b0e5398c79de4a08069e1d558ddd0f7a53655fb395e534d"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_classical_archive_reader_native.py.json",
-      "sha256": "e179064bc996c22b37475e283860fecb3bfdfbc47072de9242cc819e9004554f"
+      "sha256": "77b0df8d49e6c3f64ba91c9c505a0a5d226246314949685ee8f6a26cd4c7ed68"
     },
     {
       "path": "qualify/units/test_classical_archive_reader_native.tests.xml",
-      "sha256": "13587e7bdb26dd96b2f7c6e3cdba18c4e3f5158731853eaeddf17652d4d974b7"
+      "sha256": "760176eb35f2cf7f179a5db172dc0abde2c32a74b286c55432e2e41eacc962b4"
     },
     {
       "path": "qualify/units/test_classical_archive_writer_native.py.json",
-      "sha256": "4ebeb37226ca6114e1f4ac9d17481bb8cc417a1d0a42cfb9287e4c200ca7e816"
+      "sha256": "114acc5e887404488c5de4e0cc4e50957430279b65b1276f988a950026137784"
     },
     {
       "path": "qualify/units/test_classical_archive_writer_native.tests.xml",
-      "sha256": "abde4d4ca013172ca87056baab391e9ec7f4f67888dc7900e8f2fab0c259b074"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_host_density_save_native.py.json",
-      "sha256": "adbe5f378401ed15a82ce444813828e2aaa270a0b7d6e667f6f99013649fbd84"
+      "sha256": "53c5f30b3f29e8652e93e19494ca9f91d2c64158e79da9080ba99a6c5cf11fe3"
     },
     {
       "path": "qualify/units/test_host_density_save_native.tests.xml",
-      "sha256": "3268adff855c69a8ca315265ebea409925c6ff394a9b86d7049393589002d94c"
+      "sha256": "638f8842dfd35ca17fb57fcb7dc2f9f8cd2c0e9de73770ee75729f3cb12d4ff1"
     },
     {
       "path": "qualify/units/test_standard_scaler_native_lifecycle.py.json",
-      "sha256": "3d1c202bed004bb801aa35fc0dbe979ba5e453911fe1f41b8f5c5c9159dbed1c"
+      "sha256": "006b999818c8d536d0e50dc6dbae8e5c63841f741d4516536a489ee28c406e1e"
     },
     {
       "path": "qualify/units/test_standard_scaler_native_lifecycle.tests.xml",
-      "sha256": "4f0ec99e185c11a1562bc4fea956d71da7f018dbdfeb65bd8e5d82e76f0dbfcd"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_minmax_scaler_native_lifecycle.py.json",
-      "sha256": "271b313e89eab87b2a06e4658b7551292b5b0db0ff476131a49a2e12a8e28329"
+      "sha256": "97bc139181b9006cc5f7dda72b42940c01922ea84ff80508eabf4215eae6ca6d"
     },
     {
       "path": "qualify/units/test_minmax_scaler_native_lifecycle.tests.xml",
-      "sha256": "6bc854e16f4de411f362629dabc8b912cfca86fa1bed35a545b2b911b376d30a"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_robust_scaler_native_lifecycle.py.json",
-      "sha256": "585da3b958380e58a459dd689ebac7b4db9578aaa842d6da388f862b267edf63"
+      "sha256": "bb52bf9e692d61af81324a8f563c1f58353559841f19fab4511cbbb33f8882df"
     },
     {
       "path": "qualify/units/test_robust_scaler_native_lifecycle.tests.xml",
-      "sha256": "76954314f1fcf6a9e27fd1ffa801146fd4e3280e9988d155b4692ef9eea6a832"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_maxabs_scaler_native_transport.py.json",
-      "sha256": "33426d6f48585850f067e097d7b06dffbede2193bd64432b6723f4cc639d65b5"
+      "sha256": "f90dbaa8ba92d75aed414921f12cd3f4ac30efb60684c07d2a64e26e408cf9ad"
     },
     {
       "path": "qualify/units/test_maxabs_scaler_native_transport.tests.xml",
-      "sha256": "1d11d63bf7be6ab18c1c03beee35f50e93e42fd792976ccbc422059990a839cd"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_robust_scaler_native_transport.py.json",
-      "sha256": "8efc8253ab93fff6c77138c667e2cc4ca5e46407b148a1b0c773e91c7e7161b2"
+      "sha256": "fb3f3a1f130c589fe2badf2b3a0a47af946422baa0de504250eaac251d0e94b4"
     },
     {
       "path": "qualify/units/test_robust_scaler_native_transport.tests.xml",
-      "sha256": "2db16c388888ff1f98328e175401ed35626a7c0c9ae3fed08471f9cdb6748f53"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_scaler_rows_snapshot_native.py.json",
-      "sha256": "0977685851395c9b653c6be0ee7cc1b1682091692cb31bbed69b362b45956095"
+      "sha256": "c1de1e64b9611339852205b994376e936e5a8fb3b46c2dfbbe0961ec1442c41f"
     },
     {
       "path": "qualify/units/test_scaler_rows_snapshot_native.tests.xml",
-      "sha256": "133c5daa924e9d8ff2e6fbbe47c15474d5db04814cb0ec6c9107b702344ec313"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_optimizer_native_array_ownership.py.json",
-      "sha256": "d31e72a577d59a790cafb401785d0213ecb3cb126cc047f1726636588dfe6999"
+      "sha256": "0c62951413b0b52c1c75cc07e1eed73eaa12ca8b21a0c8dcb019b07b7e82eef9"
     },
     {
       "path": "qualify/units/test_optimizer_native_array_ownership.tests.xml",
-      "sha256": "c91f34df43d2daed2a804a6aa500db229dd8fe38ddab10a6a68c0adc92890a8a"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_samba_step_native.py.json",
-      "sha256": "f66c522614f0590837fb0a43c63d33508ee892cf30bd4fc4c39554cd54f5e43f"
+      "sha256": "3926d27c3ed77bbf0a3b24f751585d33f51f5f76c21437aa6c5e0546243a806a"
     },
     {
       "path": "qualify/units/test_samba_step_native.tests.xml",
-      "sha256": "74c093b45a35b1ef57479b05b4fa323b81f2d34efdd776d34f7c6721a5775ea1"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_samba_inference_native.py.json",
-      "sha256": "d7899125cf1cecc320eb9ffd5576c4d2b77ba542c7d77a8973441a61be3821b2"
+      "sha256": "7b1ffece40532c96bcd245bcd501d189b30fae018f0073acb218668c477ac8b4"
     },
     {
       "path": "qualify/units/test_samba_inference_native.tests.xml",
-      "sha256": "072a4ac8953eed8016c654c79df827a2de8cdbeeb3f974b81b8efaf82dd85133"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_samba_checkpoint_native.py.json",
-      "sha256": "7536795c5d42bf71c12113ea6bd07155094f28143e245298fd50621b12e114e9"
+      "sha256": "40229db5810c929ecbc92336499df2a7d8485f523c075247412829a2e64bb833"
     },
     {
       "path": "qualify/units/test_samba_checkpoint_native.tests.xml",
-      "sha256": "708a28ece7ce9539dbd64db8bf07355dc1555bf5f30852f52454be8b93828c70"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_sequential_native_execution.py.json",
-      "sha256": "cee7f2479082b2ca1fa2a5c263a60362bccf66b411efef4db621ade5f0018041"
+      "sha256": "6d9c8c053d623f4077c282c0e1bca9dfb127da25121a1cb3f28567d5d138f1d7"
     },
     {
       "path": "qualify/units/test_sequential_native_execution.tests.xml",
-      "sha256": "1f6f95e1b8a7a290d1eef891214e44ed7986c71eb051a47c91ca203e879dad3c"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_sequential_native_checkpoint.py.json",
-      "sha256": "bb359cdab337fbe2e31244a424ca21b1e821c3fb99f539ad2b8aeea599af32ab"
+      "sha256": "68a54c22daa61d1d4ad9c40639afda4a2cb498cc6884a8c11efbbbf108e8a2e1"
     },
     {
       "path": "qualify/units/test_sequential_native_checkpoint.tests.xml",
-      "sha256": "fc596a1c1b070fa0eb43a03390dcb835400285f6792b792035a701b99dc35a44"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_generator_draw_native.py.json",
-      "sha256": "7025e8f85a26c01508a47ed795c29b2868ab2c4145a6cc913deb68baa0154db1"
+      "sha256": "bb6420ec11f710c059cb01ab63db03d169ad1f10b37211b72df8d727ccc666df"
     },
     {
       "path": "qualify/units/test_generator_draw_native.tests.xml",
-      "sha256": "62ed80e64221c66287a32ba0c651164d1cf88645a4183dd91b5b6d408f0361b3"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_generation_native.py.json",
-      "sha256": "e8eb8c73bdcf33bf20fad82cf2fb2ea35859846e0beabb50040335632db666fc"
+      "sha256": "04d0539337190059a3c28c034002c207c492e1856c5cba36381307e4d47f89b5"
     },
     {
       "path": "qualify/units/test_generation_native.tests.xml",
-      "sha256": "59d11dfbe768923df2cf94917978b7bd014534c1c58e2f4b4d06a9801706034f"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_owner_qualification.py.json",
-      "sha256": "e084dbc249edb3a9310ce955bbfe183c73052f0d964201adcd9d4255ea7568d1"
+      "sha256": "77b29b810de892c23fafe33309574cfaa89732489661f7e8c110fa4e5484c22c"
     },
     {
       "path": "qualify/units/test_native_owner_qualification.tests.xml",
-      "sha256": "14ad699aa07db360f7c3420f14ee2e0ce2dd6d3a0c6f13842fdcd7104c3fc80f"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_host_inference_native.py.json",
-      "sha256": "1367c7ec7368677108b045ecb347fad742425c385c143114ea97391225be8598"
+      "sha256": "721f3d2ad88134fd2a3687bfefca9f8bcfa1a188acd1302c428f626aad5415d7"
     },
     {
       "path": "qualify/units/test_host_inference_native.tests.xml",
-      "sha256": "3f6bc361ccfb7a5ed463810cead6546d0aa9a720394e9eab0a6072a3815ab275"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_host_kernel_inference_native.py.json",
-      "sha256": "dfef24b89aa9cb4b8c847fb95574e36edd1c8b453aeb803ae2441f4445fae9b5"
+      "sha256": "fe495c7f82a240dd6c25d64958606003c53e7e41060a513e8e6053d9255865e8"
     },
     {
       "path": "qualify/units/test_host_kernel_inference_native.tests.xml",
-      "sha256": "556012cf142e6a25f20c9d99a3447b5fe04c6474037f11064a79218543fd58df"
+      "sha256": "29389ab6e3459e8a28646588b3d54ef5d1169ba8c1d3fd2019cd3acc21413e25"
     },
     {
       "path": "qualify/units/test_host_projection_native.py.json",
-      "sha256": "437b6050227560dd3cb55cb190e50b4228d7bf83ee6f07fb19a0cf2ea1fa37de"
+      "sha256": "a281699628da298349377c5d6787f5ed63723d15b28fa28a03517a54c61ee5ae"
     },
     {
       "path": "qualify/units/test_host_projection_native.tests.xml",
-      "sha256": "3c2cd411f75447a4d0f730e561c0394074ffc9913138c6b7c91c07734c668e7b"
+      "sha256": "b6ad53f0377f89274d3ddd245943b204fb172d760445b284983e29d528deff42"
     },
     {
       "path": "qualify/units/test_host_logistic_native.py.json",
-      "sha256": "3e5cb91d52683c01c97e5f0c0aa42c445f88351a2f27ab5d909d6bd8626b90c8"
+      "sha256": "2294ff5752c371df8c25f34be9987e9526b02c8a8fb41f4d5d272c6f63670ef7"
     },
     {
       "path": "qualify/units/test_host_logistic_native.tests.xml",
-      "sha256": "8d16b42beceff2aba1a1e8e341f93297868bcea845bd93a98301c33b7d05185a"
+      "sha256": "a5aca9afcf23316359d191c1316ea1fefca1840a7d03c0941ec1d869f882bf16"
     },
     {
       "path": "qualify/units/test_host_svr_native.py.json",
-      "sha256": "602dd98405988d3cdabd99b44d5bf89f47dd0ead572ae910210ad9aad2b1e78a"
+      "sha256": "440d71c33114cda98429ef7d49b671535df990361e157d9d765e36a258fa777c"
     },
     {
       "path": "qualify/units/test_host_svr_native.tests.xml",
-      "sha256": "c74414d199bbf652f63cfd6dbb4b6c98af092b5c22f74fcd13ece0b728347412"
+      "sha256": "28536370401bfea9fc6b19fca2bb47db3878b77dfc581ac35304de75f84e238d"
     },
     {
       "path": "qualify/units/test_host_svc_native.py.json",
-      "sha256": "924caa414c2c6a2626a29abd23f91dc6330c0c1b4329158068171f54bdace1ac"
+      "sha256": "696c5b7dcc8cd2a17424742d280bf282274c61cfb5c4a9c50beba8ba8d43ae74"
     },
     {
       "path": "qualify/units/test_host_svc_native.tests.xml",
-      "sha256": "25b6e76e9e43a706976c62cbc7dd95dd59910f71319952ce0e6da31e427acd7a"
+      "sha256": "b5e525406d178645c3c144a04b143d2622319fab98f71a7ec81d6426930e639e"
     },
     {
       "path": "qualify/units/test_host_kde_native.py.json",
-      "sha256": "e59be2ced9713f2af252bde7db4782f74e04b5d30c425b7aacda6283c567d1bb"
+      "sha256": "8557a9396b6c2fd6eead2153fa7d0cc937cf093956b630af679028bad3c155f7"
     },
     {
       "path": "qualify/units/test_host_kde_native.tests.xml",
-      "sha256": "aaaad572909aaad5983b6ba34b9e4940db76c72e73838e3865fd5cd8f42c62e1"
+      "sha256": "c29641cc156ebc48aacc3f8ac7f68b8805096fb127b119b882c33e8ecd8f6251"
     },
     {
       "path": "qualify/units/test_host_iforest_native.py.json",
-      "sha256": "e0dfec6d8dadd52a3f5f4db6c3edae714bb87bb5ca37ce85ebcb33cfe119176d"
+      "sha256": "b56ed90b2ddfb872bc2898f8237a591fedfaed0abb09890938b034b0d54f1448"
     },
     {
       "path": "qualify/units/test_host_iforest_native.tests.xml",
-      "sha256": "f8c0e7699d9820fab5676a3dffdc0f221249a1330121079dd07d7f77fe8aee87"
+      "sha256": "56d8000ac2f8d7ed23ca57be8e141a4b1355510620bd47d8961b032059ceb1e4"
     },
     {
       "path": "qualify/units/test_native_meta_public_boundary.py.json",
-      "sha256": "43d32c924673669aabe2bac0f913525037e1d4b00caa4d47658ee3be7b69bc89"
+      "sha256": "580449e07ca80d8cf45c174e2ce2111b1cc9e682365898b0735f0a0c9240a7cb"
     },
     {
       "path": "qualify/units/test_native_meta_public_boundary.tests.xml",
-      "sha256": "e7aa7b897fdb3494638f410359ed467ee1653527df5f73c3e9bc52ee91585a5b"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_meta_native.py.json",
-      "sha256": "20591c25b7d594c6f7c14503b0b112dc22981b1f44c9bc2a264144eb14ee96c2"
+      "sha256": "ec6ffa133c3e160fa14acd1866a6004f93fa3e9c04621a0e5792e8974113ba84"
     },
     {
       "path": "qualify/units/test_meta_native.tests.xml",
-      "sha256": "a42d62cf0257bef06bc6e494ada1e01ea43f33f8a9b255019d4952b38a9fa436"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_cv_lda.py.json",
-      "sha256": "e7478445169e5c39e4023c5a078099d9c3e2c09c2d2d9f1c9390ddf20829549b"
+      "sha256": "e39e26d45c33d69645efeaea2ab37d7a75741f396e690541d75bee938a397f5c"
     },
     {
       "path": "qualify/units/test_native_cv_lda.tests.xml",
-      "sha256": "e5251710d9cdc5807d32c6d97bdae4b3353781a06af53c2c24c0813989cb88e5"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_cv_gbdt_nb.py.json",
-      "sha256": "88f7d3757077b33ca9d30880192b87b43b3c52c4ad3150c14510f96c23c224a3"
+      "sha256": "a3fc9f7ce75deb2fa2b1955a162a86a04525d85b9c6217f2e08c2c22f52738f5"
     },
     {
       "path": "qualify/units/test_native_cv_gbdt_nb.tests.xml",
-      "sha256": "34c0ac1c731caf68c539de84cc00c87632e6e64c574e72c4b6a3a109958ef1e6"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_search_dispatch.py.json",
-      "sha256": "cd62d5b60a3253bb2e9df4a8e90594c0f91fefcb7bbb983fc155e99e429dc2f0"
+      "sha256": "8a56d0848fc293a4358b6248822d8f9f3077eb45307042279fe6e58edf26f82a"
     },
     {
       "path": "qualify/units/test_native_search_dispatch.tests.xml",
-      "sha256": "a9a30857ac6d0502b149bc912e7d25b74fa263d21935098f7d8ef6fae210c6e9"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_cv_scorers.py.json",
-      "sha256": "240094b5d4dac670a76545d92bff119bd0b5de7f1fd847af854f02a537c4fc02"
+      "sha256": "f8f03258f17e33b7b7d43ddbf50f684a472c87dbffaa2cffa1ca6f34fb630472"
     },
     {
       "path": "qualify/units/test_native_cv_scorers.tests.xml",
-      "sha256": "8083a3fcfcbc9c3224c1cab04f2968061149c534245e8ac1e9f9c5a800931d48"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     },
     {
       "path": "qualify/units/test_native_cv_outputs.py.json",
-      "sha256": "78bab3f64ef8e3130587a23df382578cceef8190f7d50b427dde5efe23ca4220"
+      "sha256": "c5c3d27eb50bca5a6ae91459a07d64fadbd66431e532f69f0811152e9ba47734"
     },
     {
       "path": "qualify/units/test_native_cv_outputs.tests.xml",
-      "sha256": "b25b9229f02a32f2402bf190e5ff0fc768c2b66ff13ec4e3c052aa4a933c1a49"
+      "sha256": "55a2c4dabbdd641e56e0ce28262e1d43b8fff7534ced8580f39ba573eca56f2c"
     }
   ],
   "qualifier_exit": 1

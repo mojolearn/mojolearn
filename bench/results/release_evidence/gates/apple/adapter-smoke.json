@@ -1,157 +1,377 @@
 {
+ "report": {
   "device": "mps",
   "frameworks": {
-    "max": "ran",
-    "torch": "ran"
+   "torch": "ran"
+  },
+  "frontends": {
+   "anndata": "ran",
+   "max": "absent",
+   "medimage": "ran",
+   "mudata": "ran"
   },
   "installed": {
-    "adapters": {
-      "arch": "apple",
-      "directory": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters",
-      "max": {
-        "version": "26.5.0"
-      },
-      "paths": {
-        "max": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters/mojolearn_ops.mojoc",
-        "native": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters/libmojolearn_adapter.so",
-        "torch": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters/mojolearn_torch.so"
-      },
-      "requirements": {
-        "max": "max==26.5.0",
-        "torch": "torch>=2.13,<2.14"
-      },
-      "torch": {
-        "backend": "mps",
-        "backend_version": null,
-        "cxx11_abi": null,
-        "cxx11_abi_source": null,
-        "index_url": "https://pypi.org/simple",
-        "python_tag": "cp314",
-        "series": "2.13",
-        "version": "2.13.0",
-        "wheel": "torch-2.13.0-cp314-cp314-macosx_14_0_arm64.whl",
-        "wheel_sha256": "d849b390e07d8d333ce8ecaf91b273c656c598379a19c9acf1318a883f6b391c"
-      },
-      "vendor": "metal"
-    },
-    "extras": {
-      "max": [
-        "max==26.5.0"
-      ],
-      "numpy": [
-        "numpy>=1.26.4"
-      ],
-      "torch": [
-        "torch<2.14,>=2.13",
-        "onnx>=1.18",
-        "onnxscript>=0.5"
-      ],
-      "verify": [
-        "numpy>=1.26.4"
-      ]
-    },
-    "extras_distribution": "mojolearn",
-    "max": null,
-    "max_importable": false,
-    "mojolearn": "0.8.66",
-    "mojolearn-amd": null,
-    "mojolearn-core": null,
-    "mojolearn-nvidia": null,
-    "numpy": "2.5.4",
-    "torch": null,
-    "torch_importable": false
+   "anndata": null,
+   "anndata_importable": false,
+   "extras": {
+    "anndata": [
+     "anndata>=0.10",
+     "mudata>=0.2"
+    ],
+    "medimage": [
+     "nibabel>=5.3",
+     "pydicom>=3.0"
+    ],
+    "numpy": [
+     "numpy>=1.26.4"
+    ],
+    "torch": [
+     "torch>=2.13",
+     "onnx>=1.18",
+     "onnxscript>=0.5"
+    ],
+    "verify": [
+     "numpy>=1.26.4"
+    ]
+   },
+   "extras_distribution": "mojolearn",
+   "max": null,
+   "max_importable": false,
+   "medimage_importable": false,
+   "mojolearn": "0.9.0",
+   "mojolearn-amd": null,
+   "mojolearn-core": null,
+   "mojolearn-nvidia": null,
+   "mudata": null,
+   "mudata_importable": false,
+   "nibabel": null,
+   "numpy": "2.5.5",
+   "pydicom": null,
+   "torch": null,
+   "torch_importable": false
   },
   "installed_after_install": {
-    "adapters": {
-      "arch": "apple",
-      "directory": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters",
-      "max": {
-        "version": "26.5.0"
-      },
-      "paths": {
-        "max": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters/mojolearn_ops.mojoc",
-        "native": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters/libmojolearn_adapter.so",
-        "torch": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/lib/python3.12/site-packages/mojolearn/_adapters/mojolearn_torch.so"
-      },
-      "requirements": {
-        "max": "max==26.5.0",
-        "torch": "torch>=2.13,<2.14"
-      },
-      "torch": {
-        "backend": "mps",
-        "backend_version": null,
-        "cxx11_abi": null,
-        "cxx11_abi_source": null,
-        "index_url": "https://pypi.org/simple",
-        "python_tag": "cp314",
-        "series": "2.13",
-        "version": "2.13.0",
-        "wheel": "torch-2.13.0-cp314-cp314-macosx_14_0_arm64.whl",
-        "wheel_sha256": "d849b390e07d8d333ce8ecaf91b273c656c598379a19c9acf1318a883f6b391c"
-      },
-      "vendor": "metal"
-    },
-    "extras": {
-      "max": [
-        "max==26.5.0"
-      ],
-      "numpy": [
-        "numpy>=1.26.4"
-      ],
-      "torch": [
-        "torch<2.14,>=2.13",
-        "onnx>=1.18",
-        "onnxscript>=0.5"
-      ],
-      "verify": [
-        "numpy>=1.26.4"
-      ]
-    },
-    "extras_distribution": "mojolearn",
-    "max": "26.5.0",
-    "max_importable": true,
-    "mojolearn": "0.8.66",
-    "mojolearn-amd": null,
-    "mojolearn-core": null,
-    "mojolearn-nvidia": null,
-    "numpy": "2.5.4",
-    "torch": "2.13.0",
-    "torch_importable": true
+   "anndata": "0.13.4",
+   "anndata_importable": true,
+   "extras": {
+    "anndata": [
+     "anndata>=0.10",
+     "mudata>=0.2"
+    ],
+    "medimage": [
+     "nibabel>=5.3",
+     "pydicom>=3.0"
+    ],
+    "numpy": [
+     "numpy>=1.26.4"
+    ],
+    "torch": [
+     "torch>=2.13",
+     "onnx>=1.18",
+     "onnxscript>=0.5"
+    ],
+    "verify": [
+     "numpy>=1.26.4"
+    ]
+   },
+   "extras_distribution": "mojolearn",
+   "max": null,
+   "max_importable": false,
+   "medimage_importable": true,
+   "mojolearn": "0.9.0",
+   "mojolearn-amd": null,
+   "mojolearn-core": null,
+   "mojolearn-nvidia": null,
+   "mudata": "0.4.1",
+   "mudata_importable": true,
+   "nibabel": "5.5.0",
+   "numpy": "2.5.5",
+   "pydicom": "3.0.2",
+   "torch": "2.15.0",
+   "torch_importable": true
   },
   "phases": {
-    "install-max": {
-      "exit": 0,
-      "log": "install-max.log",
-      "seconds": 3.5,
-      "timed_out": false
-    },
-    "install-torch": {
-      "exit": 0,
-      "log": "install-torch.log",
-      "seconds": 10.8,
-      "timed_out": false
-    },
-    "max-training": {
-      "exit": 0,
-      "log": "max-training.log",
-      "seconds": 10.4,
-      "timed_out": false
-    },
-    "torch-compile": {
-      "exit": 0,
-      "log": "torch-compile.log",
-      "seconds": 6.5,
-      "timed_out": false
-    },
-    "torch-training": {
-      "exit": 0,
-      "log": "torch-training.log",
-      "seconds": 1.0,
-      "timed_out": false
-    }
+   "anndata": {
+    "exit": 0,
+    "log": "anndata.log",
+    "seconds": 25.6,
+    "timed_out": false
+   },
+   "install-anndata": {
+    "exit": 0,
+    "log": "install-anndata.log",
+    "seconds": 6.0,
+    "timed_out": false
+   },
+   "install-medimage": {
+    "exit": 0,
+    "log": "install-medimage.log",
+    "seconds": 0.9,
+    "timed_out": false
+   },
+   "install-torch": {
+    "exit": 0,
+    "log": "install-torch.log",
+    "seconds": 19.8,
+    "timed_out": false
+   },
+   "medimage": {
+    "exit": 0,
+    "log": "medimage.log",
+    "seconds": 0.4,
+    "timed_out": false
+   },
+   "mudata": {
+    "exit": 0,
+    "log": "mudata.log",
+    "seconds": 2.3,
+    "timed_out": false
+   },
+   "run-torch": {
+    "exit": 0,
+    "log": "run-torch.log",
+    "seconds": 13.6,
+    "timed_out": false
+   }
   },
   "problems": [],
-  "python": "/Users/andrewhendel/mojolearn-evidence/release/0.8.66/43b5f7c320e0/gate-apple/adapters/venv/bin/python",
+  "python": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/gate-apple/adapters/venv/bin/python",
   "schema": "mojolearn.adapter-wheel-smoke.v1",
+  "skipped": {
+   "max": "SKIPPED: MAX is not importable in this venv (MAX is optional: never installed or required here)"
+  },
   "status": "PASSED"
+ },
+ "report_path": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/gate-apple/adapters/adapter-smoke.json",
+ "schema": "mojolearn.release-apple-adapters-reused.v1",
+ "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "unit_record": {
+  "at": "2026-12-02T09:22:06Z",
+  "detail": "",
+  "device_class": "apple-m4",
+  "digest": null,
+  "key": {
+   "closure_available": true,
+   "digest": "3a8468f102c3d0b7c47c0e12d6043745475d931e4e17a6951a08dabb34ff09d2",
+   "files": {
+    "python/mojolearn/__init__.py": "9d88f928fb61171b53f38ac62fa97af1d54e315326f38fd409d10e00f118dd7d",
+    "python/mojolearn/_arena_io.py": "99ad863b7313f14d804d4fc359693f7e411c229455e10d18c6cf118e9974ebc2",
+    "python/mojolearn/_array.py": "41bd0ddbe68992dccb8051a107ec7f07844a5270aa25d2cb9cf19054d337d79a",
+    "python/mojolearn/_backend.py": "13d7338fa6f2858d75de5188f940be10cec776e7278f8d78d2a25f540aa24e79",
+    "python/mojolearn/_buffer.py": "a422f8723b8768f9079a5e9e9168b5ec1c122f4f64391e12c4a9bb73f46c3de4",
+    "python/mojolearn/_classical_owner.py": "da50f7c4a39f4507b2006dd8153daeef5f8ae182128e42785b1606f7cc639fcd",
+    "python/mojolearn/_device_table.py": "6cd44a93a3fb4b870d5c1961d1ce1ad52f6550ff16572736f538ac35b293e4b3",
+    "python/mojolearn/_digest_fields.py": "01516c34cac1d6017d0ec97999bd56f9a9661fd828de6978a11e738e2c38513c",
+    "python/mojolearn/_digest_rows_kernel.py": "2bdfb32aacadaf2ea4a931e91b31ab2266c7aacdcae7e67f4693c5f31eb59f1a",
+    "python/mojolearn/_digest_rows_linear.py": "4a352393ea663caa970c0a3794202374a2a9f81c7868d2512b489b7e1db926e5",
+    "python/mojolearn/_expansion_metrics.py": "e57eb84f49f69712c1b74bdf9e4c1a237d52c4b141684d00995d3fb9634e5a4f",
+    "python/mojolearn/_expansion_prep.py": "c622f0d2fa50773e22bf6d204e23f3d63c17924635f9626fdf2234cacc20aa51",
+    "python/mojolearn/_families.py": "2453b2507b22c8690c8e9563656bfe3203ef5796d2d6f31bd2d0770c25d552df",
+    "python/mojolearn/_feature_names.py": "475be7d504528b03c2688e6e072213861da45bfd8a62d10acb8d23439e322188",
+    "python/mojolearn/_forest_host.py": "5e9cd570dfbcddb2b62c73d4ede69ae27e91d53b232722966bc3eadda09a2343",
+    "python/mojolearn/_frame_output.py": "0dc85a9353fa7b85a7107a627b5c48b653303447aca16bdc0788c6bfb251997e",
+    "python/mojolearn/_gbdt_host.py": "3690b5efb2084c45794fb8e9f2eae36836d6469d5585229f64df97e4ec9bc55c",
+    "python/mojolearn/_gp_impl.py": "645823483077bf1bf43373bbcd77c8dec1004add8e4c0f37738bca37072ceeca",
+    "python/mojolearn/_gpc_impl.py": "b90b813599bf6d7667f696e5dd0174f818271c26251470a6939e8095ca8151f4",
+    "python/mojolearn/_host_common.py": "5926cfbc2a031f9bc84020f2506345c9916c71c7d66e873a867a2c8e23cbd685",
+    "python/mojolearn/_host_guard.py": "3123ccc5ff5557b9afbb7ddaede3f4e35ec89a4897400385ef4c37f5bdb9f6ba",
+    "python/mojolearn/_host_import_aliases.py": "670c68e1375958e076002b5fc7764a7aa23e1c59ebe6e000fa57f4874117ed06",
+    "python/mojolearn/_host_kernel.py": "ffde940cad314e35cc044d3b8dc19ecc550b46758075979b53680c3478a9f5af",
+    "python/mojolearn/_host_linear.py": "8fd34f1c26e7c4b2cb626c6592232e89037e5c751dad5ae8a8e27d6613e6f79b",
+    "python/mojolearn/_host_prep.py": "aeda6c75d596dd3e0275687e8aa76746ec9e62d544921d543b075aa8877114b7",
+    "python/mojolearn/_host_routes.py": "9fac5f3679697d2aa2093f50348e3188e495c8158237708ca63800d69b66c62b",
+    "python/mojolearn/_hub_parts.py": "3147a89f44fd7e4d82e02f0804aaff13c8099d4bec43f6b35fc2786d20673bd7",
+    "python/mojolearn/_labels.py": "5109ef4226a713dcc277cc24d9fe87cef85f58027a4fff748318ac5fe30a2d5b",
+    "python/mojolearn/_linear_common.py": "123496a543c31a484540a321bb7232064db7a2273146c03ba9fd09ea7f6e3df7",
+    "python/mojolearn/_merged.py": "132ed72142542a2acd042d732df839020044bf5fe26b9537058feef3d9c8324d",
+    "python/mojolearn/_metrics_classification.py": "4f0e21a73fb2d9ec7b619f17a705d643710583f9e3d7000f4eca9c5bfa2aad8d",
+    "python/mojolearn/_metrics_cluster.py": "d7b961f76799e55708f56640c6ca323fe2959dd92c705e301c830aeffe4b496f",
+    "python/mojolearn/_metrics_common.py": "14a31d429c7dcd056479d5f2ffd69e053ee8c39047ac408d69eba1508fe94ce3",
+    "python/mojolearn/_metrics_curves.py": "2b22b6cc7b12eb4ada97c255c1e128ec21253bf4789650a1a1a0166a06291d2c",
+    "python/mojolearn/_metrics_door.py": "299b7dd584257dd5a60cd658b1ea8ffe2f10a0213b41c260325de2385c07fdd3",
+    "python/mojolearn/_metrics_impl.py": "aacb8421365940d4c0169fc71dbcd8dd298e431c0d04d6cdffc9448d1e230b14",
+    "python/mojolearn/_metrics_ranking.py": "56d794dc58f3720a8db26b9d6f5df0f5aba16e759dee9655ae1bfa942a8a73b6",
+    "python/mojolearn/_metrics_regression.py": "b3cec0173ade32d3bd9d80e9e984a4b3af8c9db018b7a4ca2a19d95eadfff6db",
+    "python/mojolearn/_metrics_reports.py": "4f536483c9abd035443ad7b3193e37ef35b6a2a5897480d3a36ceada8ca552bb",
+    "python/mojolearn/_mode.py": "3eb4a1a1b4f9361ccc25629ac67fe1214a32e9388cfbee49ff88108cb6dcbb09",
+    "python/mojolearn/_native_archive_bridge.py": "480ac04bd548cbae9f750a62f31d849e694238bbccd41fe96563687211d18ac3",
+    "python/mojolearn/_native_archive_context.py": "570e7a7bccb852617b813ea7ca7d52aeb14694cb4fe7fc1d91f29aa1ab88c035",
+    "python/mojolearn/_native_arena_prog.py": "e193079ed0b7207afb920edbc9a222c602c461413adf398915866658fcbcf1dc",
+    "python/mojolearn/_native_arena_rows.py": "fd561e2be7412b255c01cd4b1bbc9837fce039f6128dde39a5d08c4d53fdf144",
+    "python/mojolearn/_native_array_storage.py": "7a237536d8d19a234867d992d8e677982a7a1a6d58ef42236dd8d36d9c46e217",
+    "python/mojolearn/_native_backend_public.py": "81a46375b459f17a0904abfd05a66802ee9009e85eab2cefe6d62dd3f591ae59",
+    "python/mojolearn/_native_classical_bridge.py": "c63d9c0fbec6d8b92c4aca641ac9731b2909bce3f83603e30df2009b92fcb4cb",
+    "python/mojolearn/_native_classical_warnings.py": "e0543eddafdc2d4e34d4cb6df6d7b8512cea4d72e47d748a5c5b9fb1c90fb91b",
+    "python/mojolearn/_native_declared_constructors.py": "78ab9e015162785dae9e0c2efeaf125f5ee5ac3b180a7d1f79e0d154485203d0",
+    "python/mojolearn/_native_declared_params.py": "74485b7ab82ddef45c752f2da242742aa1c89478dac663131ea34ffb97c2cdab",
+    "python/mojolearn/_native_family_bridge.py": "a969e582478888c9f16b39a25029c6ac356e60e548f15c246e6e69b784b1621d",
+    "python/mojolearn/_native_family_layouts.py": "9c9d4b83061d497eddd0c787a70822ee8e4d279f77be4ab85719b1557838880e",
+    "python/mojolearn/_native_full_reset_params.py": "42880fb546b744db39e7d6259c6fff407c9322003825431a4d553d709524eb99",
+    "python/mojolearn/_native_host_archive_bridge.py": "599c52209f477b0b6d93c5a5b0530ed0d25b6e85ea6a63163d813d8578ce502c",
+    "python/mojolearn/_native_host_archive_predict.py": "097045348088b39132454804e1a84cedd8f2ed1334f22d0edee80f1a1e7c0e32",
+    "python/mojolearn/_native_host_owner.py": "5f63e9da691508c0789bb8cc539298f5c7849bd2b3067e1c677bbd35b5aad2fb",
+    "python/mojolearn/_native_iforest_depth.py": "fd6cbaff677a6324594c5541d857628e33d0f64bc99cac2ec7e1cea7fd41867b",
+    "python/mojolearn/_native_labels_bridge.py": "0d60fe4d2bd5f0ed6f521f66fd4d33ac09c6c3463df5fd54e4dec67fa1429f7c",
+    "python/mojolearn/_native_linear_constructors.py": "15e848c5321ac966282134262e91580eb007844414cf72afc463d55759c0564a",
+    "python/mojolearn/_native_loaded_modules.py": "25eab1b09f4833d245b2b9408df10da0423fb8cdbe3dd92714251ab2a4e8bd86",
+    "python/mojolearn/_native_logistic_bridge.py": "e594933c981b2e7bae7281df91647f0c667718545953cbd0b352b53a06d64faf",
+    "python/mojolearn/_native_method_marker.py": "f4bba28a6289b678041f383d9f8bded83b500cc990c0b81f803386ecd9064cc7",
+    "python/mojolearn/_native_minmax_bridge.py": "e28012c20184bc8f40dcd74409aa8880e117c3df4fa77c14f33ed444e125f015",
+    "python/mojolearn/_native_mode_metadata.py": "d51e4b14975c67cca44d1787fb5e2098be204cbf556add53e96283bf8699cca0",
+    "python/mojolearn/_native_mode_properties.py": "6725de936a81f6e1e2afcb04a1809aee6843cffd7fd52f8853815c2910311c0f",
+    "python/mojolearn/_native_mode_reconstruction.py": "401e5c87049c323741f587ebcbffb3a4ceb19966993e49cc08d78f133e73beb6",
+    "python/mojolearn/_native_model_selection_bridge.py": "b0722e37cd245bb6b09eac806c90f565bc369be7b82e704ed09bb9f76e6c5e42",
+    "python/mojolearn/_native_msel_dispatch.py": "4c3945f2bfda4aa27a971a3a4ecf53d198ec20da811dd13d8f845844ecdaf09f",
+    "python/mojolearn/_native_msel_extra.py": "209a3a011be35bd2879965d11d0ed1fc26c8ed48ccc1f4d61f1f91aa52d8b423",
+    "python/mojolearn/_native_msel_inputs.py": "d6bc6b73ccf85b8e5626f6c7bef9c815bda213c278d875ac83c6230091d4e2c3",
+    "python/mojolearn/_native_msel_metric_plans.py": "a69fad8a3251ebf29116f2b0e7d44b01c8982ae1b725a0165aaff81bf039bb9d",
+    "python/mojolearn/_native_msel_more.py": "4a1fda71353b3aa3467eb8906b79d42bc2332af0f121799d2b3d8d283dba876f",
+    "python/mojolearn/_native_msel_prep.py": "c4756349bd1d7090848632d1e8027fcbef97a1412ccce85a9e51afaca5fd982e",
+    "python/mojolearn/_native_msel_scorers.py": "3012392ff6b977446fbd507adbd16687e3a56e82a44c93f97ae65859ed49ccc7",
+    "python/mojolearn/_native_msel_search.py": "d4a0d471f0274e31ada95ed7c764ff96d6f7c5b7c6b0c60177ae93fddc4e7060",
+    "python/mojolearn/_native_numeric_profile.py": "c8ea8ef6922bfcce389d83e0f8724811aeedfe050e7583de7f83bf957e9e8b97",
+    "python/mojolearn/_native_ops.py": "8c1a4d5e2a007cc4fdef0db179369039eb5a5db54204909a36779aa508927476",
+    "python/mojolearn/_native_owner_lifetime.py": "812d9e5defaa6c14fbac793284fac401dad6b2bce71024b1f20eee60c612f575",
+    "python/mojolearn/_native_parallel_cv.py": "278774fb092279c7f284204ce27345a5e4d0c36a5d67947d7a563fbad2f89e0c",
+    "python/mojolearn/_native_params_metadata.py": "202afdbca87169ad24f730c4c8768baf5d0e16fa00741c07e2c1ba54486c1173",
+    "python/mojolearn/_native_params_setter.py": "923e8a00f97627567170ccf9f586522f9347745a111d4895d35cec111fc3e02a",
+    "python/mojolearn/_native_prep_device.py": "2f2735f09a8cf733292d70fa4c8bf5e39ddcdd70de13fc5c01bb8599655176b0",
+    "python/mojolearn/_native_public_attributes.py": "d1f496d952fce218bf44f6aaebbe1d0d8aeedd7ef2f76e78ac8525ef414b743b",
+    "python/mojolearn/_native_qn_bridge.py": "84e00bdc12f9da3f27ba329c042abd80aca6e806e23405e9a715df0f4bfb1f9a",
+    "python/mojolearn/_native_scaler_bridge.py": "0d1d716b8e18f411974ef3cfd82699253eb0c511e3c7d1f538977849e1722e49",
+    "python/mojolearn/_native_table_key.py": "84707645a88664952771e52d53344ebf57bbd3831f05828fa495b082c199f1f2",
+    "python/mojolearn/_native_trees_bridge.py": "6b974a9395da5f8a69749dbc11d017849f0d0bae6ee5695da8ef6f4e736149a4",
+    "python/mojolearn/_native_x_linear_bridge.py": "a090c62a52eb15057fafaaf39206952cdecd129b573f6ec6b600432658b5e125",
+    "python/mojolearn/_numeric_profile.py": "bcec15f760570646529b39a9d9319d0209242b89f867096545d8b40baa733456",
+    "python/mojolearn/_optional_numpy.py": "6053e2243b3fde04ca245a92a36d10217ec76e02f73d90e3fced6c0e564ef238",
+    "python/mojolearn/_portable_math.py": "9bb3c968303c24b40b9bfbe01c38c1cade7bf9772822dbac0a62c8d2ad981b6a",
+    "python/mojolearn/_qn_losses.py": "ef67667235134559ba8e4881d66e0e9eaadca72efdea28ef3e6ebc6395af6400",
+    "python/mojolearn/_rocm_runtime.py": "59e605541961bdb985238560702d9be824ab92746bd7ad46c2a219e7d4809aeb",
+    "python/mojolearn/_runtime_fallbacks.py": "619bcbc5e2d3f477e4e2b5c7431236bfab79051a3194d1e9501af1dd19355d1a",
+    "python/mojolearn/_sk_validate.py": "788a5c8a367d599ead67ed992438b2237fec905d0e104e00e510424effddf4ff",
+    "python/mojolearn/_sklearn_modules.py": "2d31b051ee262112562b763ba82a339ecf67bc7da640bef8bef1610327afdd06",
+    "python/mojolearn/_svm_impl.py": "4476dfc962d5ae58ce3bde29d91fe6d0be1768201de567eab626165ef84563eb",
+    "python/mojolearn/_user_objects.py": "e3a560588ad0f632057e4d108201959219d4656703e9d2004fe4116d7db0c2d3",
+    "python/mojolearn/_version.py": "320fe246e927726c72aaa9488daf1fc07cb5094f9733a2ec41f903d2c8af80f2",
+    "python/mojolearn/exceptions.py": "2145018c2c8c3bdd0e01f4be6aa35d02512da524c28d66bff89ea73b3ae0027c",
+    "python/mojolearn/gpu_plugins.py": "a51443ad749fd6c406d95d5df74b7dfbbddee979bd9a96aa1f877d7fc0bd08f1",
+    "python/mojolearn/kernel_methods.py": "927d059e16c0dd5cddc4318e00e7fba56a84a064ea17353caea8785a0306bcdc",
+    "python/mojolearn/linear_model.py": "c9c3dc7422ec1d4f3da136c0b1d052890ed1b2e6cedab49f0cf1f87a3b88f8b0",
+    "python/mojolearn/model_selection.py": "38726a48b1901f800d8b43603445a94cc98de548029a7e61624ab55701fe7922",
+    "python/mojolearn/preprocessing.py": "6133d2b696e1ea9e0e64693b3bb01c9981848551571603c1ea76992c715bf1ad",
+    "python/mojolearn/svm.py": "d86fc9a71ebd52f811a3112fd9fa515bf574ba4ccd55a77bd96eace5f8a26c3b",
+    "python/mojolearn/tokenizer.py": "fd13f55199e8ce027e5870f5c5ae0cf9158390c3759e452f5e0d6ab58e6ee577",
+    "tools/adapter_gate.py": "1037c098472930a7010de580c11200a6d58d3bd61a0c80fed8394af53f0e4327",
+    "tools/adapter_wheel_smoke.py": "c683315d22a3fcf868c8283c994bc0ba077760424ea202722f28869a81fb1ec5",
+    "tools/check_native_adapters.py": "93e30d499288665658879a085fe457d6d254e6d1ca301ff73cb3a7c2f7472118"
+   },
+   "members": {},
+   "natives": {
+    "mojolearn/.dylibs/libAsyncRTMojoBindings.dylib": "1f9803913a9d7304bc987bf0b1913cfb3415e4fa67e7e3a6ac596d1c370fe33a",
+    "mojolearn/.dylibs/libAsyncRTRuntimeGlobals.dylib": "3ba15913c9b9c1d2b05b82686c0fde3b30798695404c97e60ffe11c04e23206f",
+    "mojolearn/.dylibs/libKGENCompilerRTShared.dylib": "3ae91f713b6d942311f800af1494703a94652356f279aa90b0293a9685b70097",
+    "mojolearn/.dylibs/libMSupportGlobals.dylib": "1ca75f6bbca72d1c70c4f62d8f9dc646853d30eb029b0912490374797566ed8d",
+    "mojolearn/.dylibs/libMojolearnMath.dylib": "dbfbf5f7d3fd0c828e2e67afb6d8ced9bb6c67a6082f5a038ea06622db43725a",
+    "mojolearn/.dylibs/libzstd.1.dylib": "71452b21f46d970c64e957868f95d4a4ace9bff792b322902f88187338544312",
+    "mojolearn/_mojolearn_native.so": "6a0abecbaf5aa818d1ece02e85adde02a3af09fcb6748de99cf5164ca9effc0d",
+    "mojolearn/_mojolearn_native_cluster.so": "88cf6feb74f2e59ae002e0d6bd8bfc16aa86459c844e5601d9667a9c18414946",
+    "mojolearn/_mojolearn_native_cluster_m1.so": "56564b47953e083f3bf2eb09d311a5f9959ad292c67b76f74e0d229063e98126",
+    "mojolearn/_mojolearn_native_decomp_m1.so": "27066a0df251036899568e145604ba752f65460b18de427c32a17795d197b4fe",
+    "mojolearn/_mojolearn_native_fft_m1.so": "530ba443bac93eaed7c71cc4d886d0885ac2f2dd0c5cc80e7b690258041ada28",
+    "mojolearn/_mojolearn_native_image_m1.so": "cf5ab0998790927bf52d13b5ec8abbe0e38f150547fe4bc4bb4b1e3fefcb247d",
+    "mojolearn/_mojolearn_native_kernel.so": "fc0f81a24fc041cbcfbe5d8a6f5fd2c74c9368868bb273bebf0edf1993581ca9",
+    "mojolearn/_mojolearn_native_linalg.so": "e4f8d0ca96508834986da151ee9ac3e9fe326cecd30cb6db7f44397efd699f54",
+    "mojolearn/_mojolearn_native_linear_m1.so": "3931919ac3fb4da55d6713aae265ec886728f4071da9753e4c5f89954f3a8aae",
+    "mojolearn/_mojolearn_native_metrics_m1.so": "7a4da36a0b0351259b03415485a198d1f48aeef5ac55c6de66c9a0209e174e11",
+    "mojolearn/_mojolearn_native_pkpd.so": "5270420846ca5c8b1b445191600730f06c000fa261c37e878d0243f502c83a30",
+    "mojolearn/_mojolearn_native_prep_m1.so": "a6b128cb1e5f43c0f31561c9b5357cd4544721bb17bd4fe375d72a8fedc2d4ca",
+    "mojolearn/_mojolearn_native_score_m1.so": "cab2a210027d3c6413021a914d54a26a51e8a7c9fd540d9af94550bd7c0ec77d",
+    "mojolearn/_mojolearn_native_sequence.so": "197a6dad6f3425ee5a41639d835469007d1cc14f4a876075d37b2a368d6805df",
+    "mojolearn/_mojolearn_native_sequence_m1.so": "ba99efa09896f6db1da35a10e356599af22fc03f319d29a5bd73bf7412745670",
+    "mojolearn/_mojolearn_native_series.so": "7543387a70a79634ff72cac75433c01a7ab125d243a1c419541964af97b5e3ed",
+    "mojolearn/_mojolearn_native_series_m1.so": "248ec402abc315a8a139ac5c477855e7b6c25837d51d69e965aa92c5aba9300a",
+    "mojolearn/_mojolearn_native_survival_m1.so": "1744aedcb93ebb231e1e17ef2884dc913d89bdc420f899749aa572e93d7bdf94",
+    "mojolearn/_mojolearn_native_tokenizer.so": "89c2676d8416fbef13fb68e9fe459f40d0a951a5db3f8b49c76df461f29199ed",
+    "mojolearn/_mojolearn_native_trees.so": "a51b3134b39ec749d57011ea1673eb914308fc40043c4e4befdd865f4a9a0c5c",
+    "mojolearn/_mojolearn_native_trees_m1.so": "42ba3e0e4f7d0db71521121ed41f8671707da3ee6d6d706522bd9d18d294be61",
+    "mojolearn/_mojolearn_native_x_metrics_m1.so": "2e58df73e7ac5dd4e312cefb85d567176980c3d0814a033f0f91fd40d4c59b3f",
+    "mojolearn/_mojolearn_native_x_pmx_m1.so": "a79abc8bde48b09498e0be666805b85471367833e907d44c43134ced31be258f",
+    "mojolearn/host/_mojolearn_native_byte_lm_host.so": "e513000dde6e7d6f3923c7e89a40e6b2fd25f3d0e0f456198727120725f98d89",
+    "mojolearn/host/_mojolearn_native_byte_trainer_host.so": "4f9094b08d9c48d9f653bdb6b5c42bf28fa0e1ad5774761b92b0bed68e784a0c",
+    "mojolearn/host/_mojolearn_native_catalog_host.so": "f5331c57ad18bad22703d417fbd279d6c665503b7208a7d83a5595fb9a70f1e7",
+    "mojolearn/host/_mojolearn_native_classical_cluster_host.so": "e9dd0923bbd5be20c3c583f4028bf8252d340f7f318868d0718d1f7c7c32a24e",
+    "mojolearn/host/_mojolearn_native_classical_decomp_host.so": "18a146d2549d48f159aed7ead299063c90933c12a64bd64102c0c1dc25342443",
+    "mojolearn/host/_mojolearn_native_classical_family_host.so": "b24b3bb6b5ae2ebbf1588bdcdc9bca86027b24f371b60ca426f930c2882864a0",
+    "mojolearn/host/_mojolearn_native_classical_host.so": "e4cc2d8ab1e58ae311bee685d17c10b5f0c76bbc00b3a1cb90f9c8d05b37cb45",
+    "mojolearn/host/_mojolearn_native_classical_linalg_host.so": "731810fbf05184230f288ce9abf114bd5c337a975266b6d9a18aa32792b95c2f",
+    "mojolearn/host/_mojolearn_native_classical_linear_host.so": "8a86d3d8f316833404f2f9e048d5dd9cc1e18c84a8ede3e62d28a0d1dc49e4fe",
+    "mojolearn/host/_mojolearn_native_classical_metrics_host.so": "1ca1388b0fa9fc468fbaf55b7c4337423eeb55fa1e920f85964f5c9433cea01f",
+    "mojolearn/host/_mojolearn_native_classical_prep_host.so": "c0e56003017988f9b5ec1deb2ce2e680e6736d5532a2ba992a063330a8fae4df",
+    "mojolearn/host/_mojolearn_native_classical_trees_host.so": "9f15bbe632e1c8404c7a48d0a2d312a1be2a40e1d64a3b1ef9ba2d55db54750f",
+    "mojolearn/host/_mojolearn_native_cluster_host.so": "47f58d180d9768394868cb7bb27bf4e8a4227cafb9bb9e68e1e33512ed2164d9",
+    "mojolearn/host/_mojolearn_native_composition_host.so": "1c5b2d7ee7d5a8bf12123fcc0c786bab96ead595ed47c8c4da80f2c36c91bc30",
+    "mojolearn/host/_mojolearn_native_forest_host.so": "e3c974590419f41ef79f6d3cb2c38be4f6d404b012bf667fe3c29960e03e2c3b",
+    "mojolearn/host/_mojolearn_native_host.so": "7812603d392d2aef2a6c0a872dff30e570730ae9bf91f76d3e365e4bd971fe25",
+    "mojolearn/host/_mojolearn_native_image_host.so": "42635da59d1d83260189bd54b4295d9cfc15f8093a96d0d85328b34f9c5e4ef3",
+    "mojolearn/host/_mojolearn_native_kernel_host.so": "bea07408b80b177b321eb59705474d074c71b34ece5ca10b6cadd204797e9efc",
+    "mojolearn/host/_mojolearn_native_linalg_host.so": "8ef7e0f90b7455c77c600d731f9a18123122d3495177fad151727efc9732c813",
+    "mojolearn/host/_mojolearn_native_linear_host.so": "c7e95ce3c837a5582c0a743ee32111d1b277bda3793433b6ad3ddcd296e46c5e",
+    "mojolearn/host/_mojolearn_native_manifold_host.so": "00bf90b50b2fbff9236b07b96fde6000d8659df760fb55d769d6b2e4cd21e1cc",
+    "mojolearn/host/_mojolearn_native_metrics_host.so": "5ac81f957b44eb481334a400c76796fa10ae037b74282a56e465904001c0e8fb",
+    "mojolearn/host/_mojolearn_native_neural_doors_host.so": "48f80e62e1310e2cd40fc9c942182e839eb842125b8c4516ce5d727e0ca25a5a",
+    "mojolearn/host/_mojolearn_native_neural_host.so": "3164675d060949e6a30c7596525f196b2e38099b9ca33d7b956ef104f7f4776e",
+    "mojolearn/host/_mojolearn_native_nlme_ext_host.so": "ddc5b50531c6ba64c5f81f3792a60e56e06233a4b3174e26b0d334b690c270b9",
+    "mojolearn/host/_mojolearn_native_nlme_host.so": "e5b447a1c8fddc632f795797ff10b2dd96706c67253891332e1edffa10afa8d7",
+    "mojolearn/host/_mojolearn_native_orchestration_host.so": "bb5778ffac420c492b7db6ed8a54f636dba3e3548cfe619d09e49b0c46d9ebf4",
+    "mojolearn/host/_mojolearn_native_parallel_host.so": "a98dc7d981e9c42220549049455c0e5e4aded87e8d96933c768357765dc5b36d",
+    "mojolearn/host/_mojolearn_native_pkpd_host.so": "61d37fd41f72862117b62e184c872c73d44e0dab231fa818dc276418a50ab49a",
+    "mojolearn/host/_mojolearn_native_prep_host.so": "b77bc959bd01d89e16421e56b5b8537396320259463ec7e005f7229a1a9a3d98",
+    "mojolearn/host/_mojolearn_native_score_host.so": "9ccedcc10582208b6a900e22abdc60f3695adc340d0de2123f6d60b6539971ef",
+    "mojolearn/host/_mojolearn_native_series_host.so": "8a39d7b4284e58bf8649f1e7a82e65d38272c2eb64b460feb7ce9c6f8065434d",
+    "mojolearn/host/_mojolearn_native_tokenizer_host.so": "96552269cbfb67bcf536747ef07439cdd5a4cd2028371fca132bd415d5a8b7e4",
+    "mojolearn/host/_mojolearn_native_x_decomp_host.so": "33bbf1cdaf19a7c77a4a215dee6e6992389c7ae2c954fd2e6f77c4feee18b3b9",
+    "mojolearn/host/_mojolearn_native_x_fft_host.so": "528bfa2e08f698173c9cfcb080e892b5ba2038e674808968e5382d3bfdfceed3",
+    "mojolearn/host/_mojolearn_native_x_host.so": "69671d4d261929c2e2fce3168c5bc7ddd7c4cab6c406b486038ea8d750f66c8d",
+    "mojolearn/host/_mojolearn_native_x_linear_host.so": "0ccf224a3e719ad689748213e7c790b03dedd897b91d92e5a8ea941fdde74e16",
+    "mojolearn/host/_mojolearn_native_x_metrics_host.so": "2d865adc1304b254005d50f24d6e7d60521a9e87ac8fd528756b611501729045",
+    "mojolearn/host/_mojolearn_native_x_pmx_host.so": "c54a2aaaba9a45d5d261f39a3c523e9670eb4aba70baf10f8d05869445491f82",
+    "mojolearn/host/_mojolearn_native_x_prep_host.so": "a9b94c9673422469dc16082428fc3d029870ba3b0eedf45dc45d85dc7fb332e9",
+    "mojolearn/host/_mojolearn_native_x_stats_host.so": "87cf14cd09701ffbb6307a50e38ef65a17308642934cf2f1094072b0b3a153b4",
+    "mojolearn/host/_mojolearn_native_x_survival_host.so": "79bc46b496a45a03b8ddaa84cb772cf2e12b072b14fb8aa257ccaf1b1b6b597a",
+    "mojolearn/host/_mojolearn_native_xseq_host.so": "97c7ad61ddba23785563cfc64e136e42b5d109396e3fe29b0b10d7af1b8cc808",
+    "mojolearn/identical/_mojolearn_native.so": "e182a4a675dab277c01a83e512b54201f4c4ac49556e8d475ef150b08c6881ec",
+    "mojolearn/identical/_mojolearn_native_cluster.so": "64db891a7cc5fc528dec256673f136faadf4e5cf4aef2869bc473e5e8be5ff0e",
+    "mojolearn/identical/_mojolearn_native_cluster_m1.so": "17a5c3e47a510ad50f1a5bdade661925e74ba41aa0a79f6a6f657c6ab35f3d7c",
+    "mojolearn/identical/_mojolearn_native_decomp_m1.so": "80017c6960b3fa415bcdea503a771f01122bc79dcef697a212c503a501e2953b",
+    "mojolearn/identical/_mojolearn_native_fft_m1.so": "bec058b0011e2213e642e42b4e633fb9a105ab909710f37063d7a085cea8a537",
+    "mojolearn/identical/_mojolearn_native_image_m1.so": "aefe80dd535a70356770dcecd337b6cab62c424f7de87f04c1eba383dcb4d48a",
+    "mojolearn/identical/_mojolearn_native_kernel.so": "5898c93d1fb3162522c650261a2b9e566ba8380bf913a5ed2ab0c0d978e16ff5",
+    "mojolearn/identical/_mojolearn_native_linalg.so": "6600707ea9f2d91796a391778bbe780d09bd09fd63c1a910bb40df10752ca351",
+    "mojolearn/identical/_mojolearn_native_linear_m1.so": "d5e59ba8edbe454881224d04943846c5a12955d18a0004cd20b1f873ddfcdf6b",
+    "mojolearn/identical/_mojolearn_native_metrics_m1.so": "ddcbd33ba23c595e22248efb979633e653492c2b7ea53696f9019232fb960e3c",
+    "mojolearn/identical/_mojolearn_native_nlme_ext_m1.so": "68111f5406c56bc9ffdd32f74df71727037e2112f6a20436602e716d7a8589cc",
+    "mojolearn/identical/_mojolearn_native_nlme_m1.so": "c1d124fc4d336bdd6decc949a067adfbd9ce8b01872b000af2a802a7df74ba3b",
+    "mojolearn/identical/_mojolearn_native_pkpd.so": "e919ce29747853d6a6b81081c466899396e2fb1e99767aff480818530c47b37d",
+    "mojolearn/identical/_mojolearn_native_prep_m1.so": "9eaba2133abcf02c664482bbfba833de31a23fc217d8195157abf4af6a466c49",
+    "mojolearn/identical/_mojolearn_native_score_m1.so": "62781e1a58ae9e9cad8366b71324c0fd24c8a7ee8d5d31d17da1e510bbf47637",
+    "mojolearn/identical/_mojolearn_native_sequence.so": "7b550aedac021072779ece3c235d8fb4fa474cebb2c30d5e4142b6edb65c79ce",
+    "mojolearn/identical/_mojolearn_native_sequence_m1.so": "a83e7f03956be1fcd0983007ae69b4b0c99036d987ae0ea668027113386ab262",
+    "mojolearn/identical/_mojolearn_native_series.so": "4a0e38dc9b7e431f72beece0ce501d6a8fbb191243408df0e38281a959f0e01c",
+    "mojolearn/identical/_mojolearn_native_series_m1.so": "25ac5984136fa68c0a78150900441f2b7405e2f297d6410b85d47a9ea35ddead",
+    "mojolearn/identical/_mojolearn_native_survival_m1.so": "46c9705594dcb5982c0a053080b6aea7fe20f6cf1ec0ede7a1e204f11251e980",
+    "mojolearn/identical/_mojolearn_native_tokenizer.so": "af698d58aa6e716420f4ff5ff95f29c6c21d30294c66e3f9a079cd1be6ea575c",
+    "mojolearn/identical/_mojolearn_native_trees.so": "9ad753be1dfc015546005c0cb9d4f229fb5dba496f8505b6df72d36804c6b278",
+    "mojolearn/identical/_mojolearn_native_trees_m1.so": "93e3119525516f6a3576686ab6b032768779a687ae81a0adb3cc07b069f970e5",
+    "mojolearn/identical/_mojolearn_native_x_metrics_m1.so": "c6115d2abda8127e9742e86f81c6e4566efb050f1977ef2ac9c6beae64aff77e",
+    "mojolearn/identical/_mojolearn_native_x_pmx_m1.so": "816ed20f63adc7595bce34cbe58872a96cfdce8db260d29d185ba9c594a8d2be"
+   },
+   "unit": "adapters"
+  },
+  "schema": "mojolearn.release-check-unit.v1",
+  "source_commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+  "status": "passed",
+  "unit": "adapters",
+  "vendor": "apple"
+ },
+ "version": "0.9.0"
 }

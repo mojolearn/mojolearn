@@ -1,17 +1,17 @@
 {
   "files": {
-    "mojolearn-0.8.66-py3-none-macosx_26_0_arm64.whl": "93815eb6bb90d2efc941409cd992c879b1718d5b4ced436cd08d820d370d7945"
+    "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl": "61346eeed1f1a907893d32805d3afae811bfd63ff2a049b92ce22d38e0a1b4fe"
   },
   "qualification_reuse": {
     "basis": "completed checks on merged main",
     "new_runtime_verification": false,
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "release_profile": "alpha-api",
   "requirements_admission": {
-    "bundle_sha256": "26bda629cdbbb7835995fa7d9cd8998ee015643cda535e719ca7951c4d09a5d5",
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "bundle_sha256": "ca72e837e8f59c600178b3281f6dd17b8dfa28a296ed7733bf5755ef056a7d51",
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "schema": "mojolearn.alpha-release.v1",
-  "version": "0.8.66"
+  "version": "0.9.0"
 }

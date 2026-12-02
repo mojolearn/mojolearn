@@ -1,17 +1,17 @@
 {
   "files": {
-    "mojolearn_core-0.8.66-py3-none-manylinux_2_35_x86_64.whl": "40ea7a5592ee32ce9e4171b311895165a92b408048277eab40989b216924218e"
+    "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl": "cfae737e74515c95d79d106dad3970a0389809dcba48ae207735ae0499abd486"
   },
   "qualification_reuse": {
     "basis": "completed checks on merged main",
     "new_runtime_verification": false,
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "release_profile": "alpha-api",
   "requirements_admission": {
-    "bundle_sha256": "85fda12079b3a73df0fb9d34ce57a5a23379d83c1d4e2cb1cdc1563400f37038",
-    "source_commit": "43b5f7c320e0942bdef8c212917b440d1ab1d513"
+    "bundle_sha256": "b1dd46994fffc3a5ff0fadf32ebdce4fb9e9f7db6da03be8a1368769b21369ab",
+    "source_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
   },
   "schema": "mojolearn.alpha-release.v1",
-  "version": "0.8.66"
+  "version": "0.9.0"
 }
