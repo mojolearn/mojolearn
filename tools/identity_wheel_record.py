@@ -256,19 +256,85 @@ def lane_costs(lanes, path=None, hints=None):
     return {x: ALLOCATION.lane_cost(hints, x)[0] + LANE_OVERHEAD_S for x in lanes}
 
 
-def chunks(lanes, n, cost=None):
-    """N chunks of LANES of about equal estimated cost (rel-fix-2): longest lane first, each to the chunk with the
+_BASE_FIT_CALL = re.compile(r"""_base_fit\(\s*["']([a-z0-9][a-z0-9-]*)["']""")
+_REUSE_CACHE = {}
+
+
+def base_reusers(paths=None):
+    """{reuser lane: base lane} from the lane sources: a `@lane("<x>")` function that calls `_base_fit("<base>", ...)`
+    takes the Fit `<base>`'s own cell computed in the same harness process (tools/identity_break.py _BASE_FITS, lane
+    light-fixtures 2026-12-02). Read with `ast` from tools/identity_break.py and tools/identity_lanes/*.py; nothing is
+    imported. A source that cannot be read adds nothing (the chunks are then what they were)."""
+    import ast
+    if paths is None:
+        here = ROOT / "tools"
+        paths = [here / "identity_break.py"] + sorted(p for p in (here / "identity_lanes").glob("*.py")
+                                                       if not p.name.startswith("_"))
+    key = tuple(str(p) for p in paths)
+    if key in _REUSE_CACHE:
+        return _REUSE_CACHE[key]
+    out = {}
+    for path in paths:
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+            if "_base_fit(" not in text:
+                continue
+            tree = ast.parse(text)
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            names = [d.args[0].value for d in node.decorator_list
+                     if isinstance(d, ast.Call) and getattr(d.func, "id", None) == "lane" and d.args
+                     and isinstance(d.args[0], ast.Constant) and isinstance(d.args[0].value, str)]
+            if not names:
+                continue
+            bases = _BASE_FIT_CALL.findall(ast.get_source_segment(text, node) or "")
+            for name in names:
+                for base in bases:
+                    if base != name:
+                        out[name] = base
+    _REUSE_CACHE[key] = out
+    return out
+
+
+def lane_units(lanes, together=None):
+    """LANES as units that must share one harness process: each base lane with the lanes in LANES that call
+    `_base_fit` on it (`base_reusers`, or TOGETHER {reuser: base}), base first then its reusers in LANES order;
+    every other lane alone. A reuser whose base is not in LANES is alone (it fits the base itself). Units come in
+    the order of their first lane in LANES."""
+    together = base_reusers() if together is None else together
+    present = set(lanes)
+    home = {x: (together[x] if together.get(x) in present else x) for x in lanes}
+    units, at = [], {}
+    for x in lanes:
+        root = home[x]
+        if root not in at:
+            at[root] = len(units)
+            units.append([])
+        units[at[root]].append(x)
+    return [sorted(u, key=lambda x: x != home[x]) for u in units]   # stable: the base first, reusers in order
+
+
+def chunks(lanes, n, cost=None, together=None):
+    """N chunks of LANES of about equal estimated cost (rel-fix-2): longest unit first, each to the chunk with the
     least cost so far, so every worker ends at about the same time and the heaviest lanes start first. Equal costs
-    deal the lanes round robin. The L40S record of acdf0ad303 dealt round robin: one chunk ran 1013 s, two 780 s."""
-    n = max(1, min(n, len(lanes)))
+    deal the units round robin. The L40S record of acdf0ad303 dealt round robin: one chunk ran 1013 s, two 780 s.
+    A unit (`lane_units`) is a base lane and the lanes that take its fit through `_base_fit`, base first: they share
+    a chunk, so the reusers take the base's Fit in the same process instead of fitting it again (lane
+    light-fixtures, 2026-12-02); every other unit is one lane, as before."""
     if not lanes:
         return []
     cost = cost or {}
+    units = lane_units(lanes, together)
+    n = max(1, min(n, len(units)))
     out, load = [[] for _ in range(n)], [0.0] * n
-    for lane in sorted(lanes, key=lambda x: -cost.get(x, 1.0)):   # sorted is stable: equal costs keep lane order
+    weight = lambda u: sum(cost.get(x, 1.0) for x in u)
+    for unit in sorted(units, key=lambda u: -weight(u)):   # sorted is stable: equal costs keep lane order
         i = min(range(n), key=lambda k: (load[k], k))
-        out[i].append(lane)
-        load[i] += cost.get(lane, 1.0)
+        out[i].extend(unit)
+        load[i] += weight(unit)
     return [c for c in out if c]
 
 
@@ -298,7 +364,7 @@ def lane_groups(lanes, fam=None):
     return out
 
 
-def group_chunks(lanes, n, cost=None, groups=None):
+def group_chunks(lanes, n, cost=None, groups=None, together=None):
     """[(group key, chunk)] for N worker slots: LANES split by `groups` ({lane: key}, `lane_groups`; a lane it does
     not name is UNDECLARED), each group packed by `chunks` into ceil(group cost / slot share) chunks (at least one,
     at most its lane count), where the slot share is the total cost over N; longest chunk first (the queue order).
@@ -314,10 +380,12 @@ def group_chunks(lanes, n, cost=None, groups=None):
     total = sum(cost.get(x, 1.0) for x in lanes)
     share = total / max(1, n)
     out = []
+    # a base and its `_base_fit` reusers share a chunk only inside one group: a chunk never mixes declared sets
+    # (post090-vsplit-A), so a reuser declared apart from its base fits the base itself
     for key, members in by.items():
         own = sum(cost.get(x, 1.0) for x in members)
         k = max(1, min(len(members), math.ceil(own / share - 1e-9))) if share > 0 else 1
-        out.extend((key, c) for c in chunks(members, k, cost))
+        out.extend((key, c) for c in chunks(members, k, cost, together))
     out.sort(key=lambda kc: -sum(cost.get(x, 1.0) for x in kc[1]))   # stable: equal costs keep group order
     return out
 
@@ -687,7 +755,8 @@ class Run:
         for c in columns:
             lanes, reused = self.family_lanes(py, c, labels[c])
             # --shard i/N (the GitHub CPU matrix): every job selects by the same rule and records lanes[i::N]
-            lanes = lanes[shard_i::shard_n]
+            # by unit (`lane_units`): a base lane and its `_base_fit` reusers land on one shard
+            lanes = [x for u in lane_units(lanes)[shard_i::shard_n] for x in u]
             selected[c] = lanes
             report["columns"][c] = dict(label=labels[c], owed=len(lanes), reused=reused, chunks=[], rc=0)
             self.say("%s: REUSED %s / RUN %s (families: %s)" % (

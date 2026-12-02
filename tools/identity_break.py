@@ -3093,6 +3093,32 @@ def _reused_bases():
     return _REUSED_BASES[1]
 
 
+def _bases_first(names):
+    """NAMES in their order, except that a lane calling `_base_fit` on a base also in NAMES runs right after that
+    base (and its earlier reusers): the base's own cell leaves the Fit the reuser takes. A base absent from NAMES
+    changes nothing. Stable otherwise; tools/identity_wheel_record.py keeps a base and its reusers in one chunk."""
+    names = list(names)
+    present = set(names)
+    bases = {}
+    for n in names:
+        code = getattr(LANES.get(n), "__code__", None)
+        if code is not None and "_base_fit" in code.co_names:
+            bases[n] = {c for c in code.co_consts if isinstance(c, str) and c in present and c != n}
+    out, done, waiting = [], set(), []
+    for n in names:
+        waiting.append(n)
+        moved = True
+        while moved:
+            moved = False
+            for w in list(waiting):
+                if bases.get(w, set()) <= done:
+                    out.append(w)
+                    done.add(w)
+                    waiting.remove(w)
+                    moved = True
+    return out + waiting
+
+
 def _base_key(name, X, yc, yr, Xh):
     return (name, _lane_side(), _h(X, yc, yr) + ("" if Xh is None else _h(Xh)))
 
@@ -14062,7 +14088,7 @@ def _run_per_lane(args):
     if len(set(names)) != len(names):
         raise SystemExit("REFUSING: --record-per-lane: a lane is named twice")
     codes = {}
-    for name in names:
+    for name in _bases_first(names):
         one = argparse.Namespace(**vars(args))
         one.record_per_lane = False
         one.lanes = name
@@ -14209,7 +14235,7 @@ def _run_reference(args):
         unknown = [n for n in args.lanes.split(",") if n and n not in LANES]
         if unknown:
             raise SystemExit(f"REFUSING: --lanes names no lane: {unknown}; lanes are {sorted(LANES)}")
-    lanes = [n for n in LANES if not args.lanes or n in args.lanes.split(",")]
+    lanes = _bases_first(n for n in LANES if not args.lanes or n in args.lanes.split(","))
     skip = set(x for x in args.skip.split(",") if x)
     lanes = [n for n in lanes if n not in skip]
     if skip:
