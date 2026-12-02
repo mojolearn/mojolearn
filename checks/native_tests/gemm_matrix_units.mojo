@@ -204,7 +204,14 @@ def check_fixture(ctx: DeviceContext, fixture_id: Int) raises:
             )
             require(r[1] > 0, name + ": no cell differs from FP32, the matrix-units route was not taken")
         else:
-            require(r[1] == 0, name + ": " + String(r[1]) + " cells moved on a product the size rule leaves on FP32")
+            comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+                require(r[1] == 0, name + ": " + String(r[1]) + " cells moved on a product the size rule leaves on FP32")
+            else:
+                # The shipped legacy fast set (the route is on there since lane fast-2-neural, 2026-12-02): a
+                # product under the size rule keeps the legacy vendor arm (`_fast_vendor_gemm`, MAX matmul, TF32
+                # operands too), which the open-route arm takes and the FP32 reference does not, so cells may
+                # move; they stay inside the same operand bound.
+                require(r[0] == 0, name + ": " + String(r[0]) + " cells outside the operand bound on the legacy vendor arm")
     else:
         require(not routed, name + ": the size rule answered True in a build without the arm")
         comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:

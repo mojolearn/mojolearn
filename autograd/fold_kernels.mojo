@@ -68,10 +68,12 @@ from autograd.fold_ops import OP_AGS_LOSS_PART, ags_loss_term
 comptime AG_FOLD_STAGED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # TOMBSTONE: MOJOLEARN_IDN_ELEM_VEC4_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at b57fa1c4dd.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ELEM_VEC4_OFF.patch; record in docs/TOMBSTONES.md.
-comptime AG_ELEM_VEC4 = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_AG_ELEM_VEC4  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime AG_ELEM_VEC4 = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_AG_ELEM_VEC4)
 # TOMBSTONE: MOJOLEARN_IDN_TRANSPOSE_TILE_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 34a89b9e44.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TRANSPOSE_TILE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime AG_TRANSPOSE_TILE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_AG_TRANSPOSE_TILE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime AG_TRANSPOSE_TILE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_AG_TRANSPOSE_TILE)
 
 # the staged leaves: one leaf a thread, a block of AG_FOLD_LEAF threads
 comptime AGS_TPB = AG_FOLD_LEAF

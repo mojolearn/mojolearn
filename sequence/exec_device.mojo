@@ -101,8 +101,9 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_COOP_NVAMD_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 9cf14671a2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
+from core.neural_fast_nvamd import NF_SEQ_COOP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime SEQ_COOP_NVAMD = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
 )
 comptime SEQ_COOP = TARGET_HAS_APPLE_GPU or SEQ_COOP_NVAMD
 #: nr-small D10: LayerNorm forward / backward-x rows on a simdgroup (the
@@ -115,14 +116,14 @@ comptime SEQ_COOP = TARGET_HAS_APPLE_GPU or SEQ_COOP_NVAMD
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 9cf14671a2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_AF_COOP = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
 )
 # TOMBSTONE: MOJOLEARN_IDN_SEQ_LN_COOP_OFF (unmeasured old path: one thread per LayerNorm row in IDENTICAL) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 2c0d457d23.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_LN_COOP_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 9cf14671a2.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_LN_COOP = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_COOP)
 )
 
 comptime TPB = 128
@@ -160,7 +161,8 @@ comptime _SEQ_APPLE_FAST = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_AP
 #: copies on every vendor (NVIDIA, AMD, Apple). Copies only: the same bytes,
 #: the same launches, no bit moves.
 #: FAST on NVIDIA and AMD is unchanged.
-comptime _SEQ_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_SEQ_PIPE_UP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime _SEQ_IDN = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SEQ_PIPE_UP)
 # TOMBSTONE: MOJOLEARN_IDN_SEQ_PIPE_UP_OFF (unmeasured old path: IDENTICAL serial uploads) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at b25786e9b3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_PIPE_UP_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_PIPE_UP = _SEQ_APPLE_FAST or (

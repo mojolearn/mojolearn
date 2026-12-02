@@ -2190,7 +2190,8 @@ def _absmax_blocks(n: Int) -> Int:
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SCAN_CACHE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at f8340c9fd3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SCAN_CACHE_OFF.patch
-comptime IDN_ATTN_SCAN_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_ATTN_SCAN_CACHE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_SCAN_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_SCAN_CACHE)
 """lane/fam-lm (2026-10-04), default ON under IDENTICAL: the fused
 attention's regime scan (`device_absmax4`) and corner flag (`_zero_flag`,
 `_read_flags`) take their partials buffer, their flag buffer and their
@@ -2444,7 +2445,8 @@ def regime_finite(x_max: Float64) -> Bool:
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_BWD_SCAN_REUSE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at f0d7af0f4d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_BWD_SCAN_REUSE_OFF.patch
-comptime IDN_ATTN_BWD_SCAN_REUSE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_ATTN_BWD_SCAN_REUSE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_BWD_SCAN_REUSE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_BWD_SCAN_REUSE)
 """lane/nr-attn (2026-10-04), default ON under IDENTICAL (the review's
 "backward regime scan re-reads q_rope/k_cache/v_cache", fused_attention
 :10770). The fused backward's regime scan read q_rope, k_cache, v_cache and
@@ -8989,7 +8991,8 @@ def fused_bwd_zdot_stash_amma_kernel[HD: Int](
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SCRATCH_CACHE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 5f78ca38ed.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SCRATCH_CACHE_OFF.patch
-comptime IDN_ATTN_SCRATCH_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_ATTN_SCRATCH_CACHE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_ATTN_SCRATCH_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_SCRATCH_CACHE)
 """lane/fam-lm (2026-10-04), default ON under IDENTICAL: the Apple scratch
 cache below on NVIDIA and AMD too. The forward's `[B, n_heads, L, S]`
 score/exp stash and the backward's y and dy stashes were a fresh device
@@ -9011,8 +9014,9 @@ by two calls. Every kernel writes each cell it later reads within the call
 (the fresh buffers were never guaranteed zero on Metal, DEVIATION 2712), so
 no bit moves."""
 
+from core.neural_fast_nvamd import NF_ATTN_ONE_FLAG_WAIT  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_ATTN_ONE_FLAG_WAIT = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_ATTN_ONE_FLAG_WAIT)
     and TARGET_COLUMN != COLUMN_APPLE
     # TOMBSTONE: MOJOLEARN_IDN_ATTN_ONE_FLAG_WAIT_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at e348b403be.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_ONE_FLAG_WAIT_OFF.patch

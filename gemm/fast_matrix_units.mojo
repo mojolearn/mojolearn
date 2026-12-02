@@ -3,7 +3,7 @@
 """THE MATRIX-UNITS ROUTE OF `fast` ON NVIDIA AND AMD: NEURAL FP32 PRODUCTS ON THE MATRIX UNIT
 (lane fx-fast-matrix-units, 2026-11-19; the default of `fast` since 2026-11-20, lane fx-verdicts6).
 
-DEFAULT ON in a `fast` build (`-D MOJOLEARN_MODE_FAST_ROWS`) on the NVIDIA and AMD columns; the old route (every
+DEFAULT ON in every `fast` build (`FAST_BUILD`: the fast-rows set and the shipped legacy set) on the NVIDIA and AMD columns; the old route (every
 product on the exact FP32 kernels, `-D MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF`) was deleted 2026-11-25 (lane
 fable-followups, A/B job nvc1-0005: median 1.00 over 13 cells, not a winner; TOMBSTONE in checks/mode_policy.mojo).
 
@@ -31,9 +31,12 @@ including the callers that closed the old unbounded vendor route (`allow_vendor=
 projections, the CNN linear products, the MoE grouped products): the measured arm routed them and their rows
 (lm-forward, lm-train-step, transformer-forward) are where it gained most.
 
-WHERE IT IS COMPILED, AND ON WHICH VENDOR. Only in a `fast` build (`-D MOJOLEARN_MODE_FAST_ROWS`: the identical
-kernels with the contract off); in a build that promises identical bits the row is False and nothing here is
-compiled into a launch (checks/mode_policy.mojo). The route is vendor-neutral source, one call of MAX
+WHERE IT IS COMPILED, AND ON WHICH VENDOR. In every `fast` build (`FAST_BUILD`, checks/mode_policy.mojo): the
+fast-rows set (`-D MOJOLEARN_MODE_FAST_ROWS`: the identical kernels with the contract off) and, since lane
+fast-2-neural (2026-12-02), the shipped legacy `fast` set (no numeric define; packaging/linux/build_sets.sh), which
+until then never took the measured route. In a legacy fast set the route is tested first and a product under the
+size rule keeps that set's own vendor arm (`_fast_vendor_gemm`). In a build that promises identical bits the row
+is False and nothing here is compiled into a launch (checks/mode_policy.mojo). The route is vendor-neutral source, one call of MAX
 `linalg.matmul`, and is taken on NVIDIA (TF32 operands, the bound below) and on AMD (fp32 MFMA 16x16x4: operands
 stay full fp32, so what is relaxed there is the vendor's fold order and K grouping; the bound below holds with
 room). On Apple the products already have their matrix-unit route (gemm/afn_apple_fast.mojo), so the route is off
@@ -100,8 +103,8 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 #: The route: matrix-unit products for the large neural FP32 GEMMs of a `fast` build on NVIDIA and AMD. One
 #: compile-time constant, the row's route in checks/mode_policy.mojo (default on there since A/B abf2, the numbers
 #: in the module docstring; the `_OFF` define of the old exact route is deleted, TOMBSTONE in checks/mode_policy.mojo).
-#: False under the
-#: contract, in the legacy fast set, on Apple and on the host.
+#: True in every `fast` build (fast-rows and the shipped legacy set) on NVIDIA and AMD; False under the
+#: contract, on Apple and on the host.
 comptime GEMM_FAST_MATRIX_UNITS = ROUTE_GEMM_MATRIX_UNITS
 
 #: rule 1: four `m16n8k8` instructions of k

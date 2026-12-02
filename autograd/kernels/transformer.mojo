@@ -252,7 +252,8 @@ def _fill_ones[wait: Bool = True](
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_BWD_ENTRY_ALIAS_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term removed here 2026-11-15 by lane/expdel2-24-neural;
 # code recoverable at 0bbf0a6c7e. Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-24-neural.patch
-comptime IDN_BWD_ENTRY_ALIAS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_BWD_ENTRY_ALIAS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_BWD_ENTRY_ALIAS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_BWD_ENTRY_ALIAS)
 """lane/nr-attn (2026-10-04), roadmap C9, default ON under IDENTICAL: the
 layer backward's entry copy of `d_out` into `in_d_residual2` (stage 0, an
 identity) runs only on a traced or materialized call; the production path

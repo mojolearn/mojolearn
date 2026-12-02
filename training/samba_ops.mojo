@@ -96,7 +96,8 @@ def _upload_f32(
 #: first one in the old order (the uploads are in the refusals' order).
 # TOMBSTONE: MOJOLEARN_IDN_SAMBA_DEV_REFUSE_OFF (old path: the host walk on IDENTICAL, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term (owner another lane) deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at 0840b5da59.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SAMBA_DEV_REFUSE_OFF.patch
-comptime IDN_SAMBA_DEV_REFUSE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_SAMBA_DEV_REFUSE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_SAMBA_DEV_REFUSE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_SAMBA_DEV_REFUSE)
 
 
 def _refuse_host(

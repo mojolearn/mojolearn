@@ -79,8 +79,9 @@ comptime AFN_MAMBA_ALL = AFN_APPLE_FAST and is_defined["MOJOLEARN_AFN_MAMBA_ALL"
 #: name (Mamba-3).
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (the IDENTICAL old-path umbrella; resident defaults kept, EXP:2438) deleted 2026-11-15 by lane/expdel2-27-neural (non-owner); code recoverable at b7c5be55f1.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-27-neural.patch
+from core.neural_fast_nvamd import NF_MAMBA_DEVICE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime _IDN_MAMBA_DEVICE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_MAMBA_DEVICE)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
 )
 #: IDN_MAMBA_ALLOC_NOWAIT (default ON; `-D MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF`
