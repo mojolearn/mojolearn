@@ -377,7 +377,7 @@ class Plan:
         self.build_autograd = not self.units_plan or any(
             r["decision"] == "run" and r["unit"].startswith("autograd/") and r["key"]["files"]
             and any(f.endswith(".mojo") for f in r["key"]["files"]) for r in plan_doc.get("units", []))
-        #: runtime-cpu (the same producer, --vendor cpu) runs on the NVIDIA job after runtime-nvidia; with
+        #: runtime-cpu (the same producer, --vendor cpu) runs on the NVIDIA job beside runtime-nvidia; with
         #: --identity-columns every CPU check runs on GitHub's free runners instead (cpu-identity-gate.yml)
         self.runtime_cpu = vendor == "nvidia" and not self.identity_columns
         gate_out = f"{self.work}/out"

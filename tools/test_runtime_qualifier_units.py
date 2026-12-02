@@ -362,7 +362,7 @@ def most_at_once(spans):
     return most
 
 
-def run_on_gpus(tmp_path, monkeypatch, gpus, rows, fake, *, per_gpu=None, test_timeout=200):
+def run_on_gpus(tmp_path, monkeypatch, gpus, rows, fake, *, per_gpu=None, test_timeout=200, memory=None):
     monkeypatch.delenv(q.QUALIFY_JOBS_ENV, raising=False)
     if per_gpu is None:
         monkeypatch.delenv(q.UNITS_PER_GPU_ENV, raising=False)
@@ -381,31 +381,35 @@ def run_on_gpus(tmp_path, monkeypatch, gpus, rows, fake, *, per_gpu=None, test_t
                            unit_plan=tmp_path / "plan.json", jobs=None)
     results = q.run_units(args, list(names), out=out, tests=tmp_path / "frozen", python="python3",
                           env={"MOJOLEARN_GENERATION_DEVICE": "gpu"}, payload={}, test_commit="c" * 40,
-                          bounded=fake, available=lambda: 64 * 2**30, cores=48, admit_poll=0.01, gpus=gpus)
+                          bounded=fake, available=lambda: 64 * 2**30, cores=48, admit_poll=0.01, gpus=gpus,
+                          gpu_memory_of=memory or (lambda ids: {gpu: (12 * 2**30, 48 * 2**30) for gpu in ids}))
     return names, results
 
 
-def test_a_one_gpu_host_runs_at_most_two_units_and_scales_their_budgets(tmp_path, monkeypatch, capsys):
-    # 0.8.66 run t: 48 cores, one RTX 4090; five units at once blew their serial budgets
+def test_a_one_gpu_host_runs_as_many_units_as_its_memory_holds_and_scales_their_budgets(tmp_path, monkeypatch,
+                                                                                         capsys):
+    # box-parallel, 2026-12-02: the 0.9.1 NVIDIA gate ran 74 units two at a time (a fixed 2 per GPU, and a unit
+    # with no history kept its GPU to one sibling): 2 of 128 cores busy. 12 GiB free at 3 GiB a unit: four at once,
+    # first gate (no history) included
     fake = DeviceUnits()
-    names, results = run_on_gpus(tmp_path, monkeypatch, ["0"], [(120, 40.0)] * 6, fake)
+    names, results = run_on_gpus(tmp_path, monkeypatch, ["0"], [(120, None)] * 6, fake)
     printed = capsys.readouterr().out
-    assert "QUALIFY units=6 workers=2 of 48 core(s) (48 core(s), " in printed
-    assert ", capped by 1 GPU(s) x 2 unit(s) per GPU)" in printed
-    assert "gpus=1 (given) units-per-gpu=2" in printed
-    assert most_at_once(fake.spans) == 2
+    assert "QUALIFY units=6 workers=4 of 48 core(s) (48 core(s), capped by 4 unit(s) the GPU memory holds)" in printed
+    assert "gpus=1 (given) units-per-gpu=by GPU memory at 3.0 GiB a unit: 0=4 (12.0 GiB free)" in printed
+    assert most_at_once(fake.spans) == 4
     assert all(device is None for device in fake.devices.values())  # one GPU: the environment is left alone
-    for name in names:
+    for name in names[:4]:
         receipt, _ = units.load_receipt(units.receipt_path(tmp_path / "qualify/units", name))
         assert receipt["budget_s"] == 120                          # the serial bound, unchanged
-        assert receipt["concurrency"] == 2 and receipt["scaled_budget_s"] == 240
-        assert fake.final[units.stem(name)] == (240, 240)          # run bound and one-test bound, both x2
-    assert len(results) == 6 and "shared-gpu=2" in printed
+        assert receipt["concurrency"] == 4 and receipt["scaled_budget_s"] == 480
+        assert fake.final[units.stem(name)] == (480, 480)          # run bound and one-test bound, both x4
+    assert len(results) == 6 and "shared-gpu=4" in printed
 
 
-def test_a_four_gpu_host_runs_eight_units_two_to_each_gpu(tmp_path, monkeypatch, capsys):
+def test_a_four_gpu_host_spreads_units_by_each_gpus_memory(tmp_path, monkeypatch, capsys):
     fake = DeviceUnits(seconds=0.4)
-    names, _ = run_on_gpus(tmp_path, monkeypatch, ["0", "1", "2", "3"], [(120, 30.0)] * 12, fake)
+    memory = lambda ids: {gpu: (6 * 2**30, 48 * 2**30) for gpu in ids}  # noqa: E731 - two units each
+    names, _ = run_on_gpus(tmp_path, monkeypatch, ["0", "1", "2", "3"], [(120, 30.0)] * 12, fake, memory=memory)
     assert "workers=8 of 48 core(s)" in capsys.readouterr().out
     assert most_at_once(fake.spans) == 8
     assert set(fake.devices.values()) == {"0", "1", "2", "3"}      # each unit sees only its own GPU
@@ -413,19 +417,41 @@ def test_a_four_gpu_host_runs_eight_units_two_to_each_gpu(tmp_path, monkeypatch,
         assert most_at_once({k: v for k, v in fake.spans.items() if fake.devices[k] == gpu}) <= 2
 
 
-def test_a_heavy_unit_runs_with_at_most_one_sibling(tmp_path, monkeypatch):
-    # four units per GPU allowed, but a unit of 60 s or more alone (or no history) keeps its GPU to two
+def test_a_busy_gpu_takes_one_more_unit_only_while_its_free_memory_holds_one(tmp_path, monkeypatch, capsys):
+    # 12 GiB free at the start (four units planned), but once a unit runs the GPU reads 1 GiB free: the measured
+    # 11 GiB a unit holds the GPU to one unit at a time
+    reads = []
+
+    def memory(ids):
+        reads.append(1)
+        return {gpu: ((12 if len(reads) == 1 else 1) * 2**30, 48 * 2**30) for gpu in ids}
+    fake = DeviceUnits(seconds=0.1)
+    run_on_gpus(tmp_path, monkeypatch, ["0"], [(120, 10.0)] * 4, fake, memory=memory)
+    assert most_at_once(fake.spans) == 1
+    assert "QUALIFY unit-gpu-memory measured 11.00 GiB a unit (planned 3.0 GiB): GPU limits now 0=1" in \
+        capsys.readouterr().out
+
+
+def test_the_units_per_gpu_variable_caps_the_memory_count(tmp_path, monkeypatch, capsys):
     fake = DeviceUnits(seconds=0.2)
-    rows = [(600, 200.0), (300, None)] + [(120, 10.0)] * 6
-    names, _ = run_on_gpus(tmp_path, monkeypatch, ["0"], rows, fake, per_gpu=4)
-    spans = fake.spans
-    for heavy in (units.stem(names[0]), units.stem(names[1])):
-        begin, end = spans[heavy]
-        beside = [k for k, (b, e) in spans.items() if k != heavy and b < end and begin < e]
-        alive = most_at_once({k: (max(b, begin), min(e, end)) for k, (b, e) in spans.items()
-                              if k == heavy or k in beside})
-        assert alive <= 2
-    assert most_at_once({k: v for k, v in spans.items() if k not in (units.stem(n) for n in names[:2])}) == 4
+    run_on_gpus(tmp_path, monkeypatch, ["0"], [(120, 10.0)] * 6, fake, per_gpu=3)
+    assert "capped at 3 by MOJOLEARN_QUALIFY_UNITS_PER_GPU" in capsys.readouterr().out
+    assert most_at_once(fake.spans) == 3
+
+
+def test_apple_units_share_the_gpu_under_the_host_memory_bound_only(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv(q.QUALIFY_JOBS_ENV, raising=False)
+    monkeypatch.delenv(q.UNITS_PER_GPU_ENV, raising=False)
+    fake = DeviceUnits(seconds=0.2)
+    names, out = unit_plan(tmp_path, [150] * 5)
+    args = SimpleNamespace(timeout=10000, test_timeout=200, vendor="metal", numeric_mode="identical",
+                           unit_plan=tmp_path / "plan.json", jobs=None)
+    q.run_units(args, list(names), out=out, tests=tmp_path / "frozen", python="python3",
+                env={"MOJOLEARN_GENERATION_DEVICE": "gpu"}, payload={}, test_commit="c" * 40,
+                bounded=fake, available=lambda: 64 * 2**30, cores=10, admit_poll=0.01, gpus=["0"],
+                gpu_memory_of=lambda ids: pytest.fail("Apple reads no GPU memory"))
+    assert "units-per-gpu=unified memory, host-memory bound" in capsys.readouterr().out
+    assert most_at_once(fake.spans) == 5
 
 
 def test_an_explicit_job_count_lifts_the_gpu_bound_but_still_scales(tmp_path, monkeypatch, capsys):
@@ -469,15 +495,38 @@ def test_an_over_budget_reason_names_the_scaled_bound(tmp_path, monkeypatch):
         f"unit {names[0]} over its budget of 240 s (120 s serial x 2 units sharing its GPU) (stopped after 241.0 s)")
 
 
-def test_worker_count_is_capped_by_gpus_times_units_per_gpu(monkeypatch):
+def test_worker_count_is_capped_by_the_units_the_gpu_memory_holds(monkeypatch):
     monkeypatch.delenv(q.QUALIFY_JOBS_ENV, raising=False)
-    assert q.unit_workers(73, cores=48, free=None, gpus=1, per_gpu=2)[0] == 2
-    assert q.unit_workers(73, cores=48, free=None, gpus=4, per_gpu=2)[0] == 8
-    assert q.unit_workers(73, cores=6, free=None, gpus=4, per_gpu=2)[0] == 6
-    assert q.unit_workers(73, cores=48, free=None, gpus=1, per_gpu=2, env={q.QUALIFY_JOBS_ENV: "5"})[0] == 5
-    assert q.units_per_gpu({}) == 2 and q.units_per_gpu({q.UNITS_PER_GPU_ENV: "6"}) == 6
+    assert q.unit_workers(73, cores=128, free=None, gpu_units=15)[0] == 15
+    assert q.unit_workers(73, cores=6, free=None, gpu_units=15)[0] == 6
+    assert q.unit_workers(73, cores=48, free=None, gpu_units=15, env={q.QUALIFY_JOBS_ENV: "5"})[0] == 5
+    assert q.units_per_gpu({}) is None and q.units_per_gpu({q.UNITS_PER_GPU_ENV: "6"}) == 6
     with pytest.raises(ValueError):
         q.units_per_gpu({q.UNITS_PER_GPU_ENV: "0"})
+    # an L40S with 46 GiB free: 15 units; an MI300X with 190 GiB free: 63; an unreadable GPU keeps 2
+    limits, why = q.gpu_unit_limits(["0", "1"], {"0": (46 * 2**30, 48 * 2**30)})
+    assert limits == {"0": 15, "1": q.UNREADABLE_UNITS_PER_GPU} and "1=2 (memory unreadable)" in why
+    assert q.gpu_unit_limits(["0"], {"0": (190 * 2**30, 192 * 2**30)})[0] == {"0": 63}
+    assert q.gpu_unit_limits(["0"], {"0": (2**30, 48 * 2**30)})[0] == {"0": 1}     # never under one
+    assert q.gpu_unit_limits(["0"], {"0": (46 * 2**30, 48 * 2**30)}, cap=4)[0] == {"0": 4}
+
+
+def test_gpu_memory_reads_nvidia_smi_and_rocm_smi():
+    def smi(listing):
+        return lambda command, **kw: SimpleNamespace(stdout=listing.get(command[0], ""))
+    nvidia = "0, 46000, 46068\n1, 1000, 46068\n"
+    assert q.gpu_memory("cuda", ["0", "1"], env={}, run=smi({"nvidia-smi": nvidia})) == {
+        "0": (46000 * 2**20, 46068 * 2**20), "1": (1000 * 2**20, 46068 * 2**20)}
+    assert q.gpu_memory("cuda", ["1"], env={}, run=smi({"nvidia-smi": nvidia})) == {"1": (1000 * 2**20, 46068 * 2**20)}
+    rocm = json.dumps({"card0": {"VRAM Total Memory (B)": "100", "VRAM Total Used Memory (B)": "40"},
+                       "card5": {"VRAM Total Memory (B)": "200", "VRAM Total Used Memory (B)": "50"}})
+    assert q.gpu_memory("hip", ["0"], env={}, run=smi({"rocm-smi": rocm})) == {"0": (60, 100)}
+    assert q.gpu_memory("hip", ["0"], env={"ROCR_VISIBLE_DEVICES": "5"}, run=smi({"rocm-smi": rocm})) == {"0": (150, 200)}
+
+    def missing(command, **kw):
+        raise FileNotFoundError(command[0])
+    assert q.gpu_memory("cuda", ["0"], env={}, run=missing) == {}
+    assert q.gpu_memory("metal", ["0"], env={}, run=missing) == {}
 
 
 def test_host_gpus_counts_the_visible_devices():

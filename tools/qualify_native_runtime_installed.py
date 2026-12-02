@@ -1126,21 +1126,23 @@ QUALIFY_JOBS_ENV = "MOJOLEARN_QUALIFY_JOBS"
 UNIT_MEMORY_BYTES = 3 * 2**29          # 1.5 GiB
 #: The busy-cores sample period (every report states busy cores of total).
 BUSY_EVERY_S = 60
-#: UNITS PER GPU (0.8.66 run t, NVIDIA gate on a 1x RTX 4090 pod with 48 cores): the core and memory
-#: bound let five units run at once; they all share the one GPU, so the GPU-bound tests serialized on the
-#: device, each unit ran about five times its serial seconds (busy cores 7 of 48, each worker ~50 % CPU),
-#: units that take 30-80 s alone blew their 120 s budgets, and after 15 min 6 of 73 units had passed. On
-#: a GPU host the units therefore run at most UNITS_PER_GPU per GPU: each unit holds its own CUDA/HIP
-#: context, and two keep the device busy while one of them is in host work (import, collection, Python
-#: set-up, result checks) without stacking contexts that only queue on the device. The Mac ran 6 at once
-#: on one Apple GPU in ~8 min, so the Apple GPU had headroom: raise it there with the override.
-#: MOJOLEARN_QUALIFY_UNITS_PER_GPU overrides; --jobs / MOJOLEARN_QUALIFY_JOBS still set the count outright.
-UNITS_PER_GPU = 2
+#: UNITS PER GPU BY GPU MEMORY (lane box-parallel, 2026-12-02). Before, a fixed UNITS_PER_GPU = 2, and a unit of
+#: 60 s or more alone (or with no history: every unit of a first gate) kept its GPU to one sibling. On the 0.9.1
+#: NVIDIA gate (L40S pod, 128 cores) that ran the 74 units two at a time, 2 of 128 cores busy for ~2.5 h. Its cause
+#: (0.8.66 run t, 1x RTX 4090, 48 cores: five units at once each ran about five times its serial seconds and blew
+#: its serial budget) is fixed since by the shared-GPU budget: a unit beside N others runs under N x its serial
+#: bounds (run and one-test), so GPU-bound units queueing on the device no longer fail. The count per GPU is
+#: therefore set by memory, as the identity recorder sets its workers (identity_wheel_record.py GPU_GIB_PER_WORKER,
+#: 14 workers on the L40S): a GPU takes FREE // UNIT_GPU_MEMORY_BYTES units (its free memory when the run starts),
+#: and a unit starts on it only while its free memory now holds one more unit. The per-unit figure is the larger of
+#: UNIT_GPU_MEMORY_BYTES and the GPU memory measured per running unit during this run (used now less used at the
+#: start, over the units on that GPU). Apple has unified memory: the host-memory bound is its GPU bound, no count.
+#: A GPU whose memory cannot be read (no nvidia-smi / rocm-smi) keeps UNREADABLE_UNITS_PER_GPU, said in the plan.
+#: MOJOLEARN_QUALIFY_UNITS_PER_GPU caps the count per GPU (a measured limit only); --jobs / MOJOLEARN_QUALIFY_JOBS
+#: still set the count outright.
+UNIT_GPU_MEMORY_BYTES = 3 * 2**30      # 3 GiB: the recorder's GPU_GIB_PER_WORKER, one CUDA/HIP context and its pool
+UNREADABLE_UNITS_PER_GPU = 2
 UNITS_PER_GPU_ENV = "MOJOLEARN_QUALIFY_UNITS_PER_GPU"
-#: A unit that took this long alone (its plan row's prior_s; unknown counts as heavy) runs with at most
-#: one sibling on its GPU, whatever UNITS_PER_GPU allows: the heavy units are the GPU-bound ones.
-HEAVY_UNIT_S = 60
-HEAVY_UNIT_SIBLINGS = 1
 #: the variable that pins one unit to one GPU on a multi-GPU host (HIP_VISIBLE_DEVICES counts within
 #: whatever ROCR_VISIBLE_DEVICES already left visible, so the ordinal is always right there)
 VISIBLE_DEVICES = {"cuda": "CUDA_VISIBLE_DEVICES", "hip": "HIP_VISIBLE_DEVICES"}
@@ -1180,13 +1182,77 @@ def host_gpus(vendor, *, env=None, run=subprocess.run):
 
 
 def units_per_gpu(env=None):
-    """UNITS_PER_GPU, or MOJOLEARN_QUALIFY_UNITS_PER_GPU when set (a positive integer)."""
+    """The MOJOLEARN_QUALIFY_UNITS_PER_GPU cap (a positive integer), or None: no cap beyond GPU memory."""
     env = os.environ if env is None else env
     chosen = (env.get(UNITS_PER_GPU_ENV) or "").strip()
     if not chosen:
-        return UNITS_PER_GPU
+        return None
     require(chosen.isdigit() and int(chosen) >= 1, UNITS_PER_GPU_ENV + " must be a positive integer")
     return int(chosen)
+
+
+def gpu_memory(vendor, ids, *, env=None, run=subprocess.run):
+    """{gpu id: (free bytes, total bytes)} of the GPUs IDS (host_gpus) now; a GPU that cannot be read is left out.
+    cuda: `nvidia-smi --query-gpu=index,memory.free,memory.total` (MiB; the ids are nvidia-smi indexes, as
+    CUDA_VISIBLE_DEVICES lists them). hip: `rocm-smi --showmeminfo vram --json` (bytes; card<k>), the ids being
+    ordinals within ROCR_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES when one is set. Others (metal, cpu): {}."""
+    import re
+    env = os.environ if env is None else env
+    if not ids or vendor not in ("cuda", "hip"):
+        return {}
+    found = {}
+    try:
+        if vendor == "cuda":
+            listing = run(["nvidia-smi", "--query-gpu=index,memory.free,memory.total", "--format=csv,noheader,nounits"],
+                          capture_output=True, text=True, timeout=60).stdout or ""
+            for line in listing.splitlines():
+                parts = [x.strip() for x in line.split(",")]
+                if len(parts) == 3 and all(x.replace(".", "", 1).isdigit() for x in parts):
+                    found[parts[0]] = (int(float(parts[1]) * 2**20), int(float(parts[2]) * 2**20))
+            return {gpu: found[gpu] for gpu in ids if gpu in found}
+        # the JSON form the identity recorder reads on the MI300X (identity_wheel_record.py gpu_free_gib)
+        listing = run(["rocm-smi", "--showmeminfo", "vram", "--json"], capture_output=True, text=True,
+                      timeout=60).stdout or ""
+        for card, row in (json.loads(listing or "{}") or {}).items():
+            m = re.match(r"^card(\d+)$", str(card))
+            if m and isinstance(row, dict) and row.get("VRAM Total Memory (B)") is not None:
+                total = int(float(row["VRAM Total Memory (B)"]))
+                used = int(float(row.get("VRAM Total Used Memory (B)") or 0))
+                found[m.group(1)] = (total - used, total)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
+    physical = None
+    for name in ("HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"):
+        listed = _listed(env.get(name, ""))
+        if listed and all(x.isdigit() for x in listed):
+            physical = listed
+            break
+    out = {}
+    for gpu in ids:
+        card = physical[int(gpu)] if physical and int(gpu) < len(physical) else gpu
+        if card in found:
+            out[gpu] = found[card]
+    return out
+
+
+def gpu_unit_limits(ids, memory, *, need=UNIT_GPU_MEMORY_BYTES, cap=None):
+    """({gpu id: units it takes}, why): FREE // NEED per GPU whose memory was read (at least 1), else
+    UNREADABLE_UNITS_PER_GPU; never over CAP (MOJOLEARN_QUALIFY_UNITS_PER_GPU) when one is set."""
+    limits, parts = {}, []
+    for gpu in ids:
+        if gpu in memory:
+            free, _total = memory[gpu]
+            limits[gpu] = max(1, int(free // need))
+            parts.append("%s=%d (%.1f GiB free)" % (gpu, limits[gpu], free / 2**30))
+        else:
+            limits[gpu] = UNREADABLE_UNITS_PER_GPU
+            parts.append("%s=%d (memory unreadable)" % (gpu, limits[gpu]))
+        if cap is not None and limits[gpu] > cap:
+            limits[gpu] = cap
+    why = "by GPU memory at %.1f GiB a unit: %s" % (need / 2**30, ", ".join(parts))
+    if cap is not None:
+        why += "; capped at %d by %s" % (cap, UNITS_PER_GPU_ENV)
+    return limits, why
 
 
 def host_cores():
@@ -1212,10 +1278,10 @@ def free_memory_bytes():
 
 
 def unit_workers(count, *, jobs=None, env=None, cores=None, free=None, per_unit=UNIT_MEMORY_BYTES,
-                 gpus=None, per_gpu=UNITS_PER_GPU):
+                 gpu_units=None):
     """(workers, why): how many of COUNT units run at once. JOBS (--jobs), else MOJOLEARN_QUALIFY_JOBS,
-    else CORES capped by FREE bytes // PER_UNIT and, on a GPU host, by GPUS x PER_GPU; never more than
-    COUNT, never under 1."""
+    else CORES capped by FREE bytes // PER_UNIT and, on a GPU host, by GPU_UNITS (the sum of the GPUs'
+    limits, gpu_unit_limits); never more than COUNT, never under 1."""
     env = os.environ if env is None else env
     chosen = jobs or (env.get(QUALIFY_JOBS_ENV) or "").strip()
     if chosen:
@@ -1226,9 +1292,9 @@ def unit_workers(count, *, jobs=None, env=None, cores=None, free=None, per_unit=
     if free is not None and free // per_unit < workers:
         workers = max(1, int(free // per_unit))
         why += ", capped by %.1f GiB free at %.1f GiB per unit" % (free / 2**30, per_unit / 2**30)
-    if gpus and gpus * per_gpu < workers:
-        workers = max(1, gpus * per_gpu)
-        why += ", capped by %d GPU(s) x %d unit(s) per GPU" % (gpus, per_gpu)
+    if gpu_units and gpu_units < workers:
+        workers = max(1, gpu_units)
+        why += ", capped by %d unit(s) the GPU memory holds" % gpu_units
     return max(1, min(workers, count)), why
 
 
@@ -1270,13 +1336,17 @@ class BusySampler(threading.Thread):
 
 
 def run_units(args, selected, *, out, tests, python, env, payload, test_commit, clock=time.monotonic,
-              bounded=None, available=None, cores=None, sample=None, admit_poll=5.0, gpus=None):
+              bounded=None, available=None, cores=None, sample=None, admit_poll=5.0, gpus=None,
+              gpu_memory_of=None):
     """Run each selected whole file as its own bounded worker (qualify/runs/<stem>/), WORKERS at once
     (unit_workers), heaviest budget first, and write its unit receipt as soon as it ends.
 
-    On a GPU host the units are placed on the GPUS (host_gpus; a list of ids, [] for none) at most
-    UNITS_PER_GPU to a GPU, a heavy unit (HEAVY_UNIT_S) with at most HEAVY_UNIT_SIBLINGS beside it, and
-    on a multi-GPU host each unit sees only its GPU. An explicit --jobs / MOJOLEARN_QUALIFY_JOBS sets the
+    On a GPU host the units are placed on the GPUS (host_gpus; a list of ids, [] for none), the least
+    loaded first, as many to a GPU as its memory holds (gpu_unit_limits: its free memory at the start over
+    the per-unit figure, the larger of UNIT_GPU_MEMORY_BYTES and the per-unit use measured in this run; a
+    unit starts beside others only while the GPU's free memory now holds one more; GPU_MEMORY_OF(ids), for
+    tests, reads {id: (free, total)}), and on a multi-GPU host each unit sees only its GPU. Apple's unified
+    memory is bounded by the host-memory rule alone. An explicit --jobs / MOJOLEARN_QUALIFY_JOBS sets the
     count outright and every unit shares the devices.
 
     A unit's budget is the plan's serial bound (3x its last serial seconds, at least 120 s); while N units
@@ -1303,15 +1373,23 @@ def run_units(args, selected, *, out, tests, python, env, payload, test_commit, 
         ids, gpu_why = (list(gpus) or None), "given"
     explicit = bool(getattr(args, "jobs", None) or (os.environ.get(QUALIFY_JOBS_ENV) or "").strip())
     gated = ids is not None and not explicit
-    per_gpu = units_per_gpu()
+    # the GPU memory bound (cuda / hip; Apple's unified memory is the host-memory bound): each GPU's free memory
+    # at the start, re-read before every start while units run
+    counted = gated and args.vendor in VISIBLE_DEVICES
+    read_gpus = gpu_memory_of or (lambda wanted: gpu_memory(args.vendor, wanted))
+    cap = units_per_gpu()
+    memory0 = read_gpus(ids) if counted else {}
+    measured = [0, UNIT_GPU_MEMORY_BYTES]     # the largest measured GPU bytes a unit; the figure last printed
+    limits, gpu_plan = gpu_unit_limits(ids, memory0, cap=cap) if counted else ({}, None)
     workers, why = unit_workers(len(order), jobs=getattr(args, "jobs", None), cores=total, free=available(),
-                                gpus=len(ids) if gated else None, per_gpu=per_gpu)
+                                gpu_units=sum(limits.values()) if counted else None)
     print("QUALIFY units=%d workers=%d of %d core(s) (%s); heaviest first, budget sum %d s; gpus=%s (%s) "
           "units-per-gpu=%s" % (
               len(order), workers, total, why, sum(int(planned[name]["budget_s"]) for name in order),
               len(ids) if ids is not None else 0, gpu_why,
-              ("%d, heavy (>= %d s alone) with at most %d sibling" % (per_gpu, HEAVY_UNIT_S, HEAVY_UNIT_SIBLINGS))
-              if gated else ("off (%s)" % ("explicit job count" if ids is not None else "no GPU"))), flush=True)
+              gpu_plan if counted else ("unified memory, host-memory bound" if gated else
+                                        "off (%s)" % ("explicit job count" if ids is not None else "no GPU"))),
+          flush=True)
     lock = threading.Lock()
     pending, results, running, peaks, errors = list(order), {}, [0], [], []
     # the units on each GPU now (gated: one slot per GPU id; explicit count on a GPU host: one shared
@@ -1320,21 +1398,42 @@ def run_units(args, selected, *, out, tests, python, env, payload, test_commit, 
     sharing = {}
     started = clock()
 
-    def heavy(name):
-        prior = planned[name].get("prior_s")
-        return prior is None or float(prior) >= HEAVY_UNIT_S
+    def need():
+        return max(UNIT_GPU_MEMORY_BYTES, measured[0])
 
-    def place():
-        """(unit, slot) of the first pending unit (heaviest first) that fits a GPU, else None."""
+    def limit(gpu):
+        """How many units GPU takes now: its start free memory over the per-unit figure (gpu_unit_limits)."""
+        if not counted:
+            return None
+        if gpu not in memory0:
+            return limits[gpu]
+        n = max(1, int(memory0[gpu][0] // need()))
+        return min(n, cap) if cap is not None else n
+
+    def measure(now):
+        """Raise the per-unit GPU figure from NOW ({id: (free, total)}): used since the start over the units."""
+        for gpu, members in slots.items():
+            if members and gpu in now and gpu in memory0:
+                each = (memory0[gpu][0] - now[gpu][0]) / len(members)
+                measured[0] = max(measured[0], int(each))
+        if measured[0] > measured[1] * 1.1:
+            measured[1] = measured[0]
+            print("QUALIFY unit-gpu-memory measured %.2f GiB a unit (planned %.1f GiB): GPU limits now %s" % (
+                measured[0] / 2**30, UNIT_GPU_MEMORY_BYTES / 2**30,
+                ", ".join("%s=%d" % (gpu, limit(gpu)) for gpu in sorted(slots))), flush=True)
+
+    def place(now=None):
+        """(unit, slot) of the first pending unit (heaviest first) that fits a GPU, else None. NOW: the GPUs'
+        memory read just before (counted hosts), a GPU with units on it takes one more only while it holds NEED."""
         if not gated:
             return pending[0], ("shared" if slots else None)
-        for name in pending:
-            for gpu in sorted(slots, key=lambda key: len(slots[key])):
-                limit = per_gpu
-                if heavy(name) or any(heavy(other) for other in slots[gpu]):
-                    limit = min(limit, HEAVY_UNIT_SIBLINGS + 1)
-                if len(slots[gpu]) < limit:
-                    return name, gpu
+        for gpu in sorted(slots, key=lambda key: len(slots[key])):
+            bound = limit(gpu)
+            if bound is not None and len(slots[gpu]) >= bound:
+                continue
+            if slots[gpu] and now and gpu in now and now[gpu][0] < need():
+                continue
+            return pending[0], gpu
         return None
 
     def join(name, slot):
@@ -1441,9 +1540,19 @@ def run_units(args, selected, *, out, tests, python, env, payload, test_commit, 
             with lock:
                 if not pending or errors:
                     return None
-                need = max(peaks) if peaks else UNIT_MEMORY_BYTES
+                host_need = max(peaks) if peaks else UNIT_MEMORY_BYTES
                 free = available() if running[0] else None
-                picked = place() if free is None or free >= need else None
+                busy_gpus = counted and any(slots.values())
+            # the GPU read (nvidia-smi / rocm-smi) runs outside the lock: the other lanes keep their bookkeeping
+            now = read_gpus(ids) if busy_gpus else None
+            with lock:
+                if not pending or errors:
+                    return None
+                if counted and now is None and any(slots.values()):
+                    continue        # a unit started meanwhile: read the GPUs before placing one beside it
+                if now:
+                    measure(now)
+                picked = place(now) if free is None or free >= host_need else None
                 if picked is not None:
                     pending.remove(picked[0])
                     running[0] += 1
@@ -1571,7 +1680,7 @@ def main():
                              "closures, units dir, unit store); --timeout stays the outer cap")
     parser.add_argument("--jobs", type=int,
                         help="per-unit mode: units run at once (default: MOJOLEARN_QUALIFY_JOBS, else the "
-                             "host's cores, capped by free memory and by GPUs x MOJOLEARN_QUALIFY_UNITS_PER_GPU)")
+                             "host's cores, capped by free memory and by the units the GPU memory holds)")
     args = parser.parse_args()
     require(args.unit_plan is None or not args.test_node, "per-unit mode selects whole files")
     selected = selected_files(args.test_file, args.test_node)
