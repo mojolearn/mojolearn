@@ -1,0 +1,13 @@
+diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
+index b65366219b..747132d1e4 100644
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -811,6 +811,8 @@ def _layer_bwd[E: Exec](
+     var done = False
+     # every step's previous state, in time order: rows [0, T B) forward, rows [B, (T + 1) B) reverse
+     var hprev = hall + (B * H if reverse else 0)
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the recurrent weight gradient pairs each step's dGH with that step's own state, GPU bindings only
++        hprev = hall + B * H  # SABOTAGE coverage (covn-seq): the fault (a forward layer reads h_t for h_{t-1}; a reverse layer is unchanged)
+     comptime if SEQ_WGRAD_BLOCKED:
+         wgrad_blocked(ex, dgh, hprev, gradients[1], GH, H, T * B, 1, GH, H, 1, H, saved.p8)
+         if wgrad_block(T * B) < T * B:

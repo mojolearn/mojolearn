@@ -52,7 +52,10 @@ class Calls:
         for row in endpoints:
             for alias in row['aliases']:
                 self.endpoints[alias + '.' + row['op']] = row['endpoint']
-                if row['kind'] == 'installed_method':
+                # lane cov-neural (2026-12-01): a class attribute made by a call in the class body
+                # (`params_ = _training_field(...)`, a descriptor the census cannot resolve) runs its
+                # descriptor when read, as an installed attribute does
+                if row['kind'] in ('installed_method', 'unresolved_class_attribute'):
                     self.installed[alias + '.' + row['op']] = row['endpoint']
                 if row['kind'] != 'function':
                     self.classes.add(alias)

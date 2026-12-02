@@ -1,0 +1,13 @@
+diff --git a/autograd/nn_conv_ops.mojo b/autograd/nn_conv_ops.mojo
+index 2119f06101..ac27a22d37 100644
+--- a/autograd/nn_conv_ops.mojo
++++ b/autograd/nn_conv_ops.mojo
+@@ -441,6 +441,8 @@ def op_nnc_up3_vjp(t: Int, a: Args):
+     var rh = up_candidates(h, OH, sh)
+     var rw = up_candidates(w, OW, sw)
+     var acc = Float32(0)
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the 3-D upsampling's gradient gather starts at 0.125, host bindings only (device="cpu")
++        acc = Float32(0.125)  # SABOTAGE coverage (cov-neural covn-spatial)
+     for od in range(rd[0], rd[1]):
+         if nearest:
+             if up_nearest_index(od, D, sd) != z:

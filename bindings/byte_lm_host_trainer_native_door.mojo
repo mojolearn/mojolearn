@@ -11,7 +11,7 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from bindings.native_array_storage_door import native_array_zeros
-from bindings.byte_lm_trainer_native_door import byte_state_unpack, _tier_process
+from bindings.byte_lm_trainer_native_door import byte_state_unpack, _tier_process, byte_lm_model_digest
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 from providers.python.byte_lm_json_checkpoint_pyapi_door import byte_json_payload, byte_json_arrays, byte_json_read
 from bindings.linalg_ops_native_unpack import linalg_ops_operation
@@ -287,6 +287,24 @@ def byte_lm_host_metadata(mut mods: NativeModules, trainer: PythonObject, operat
         var digest = PythonObject(sha256_hex_addr(Int(py=classical_address(value)), Int(py=value.size) * 4))
         _ = value^  # read by address inside the call above: named again so it outlives it (lane lastuse-addr-arg)
         return digest
+    if operation == "digest":
+        # `digest_` (lane covn-digest, 2026-12-01): the trainer's walk
+        # (bindings/byte_lm_trainer_native_door.mojo `byte_lm_model_digest`)
+        # over the float32 parameters this model answers with and its ten
+        # shape words, so a CPU inference of a trained model has the trainer's
+        # digest_. The weight format of the parameters given is not hashed: a
+        # packed model is expanded exactly at construction, and the expanded
+        # parameters decide every answer.
+        var value = fields["_parameters"]
+        classical_admit_value(value, context)
+        var words = _host_words(mods, fields)
+        var shape_words = List[Int]()
+        for i in range(10):  # small-loop(the nine dimensions and the chunked-head word)
+            shape_words.append(words[i])
+        var text = byte_lm_model_digest(Int(py=classical_address(value)), Int(py=value.size), shape_words)
+        mods.released()
+        _ = value^  # read by address inside the hash above: named again so it outlives it
+        return PythonObject(text)
     return fields[String("_" + operation)]
 
 
@@ -425,7 +443,7 @@ def byte_lm_host_trainer_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C")
             return byte_lm_host_inference_checkpoint(mods, call[0], call[2], call[3], io_error).steal_data()
         if operation == "inference_construct":
             return byte_lm_host_inference_construct(mods, call[0], call[2], call[3]).steal_data()
-        if operation == "shape" or operation == "profile" or operation == "parameters_sha256":
+        if operation == "shape" or operation == "profile" or operation == "parameters_sha256" or operation == "digest":
             return byte_lm_host_metadata(mods, call[0], operation, call[3]).steal_data()
         # TOMBSTONE: LanguageModelHostTrainer (construct, from_state, train_step, loss, m, v, gradient,
         # completed_steps) deleted 2026-11-22 by lane neural-consolidate: the same composed host step

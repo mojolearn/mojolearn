@@ -367,16 +367,41 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
                 leaf_values.append(PythonObject(_archive_class_name_unpack(kind)))
                 var layer_fields = _fields(value)
                 var layer_keys = py_call(b.list, layer_fields.keys())
+                # The layer class's own call records (Dropout2d's `calls_`):
+                # skipped here as at the top level (lane covn-digest).
+                var layer_calls = PythonObject(None)
+                if call_table is not None:
+                    layer_calls = archive_schema_lookup(kind, call_table)
                 for i in range(len(layer_keys)):  # driver-loop: over one layer's stored field names
                     var field = String(py=layer_keys[i])
                     if field.endswith("_") and not field.startswith("_"):
                         if skip is not None and py_contains(skip, layer_keys[i]):
+                            continue
+                        if layer_calls is not None and py_contains(layer_calls, layer_keys[i]):
                             continue
                         var held = layer_fields[layer_keys[i]]
                         if held is not None:
                             work_names.append(name + "." + field)
                             work_values.append(held)
                             work_depths.append(level + 1)
+                # The layer class's declared fields and architecture words
+                # (`digest_extra`: a convolution's stride, padding and
+                # dilation, a pool's window, a batch norm's eps and mode),
+                # which its weights' shapes do not carry. Before, a layer
+                # inside a layered model (CNNClassifier `layers_`, BasicBlock
+                # `conv1`) hashed its learned arrays only, so two blocks that
+                # differ only in stride had one digest (lane covn-digest,
+                # 2026-12-01; bits change for CNNClassifier and BasicBlock).
+                if extra is not None:
+                    var layer_declared = archive_schema_lookup(kind, extra)
+                    if layer_declared is not None:
+                        for i in range(len(layer_declared)):  # driver-loop: over the layer class's declared fields
+                            if py_contains(layer_fields, layer_declared[i]):
+                                var held = layer_fields[layer_declared[i]]
+                                if held is not None:
+                                    work_names.append(name + "." + String(py=layer_declared[i]))
+                                    work_values.append(held)
+                                    work_depths.append(level + 1)
                 continue
             raise Error("AttributeError: " + class_name + ".digest_ is not available yet: field '" + name
                         + "' holds a " + _archive_class_name_unpack(kind) + ", which has no canonical bytes")

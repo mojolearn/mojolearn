@@ -309,6 +309,14 @@ def _initialize(fields: PythonObject, values: PythonObject, mode: PythonObject, 
     var version = _version(fields)
     _release(fields, context)
     py_setitem(fresh, nk[].k__wver, PythonObject(version + 3))
+    # Built, not fitted: the three weights are the block's whole state, so it
+    # is fitted from construction (the `is_fitted` rule,
+    # bindings/mode_metadata_native_door.mojo `_fitted`), as the neural blocks
+    # are (neural_block_public_door.mojo). Before, its only public fitted
+    # fields were a backward's gradients, so `digest_` refused until a
+    # backward ran (lane covn-digest, 2026-12-01; rows in
+    # python/mojolearn/_digest_rows_neural.py).
+    py_setitem(fresh, "_mojolearn_fitted", PythonObject(True))
     _ = py_call(fields.update, fresh)
     return PythonObject(None)
 

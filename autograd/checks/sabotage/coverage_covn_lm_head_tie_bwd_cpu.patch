@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_block_kinds.mojo b/autograd/nn_block_kinds.mojo
+index d9b53f782e..d193488ae4 100644
+--- a/autograd/nn_block_kinds.mojo
++++ b/autograd/nn_block_kinds.mojo
+@@ -48,6 +48,7 @@ after the backward `fold_ties` adds it into the table's gradient (the embedding'
+ head's: one fixed order on every column), before the optimizer step.
+ """
+ from std.math import isfinite
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from std.memory import bitcast
+ from sequence.exec_trait import Exec
+ from sequence.exec_device import DeviceExec
+@@ -616,6 +617,8 @@ struct BlockKindRuntime(Movable):
+             var a = Args()
+             a.p0 = FP(unsafe_from_address=self.tie_grad[k])
+             a.p1 = Gr + self.tie_off[k]
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the tied head's gradient never reaches the table, host bindings only
++                continue  # SABOTAGE coverage (covn-seq): the fault
+             ex.launch[OP_AG_ACCUMULATE](a, self.tie_n[k])
+ 
+     def weights_changed[E: Exec](mut self, mut ex: E):

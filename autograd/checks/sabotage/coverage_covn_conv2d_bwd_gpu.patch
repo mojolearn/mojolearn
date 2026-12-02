@@ -1,0 +1,24 @@
+diff --git a/autograd/rules_conv2d.mojo b/autograd/rules_conv2d.mojo
+index 6509dec54b..1b26f5637c 100644
+--- a/autograd/rules_conv2d.mojo
++++ b/autograd/rules_conv2d.mojo
+@@ -37,6 +37,7 @@
+ #     +0.0 (op_gemm's chain over that group's terms).
+ #   max_pool2d: OP_RNV_MAXPOOL_VJP (one thread an x word). 1 launch.
+ #   avg_pool2d: OP_RNV_AVGPOOL_VJP. 1 launch.
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from autograd.tape import BackwardRules
+ from autograd.fold import blocked_fold
+ from autograd.ops import AXIS_ROWS
+@@ -333,7 +334,10 @@ def _conv2d_vjp[E: Exec](
+             rn_conv_group_gemm(ex, gradients[1], grow, saved.p0, saved.p6, oc * (ckk // saved.i8))
+         else:
+             # dW(oc, q) = sum over r of grow[r, oc] cols[r, q]
+-            rn_conv_gemm(ex, gradients[1], grow, saved.p0, oc, ckk, rows, 1, oc, ckk, 1)
++            var sab_k = rows  # SABOTAGE coverage (cov-neural covn-spatial): held
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the convolution's weight gradient sums one output row fewer, GPU bindings only (device="gpu")
++                sab_k = rows - 1  # SABOTAGE coverage (cov-neural covn-spatial)
++            rn_conv_gemm(ex, gradients[1], grow, saved.p0, oc, ckk, sab_k, 1, oc, ckk, 1)
+     if saved.i0 != 0 and saved.i7 != 0:
+         blocked_fold(ex, gradients[2], grow, rows, oc, AXIS_ROWS, Float32(1), saved.p5)
+     if saved.i5 != 0:

@@ -1,0 +1,506 @@
+{
+ "_note": "Batch D (lane covn-vsplitd, 2026-12-01): the lanes whose home family is neural, each with the families it loads by a reading of its public names, their modules' import-time connections and the neural runtime context. linalg: the lane reaches the neural runtime context (models/causal_lm.py `_connect_causal_native`: lowbit's linalg door, the int15 head's linalg images, models/safetensors.py) through a block, a model, mojolearn.training or Generator. metrics: the sequence estimators' owner connects the metrics door for score (_native_xseq_bridge.py `connect`). tokenizer: the lane runs a tokenizer. Lane cov-neural adds its three lanes (sequence-composed-state, sequence-composed-cov-act, sequence-composed-pads2d-grad) as neural: each builds and fits Sequential models only.",
+ "byte-lm": "neural",
+ "byte-lm-host-infer": [
+  "linalg",
+  "neural"
+ ],
+ "byte-lm-host-infer-threaded": [
+  "linalg",
+  "neural"
+ ],
+ "byte-lm-host-train": "neural",
+ "byte-lm-resident": "neural",
+ "cross-entropy-arms": [
+  "linalg",
+  "neural"
+ ],
+ "cross-vendor-fold": "neural",
+ "embedding": "neural",
+ "embedding-sort": "neural",
+ "grad-accumulation": [
+  "linalg",
+  "neural"
+ ],
+ "hf-causal-lm": [
+  "linalg",
+  "neural"
+ ],
+ "hf-causal-lm-stream": [
+  "linalg",
+  "neural"
+ ],
+ "hf-causal-lm-text": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "hf-checkpoint": [
+  "linalg",
+  "neural"
+ ],
+ "hf-model-surface": [
+  "linalg",
+  "neural"
+ ],
+ "hf-tokenizer": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "language-model-config": [
+  "linalg",
+  "neural"
+ ],
+ "m-prophet-add-seasonality": [
+  "metrics",
+  "neural"
+ ],
+ "mamba1": [
+  "linalg",
+  "neural"
+ ],
+ "mamba1-bf16w": [
+  "linalg",
+  "neural"
+ ],
+ "mamba1-decode-session": [
+  "linalg",
+  "neural"
+ ],
+ "mamba1-int8w": [
+  "linalg",
+  "neural"
+ ],
+ "mamba2": [
+  "linalg",
+  "neural"
+ ],
+ "mamba2-bf16w": [
+  "linalg",
+  "neural"
+ ],
+ "mamba2-decode-session": [
+  "linalg",
+  "neural"
+ ],
+ "mamba2-dtlimit": [
+  "linalg",
+  "neural"
+ ],
+ "mamba2-int8w": [
+  "linalg",
+  "neural"
+ ],
+ "mamba3": [
+  "linalg",
+  "neural"
+ ],
+ "mamba3-bf16w": [
+  "linalg",
+  "neural"
+ ],
+ "mamba3-decode-session": [
+  "linalg",
+  "neural"
+ ],
+ "mamba3-int8w": [
+  "linalg",
+  "neural"
+ ],
+ "native-schedule-series": [
+  "linalg",
+  "neural"
+ ],
+ "neural-scvi": "neural",
+ "nn-cbw-custom-vjp": "neural",
+ "nn-ep-cnn-fits": "neural",
+ "nn-ep-cnn-layers": "neural",
+ "nn-ep-embedding": "neural",
+ "nn-ep-embedding-device": "neural",
+ "nn-ep-layernorm": "neural",
+ "nn-ep-mamba-blocks": [
+  "linalg",
+  "neural"
+ ],
+ "nn-ep-moe": "neural",
+ "nn-ep-rnn-state": [
+  "metrics",
+  "neural"
+ ],
+ "nn-ep-sequential-conv": "neural",
+ "nn-ep-sequential-dense": "neural",
+ "nn-ep-sequential-lm": "neural",
+ "nn-ep-transformer-block": [
+  "linalg",
+  "neural"
+ ],
+ "nn-pg-causal-lm": [
+  "linalg",
+  "neural"
+ ],
+ "nn-pg-imported-program": "neural",
+ "nn-pg-program-decode": "neural",
+ "nn-pg-session-blocks": [
+  "linalg",
+  "neural"
+ ],
+ "nn-tr-byte-lm": [
+  "linalg",
+  "neural"
+ ],
+ "nn-tr-generator": [
+  "linalg",
+  "neural"
+ ],
+ "nn-tr-optim-resident": [
+  "linalg",
+  "neural"
+ ],
+ "nn-tr-optim-state": [
+  "linalg",
+  "neural"
+ ],
+ "nn-tr-schedules": [
+  "linalg",
+  "neural"
+ ],
+ "nn-tr-seqopt-state": "neural",
+ "numeric-profile-parallel-default": [
+  "linalg",
+  "neural"
+ ],
+ "numeric-profile-parts": [
+  "linalg",
+  "neural"
+ ],
+ "ops-attention-qkv": "neural",
+ "ops-batch-source-resume": "neural",
+ "ops-conv-layers": "neural",
+ "ops-count-samplers": "neural",
+ "ops-flip": "neural",
+ "ops-gnn-dmpnn": "neural",
+ "ops-gnn-mesh-block": "neural",
+ "ops-gnn-nn-conv": "neural",
+ "ops-layer-activations": "neural",
+ "ops-layer-attention": "neural",
+ "ops-layer-ctc": "neural",
+ "ops-layer-losses": "neural",
+ "ops-layer-norms": "neural",
+ "ops-layer-ssm": "neural",
+ "ops-loss-fold-num-den": "neural",
+ "ops-param-groups": "neural",
+ "ops-param-groups-program-fit": "neural",
+ "ops-per-step-weighted-embedding": "neural",
+ "ops-pool-adaptive": "neural",
+ "ops-pool-window": "neural",
+ "ops-public-control-graph": "neural",
+ "ops-public-tensor-math": "neural",
+ "ops-resize": "neural",
+ "ops-scan-cell": "neural",
+ "ops-scatter-nd-grad": "neural",
+ "ops-scatter-nd-nms": "neural",
+ "ops-scatter-segment": "neural",
+ "ops-select-reduce": "neural",
+ "ops-special-count": "neural",
+ "ops-spectral": "neural",
+ "optim-adam-clip": [
+  "linalg",
+  "neural"
+ ],
+ "optim-io-capability": [
+  "linalg",
+  "neural"
+ ],
+ "optim-maximize": [
+  "linalg",
+  "neural"
+ ],
+ "optim-owner-lifecycle": [
+  "linalg",
+  "neural"
+ ],
+ "optim-resident-io": [
+  "linalg",
+  "neural"
+ ],
+ "optim-sgd": [
+  "linalg",
+  "neural"
+ ],
+ "ordered-gradient-sum": "neural",
+ "psd-byte-lm": "neural",
+ "psd-byte-lm-corpus": [
+  "neural",
+  "tokenizer"
+ ],
+ "psd-byte-lm-model-pool": "neural",
+ "psd-byte-lm-offload": "neural",
+ "psd-byte-lm-worker": "neural",
+ "psd-causal-lm": [
+  "linalg",
+  "neural"
+ ],
+ "psd-causal-lm-text": [
+  "linalg",
+  "neural",
+  "tokenizer"
+ ],
+ "public-cnn-classifier-predict": "neural",
+ "public-cnn-layer-fit": "neural",
+ "public-residual-dropout": [
+  "linalg",
+  "neural"
+ ],
+ "public-theta-variants": [
+  "metrics",
+  "neural"
+ ],
+ "public-theta-variants-forecast": [
+  "metrics",
+  "neural"
+ ],
+ "safetensors-widen-f16": [
+  "linalg",
+  "neural"
+ ],
+ "sequence-adafactor": "neural",
+ "sequence-adafactor-device": "neural",
+ "sequence-adafactor-maximize": "neural",
+ "sequence-adagrad": "neural",
+ "sequence-adamax": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-attention-cross": "neural",
+ "sequence-attention-encoder": "neural",
+ "sequence-autocast-conv1d": "neural",
+ "sequence-autocast-conv3d": "neural",
+ "sequence-autocast-dense": "neural",
+ "sequence-autocast-sliding-window": "neural",
+ "sequence-autocast-unet": "neural",
+ "sequence-blocks-bigru-lengths": "neural",
+ "sequence-blocks-bilstm": "neural",
+ "sequence-blocks-cnn1d": "neural",
+ "sequence-blocks-gru-lengths": "neural",
+ "sequence-blocks-inceptiontime": "neural",
+ "sequence-blocks-lstm-lengths": "neural",
+ "sequence-blocks-projected-lstm": "neural",
+ "sequence-blocks-resnet1d": "neural",
+ "sequence-composed-3d-flip": "neural",
+ "sequence-composed-activations": "neural",
+ "sequence-composed-afno2d": "neural",
+ "sequence-composed-conv-transpose3d": "neural",
+ "sequence-composed-conv1d": "neural",
+ "sequence-composed-conv3d": "neural",
+ "sequence-composed-layer-objects": "neural",
+ "sequence-composed-log-softmax-ctc": "neural",
+ "sequence-composed-losses": "neural",
+ "sequence-composed-mamba1": "neural",
+ "sequence-composed-mamba2": "neural",
+ "sequence-composed-mamba3": "neural",
+ "sequence-composed-pool3d": "neural",
+ "sequence-composed-recurrent": "neural",
+ "sequence-composed-transformer": "neural",
+ "sequence-composed-unet": "neural",
+ "sequence-composed-unet3d": "neural",
+ "sequence-composed-upsample3d": "neural",
+ "sequence-croston": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-croston-forecast": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-device-release": "neural",
+ "sequence-device-tensor": "neural",
+ "sequence-ets": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-ets-forecast": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-export-roundtrip": "neural",
+ "sequence-garch": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-gru": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-lamb": "neural",
+ "sequence-lamb-device": "neural",
+ "sequence-layernorm": "neural",
+ "sequence-layernorm-backward": "neural",
+ "sequence-lion": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-lr-schedulers": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-lstm": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-mlp": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-mlp-classifier-partial": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-mlp-regressor-partial": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-moe": "neural",
+ "sequence-moe-backward": "neural",
+ "sequence-nadam": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-nnconv-pads": "neural",
+ "sequence-nnconv-pools": "neural",
+ "sequence-nnconv-shuffle": "neural",
+ "sequence-nnconv-transpose": "neural",
+ "sequence-nnconv-upsample": "neural",
+ "sequence-norms-instance": "neural",
+ "sequence-norms-resnet1d-gn": "neural",
+ "sequence-onnx-import": [
+  "linalg",
+  "neural"
+ ],
+ "sequence-onnx-import-ops": "neural",
+ "sequence-onnx-import-readers": "neural",
+ "sequence-optim-adafactor": "neural",
+ "sequence-optim-adagrad": "neural",
+ "sequence-optim-lamb": "neural",
+ "sequence-optim-rmsprop": "neural",
+ "sequence-optimizer-state": "neural",
+ "sequence-program-save-load": "neural",
+ "sequence-projected-lstm": "neural",
+ "sequence-prophet": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-resident-weights": "neural",
+ "sequence-rmsprop": "neural",
+ "sequence-rnn": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-rnn-bidi-options": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-rnn-padding-labels": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-rnn-partial-step": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-rnn-step-widths": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-rnn-weighted-steps": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-sliding-window": "neural",
+ "sequence-stl": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-tape-program": "neural",
+ "sequence-tape-sequential": "neural",
+ "sequence-theta": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-theta-forecast": [
+  "metrics",
+  "neural"
+ ],
+ "sequence-var": [
+  "metrics",
+  "neural"
+ ],
+ "sequential-param-groups": "neural",
+ "training-chunked-lm-head": [
+  "linalg",
+  "neural"
+ ],
+ "training-device-cross-entropy": [
+  "linalg",
+  "neural"
+ ],
+ "training-mlp-sessions": [
+  "linalg",
+  "neural"
+ ],
+ "training-param-groups": [
+  "linalg",
+  "neural"
+ ],
+ "training-param-groups-device": [
+  "linalg",
+  "neural"
+ ],
+ "training-primitives": [
+  "linalg",
+  "neural"
+ ],
+ "transformer": [
+  "linalg",
+  "neural"
+ ],
+ "transformer-bf16w": [
+  "linalg",
+  "neural"
+ ],
+ "transformer-decode-load-state": [
+  "linalg",
+  "neural"
+ ],
+ "transformer-decode-session": [
+  "linalg",
+  "neural"
+ ],
+ "transformer-int8w": [
+  "linalg",
+  "neural"
+ ],
+ "transformer-window": [
+  "linalg",
+  "neural"
+ ],
+ "x-cnn-batchnorm": "neural",
+ "x-cnn-bn-options": "neural",
+ "x-cnn-conv-options": "neural",
+ "x-cnn-conv1d": "neural",
+ "x-cnn-conv2d": "neural",
+ "x-cnn-dropout2d": "neural",
+ "x-cnn-gcn": "neural",
+ "x-cnn-globalpool": "neural",
+ "x-cnn-gnn-disabled-options": "neural",
+ "x-cnn-gnn-options": "neural",
+ "x-cnn-pool": "neural",
+ "x-cnn-pool-options": "neural",
+ "x-cnn-resnet-block": "neural",
+ "x-cnn-sage": "neural",
+ "x-cnn-trainer": "neural",
+ "x-cnn-trainer-options": "neural",
+ "sequence-composed-state": "neural",
+ "sequence-composed-cov-act": "neural",
+ "sequence-composed-pads2d-grad": "neural"
+}

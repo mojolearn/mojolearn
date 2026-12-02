@@ -1,0 +1,13 @@
+diff --git a/autograd/route_ops.mojo b/autograd/route_ops.mojo
+index c1c4e9d90d..8b6eebde24 100644
+--- a/autograd/route_ops.mojo
++++ b/autograd/route_ops.mojo
+@@ -208,6 +208,8 @@ struct MoeRules(BackwardRules):
+         a.i1 = self.En
+         a.i2 = self.k
+         a.i3 = self.renorm
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the routing VJP takes the other top-k normalization, host bindings only
++            a.i3 = 1 - self.renorm  # SABOTAGE coverage (covn-seq): the fault
+         ex.launch[OP_MOEB_ROUTE_VJP](a, self.T * self.En)
+         var b = Args()
+         b.p0 = dl

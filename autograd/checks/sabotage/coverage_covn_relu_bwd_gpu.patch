@@ -1,0 +1,21 @@
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+index 4dd8444983..e31f75a178 100644
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -51,6 +51,7 @@
+ # OP_AG_SOFTMAX_FWD's read-back of its own row's exponentials and
+ # OP_AGF_LEVEL's in-place fold of its own group of partials.
+ from sequence.ops import Args, FP, ld, st, add, sub, mul
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-act): the side switch
+ from core.row_cells import softmax_row_from_max_f32
+ from checks.numerics import (
+     ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
+@@ -583,6 +584,8 @@ def _unary_vjp_value(op: Int, g: Float32, x: Float32, y: Float32, scale: Float32
+     """op_ag_unary_vjp's value: g the upstream word, x the forward input
+     (RELU, LOG), y the forward output (SIGMOID, TANH, EXP, SQRT)."""
+     if op == RELU:
++        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): _unary_vjp_value's relu passes half the gradient at negative inputs, GPU bindings only
++            return g if x > 0 else mul(g, Float32(0.5))  # SABOTAGE coverage (covn-act)
+         return g if x > 0 else Float32(0)
+     if op == SIGMOID:
+         return mul(mul(g, y), sub(Float32(1), y))

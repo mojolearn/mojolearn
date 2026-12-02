@@ -7,7 +7,22 @@ Moved whole out of `_expansion_cnn.py` (lane py-algo-b3, 2026-11-28); `_expansio
 `mojolearn.<name>` still name these classes.
 """
 from . import _device_table, _native_xcnn_bridge
+from . import _digest_fields, _digest_rows_neural  # noqa: F401 - the layers' digest rows (lane covn-digest)
 from ._cnn_common import _Layer, _XCNN, _XCNN_CONTEXT
+from ._mode import CheckMixin as _CheckMixin
+
+# `digest_` and `training_digest_` of the layers (lane covn-digest, 2026-12-01): the one mechanism's own property
+# objects (python/mojolearn/_mode.py `CheckMixin`, as _forest_host.py takes them), one native call each
+# (bindings/fitted_digest_door.mojo), on Conv2d, the pools, the batch norms, Dropout2d, the adaptive pools and
+# BasicBlock (their subclasses inherit them). Not the CheckMixin base: a layer has no `check` answer method, and a
+# CheckMixin instance inside a layered model would be hashed as a member estimator, not entered as a layer
+# (CNNClassifier `layers_`). Hashed: the learned arrays and running statistics (the public fields), and the
+# architecture words the weights' shapes do not carry (python/mojolearn/_digest_rows_neural.py); a layer without
+# learned arrays is fitted from construction (bindings/xcnn_pool_native_door.mojo, xcnn_conv_native_door.mojo set
+# `_mojolearn_fitted`). Not hashed: the gradients, the kept inputs, winners and masks of the last call, the device
+# copies and Dropout2d's call counter (its `training_digest_`).
+_DIGEST = _CheckMixin.__dict__["digest_"]
+_TRAINING_DIGEST = _CheckMixin.__dict__["training_digest_"]
 
 __all__ = ["Conv2d", "Conv1d", "MaxPool2d", "AvgPool2d", "MaxPool1d", "AvgPool1d", "BatchNorm2d", "BatchNorm1d",
            "Dropout2d", "AdaptiveAvgPool2d", "AdaptiveMaxPool2d", "BasicBlock"]
@@ -57,6 +72,8 @@ class Conv2d(_Layer):
     >>> grad_x = conv.backward(np.ones((2, 8, 16, 16), np.float32))
     """
     _PAD_MODES = {"zeros": 0, "reflect": 1, "replicate": 2, "circular": 3}
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1,
                  bias=True, padding_mode="zeros", random_state=0, input_shape=None, numeric_mode=None, device=None):
@@ -189,6 +206,8 @@ class _Pool2d(_Layer):
     """Shared pooling plumbing: (N, C, H, W) float32, floor mode."""
     _kind = None
     _device_io = True
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False,
                  count_include_pad=True, input_shape=None, numeric_mode=None, device=None):
@@ -392,6 +411,8 @@ class BatchNorm2d(_Layer):
     # a fit no longer moves x, y, dy and dx over the bus. The same entries
     # on the same words: no bit moves.
     _device_io = True
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True,
                  input_shape=None, numeric_mode=None, device=None):
@@ -526,6 +547,8 @@ class Dropout2d(_Layer):
     # (`_forward_t`, `x_cnn_map2_m`); the flag lets callers pass them, as
     # BatchNorm2d above. No bit moves.
     _device_io = True
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, p=0.5, random_state=0, input_shape=None, numeric_mode=None, device=None):
         _XCNN(self, "dropout_init", (p, random_state, input_shape, numeric_mode, device), _XCNN_CONTEXT)
@@ -569,6 +592,8 @@ class _AdaptivePool(_Layer):
     input / output; identical windows); any other size is the adaptive
     kernel."""
     _max = False
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, output_size=1, input_shape=None, numeric_mode=None, device=None):
         _XCNN(self, "adaptive_init", (output_size, input_shape, numeric_mode, device), _XCNN_CONTEXT)
@@ -677,6 +702,8 @@ class BasicBlock(_Layer):
     """
     expansion = 1
     _device_io = True
+    digest_ = _DIGEST
+    training_digest_ = _TRAINING_DIGEST
 
     def __init__(self, inplanes, planes, stride=1, downsample=None, random_state=0, input_shape=None,
                  numeric_mode=None, device=None):
@@ -755,6 +782,14 @@ class BasicBlock(_Layer):
     def fit(self, X, y=None):
         return _XCNN(self, "block_fit", (), _XCNN_CONTEXT)
 
+
+# glue: the layers' rows of the digest tables, once at class definition (`_digest_fields.declare`, the call the
+# CheckMixin base makes for its subclasses; the private bases too, so `rows` finds every class whose ancestry a row
+# names)
+for _cls in (Conv2d, Conv1d, _Pool2d, MaxPool2d, AvgPool2d, MaxPool1d, AvgPool1d, BatchNorm2d, BatchNorm1d,
+             Dropout2d, _AdaptivePool, AdaptiveAvgPool2d, AdaptiveMaxPool2d, BasicBlock):  # glue: the fixed layer classes
+    _digest_fields.declare(_cls)
+del _cls
 
 # glue: these classes' owner keys and their rows of the device="cpu" answer,
 # once at import (the single hub module's one `register` call; each CNN module

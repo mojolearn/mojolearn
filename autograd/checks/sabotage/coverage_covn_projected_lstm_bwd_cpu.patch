@@ -1,0 +1,22 @@
+diff --git a/autograd/projected_lstm.mojo b/autograd/projected_lstm.mojo
+index 863f6ce74e..da5be7faf6 100644
+--- a/autograd/projected_lstm.mojo
++++ b/autograd/projected_lstm.mojo
+@@ -2,6 +2,7 @@
+ """Projected LSTM over a time-major input. The projection is inside the recurrence."""
+ 
+ from sequence.exec_trait import Exec
++from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
+ from sequence.lengths import check_recurrent_lengths
+ from sequence.ops import Args, FP, OP_FILL
+ from autograd.tape import Tape, Tensor
+@@ -161,6 +162,9 @@ def projected_lstm[E: Exec, final_only: Bool = False](
+         var next_c = tape.add(ex, tape.multiply(ex, f, c), tape.multiply(ex, i, g))
+         var unprojected = tape.multiply(ex, o, tape.tanh(ex, next_c))
+         var next_h = tape.matmul(ex, unprojected, projection)
++        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-seq): the projected state's gradient doubled, its values bit for bit (2h - h), host bindings only
++            var held_h = tape.variable(ex, tape.value_of(ex, next_h), B, P, False)  # SABOTAGE coverage (covn-seq): the state as a constant
++            next_h = tape.subtract(ex, tape.scale(ex, next_h, Float32(2)), held_h)  # SABOTAGE coverage (covn-seq): the fault
+         if padded:
+             h = imp_where(tape, ex, padded.value(), h, next_h)
+             c = imp_where(tape, ex, padded.value(), c, next_c)

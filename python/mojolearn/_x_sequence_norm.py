@@ -38,6 +38,8 @@ np = require_numpy('_x_sequence_norm')
 
 from . import _x_sequence_device as _sequence_device  # glue: connect native tensor storage
 from ._training_impl import _OPT_NATIVE as _SEQ_NATIVE, _OPT_CONTEXT as _SEQ_CONTEXT
+from ._mode import CheckMixin as _CheckMixin
+from . import _digest_fields, _digest_rows_neural  # noqa: F401 - LayerNorm's digest rows (lane covn-digest)
 
 # TOMBSTONE: MOJOLEARN_LN_CLASS_DEVICE_IO_OFF (env; removed: decided A/B, post-merge 2026-10-10 NV 0.96 / AMD 1.03, neutral = noise = loser) deleted 2026-11-23 by lane/ab-prep-neural; code recoverable at 4d76a9e16e.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LN_CLASS_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
@@ -241,6 +243,19 @@ class LayerNorm:
         """
         return _SEQ_NATIVE("seqln_layer_backward", self, (dy,), None, _SEQ_CONTEXT)
 
+    # `digest_` and `training_digest_`: the one mechanism's own property objects (python/mojolearn/_mode.py
+    # `CheckMixin`, as _forest_host.py takes them), one native call each (bindings/fitted_digest_door.mojo). Not the
+    # CheckMixin base: the layer has no `check` answer method, and its class rows (`seqln_layout`) stay as they were.
+    # Hashed: the weight, the bias, normalized_shape and eps (python/mojolearn/_digest_rows_neural.py); the layer is
+    # fitted from construction (bindings/sequence_layers_native_door.mojo sets `_mojolearn_fitted`). Not hashed: the
+    # gradients and the kept forward input and stats of the last call (lane covn-digest, 2026-12-01).
+    digest_ = _CheckMixin.__dict__["digest_"]
+    training_digest_ = _CheckMixin.__dict__["training_digest_"]
+
+
+# glue: LayerNorm's rows of the digest tables, once at class definition (the CheckMixin base does this for its
+# subclasses; `_digest_fields.declare` is the same call)
+_digest_fields.declare(LayerNorm)
 
 # glue: native instance storage and hooks are connected once after class definition.
 _ln_mro = LayerNorm.__mro__

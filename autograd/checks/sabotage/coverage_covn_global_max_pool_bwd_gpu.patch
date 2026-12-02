@@ -1,0 +1,23 @@
+diff --git a/autograd/rankn_fold.mojo b/autograd/rankn_fold.mojo
+index 8319eeaa51..de153883fc 100644
+--- a/autograd/rankn_fold.mojo
++++ b/autograd/rankn_fold.mojo
+@@ -27,6 +27,7 @@
+ # descriptors, over node inputs, and over fold tree levels; none over rows
+ # or elements.
+ from std.collections import Array
++from std.sys.compile import is_defined  # SABOTAGE coverage (cov-neural covn-spatial): the side switch
+ from sequence.exec_trait import Exec
+ from sequence.ops import FP, Args, dummy_ptr
+ from checks.numerics import identical_div
+@@ -519,6 +520,9 @@ struct RankNFoldRules(BackwardRules, ImplicitlyCopyable, Movable):
+             a.p1 = gradients[0]
+             a.p3 = saved.p10
+             a.p11 = saved.p11
+-            ex.launch[OP_RN_MAX_VJP](a, saved.i0)
++            var sab_n = saved.i0  # SABOTAGE coverage (cov-neural covn-spatial): held
++            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (cov-neural covn-spatial): the max's last output routes no gradient (its winner keeps +0.0), GPU bindings only (device="gpu")
++                sab_n -= 1  # SABOTAGE coverage (cov-neural covn-spatial)
++            ex.launch[OP_RN_MAX_VJP](a, sab_n)
+         else:
+             raise Error("rank-N fold rules: unknown tag")

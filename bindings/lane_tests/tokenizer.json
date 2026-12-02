@@ -1,0 +1,8 @@
+{
+ "_note": "Batch D (lane covn-vsplitd, 2026-12-01): the tokenizer lanes; mojolearn.tokenizer loads only shared host bindings at import and the tokenizer family's `_mojolearn_x_tokenizer` at the first device=\"gpu\" call.",
+ "bpe-trainer": "tokenizer",
+ "bpe-vocabulary": "tokenizer",
+ "nn-pg-bpe-decode": "tokenizer",
+ "tokenized-corpus": "tokenizer",
+ "tokenizer": "tokenizer"
+}
