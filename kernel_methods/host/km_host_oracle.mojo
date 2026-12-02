@@ -71,6 +71,7 @@ from std.math import abs
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
+from kernel_methods.epilogue_cells import km_chi2_cell, km_dot_cell, krr_weight_cell
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import (
@@ -302,23 +303,31 @@ def kmh_kernel_matrix(
             host_parallelize(_rows, tasks)
         return out^
     if kernel == KMH_KERNEL_CHI2 or kernel == KMH_KERNEL_ADDITIVE_CHI2:
-        # chi2_cell_kernel, cell by cell, the same line
+        # the device chi2 kernel's body (`km_chi2_cell`), rows across the host's cores
         var out = List[Float32](length=m * n, fill=Float32(0.0))
+        var op = host_list_ptr(out)
+        var ap = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
+        var bp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
         var gain = Float32(-gamma)
-        for i in range(m):
-            for j in range(n):
-                var acc = Float32(0.0)
-                for c in range(k):
-                    var x = ftz(a[i * k + c])
-                    var y = ftz(b[j * k + c])
-                    var s = ftz(x + y)
-                    if s != Float32(0.0):
-                        var d = ftz(x - y)
-                        acc = ftz(acc + ftz(identical_div(ftz(identical_mul(d, d)), s)))
-                if kernel == KMH_KERNEL_CHI2:
-                    out[i * n + j] = ftz(identical_exp(ftz(identical_mul(gain, acc))))
-                else:
-                    out[i * n + j] = -acc
+        var exp_it = kernel == KMH_KERNEL_CHI2
+        var tasks = host_predict_task_count(m)
+        if m * n * k < 32768:
+            tasks = 1
+        var chunk = host_predict_chunk(m, tasks)
+
+        def _chi2_rows(task: Int) {imm ap, imm bp, imm m, imm n, imm k, imm gain, imm exp_it, imm chunk, imm op}:
+            var lo = task * chunk
+            var hi = min(lo + chunk, m)
+            for i in range(lo, hi):
+                for j in range(n):
+                    op.unsafe_store(i * n + j, km_chi2_cell(ap, i * k, bp, j * k, k, gain, exp_it))
+
+        if tasks == 1:
+            _chi2_rows(0)
+        else:
+            host_parallelize(_chi2_rows, tasks)
+        _ = len(a)  # `ap` / `bp` read them through the tasks
+        _ = len(b)
         return out^
     if kernel == KMH_KERNEL_COSINE:
         # cosine_rows_kernel on both operands, then the pinned GEMM
@@ -327,7 +336,7 @@ def kmh_kernel_matrix(
         if (
             kernel == KMH_KERNEL_POLYNOMIAL or kernel == KMH_KERNEL_SIGMOID
         ) and k <= KMH_DOT_CELL_MAX_D:
-            # `km_dot_cell_kernel`, cell by cell, the same lines
+            # the device dot-cell kernel's body (`km_dot_cell`), cell by cell
             var outd = List[Float32](length=m * n, fill=Float32(0.0))
             var opd = host_list_ptr(outd)
             var gain_d = Float32(gamma)
@@ -338,24 +347,15 @@ def kmh_kernel_matrix(
                 tasks_d = 1
             var chunk_d = host_predict_chunk(m, tasks_d)
 
-            def _dot_rows(task: Int) {imm a, imm b, imm m, imm n, imm k, imm gain_d, imm offset_d, imm degree, imm poly_d, imm chunk_d, imm opd}:
+            var apd = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
+            var bpd = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
+
+            def _dot_rows(task: Int) {imm apd, imm bpd, imm m, imm n, imm k, imm gain_d, imm offset_d, imm degree, imm poly_d, imm chunk_d, imm opd}:
                 var lo = task * chunk_d
                 var hi = min(lo + chunk_d, m)
                 for i in range(lo, hi):
                     for j in range(n):
-                        var dd = Float32(0.0)
-                        for c in range(k):
-                            dd = ftz(identical_mul_add(ftz(a[i * k + c]), ftz(b[j * k + c]), dd))
-                        var base_d = ftz(identical_mul_add(gain_d, dd, offset_d))
-                        var v: Float32
-                        if poly_d:
-                            var acc_d = Float32(1.0)
-                            for _ in range(degree):
-                                acc_d = ftz(identical_mul(acc_d, base_d))
-                            v = acc_d
-                        else:
-                            v = ftz(identical_tanh(base_d))
-                        opd.unsafe_store(i * n + j, v)
+                        opd.unsafe_store(i * n + j, km_dot_cell(apd, i * k, bpd, j * k, k, gain_d, offset_d, degree, poly_d))
 
             if tasks_d == 1:
                 _dot_rows(0)
@@ -449,12 +449,10 @@ def kmh_kernel_ridge_fit(
         )
     var k = x.copy() if precomputed else kmh_kernel_matrix(kernel, degree, gamma, coef0, x, x, n, n, d)
     if weighted:
-        # krr_weight_kernel: ftz(ftz(K_ij) * ftz(ftz(s_i) * ftz(s_j)))
+        # the device weight kernel's body (`krr_weight_cell`)
         for i in range(n):
-            var si = ftz(sw[i])
             for j in range(n):
-                var w = ftz(si * ftz(sw[j]))
-                k[i * n + j] = ftz(ftz(k[i * n + j]) * w)
+                k[i * n + j] = krr_weight_cell(k[i * n + j], sw[i], sw[j])
     # add_ridge_diag_kernel
     for i in range(n):
         var dv = ftz(k[i * n + i])

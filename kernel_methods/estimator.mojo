@@ -50,6 +50,7 @@ from std.sys.compile import is_defined
 from core.transfer import transfer_download_f32_list, transfer_upload_list
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from kernel_methods.epilogue_cells import krr_weight_cell
 from checks.numerics import GLOBAL_NUMERIC_MODE as _CTX_MODE, NUMERIC_IDENTICAL as _CTX_IDENTICAL
 from core.neural_context import neural_ctx
 from std.time import perf_counter_ns
@@ -449,15 +450,14 @@ def krr_weight_kernel(
     ftz(ftz(s_i) * ftz(s_j)))`, the pair product rounded first. DEVIATION
     1688: theirs forms the outer product and the scaled cell in float64 and
     rounds once; this rounds twice, on every vendor the same way
-    (`kmh_weight_kernel` restates it on the host)."""
+    (`krr_weight_cell`, the one body the host column calls)."""
     var n = Int(n_in)
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if idx >= n * n:
         return
     var i = idx // n
     var j = idx - i * n
-    var w = ftz(ftz(s.unsafe_load(i)) * ftz(s.unsafe_load(j)))
-    k_io.unsafe_store(idx, ftz(ftz(k_io.unsafe_load(idx)) * w))
+    k_io.unsafe_store(idx, krr_weight_cell(k_io.unsafe_load(idx), s.unsafe_load(i), s.unsafe_load(j)))
 
 
 #: fam2-kernel-gp (2026-10-04), IDENTICAL, ON by default
