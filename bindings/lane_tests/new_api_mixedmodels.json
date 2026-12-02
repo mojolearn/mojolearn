@@ -1,0 +1,7 @@
+{
+ "_doc": [
+  "DECLARED (lane verify-new-api, 2026-12-02): the lane of tools/identity_lanes/new_api_mixedmodels.py, GEE through",
+  "the families and cov_struct namespaces: it loads only the mixed-models bindings, as fn-mixed-gee does."
+ ],
+ "fn-mixedmodels-explicit": "mixedmodels"
+}

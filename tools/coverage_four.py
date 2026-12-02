@@ -106,6 +106,12 @@ GENERIC_LANE_PREFIXES = ("generic-", "check-generic-")
 #: The seventeen families of 2026-12-01 (docs/plans/NEW_FAMILIES_INTEGRATION_2026-12-01.md): scope "new".
 NEW_FAMILIES = ("randstreams", "statespace", "seqmc", "signal", "astro", "mcrisk", "optimize", "survx",
                 "mixedmodels", "causal", "conformal", "bayes", "pharmadev", "chem", "geostat", "pde", "medimg")
+#: A model class whose `fit` returns a NEW results object (statsmodels' model / results split) holds no fitted state of
+#: its own: its digest path is the returned object's `digest_` (lane verify-new-api, 2026-12-02). Each row names the
+#: results class; the table credits it only when that class has `digest_` itself (CheckMixin in its ancestry or the
+#: shared property assigned in its body), so a results class that loses its digest reopens the gap.
+RESULT_DIGEST = {"GEE": "GEEResults", "MixedLM": "MixedLMResults", "MixedGLM": "MixedGLMResults",
+                 "UnobservedComponents": "UnobservedComponentsResults"}
 #: The module a public submodule name is read from when it is not `<name>.py`.
 SUBMODULE_FILES = {"signal": "_signal_api.py"}
 
@@ -663,6 +669,10 @@ def build():
                 for s in ("cpu", "gpu") if side == "cpu+gpu" else (side,):
                     linked[s].add(arm)
 
+        # kept for tools/new_api_verify_table.py (lane verify-new-api): the name's lanes and its arms per side
+        row["_lanes"] = sorted(lanes)
+        row["_arms"] = {s: sorted(linked[s]) for s in ("cpu", "gpu")}
+
         # sides
         scoped = {scope[e["endpoint"]][0] for e in numerical if e["endpoint"] in scope}
         all_scoped = numerical and all(e["endpoint"] in scope for e in numerical) and len(scoped) == 1
@@ -712,6 +722,8 @@ def build():
                 row["digest"] = "gap:refused: " + str(refused[short])
             elif census_digest or has_check_mixin(short, classes):
                 row["digest"] = "had:digest_"
+            elif short in RESULT_DIGEST and has_check_mixin(RESULT_DIGEST[short], classes):
+                row["digest"] = f"had:fit() -> {RESULT_DIGEST[short]}.digest_"
             else:
                 row["digest"] = "gap:a fitted class without digest_"
         elif kind == "class":

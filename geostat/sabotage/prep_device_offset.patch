@@ -1,0 +1,13 @@
+diff --git a/geostat/device.mojo b/geostat/device.mojo
+index 9b2955d849..1f43af7254 100644
+--- a/geostat/device.mojo
++++ b/geostat/device.mojo
+@@ -645,7 +645,7 @@ def prep_device(q: PrepRequest) raises:
+         _down(ctx, dfm, q.fm, 0, n * q.m)
+     var dz = _up(ctx, q.z, 0, n if q.z != 0 else 0)
+     if q.z != 0:
+-        ctx.enqueue_function[k_offset](dz.unsafe_ptr(), Int64(n), q.offset, grid_dim=_grid(n), block_dim=GEO_TPB)
++        ctx.enqueue_function[k_offset](dz.unsafe_ptr(), Int64(n), Float32(0.0), grid_dim=_grid(n), block_dim=GEO_TPB)  # SABOTAGE geostat-prep-offset-gpu (lane verify-new-api): the device column drops the mean
+         _down(ctx, dz, q.z, 0, n)
+     ctx.synchronize()
+     _ = dpos^

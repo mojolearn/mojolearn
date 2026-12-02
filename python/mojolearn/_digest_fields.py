@@ -199,6 +199,9 @@ TRAINING = (
     "best_validation_score_", "training_loss_", "error_", "reconstruction_err_", "objective_", "dual_gap_", "kl_divergence_", "stress_",
     "lower_bound_", "converged_", "stopped_early_", "retcode_", "info_", "sse_", "criterion_",
     "log_marginal_likelihood_value_",
+    # SCVI's training record (lane verify-new-api, 2026-12-02: SCVI gained `digest_`): the validation ELBO curve and
+    # the epochs run; no answer reads them
+    "validation_curve_", "n_epochs_",
     # NonlinearMixedEffects' SAEM trace: the estimates after each iteration (lane cov-audit-all, 2026-12-01)
     "history_",
     # the optimizer's state, which only a resumed fit reads
