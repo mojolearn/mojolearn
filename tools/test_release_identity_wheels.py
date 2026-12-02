@@ -332,3 +332,30 @@ def test_identity_at_freeze_never_holds_the_full_run(tmp_path, monkeypatch):
     monkeypatch.setattr(r, "source_checkout", lambda create=True: tmp_path / "src")
     result, _ = r.step_identity_at_freeze()
     assert "recorded once from the built wheels" in result
+
+
+def test_a_fixture_placed_by_an_earlier_run_is_still_committed_and_repacked(tmp_path, monkeypatch):
+    """0.9.0: a resumed admission found the patched verify fixture already in its tree (an earlier run placed it), so
+    place_verify_fixtures returned nothing, the admission commit lacked it and the wheels shipped the frozen fixture.
+    Every fixture whose tree bytes differ from the freeze is returned, whoever placed it."""
+    import types
+    import identity_at_freeze
+    rel = identity_at_freeze.VERIFY_FIXTURES[0]
+    tooling, tree = tmp_path / "tooling", tmp_path / "tree"
+    (tooling / rel).parent.mkdir(parents=True)
+    (tooling / rel).write_text("patched\n")
+    (tree / rel).parent.mkdir(parents=True)
+    for r in identity_at_freeze.VERIFY_FIXTURES:
+        (tooling / r).parent.mkdir(parents=True, exist_ok=True)
+        if not (tooling / r).exists():
+            (tooling / r).write_text("same\n")
+        (tree / r).write_text("frozen\n" if r == rel else "same\n")
+    run = lambda *a: subprocess.run(["git", "-C", str(tree), *a], check=True, capture_output=True, text=True)
+    run("init", "-q")
+    run("add", "-A")
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "freeze")
+    freeze = run("rev-parse", "HEAD").stdout.strip()
+    monkeypatch.setattr(RIW, "ROOT", tooling)
+    me = types.SimpleNamespace(commit=freeze, say=lambda m: None)
+    assert RIW.IdentityOnWheels.place_verify_fixtures(me, tree) == [rel]          # first run: copies and returns it
+    assert RIW.IdentityOnWheels.place_verify_fixtures(me, tree) == [rel]          # resumed run: already placed, still returned

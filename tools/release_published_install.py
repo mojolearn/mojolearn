@@ -380,7 +380,10 @@ def install_and_verify(args, request, out):
     code = _run([args.python, "-m", "venv", str(venv)], log, 600)
     if code == 0:
         code = _run([python, "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "--no-cache-dir",
-                     "--index-url", args.index_url, "%s==%s" % (PROJECT, args.version)], log, args.timeout)
+                     "--index-url", args.index_url, "%s[verify]==%s" % (PROJECT, args.version)], log, args.timeout)
+    # `[verify]` (2026-12-02, the 0.9.0 published check): verify needs NumPy, which only the `verify` extra installs;
+    # the plain install read "verify needs NumPy" and failed verify-quick on correct bytes. The user command is the same
+    # (release_evidence_set: pip install "mojolearn[verify]==<version>").
     installed = {}
     if code == 0:
         listing = subprocess.run([python, "-m", "pip", "list", "--format=json", "--disable-pip-version-check"],

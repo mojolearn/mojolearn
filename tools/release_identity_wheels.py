@@ -1711,8 +1711,14 @@ class IdentityOnWheels:
                 raise StepFailed("verify fixture %s is missing from the tooling or the admission tree" % rel)
             if src.read_bytes() != dst.read_bytes():
                 shutil.copy2(src, dst)
-                placed.append(rel)
                 self.say("  verify fixture %s placed from the tooling (repacked into the wheels)" % rel)
+            # EVERY fixture whose tree bytes differ from the freeze is committed with the admission, also one a
+            # previous (resumed) run already placed: returning only this run's copies left the 0.9.0 admission
+            # commit without the patch, so extended_members saw no change and the published wheels shipped the
+            # frozen fixtures beside references captured with the patched ones (public endpoints read OWED).
+            if subprocess.run(["git", "-C", str(tree), "diff", "--quiet", self.commit, "--", rel],
+                              capture_output=True).returncode == 1:
+                placed.append(rel)
         return placed
 
     def public_reference_roots(self):
@@ -1765,7 +1771,8 @@ class IdentityOnWheels:
         tree = self.identity_dir() / "admit-tree"
         for rel in ("python/mojolearn/_verification_light_reference.py", "python/mojolearn/_verification_api_reference.py",
                     *identity_at_freeze.VERIFY_FIXTURES):
-            changed = subprocess.run(["git", "-C", str(tree), "diff", "--quiet", self.commit, "HEAD", "--", rel],
+            # the tree's bytes against the freeze (not HEAD's): a placed fixture ships even if a commit missed it
+            changed = subprocess.run(["git", "-C", str(tree), "diff", "--quiet", self.commit, "--", rel],
                                      capture_output=True)
             if (tree / rel).is_file() and changed.returncode == 1:
                 out["mojolearn/" + rel.split("python/mojolearn/", 1)[1]] = str(tree / rel)
