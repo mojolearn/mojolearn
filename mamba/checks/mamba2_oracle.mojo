@@ -424,7 +424,7 @@ def ssd_core_oracle(
             # ONLY THE REAL BLOCK IS COMPUTED. A cell with i >= real or
             # j >= real contracts a row of exact +0.0, so its leaf is a
             # fold of exact zeros from the +0.0 seed and its value is
-            # +0.0 -- `ssd_minimal.mojo::m2_cb_g_kernel` writes that
+            # +0.0 -- `ssd_minimal.mojo`'s CB-G kernel writes that
             # +0.0 directly for the same reason (gemm section 9), and
             # this is the same band, the same argument and the same
             # bits. A gemm v1 cell reads neither `m` nor `n` under

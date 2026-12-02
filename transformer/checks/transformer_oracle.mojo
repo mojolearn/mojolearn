@@ -2194,7 +2194,7 @@ def transformer_block_oracle(
         #
         # MAX's own reference kernels are inconsistent with themselves here and
         # it is worth knowing: `_bmm0_bs` stamps out-of-range scores with
-        # `min_or_neg_inf` (mha.mojo:6639), `softmax_kernel` seeds its max with
+        # `min_or_neg_inf` (mha.mojo:6639), MAX's softmax kernel seeds its max with
         # the FINITE `Scalar[dtype].MIN` (softmax.mojo:958), and
         # `_softmax_warp_kernel` seeds with `min_or_neg_inf` (softmax.mojo:1063).
         # Two spellings of one reduction in one file.
@@ -2350,7 +2350,7 @@ def transformer_block_oracle(
                 # S18, ONE DIVISION PER WEIGHT, never a reciprocal
                 # multiplied in (DEVIATION 806). `e * (1/denom)` rounds
                 # twice where `e / denom` rounds once and they differ in the
-                # last bit on ordinary inputs. MAX's `softmax_kernel`
+                # last bit on ordinary inputs. MAX's softmax kernel
                 # multiplies by a reciprocal, which is evidence about MAX
                 # and not about the reference. Sabotage `S18_RECIPROCAL_MUL`
                 # must move `attn.weights`.
