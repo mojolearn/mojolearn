@@ -55,8 +55,8 @@ EXCLUDE = re.compile(r"Tree|Forest|Boost|GBDT|DART|Isolation|Shap|Explainer|Mamb
 EXCLUDE_MODULE = re.compile(r"_cnn|_trees_|_gbdt|randomforest|extratrees|ensemble|_iforest|_x_sequence_(rnn|mlp)|"
                             r"/ops\.py|_byte_lm|_mamba|_transformer|neural|model_selection")
 # Small settings so every case is a tiny run (Andrew, 2026-12-02: the point is the shape and the path, never the
-# model quality): applied only where the constructor takes the parameter.
-CHEAP = {"max_iter": 5, "n_iter": 5, "n_init": 1, "n_epochs": 5, "n_estimators": 3, "n_restarts_optimizer": 0}
+# model quality), and a fixed seed so two fits of the same values compare: applied only where the constructor takes it.
+CHEAP = {"random_state": 0, "max_iter": 5, "n_iter": 5, "n_init": 1, "n_epochs": 5, "n_estimators": 3, "n_restarts_optimizer": 0}
 METRIC_RE = re.compile(r"(_score|_error|_loss|_deviance)$")
 
 N, D = 64, 4
@@ -197,7 +197,8 @@ def _run_estimator(name, device):
     else:
         emit("PASS", "base", f"{kind or 'unsupervised'} {method or 'attribute'} {base.shape}")
 
-    def case(label, X2, y2=None, expect_rows=None, same_as=None, must_refuse=False, sw=None, Q=None, finite=True):
+    def case(label, X2, y2=None, expect_rows=None, same_as=None, must_refuse=False, sw=None, Q=None, finite=True,
+             flat=False, tol=0.0):
         try:
             got = fit_out(X2, y2 if kind is not None else None, sw=sw, Q=Q)
         except Exception as exc:  # noqa: BLE001
@@ -216,6 +217,14 @@ def _run_estimator(name, device):
         if finite and got.size and not np.isfinite(got).all():
             emit("FAIL", label, "non-finite output on finite input")
             return got
+        if flat and same_as is not None:
+            # y (n, 1): scikit-learn answers (n,) or (n, 1) by estimator; the values must be the 1-D fit's.
+            got, same_as = got.reshape(got.shape[0], -1), same_as.reshape(same_as.shape[0], -1)
+        if tol and same_as is not None and got.shape == same_as.shape and \
+                np.allclose(got, same_as, rtol=tol, atol=tol, equal_nan=True):
+            # a family that computes a float64 X in float64 (its own documented path): equal to float32 rounding
+            emit("PASS", label, f"{got.shape} within {tol} of the float32 fit")
+            return got
         if same_as is not None and (got.shape != same_as.shape or not np.array_equal(got, same_as, equal_nan=True)):
             emit("FAIL", label, "output differs from the same values in the base layout")
             return got
@@ -231,7 +240,7 @@ def _run_estimator(name, device):
     wide = np.zeros((N, 2 * D), np.float32)
     wide[:, ::2] = X
     case("strided_cols", wide[:, ::2], ycase, N, base)
-    case("float64", X.astype(np.float64), ycase, N, base)
+    case("float64", X.astype(np.float64), ycase, N, base, tol=1e-4)
     Xi = rng.integers(-3, 4, size=(N, D))
     yi = None if kind is None else (Xi[:, 0] > 0).astype(np.int64) if kind == "clf" else Xi[:, 0].astype(np.float32)
     ref_i = case("int_as_f32", Xi.astype(np.float32), yi, N)
@@ -276,7 +285,7 @@ def _run_estimator(name, device):
             emit(_classify(exc)[0], "predict_F_rows", _classify(exc)[1])
     # targets
     if y is not None:
-        case("y_column", X, y.reshape(-1, 1), N, base)
+        case("y_column", X, y.reshape(-1, 1), N, base, flat=True)
         case("y_one_value", X, np.full_like(y, y[0]), N, finite=True)
         if kind == "clf":
             case("y_str_labels", X, np.where(y > 0, "b", "a"), N)
