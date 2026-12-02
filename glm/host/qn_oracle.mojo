@@ -172,7 +172,6 @@ def host_qnt_fold(part: List[Float32], off: Int, tiles: Int) -> Float32:
     var partials = List[Float32](length=STATS_TPB, fill=Float32(0.0))
     for t in range(STATS_TPB):
         partials[t] = strided_ftz_sum[STATS_TPB](pp, 1, off, tiles, t, Float32(0.0))
-    _ = part.unsafe_ptr()  # `part` is borrowed by the views above until here
     return ftz(host_halving_sum(partials))
 
 
