@@ -16,6 +16,11 @@ applied but nothing ran them, so they proved nothing): the patch column of an ar
 `tools/identity_lanes/coverage_sabotage.tsv` (run by tools/coverage_sabotage.py) or a non-comment line of a
 `tools/identity_lanes/*.checks` file (a seam check driver and its patch, run by tools/algos_lane_check.py). A patch
 named by neither prints `SABPATCH ORPHAN <patch>` and fails the check.
+And the runner must exist (lane arms-reapply, 2026-12-02: 49 .checks lines named five seam drivers deleted as dead
+code on 2026-11-21, and 221 arm rows sat in side tables the runner never reads): a `.checks` line whose driver is not
+in the commit prints `SABPATCH NODRIVER <file>:<line> <driver>`, an arm row whose patch is not in the commit prints
+`SABPATCH NOPATCH <arm> <patch>`; each fails the check. An arm that cannot apply or has nothing to run it is a verify
+lane that cannot fail.
 Excluded: the PERMANENT RECORD patches under `experiments/removed/` (they restore deleted experiments and are
 expected not to apply; AGENTS.md "Deleting an experiment"); they are counted and printed as excluded.
 
@@ -73,7 +78,7 @@ def sabotage_patches(root, commit):
     return checked, excluded
 
 
-def named_patches(root, commit, paths):
+def named_patches(root, commit, paths, missing=None, tree_paths=frozenset()):
     """The patch paths something runs: the arm table's patch column and every `.patch` token of a non-comment line of
     a `tools/identity_lanes/*.checks` file, read from the commit."""
     named = set()
@@ -86,11 +91,16 @@ def named_patches(root, commit, paths):
         cols = line.split("\t")
         if line.strip() and not line.lstrip().startswith("#") and len(cols) > 1:
             named.add(cols[1].strip())
+            if missing is not None and cols[1].strip() not in tree_paths:
+                missing.append(f"NOPATCH {cols[0].strip()} {cols[1].strip()}")
     for path in paths:
         if fnmatch.fnmatch(path, CHECKS_GLOB):
-            for line in text(path).splitlines():
+            for n, line in enumerate(text(path).splitlines(), 1):
                 if line.strip() and not line.lstrip().startswith("#"):
                     named.update(tok for tok in line.split() if tok.endswith(".patch"))
+                    driver = line.split()[0]
+                    if missing is not None and driver.endswith(".mojo") and driver not in tree_paths:
+                        missing.append(f"NODRIVER {path}:{n} {driver}")
     return named
 
 
@@ -121,7 +131,9 @@ def main(argv=None):
     sha = rp.stdout.decode().strip()
     checked, excluded = sabotage_patches(a.root, sha)
     tree = git(a.root, "ls-tree", "-r", "--name-only", sha, "--", "tools/identity_lanes").stdout.decode().splitlines()
-    named = named_patches(a.root, sha, tree)
+    all_paths = frozenset(git(a.root, "ls-tree", "-r", "--name-only", sha).stdout.decode().splitlines())
+    missing = []
+    named = named_patches(a.root, sha, tree, missing, all_paths)
     orphans = [p for p in checked if p not in named]
 
     with tempfile.TemporaryDirectory(prefix="sabpatch-") as tmp:
@@ -139,15 +151,17 @@ def main(argv=None):
         print(f"SABPATCH FAIL {p}: {why}")
     for p in orphans:
         print(f"SABPATCH ORPHAN {p}: named by no arm of {ARM_TABLE} and no {CHECKS_GLOB} line")
+    for m in missing:
+        print(f"SABPATCH {m}")
     if a.verbose:
         for p, why in results:
             if why is None:
                 print(f"SABPATCH OK {p}")
         for p in excluded:
             print(f"SABPATCH EXCLUDED {p} (permanent record)")
-    failed = bool(bad or orphans)
+    failed = bool(bad or orphans or missing)
     print(f"SABPATCH {'FAIL' if failed else 'PASS'} {len(checked) - len(bad)} of {len(checked)} apply, "
-          f"{len(orphans)} orphan(s) at {sha[:12]}; {len(excluded)} permanent-record excluded")
+          f"{len(orphans)} orphan(s), {len(missing)} missing runner(s) or patch(es) at {sha[:12]}; {len(excluded)} permanent-record excluded")
     return 1 if failed else 0
 
 
