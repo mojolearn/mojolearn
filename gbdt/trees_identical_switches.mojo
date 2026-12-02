@@ -8,8 +8,8 @@ NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED �
 # TOMBSTONE: MOJOLEARN_TREES_T16 (slower) deleted 2026-10-07 by 359df2d05; code recoverable at 359df2d05^.
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_T16.patch; record in docs/TOMBSTONES.md.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-# lane fast-trees (2026-12-02): the `fast` NVIDIA/AMD opt-in arms of three switches below
-# (default OFF; False in every identical build, so identical values are unchanged)
+# lane fast-trees (2026-12-02): the `fast` NVIDIA/AMD default of three switches below
+# (dispatch into gbdt/fast_pass_switches.mojo; False in every identical build, so identical values are unchanged)
 from gbdt.fast_pass_switches import (
     FAST_ORD_STD_GRIDFOLD,
     FAST_ORD_SKIP_UNSEARCHED_PERM,
@@ -164,7 +164,7 @@ comptime T22 = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_TREES_ORD_STD_GRIDFOLD_OFF.patch
 comptime ORD_STD_GRIDFOLD = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    or FAST_ORD_STD_GRIDFOLD  # fast-only, -D MOJOLEARN_GBDT_FAST_ORD_STD_GRIDFOLD, default off
+    or FAST_ORD_STD_GRIDFOLD  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 )
 
 # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
@@ -213,7 +213,7 @@ comptime ORD_STD_GRIDFOLD = (
 # Restore: git apply experiments/removed/MOJOLEARN_ORD_SKIP_UNSEARCHED_PERM_OFF.patch
 comptime ORD_SKIP_UNSEARCHED_PERM = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    or FAST_ORD_SKIP_UNSEARCHED_PERM  # fast-only, -D MOJOLEARN_GBDT_FAST_ORD_SKIP_UNSEARCHED_PERM, default off
+    or FAST_ORD_SKIP_UNSEARCHED_PERM  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 )
 
 # C IDN_ORD_CAT_PLANES (always on under IDENTICAL, launch removal).
@@ -234,7 +234,7 @@ comptime ORD_SKIP_UNSEARCHED_PERM = (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ORD_CAT_PLANES_OFF.patch
 comptime IDN_ORD_CAT_PLANES = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    or FAST_ORD_CAT_PLANES  # fast-only, -D MOJOLEARN_GBDT_FAST_ORD_CAT_PLANES, default off
+    or FAST_ORD_CAT_PLANES  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 )
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH, rule e, EXP:2438; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-45-trees; code recoverable at 882d15f175.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-45-trees.patch; record in docs/TOMBSTONES.md.

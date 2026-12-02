@@ -74,7 +74,7 @@ from core.soft_f64 import (
 from std.sys.compile import is_defined
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD opt-in arms (default OFF, False in identical)
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
 from gbdt.fast_pass_switches import FAST_LG_EXACT_BATCH, FAST_NS_INHERIT
 from std.builtin.sort import sort
 from gbdt.methods.greedy_subsets_searcher.kernel.histogram_utils import (
@@ -1536,7 +1536,7 @@ comptime LG_EXACT_BATCH = (
 # ~/mojolearn-evidence/ab-overnight-20261006/m3/artifacts/results/F12/lossguide.
 # Compilation/identity reused. No combined-toggle/full-board claim.
     and not _LG_FAST_APPLE
-) or LG_EXACT_ID or FAST_LG_EXACT_BATCH  # last term: fast NVIDIA/AMD, -D MOJOLEARN_GBDT_FAST_LG_EXACT_BATCH
+) or LG_EXACT_ID or FAST_LG_EXACT_BATCH  # last term: the fast NVIDIA/AMD default; False in identical
 # TOMBSTONE: MOJOLEARN_GBDT_LG_EXACT_BATCH_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at c556cd4e1d.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_LG_EXACT_BATCH_OFF.patch; record in docs/TOMBSTONES.md.
 
@@ -1560,7 +1560,7 @@ comptime _LG_EXACT_BATCH128 = (
         TARGET_HAS_APPLE_GPU
         and not is_defined["MOJOLEARN_GBDT_LG_EXACT_BATCH32"]()
     )
-    # lane fast-trees: fast NVIDIA/AMD under -D MOJOLEARN_GBDT_FAST_LG_EXACT_BATCH takes
+    # lane fast-trees: fast NVIDIA/AMD (the fast default) takes
     # the measured IDENTICAL width 128 (T17), not the old FAST-elsewhere 64
     or FAST_LG_EXACT_BATCH
 )
@@ -1638,7 +1638,7 @@ comptime NS_INHERIT_ID = (
 comptime NS_INHERIT_PARTITION = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
-) or NS_INHERIT_ID or FAST_NS_INHERIT  # last term: fast NVIDIA/AMD, -D MOJOLEARN_GBDT_FAST_NS_INHERIT
+) or NS_INHERIT_ID or FAST_NS_INHERIT  # last term: the fast NVIDIA/AMD default; False in identical
 # TOMBSTONE: MOJOLEARN_GBDT_NS_INHERIT_PARTITION_OFF (DELETE-OLD-PATH, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at 3b8ce77de5.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_NS_INHERIT_PARTITION_OFF.patch; record in docs/TOMBSTONES.md.
 

@@ -34,7 +34,7 @@ from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD opt-in arm (default OFF, False in identical)
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only file; False in identical)
 from gbdt.fast_pass_switches import FAST_PREDICT_FOUR
 from xtrees.common.apple_fast_tree_experiments import AFT_P05
 # the non-symmetric walk's one body, shared with the host fit and the host
@@ -52,7 +52,7 @@ from gbdt.models.non_symmetric_walk_body import ns_node_goes_right, ns_walk_step
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
 comptime IDN_PREDICT_FOUR = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    or FAST_PREDICT_FOUR  # fast-only, -D MOJOLEARN_GBDT_FAST_PREDICT_FOUR, default off
+    or FAST_PREDICT_FOUR  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 )
 
 #: lane/fam2-gbdt F4, the wide uniform-depth apply (candidate arm, never

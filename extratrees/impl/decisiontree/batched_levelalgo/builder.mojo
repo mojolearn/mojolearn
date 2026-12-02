@@ -152,7 +152,7 @@ from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 from std.sys.info import size_of
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD opt-in arm (default OFF, False in identical)
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD default (fast-only file; False in identical)
 from extratrees.impl.decisiontree.batched_levelalgo.fast_pass_switches import FAST_ET_TILED_SEARCH
 
 from checks.numerics import (
@@ -3913,7 +3913,7 @@ feature from a column gather. The host column is untouched (same cells)."""
 comptime ET_RANGE_TILED = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and ET_TILED_SEARCH_APPLE_DEFAULT
-) or ET_TILED_SEARCH_APPLE_IDENTICAL or IDN_ET_TILED_SEARCH or FAST_ET_TILED_SEARCH  # last: -D MOJOLEARN_ET_FAST_TILED_SEARCH
+) or ET_TILED_SEARCH_APPLE_IDENTICAL or IDN_ET_TILED_SEARCH or FAST_ET_TILED_SEARCH  # last: the fast NVIDIA/AMD default; False in identical
 """FAST experiment: the range pass reads a row-major X with up to
 `ET_FEATURE_TILE` sampled features per block
 (`node_feature_range_tiled_kernel`)."""
@@ -3950,7 +3950,7 @@ the same bits on every other column. FAST keeps `ceildiv(k, TPB)` blocks."""
 comptime ET_SCORE_TILED = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST
     and ET_TILED_SEARCH_APPLE_DEFAULT
-) or ET_TILED_SEARCH_APPLE_IDENTICAL or IDN_ET_TILED_SEARCH or FAST_ET_TILED_SEARCH  # last: -D MOJOLEARN_ET_FAST_TILED_SEARCH
+) or ET_TILED_SEARCH_APPLE_IDENTICAL or IDN_ET_TILED_SEARCH or FAST_ET_TILED_SEARCH  # last: the fast NVIDIA/AMD default; False in identical
 """FAST experiment: the REGRESSION score pass reads a row-major X with up to
 `ET_FEATURE_TILE` sampled features per block
 (`node_feature_score_reg_tiled_kernel`)."""

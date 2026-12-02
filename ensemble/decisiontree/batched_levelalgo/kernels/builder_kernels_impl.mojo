@@ -388,7 +388,7 @@ from max.gpu import (
     thread_idx,
 )
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
-# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD opt-in arms (default OFF, False in identical)
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
 from ensemble.decisiontree.batched_levelalgo.fast_pass_switches import (
     FAST_RF_HIST_SIMD_AGG,
     FAST_RF_HIST_COLUMNS4_AMD,
@@ -2690,7 +2690,7 @@ are integers: the same per-bin totals in another order, so no bit moves.
 comptime HIST_SIMD_AGG_DEFAULT = (
     TARGET_HAS_APPLE_GPU
     or IDN_RF_HIST_SIMD_AGG
-    or FAST_RF_HIST_SIMD_AGG  # fast NVIDIA/AMD, -D MOJOLEARN_RF_FAST_HIST_SIMD_AGG, default off
+    or FAST_RF_HIST_SIMD_AGG  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 )
 """Apple, FAST since 2026-09-25 and IDENTICAL since 2026-09-28: in the column-tile histogram, the lanes of a SIMD group
 whose bin equals lane 0's bin add their contributions with one SIMD sum and
@@ -2977,7 +2977,7 @@ def launch_build_histograms_kernel[
                         "MOJOLEARN_IDN_RF_HIST_COLUMNS4_AMD_OFF"
                     ]()
                 )
-                # lane fast-trees: fast AMD, -D MOJOLEARN_RF_FAST_HIST_COLUMNS4_AMD, default off
+                # lane fast-trees: fast AMD default (fast_pass_switches.mojo); False in identical
                 or FAST_RF_HIST_COLUMNS4_AMD
             )
             comptime TILE = (10 if is_defined[
@@ -3427,7 +3427,7 @@ def find_best_splits_kernel[
 comptime FBS_WARP_DEFAULT = (
     BUILD_MODE == NUMERIC_FAST
     and TARGET_HAS_APPLE_GPU
-) or FAST_RF_FBS_WARP  # fast NVIDIA/AMD, -D MOJOLEARN_RF_FAST_FBS_WARP, default off
+) or FAST_RF_FBS_WARP  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 """FAST on Apple: `find_best_splits` gives each (node, column) ONE SIMD
 group instead of a 128-thread block (`find_best_splits_warp_kernel`). The
 cumulative histogram is built in threadgroup memory (per-lane chunk sums,

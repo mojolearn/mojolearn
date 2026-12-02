@@ -66,7 +66,7 @@ shift on the host after the walker; the host oracle
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD opt-in arms (default OFF, False in identical)
+# lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
 from gbdt.fast_pass_switches import FAST_MC_ONE_STEP_DEVICE, FAST_SYM_EST_DEFER_DRAIN
 from gbdt.methods.leaves_estimation.searcher_leaf_body import searcher_leaf_value
 from core.soft_f64 import (
@@ -134,7 +134,7 @@ comptime IDN_EST_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_MC_ONE_STEP_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
 comptime IDN_GBDT_MC_ONE_STEP_DEVICE = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    or FAST_MC_ONE_STEP_DEVICE  # fast-only, -D MOJOLEARN_GBDT_FAST_MC_ONE_STEP_DEVICE, default off
+    or FAST_MC_ONE_STEP_DEVICE  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 )
 
 #: lane fix-g1-gbdt (audit G1, the original handoff's "symmetric-fit drain
@@ -154,7 +154,7 @@ comptime IDN_GBDT_MC_ONE_STEP_DEVICE = (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_SYM_EST_DEFER_DRAIN_OFF.patch; record in docs/TOMBSTONES.md.
 comptime IDN_GBDT_SYM_EST_DEFER_DRAIN = (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    or FAST_SYM_EST_DEFER_DRAIN  # fast-only, -D MOJOLEARN_GBDT_FAST_SYM_EST_DEFER_DRAIN, default off
+    or FAST_SYM_EST_DEFER_DRAIN  # fast NVIDIA/AMD default (fast_pass_switches.mojo); False in identical
 )
 
 #: the widest class count `multiclass_one_step_kernel` solves (its
