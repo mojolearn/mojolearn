@@ -53,7 +53,7 @@ comptime R_NT = 3  # evaluation times
 comptime R_KIND = 4  # AFT model kind (survx/aft.mojo AFT_*)
 comptime R_READ = 5  # AFT read (AFT_SURVIVAL .. AFT_EXPECTATION)
 comptime R_K = 6  # CSH causes
-comptime R_WHICH = 7  # CSH cause index
+comptime R_WHICH = 7  # CSH cause index, or CSH_ALL_CAUSES
 comptime R_NB = 8  # baseline times (CSH u_count, FG baseline rows, AJ fitted times)
 comptime R_EPS = 9  # AFT percentile eps (a binary64 word)
 comptime R_LOGS = 10  # AFT log scale (a binary64 word)
@@ -67,6 +67,9 @@ comptime R_DST = 17
 comptime R_NPARAMS = 18
 comptime R_NDST = 19
 comptime R_LEN = 20
+
+#: R_WHICH for every cause at once: the (K, nt, m) block, cause k at offset k * nt * m (`csh_read_row`)
+comptime CSH_ALL_CAUSES: Int = -1
 
 # the AFT reads (survx/aft.mojo AFT_SURVIVAL ..), spelled here so this file imports nothing of the host-only fit
 comptime _SURVIVAL = 0
@@ -177,6 +180,22 @@ def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: In
 
 
 @always_inline
+def csh_read_row(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: Int, which: Int, base_t: WP64,
+                 u_count: Int, hazard: WP64, times: WP64, nt: Int, rel: WP64, dst: WP64, m: Int):
+    """Subject i's read on both columns: `csh_read_body` of cause index `which`, or, for which = CSH_ALL_CAUSES,
+    of every cause in cause order, cause k into dst[k * nt * m + c * m + i] (the (K, nt, m) block of
+    `predict_cumulative_incidence(event_of_interest=None)`; lane fault-verify-2, 2026-12-02: `check` compares every
+    cause's incidence from one call). Each cause is the one-cause body unchanged, so cause k's block holds the bits of
+    `event_of_interest=causes_[k]`."""
+    if which != CSH_ALL_CAUSES:
+        csh_read_body(i, x, p, mean, params, k_count, which, base_t, u_count, hazard, times, nt, rel, dst, m)
+        return
+    for k in range(k_count):  # causes, ascending: each the one-cause body into its own block
+        csh_read_body(i, x, p, mean, params, k_count, k, base_t, u_count, hazard, times, nt, rel, dst + k * nt * m,
+                      m)
+
+
+@always_inline
 def fg_read_body(i: Int, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int, at_idx: IP32, base_t: WP64,
                  nb: Int, strata: IP32, cum: WP64, dst: WP64, m: Int, p: Int):
     """Subject i's cumulative incidence 1 - S(t | x) at the nt times: the survival family's survival-function body
@@ -232,7 +251,9 @@ def survx_reads_host(address: Int, count: Int) raises:
     if op == READ_CSH:
         var k_count = r[R_K]
         var which = r[R_WHICH]
-        var units = tasks_for(m, m * (nb * k_count + p * k_count + nt))
+        # every cause (which = CSH_ALL_CAUSES) reads the row K times
+        var cause_reads = k_count if which == CSH_ALL_CAUSES else 1
+        var units = tasks_for(m, m * cause_reads * (nb * k_count + p * k_count + nt))
         var chunk = host_predict_chunk(m, units)
         # one K-word scratch per task, allocated once per call (not per subject)
         var scratch = List[UInt64](length=max(units, 1) * max(k_count, 1), fill=UInt64(0))
@@ -242,7 +263,7 @@ def survx_reads_host(address: Int, count: Int) raises:
                                  imm base_t, imm nb, imm curve, imm times, imm nt, imm scp, imm dst}:
             var rel = scp + unit * k_count
             for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's subjects
-                csh_read_body(i, x, p, mean, params, k_count, which, base_t, nb, curve, times, nt, rel, dst, m)
+                csh_read_row(i, x, p, mean, params, k_count, which, base_t, nb, curve, times, nt, rel, dst, m)
 
         host_parallelize(csh_rows, units)
         _ = len(scratch)
