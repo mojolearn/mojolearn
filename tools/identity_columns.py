@@ -1128,7 +1128,12 @@ def cmd_reuse_check(args):
     for (commit, cls), lanes in sorted(owed.items()):
         checked += len(lanes)
         try:
-            paths = lane_select.changed_paths(commit)
+            import identity_at_freeze
+            # the admission's own record outputs (the table, the column records, the verify references it admits in
+            # the same commit: identity_at_freeze.RECORD_OUTPUTS) are never a lane input, so they cannot make an
+            # older record's lane closure "changed" (0.9.0 resume 2026-12-02: the freshly admitted
+            # _verification_light_reference.py read as an unattributed path and refused every same-freeze record)
+            paths = identity_at_freeze.source_paths(lane_select.changed_paths(commit))
             sel = lane_select.select_cached(paths, ref=commit, backend=CLASS_BACKEND.get(cls), stop_when=lanes)
         except lane_select.LaneMapFailed:
             raise
