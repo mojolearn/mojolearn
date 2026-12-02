@@ -15,7 +15,7 @@ walking the whole row (thousands of terms on a kNN graph at k = n / 10).
 The device and the host column both read this constant.
 """
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 
 comptime SPMV_LANES = 32
 
@@ -40,3 +40,20 @@ comptime IDN_SPMV_LANES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # TOMBSTONE: MOJOLEARN_IDN_LAP_DEGREE_LANES_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 1cc466b0db.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LAP_DEGREE_LANES_OFF.patch; record in docs/TOMBSTONES.md.
 comptime IDN_LAP_DEGREE_LANES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+
+
+@always_inline
+def degree_strided_sum[dt: DType](vals: MutPointer[Scalar[dt], MutAnyOrigin], start: Int, hi: Int, step: Int) -> Scalar[dt]:
+    """The Laplacian degree's flushed sum from `+0.0` over vals[start], vals[start + step], ... below `hi`: the whole
+    row's ascending chain at step 1 (spectral/impl/sparse/linalg/detail/laplacian.mojo `degree_kernel`), one lane's
+    strided part at step SPMV_LANES (its lanes kernel). One body for those kernels and the host column
+    (spectral/host/spectral_oracle.mojo); float32 flushes every add, float64 (host only) does not."""
+    var acc = Scalar[dt](0)
+    var j = start
+    while j < hi:  # one row's (or one lane's) entries
+        comptime if dt == DType.float32:
+            acc = rebind[Scalar[dt]](ftz(rebind[Float32](acc + vals.unsafe_load(j))))
+        else:
+            acc = acc + vals.unsafe_load(j)
+        j += step
+    return acc

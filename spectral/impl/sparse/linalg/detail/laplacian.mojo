@@ -58,7 +58,7 @@ from core.device_fold import device_exclusive_scan_total
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from spectral.checks.device_io import download_f32, download_i32, upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
-from spectral.spmv_order import IDN_LAP_DEGREE_LANES, SPMV_LANES
+from spectral.spmv_order import IDN_LAP_DEGREE_LANES, SPMV_LANES, degree_strided_sum
 from spectral.impl.sparse.matrix.detail.diagonal import (
     coo_diagonal_kernel,
     coo_scale_by_diagonal_symmetric_kernel,
@@ -131,12 +131,8 @@ def degree_kernel(
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if r >= Int(n_in):
         return
-    var lo = Int(indptr.unsafe_load(r))
-    var hi = Int(indptr.unsafe_load(r + 1))
-    var acc = Float32(0.0)
-    for j in range(lo, hi):
-        acc = ftz(acc + vals.unsafe_load(j))
-    degrees.unsafe_store(r, acc)
+    degrees.unsafe_store(r, degree_strided_sum[DType.float32](
+        vals, Int(indptr.unsafe_load(r)), Int(indptr.unsafe_load(r + 1)), 1))
 
 
 #: `degree_lanes_kernel`: rows a block, and threads a block (one per lane).
@@ -165,11 +161,8 @@ def degree_lanes_kernel(
     var live = r < Int(n_in)
     var acc = Float32(0.0)
     if live:
-        var hi = Int(indptr.unsafe_load(r + 1))
-        var j = Int(indptr.unsafe_load(r)) + lane
-        while j < hi:
-            acc = ftz(acc + vals.unsafe_load(j))
-            j += SPMV_LANES
+        acc = degree_strided_sum[DType.float32](
+            vals, Int(indptr.unsafe_load(r)) + lane, Int(indptr.unsafe_load(r + 1)), SPMV_LANES)
     part[t] = acc
     barrier()
     if live and lane == 0:
