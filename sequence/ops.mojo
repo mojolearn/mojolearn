@@ -1120,7 +1120,12 @@ def op_one_hot(t: Int, a: Args):
     target; with i1 = 1 (i0 = 1), p1[r] = Float32(code[r]). Exact.
     i1 = 2 (lane stream-fits-2: a streamed nll fit's batch): the one-hot
     of i1 = 0 from class indices held as float32 VALUES (a batch source's
-    target words, admitted whole numbers below i0)."""
+    target words, admitted whole numbers below i0).
+    i1 = 3 / 4 (lane care-2-neural): a training step's class indices as
+    float32 values NOT yet admitted, admitted here (_one_hot_admitted)."""
+    if a.i1 >= 3:
+        _one_hot_admitted(t, a)
+        return
     var k = a.i0
     var r = t // k
     var code = Int(bitcast[DType.int32](a.p0.unsafe_load(r)))
@@ -1134,6 +1139,37 @@ def op_one_hot(t: Int, a: Args):
     if code == c:
         v = Float32(1.0)
     a.p1.unsafe_store(t, v)
+
+
+@always_inline
+def _one_hot_admitted(t: Int, a: Args):
+    """op_one_hot's i1 = 3 / 4 forms (lane care-2-neural, 2026-12-02): Sequential's training step's class indices,
+    float32 VALUES in p0 (the binding's copy), each to be a whole number from 0 to i2 - 1. The admission the step
+    did on the host, one comparison a row before any launch (autograd/model.mojo model_step_class_targets), is
+    made here, in the launch that expands the targets: a row whose index is not admitted has its first thread
+    (c = 0) store the index into the flag word p2[0] (zero-filled by the caller; every refused value is nonzero:
+    negative, fractional, >= i2 >= 1 or NaN), and the step refuses on it after its existing setup sync, before
+    the training loop. i1 = 3 (i0 = 1; p0 may be p1, each thread reads and writes its own word): p1[r] = the
+    index as a float (a negative zero becomes 0, as the host admission wrote it). i1 = 4: the one-hot rows of the
+    i1 = 2 form over an (N, i0) target. A refused row's words are 0 (never read: the step refuses)."""
+    var k = a.i0
+    var r = t // k
+    var c = t - r * k
+    var v = a.p0.unsafe_load(r)
+    var code = -1
+    if v >= Float32(0) and v < Float32(a.i2):
+        var w = Int(v)
+        if Float32(w) == v:
+            code = w
+    if code < 0 and c == 0:
+        a.p2.unsafe_store(0, v)
+    if a.i1 == 3:
+        a.p1.unsafe_store(t, Float32(code) if code >= 0 else Float32(0.0))
+        return
+    var one = Float32(0.0)
+    if code == c:
+        one = Float32(1.0)
+    a.p1.unsafe_store(t, one)
 
 
 def op_proba2(t: Int, a: Args):
