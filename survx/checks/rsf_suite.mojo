@@ -19,7 +19,7 @@ from survx.rsf_body import RsfLogRank, rsf_lr_step, rsf_lr_value, rsf_host_logra
 from survx.rsf_body import RSF_NO_SPLIT
 from survx.rsf_grid import rsf_grid
 from survx.rsf_words import (
-    RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, GI_LEN, FI_LEN, FI_NODES, rsf_node_bound,
+    RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, GI_LEN, FI_LEN, FI_NODES, rsf_node_bound, RSF_OUT_ALL,
 )
 from survx.rsf_host_native import rsf_native_operation as host_operation
 from survx.rsf_native import rsf_native_operation as device_operation
@@ -84,7 +84,7 @@ def _predict_on[host: Bool](x: List[Float32], n: Int, d: Int, offsets: List[Int3
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                         Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                         Int(chf.unsafe_ptr()), Int(surv.unsafe_ptr()), Int(risk.unsafe_ptr())]
-    var p: List[Int] = [n, d, n_trees, slots, len(colid)]
+    var p: List[Int] = [n, d, n_trees, slots, len(colid), RSF_OUT_ALL]  # every output: the suite compares all three
     comptime if host:
         _ = host_operation(RSF_OP_PREDICT, a, p, List[Float64]())
     else:

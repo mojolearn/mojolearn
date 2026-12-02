@@ -33,7 +33,7 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_devi
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from survx.rsf_words import (
     RSF_OPERATIONS, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_NODES, FI_LEN,
-    rsf_node_bound,
+    rsf_node_bound, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
 )
 
 comptime RSF_DOOR_FIT = 1
@@ -287,7 +287,13 @@ def _rsf_predict(args: PythonObject, context: PythonObject) raises -> PythonObje
     var surv = admitted_unfilled([n, max(T, 0)], "<f4", context)
     var risk = admitted_unfilled([n], "<f4", context)
     var provider = _provider(args, context)
-    var ints: List[Int] = [n, d, n_trees, slots, nodes]
+    # the one output this call returns (survx/rsf_words.mojo PW_OUTPUTS): the device column downloads only it
+    var outputs = RSF_OUT_RISK
+    if which == RSF_PREDICT_CHF:
+        outputs = RSF_OUT_CHF
+    elif which == RSF_PREDICT_SURVIVAL:
+        outputs = RSF_OUT_SURV
+    var ints: List[Int] = [n, d, n_trees, slots, nodes, outputs]
     _run(provider, RSF_OP_PREDICT, [x.addr, offsets.addr, colid.addr, quesval.addr, left.addr, curves.addr, chf.addr,
                                     surv.addr, risk.addr], ints, List[Float64]())
     _ = x^
