@@ -1044,12 +1044,14 @@ def x_neuralops_finish(var job: NoJob) raises -> PythonObject:
     elif job.op == NOP_DEEPONET_BACKWARD:
         var parts = Python.list()
         var at = 0
+        var parts_append = py_attr(parts, "append")  # lane loop-calls: resolved once before the loop (was one lookup per iteration)
         for gi in range(4):  # driver-loop: the four lists
             var group = Python.list()
+            var group_append = py_attr(group, "append")  # once per list, not per layer
             for _ in range(job.groups[gi]):  # driver-loop: over the net's layers
-                _ = py_call(py_attr(group, "append"), outs[at])
+                _ = py_call(group_append, outs[at])
                 at += 1
-            _ = py_call(py_attr(parts, "append"), group)
+            _ = py_call(parts_append, group)
         var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=job.scalar_addr)
         _ = py_call(py_attr(parts, "append"), PythonObject(Float64(sp[0])))
         result = py_call(b.tuple, parts)

@@ -438,11 +438,12 @@ def _strata_codes(model: PythonObject, word: PythonObject, m: Int, context: Pyth
     var classes = labels.classes
     var kk = Int(py=py_call(b.len, classes))
     var mapped = List[Int32](length=kk, fill=Int32(0))
+    var fitted_index = py_attr(fitted, "index")  # lane loop-calls: resolved once before the loop (was one lookup per iteration)
     for c in range(kk):  # small-loop(the given stratum labels: one lookup each among the fitted ones)
         if not py_contains(fitted, classes[c]):
             raise Error("ValueError: CoxPHFitter: stratum " + String(py_call(b.repr, classes[c]))
                         + " was not seen in fit")
-        mapped[c] = Int32(Int(py=py_call(py_attr(fitted, "index"), classes[c])))
+        mapped[c] = Int32(Int(py=py_call(fitted_index, classes[c])))
     var cp = I32P(unsafe_from_address=Int(py=classical_address(labels.codes)))
     var mp = I32P(unsafe_from_address=Int(mapped.unsafe_ptr()))
     var dst = I32P(unsafe_from_address=Int(out.unsafe_ptr()))
