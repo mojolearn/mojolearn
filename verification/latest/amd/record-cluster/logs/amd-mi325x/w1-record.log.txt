@@ -1,0 +1,4 @@
+record_identity_column: lanes run against the INSTALLED /root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/identity-venv/lib/python3.12/site-packages/mojolearn
+IDCOLUMN /root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/cluster/amd-mi325x/w1/amd-mi325x.lanes-3aa5827f.identical.json admissible=yes class=amd vendor=amd-mi325x commit=87d64a5ac85b repeats=1 lanes=3 cells=27 [STABLE=27]
+/root/release-gate/src/87d64a5ac85b/verification/records/identity/retained/9343a2dda0fd25959b6f8a1ff6189193a72376f3f324c6faba6e4df0b3898967/amd-mi325x.lanes-3aa5827f.identical.json
+RECORDED amd-mi325x.lanes-3aa5827f rc=0 admissible=yes json=/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/cluster/amd-mi325x/w1/amd-mi325x.lanes-3aa5827f.identical.json

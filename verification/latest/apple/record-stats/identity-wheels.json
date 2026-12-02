@@ -1,0 +1,79 @@
+{
+ "box": null,
+ "columns": {
+  "apple": {
+   "chunks": [
+    {
+     "device": null,
+     "end": "2026-12-02T07:53:40Z",
+     "lanes": 7,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/stats/apple-m4/w0/apple-m4.lanes-f8bb941f.identical.json",
+       "name": "apple-m4.lanes-f8bb941f"
+      }
+     ],
+     "seconds": 50,
+     "start": "2026-12-02T07:52:50Z",
+     "worker": 0
+    }
+   ],
+   "label": "apple-m4",
+   "owed": 7,
+   "rc": 0,
+   "reused": 1100
+  }
+ },
+ "failures": [],
+ "gpu_free_gib": null,
+ "gpus": 0,
+ "nproc": 10,
+ "ok": true,
+ "schema": "mojolearn.identity-wheels.v1",
+ "shard": "0/1",
+ "threads_per_worker": {
+  "apple": 1
+ },
+ "timing": {
+  "busy_cores_mean": 0.5,
+  "chunk_seconds": [
+   50
+  ],
+  "cores": 10,
+  "gpu_memory": null,
+  "host_memory": {
+   "peak_rss_gib": 0.3,
+   "planned_gib": 12.58
+  },
+  "slowest_lanes": [
+   {
+    "lane": "fn-spectral-embedding",
+    "seconds": 4.6
+   },
+   {
+    "lane": "sequence-projected-lstm",
+    "seconds": 0.7
+   },
+   {
+    "lane": "fn-resample-bootstrap",
+    "seconds": 0.7
+   },
+   {
+    "lane": "fn-connected-components",
+    "seconds": 0.4
+   },
+   {
+    "lane": "fn-resample-permutation-test",
+    "seconds": 0.3
+   }
+  ],
+  "wall_s": 50
+ },
+ "wheels": [
+  "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+ ],
+ "workers_per_device": 1
+}

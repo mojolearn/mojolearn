@@ -1,0 +1,76 @@
+{
+ "busy_cores": {},
+ "column": "nvidia",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "driver": [
+  "NVIDIA L40S, 595.112.07"
+ ],
+ "end": "2026-12-02T12:44:20Z",
+ "extended_references": null,
+ "files": [
+  "identity-wheels.json",
+  "tables/nvidia-l40s/w0-nvidia-l40s.lanes-2d25fc38.identical.json",
+  "tables/nvidia-ptx-l40s-sm80/w0-nvidia-ptx-l40s-sm80.lanes-2d25fc38.identical.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [
+  {
+   "bytes": 974,
+   "file": "logs/nvidia-l40s/w0-record.log.txt",
+   "full": "r2:nvc-release-gate-20261202T124158Z-1b7160/nvidia-l40s/w0/record.log",
+   "kept": 974
+  },
+  {
+   "bytes": 1034,
+   "file": "logs/nvidia-ptx-l40s-sm80/w0-record.log.txt",
+   "full": "r2:nvc-release-gate-20261202T124158Z-1b7160/nvidia-ptx-l40s-sm80/w0/record.log",
+   "kept": 1034
+  }
+ ],
+ "part": "record-shared",
+ "r2": {
+  "fetch": "python3 tools/box_persist.py fetch --tag nvc-release-gate-20261202T124158Z-1b7160 --extract",
+  "tag": "nvc-release-gate-20261202T124158Z-1b7160"
+ },
+ "record": {
+  "box": "runpod:4ekafn9zq32kei",
+  "busy_plan": {
+   "gpus": 1,
+   "nproc": 14,
+   "workers_per_device": 14
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T12:44:20+00:00",
+ "start": "2026-12-02T12:43:36Z",
+ "steps": [
+  {
+   "busy": "",
+   "end": "2026-12-02T12:43:56Z",
+   "name": "nvidia-l40s-w0",
+   "rc": 0,
+   "seconds": 20,
+   "start": "2026-12-02T12:43:36Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:44:20Z",
+   "name": "nvidia-ptx-l40s-sm80-w0",
+   "rc": 0,
+   "seconds": 24,
+   "start": "2026-12-02T12:43:56Z"
+  }
+ ],
+ "wheels": [
+  {
+   "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+  },
+  {
+   "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+  }
+ ]
+}

@@ -1,0 +1,1074 @@
+{
+ "column": "amd",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "commits": [
+  "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa"
+ ],
+ "installed": "2026-12-02T20:43:22+00:00",
+ "parts": {
+  "record-cluster": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:46:00+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 17
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 22
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 23
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 18
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 17
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 16
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 22
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 22
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w8",
+     "rc": 0,
+     "seconds": 22
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w9",
+     "rc": 0,
+     "seconds": 20
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w10",
+     "rc": 0,
+     "seconds": 24
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w11",
+     "rc": 0,
+     "seconds": 20
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w12",
+     "rc": 0,
+     "seconds": 22
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w13",
+     "rc": 0,
+     "seconds": 18
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w14",
+     "rc": 0,
+     "seconds": 18
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w15",
+     "rc": 0,
+     "seconds": 23
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w16",
+     "rc": 0,
+     "seconds": 21
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w17",
+     "rc": 0,
+     "seconds": 21
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w18",
+     "rc": 0,
+     "seconds": 20
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w19",
+     "rc": 0,
+     "seconds": 23
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-decomp": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:48:19+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 72
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 76
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 65
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 67
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 71
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 79
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 56
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 44
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w8",
+     "rc": 0,
+     "seconds": 64
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w9",
+     "rc": 0,
+     "seconds": 68
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w10",
+     "rc": 0,
+     "seconds": 71
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w11",
+     "rc": 0,
+     "seconds": 70
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w12",
+     "rc": 0,
+     "seconds": 59
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w13",
+     "rc": 0,
+     "seconds": 62
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w14",
+     "rc": 0,
+     "seconds": 57
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w15",
+     "rc": 0,
+     "seconds": 71
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w16",
+     "rc": 0,
+     "seconds": 63
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w17",
+     "rc": 0,
+     "seconds": 58
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w18",
+     "rc": 0,
+     "seconds": 78
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w19",
+     "rc": 0,
+     "seconds": 59
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-kernel": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:45:22+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w8",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w9",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w10",
+     "rc": 0,
+     "seconds": 7
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-metrics": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:44:09+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 7
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-neural": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:49:59+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 19
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 13
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 27
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 23
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 76
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 59
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 71
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 51
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w8",
+     "rc": 0,
+     "seconds": 51
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w9",
+     "rc": 0,
+     "seconds": 63
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w10",
+     "rc": 0,
+     "seconds": 59
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w11",
+     "rc": 0,
+     "seconds": 61
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w12",
+     "rc": 0,
+     "seconds": 65
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w13",
+     "rc": 0,
+     "seconds": 63
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w14",
+     "rc": 0,
+     "seconds": 83
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w15",
+     "rc": 0,
+     "seconds": 90
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w16",
+     "rc": 0,
+     "seconds": 81
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w17",
+     "rc": 0,
+     "seconds": 70
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w18",
+     "rc": 0,
+     "seconds": 98
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w19",
+     "rc": 0,
+     "seconds": 88
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-nlme": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:45:13+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 54
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 7
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-prep": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:45:34+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 10
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 10
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w8",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w9",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w10",
+     "rc": 0,
+     "seconds": 10
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w11",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w12",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w13",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w14",
+     "rc": 0,
+     "seconds": 8
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w15",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w16",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w17",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w18",
+     "rc": 0,
+     "seconds": 9
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w19",
+     "rc": 0,
+     "seconds": 9
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-series": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:43:52+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 6
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-shared": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:44:00+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 6
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-stats": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:46:58+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 12
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 15
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 18
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 19
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 13
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 13
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 11
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 15
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w8",
+     "rc": 0,
+     "seconds": 13
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w9",
+     "rc": 0,
+     "seconds": 15
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w10",
+     "rc": 0,
+     "seconds": 16
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w11",
+     "rc": 0,
+     "seconds": 16
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w12",
+     "rc": 0,
+     "seconds": 15
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w13",
+     "rc": 0,
+     "seconds": 14
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w14",
+     "rc": 0,
+     "seconds": 16
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w15",
+     "rc": 0,
+     "seconds": 14
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w16",
+     "rc": 0,
+     "seconds": 16
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w17",
+     "rc": 0,
+     "seconds": 15
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w18",
+     "rc": 0,
+     "seconds": 13
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w19",
+     "rc": 0,
+     "seconds": 15
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-tokenizer": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:44:17+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 7
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 7
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-trees": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": {
+    "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+    "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+   },
+   "staged": "2026-12-02T12:46:37+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "amd-mi325x-w0",
+     "rc": 0,
+     "seconds": 24
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w1",
+     "rc": 0,
+     "seconds": 25
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w2",
+     "rc": 0,
+     "seconds": 22
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w3",
+     "rc": 0,
+     "seconds": 26
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w4",
+     "rc": 0,
+     "seconds": 24
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w5",
+     "rc": 0,
+     "seconds": 27
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w6",
+     "rc": 0,
+     "seconds": 25
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w7",
+     "rc": 0,
+     "seconds": 31
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w8",
+     "rc": 0,
+     "seconds": 21
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w9",
+     "rc": 0,
+     "seconds": 21
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w10",
+     "rc": 0,
+     "seconds": 19
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w11",
+     "rc": 0,
+     "seconds": 26
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w12",
+     "rc": 0,
+     "seconds": 19
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w13",
+     "rc": 0,
+     "seconds": 21
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w14",
+     "rc": 0,
+     "seconds": 22
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w15",
+     "rc": 0,
+     "seconds": 29
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w16",
+     "rc": 0,
+     "seconds": 36
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w17",
+     "rc": 0,
+     "seconds": 27
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w18",
+     "rc": 0,
+     "seconds": 26
+    },
+    {
+     "busy": "",
+     "name": "amd-mi325x-w19",
+     "rc": 0,
+     "seconds": 28
+    }
+   ],
+   "verdict": null,
+   "version": null
+  }
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "version": null
+}

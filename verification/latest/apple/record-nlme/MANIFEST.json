@@ -1,0 +1,52 @@
+{
+ "busy_cores": {},
+ "column": "apple",
+ "commit": "669a8529a4d434616b6ddca2514efba8f621c52b",
+ "driver": null,
+ "end": "2026-12-02T00:57:26Z",
+ "extended_references": null,
+ "files": [
+  "identity-wheels.json",
+  "tables/apple-m4/w0-apple-m4.lanes-0a0bb972.identical.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [
+  {
+   "bytes": 999,
+   "file": "logs/apple-m4/w0-record.log.txt",
+   "full": "r2:<no persist tag>/apple-m4/w0/record.log",
+   "kept": 999
+  }
+ ],
+ "part": "record-nlme",
+ "r2": null,
+ "record": {
+  "box": null,
+  "busy_plan": {
+   "gpus": 0,
+   "nproc": 10,
+   "workers_per_device": 1
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T00:57:26+00:00",
+ "start": "2026-12-02T00:56:47Z",
+ "steps": [
+  {
+   "busy": "",
+   "end": "2026-12-02T00:57:26Z",
+   "name": "apple-m4-w0",
+   "rc": 0,
+   "seconds": 39,
+   "start": "2026-12-02T00:56:47Z"
+  }
+ ],
+ "wheels": [
+  {
+   "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+   "sha256": "776374f2424e644ada6ef946f2850d9b9e2761932e2aa5d254fd25f5b80f36b5"
+  }
+ ]
+}

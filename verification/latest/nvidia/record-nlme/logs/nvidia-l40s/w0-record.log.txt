@@ -1,0 +1,4 @@
+record_identity_column: lanes run against the INSTALLED /root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/identity-venv/lib/python3.11/site-packages/mojolearn
+IDCOLUMN /root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/nlme/nvidia-l40s/w0/nvidia-l40s.lanes-463c75f7.identical.json admissible=yes class=nvidia vendor=nvidia-l40s commit=87d64a5ac85b repeats=1 lanes=1 cells=9 [STABLE=9]
+/root/mojolearn-release-gate/verification/records/identity/retained/3ab46098b2881bc5d3761877bf2ba76a09e4b37f45b830480d5a5d58658d8727/nvidia-l40s.lanes-463c75f7.identical.json
+RECORDED nvidia-l40s.lanes-463c75f7 rc=0 admissible=yes json=/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/nlme/nvidia-l40s/w0/nvidia-l40s.lanes-463c75f7.identical.json

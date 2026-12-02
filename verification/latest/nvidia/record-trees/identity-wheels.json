@@ -1,0 +1,580 @@
+{
+ "box": "runpod:4ekafn9zq32kei",
+ "columns": {
+  "nvidia": {
+   "chunks": [
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:45Z",
+     "lanes": 7,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w0/nvidia-l40s.lanes-18b2cabf.identical.json",
+       "name": "nvidia-l40s.lanes-18b2cabf"
+      }
+     ],
+     "seconds": 77,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 0
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:18Z",
+     "lanes": 6,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w1/nvidia-l40s.lanes-b4f3bddc.identical.json",
+       "name": "nvidia-l40s.lanes-b4f3bddc"
+      }
+     ],
+     "seconds": 50,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 1
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:31Z",
+     "lanes": 7,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w2/nvidia-l40s.lanes-e8d68e09.identical.json",
+       "name": "nvidia-l40s.lanes-e8d68e09"
+      }
+     ],
+     "seconds": 63,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 2
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:36Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w3/nvidia-l40s.lanes-0603c58f.identical.json",
+       "name": "nvidia-l40s.lanes-0603c58f"
+      }
+     ],
+     "seconds": 68,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 3
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:32Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w4/nvidia-l40s.lanes-635ddc1c.identical.json",
+       "name": "nvidia-l40s.lanes-635ddc1c"
+      }
+     ],
+     "seconds": 64,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 4
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:30Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w5/nvidia-l40s.lanes-3ecf4151.identical.json",
+       "name": "nvidia-l40s.lanes-3ecf4151"
+      }
+     ],
+     "seconds": 62,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 5
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:26Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w6/nvidia-l40s.lanes-db9f0ea6.identical.json",
+       "name": "nvidia-l40s.lanes-db9f0ea6"
+      }
+     ],
+     "seconds": 58,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 6
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:44Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w7/nvidia-l40s.lanes-0a825907.identical.json",
+       "name": "nvidia-l40s.lanes-0a825907"
+      }
+     ],
+     "seconds": 76,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 7
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:29Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w8/nvidia-l40s.lanes-ff7f9378.identical.json",
+       "name": "nvidia-l40s.lanes-ff7f9378"
+      }
+     ],
+     "seconds": 61,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 8
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:33Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w9/nvidia-l40s.lanes-77a28da0.identical.json",
+       "name": "nvidia-l40s.lanes-77a28da0"
+      }
+     ],
+     "seconds": 65,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 9
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:32Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w10/nvidia-l40s.lanes-c384c771.identical.json",
+       "name": "nvidia-l40s.lanes-c384c771"
+      }
+     ],
+     "seconds": 65,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 10
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:34Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w11/nvidia-l40s.lanes-0bb7c0e8.identical.json",
+       "name": "nvidia-l40s.lanes-0bb7c0e8"
+      }
+     ],
+     "seconds": 67,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 11
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:33Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w12/nvidia-l40s.lanes-ed4070df.identical.json",
+       "name": "nvidia-l40s.lanes-ed4070df"
+      }
+     ],
+     "seconds": 65,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 12
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:54:35Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-l40s/w13/nvidia-l40s.lanes-e193c16e.identical.json",
+       "name": "nvidia-l40s.lanes-e193c16e"
+      }
+     ],
+     "seconds": 68,
+     "start": "2026-12-02T12:53:28Z",
+     "worker": 13
+    }
+   ],
+   "label": "nvidia-l40s",
+   "owed": 115,
+   "rc": 0,
+   "reused": 992
+  },
+  "ptx": {
+   "chunks": [
+    {
+     "device": 0,
+     "end": "2026-12-02T12:56:12Z",
+     "lanes": 7,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w0/nvidia-ptx-l40s-sm80.lanes-18b2cabf.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-18b2cabf"
+      }
+     ],
+     "seconds": 87,
+     "start": "2026-12-02T12:54:45Z",
+     "worker": 0
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:08Z",
+     "lanes": 6,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w1/nvidia-ptx-l40s-sm80.lanes-b4f3bddc.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-b4f3bddc"
+      }
+     ],
+     "seconds": 50,
+     "start": "2026-12-02T12:54:18Z",
+     "worker": 1
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:30Z",
+     "lanes": 7,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w2/nvidia-ptx-l40s-sm80.lanes-e8d68e09.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-e8d68e09"
+      }
+     ],
+     "seconds": 59,
+     "start": "2026-12-02T12:54:31Z",
+     "worker": 2
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:36Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w3/nvidia-ptx-l40s-sm80.lanes-0603c58f.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-0603c58f"
+      }
+     ],
+     "seconds": 60,
+     "start": "2026-12-02T12:54:36Z",
+     "worker": 3
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:31Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w4/nvidia-ptx-l40s-sm80.lanes-635ddc1c.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-635ddc1c"
+      }
+     ],
+     "seconds": 60,
+     "start": "2026-12-02T12:54:32Z",
+     "worker": 4
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:24Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w5/nvidia-ptx-l40s-sm80.lanes-3ecf4151.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-3ecf4151"
+      }
+     ],
+     "seconds": 54,
+     "start": "2026-12-02T12:54:30Z",
+     "worker": 5
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:20Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w6/nvidia-ptx-l40s-sm80.lanes-db9f0ea6.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-db9f0ea6"
+      }
+     ],
+     "seconds": 54,
+     "start": "2026-12-02T12:54:26Z",
+     "worker": 6
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:45Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w7/nvidia-ptx-l40s-sm80.lanes-0a825907.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-0a825907"
+      }
+     ],
+     "seconds": 61,
+     "start": "2026-12-02T12:54:44Z",
+     "worker": 7
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:24Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w8/nvidia-ptx-l40s-sm80.lanes-ff7f9378.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-ff7f9378"
+      }
+     ],
+     "seconds": 55,
+     "start": "2026-12-02T12:54:29Z",
+     "worker": 8
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:33Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w9/nvidia-ptx-l40s-sm80.lanes-77a28da0.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-77a28da0"
+      }
+     ],
+     "seconds": 60,
+     "start": "2026-12-02T12:54:33Z",
+     "worker": 9
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:33Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w10/nvidia-ptx-l40s-sm80.lanes-c384c771.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-c384c771"
+      }
+     ],
+     "seconds": 61,
+     "start": "2026-12-02T12:54:32Z",
+     "worker": 10
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:34Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w11/nvidia-ptx-l40s-sm80.lanes-0bb7c0e8.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-0bb7c0e8"
+      }
+     ],
+     "seconds": 60,
+     "start": "2026-12-02T12:54:34Z",
+     "worker": 11
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:32Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w12/nvidia-ptx-l40s-sm80.lanes-ed4070df.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-ed4070df"
+      }
+     ],
+     "seconds": 59,
+     "start": "2026-12-02T12:54:33Z",
+     "worker": 12
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:55:35Z",
+     "lanes": 9,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/trees/nvidia-ptx-l40s-sm80/w13/nvidia-ptx-l40s-sm80.lanes-e193c16e.identical.json",
+       "name": "nvidia-ptx-l40s-sm80.lanes-e193c16e"
+      }
+     ],
+     "seconds": 60,
+     "start": "2026-12-02T12:54:35Z",
+     "worker": 13
+    }
+   ],
+   "label": "nvidia-ptx-l40s-sm80",
+   "owed": 115,
+   "rc": 0,
+   "reused": 992
+  }
+ },
+ "failures": [],
+ "gpu_free_gib": 44.39453125,
+ "gpus": 1,
+ "nproc": 14,
+ "ok": true,
+ "schema": "mojolearn.identity-wheels.v1",
+ "shard": "0/1",
+ "threads_per_worker": {
+  "nvidia": 1,
+  "ptx": 1
+ },
+ "timing": {
+  "busy_cores_mean": 10.1,
+  "chunk_seconds": [
+   50,
+   50,
+   54,
+   54,
+   55,
+   58,
+   59,
+   59,
+   60,
+   60,
+   60,
+   60,
+   60,
+   61,
+   61,
+   61,
+   62,
+   63,
+   64,
+   65,
+   65,
+   65,
+   67,
+   68,
+   68,
+   76,
+   77,
+   87
+  ],
+  "cores": 14,
+  "gpu_memory": {
+   "before_gib": 0.0,
+   "peak_used_gib": 10.83,
+   "per_worker_gib": 0.77,
+   "workers_per_device": 14
+  },
+  "host_memory": {
+   "peak_rss_gib": 1.91,
+   "planned_gib": 4
+  },
+  "slowest_lanes": [
+   {
+    "lane": "psd-cross-val",
+    "seconds": 82.4
+   },
+   {
+    "lane": "gbdt-stochastic-arms",
+    "seconds": 60.2
+   },
+   {
+    "lane": "gbdt-ordered-rmse",
+    "seconds": 36.6
+   },
+   {
+    "lane": "gbdt-eval-gaps",
+    "seconds": 31.6
+   },
+   {
+    "lane": "gbdt-border-types",
+    "seconds": 25.0
+   }
+  ],
+  "wall_s": 164
+ },
+ "wheels": [
+  "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa",
+  "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl 0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+ ],
+ "workers_per_device": 14
+}

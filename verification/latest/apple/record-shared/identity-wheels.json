@@ -1,0 +1,87 @@
+{
+ "box": null,
+ "columns": {
+  "apple": {
+   "chunks": [
+    {
+     "device": null,
+     "end": "2026-12-02T07:50:43Z",
+     "lanes": 1,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/apple-m4/w0/apple-m4.lanes-2d25fc38.identical.json",
+       "name": "apple-m4.lanes-2d25fc38"
+      }
+     ],
+     "seconds": 43,
+     "start": "2026-12-02T07:50:00Z",
+     "worker": 0
+    }
+   ],
+   "label": "apple-m4",
+   "owed": 1,
+   "rc": 0,
+   "reused": 1106
+  }
+ },
+ "extended_references": [
+  {
+   "column": "apple",
+   "end": "2026-12-02T07:51:09Z",
+   "profile": "verify-graph",
+   "rc": 0,
+   "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/extended-references/apple/verify-graph.json",
+   "seconds": 27,
+   "start": "2026-12-02T07:50:43Z"
+  },
+  {
+   "column": "apple",
+   "end": "2026-12-02T07:51:09Z",
+   "profile": "verify-distributed-program",
+   "rc": 0,
+   "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/extended-references/apple/verify-distributed-program.json",
+   "seconds": 27,
+   "start": "2026-12-02T07:50:43Z"
+  },
+  {
+   "column": "apple",
+   "end": "2026-12-02T07:51:09Z",
+   "profile": "verify-partitioned-program",
+   "rc": 0,
+   "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/shared/extended-references/apple/verify-partitioned-program.json",
+   "seconds": 27,
+   "start": "2026-12-02T07:50:43Z"
+  }
+ ],
+ "failures": [],
+ "gpu_free_gib": null,
+ "gpus": 0,
+ "nproc": 10,
+ "ok": true,
+ "schema": "mojolearn.identity-wheels.v1",
+ "shard": "0/1",
+ "threads_per_worker": {
+  "apple": 1
+ },
+ "timing": {
+  "busy_cores_mean": 0.3,
+  "chunk_seconds": [
+   43
+  ],
+  "cores": 10,
+  "gpu_memory": null,
+  "host_memory": {
+   "peak_rss_gib": 0.28,
+   "planned_gib": 12.58
+  },
+  "slowest_lanes": [],
+  "wall_s": 43
+ },
+ "wheels": [
+  "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl 45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+ ],
+ "workers_per_device": 1
+}

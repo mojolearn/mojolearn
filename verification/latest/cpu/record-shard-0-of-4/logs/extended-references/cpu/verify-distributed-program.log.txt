@@ -1,0 +1,1 @@
+{"status": "PASS", "cases": [{"name": "analytic_sgd", "status": "PASS"}, {"name": "checkpoint_resume", "status": "PASS"}, {"name": "uninterrupted_replay", "status": "PASS"}], "evidence": "/home/runner/work/_temp/wheel-out/identity/extended-references/cpu/verify-distributed-program.json", "failure": null}

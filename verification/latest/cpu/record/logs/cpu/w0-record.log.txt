@@ -1,0 +1,4 @@
+record_identity_column: lanes run against the INSTALLED /home/runner/work/_temp/identity-venv/lib/python3.12/site-packages/mojolearn
+IDCOLUMN /home/runner/work/_temp/wheel-out/identity/cpu/w0/cpu.lanes-bcba6646.identical.json admissible=yes class=cpu vendor=cpu-intel-r-xeon-r-6975p-c commit=d3871a85f1d3 repeats=1 lanes=7 cells=63 [STABLE=63]
+/home/runner/work/mojolearn/mojolearn/verification/records/identity/retained/4bf0e2ebf0418499d3407222a90addd35e56d0032bfeac44588ac832b88d50e1/cpu.lanes-bcba6646.identical.json
+RECORDED cpu.lanes-bcba6646 rc=0 admissible=yes json=/home/runner/work/_temp/wheel-out/identity/cpu/w0/cpu.lanes-bcba6646.identical.json

@@ -1,0 +1,91 @@
+{
+ "column": "cpu",
+ "commit": null,
+ "commits": [
+  "669a8529a4d434616b6ddca2514efba8f621c52b",
+  "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+  "d3871a85f1d31e6484f69448096cc7d441904b3c"
+ ],
+ "installed": "2026-12-02T20:43:22+00:00",
+ "parts": {
+  "record": {
+   "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+   "r2": null,
+   "staged": "2026-12-02T08:18:59+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "cpu-w0",
+     "rc": 0,
+     "seconds": 13
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-shard-0-of-2": {
+   "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+   "r2": null,
+   "staged": "2026-12-02T08:20:19+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "cpu-w0",
+     "rc": 0,
+     "seconds": 93
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-shard-0-of-4": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": null,
+   "staged": "2026-12-02T12:09:08+00:00",
+   "steps": [],
+   "verdict": null,
+   "version": null
+  },
+  "record-shard-1-of-2": {
+   "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+   "r2": null,
+   "staged": "2026-12-02T08:20:48+00:00",
+   "steps": [
+    {
+     "busy": "",
+     "name": "cpu-w0",
+     "rc": 0,
+     "seconds": 121
+    }
+   ],
+   "verdict": null,
+   "version": null
+  },
+  "record-shard-1-of-4": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": null,
+   "staged": "2026-12-02T12:08:39+00:00",
+   "steps": [],
+   "verdict": null,
+   "version": null
+  },
+  "record-shard-2-of-4": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": null,
+   "staged": "2026-12-02T12:09:00+00:00",
+   "steps": [],
+   "verdict": null,
+   "version": null
+  },
+  "record-shard-3-of-4": {
+   "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+   "r2": null,
+   "staged": "2026-12-02T12:08:51+00:00",
+   "steps": [],
+   "verdict": null,
+   "version": null
+  }
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "version": null
+}

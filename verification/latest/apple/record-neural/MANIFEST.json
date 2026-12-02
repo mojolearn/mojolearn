@@ -1,0 +1,101 @@
+{
+ "busy_cores": {},
+ "column": "apple",
+ "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+ "driver": null,
+ "end": "2026-12-02T09:20:13Z",
+ "extended_references": [
+  {
+   "column": "apple",
+   "end": "2026-12-02T09:20:42Z",
+   "profile": "verify-graph",
+   "rc": 0,
+   "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/neural/extended-references/apple/verify-graph.json",
+   "seconds": 28,
+   "start": "2026-12-02T09:20:13Z"
+  },
+  {
+   "column": "apple",
+   "end": "2026-12-02T09:20:42Z",
+   "profile": "verify-distributed-program",
+   "rc": 0,
+   "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/neural/extended-references/apple/verify-distributed-program.json",
+   "seconds": 28,
+   "start": "2026-12-02T09:20:13Z"
+  },
+  {
+   "column": "apple",
+   "end": "2026-12-02T09:20:42Z",
+   "profile": "verify-partitioned-program",
+   "rc": 0,
+   "report": "/Users/andrewhendel/mojolearn-evidence/release-candidates/0.9.1.dev0+d3871a85f1d3/d3871a85f1d3/identity-wheels/apple-stages/neural/extended-references/apple/verify-partitioned-program.json",
+   "seconds": 28,
+   "start": "2026-12-02T09:20:13Z"
+  }
+ ],
+ "files": [
+  "extended-references/apple/verify-distributed-program.json",
+  "extended-references/apple/verify-graph.json",
+  "extended-references/apple/verify-partitioned-program.json",
+  "identity-wheels.json",
+  "tables/apple-m4/w0-apple-m4.lanes-10aa07ee.identical.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [
+  {
+   "bytes": 1249,
+   "file": "logs/apple-m4/w0-record.log.txt",
+   "full": "r2:<no persist tag>/apple-m4/w0/record.log",
+   "kept": 1249
+  },
+  {
+   "bytes": 396,
+   "file": "logs/extended-references/apple/verify-distributed-program.log.txt",
+   "full": "r2:<no persist tag>/extended-references/apple/verify-distributed-program.log",
+   "kept": 396
+  },
+  {
+   "bytes": 64,
+   "file": "logs/extended-references/apple/verify-graph.log.txt",
+   "full": "r2:<no persist tag>/extended-references/apple/verify-graph.log",
+   "kept": 64
+  },
+  {
+   "bytes": 415,
+   "file": "logs/extended-references/apple/verify-partitioned-program.log.txt",
+   "full": "r2:<no persist tag>/extended-references/apple/verify-partitioned-program.log",
+   "kept": 415
+  }
+ ],
+ "part": "record-neural",
+ "r2": null,
+ "record": {
+  "box": null,
+  "busy_plan": {
+   "gpus": 0,
+   "nproc": 10,
+   "workers_per_device": 1
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T09:20:42+00:00",
+ "start": "2026-12-02T09:20:09Z",
+ "steps": [
+  {
+   "busy": "",
+   "end": "2026-12-02T09:20:13Z",
+   "name": "apple-m4-w0",
+   "rc": 0,
+   "seconds": 4,
+   "start": "2026-12-02T09:20:09Z"
+  }
+ ],
+ "wheels": [
+  {
+   "file": "mojolearn-0.9.0-py3-none-macosx_26_0_arm64.whl",
+   "sha256": "45db467431b518cbc19535d1ec0afe7da8a18dd623cb9480889d41f9a2b78bf3"
+  }
+ ]
+}

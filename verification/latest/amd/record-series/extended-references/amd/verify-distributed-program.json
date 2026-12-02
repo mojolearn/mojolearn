@@ -1,0 +1,556 @@
+{
+  "format": "mojolearn-distributed-program-verify/1",
+  "install": {
+    "mojolearn_version": "0.9.0",
+    "numeric_mode": "identical",
+    "vendor": "hip",
+    "device": "AMD card0,AMD Instinct Mi325X VF,0x74b9,Advanced Micro Devices Inc. [AMD/ATI],M3250101,0x74a5,0x00,1,43855,gfx942",
+    "platform": "Linux x86_64"
+  },
+  "device": 0,
+  "cases": [
+    {
+      "name": "analytic_sgd",
+      "status": "PASS",
+      "digest": "b65ca2bbdc5c0d791ad8ed387aa006d81c90ffc8c005d1fa4d45e847db2aa051",
+      "oracle": "Independent analytic gradient: d mean((w*1-2)^2)/dw=-4 at w=0; lr=1/8 => w=1/2."
+    },
+    {
+      "name": "checkpoint_resume",
+      "status": "PASS",
+      "digest": "c52862655b8974beea25b6c61bbca80bd225b50758e3a9961754d0c1d902e1cd",
+      "scope": "15 optimizer steps, uneven batches, dropout, row shuffle, AdamW moments and step schedule."
+    },
+    {
+      "name": "uninterrupted_replay",
+      "status": "PASS",
+      "digest": "c52862655b8974beea25b6c61bbca80bd225b50758e3a9961754d0c1d902e1cd",
+      "scope": "Five epochs in one fit equal two, a checkpoint, then three; four logical shards on device 0."
+    }
+  ],
+  "runtime_audits": [
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "sgd.open"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "sgd.open.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "sgd.fit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "sgd.run"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "sgd.state"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "sgd.open.exit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.open"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.open.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.fit.first"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.save"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.state.first"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.residency"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.fit.continue"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.state.final"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.open.exit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.load"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.load.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.state.restored"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.fit.resume"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.state.resumed"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "adam.load.exit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.open"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.open.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.fit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.state"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.open.exit"
+    }
+  ],
+  "status": "PASS",
+  "residency": {
+    "devices": [
+      0
+    ],
+    "optimizer_elements_per_rank": [
+      30
+    ],
+    "optimizer_ranges": [
+      [
+        [
+          0,
+          15
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          10
+        ]
+      ]
+    ],
+    "parameter_residency": "replicated",
+    "optimizer_residency": "disjoint contiguous ranges",
+    "logical_shards": 4,
+    "transport": "native host staging"
+  }
+}

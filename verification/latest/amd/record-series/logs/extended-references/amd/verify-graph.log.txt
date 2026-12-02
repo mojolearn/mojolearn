@@ -1,0 +1,1 @@
+GRAPH hip {'passed': 31, 'failed': 0, 'cannot_run': 0} exit 0

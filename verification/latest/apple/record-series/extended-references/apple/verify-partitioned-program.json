@@ -1,0 +1,4608 @@
+{
+  "format": "mojolearn-partitioned-program-verify/1",
+  "install": {
+    "mojolearn_version": "0.9.0",
+    "numeric_mode": "identical",
+    "vendor": "metal",
+    "device": "Apple M4 / Mac16,12",
+    "platform": "Darwin arm64"
+  },
+  "status": "PASS",
+  "device": 0,
+  "cases": [
+    {
+      "name": "tensor_analytic_sgd",
+      "status": "PASS",
+      "digest": "9b12d1bbb4147b1bbbacc2c178264fa8ea0426dc5820f4038ae9454d85b18396",
+      "oracle": "Four-column MSE gradient is -1 per weight at X=1,w=0,y=2; SGD lr1/8 gives 1/8."
+    },
+    {
+      "name": "pipeline_numpy_forward",
+      "status": "PASS",
+      "digest": "ead9ad31566e96882694e98f53133a7f636cff94612970627a32ed4562e73454",
+      "oracle": "Independent NumPy dense/tanh/dense."
+    },
+    {
+      "name": "partition_checkpoint_resume",
+      "status": "PASS",
+      "digest": "78bc35a1dc2b2e9d4a98485c2760b259991b8637cb439ab7fb03c650b6ca9953",
+      "scope": "15 AdamW updates, uneven batches, dropout, shuffle, schedule and tensor slices; five epochs in one fit equal two, a checkpoint, then three; stages and shards on device 0."
+    }
+  ],
+  "runtime_audits": [
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "analytic.open"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "analytic.open.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "analytic.fit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "analytic.state"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "analytic.run"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "analytic.residency"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "analytic.open.exit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "pipeline.open"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "pipeline.open.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "pipeline.run"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "pipeline.open.exit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.open"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.open.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.fit.first"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.state.first"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.save"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.fit.continue"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.state.final"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.residency"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.profile"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.open.exit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.load"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.load.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.state.loaded"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.residency.loaded"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.fit.restored"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.state.restored"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "resume.load.exit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.open"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.open.enter"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.fit"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.state"
+    },
+    {
+      "schema": "mojolearn.native-runtime-audit.v1",
+      "passed": true,
+      "compatibility_qualified": true,
+      "approved_python_fallbacks": [],
+      "scope": "Profile-visible work in one whole operation; tracing is not timing.",
+      "claim": "The passed field covers only profiler-visible work and wrapper-bytecode checks.",
+      "observer_limitations": [
+        "CPython audit hooks can execute Python without profile events; callback-sensitive paths require independent counters and controls."
+      ],
+      "wrapper_entries": 1,
+      "wrapper_work": [],
+      "python_frames": [],
+      "forbidden_native_calls": [],
+      "unresolved_native_calls": [],
+      "unobserved_existing_threads": [],
+      "exception": null,
+      "operation": "replay.open.exit"
+    }
+  ],
+  "tensor_residency": {
+    "devices": [
+      0
+    ],
+    "parameter_elements_per_rank": [
+      4
+    ],
+    "parameter_owner_devices": [
+      0,
+      0
+    ],
+    "node_devices": [
+      0,
+      0,
+      0
+    ],
+    "parameter_residency": "one authoritative device owner per tensor shard",
+    "optimizer_residency": "same unique owner as its parameter shard",
+    "activation_residency": "native host-staged bytes with local recomputation",
+    "logical_stages": 2,
+    "tensor_shards": 2,
+    "microbatches": 3,
+    "partitioned_products": 1
+  },
+  "partition_residency": {
+    "devices": [
+      0
+    ],
+    "parameter_elements_per_rank": [
+      20
+    ],
+    "parameter_owner_devices": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "node_devices": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "parameter_residency": "one authoritative device owner per tensor shard",
+    "optimizer_residency": "same unique owner as its parameter shard",
+    "activation_residency": "native host-staged bytes with local recomputation",
+    "logical_stages": 3,
+    "tensor_shards": 2,
+    "microbatches": 3,
+    "partitioned_products": 2
+  },
+  "operation_intervals": [
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240099564000,
+      "end_ns": 621240100249000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240100251000,
+      "end_ns": 621240100867000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240100874000,
+      "end_ns": 621240101852000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240101853000,
+      "end_ns": 621240102575000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240102575000,
+      "end_ns": 621240103266000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240103271000,
+      "end_ns": 621240103986000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240103987000,
+      "end_ns": 621240104886000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240104888000,
+      "end_ns": 621240105596000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240105597000,
+      "end_ns": 621240106542000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240106548000,
+      "end_ns": 621240107158000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240107159000,
+      "end_ns": 621240107955000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240107956000,
+      "end_ns": 621240108630000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240108635000,
+      "end_ns": 621240109267000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240109268000,
+      "end_ns": 621240110107000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240110107000,
+      "end_ns": 621240110715000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240110715000,
+      "end_ns": 621240111366000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240111372000,
+      "end_ns": 621240112099000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240112100000,
+      "end_ns": 621240112923000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240112924000,
+      "end_ns": 621240113555000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240113555000,
+      "end_ns": 621240114224000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240114230000,
+      "end_ns": 621240115166000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240115167000,
+      "end_ns": 621240115838000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240115841000,
+      "end_ns": 621240116949000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240116955000,
+      "end_ns": 621240117563000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240119883000,
+      "end_ns": 621240121115000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240121120000,
+      "end_ns": 621240122358000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240122359000,
+      "end_ns": 621240123257000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240123258000,
+      "end_ns": 621240124354000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240124640000,
+      "end_ns": 621240125788000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240125789000,
+      "end_ns": 621240126650000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240126651000,
+      "end_ns": 621240127779000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240127780000,
+      "end_ns": 621240128389000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240128743000,
+      "end_ns": 621240129634000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240129635000,
+      "end_ns": 621240130832000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240130833000,
+      "end_ns": 621240131365000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240131366000,
+      "end_ns": 621240132070000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240132630000,
+      "end_ns": 621240133540000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240133541000,
+      "end_ns": 621240134196000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240134197000,
+      "end_ns": 621240135671000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240135678000,
+      "end_ns": 621240136425000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240136426000,
+      "end_ns": 621240137674000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240137676000,
+      "end_ns": 621240138868000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240138869000,
+      "end_ns": 621240140173000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240140485000,
+      "end_ns": 621240141551000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240141553000,
+      "end_ns": 621240142876000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240142880000,
+      "end_ns": 621240144285000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240144614000,
+      "end_ns": 621240146021000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240146033000,
+      "end_ns": 621240147337000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240156234000,
+      "end_ns": 621240156828000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240156829000,
+      "end_ns": 621240157429000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240157433000,
+      "end_ns": 621240158346000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240158347000,
+      "end_ns": 621240158975000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240158976000,
+      "end_ns": 621240159893000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240159898000,
+      "end_ns": 621240160525000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240160526000,
+      "end_ns": 621240161510000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240161511000,
+      "end_ns": 621240161976000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240161977000,
+      "end_ns": 621240162655000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240162659000,
+      "end_ns": 621240163685000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240163685000,
+      "end_ns": 621240164273000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240164274000,
+      "end_ns": 621240165013000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240165017000,
+      "end_ns": 621240165678000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240165679000,
+      "end_ns": 621240166618000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240166618000,
+      "end_ns": 621240167215000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240167215000,
+      "end_ns": 621240167882000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240167886000,
+      "end_ns": 621240168907000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240168908000,
+      "end_ns": 621240169610000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240169614000,
+      "end_ns": 621240170579000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240170579000,
+      "end_ns": 621240171205000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240171209000,
+      "end_ns": 621240172208000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240172209000,
+      "end_ns": 621240172836000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240172837000,
+      "end_ns": 621240173436000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240173440000,
+      "end_ns": 621240174164000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240176493000,
+      "end_ns": 621240177944000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240177949000,
+      "end_ns": 621240179344000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240179345000,
+      "end_ns": 621240180221000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240180222000,
+      "end_ns": 621240181265000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240181583000,
+      "end_ns": 621240182705000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240182706000,
+      "end_ns": 621240183717000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240183718000,
+      "end_ns": 621240184675000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240184675000,
+      "end_ns": 621240185362000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240186001000,
+      "end_ns": 621240186982000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240186985000,
+      "end_ns": 621240188210000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240188210000,
+      "end_ns": 621240188933000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240188934000,
+      "end_ns": 621240189684000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240190154000,
+      "end_ns": 621240190781000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240190782000,
+      "end_ns": 621240191631000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240191632000,
+      "end_ns": 621240192714000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240192720000,
+      "end_ns": 621240193556000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240193557000,
+      "end_ns": 621240194642000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240194644000,
+      "end_ns": 621240196057000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240196059000,
+      "end_ns": 621240197448000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240197794000,
+      "end_ns": 621240199151000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240199153000,
+      "end_ns": 621240200548000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240200549000,
+      "end_ns": 621240201606000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240201940000,
+      "end_ns": 621240203010000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240203011000,
+      "end_ns": 621240204107000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240211483000,
+      "end_ns": 621240212092000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240212093000,
+      "end_ns": 621240212673000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240212679000,
+      "end_ns": 621240213338000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240213339000,
+      "end_ns": 621240213906000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240213907000,
+      "end_ns": 621240214483000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240214488000,
+      "end_ns": 621240215059000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240215060000,
+      "end_ns": 621240215780000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240215781000,
+      "end_ns": 621240216464000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240216465000,
+      "end_ns": 621240217066000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240217071000,
+      "end_ns": 621240217660000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240217660000,
+      "end_ns": 621240218246000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240218246000,
+      "end_ns": 621240218901000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240218907000,
+      "end_ns": 621240219483000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240219484000,
+      "end_ns": 621240220056000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240220057000,
+      "end_ns": 621240220613000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240220614000,
+      "end_ns": 621240221183000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240221189000,
+      "end_ns": 621240221856000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240221857000,
+      "end_ns": 621240222417000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240222418000,
+      "end_ns": 621240222984000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240222985000,
+      "end_ns": 621240223562000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240223568000,
+      "end_ns": 621240224241000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240224242000,
+      "end_ns": 621240224798000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240224799000,
+      "end_ns": 621240225352000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240225358000,
+      "end_ns": 621240226021000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240227842000,
+      "end_ns": 621240228827000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240228833000,
+      "end_ns": 621240229803000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240229804000,
+      "end_ns": 621240230742000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240230743000,
+      "end_ns": 621240231560000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240231880000,
+      "end_ns": 621240232836000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240232837000,
+      "end_ns": 621240234450000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240234452000,
+      "end_ns": 621240235306000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240235307000,
+      "end_ns": 621240235936000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240236241000,
+      "end_ns": 621240237063000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240237064000,
+      "end_ns": 621240237851000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240237852000,
+      "end_ns": 621240238471000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240238472000,
+      "end_ns": 621240239170000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240239479000,
+      "end_ns": 621240240108000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240240109000,
+      "end_ns": 621240240742000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240240743000,
+      "end_ns": 621240241697000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240241704000,
+      "end_ns": 621240242482000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240242483000,
+      "end_ns": 621240243493000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240243494000,
+      "end_ns": 621240244619000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240244621000,
+      "end_ns": 621240245729000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240246071000,
+      "end_ns": 621240247085000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240247086000,
+      "end_ns": 621240248225000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240248227000,
+      "end_ns": 621240249285000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240249622000,
+      "end_ns": 621240250685000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240250686000,
+      "end_ns": 621240251747000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240259144000,
+      "end_ns": 621240259713000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240259714000,
+      "end_ns": 621240260312000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240260323000,
+      "end_ns": 621240261013000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240261014000,
+      "end_ns": 621240261612000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240261613000,
+      "end_ns": 621240262201000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240262206000,
+      "end_ns": 621240262891000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240262892000,
+      "end_ns": 621240263566000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240263567000,
+      "end_ns": 621240264184000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240264185000,
+      "end_ns": 621240264802000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240264815000,
+      "end_ns": 621240265454000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240265455000,
+      "end_ns": 621240266033000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240266034000,
+      "end_ns": 621240266835000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240266841000,
+      "end_ns": 621240267430000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240267431000,
+      "end_ns": 621240268011000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240268012000,
+      "end_ns": 621240268592000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240268593000,
+      "end_ns": 621240269168000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240269174000,
+      "end_ns": 621240269856000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240269857000,
+      "end_ns": 621240270456000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240270457000,
+      "end_ns": 621240271120000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240271121000,
+      "end_ns": 621240271739000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240271746000,
+      "end_ns": 621240272431000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240272432000,
+      "end_ns": 621240273013000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240273014000,
+      "end_ns": 621240273593000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240273599000,
+      "end_ns": 621240274255000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240276013000,
+      "end_ns": 621240276983000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240276988000,
+      "end_ns": 621240277956000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240277957000,
+      "end_ns": 621240278784000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240278785000,
+      "end_ns": 621240279658000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240279978000,
+      "end_ns": 621240280935000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240280936000,
+      "end_ns": 621240281774000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240281774000,
+      "end_ns": 621240282601000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240282601000,
+      "end_ns": 621240283300000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240283609000,
+      "end_ns": 621240284451000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240284452000,
+      "end_ns": 621240285363000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240285364000,
+      "end_ns": 621240286009000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240286010000,
+      "end_ns": 621240286651000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240286979000,
+      "end_ns": 621240287635000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240287636000,
+      "end_ns": 621240288380000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240288381000,
+      "end_ns": 621240289389000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240289395000,
+      "end_ns": 621240290053000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240290053000,
+      "end_ns": 621240291044000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240291046000,
+      "end_ns": 621240292163000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240292164000,
+      "end_ns": 621240293206000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240293527000,
+      "end_ns": 621240294461000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240294462000,
+      "end_ns": 621240295496000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240295497000,
+      "end_ns": 621240296546000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240296855000,
+      "end_ns": 621240297856000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240297857000,
+      "end_ns": 621240298854000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240306156000,
+      "end_ns": 621240306786000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240306787000,
+      "end_ns": 621240307444000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240307449000,
+      "end_ns": 621240308123000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240308124000,
+      "end_ns": 621240308745000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240308746000,
+      "end_ns": 621240309371000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240309375000,
+      "end_ns": 621240310002000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240310002000,
+      "end_ns": 621240310713000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240310714000,
+      "end_ns": 621240311341000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240311342000,
+      "end_ns": 621240311969000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240311973000,
+      "end_ns": 621240312596000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240312596000,
+      "end_ns": 621240313217000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240313218000,
+      "end_ns": 621240313880000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240313884000,
+      "end_ns": 621240314492000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240314493000,
+      "end_ns": 621240315117000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240315117000,
+      "end_ns": 621240315722000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240315722000,
+      "end_ns": 621240316434000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240316438000,
+      "end_ns": 621240317140000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240317141000,
+      "end_ns": 621240317758000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240317758000,
+      "end_ns": 621240318373000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240318374000,
+      "end_ns": 621240319002000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240319007000,
+      "end_ns": 621240319787000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240319787000,
+      "end_ns": 621240320380000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240320380000,
+      "end_ns": 621240320995000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240320999000,
+      "end_ns": 621240321666000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240323469000,
+      "end_ns": 621240324449000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240324455000,
+      "end_ns": 621240325416000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240325417000,
+      "end_ns": 621240326260000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240326260000,
+      "end_ns": 621240327092000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240327418000,
+      "end_ns": 621240328438000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240328439000,
+      "end_ns": 621240329321000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240329322000,
+      "end_ns": 621240330097000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240330098000,
+      "end_ns": 621240330765000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240331088000,
+      "end_ns": 621240331964000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240331965000,
+      "end_ns": 621240332808000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240332808000,
+      "end_ns": 621240333557000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240333558000,
+      "end_ns": 621240334234000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240334561000,
+      "end_ns": 621240335235000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240335236000,
+      "end_ns": 621240335884000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240335885000,
+      "end_ns": 621240336864000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240336869000,
+      "end_ns": 621240337518000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240337519000,
+      "end_ns": 621240338493000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240338494000,
+      "end_ns": 621240339619000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240339620000,
+      "end_ns": 621240340734000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240341061000,
+      "end_ns": 621240342033000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240342034000,
+      "end_ns": 621240343171000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240343172000,
+      "end_ns": 621240344293000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240344618000,
+      "end_ns": 621240345671000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240345672000,
+      "end_ns": 621240346731000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240354153000,
+      "end_ns": 621240354761000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240354762000,
+      "end_ns": 621240355384000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240355388000,
+      "end_ns": 621240356086000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240356086000,
+      "end_ns": 621240356704000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240356704000,
+      "end_ns": 621240357337000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240357341000,
+      "end_ns": 621240357965000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240357966000,
+      "end_ns": 621240358673000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240358674000,
+      "end_ns": 621240359304000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240359305000,
+      "end_ns": 621240359927000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240359931000,
+      "end_ns": 621240360546000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240360547000,
+      "end_ns": 621240361163000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240361164000,
+      "end_ns": 621240361861000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240361865000,
+      "end_ns": 621240362487000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240362487000,
+      "end_ns": 621240363067000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240363067000,
+      "end_ns": 621240363679000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240363679000,
+      "end_ns": 621240364298000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240364303000,
+      "end_ns": 621240364982000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240364982000,
+      "end_ns": 621240365599000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240365600000,
+      "end_ns": 621240366219000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240366220000,
+      "end_ns": 621240366887000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240366892000,
+      "end_ns": 621240367573000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240367574000,
+      "end_ns": 621240368190000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240368190000,
+      "end_ns": 621240368827000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240368831000,
+      "end_ns": 621240369514000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240371281000,
+      "end_ns": 621240372291000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240372296000,
+      "end_ns": 621240373274000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240373275000,
+      "end_ns": 621240374166000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240374166000,
+      "end_ns": 621240375048000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240375374000,
+      "end_ns": 621240376362000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240376363000,
+      "end_ns": 621240377213000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240377215000,
+      "end_ns": 621240378047000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240378047000,
+      "end_ns": 621240378649000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240378965000,
+      "end_ns": 621240379831000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240379832000,
+      "end_ns": 621240380699000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240380700000,
+      "end_ns": 621240381348000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240381349000,
+      "end_ns": 621240382035000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240382363000,
+      "end_ns": 621240383136000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240383136000,
+      "end_ns": 621240383815000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240383816000,
+      "end_ns": 621240384846000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240384851000,
+      "end_ns": 621240385551000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240385552000,
+      "end_ns": 621240386530000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240386531000,
+      "end_ns": 621240387599000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240387600000,
+      "end_ns": 621240388684000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240389059000,
+      "end_ns": 621240390073000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240390074000,
+      "end_ns": 621240391139000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240391140000,
+      "end_ns": 621240392215000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240392541000,
+      "end_ns": 621240393613000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240393614000,
+      "end_ns": 621240394669000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240402066000,
+      "end_ns": 621240402693000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240402694000,
+      "end_ns": 621240403319000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240403323000,
+      "end_ns": 621240404022000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240404023000,
+      "end_ns": 621240404643000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240404644000,
+      "end_ns": 621240405268000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240405280000,
+      "end_ns": 621240405901000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240405902000,
+      "end_ns": 621240406554000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240406555000,
+      "end_ns": 621240407177000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240407178000,
+      "end_ns": 621240407802000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240407807000,
+      "end_ns": 621240408420000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240408420000,
+      "end_ns": 621240409077000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240409078000,
+      "end_ns": 621240409787000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240409791000,
+      "end_ns": 621240410417000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240410417000,
+      "end_ns": 621240411037000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240411038000,
+      "end_ns": 621240411653000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240411653000,
+      "end_ns": 621240412269000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240412274000,
+      "end_ns": 621240412999000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240413000000,
+      "end_ns": 621240413622000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240413623000,
+      "end_ns": 621240414241000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240414241000,
+      "end_ns": 621240414869000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240414873000,
+      "end_ns": 621240415572000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240415572000,
+      "end_ns": 621240416193000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240416194000,
+      "end_ns": 621240416866000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240416870000,
+      "end_ns": 621240417568000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240419326000,
+      "end_ns": 621240420311000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240420316000,
+      "end_ns": 621240421287000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240421288000,
+      "end_ns": 621240422109000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240422110000,
+      "end_ns": 621240422989000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240423310000,
+      "end_ns": 621240424271000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240424272000,
+      "end_ns": 621240425142000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240425143000,
+      "end_ns": 621240425978000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240425979000,
+      "end_ns": 621240426617000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240426943000,
+      "end_ns": 621240427822000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240427823000,
+      "end_ns": 621240428694000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240428695000,
+      "end_ns": 621240429362000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240429363000,
+      "end_ns": 621240430043000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240430356000,
+      "end_ns": 621240430999000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240431000000,
+      "end_ns": 621240431672000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240431672000,
+      "end_ns": 621240432672000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240432677000,
+      "end_ns": 621240433458000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240433459000,
+      "end_ns": 621240434437000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240434438000,
+      "end_ns": 621240435558000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240435564000,
+      "end_ns": 621240436672000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240437009000,
+      "end_ns": 621240437991000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240437992000,
+      "end_ns": 621240439395000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240439396000,
+      "end_ns": 621240440485000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240440815000,
+      "end_ns": 621240441937000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240441938000,
+      "end_ns": 621240443046000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240450586000,
+      "end_ns": 621240451215000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240451216000,
+      "end_ns": 621240451844000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240451848000,
+      "end_ns": 621240452548000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240452548000,
+      "end_ns": 621240453168000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240453169000,
+      "end_ns": 621240453784000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240453789000,
+      "end_ns": 621240454408000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240454409000,
+      "end_ns": 621240455114000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240455115000,
+      "end_ns": 621240455745000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240455746000,
+      "end_ns": 621240456368000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240456373000,
+      "end_ns": 621240456943000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240456944000,
+      "end_ns": 621240457557000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240457558000,
+      "end_ns": 621240458249000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240458253000,
+      "end_ns": 621240458881000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240458882000,
+      "end_ns": 621240459507000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240459508000,
+      "end_ns": 621240460125000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240460125000,
+      "end_ns": 621240460746000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240460751000,
+      "end_ns": 621240461457000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240461457000,
+      "end_ns": 621240462071000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240462072000,
+      "end_ns": 621240462681000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240462681000,
+      "end_ns": 621240463298000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240463302000,
+      "end_ns": 621240463967000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240463967000,
+      "end_ns": 621240464537000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240464538000,
+      "end_ns": 621240465149000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240465153000,
+      "end_ns": 621240465842000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240467674000,
+      "end_ns": 621240468634000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240468639000,
+      "end_ns": 621240469644000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240469645000,
+      "end_ns": 621240470529000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240470530000,
+      "end_ns": 621240471396000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240471718000,
+      "end_ns": 621240472732000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240472733000,
+      "end_ns": 621240473598000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240473599000,
+      "end_ns": 621240474457000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240474457000,
+      "end_ns": 621240475124000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240475449000,
+      "end_ns": 621240476329000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240476330000,
+      "end_ns": 621240477203000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240477204000,
+      "end_ns": 621240477868000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240477868000,
+      "end_ns": 621240478504000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240478820000,
+      "end_ns": 621240479454000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240479455000,
+      "end_ns": 621240480126000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240480127000,
+      "end_ns": 621240481146000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240481152000,
+      "end_ns": 621240481841000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240481841000,
+      "end_ns": 621240482841000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240482842000,
+      "end_ns": 621240484017000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240484018000,
+      "end_ns": 621240485064000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240485387000,
+      "end_ns": 621240486400000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240486401000,
+      "end_ns": 621240487513000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240487514000,
+      "end_ns": 621240488630000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240488956000,
+      "end_ns": 621240490062000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240490063000,
+      "end_ns": 621240491166000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240498559000,
+      "end_ns": 621240499165000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240499166000,
+      "end_ns": 621240499787000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240499791000,
+      "end_ns": 621240500487000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240500488000,
+      "end_ns": 621240501106000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240501107000,
+      "end_ns": 621240501724000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240501728000,
+      "end_ns": 621240502344000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240502345000,
+      "end_ns": 621240503039000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240503040000,
+      "end_ns": 621240503665000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240503665000,
+      "end_ns": 621240504239000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240504243000,
+      "end_ns": 621240504852000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240504852000,
+      "end_ns": 621240505461000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240505462000,
+      "end_ns": 621240506163000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240506167000,
+      "end_ns": 621240506784000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240506784000,
+      "end_ns": 621240507397000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240507397000,
+      "end_ns": 621240508010000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240508010000,
+      "end_ns": 621240508624000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240508629000,
+      "end_ns": 621240509316000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240509317000,
+      "end_ns": 621240509918000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240509919000,
+      "end_ns": 621240510533000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240510533000,
+      "end_ns": 621240511149000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240511154000,
+      "end_ns": 621240511854000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240511855000,
+      "end_ns": 621240512478000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240512478000,
+      "end_ns": 621240513093000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": false,
+      "start_ns": 621240513097000,
+      "end_ns": 621240513872000
+    },
+    {
+      "node": 7,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240515680000,
+      "end_ns": 621240516792000
+    },
+    {
+      "node": 7,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240516796000,
+      "end_ns": 621240517756000
+    },
+    {
+      "node": 5,
+      "microbatch": 2,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240517757000,
+      "end_ns": 621240518628000
+    },
+    {
+      "node": 6,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240518629000,
+      "end_ns": 621240519457000
+    },
+    {
+      "node": 7,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240519780000,
+      "end_ns": 621240520788000
+    },
+    {
+      "node": 5,
+      "microbatch": 1,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240520789000,
+      "end_ns": 621240521664000
+    },
+    {
+      "node": 6,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240521664000,
+      "end_ns": 621240522537000
+    },
+    {
+      "node": 4,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240522537000,
+      "end_ns": 621240523152000
+    },
+    {
+      "node": 5,
+      "microbatch": 0,
+      "stage": 2,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240523475000,
+      "end_ns": 621240524345000
+    },
+    {
+      "node": 6,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240524346000,
+      "end_ns": 621240525172000
+    },
+    {
+      "node": 4,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240525173000,
+      "end_ns": 621240525837000
+    },
+    {
+      "node": 3,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240525838000,
+      "end_ns": 621240526522000
+    },
+    {
+      "node": 4,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240526847000,
+      "end_ns": 621240527485000
+    },
+    {
+      "node": 3,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240527485000,
+      "end_ns": 621240528155000
+    },
+    {
+      "node": 2,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240528156000,
+      "end_ns": 621240529113000
+    },
+    {
+      "node": 3,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240529118000,
+      "end_ns": 621240529799000
+    },
+    {
+      "node": 2,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240529800000,
+      "end_ns": 621240530803000
+    },
+    {
+      "node": 0,
+      "microbatch": 2,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240530804000,
+      "end_ns": 621240531912000
+    },
+    {
+      "node": 1,
+      "microbatch": 2,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240531912000,
+      "end_ns": 621240532891000
+    },
+    {
+      "node": 2,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240533253000,
+      "end_ns": 621240534216000
+    },
+    {
+      "node": 0,
+      "microbatch": 1,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240534217000,
+      "end_ns": 621240535310000
+    },
+    {
+      "node": 1,
+      "microbatch": 1,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240535311000,
+      "end_ns": 621240536427000
+    },
+    {
+      "node": 0,
+      "microbatch": 0,
+      "stage": 0,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240536750000,
+      "end_ns": 621240537839000
+    },
+    {
+      "node": 1,
+      "microbatch": 0,
+      "stage": 1,
+      "device": 0,
+      "backward": true,
+      "start_ns": 621240537840000,
+      "end_ns": 621240538903000
+    }
+  ]
+}

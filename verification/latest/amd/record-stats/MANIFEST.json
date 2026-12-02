@@ -1,0 +1,349 @@
+{
+ "busy_cores": {},
+ "column": "amd",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "driver": [
+  "============================ ROCm System Management Interface ============================",
+  "============================== Version of System Component ===============================",
+  "Driver version: 6.12.12",
+  "=========================================================================================="
+ ],
+ "end": "2026-12-02T12:46:54Z",
+ "extended_references": null,
+ "files": [
+  "identity-wheels.json",
+  "tables/amd-mi325x/w0-amd-mi325x.lanes-1a5d5879.identical.json",
+  "tables/amd-mi325x/w1-amd-mi325x.lanes-d6c77000.identical.json",
+  "tables/amd-mi325x/w10-amd-mi325x.lanes-55e0cac7.identical.json",
+  "tables/amd-mi325x/w11-amd-mi325x.lanes-a97b1c15.identical.json",
+  "tables/amd-mi325x/w12-amd-mi325x.lanes-153bd960.identical.json",
+  "tables/amd-mi325x/w13-amd-mi325x.lanes-9a6868b4.identical.json",
+  "tables/amd-mi325x/w14-amd-mi325x.lanes-18c92cdb.identical.json",
+  "tables/amd-mi325x/w15-amd-mi325x.lanes-a66691ef.identical.json",
+  "tables/amd-mi325x/w16-amd-mi325x.lanes-417592b3.identical.json",
+  "tables/amd-mi325x/w17-amd-mi325x.lanes-eeb88d17.identical.json",
+  "tables/amd-mi325x/w18-amd-mi325x.lanes-f1719ed2.identical.json",
+  "tables/amd-mi325x/w19-amd-mi325x.lanes-1aa7b1e3.identical.json",
+  "tables/amd-mi325x/w2-amd-mi325x.lanes-38f7231d.identical.json",
+  "tables/amd-mi325x/w3-amd-mi325x.lanes-5056e9ca.identical.json",
+  "tables/amd-mi325x/w4-amd-mi325x.lanes-44a5edf2.identical.json",
+  "tables/amd-mi325x/w5-amd-mi325x.lanes-62301425.identical.json",
+  "tables/amd-mi325x/w6-amd-mi325x.lanes-ec29b8ab.identical.json",
+  "tables/amd-mi325x/w7-amd-mi325x.lanes-a468b5f9.identical.json",
+  "tables/amd-mi325x/w8-amd-mi325x.lanes-6f02faea.identical.json",
+  "tables/amd-mi325x/w9-amd-mi325x.lanes-14c926ea.identical.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [
+  {
+   "bytes": 956,
+   "file": "logs/amd-mi325x/w0-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w0/record.log",
+   "kept": 956
+  },
+  {
+   "bytes": 956,
+   "file": "logs/amd-mi325x/w1-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w1/record.log",
+   "kept": 956
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w10-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w10/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w11-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w11/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w12-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w12/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w13-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w13/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w14-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w14/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w15-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w15/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w16-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w16/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w17-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w17/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w18-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w18/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 958,
+   "file": "logs/amd-mi325x/w19-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w19/record.log",
+   "kept": 958
+  },
+  {
+   "bytes": 956,
+   "file": "logs/amd-mi325x/w2-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w2/record.log",
+   "kept": 956
+  },
+  {
+   "bytes": 956,
+   "file": "logs/amd-mi325x/w3-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w3/record.log",
+   "kept": 956
+  },
+  {
+   "bytes": 962,
+   "file": "logs/amd-mi325x/w4-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w4/record.log",
+   "kept": 962
+  },
+  {
+   "bytes": 962,
+   "file": "logs/amd-mi325x/w5-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w5/record.log",
+   "kept": 962
+  },
+  {
+   "bytes": 962,
+   "file": "logs/amd-mi325x/w6-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w6/record.log",
+   "kept": 962
+  },
+  {
+   "bytes": 956,
+   "file": "logs/amd-mi325x/w7-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w7/record.log",
+   "kept": 956
+  },
+  {
+   "bytes": 956,
+   "file": "logs/amd-mi325x/w8-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w8/record.log",
+   "kept": 956
+  },
+  {
+   "bytes": 956,
+   "file": "logs/amd-mi325x/w9-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w9/record.log",
+   "kept": 956
+  }
+ ],
+ "part": "record-stats",
+ "r2": {
+  "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+  "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+ },
+ "record": {
+  "box": "digitalocean:625605804",
+  "busy_plan": {
+   "gpus": 1,
+   "nproc": 20,
+   "workers_per_device": 20
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T12:46:58+00:00",
+ "start": "2026-12-02T12:46:39Z",
+ "steps": [
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:51Z",
+   "name": "amd-mi325x-w0",
+   "rc": 0,
+   "seconds": 12,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:54Z",
+   "name": "amd-mi325x-w1",
+   "rc": 0,
+   "seconds": 15,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:57Z",
+   "name": "amd-mi325x-w2",
+   "rc": 0,
+   "seconds": 18,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:58Z",
+   "name": "amd-mi325x-w3",
+   "rc": 0,
+   "seconds": 19,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:52Z",
+   "name": "amd-mi325x-w4",
+   "rc": 0,
+   "seconds": 13,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:52Z",
+   "name": "amd-mi325x-w5",
+   "rc": 0,
+   "seconds": 13,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:51Z",
+   "name": "amd-mi325x-w6",
+   "rc": 0,
+   "seconds": 11,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:54Z",
+   "name": "amd-mi325x-w7",
+   "rc": 0,
+   "seconds": 15,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:52Z",
+   "name": "amd-mi325x-w8",
+   "rc": 0,
+   "seconds": 13,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:54Z",
+   "name": "amd-mi325x-w9",
+   "rc": 0,
+   "seconds": 15,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:55Z",
+   "name": "amd-mi325x-w10",
+   "rc": 0,
+   "seconds": 16,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:55Z",
+   "name": "amd-mi325x-w11",
+   "rc": 0,
+   "seconds": 16,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:54Z",
+   "name": "amd-mi325x-w12",
+   "rc": 0,
+   "seconds": 15,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:54Z",
+   "name": "amd-mi325x-w13",
+   "rc": 0,
+   "seconds": 14,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:55Z",
+   "name": "amd-mi325x-w14",
+   "rc": 0,
+   "seconds": 16,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:53Z",
+   "name": "amd-mi325x-w15",
+   "rc": 0,
+   "seconds": 14,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:56Z",
+   "name": "amd-mi325x-w16",
+   "rc": 0,
+   "seconds": 16,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:54Z",
+   "name": "amd-mi325x-w17",
+   "rc": 0,
+   "seconds": 15,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:52Z",
+   "name": "amd-mi325x-w18",
+   "rc": 0,
+   "seconds": 13,
+   "start": "2026-12-02T12:46:39Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:46:54Z",
+   "name": "amd-mi325x-w19",
+   "rc": 0,
+   "seconds": 15,
+   "start": "2026-12-02T12:46:39Z"
+  }
+ ],
+ "wheels": [
+  {
+   "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+  },
+  {
+   "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+  }
+ ]
+}

@@ -1,0 +1,125 @@
+{
+ "busy_cores": {},
+ "column": "nvidia",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "driver": [
+  "NVIDIA L40S, 595.112.07"
+ ],
+ "end": "2026-12-02T12:43:09Z",
+ "extended_references": [
+  {
+   "column": "nvidia",
+   "end": "2026-12-02T12:43:31Z",
+   "profile": "verify-graph",
+   "rc": 0,
+   "report": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/series/extended-references/nvidia/verify-graph.json",
+   "seconds": 22,
+   "start": "2026-12-02T12:43:09Z"
+  },
+  {
+   "column": "nvidia",
+   "end": "2026-12-02T12:43:31Z",
+   "profile": "verify-distributed-program",
+   "rc": 0,
+   "report": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/series/extended-references/nvidia/verify-distributed-program.json",
+   "seconds": 22,
+   "start": "2026-12-02T12:43:09Z"
+  },
+  {
+   "column": "nvidia",
+   "end": "2026-12-02T12:43:31Z",
+   "profile": "verify-partitioned-program",
+   "rc": 0,
+   "report": "/root/results-release-gate/0.9.0/nvidia/16b7aafdf8b2fb7970b1-release-light-v1/rel-0.9.0-gate-nvidia-20261202T124058Z/out/identity/stages/series/extended-references/nvidia/verify-partitioned-program.json",
+   "seconds": 22,
+   "start": "2026-12-02T12:43:09Z"
+  }
+ ],
+ "files": [
+  "extended-references/nvidia/verify-distributed-program.json",
+  "extended-references/nvidia/verify-graph.json",
+  "extended-references/nvidia/verify-partitioned-program.json",
+  "identity-wheels.json",
+  "tables/nvidia-l40s/w0-nvidia-l40s.lanes-1b5f4ad4.identical.json",
+  "tables/nvidia-ptx-l40s-sm80/w0-nvidia-ptx-l40s-sm80.lanes-1b5f4ad4.identical.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [
+  {
+   "bytes": 977,
+   "file": "logs/nvidia-l40s/w0-record.log.txt",
+   "full": "r2:nvc-release-gate-20261202T124158Z-1b7160/nvidia-l40s/w0/record.log",
+   "kept": 977
+  },
+  {
+   "bytes": 1037,
+   "file": "logs/nvidia-ptx-l40s-sm80/w0-record.log.txt",
+   "full": "r2:nvc-release-gate-20261202T124158Z-1b7160/nvidia-ptx-l40s-sm80/w0/record.log",
+   "kept": 1037
+  },
+  {
+   "bytes": 692,
+   "file": "logs/extended-references/nvidia/verify-distributed-program.log.txt",
+   "full": "r2:nvc-release-gate-20261202T124158Z-1b7160/extended-references/nvidia/verify-distributed-program.log",
+   "kept": 692
+  },
+  {
+   "bytes": 204,
+   "file": "logs/extended-references/nvidia/verify-graph.log.txt",
+   "full": "r2:nvc-release-gate-20261202T124158Z-1b7160/extended-references/nvidia/verify-graph.log",
+   "kept": 204
+  },
+  {
+   "bytes": 711,
+   "file": "logs/extended-references/nvidia/verify-partitioned-program.log.txt",
+   "full": "r2:nvc-release-gate-20261202T124158Z-1b7160/extended-references/nvidia/verify-partitioned-program.log",
+   "kept": 711
+  }
+ ],
+ "part": "record-series",
+ "r2": {
+  "fetch": "python3 tools/box_persist.py fetch --tag nvc-release-gate-20261202T124158Z-1b7160 --extract",
+  "tag": "nvc-release-gate-20261202T124158Z-1b7160"
+ },
+ "record": {
+  "box": "runpod:4ekafn9zq32kei",
+  "busy_plan": {
+   "gpus": 1,
+   "nproc": 14,
+   "workers_per_device": 14
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T12:43:31+00:00",
+ "start": "2026-12-02T12:42:24Z",
+ "steps": [
+  {
+   "busy": "",
+   "end": "2026-12-02T12:42:45Z",
+   "name": "nvidia-l40s-w0",
+   "rc": 0,
+   "seconds": 21,
+   "start": "2026-12-02T12:42:24Z"
+  },
+  {
+   "busy": "",
+   "end": "2026-12-02T12:43:09Z",
+   "name": "nvidia-ptx-l40s-sm80-w0",
+   "rc": 0,
+   "seconds": 24,
+   "start": "2026-12-02T12:42:45Z"
+  }
+ ],
+ "wheels": [
+  {
+   "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+  },
+  {
+   "file": "mojolearn_nvidia-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "0af96a8ffbdd95a89fc5aacec44c5839c53ca0d2204cbd63a80bec937cb5421b"
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "box": "digitalocean:625605804",
+ "columns": {
+  "amd": {
+   "chunks": [
+    {
+     "device": 0,
+     "end": "2026-12-02T12:44:00Z",
+     "lanes": 1,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/shared/amd-mi325x/w0/amd-mi325x.lanes-2d25fc38.identical.json",
+       "name": "amd-mi325x.lanes-2d25fc38"
+      }
+     ],
+     "seconds": 6,
+     "start": "2026-12-02T12:43:54Z",
+     "worker": 0
+    }
+   ],
+   "label": "amd-mi325x",
+   "owed": 1,
+   "rc": 0,
+   "reused": 1106
+  }
+ },
+ "failures": [],
+ "gpu_free_gib": 255.40839385986328,
+ "gpus": 1,
+ "nproc": 20,
+ "ok": true,
+ "schema": "mojolearn.identity-wheels.v1",
+ "shard": "0/1",
+ "threads_per_worker": {
+  "amd": 1
+ },
+ "timing": {
+  "busy_cores_mean": 1.1,
+  "chunk_seconds": [
+   6
+  ],
+  "cores": 20,
+  "gpu_memory": {
+   "before_gib": 0.28,
+   "peak_used_gib": 0.28,
+   "per_worker_gib": 0.0,
+   "workers_per_device": 20
+  },
+  "host_memory": {
+   "peak_rss_gib": 0.32,
+   "planned_gib": 4
+  },
+  "slowest_lanes": [],
+  "wall_s": 6
+ },
+ "wheels": [
+  "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa",
+  "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl 898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+ ],
+ "workers_per_device": 20
+}

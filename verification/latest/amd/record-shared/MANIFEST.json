@@ -1,0 +1,64 @@
+{
+ "busy_cores": {},
+ "column": "amd",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "driver": [
+  "============================ ROCm System Management Interface ============================",
+  "============================== Version of System Component ===============================",
+  "Driver version: 6.12.12",
+  "=========================================================================================="
+ ],
+ "end": "2026-12-02T12:44:00Z",
+ "extended_references": null,
+ "files": [
+  "identity-wheels.json",
+  "tables/amd-mi325x/w0-amd-mi325x.lanes-2d25fc38.identical.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [
+  {
+   "bytes": 953,
+   "file": "logs/amd-mi325x/w0-record.log.txt",
+   "full": "r2:rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6/amd-mi325x/w0/record.log",
+   "kept": 953
+  }
+ ],
+ "part": "record-shared",
+ "r2": {
+  "fetch": "python3 tools/box_persist.py fetch --tag rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6 --extract",
+  "tag": "rel-0.9.0-gate-amd-20261202T124058Z-20261202T124106Z-c005d6"
+ },
+ "record": {
+  "box": "digitalocean:625605804",
+  "busy_plan": {
+   "gpus": 1,
+   "nproc": 20,
+   "workers_per_device": 20
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T12:44:00+00:00",
+ "start": "2026-12-02T12:43:54Z",
+ "steps": [
+  {
+   "busy": "",
+   "end": "2026-12-02T12:44:00Z",
+   "name": "amd-mi325x-w0",
+   "rc": 0,
+   "seconds": 6,
+   "start": "2026-12-02T12:43:54Z"
+  }
+ ],
+ "wheels": [
+  {
+   "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+  },
+  {
+   "file": "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+  }
+ ]
+}

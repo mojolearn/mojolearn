@@ -1,0 +1,1 @@
+{"status": "PASS", "cases": [{"name": "tensor_analytic_sgd", "status": "PASS"}, {"name": "pipeline_numpy_forward", "status": "PASS"}, {"name": "partition_checkpoint_resume", "status": "PASS"}], "evidence": "/home/runner/work/_temp/wheel-out/identity/extended-references/cpu/verify-partitioned-program.json", "failure": null}

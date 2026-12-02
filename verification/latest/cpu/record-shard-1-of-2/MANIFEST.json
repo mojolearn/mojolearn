@@ -1,0 +1,52 @@
+{
+ "busy_cores": {},
+ "column": "cpu",
+ "commit": "d3871a85f1d31e6484f69448096cc7d441904b3c",
+ "driver": null,
+ "end": "2026-12-02T08:20:48Z",
+ "extended_references": null,
+ "files": [
+  "identity-wheels.json",
+  "tables/cpu/w0-cpu.lanes-7829d39d.identical.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [
+  {
+   "bytes": 667,
+   "file": "logs/cpu/w0-record.log.txt",
+   "full": "r2:<no persist tag>/cpu/w0/record.log",
+   "kept": 667
+  }
+ ],
+ "part": "record-shard-1-of-2",
+ "r2": null,
+ "record": {
+  "box": "github:46839974615/1/wheel-column-decomp-1of2",
+  "busy_plan": {
+   "gpus": 0,
+   "nproc": 4,
+   "workers_per_device": 1
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T08:20:48+00:00",
+ "start": "2026-12-02T08:18:47Z",
+ "steps": [
+  {
+   "busy": "",
+   "end": "2026-12-02T08:20:48Z",
+   "name": "cpu-w0",
+   "rc": 0,
+   "seconds": 121,
+   "start": "2026-12-02T08:18:47Z"
+  }
+ ],
+ "wheels": [
+  {
+   "file": "mojolearn_core-0.9.1.dev0+d3871a85f1d3-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "960262f8461a75d0475fd6f316448ddaf2231562a740d5347c846a1ae0bedc3c"
+  }
+ ]
+}

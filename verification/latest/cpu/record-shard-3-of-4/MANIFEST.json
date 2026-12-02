@@ -1,0 +1,33 @@
+{
+ "busy_cores": {},
+ "column": "cpu",
+ "commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+ "driver": null,
+ "extended_references": null,
+ "files": [
+  "identity-wheels.json"
+ ],
+ "log_cap_bytes": 65536,
+ "logs": [],
+ "part": "record-shard-3-of-4",
+ "r2": null,
+ "record": {
+  "box": "github:46878026329/1/wheel-column-3",
+  "busy_plan": {
+   "gpus": 0,
+   "nproc": 4,
+   "workers_per_device": 1
+  },
+  "failures": [],
+  "ok": true
+ },
+ "schema": "mojolearn.verification-evidence.v1",
+ "staged": "2026-12-02T12:08:51+00:00",
+ "steps": [],
+ "wheels": [
+  {
+   "file": "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl",
+   "sha256": "c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa"
+  }
+ ]
+}

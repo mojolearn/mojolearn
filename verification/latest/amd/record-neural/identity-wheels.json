@@ -1,0 +1,427 @@
+{
+ "box": "digitalocean:625605804",
+ "columns": {
+  "amd": {
+   "chunks": [
+    {
+     "device": 0,
+     "end": "2026-12-02T12:48:40Z",
+     "lanes": 1,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w0/amd-mi325x.lanes-79bd5346.identical.json",
+       "name": "amd-mi325x.lanes-79bd5346"
+      }
+     ],
+     "seconds": 19,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 0
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:48:34Z",
+     "lanes": 1,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w1/amd-mi325x.lanes-ad60dad1.identical.json",
+       "name": "amd-mi325x.lanes-ad60dad1"
+      }
+     ],
+     "seconds": 13,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 1
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:48:48Z",
+     "lanes": 3,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w2/amd-mi325x.lanes-d7f16664.identical.json",
+       "name": "amd-mi325x.lanes-d7f16664"
+      }
+     ],
+     "seconds": 27,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 2
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:48:44Z",
+     "lanes": 8,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w3/amd-mi325x.lanes-878f6917.identical.json",
+       "name": "amd-mi325x.lanes-878f6917"
+      }
+     ],
+     "seconds": 23,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 3
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:36Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w4/amd-mi325x.lanes-9c79f009.identical.json",
+       "name": "amd-mi325x.lanes-9c79f009"
+      }
+     ],
+     "seconds": 76,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 4
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:20Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w5/amd-mi325x.lanes-1bb30397.identical.json",
+       "name": "amd-mi325x.lanes-1bb30397"
+      }
+     ],
+     "seconds": 59,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 5
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:32Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w6/amd-mi325x.lanes-f67f6ba3.identical.json",
+       "name": "amd-mi325x.lanes-f67f6ba3"
+      }
+     ],
+     "seconds": 71,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 6
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:12Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w7/amd-mi325x.lanes-c4bb1853.identical.json",
+       "name": "amd-mi325x.lanes-c4bb1853"
+      }
+     ],
+     "seconds": 51,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 7
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:12Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w8/amd-mi325x.lanes-f16bf6a8.identical.json",
+       "name": "amd-mi325x.lanes-f16bf6a8"
+      }
+     ],
+     "seconds": 51,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 8
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:24Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w9/amd-mi325x.lanes-8122ec97.identical.json",
+       "name": "amd-mi325x.lanes-8122ec97"
+      }
+     ],
+     "seconds": 63,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 9
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:20Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w10/amd-mi325x.lanes-6f79597c.identical.json",
+       "name": "amd-mi325x.lanes-6f79597c"
+      }
+     ],
+     "seconds": 59,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 10
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:22Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w11/amd-mi325x.lanes-e96d420e.identical.json",
+       "name": "amd-mi325x.lanes-e96d420e"
+      }
+     ],
+     "seconds": 61,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 11
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:26Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w12/amd-mi325x.lanes-10e3bea6.identical.json",
+       "name": "amd-mi325x.lanes-10e3bea6"
+      }
+     ],
+     "seconds": 65,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 12
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:24Z",
+     "lanes": 21,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w13/amd-mi325x.lanes-f866cf83.identical.json",
+       "name": "amd-mi325x.lanes-f866cf83"
+      }
+     ],
+     "seconds": 63,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 13
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:44Z",
+     "lanes": 22,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w14/amd-mi325x.lanes-b3cdef0b.identical.json",
+       "name": "amd-mi325x.lanes-b3cdef0b"
+      }
+     ],
+     "seconds": 83,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 14
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:51Z",
+     "lanes": 22,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w15/amd-mi325x.lanes-57c3ff10.identical.json",
+       "name": "amd-mi325x.lanes-57c3ff10"
+      }
+     ],
+     "seconds": 90,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 15
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:42Z",
+     "lanes": 22,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w16/amd-mi325x.lanes-52252c87.identical.json",
+       "name": "amd-mi325x.lanes-52252c87"
+      }
+     ],
+     "seconds": 81,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 16
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:31Z",
+     "lanes": 22,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w17/amd-mi325x.lanes-bab9c439.identical.json",
+       "name": "amd-mi325x.lanes-bab9c439"
+      }
+     ],
+     "seconds": 70,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 17
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:59Z",
+     "lanes": 22,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w18/amd-mi325x.lanes-17636aa0.identical.json",
+       "name": "amd-mi325x.lanes-17636aa0"
+      }
+     ],
+     "seconds": 98,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 18
+    },
+    {
+     "device": 0,
+     "end": "2026-12-02T12:49:49Z",
+     "lanes": 22,
+     "rc": 0,
+     "records": [
+      {
+       "admissible": true,
+       "harness_rc": 0,
+       "json": "/root/results-release-gate/0.9.0/amd/15e33dccdc4f8db6eddf-release-light-v1/rel-0.9.0-gate-amd-20261202T124058Z/out/identity/stages/neural/amd-mi325x/w19/amd-mi325x.lanes-fcf76da9.identical.json",
+       "name": "amd-mi325x.lanes-fcf76da9"
+      }
+     ],
+     "seconds": 88,
+     "start": "2026-12-02T12:48:21Z",
+     "worker": 19
+    }
+   ],
+   "label": "amd-mi325x",
+   "owed": 355,
+   "rc": 0,
+   "reused": 752
+  }
+ },
+ "failures": [],
+ "gpu_free_gib": 255.40839385986328,
+ "gpus": 1,
+ "nproc": 20,
+ "ok": true,
+ "schema": "mojolearn.identity-wheels.v1",
+ "shard": "0/1",
+ "threads_per_worker": {
+  "amd": 1
+ },
+ "timing": {
+  "busy_cores_mean": 13.8,
+  "chunk_seconds": [
+   13,
+   19,
+   23,
+   27,
+   51,
+   51,
+   59,
+   59,
+   61,
+   63,
+   63,
+   65,
+   70,
+   71,
+   76,
+   81,
+   83,
+   88,
+   90,
+   98
+  ],
+  "cores": 20,
+  "gpu_memory": {
+   "before_gib": 0.28,
+   "peak_used_gib": 70.84,
+   "per_worker_gib": 3.53,
+   "workers_per_device": 20
+  },
+  "host_memory": {
+   "peak_rss_gib": 3.33,
+   "planned_gib": 4
+  },
+  "slowest_lanes": [
+   {
+    "lane": "psd-causal-lm-text",
+    "seconds": 41.6
+   },
+   {
+    "lane": "neighbors-reference-shard",
+    "seconds": 37.3
+   },
+   {
+    "lane": "ops-composed-cases",
+    "seconds": 27.2
+   },
+   {
+    "lane": "numeric-profile-parallel-default",
+    "seconds": 20.7
+   },
+   {
+    "lane": "psd-causal-lm",
+    "seconds": 20.6
+   }
+  ],
+  "wall_s": 98
+ },
+ "wheels": [
+  "mojolearn_core-0.9.0-py3-none-manylinux_2_35_x86_64.whl c45b7237ea3e3355054c7e4f0fb05847e92c7d73d5840bcb41922125a8db07fa",
+  "mojolearn_amd-0.9.0-py3-none-manylinux_2_35_x86_64.whl 898272b9e51652897b655664effcf4280272815478ee79d6c1cbca37251dfa1e"
+ ],
+ "workers_per_device": 20
+}
