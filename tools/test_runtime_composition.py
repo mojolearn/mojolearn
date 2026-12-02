@@ -15,6 +15,9 @@ import release_runtime_installed as r
 import release_installed_evidence as adapter
 
 COMMIT = 'a' * 40
+# The fixture writes one test file per q.PUBLIC_TESTS entry, so a complete composition completes exactly that many
+# (was a literal 73, stale since the Samba runtime tests left the set: ff77a6d90c, 74 -> 70 files).
+N_PUBLIC = len(q.PUBLIC_TESTS)
 INTERPRETER = dict(implementation='cpython', version='fixture 3.11', cache_tag='cpython-311',
                    soabi='fixture', platform='fixture', machine='fixture', executable_sha256='b' * 64)
 
@@ -104,8 +107,8 @@ def change(out, file, fn):
 
 def test_complete_union_rederived_by_actual_ledger_adapter(composed):
     report=r.summarize(composed)
-    assert report['status']=='passed' and report['completed_files']==73
-    assert report['component_count']==2 and report['cases']==73
+    assert report['status']=='passed' and report['completed_files']==N_PUBLIC
+    assert report['component_count']==2 and report['cases']==N_PUBLIC
     assert not (composed/'tests.xml').exists()
     report['qualifier_exit']=0; write(composed/r.REPORT,report)
     facts=adapter._facts('runtime')(composed,{'report':str(composed/r.REPORT)})
@@ -177,7 +180,7 @@ def test_declared_cpu_na_retained_but_not_counted_as_pass(composed):
     report=r.summarize(composed)
     assert report['status']=='passed'
     assert sum(x['not_applicable'] for x in report['coverage'])==1
-    assert sum(x['completed'] for x in report['coverage'])==72
+    assert sum(x['completed'] for x in report['coverage'])==N_PUBLIC-1
 
 
 def test_wholly_inapplicable_component_retains_truthful_status(composed):
@@ -279,7 +282,7 @@ def test_compose_copies_legacy_components_without_optional_policy_file(composed,
                          receipt=[composed/x for x in manifest['components']])
     assert c.compose(args)==0
     assert c.read(out/c.MANIFEST)['applicability_policy_sha256']==r.sha256(out/'runtime_test_applicability.py')
-    assert r.summarize(out)['completed_files']==73
+    assert r.summarize(out)['completed_files']==N_PUBLIC
 
 
 def retain_producer(out,module,field):
@@ -372,7 +375,7 @@ def test_projected_union_is_rederived_by_supported_ledger_adapter(composed):
     change(composed,c.MANIFEST,lambda d:d.update(components=[dict(path='components/0',files=selected[:-1]),'components/1',repaired]))
     retain_producer(composed,projection,'projection_producer_sha256')
     report=r.summarize(composed)
-    assert report['status']=='passed' and report['completed_files']==73
+    assert report['status']=='passed' and report['completed_files']==N_PUBLIC
     assert report['whole_file_projections'][0]['proof']['original_failures']
     report['qualifier_exit']=0;write(composed/r.REPORT,report)
     facts=adapter._facts('runtime')(composed,{'report':str(composed/r.REPORT)})

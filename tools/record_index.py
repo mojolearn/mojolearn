@@ -48,6 +48,18 @@ def vref(root=ROOT):
     return mod
 
 
+def unpack_packs(root):
+    """tools/fixture_packs.py ensure(root): the packed case directories exist byte for byte before a listed file is
+    read (a no-op for a tree with no pack roots)."""
+    path = os.path.join(root, "tools", "fixture_packs.py")
+    if not os.path.isfile(path):
+        return
+    spec = importlib.util.spec_from_file_location("_record_index_packs", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.ensure(root)
+
+
 def walked_records(root):
     """What `repository_record_paths` walked before the index (os.walk of
     identity_break, `.admission-preview-*` pruned, every `*.json`)."""
@@ -186,6 +198,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
     root = os.path.abspath(args.root)
     v = vref(root)
+    # Listed records may sit in a fixture pack (verification/records/classical_host/<case>.tar since 1d27667acd):
+    # recreate the case directories first, as every other reader of a packed fixture does (tools/fixture_packs.py).
+    if args.command != "generate":
+        unpack_packs(root)
     try:
         if args.command == "generate":
             return generate(v, root, args.force)

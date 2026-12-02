@@ -6273,6 +6273,71 @@ def lane_public_symbols(harness):
     return {name: set(_lane_symbol_files(fn, harness, symbols)) for name, fn in harness.LANES.items()}
 
 
+#: The per-lane function a forked worker of `_lane_map_parallel` runs, and the `_read` cache keys the parent held
+#: when it forked (so a worker hands back only the paths it read itself).
+_FORK_JOB = None
+_FORK_READ_KEYS = frozenset()
+LANE_MAP_WORKERS_ENV = "MOJOLEARN_LANE_SELECT_WORKERS"
+
+
+def lane_map_workers():
+    """Workers for the per-lane derivation: the cores this process may run on (affinity, else the CPU count).
+    `MOJOLEARN_LANE_SELECT_WORKERS` sets a lower count only where a MEASURED memory limit forces it (AGENTS.md hard
+    rules: the worker count comes from the cores and the measured memory per worker)."""
+    raw = os.environ.get(LANE_MAP_WORKERS_ENV, "").strip()
+    if raw:
+        return max(1, int(raw))
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except AttributeError:
+        return max(1, os.cpu_count() or 1)
+
+
+def _fork_lane_chunk(lanes):
+    """In a forked worker: (lane, _FORK_JOB(lane)) for each lane, and the `_read` paths this worker read."""
+    out = [(lane, _FORK_JOB(lane)) for lane in lanes]
+    return out, [path for path in _read.cache if path not in _FORK_READ_KEYS]
+
+
+def _lane_map_parallel(job, lanes):
+    """[(lane, job(lane))] in the order of `lanes`, the lanes split across the cores (tools/release_families.py
+    check --loads derived the map on one core of ten for 13.5 min: lane tooling-tests-f, 2026-12-02).
+
+    Each lane's derivation is a pure function of the tree, the lane and the all-lane facts computed before the
+    call; the memos it fills are pure too, so a worker that fills its own copy gets the same answer the serial walk
+    did (proved equal on a lane subset: tools/ops/lane_map_parallel_equal.py). Workers are FORKED so they inherit
+    the closures, the memos and any test-seeded `_read` text. The paths a worker read are read again in the parent,
+    so `_read.cache`, which the in-process memo validates against and which some readers list, holds what a serial
+    walk would. One worker (or no `fork` on the platform) runs the lanes in this process."""
+    global _FORK_JOB, _FORK_READ_KEYS
+    lanes = list(lanes)
+    workers = min(lane_map_workers(), len(lanes))
+    context = None
+    if workers > 1:
+        import multiprocessing
+        try:
+            context = multiprocessing.get_context("fork")
+        except ValueError:
+            context = None
+    if context is None:
+        return [(lane, job(lane)) for lane in lanes]
+    # small chunks, many per worker: lanes differ a lot in cost (a byte-LM lane walks far more than a scaler lane)
+    size = max(1, len(lanes) // (workers * 8))
+    chunks = [lanes[i:i + size] for i in range(0, len(lanes), size)]
+    _FORK_JOB, _FORK_READ_KEYS = job, frozenset(_read.cache)
+    got, read = {}, set()
+    try:
+        with context.Pool(workers) as pool:
+            for results, paths in pool.imap_unordered(_fork_lane_chunk, chunks):
+                got.update(results)
+                read.update(paths)
+    finally:
+        _FORK_JOB, _FORK_READ_KEYS = None, frozenset()
+    for path in sorted(read):
+        _read(path)
+    return [(lane, got[lane]) for lane in lanes]
+
+
 def _derive_lane_sources():
     """`lane_sources`' derivation itself (one process, minutes on this tree)."""
     global _LANE_SOURCES
@@ -6489,7 +6554,10 @@ def _derive_lane_sources():
     door_bindings = resolved_bindings
     class_routes = host_class_routes()
 
-    for lane, fn in ib.LANES.items():
+    def pass_one(lane):
+        """PASS ONE for ONE lane (a pure function of the tree and the lane; run across the cores by
+        `_lane_map_parallel`): (reach, seeds, members, syntax)."""
+        fn = ib.LANES[lane]
         matched = _lane_symbol_files(fn, ib, symbols)
         seeds, members = set(), {}
         for name, paths in matched.items():
@@ -6522,6 +6590,10 @@ def _derive_lane_sources():
         # The bindings a door names BY SYNTAX, without the `host_model` class
         # routes `resolved_bindings` adds (`route_only` below).
         syntax_of[lane] = ({b for rel in doors for b in _binding_names(rel)} | sink_loads | door_loads) & bindings
+        return reach[lane], seeds_of[lane], seed_members[lane], syntax_of[lane]
+
+    for lane, got in _lane_map_parallel(pass_one, list(ib.LANES)):
+        reach[lane], seeds_of[lane], seed_members[lane], syntax_of[lane] = got
     ubiquitous = set.intersection(*[b for _, _, _, b in reach.values()]) if reach else set()
     # THE PYTHON FILES EVERY LANE REACHES: the shared helpers (`_buffer.py`,
     # `_array.py`) and the host doors they import for their native helpers.
@@ -6751,7 +6823,12 @@ def _derive_lane_sources():
                 out.add(os.path.basename(a)[:-len(".mojo")])
         return sorted(out)
     import_called = import_use()
-    for lane in reach:
+    narrowed_files = set()     # rebound per lane by one_lane (binding_seeds reads it through this scope)
+
+    def one_lane(lane):
+        """The per-lane derivation (a pure function of the tree, the lane and the all-lane facts above; run
+        across the cores by `_lane_map_parallel`): what the lane contributes to each of the maps."""
+        nonlocal narrowed_files
         matched, files, doors, bindings = reach[lane]
         # THE NAMES THIS LANE'S OWN DOORS CALL (2026-09-23; this was every
         # door in the closure). `_byte_lm_impl.py` is in every closure through
@@ -6977,6 +7054,12 @@ def _derive_lane_sources():
                          families=sorted(fams), mojo=len(mojo), exports=len(used),
                          ubiquitous=sorted(ubiquitous), import_called=import_called, binding_use=binding_use,
                          precision_limitations=[limitations[key] for key in limitation_keys])
+        return (sources[lane], why[lane], seed_calls[lane], precision_paths[lane], device_calls[lane],
+                cpu_route_only[lane], LANE_OPERATIONS[lane])
+
+    for lane, got in _lane_map_parallel(one_lane, list(reach)):
+        (sources[lane], why[lane], seed_calls[lane], precision_paths[lane], device_calls[lane],
+         cpu_route_only[lane], LANE_OPERATIONS[lane]) = got
     global _LANE_SEED_CALLS, _LANE_PRECISION_PATHS, _LANE_CPU_ROUTE_ONLY, _LANE_DEVICE_CALLS
     _LANE_SEED_CALLS = seed_calls
     _LANE_DEVICE_CALLS = device_calls

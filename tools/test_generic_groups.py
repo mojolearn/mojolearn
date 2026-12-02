@@ -73,5 +73,8 @@ def test_each_group_but_the_catch_all_is_declared():
         if g == "other":
             continue
         group = [f"generic-{m}-{g}" for m in MECHANISMS] + [f"check-generic-{g}"]
-        sets = {json.dumps(declared[lane]) for lane in group if lane not in gone}
+        kept = [lane for lane in group if lane not in gone]
+        if not kept:
+            continue        # every lane of the group is deleted (verify-ships, 2026-12-02: nlme); nothing is declared
+        sets = {json.dumps(declared[lane]) for lane in kept}
         assert len(sets) == 1, f"group {g}: its five lanes declare different sets {sets}"

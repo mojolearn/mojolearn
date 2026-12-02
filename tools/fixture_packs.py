@@ -184,8 +184,10 @@ def unpack(repo: str = REPO, quiet: bool = False) -> int:
 
 
 def ensure(repo: str = REPO) -> None:
-    """Called by Python readers before they open a fixture case directory."""
-    unpack(repo, quiet=True)
+    """Called by Python readers before they open a fixture case directory. A tree with no pack-roots file (a test's
+    scratch copy of a few tools) has no packs: nothing to do."""
+    if os.path.isfile(os.path.join(repo, ROOTS_FILE)):
+        unpack(repo, quiet=True)
 
 
 def verify(repo: str = REPO) -> int:
