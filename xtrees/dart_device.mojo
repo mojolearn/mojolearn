@@ -90,6 +90,9 @@ comptime DART_DEVICE = (
 
 from xtrees.common.apple_fast_tree_experiments import AFT_DART_ROWS, AFT_DART_ADD_ROWS
 from xtrees.dart_handles import DartHandles
+# lane fast-3-trees: DART's leaf sums on `fast` NVIDIA/AMD (fast-only file; False in identical and on Apple)
+from xtrees.fast_pass_switches import FAST_DART_LEAF_ATOMIC
+from xtrees.dart_leaf_sum_fast import dart_leaf_sums_fast
 from core.fold_x_device import fold_x_fill
 
 comptime TPB = 256
@@ -531,20 +534,28 @@ def dart_add(
             n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
             var rsub = sess[].rows.create_sub_buffer[DType.int32](0, m)
             ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
-            var units = n_nodes * n_chunks
-            ctx.enqueue_function[dart_leaf_sum_rows_kernel](
-                Int64(units), Int64(n), Int64(m), Int32(n_nodes), row_off, class_off, _i(sess[].rows),
-                _u16(sess[].nodes), _f(sess[].target), _f(sess[].h),
-                _f(sess[].part), _i(sess[].bad),
-                grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
+        comptime if FAST_DART_LEAF_ATOMIC:
+            # fast NVIDIA/AMD (dart_leaf_sum_fast.mojo): one pass over the rows / bag list, atomics per cell
+            dart_leaf_sums_fast(
+                ctx, _f(sess[].part), n, m, n_nodes, n_chunks, row_off, class_off, _i(sess[].rows),
+                _u16(sess[].nodes), _f(sess[].target), _f(sess[].h), _i(sess[].bad),
             )
         else:
-            var units = n_nodes * n_chunks
-            ctx.enqueue_function[dart_leaf_sum_kernel](
-                Int64(units), Int64(n), Int32(n_nodes), row_off, class_off, _u16(sess[].nodes),
-                _f(sess[].target), _f(sess[].h), _f(sess[].part),
-                grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
-            )
+            if m > 0:
+                var units = n_nodes * n_chunks
+                ctx.enqueue_function[dart_leaf_sum_rows_kernel](
+                    Int64(units), Int64(n), Int64(m), Int32(n_nodes), row_off, class_off, _i(sess[].rows),
+                    _u16(sess[].nodes), _f(sess[].target), _f(sess[].h),
+                    _f(sess[].part), _i(sess[].bad),
+                    grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
+                )
+            else:
+                var units = n_nodes * n_chunks
+                ctx.enqueue_function[dart_leaf_sum_kernel](
+                    Int64(units), Int64(n), Int32(n_nodes), row_off, class_off, _u16(sess[].nodes),
+                    _f(sess[].target), _f(sess[].h), _f(sess[].part),
+                    grid_dim=(_blocks(units), 1, 1), block_dim=(TPB, 1, 1),
+                )
         ctx.enqueue_function[dart_newton_kernel](
             Int64(n_nodes), Int32(n_nodes), Int32(n_chunks), _f(sess[].part), Float32(lam),
             Float32(l1), Float32(mds), voff, _f(sess[].values),
