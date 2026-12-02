@@ -346,6 +346,10 @@ struct NoJob(Movable):
     var pad: List[Int32]
     var keeps: PythonObject
     var outs: PythonObject
+    # audit-e-neural: the two lists' bound `append`, resolved once a call (they were looked up per admitted buffer,
+    # inside the parameter and layer loops)
+    var keep: PythonObject
+    var out_append: PythonObject
     var scalar_addr: Int
     var groups: List[Int]
     var none_at: Int
@@ -360,6 +364,8 @@ struct NoJob(Movable):
         self.pad = List[Int32](length=4, fill=Int32(0))
         self.keeps = Python.list()
         self.outs = Python.list()
+        self.keep = py_attr(self.keeps, "append")
+        self.out_append = py_attr(self.outs, "append")
         self.scalar_addr = 0
         self.groups = List[Int]()
         self.none_at = -1
@@ -391,7 +397,7 @@ def x_neuralops_run_elsewhere(job: NoJob) raises:
 def _param(source: PythonObject, name: String, fname: String, context: PythonObject, mut job: NoJob) raises -> AdmittedBuf:
     """A parameter array (any rank), copied (small: its words are the program's own for the call)."""
     var buf = _admit(source, name, fname, context, -1, "<f4", True)
-    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
+    _ = py_call(job.keep, buf.keep)
     return buf^
 
 
@@ -401,7 +407,7 @@ def _output(shape: List[Int], context: PythonObject, mut job: NoJob, mut p: NoPr
     var count = 1
     for i in range(len(shape)):  # driver-loop: over the output's axes
         count *= shape[i]
-    _ = py_call(py_attr(job.outs, "append"), buf.keep)
+    _ = py_call(job.out_append, buf.keep)
     return p.output(count, buf.addr)
 
 
@@ -414,7 +420,7 @@ def _int_rows(source: PythonObject, name: String, fname: String, context: Python
     """An int array as int32 C-order words (converted once, natively, and kept by the job): its program id, its
     address and its word count (an empty array names the job's pad words, never read)."""
     var buf = _admit(source, name, fname, context, -1, "<i4", True)
-    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
+    _ = py_call(job.keep, buf.keep)
     var count = buf.count()
     var addr = buf.addr
     if count == 0:
@@ -430,7 +436,7 @@ def _graph(edge_index: PythonObject, n: Int, fname: String, context: PythonObjec
     var view = _admit(edge_index, "edge_index", fname, context, 2, "<i4", True)
     _need(view.shape[0] == 2, fname, "edge_index must have shape (2, E), got " + view.text())
     var e = view.shape[1]
-    _ = py_call(py_attr(job.keeps, "append"), view.keep)
+    _ = py_call(job.keep, view.keep)
     var addr = view.addr if e > 0 else Int(job.pad.unsafe_ptr())
     var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
     # admission: every index checked once, split across the host's cores (_first_refused)
@@ -445,7 +451,7 @@ def _graph(edge_index: PythonObject, n: Int, fname: String, context: PythonObjec
         var wb = _admit(edge_weight, "edge_weight", fname, context, 1, "<f4", True)
         _need(wb.shape[0] == e, fname, "edge_weight has " + String(wb.shape[0]) + " entries; edge_index has "
               + String(e) + " edges")
-        _ = py_call(py_attr(job.keeps, "append"), wb.keep)
+        _ = py_call(job.keep, wb.keep)
         w_in = p.input(e, wb.addr if e > 0 else Int(job.pad.unsafe_ptr()))
     return no_graph_steps(p, n, e, ei, loops, w_in, fill)
 
@@ -727,7 +733,7 @@ def _int_field(graph: PythonObject, name: String, fname: String, context: Python
     if length >= 0:
         _need(buf.shape[0] == length, fname, "graph." + name + " has " + String(buf.shape[0])
               + " entries, expected " + String(length))
-    _ = py_call(py_attr(job.keeps, "append"), buf.keep)
+    _ = py_call(job.keep, buf.keep)
     return buf^
 
 
@@ -1004,7 +1010,7 @@ def _deeponet(op: Int, args: PythonObject, context: PythonObject) raises -> NoJo
     var bias_buf = admitted_unfilled(one, "<f4", context)
     var bias_ptr = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=bias_buf.addr)
     bias_ptr[0] = Float32(_float(args[6 + k], "bias", fname))
-    _ = py_call(py_attr(job.keeps, "append"), bias_buf.keep)
+    _ = py_call(job.keep, bias_buf.keep)
     var bi = p.input(1, bias_buf.addr)
     if not back:
         var shape: List[Int] = [batch, points]
@@ -1033,7 +1039,7 @@ def _deeponet(op: Int, args: PythonObject, context: PythonObject) raises -> NoJo
             dtb.append(_output(s, context, job, p))
         # the bias gradient: one word PACK returns as a float (not one of the listed outputs)
         var gbuf = admitted_unfilled(one, "<f4", context)
-        _ = py_call(py_attr(job.keeps, "append"), gbuf.keep)
+        _ = py_call(job.keep, gbuf.keep)
         job.scalar_addr = gbuf.addr
         var dbias = p.output(1, gbuf.addr)
         no_build_deeponet_backward(p, gi, ui, yi, bw, bb, bdims, tw, tb, tdims, bi, dbw, dbb, dtw, dtb, dbias, batch,
@@ -1044,7 +1050,7 @@ def _deeponet(op: Int, args: PythonObject, context: PythonObject) raises -> NoJo
         job.groups.append(len(tw))
         job.in1 = Optional[AdmittedBuf](go^)
     job.in0 = Optional[AdmittedBuf](u^)
-    _ = py_call(py_attr(job.keeps, "append"), yq.keep)
+    _ = py_call(job.keep, yq.keep)
     _ = yq^
     _finish(p^, job)
     return job^
@@ -1102,7 +1108,7 @@ def x_neuralops_finish(var job: NoJob) raises -> PythonObject:
                 at += 1
             _ = py_call(parts_append, group)
         var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=job.scalar_addr)
-        _ = py_call(py_attr(parts, "append"), PythonObject(Float64(sp[0])))
+        _ = py_call(parts_append, PythonObject(Float64(sp[0])))
         result = py_call(b.tuple, parts)
     elif count == 1 and job.none_at < 0:
         result = outs[0]
