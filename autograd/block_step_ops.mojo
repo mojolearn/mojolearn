@@ -459,11 +459,11 @@ def _view(ex: DeviceExec, p: FP, n: Int) raises -> DeviceBuffer[DType.float32]:
     viewed without ownership on the executor's context, as autograd/rules_transformer.mojo _view views tape storage
     (lane p090n-bytelm2: before this a session step of a model with block kinds or an lm_head copied its parameters
     and optimizer buffers device to device on each call). The executor's own storage takes the lookup as before."""
-    try:
-        var found = ex._find(p, n)
+    # care-review-neural: the non-raising lookup (a session step's views had raised and caught _find's refusal,
+    # an error string built a view)
+    var found = ex._find_at(p, n)
+    if found[0] >= 0:
         return ex._sub(found[0], found[1], n)
-    except:
-        pass
     return DeviceBuffer[DType.float32](ex.ctx, p.unsafe_origin_cast[MutAnyOrigin](), n if n > 0 else 1, owning=False)
 
 
