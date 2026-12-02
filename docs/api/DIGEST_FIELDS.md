@@ -24,14 +24,14 @@ private fields a row names), under the class name followed by `#training`.
 - A CPU twin of a class (a `Host*` class, what `host_model` loads) is hashed as that class: same name, same
   fields, same digest.
 - Public names no class hashes (they record how a call ran, not what was fitted): `input_copied_`, `fortran_copied_`, `last_shards_`, `used_query_tile_`, `n_candidate_distances_`, `grad_weight_`, `grad_bias_`, `grad_weight_r_`, `scorer_`, `fit_loop_`, `h_last_`, `k_last_`, `v_last_`, `theta_last_`, `n_boruvka_rounds_`.
-- The training record (`training_digest_` only): `n_iter_`, `t_`, `n_steps_`, `n_batch_iter_`, `epochs_run_`, `best_epoch_`, `best_iteration_`, `num_batches_tracked_`, `loss_`, `loss_curve_`, `losses_`, `validation_loss_curve_`, `validation_scores_`, `best_loss_`, `best_validation_score_`, `training_loss_`, `error_`, `reconstruction_err_`, `objective_`, `dual_gap_`, `kl_divergence_`, `stress_`, `lower_bound_`, `converged_`, `stopped_early_`, `retcode_`, `info_`, `sse_`, `criterion_`, `log_marginal_likelihood_value_`, `optimizer_m_`, `optimizer_v_`, `optimizer_runs_`, `optimizer_w_`, `cv_results_`, `best_score_`, `scores_`, `coefs_paths_`, `mse_path_`.
+- The training record (`training_digest_` only): `n_iter_`, `t_`, `n_steps_`, `n_batch_iter_`, `epochs_run_`, `best_epoch_`, `best_iteration_`, `num_batches_tracked_`, `iterations_`, `n_evaluations_`, `score_`, `log_likelihood_`, `log_likelihood_null_`, `AIC_`, `BIC_`, `AIC_partial_`, `concordance_index_`, `loss_`, `loss_curve_`, `losses_`, `validation_loss_curve_`, `validation_scores_`, `best_loss_`, `best_validation_score_`, `training_loss_`, `error_`, `reconstruction_err_`, `objective_`, `dual_gap_`, `kl_divergence_`, `stress_`, `lower_bound_`, `converged_`, `stopped_early_`, `retcode_`, `info_`, `sse_`, `criterion_`, `log_marginal_likelihood_value_`, `history_`, `optimizer_m_`, `optimizer_v_`, `optimizer_runs_`, `optimizer_w_`, `cv_results_`, `best_score_`, `scores_`, `coefs_paths_`, `mse_path_`.
 - Fit-only settings a save schema's digest leaves out: `_hp_cache_size`, `_hp_max_iter`, `_hp_nochange_steps`, `_hp_tol`, `_n_init`, `cache_size`, `init_params`, `max_iter`, `maxiter`, `nochange_steps`, `query_tile`, `reg_covar`, `tol`.
 
 | Class | Source | Fields |
 |---|---|---|
 | `ARDRegression` | public fitted attributes | every public fitted attribute |
 | `ARIMA` | save schema (answer members) |  |
-| `AalenJohansenFitter` | no `digest_` | the class is not on the shared estimator base |
+| `AalenJohansenFitter` | public fitted attributes | every public fitted attribute |
 | `AdaBoostClassifier` | public fitted attributes | every public fitted attribute |
 | `AdaBoostRegressor` | public fitted attributes | every public fitted attribute |
 | `AdaptiveAvgPool2d` | no `digest_` | the class is not on the shared estimator base |
@@ -61,7 +61,7 @@ private fields a row names), under the class name followed by `#training`.
 | `CalibratedClassifierCV` | public fitted attributes | every public fitted attribute |
 | `CategoricalHMM` | no `digest_` | the class is not on the shared estimator base |
 | `CategoricalNB` | public fitted attributes | every public fitted attribute; plus `_w`, `_bias`, `_cc`, `_flp`, `_cmax` |
-| `CauseSpecificCoxFitter` | no `digest_` | the class is not on the shared estimator base |
+| `CauseSpecificCoxFitter` | public fitted attributes | every public fitted attribute; plus `_fitters`; `training_digest_` also `_fitters` |
 | `Cholesky` | public fitted attributes | every public fitted attribute |
 | `ClassicalMDS` | public fitted attributes | every public fitted attribute; plus `_norm` |
 | `ClippedStandardScaler` | public fitted attributes | every public fitted attribute |
@@ -75,7 +75,7 @@ private fields a row names), under the class name followed by `#training`.
 | `DARTClassifier` | public fitted attributes | every public fitted attribute; plus `_bag_at`, `_KIND` |
 | `DARTRegressor` | public fitted attributes | every public fitted attribute; plus `_bag_at`, `_KIND` |
 | `DBSCAN` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `metric`, `algorithm`, `components`, `core_sample_indices`, `core_labels`, `labels`, `eps`, `meta` |
-| `DRLearner` | no `digest_` | the class is not on the shared estimator base |
+| `DRLearner` | public fitted attributes | every public fitted attribute |
 | `DampedETS` | public fitted attributes | every public fitted attribute; plus `_one`, `_y`, `_season` |
 | `DecisionTreeClassifier` | digest schema | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)`, `splitter` (when present) |
 | `DecisionTreeRegressor` | digest schema | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)`, `splitter` (when present) |
@@ -89,13 +89,13 @@ private fields a row names), under the class name followed by `#training`.
 | `ElasticNetCV` | public fitted attributes | every public fitted attribute |
 | `EllipticEnvelope` | public fitted attributes | every public fitted attribute; plus `_precision`, `_seed`, `_draws` |
 | `ExperimentalTwoLevelFeatureFreq` | save schema (answer members) | `format`, `numeric_mode`, `estimator`, `loss`, `model`, `meta`, `bias`, `category_map` (when present), `feature_importances` (when present) |
-| `ExponentialAFTFitter` | no `digest_` | the class is not on the shared estimator base |
+| `ExponentialAFTFitter` | public fitted attributes | every public fitted attribute; `training_digest_` also `score_`, `log_likelihood_`, `AIC_`, `BIC_`, `iterations_` |
 | `ExponentialSmoothing` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `seasonal`, `initialization_method`, `components`, `alpha`, `beta`, `gamma`, `meta`, `eps` |
 | `ExtraTreesClassifier` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
 | `ExtraTreesRegressor` | save schema (answer members) | `format`, `estimator`, `device`, `offsets`, `colid`, `quesval`, `left_child`, `leaves`, `meta`, `classes`, `(step forest_engine)` |
 | `FactorAnalysis` | public fitted attributes | every public fitted attribute |
 | `FastICA` | public fitted attributes | every public fitted attribute; plus `_whiten` |
-| `FineGrayFitter` | no `digest_` | the class is not on the shared estimator base |
+| `FineGrayFitter` | public fitted attributes | every public fitted attribute; `training_digest_` also `score_`, `log_likelihood_`, `log_likelihood_null_`, `AIC_partial_`, `concordance_index_`, `iterations_` |
 | `FlowSOM` | public fitted attributes | every public fitted attribute |
 | `GARCH` | public fitted attributes | every public fitted attribute; plus `_one`, `_y`, `_fc` |
 | `GRUClassifier` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `hidden_size`, `num_layers`, `output`, `bidirectional`; `training_digest_` also `_optimizer_state_`, `_source_state_`, `_stream_monitor_` |
@@ -114,7 +114,7 @@ private fields a row names), under the class name followed by `#training`.
 | `Harmony` | public fitted attributes | every public fitted attribute |
 | `HighlyVariableGenes` | public fitted attributes | every public fitted attribute |
 | `HuberRegressor` | public fitted attributes | every public fitted attribute |
-| `IPWEstimator` | no `digest_` | the class is not on the shared estimator base |
+| `IPWEstimator` | public fitted attributes | every public fitted attribute |
 | `IVFIndex` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `meta`, `centers`, `center_norms`, `list_offsets`, `list_indices`, `list_data` |
 | `IVFPQIndex` | public fitted attributes | every public fitted attribute |
 | `IVFRaBitQIndex` | public fitted attributes | every public fitted attribute |
@@ -139,6 +139,7 @@ private fields a row names), under the class name followed by `#training`.
 | `LabelEncoder` | public fitted attributes | every public fitted attribute; plus `_classes`, `_cats` |
 | `LabelPropagation` | public fitted attributes | every public fitted attribute; plus `_classical_raw_graph`; parameters `kernel`, `gamma`, `n_neighbors` |
 | `LabelSpreading` | public fitted attributes | every public fitted attribute; plus `_classical_raw_graph`; parameters `kernel`, `gamma`, `n_neighbors` |
+| `LanguageModelInference` | own walk | the trainer's digest_ walk over its float32 parameters and shape (one digest for a trained model and its CPU inference) |
 | `Lars` | public fitted attributes | every public fitted attribute |
 | `Lasso` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `coef`, `intercept`, `hyper`, `meta` |
 | `LassoCV` | public fitted attributes | every public fitted attribute |
@@ -152,11 +153,11 @@ private fields a row names), under the class name followed by `#training`.
 | `LocalOutlierFactor` | public fitted attributes | every public fitted attribute; plus `_fit_X`, `_fit_dist`, `_lrd`; parameters `novelty` |
 | `LocallyLinearEmbedding` | public fitted attributes | every public fitted attribute; plus `_fit_X`, `_knn` |
 | `Log1pTransformer` | public fitted attributes | every public fitted attribute |
-| `LogLogisticAFTFitter` | no `digest_` | the class is not on the shared estimator base |
-| `LogNormalAFTFitter` | no `digest_` | the class is not on the shared estimator base |
+| `LogLogisticAFTFitter` | public fitted attributes | every public fitted attribute; `training_digest_` also `score_`, `log_likelihood_`, `AIC_`, `BIC_`, `iterations_` |
+| `LogNormalAFTFitter` | public fitted attributes | every public fitted attribute; `training_digest_` also `score_`, `log_likelihood_`, `AIC_`, `BIC_`, `iterations_` |
 | `LogisticRegression` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `w`, `classes`, `meta` |
 | `LogisticRegressionCV` | public fitted attributes | every public fitted attribute |
-| `LogisticRegressionPropensityModel` | no `digest_` | the class is not on the shared estimator base |
+| `LogisticRegressionPropensityModel` | public fitted attributes | every public fitted attribute |
 | `Louvain` | public fitted attributes | every public fitted attribute |
 | `MDS` | public fitted attributes | every public fitted attribute; plus `_norm` |
 | `MLPClassifier` | public fitted attributes | every public fitted attribute; plus `_y_1d`; parameters `activation`; `training_digest_` also `_optimizer_state_` |
@@ -224,7 +225,7 @@ private fields a row names), under the class name followed by `#training`.
 | `SGDClassifier` | public fitted attributes | every public fitted attribute |
 | `SGDOneClassSVM` | public fitted attributes | every public fitted attribute |
 | `SGDRegressor` | public fitted attributes | every public fitted attribute |
-| `SLearner` | no `digest_` | the class is not on the shared estimator base |
+| `SLearner` | public fitted attributes | every public fitted attribute |
 | `STL` | public fitted attributes | every public fitted attribute |
 | `SVC` | save schema (answer members) | `format`, `estimator`, `numeric_mode`, `kernel`, `gamma`, `dual_coef`, `support_vectors`, `support`, `intercept`, `classes`, `labels`, `hyper`, `meta` (when present), `coef0` (when present), `prob_ab` (when present), `meta` (when present), `labels` (when present), `shape` (when present), `break_ties` (when present), `pair_meta` (when present), `pair_b` (when present), `pair_support` (when present), `pair_dual` (when present), `pair_sv` (when present) |
 | `SVGP` | public fitted attributes | every public fitted attribute; plus `_alpha`, `_C` |
@@ -235,6 +236,7 @@ private fields a row names), under the class name followed by `#training`.
 | `Sequential` | public fitted attributes | every public fitted attribute; plus `_layers`, `_sample_shape`, `_fit_loss`, `_y_1d`; `training_digest_` also `_fit_state`, `_curve`, `_fit_batch`, `_fit_shuffle`, `_target`, `_param_groups` |
 | `SimpleImputer` | public fitted attributes | every public fitted attribute; plus `_fill`, `_keep`, `_indicator` |
 | `SkewedChi2Sampler` | public fitted attributes | every public fitted attribute; plus `_random_weights`; parameters `skewedness` |
+| `SmallByteLanguageModelTrainer` | own walk | `parameters` (float32) and `shape` (the nine model dimensions and the chunked-head word); training_digest_: `completed_steps`, `m`, `v` |
 | `SparseCoder` | public fitted attributes | every public fitted attribute; parameters `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_alpha`, `split_sign`, `positive_code`, `transform_max_iter` |
 | `SparsePCA` | public fitted attributes | every public fitted attribute; parameters `ridge_alpha` |
 | `SparseRandomProjection` | public fitted attributes | every public fitted attribute; plus `_rp_components` |
@@ -244,7 +246,7 @@ private fields a row names), under the class name followed by `#training`.
 | `StackingClassifier` | public fitted attributes | every public fitted attribute; plus `_widths_`, `_binary` |
 | `StackingRegressor` | public fitted attributes | every public fitted attribute; plus `_widths_`, `_binary` |
 | `StandardScaler` | public fitted attributes | every public fitted attribute |
-| `TLearner` | no `digest_` | the class is not on the shared estimator base |
+| `TLearner` | public fitted attributes | every public fitted attribute |
 | `TSNE` | public fitted attributes | every public fitted attribute |
 | `TargetEncoder` | public fitted attributes | every public fitted attribute; plus `_T`, `_cmax`, `_enc`, `_meta` |
 | `Theta` | public fitted attributes | every public fitted attribute; plus `_one`, `_y` |
@@ -257,11 +259,11 @@ private fields a row names), under the class name followed by `#training`.
 | `VariogramModel` | no `digest_` | the class is not on the shared estimator base |
 | `VotingClassifier` | public fitted attributes | every public fitted attribute |
 | `VotingRegressor` | public fitted attributes | every public fitted attribute |
-| `WeibullAFTFitter` | no `digest_` | the class is not on the shared estimator base |
-| `XLearner` | no `digest_` | the class is not on the shared estimator base |
-| `conformal.ConformalizedQuantileRegressor` | no `digest_` | the class is not on the shared estimator base |
-| `conformal.SplitConformalClassifier` | no `digest_` | the class is not on the shared estimator base |
-| `conformal.SplitConformalRegressor` | no `digest_` | the class is not on the shared estimator base |
+| `WeibullAFTFitter` | public fitted attributes | every public fitted attribute; `training_digest_` also `score_`, `log_likelihood_`, `AIC_`, `BIC_`, `iterations_` |
+| `XLearner` | public fitted attributes | every public fitted attribute |
+| `conformal.ConformalizedQuantileRegressor` | public fitted attributes | every public fitted attribute |
+| `conformal.SplitConformalClassifier` | public fitted attributes | every public fitted attribute |
+| `conformal.SplitConformalRegressor` | public fitted attributes | every public fitted attribute |
 | `mixedmodels.GEE` | no `digest_` | the class is not on the shared estimator base |
 | `mixedmodels.MixedGLM` | no `digest_` | the class is not on the shared estimator base |
 | `mixedmodels.MixedLM` | no `digest_` | the class is not on the shared estimator base |

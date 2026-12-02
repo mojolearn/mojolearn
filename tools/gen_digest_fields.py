@@ -225,11 +225,40 @@ def _merged(name, value):
     if name not in _ROW_TABLES:
         return table
     for path in sorted(PACKAGE.glob("_digest_rows_*.py")):  # glue: the fixed rows modules, in name order
+        env = {}
         for node in ast.parse(path.read_text()).body:
-            if (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
-                    and node.targets[0].id == name):
-                table.update(ast.literal_eval(node.value))
+            if not (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)):
+                continue
+            try:
+                env[node.targets[0].id] = _rows_literal(node.value, env)
+            except ValueError:
+                if node.targets[0].id == name:
+                    raise
+                continue
+            if node.targets[0].id == name:
+                table.update(env[name])
     return table
+
+
+def _rows_literal(node, env):
+    """A rows module's literal, also reading the module's own earlier literal constants by name and `+` between
+    two tuples (lane post090-consolidate, 2026-12-02: `_digest_rows_mixedmodels.py` builds its rows from `_COEFS` and
+    `_RE`, which `ast.literal_eval` refuses). Still nothing imported and nothing run."""
+    if isinstance(node, ast.Name):
+        if node.id not in env:
+            raise ValueError("unknown name %r in a digest rows module" % node.id)
+        return env[node.id]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _rows_literal(node.left, env), _rows_literal(node.right, env)
+        if not (isinstance(left, tuple) and isinstance(right, tuple)):
+            raise ValueError("only tuple + tuple is read in a digest rows module")
+        return left + right
+    if isinstance(node, ast.Dict):
+        return {_rows_literal(k, env): _rows_literal(v, env) for k, v in zip(node.keys, node.values)}
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        items = [_rows_literal(x, env) for x in node.elts]
+        return tuple(items) if isinstance(node, ast.Tuple) else (items if isinstance(node, ast.List) else set(items))
+    return ast.literal_eval(node)
 
 
 def tables():
