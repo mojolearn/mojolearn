@@ -45,6 +45,7 @@ and the card use.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.classical_fast_nvamd import CF_KM_FAST_PTR_IN
 from core.fold_x_device import fold_x_fill
 from std.sys.compile import is_defined
 from core.transfer import transfer_download_f32_list, transfer_upload_list
@@ -292,7 +293,9 @@ def _upload(
 comptime KM_IDN_PTR_IN = _CTX_MODE == _CTX_IDENTICAL
 # TOMBSTONE: MOJOLEARN_KM_FAST_PTR_IN_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-06-base-cluster-kernel; code recoverable at 484c3ee4ab.
 # Restore: git apply experiments/removed/MOJOLEARN_KM_FAST_PTR_IN_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KM_FAST_PTR_IN = KM_IDN_PTR_IN or (_CTX_MODE == _NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
+# lane fast-2-classical (2026-12-02): `or CF_KM_FAST_PTR_IN` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KM_FAST_PTR_IN = (KM_IDN_PTR_IN or (_CTX_MODE == _NUMERIC_FAST and TARGET_HAS_APPLE_GPU)) or CF_KM_FAST_PTR_IN
 
 #: fam-kernel-gp (2026-10-04), IDENTICAL, ON by default
 #: (FAST keeps the appends): `_download` fills a list of the final length 8 floats a step instead of n

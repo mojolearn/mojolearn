@@ -9,6 +9,7 @@ the download; here it is one launch (one thread per label) and the download
 lands in the result's own memory. Integer work: no bit moves.
 """
 
+from core.classical_fast_nvamd import CF_IDN_SPECTRAL_LABELS_DEVICE
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -20,7 +21,9 @@ comptime LABELS_TPB = 256
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_SPECTRAL_LABELS_DEVICE_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at d51b4bf33f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SPECTRAL_LABELS_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_SPECTRAL_LABELS_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SPECTRAL_LABELS_DEVICE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_SPECTRAL_LABELS_DEVICE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SPECTRAL_LABELS_DEVICE
 
 
 def labels_u32_to_i32_kernel(

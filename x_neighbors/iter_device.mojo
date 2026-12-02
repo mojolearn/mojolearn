@@ -11,6 +11,7 @@ same values; only the stopping sum crosses back, one float per iteration,
 compared in double exactly as Python compared it. The CPU column runs the
 same loop over the items (`x_neighbors/iter_host.mojo`).
 """
+from core.classical_fast_nvamd import CF_XN_KNN_IDN, CF_LP_IDN_RESIDENT, CF_SVGP_GATE_ON, CF_SVGP_FAST_RBFTILE, CF_SVGP_FAST_BLKCHOL, CF_XN_NC_CHUNKED
 from x_neighbors.items import matmul_item
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -923,7 +924,9 @@ comptime KNN_TILE_MAX_D = 64
 #: tile); in the row kernel the check runs every 8 features.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 6837570bd9.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
-comptime _XN_KNN_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_XN_KNN_IDN` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime _XN_KNN_IDN = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_XN_KNN_IDN
 # TOMBSTONE: MOJOLEARN_IDN_XN_KNN_LEAN_OFF (old path: four ftz per pair-feature in the IDENTICAL fused k-NN; no A/B row) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 50df4c2ba5.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_XN_KNN_LEAN_OFF.patch; record in docs/TOMBSTONES.md.
 comptime XN_KNN_LEAN = _XN_KNN_IDN
@@ -2082,7 +2085,9 @@ def op_ocsvm_labels(
 #: -0.10602). The per-cell kernel stays where neither tiled switch is on.
 # TOMBSTONE: MOJOLEARN_SVGP_FAST_RBFTILE_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 9152d5f19c.
 # Restore: git apply experiments/removed/MOJOLEARN_SVGP_FAST_RBFTILE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVGP_FAST_RBFTILE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SVGP_FAST_RBFTILE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SVGP_FAST_RBFTILE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVGP_FAST_RBFTILE
 #: X6 (IDENTICAL, every vendor; lane ml-cluster-nbrs 2026-10-04): the same
 #: tiled launch. Each cell is `kernel_item`'s K_RBF chain (`_sub`, the pinned
 #: `identical_mul_add`, features ascending from +0 over exactly d) and
@@ -2237,9 +2242,11 @@ def svgp_b32_select_kernel(flag: FP, b32: FP, bh: FP, bl: FP, mm_: Int64):
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_GATES_OFF (old path umbrella; non-owner site) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 02653ea11e.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GATES_OFF.expdel2-15-cluster.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_SVGP_GATE_ON` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime _SVGP_GATE_ON = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or (
     GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-)
+) or CF_SVGP_GATE_ON
 # TOMBSTONE: MOJOLEARN_SVGP_FAST_SYMTILE_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 614ccc0790.
 # Restore: git apply experiments/removed/MOJOLEARN_SVGP_FAST_SYMTILE_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SVGP_FAST_SYMTILE = _SVGP_GATE_ON
@@ -2383,7 +2390,9 @@ def svgp_ff_fin_tree_kernel(w: FP, info: FP, nbn_: Int64, nbm_: Int64, nf: Float
 #: The words only move with FAST's free contraction.
 # TOMBSTONE: MOJOLEARN_SVGP_FAST_BLKCHOL_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 4b8e9ee649.
 # Restore: git apply experiments/removed/MOJOLEARN_SVGP_FAST_BLKCHOL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVGP_FAST_BLKCHOL = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SVGP_FAST_BLKCHOL` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SVGP_FAST_BLKCHOL = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SVGP_FAST_BLKCHOL
 #: X5 (IDENTICAL, every vendor; lane ml-cluster-nbrs 2026-10-04): the same
 #: panel factor. Its chains are `_chol_col`'s through the shared ff helpers
 #: (x_linear/ff.mojo: two_prod and ff_mul on the pinned `fmad`), k ascending,
@@ -3076,7 +3085,9 @@ def nc_std_kernel(x: FP, lab: IP, cent: FP, std: FP, n_: Int64, d_: Int64, nc_: 
 #: arithmetic in the `comptime if XN_NC_IDN_CHUNKED` arms below; the host
 #: column folds the same chunks.
 from x_neighbors.items import XN_NC_IDN_CHUNKED, XN_NC_CHUNK_ROWS
-comptime XN_NC_CHUNKED = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or XN_NC_IDN_CHUNKED
+# lane fast-2-classical (2026-12-02): `or CF_XN_NC_CHUNKED` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime XN_NC_CHUNKED = ((GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or XN_NC_IDN_CHUNKED) or CF_XN_NC_CHUNKED
 comptime NCC_ROWS = XN_NC_CHUNK_ROWS
 
 
@@ -3337,7 +3348,9 @@ from checks.mode_policy import KERNEL_FORM_LEGACY_FAST as LPK_FAST_BUILD
 #: device, `lp_knn_product_item`, `lp_clamp_item` / `ls_clamp_item`. The
 #: stop flag gates the later launches of the batch; LPK_BATCH iterations per
 #: drain. The host column runs the same items (x_neighbors/iter_host.mojo).
-comptime LP_IDN_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_LP_IDN_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime LP_IDN_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_LP_IDN_RESIDENT
 
 
 # TOMBSTONE: x_neighbors_lp_fast_resident (dead export: always 1, the resident kNN-graph loop is the only path) deleted 2026-11-09 by lane/n3b-sgd-on-program-fit; code recoverable at 5b5490960d.

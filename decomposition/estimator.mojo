@@ -31,6 +31,7 @@ separate the Gram from the eigensolver and it needs one line inside
 decomposition lane's file; left for that lane.
 """
 
+from core.classical_fast_nvamd import CF_TSVD_ONE_UPLOAD
 from max.gpu.host import DeviceContext
 
 from max.gpu import block_dim, block_idx, thread_idx
@@ -729,7 +730,9 @@ def _tsvd_explained_tail(
 #: array). FAST, which keeps its pooled pair, runs the two calls in order.
 # TOMBSTONE: MOJOLEARN_IDN_TSVD_ONE_UPLOAD_OFF (old path of the CONFIRMED default) deleted 2026-11-15 by lane/expdel2-05-base; code recoverable at 34a0226192.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSVD_ONE_UPLOAD_OFF.patch; record in docs/TOMBSTONES.md.
-comptime TSVD_ONE_UPLOAD = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_TSVD_ONE_UPLOAD` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime TSVD_ONE_UPLOAD = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_TSVD_ONE_UPLOAD
 
 
 def tsvd_fit_explained_host(

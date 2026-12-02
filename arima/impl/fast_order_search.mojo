@@ -45,6 +45,7 @@ log-likelihood; it is now that value rounded once to float32, on every
 vendor, and the host column takes the same formula
 (`bindings/hotpath_helpers.mojo::ic_running_min_f32_host_binding`).
 """
+from core.classical_fast_nvamd import CF_ARIMA_FAST_SEARCH_REUSE
 from std.math import inf, isfinite
 from max.gpu import block_dim, block_idx, thread_idx
 from std.sys.compile import is_defined
@@ -122,10 +123,12 @@ comptime ORDER_TPB = 128
 #: 16386.5 -> 9872.2 ms (0.602x), forecast_rmse identical. Apple only, NVIDIA/AMD never measured (FAST is Apple
 #: only). IDENTICAL is untouched on every vendor and the host column (the mode term below is False there): no
 #: IDENTICAL bit changes. The old positive define is refused in core/experiment_guards_series.mojo.
+# lane fast-2-classical (2026-12-02): `or CF_ARIMA_FAST_SEARCH_REUSE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime ARIMA_FAST_SEARCH_REUSE = (
     ARIMA_ORDER_BATCH and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
     and not is_defined["MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF"]()
-)
+) or CF_ARIMA_FAST_SEARCH_REUSE
 
 
 

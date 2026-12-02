@@ -32,6 +32,7 @@ their 32 on every vendor and no `kernel_matrix` row is needed for it.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
+from core.classical_fast_nvamd import CF_IDN_MST_ON
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
@@ -64,7 +65,9 @@ still runs one 32-thread block per row, and so does ours."""
 #: every stage below is integer.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its term here: every switch below off at once) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at 374d02eb9f.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-11-cluster.patch.
-comptime _IDN_MST_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_MST_ON` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime _IDN_MST_ON = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_MST_ON
 
 #: `label_prop` without a readback. The round's kept edges are a forest
 #: over the supervertices (one out-edge per color at most; of a mutual pair

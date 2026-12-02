@@ -73,6 +73,7 @@ which is why `n_probe == n_lists` reduces to brute force exactly rather
 than approximately. Read `ivf/checks/list_layout.mojo`'s header before
 changing anything about that order.
 """
+from core.classical_fast_nvamd import CF_IVF_IDN_DEVICE_SQRT
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -219,7 +220,9 @@ comptime IVF_IDENTICAL_SCAN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_IVF_DEVICE_SQRT_OFF (old host root walk under IDENTICAL, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 0faa031c3c.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_IVF_DEVICE_SQRT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IVF_IDN_DEVICE_SQRT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IVF_IDN_DEVICE_SQRT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IVF_IDN_DEVICE_SQRT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IVF_IDN_DEVICE_SQRT
 
 
 def ivf_sqrt_kernel(dist: MutPointer[Float32, MutAnyOrigin], n_: Int32):

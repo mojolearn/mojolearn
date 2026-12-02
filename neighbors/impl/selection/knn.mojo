@@ -72,6 +72,7 @@ WHAT IS NOT HERE
   queue. Scheduling, not numeric.
 """
 
+from core.classical_fast_nvamd import CF_KNN_IDN_DIRECT_RELABEL
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -98,7 +99,9 @@ from neighbors.impl.selection.distance_weights import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_KNN_DIRECT_RELABEL_OFF (old make_monotonic relabel under IDENTICAL, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 33130c2d0a.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_KNN_DIRECT_RELABEL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime KNN_IDN_DIRECT_RELABEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_KNN_IDN_DIRECT_RELABEL` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime KNN_IDN_DIRECT_RELABEL = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_KNN_IDN_DIRECT_RELABEL
 
 #: lane/fam2-neighbors (2026-10-04), IDENTICAL on every vendor, default ON:
 #: weights='distance' computes the weights in a kernel

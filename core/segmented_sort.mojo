@@ -83,6 +83,7 @@ DEVIATION 111 covers this whole file; its text is in `quantiles.mojo`
 beside the call it replaces.
 """
 
+from core.classical_fast_nvamd import CF_IDN_SEG_RADIX8, CF_SEG_SUMS_BLOCK_SCAN
 from core.launch_log import log_launch
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.primitives.block import prefix_sum
@@ -108,7 +109,9 @@ comptime SORT_BLOCK = 512
 #: (lane/apple-fast-rfet-scan @ 500168cfe).
 # TOMBSTONE: MOJOLEARN_SEG_SUMS_SERIAL (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 28ac8cfd29.
 # Restore: git apply experiments/removed/MOJOLEARN_SEG_SUMS_SERIAL.patch; record in docs/TOMBSTONES.md.
-comptime SEG_SUMS_BLOCK_SCAN = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SEG_SUMS_BLOCK_SCAN` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SEG_SUMS_BLOCK_SCAN = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SEG_SUMS_BLOCK_SCAN
 comptime SEG_SUMS_TPB = 256
 
 #: `8 * sizeof(T)` for `T = float`, i.e. their `end_bit`
@@ -131,7 +134,9 @@ comptime FLOAT32_KEY_BITS = 32
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEG_RADIX8_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 7d3bf6d8e8.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-04-base.patch; record in docs/TOMBSTONES.md.
-comptime IDN_SEG_RADIX8 = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SEG_RADIX8` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_SEG_RADIX8 = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SEG_RADIX8
 comptime R8_BITS = 8
 comptime R8_BINS = 256
 comptime R8_PASSES = FLOAT32_KEY_BITS // R8_BITS

@@ -25,6 +25,7 @@ labels), so a fit returns what the copying path returns. Unit weights only
 (weights return False and the binding takes the copying path).
 IDENTICAL compiles none of this.
 """
+from core.classical_fast_nvamd import CF_MBK_IDN_RESIDENT
 from max.gpu.host import DeviceBuffer
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
@@ -87,7 +88,9 @@ comptime MBK_NONFINITE_MSG = "mojolearn: X contains NaN or infinity"
 #: AMD 0.423), taxi 0.555 (NV 0.421, AMD 0.690); same bits; runs v0107/a1689 vs A v0106/a1688.
 # TOMBSTONE: MOJOLEARN_IDN_MBK_RESIDENT_OFF (old path: the IDENTICAL copying MiniBatchKMeans fit; EXP:2050 KEEP, promoted 2026-10-11 on NVIDIA and AMD) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at ddca540bed.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_MBK_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MBK_IDN_RESIDENT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_MBK_IDN_RESIDENT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime MBK_IDN_RESIDENT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_MBK_IDN_RESIDENT
 #: the binding scans X on the device (Python skips its host scan)
 comptime MBK_DEVSCAN_ANY = MBK_FAST_DEVSCAN or MBK_IDN_RESIDENT
 

@@ -25,6 +25,7 @@ Shared memory: GP_VAR_PTS * GP_VAR_SEGS floats = 1 KiB, a static page far
 below every vendor's per-block limit (the fits gate is the comptime assert
 in the kernels).
 """
+from core.classical_fast_nvamd import CF_GP_IDN_VAR_SEG
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -36,7 +37,9 @@ from checks.numerics import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-19-kernel.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_GP_VAR_SEG_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 87c68144e3.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GP_VAR_SEG_OFF.patch; record in docs/TOMBSTONES.md.
-comptime GP_IDN_VAR_SEG = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_GP_IDN_VAR_SEG` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime GP_IDN_VAR_SEG = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_GP_IDN_VAR_SEG
 comptime GP_VAR_SEGS = 8
 comptime GP_VAR_PTS = 32
 comptime GP_VAR_SMEM_FLOATS = GP_VAR_SEGS * GP_VAR_PTS

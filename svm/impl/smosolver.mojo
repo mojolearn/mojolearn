@@ -65,6 +65,7 @@ float `diff`: `diff > diff_prev * 1.5` and `abs(diff - diff_prev) < 0.001
 NaN throw is the same sentence.
 """
 
+from core.classical_fast_nvamd import CF_SVM_IDN_NAN_SCAN_ONE
 from core.device_plan import DevicePlan
 from std.builtin.sort import sort
 from max.gpu import block_dim, block_idx, thread_idx
@@ -174,7 +175,9 @@ comptime SVM_IDN_FUSED_UPDATE_F = (
 #: same verdict on the same words; no arithmetic.
 # TOMBSTONE: MOJOLEARN_SVM_IDN_NAN_SCAN_ONE_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear; the MOJOLEARN_IDN_ALL_OFF term goes with it here; code recoverable at 788f90f025.
 # Restore: git apply experiments/removed/MOJOLEARN_SVM_IDN_NAN_SCAN_ONE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime SVM_IDN_NAN_SCAN_ONE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_SVM_IDN_NAN_SCAN_ONE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SVM_IDN_NAN_SCAN_ONE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_SVM_IDN_NAN_SCAN_ONE
 
 
 def flag_nan2_f32_kernel(

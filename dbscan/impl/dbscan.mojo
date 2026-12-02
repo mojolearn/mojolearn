@@ -41,6 +41,7 @@ few thousand rows. Upstream never guesses: it queries the device, subtracts
 the dataset, takes 80% of what is left, and divides by a per-row estimate.
 """
 
+from core.classical_fast_nvamd import CF_IDN_DBSCAN_DIRECT_CORE_OUT
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
@@ -73,7 +74,9 @@ from dbscan.impl.neighbors.epsilon_neighborhood import DBSCAN_METRIC_L2
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 251c5ffa6d.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DBSCAN_DIRECT_OUT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_DBSCAN_DIRECT_CORE_OUT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_DIRECT_CORE_OUT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DBSCAN_DIRECT_CORE_OUT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DBSCAN_DIRECT_CORE_OUT
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 75ea427c34.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.

@@ -42,6 +42,7 @@ the sums: pairwise instead of row order, never less accurate.
                                threadgroup memory per tile (K <= KT
                                classes), then the class means.
 """
+from core.classical_fast_nvamd import CF_SELECT_FAST_APPLE
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from std.sys.compile import is_defined
@@ -59,7 +60,9 @@ from x_prep.stats import f_sf, pos_inf, F32_MAX
 #: (-D MOJOLEARN_SELECT_FREG is harmless).
 #: SELECT_FCLS is the FAST + Apple default since the M3 A/B (select-f-classif taxi
 #: 131.4 -> 17.5 ms, -87%, n_selected same) (-D MOJOLEARN_SELECT_FCLS is harmless).
-comptime SELECT_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_SELECT_FAST_APPLE` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime SELECT_FAST_APPLE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_SELECT_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_SELECT_FREG_OFF (old path, EXP:368 KEEP; promoted on Apple (M3) only; NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FREG_OFF.patch; record in docs/TOMBSTONES.md.
 comptime SELECT_FREG = SELECT_FAST_APPLE

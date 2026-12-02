@@ -97,6 +97,7 @@ now IMPLEMENTED below: loop 2 reuses batch 0's CSR from loop 1 and takes the
 one-pass arm for the rest whenever `algo.cuh:119`'s spare guard admits it.
 """
 
+from core.classical_fast_nvamd import CF_IDN_DBSCAN_RBC_DEAD_READS
 from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from std.time import perf_counter_ns
@@ -258,7 +259,9 @@ comptime DBSCAN_RBC_KEEP_COUNTS = (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_DBSCAN_RBC_DEAD_READS_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 7a7bdb9b23.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DBSCAN_RBC_DEAD_READS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_DBSCAN_RBC_DEAD_READS = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_RBC_DEAD_READS` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DBSCAN_RBC_DEAD_READS = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DBSCAN_RBC_DEAD_READS
 
 #: fam2-cluster (2026-10-04), IDENTICAL, every column: the border pass
 #: decides on the device which batches hold a labelled non-core row. One

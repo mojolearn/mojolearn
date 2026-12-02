@@ -12,12 +12,15 @@ switch below ORs into the same `comptime if`.
 """
 
 
+from core.classical_fast_nvamd import CF_IDN_HDB_ON
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its term here: every switch below off at once) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at 18255f368e.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-11-cluster.patch.
-comptime _IDN_HDB_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_HDB_ON` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime _IDN_HDB_ON = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_HDB_ON
 
 # TOMBSTONE: MOJOLEARN_IDN_HDB_ONE_SYNC_OFF (old path: one wait per output download; EXP:1914 owed row withdrawn) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at 3513712600.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_HDB_ONE_SYNC_OFF.patch; record in docs/TOMBSTONES.md.

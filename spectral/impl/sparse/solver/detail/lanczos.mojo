@@ -159,6 +159,7 @@ below `_norm2`). The only refusal left is `lanczos_exhausted_message`. Same
 words on every column and in the host oracle.
 ======================================================================
 """
+from core.classical_fast_nvamd import CF_LANCZOS_ID_DEV, CF_IDN_SPECTRAL_VECS_DEVICE
 from checks.numerics import identical_mul
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -1355,7 +1356,9 @@ def lanczos_restart_fast(
 #: is the pinned step's; only the per-step waits and read-backs are gone.
 # TOMBSTONE: MOJOLEARN_LANCZOS_ID_DEV_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 3f2857a7e3.
 # Restore: git apply experiments/removed/MOJOLEARN_LANCZOS_ID_DEV_OFF.patch; record in docs/TOMBSTONES.md.
-comptime LANCZOS_ID_DEV = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()
+# lane fast-2-classical (2026-12-02): `or CF_LANCZOS_ID_DEV` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime LANCZOS_ID_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()) or CF_LANCZOS_ID_DEV
 #: LANCZOS_ID_DEV runs the per-element launches of a step fused (the same
 #: words, element by element, in the same order).
 # TOMBSTONE: MOJOLEARN_LANCZOS_ID_DEV_FUSE_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at b768ccf192.
@@ -2297,7 +2300,9 @@ def lanczos_restart_pooled(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_SPECTRAL_VECS_DEVICE_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at f32202b277.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SPECTRAL_VECS_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_SPECTRAL_VECS_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SPECTRAL_VECS_DEVICE` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_SPECTRAL_VECS_DEVICE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and has_accelerator()) or CF_IDN_SPECTRAL_VECS_DEVICE
 
 
 def lanczos_v0_kernel(

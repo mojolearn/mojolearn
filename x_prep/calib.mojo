@@ -41,6 +41,7 @@ once per program:
 Integer words (codes, folds, ranks, counts) are read and written with
 ldi / sti; the statistics are float32 through the lane's add/sub/mul/div.
 """
+from core.classical_fast_nvamd import CF_CALIB_FOLDS
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from x_prep.common import FP, IP, p, ld, st, ldi, sti
@@ -52,7 +53,9 @@ from x_prep.transform import log1pf
 #: .7553 / logloss .5507 identical)
 # TOMBSTONE: MOJOLEARN_CALIB_GNB_FOLDS_OFF (old path of the FAST Apple default, EXP:237 KEPT 24ed76679; FAST is Apple only, no NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 8bfe803d02.
 # Restore: git apply experiments/removed/MOJOLEARN_CALIB_GNB_FOLDS_OFF.patch; record in docs/TOMBSTONES.md.
-comptime CALIB_FOLDS = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_CALIB_FOLDS` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime CALIB_FOLDS = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_CALIB_FOLDS
 #: words per Platt problem in STATE: A, B, fval, done, hi, lo, da, db, gd, nrows
 comptime CAL_ST = 10
 #: the Platt line search's step lengths 1, 1/2, .., 2^-(CAL_LS - 1)

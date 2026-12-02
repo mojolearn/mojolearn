@@ -8,6 +8,7 @@ one positive word per row, avoiding one lookup/division per dense output cell.
 Lane idn-int-prep (2026-10-04): IDENTICAL takes the same bundle on every vendor
 and in the host column (IDN_LABEL below); FAST off Apple is unchanged.
 """
+from core.classical_fast_nvamd import CF_IDN_LABEL
 from max.gpu import block_idx, block_dim, thread_idx
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
@@ -32,7 +33,9 @@ comptime LABEL_DIRECT = _FAST_APPLE
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LABEL_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path umbrella; EXP:2438 deleted, the resident defaults kept) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 51e7b6d7ec.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-22-linear.patch
-comptime IDN_LABEL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_LABEL` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_LABEL = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_LABEL
 comptime LABEL_PRESENT = LABEL_DIRECT or IDN_LABEL
 comptime LABEL_SCATTER = LABEL_DIRECT or IDN_LABEL
 

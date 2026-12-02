@@ -29,6 +29,7 @@ synchronize per group); a done seed's blocks return at once. The addends
 are the team kernel's; the order of the sum is not (bits move under FAST;
 the paired quality check holds). IDENTICAL compiles none of this.
 """
+from core.classical_fast_nvamd import CF_MEANSHIFT_FAST_GRID
 from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from std.sys.compile import is_defined
@@ -45,7 +46,9 @@ from x_cluster.bodies import FPtr, IPtr
 # .4035 unchanged.
 # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MEANSHIFT_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-01-cluster; code recoverable at 2255b408f8.
 # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MEANSHIFT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime MEANSHIFT_FAST_GRID = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+# lane fast-2-classical (2026-12-02): `or CF_MEANSHIFT_FAST_GRID` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime MEANSHIFT_FAST_GRID = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MEANSHIFT_FAST_GRID
 comptime MSG_TPB = 256
 # AFCL-G12: NEVER RUN — PENDING MEASUREMENT; uncompiled and unverified.
 # Two row passes per block amortize center staging and halve the partial

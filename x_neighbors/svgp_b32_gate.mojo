@@ -41,6 +41,7 @@ contract (gemm/contract.mojo), and the host runs the same gate cells.
 Cells only here (no GPU import): x_neighbors/iter_host.mojo imports them for
 the host column, x_neighbors/iter_device.mojo wraps them in kernels.
 """
+from core.classical_fast_nvamd import CF_IDN_SVGP_B_FP32_GATED
 from x_neighbors.items import FP
 from checks.numerics import ftz, identical_div, identical_mul_add, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.cells import chol_diag, div0, sqrt0
@@ -50,7 +51,9 @@ from glm.impl.gram_solve_cells import gs_pivot_trusted
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-10-cluster.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_SVGP_B_FP32_GATED_OFF (old path, EXP:2036 KEEP of the PROMOTED default) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 84842e7d45.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SVGP_B_FP32_GATED_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_SVGP_B_FP32_GATED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SVGP_B_FP32_GATED` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_SVGP_B_FP32_GATED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SVGP_B_FP32_GATED
 
 
 @always_inline

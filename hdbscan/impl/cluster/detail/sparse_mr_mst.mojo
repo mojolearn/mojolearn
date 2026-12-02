@@ -42,6 +42,7 @@ NON-FINITE WEIGHTS. Round 1 searches every point against every other, so
 every edge weight is computed at least once; a NaN or infinite weight is
 reported by its point and refused by name (DEVIATION 1607's rule).
 """
+from core.classical_fast_nvamd import CF_IDN_SMR_RADIX_RANK
 from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 from checks.numerics import identical_sqrt
 from hdbscan.checks.hdbscan_sabotage import mr_scale, mr_max3
@@ -1028,7 +1029,9 @@ def smr_edge_rank_kernel(
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SMR_RADIX_RANK_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its term here, the same old path) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at a5d64c0368.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-11-cluster.patch.
-comptime IDN_SMR_RADIX_RANK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_SMR_RADIX_RANK` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_SMR_RADIX_RANK = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_SMR_RADIX_RANK
 comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
 
 

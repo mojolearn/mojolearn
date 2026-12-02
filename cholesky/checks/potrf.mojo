@@ -295,6 +295,7 @@ The one thing in the RAPIDS trees that IS portable source and IS implemented her
 # =========================================================================
 """
 
+from core.classical_fast_nvamd import CF_IDN_CHOL_ONE_WAIT
 from cholesky.checks.fast_trsm import FTP_MAX_NB, FTS_BLOCK, fast_trsm_panel_kernel, fast_gemm_nt_sub_lower, fast_panel_solve_inv
 from cholesky.checks.chol_fast_tall import CHOL_FAST_TALL, CTL_NB, chol_fast_tall_panel
 from max.gpu import block_dim, block_idx, thread_idx
@@ -1458,7 +1459,9 @@ def _chol_left_launch[GUARD: Bool](
 # saved). A failed factor takes the old tail. Same kernels on the same
 # cells: the same words. -D MOJOLEARN_IDN_CHOL_ONE_WAIT_OFF restores the
 # three waits.
-comptime IDN_CHOL_ONE_WAIT = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not is_defined["MOJOLEARN_IDN_CHOL_ONE_WAIT_OFF"]()
+# lane fast-2-classical (2026-12-02): `or CF_IDN_CHOL_ONE_WAIT` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_CHOL_ONE_WAIT = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not is_defined["MOJOLEARN_IDN_CHOL_ONE_WAIT_OFF"]()) or CF_IDN_CHOL_ONE_WAIT
 
 
 def zero_upper_guarded_kernel(

@@ -64,6 +64,7 @@ reference behaviour is unchanged, cap and all.
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
 
+from core.classical_fast_nvamd import CF_IDN_DBSCAN_CC_GATED
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -96,7 +97,9 @@ comptime MAX_LABEL = Int32(2147483647)
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DBSCAN_CC_GATED_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (its terms here, the same old paths) deleted 2026-11-15 by lane/expdel2-11-cluster; code recoverable at 08bc685fd4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-11-cluster.patch.
-comptime IDN_DBSCAN_CC_GATED = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DBSCAN_CC_GATED` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DBSCAN_CC_GATED = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DBSCAN_CC_GATED
 
 #: Passes per flag read under `IDN_DBSCAN_CC_GATED`.
 # I14 sourcecbcc8dcd33 (2026-10-06), weak_cc_batched component on disconnected

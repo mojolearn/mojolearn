@@ -62,3 +62,240 @@ comptime CF_HUBER_LBFGS = CLASSICAL_FAST_NVAMD
 comptime CF_RBF_RESIDENT = CLASSICAL_FAST_NVAMD
 comptime CF_MINIBATCH_DEV = CLASSICAL_FAST_NVAMD
 comptime CF_UMAP_FUSED_EPOCH = CLASSICAL_FAST_NVAMD
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Pass 2 (lane fast-2-classical, 2026-12-02; Andrew 2026-12-02: no A/B, what is known faster is THE fast path).
+#
+# (a) Routes `identical` runs on NVIDIA and AMD that are faster than what the fast set ran there: device steps for
+#     host loops, one wait for several, resident kits for download/upload pairs, radix sorts for all-pairs rank
+#     counts, fused or pruned launches. Each gate is `GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or CF_<GATE>`: fast
+#     takes the faster of identical's route and its own. Opened only where the route is plumbing or a parallel form
+#     (no pinned fold or soft-double arithmetic is opened: those stay identical-only), and only where no fast-only
+#     route at the same site wins first.
+# (b) Apple-measured FAST routes whose kernels were read for Apple-only constructs (AIR intrinsics, simdgroup MMA,
+#     unified-memory zero copy, lane-synchronous 32-wide code without a barrier) and have none: block barriers and
+#     atomics only. Kept Apple-only (not opened): every simdgroup-MMA route (fast_mma_knn / _eps / _boruvka,
+#     MCD_BATCH_MMA), the zero-copy inputs (MBK_ZEROCOPY, BISECT_FAST_ZEROCOPY), the AIR-barrier OCSVM step,
+#     LANCZOS_FAST (32-lane warp sum per row), the SVC/SVM width-unrolled kernels (never compiled for NVPTX/AMDGPU),
+#     Apple tuning constants (HW_EST_FAST_BLOCK, tsne RTB, HDB_FAST_APPLE launch bounds) and every opt-in AFCL card.
+# Same rule as pass 1: True only on the NVIDIA and AMD columns of the fast set; False in every identical build and on
+# the host column, so the identical binaries compile the same constants as before.
+#
+#   (a) identical-only route opened                 file
+#     CF_IDN_CHOL_ONE_WAIT                   cholesky/checks/potrf.mojo
+#     CF_KNN_IDN_DIRECT_RELABEL              neighbors/impl/selection/knn.mojo
+#     CF_IDN_BOOT_SELECT                     resample/order_select.mojo
+#     CF_KNN_IDN_VOTE_CACHE                  neighbors/impl/knn/knn.mojo
+#     CF_PCA_RR_EIGH                         decomposition/pca_rr_switch.mojo
+#     CF_TSVD_ONE_UPLOAD                     decomposition/estimator.mojo
+#     CF_IDN_AP_R_TOP2                       x_cluster/device_ops.mojo
+#     CF_IDN_AP_DEVICE_CONV                  x_cluster/device_ops.mojo
+#     CF_IDN_BGMM_MOMENTS_POOL               x_cluster/device_ops.mojo
+#     CF_IDN_OPTICS_FUSED_STEP               x_cluster/device_post.mojo
+#     CF_SVM_IDN_NAN_SCAN_ONE                svm/impl/smosolver.mojo
+#     CF_IDN_MST_ON                          hierarchy/impl/sparse/solver/detail/mst_kernels.mojo
+#     CF_IDN_DENDRO_RADIX_SORT               hierarchy/impl/cluster/detail/dendrogram_device.mojo
+#     CF_IDN_DENDRO_UNION                    hierarchy/impl/cluster/detail/dendrogram_device.mojo
+#     CF_MBK_IDN_RESIDENT                    x_cluster/minibatch_ptr.mojo
+#     CF_IDN_BISECT_DEVICE_SCORES            x_cluster/bisect.mojo
+#     CF_IDN_BISECT_DEVICE_CENTER            x_cluster/bisect.mojo
+#     CF_IDN_LABEL                           x_prep/label_fast.mojo
+#     CF_IDN_NB_ONEPASS                      x_prep/blocked.mojo
+#     CF_IDN_NB_CSR_DENSE                    x_prep/blocked.mojo
+#     CF_IDN_NB_CSR                          x_prep/fastnb_csr.mojo
+#     CF_IDN_NB_CAT_ATOMIC                   x_prep/fastnb.mojo
+#     CF_IDN_XPREP_RADIX                     x_prep/dradix.mojo
+#     CF_IDN_DRADIX_RANGE_PASSES             x_prep/dradix.mojo
+#     CF_IDN_RR_EIGH                         x_prep/host/rr_eigh_host.mojo
+#     CF_GP_IDN_PRESCALE                     gaussian_process/checks/kernels.mojo
+#     CF_GP_IDN_VAR_SEG                      gaussian_process/gp_var_seg.mojo
+#     CF_IVF_IDN_DEVICE_FINITE               ivf/impl/neighbors/ivf_flat/ivf_finite_device.mojo
+#     CF_IVF_IDN_DEVICE_SCALE                ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo
+#     CF_IVF_IDN_DEVICE_SQRT                 ivf/impl/neighbors/ivf_flat/ivf_flat_search.mojo
+#     CF_IDN_DBSCAN_COSINE_DEVICE            dbscan/estimator.mojo
+#     CF_IDN_DBSCAN_DIRECT_OUT               dbscan/estimator.mojo
+#     CF_IDN_DBSCAN_CC_GATED                 dbscan/impl/sparse/detail/csr.mojo
+#     CF_IDN_DBSCAN_RBC_DEAD_READS           dbscan/impl/runner.mojo
+#     CF_IDN_DBSCAN_DIRECT_CORE_OUT          dbscan/impl/dbscan.mojo
+#     CF_LANCZOS_ID_DEV                      spectral/impl/sparse/solver/detail/lanczos.mojo
+#     CF_IDN_SPECTRAL_VECS_DEVICE            spectral/impl/sparse/solver/detail/lanczos.mojo
+#     CF_IDN_SPECTRAL_LABELS_DEVICE          spectral/impl/labels_device.mojo
+#     CF_LABELS_DEVICE_BASE                  core/label_device_steps.mojo
+#     CF_IDN_KMEANS_INIT_PSI_DEVICE          cluster/impl/detail/kmeans.mojo
+#     CF_IDN_SEG_RADIX8                      core/segmented_sort.mojo
+#     CF_IDN_ANN_KNN_PRUNE                   x_ann/knn_device.mojo
+#     CF_IDN_SVGP_B_FP32_GATED               x_neighbors/svgp_b32_gate.mojo
+#     CF_IDN_TRUST_DEV                       metrics/impl/stats/detail/trustworthiness_score.mojo
+#     CF_IDN_TRUST_NO_STAGE                  metrics/impl/stats/detail/trustworthiness_score.mojo
+#     CF_IDN_SIL_NO_WAIT                     metrics/impl/stats/detail/batched/silhouette_score.mojo
+#     CF_XN_KNN_IDN                          x_neighbors/iter_device.mojo
+#     CF_LP_IDN_RESIDENT                     x_neighbors/iter_device.mojo
+#     CF_NC_FIT_LEAN_IDN                     x_neighbors/nan_cells_device.mojo
+#     CF_IDN_CD_RESIDENT                     x_decomp/resident.mojo
+#     CF_IDN_SVD_RESIDENT                    x_decomp/resident.mojo
+#     CF_IDN_LU_RESIDENT                     x_decomp/resident.mojo
+#     CF_IDN_CODE_RESIDENT                   x_decomp/resident.mojo
+#     CF_IDN_EIGH_RESIDENT                   x_decomp/resident.mojo
+#     CF_IDN_LU_RESIDENT_PAIR                x_decomp/s_linalg_fast.mojo
+#     CF_IDN_XD_SWEEP                        x_decomp/device.mojo
+#     CF_IDN_QR_R_DIRECT                     x_decomp/device.mojo
+#     CF_IDN_HDB_ON                          hdbscan/impl/detail/idn_switches.mojo
+#     CF_IDN_SMR_RADIX_RANK                  hdbscan/impl/cluster/detail/sparse_mr_mst.mojo
+#     CF_TS_WY_PAIR                          x_decomp/tsqr_core.mojo
+#     CF_TS_TREE_PAR                         x_decomp/tsqr_core.mojo
+#     CF_RSVD_IDN_TSQR_ORTHO                 x_decomp/tsqr_core.mojo
+#     CF_SELECT_D_IDN                        tsa/impl/select_d_fast.mojo
+#     CF_KPSS_ONE_WAIT                       tsa/impl/select_d_fast.mojo
+#     CF_KPSS_SCAN_BLOCKED                   tsa/impl/timeSeries/stationarity.mojo
+#   (b) Apple-measured route opened                 file
+#     CF_PREP_FAST_MINMAX                    preprocessing/minmax.mojo
+#     CF_CHOL_FAST_DEVIO                     cholesky/estimator.mojo
+#     CF_KM_FAST_PTR_IN                      kernel_methods/estimator.mojo
+#     CF_LU_FAST_STEP1                       x_decomp/lu_fast.mojo
+#     CF_KALMAN_LL_ONLY                      arima/impl/batched_kalman.mojo
+#     CF_KALMAN_FAST_EVAL_WS                 arima/impl/batched_kalman.mojo
+#     CF_ARIMA_FAST_SEARCH_REUSE             arima/impl/fast_order_search.mojo
+#     CF_X0_FAST_LS                          arima/impl/estimate_x0.mojo
+#     CF_X_PREP_POOL_ARENA                   x_prep/device.mojo
+#     CF_PAR_STAGES                          x_prep/device.mojo
+#     CF_DEC_TILE                            x_prep/device.mojo
+#     CF_RR_EIGH                             x_prep/device.mojo
+#     CF_MI_FA                               x_prep/device.mojo
+#     CF_CAT_CLS2_PACK                       x_prep/cat_cls2.mojo
+#     CF_SELECT_FAST_APPLE                   x_prep/select_fast.mojo
+#     CF_CALIB_FOLDS                         x_prep/calib.mojo
+#     CF_PREP2_FAST                          x_prep/fastprep2.mojo
+#     CF_PREP3_FAST_APPLE                    x_prep/prep3.mojo
+#     CF_PT_SCORE_STABLE                     x_prep/pt_center.mojo
+#     CF_MULTIOUT_RIDGE                      glm/impl/ridge_multi.mojo
+#     CF_MEANSHIFT_FAST_GRID                 x_cluster/meanshift_fast.mojo
+#     CF_SGDOC_FAST_TAIL                     x_linear/device.mojo
+#     CF_XL_LARS_FAST_GRAM                   x_linear/device.mojo
+#     CF_X_LINEAR_GRAM_SSE                   x_linear/bayes.mojo
+#     CF_C1_FAST_APPLE                       x_linear/cls1_fast.mojo
+#     CF_LDA_FUSED_SS                        x_decomp/lda_fast.mojo
+#     CF_DECOMP_FAST_LASSO_GRP               x_decomp/lasso_grp.mojo
+#     CF_FA_FAST_APPLE                       x_decomp/fa_fast.mojo
+#     CF_SEG_SUMS_BLOCK_SCAN                 core/segmented_sort.mojo
+#     CF_SVGP_GATE_ON                        x_neighbors/iter_device.mojo
+#     CF_SVGP_FAST_RBFTILE                   x_neighbors/iter_device.mojo
+#     CF_SVGP_FAST_BLKCHOL                   x_neighbors/iter_device.mojo
+#     CF_XN_NC_CHUNKED                       x_neighbors/iter_device.mojo
+#     CF_XN_KPCA_RESIDENT                    x_neighbors/kapprox_dev.mojo
+#     CF_NC_COLMISS_ONLY                     x_neighbors/nan_cells_device.mojo
+#     CF_KFEAT_FAST_APPLE                    x_neighbors/kfeat_dev.mojo
+#     CF_RESAMPLE_FAST_APPLE                 resample/fast_apple.mojo
+#     CF_KDE_FAST_DIRECT_PREP                kde/resident_fit.mojo
+#     CF_IVF_FAST_DEVICE_VALIDATE            ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo
+#     CF_ENETCV_GRID                         x_linear/device.mojo (inline, ElasticNetCV/LassoCV)
+#     CF_XLINEAR_GRAM_ROUTES                 x_linear/device.mojo (inline, Bayes/ARD/LARS Gram)
+#     CF_CLASS_COV_GRID                      x_prep/device.mojo (inline, LDA/QDA class covariance)
+#     CF_RIDGE_GRAM (pass 1) also opens the k-fold RidgeCV fold Gram site in x_linear/device.mojo.
+comptime CF_IDN_CHOL_ONE_WAIT = CLASSICAL_FAST_NVAMD
+comptime CF_KNN_IDN_DIRECT_RELABEL = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_BOOT_SELECT = CLASSICAL_FAST_NVAMD
+comptime CF_KNN_IDN_VOTE_CACHE = CLASSICAL_FAST_NVAMD
+comptime CF_PCA_RR_EIGH = CLASSICAL_FAST_NVAMD
+comptime CF_TSVD_ONE_UPLOAD = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_AP_R_TOP2 = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_AP_DEVICE_CONV = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_BGMM_MOMENTS_POOL = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_OPTICS_FUSED_STEP = CLASSICAL_FAST_NVAMD
+comptime CF_SVM_IDN_NAN_SCAN_ONE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_MST_ON = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DENDRO_RADIX_SORT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DENDRO_UNION = CLASSICAL_FAST_NVAMD
+comptime CF_MBK_IDN_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_BISECT_DEVICE_SCORES = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_BISECT_DEVICE_CENTER = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_LABEL = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_NB_ONEPASS = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_NB_CSR_DENSE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_NB_CSR = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_NB_CAT_ATOMIC = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_XPREP_RADIX = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DRADIX_RANGE_PASSES = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_RR_EIGH = CLASSICAL_FAST_NVAMD
+comptime CF_GP_IDN_PRESCALE = CLASSICAL_FAST_NVAMD
+comptime CF_GP_IDN_VAR_SEG = CLASSICAL_FAST_NVAMD
+comptime CF_IVF_IDN_DEVICE_FINITE = CLASSICAL_FAST_NVAMD
+comptime CF_IVF_IDN_DEVICE_SCALE = CLASSICAL_FAST_NVAMD
+comptime CF_IVF_IDN_DEVICE_SQRT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DBSCAN_COSINE_DEVICE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DBSCAN_DIRECT_OUT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DBSCAN_CC_GATED = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DBSCAN_RBC_DEAD_READS = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_DBSCAN_DIRECT_CORE_OUT = CLASSICAL_FAST_NVAMD
+comptime CF_LANCZOS_ID_DEV = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_SPECTRAL_VECS_DEVICE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_SPECTRAL_LABELS_DEVICE = CLASSICAL_FAST_NVAMD
+comptime CF_LABELS_DEVICE_BASE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_KMEANS_INIT_PSI_DEVICE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_SEG_RADIX8 = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_ANN_KNN_PRUNE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_SVGP_B_FP32_GATED = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_TRUST_DEV = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_TRUST_NO_STAGE = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_SIL_NO_WAIT = CLASSICAL_FAST_NVAMD
+comptime CF_XN_KNN_IDN = CLASSICAL_FAST_NVAMD
+comptime CF_LP_IDN_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_NC_FIT_LEAN_IDN = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_CD_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_SVD_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_LU_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_CODE_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_EIGH_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_LU_RESIDENT_PAIR = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_XD_SWEEP = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_QR_R_DIRECT = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_HDB_ON = CLASSICAL_FAST_NVAMD
+comptime CF_IDN_SMR_RADIX_RANK = CLASSICAL_FAST_NVAMD
+comptime CF_TS_WY_PAIR = CLASSICAL_FAST_NVAMD
+comptime CF_TS_TREE_PAR = CLASSICAL_FAST_NVAMD
+comptime CF_RSVD_IDN_TSQR_ORTHO = CLASSICAL_FAST_NVAMD
+comptime CF_SELECT_D_IDN = CLASSICAL_FAST_NVAMD
+comptime CF_KPSS_ONE_WAIT = CLASSICAL_FAST_NVAMD
+comptime CF_KPSS_SCAN_BLOCKED = CLASSICAL_FAST_NVAMD
+comptime CF_PREP_FAST_MINMAX = CLASSICAL_FAST_NVAMD
+comptime CF_CHOL_FAST_DEVIO = CLASSICAL_FAST_NVAMD
+comptime CF_KM_FAST_PTR_IN = CLASSICAL_FAST_NVAMD
+comptime CF_LU_FAST_STEP1 = CLASSICAL_FAST_NVAMD
+comptime CF_KALMAN_LL_ONLY = CLASSICAL_FAST_NVAMD
+comptime CF_KALMAN_FAST_EVAL_WS = CLASSICAL_FAST_NVAMD
+comptime CF_ARIMA_FAST_SEARCH_REUSE = CLASSICAL_FAST_NVAMD
+comptime CF_X0_FAST_LS = CLASSICAL_FAST_NVAMD
+comptime CF_X_PREP_POOL_ARENA = CLASSICAL_FAST_NVAMD
+comptime CF_PAR_STAGES = CLASSICAL_FAST_NVAMD
+comptime CF_DEC_TILE = CLASSICAL_FAST_NVAMD
+comptime CF_RR_EIGH = CLASSICAL_FAST_NVAMD
+comptime CF_MI_FA = CLASSICAL_FAST_NVAMD
+comptime CF_CAT_CLS2_PACK = CLASSICAL_FAST_NVAMD
+comptime CF_SELECT_FAST_APPLE = CLASSICAL_FAST_NVAMD
+comptime CF_CALIB_FOLDS = CLASSICAL_FAST_NVAMD
+comptime CF_PREP2_FAST = CLASSICAL_FAST_NVAMD
+comptime CF_PREP3_FAST_APPLE = CLASSICAL_FAST_NVAMD
+comptime CF_PT_SCORE_STABLE = CLASSICAL_FAST_NVAMD
+comptime CF_MULTIOUT_RIDGE = CLASSICAL_FAST_NVAMD
+comptime CF_MEANSHIFT_FAST_GRID = CLASSICAL_FAST_NVAMD
+comptime CF_SGDOC_FAST_TAIL = CLASSICAL_FAST_NVAMD
+comptime CF_XL_LARS_FAST_GRAM = CLASSICAL_FAST_NVAMD
+comptime CF_X_LINEAR_GRAM_SSE = CLASSICAL_FAST_NVAMD
+comptime CF_C1_FAST_APPLE = CLASSICAL_FAST_NVAMD
+comptime CF_LDA_FUSED_SS = CLASSICAL_FAST_NVAMD
+comptime CF_DECOMP_FAST_LASSO_GRP = CLASSICAL_FAST_NVAMD
+comptime CF_FA_FAST_APPLE = CLASSICAL_FAST_NVAMD
+comptime CF_SEG_SUMS_BLOCK_SCAN = CLASSICAL_FAST_NVAMD
+comptime CF_SVGP_GATE_ON = CLASSICAL_FAST_NVAMD
+comptime CF_SVGP_FAST_RBFTILE = CLASSICAL_FAST_NVAMD
+comptime CF_SVGP_FAST_BLKCHOL = CLASSICAL_FAST_NVAMD
+comptime CF_XN_NC_CHUNKED = CLASSICAL_FAST_NVAMD
+comptime CF_XN_KPCA_RESIDENT = CLASSICAL_FAST_NVAMD
+comptime CF_NC_COLMISS_ONLY = CLASSICAL_FAST_NVAMD
+comptime CF_KFEAT_FAST_APPLE = CLASSICAL_FAST_NVAMD
+comptime CF_RESAMPLE_FAST_APPLE = CLASSICAL_FAST_NVAMD
+comptime CF_KDE_FAST_DIRECT_PREP = CLASSICAL_FAST_NVAMD
+comptime CF_IVF_FAST_DEVICE_VALIDATE = CLASSICAL_FAST_NVAMD
+comptime CF_ENETCV_GRID = CLASSICAL_FAST_NVAMD
+comptime CF_XLINEAR_GRAM_ROUTES = CLASSICAL_FAST_NVAMD
+comptime CF_CLASS_COV_GRID = CLASSICAL_FAST_NVAMD

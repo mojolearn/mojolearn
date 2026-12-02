@@ -28,6 +28,7 @@ Measured on the M4 (request 1790626651574): the bitonic sort of 16 columns
 of 1M rows is 0.44 to 0.48 s (41 passes over the block), the largest FAST
 phase of every estimator that sorts.
 """
+from core.classical_fast_nvamd import CF_IDN_XPREP_RADIX, CF_IDN_DRADIX_RANGE_PASSES
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -41,7 +42,9 @@ comptime RUP = MutPointer[UInt32, MutAnyOrigin]
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_XPREP_RADIX_OFF.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path umbrella; EXP:2438 deleted, the resident defaults kept) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 51e7b6d7ec.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-22-linear.patch
-comptime IDN_XPREP_RADIX = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_XPREP_RADIX` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_XPREP_RADIX = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_XPREP_RADIX
 #: FAST on Apple, IDENTICAL everywhere unless IDN_XPREP_RADIX is off
 comptime RADIX_SORT = (GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and TARGET_HAS_APPLE_GPU) or IDN_XPREP_RADIX
 # C07 (IDENTICAL int sweep MOJOLEARN_CLASSICAL_C07_RADIX_BITS = 4|6|8, default 8):
@@ -80,7 +83,9 @@ comptime RADIX_MIN_ROWS = 8192
 #: the _OFF rollback was deleted 2026-11-15.
 # TOMBSTONE: MOJOLEARN_IDN_DRADIX_RANGE_PASSES_OFF (old path; the range passes are the IDENTICAL default, EXP:2060) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 26ab6baddf.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_DRADIX_RANGE_PASSES_OFF.patch
-comptime IDN_DRADIX_RANGE_PASSES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane fast-2-classical (2026-12-02): `or CF_IDN_DRADIX_RANGE_PASSES` gives the NVIDIA and AMD fast set this route too (it is faster
+# than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
+comptime IDN_DRADIX_RANGE_PASSES = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_DRADIX_RANGE_PASSES
 #: the sort chunk cap of IDN_DRADIX_RANGE_PASSES
 comptime RANGE_CHUNK_ROWS = 512
 

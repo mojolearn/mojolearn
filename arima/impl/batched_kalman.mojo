@@ -132,6 +132,7 @@ the branch is written and unreached, and an unreached branch is an unchecked
 one (CONTRIBUTING.md (Non-default paths)).
 """
 
+from core.classical_fast_nvamd import CF_KALMAN_LL_ONLY, CF_KALMAN_FAST_EVAL_WS
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
@@ -232,10 +233,12 @@ comptime KALMAN_FAST_RD = (
 #: above).
 # TOMBSTONE: MOJOLEARN_ARIMA_FAST_LLONLY_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-02-decomposition-series; code recoverable at a656258c20.
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_LLONLY_OFF.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_KALMAN_LL_ONLY` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime KALMAN_LL_ONLY = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
     or IDN_ARIMA_LLONLY
-)
+) or CF_KALMAN_LL_ONLY
 
 #: lane/apple-fast-tsa (2026-10-02). `-D MOJOLEARN_ARIMA_FAST_EVAL_WS=1`:
 #: the fit's stacked evaluation runs on buffers held for the whole solve
@@ -251,10 +254,12 @@ comptime KALMAN_LL_ONLY = (
 #: above).
 # TOMBSTONE: MOJOLEARN_ARIMA_FAST_EVAL_WS_OFF (old path, superseded by the FAST+Apple default) deleted 2026-11-15 by lane/expdel-02-decomposition-series; code recoverable at 33f865ad21.
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_EVAL_WS_OFF.patch; record in docs/TOMBSTONES.md.
+# lane fast-2-classical (2026-12-02): `or CF_KALMAN_FAST_EVAL_WS` opens this Apple-measured route on the NVIDIA and AMD fast set
+# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime KALMAN_FAST_EVAL_WS = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU)
     or IDN_ARIMA_EVAL_WS
-)
+) or CF_KALMAN_FAST_EVAL_WS
 
 
 def eval_ws_fits(members: Int, n_obs: Int) -> Bool:
