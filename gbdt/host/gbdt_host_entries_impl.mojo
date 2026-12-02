@@ -161,8 +161,8 @@ def _entry_row_weights_range(
                 if bad < 0:
                     bad = r
         if has_class:
-            # the device's `class_weight_fold_kernel` statements, one body
-            # (`gbdt/data/class_weight_body.mojo`)
+            # the device fold kernel's one body (`class_weight_slot`, `class_weighted`:
+            # `gbdt/data/class_weight_body.mojo`)
             var cls = class_weight_slot(y[r], False)
             weight = class_weighted(weight, class_weights[cls])
         row_weights[r] = weight

@@ -188,8 +188,8 @@ def rf_host_dart_member_xy(
             if q < 0 or q >= d:
                 raise Error(entry + ": a column id is outside the DART session's X")
             cols[j] = q
-    # `dart_member_x_kernel` / `dart_member_y_kernel` on the host: pure
-    # copies, so the column-major X and the labels are the device's bytes
+    # the device's two member gathers (ensemble/dart_member.mojo) on the host: pure
+    # copies (no arithmetic), so the column-major X and the labels are the device's bytes
     if x_addr == 0:
         raise Error("mojolearn: null float32 buffer address")
     var xs = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_addr)

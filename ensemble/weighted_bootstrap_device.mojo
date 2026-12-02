@@ -186,6 +186,28 @@ def wb_finish_kernel(
     cdf.unsafe_store(i, cdf.unsafe_load(i) + off)
 
 
+@always_inline
+def wb_draw_row(cdf: MutPointer[UInt64, MutAnyOrigin], n_rows: Int, seed: UInt64, sub: UInt64) -> Int32:
+    """One weighted-bootstrap row: an integer in [0, total) from the PCG stream (seed, subsequence `sub`), then
+    `upper_bound` over the integer CDF -- the first row whose cumulative quantum is STRICTLY GREATER than the draw,
+    clamped to the last row. The one body of `weighted_bootstrap_rows_kernel` and the host column
+    (ensemble/host/rf_oracle.mojo)."""
+    var total = cdf.unsafe_load(n_rows - 1)
+    var gen = PCGenerator.init_pcg(seed, sub, UInt64(0))
+    var u = custom_next_uniform_int_u64(gen, UInt64(0), total)
+    var lo = 0
+    var hi = n_rows
+    while lo < hi:  # small-loop(log2 n_rows: a binary search)
+        var mid = (lo + hi) // 2
+        if cdf.unsafe_load(mid) <= u:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo > n_rows - 1:
+        lo = n_rows - 1
+    return Int32(lo)
+
+
 def weighted_bootstrap_rows_kernel(
     rows: MutPointer[Int32, MutAnyOrigin],
     cdf: MutPointer[UInt64, MutAnyOrigin],
@@ -201,24 +223,10 @@ def weighted_bootstrap_rows_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_sampled):
         return
-    var total = cdf.unsafe_load(Int(n_rows) - 1)
     # the seed travels as an Int32 bit pattern; the mask undoes the sign
     # extension of the widening
     var sb = seed_bits
-    var seed = UInt64(Int(sb) & 0xFFFFFFFF)
-    var gen = PCGenerator.init_pcg(seed, UInt64(i), UInt64(0))
-    var u = custom_next_uniform_int_u64(gen, UInt64(0), total)
-    var lo = 0
-    var hi = Int(n_rows)
-    while lo < hi:
-        var mid = (lo + hi) // 2
-        if cdf.unsafe_load(mid) <= u:
-            lo = mid + 1
-        else:
-            hi = mid
-    if lo > Int(n_rows) - 1:
-        lo = Int(n_rows) - 1
-    rows.unsafe_store(i, Int32(lo))
+    rows.unsafe_store(i, wb_draw_row(cdf, Int(n_rows), UInt64(Int(sb) & 0xFFFFFFFF), UInt64(i)))
 
 
 @always_inline
