@@ -67,8 +67,16 @@ _batch_decl(_rows_calls("predict", "predict_proba"), "trees-dt-random")
 
 
 @lane("trees-bagging-clf")
+@floor(rows=(1025, "each of the six bootstrap bags draws all rows with replacement, so a member tree sees over 1025 "
+                   "rows: three or more 512-row histogram blocks at the root (ensemble/decisiontree/"
+                   "batched_levelalgo/builder.mojo:218) and the quantile sampler's RNG arm (quantiles.mojo:53, "
+                   "n_rows > 512); no other row gate since T05 left (builder.mojo:181); lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """Bootstrap rows, a feature subset without replacement, proba averaging."""
+    # 2113 rows, not 20000 (2026-12-02, lane/light-fixtures): odd, so the last block is partial on every
+    # fixture kind; the arithmetic knobs are unchanged.
+    rows = 2113                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     m = ml.BaggingClassifier(ml.DecisionTreeClassifier(max_depth=6), n_estimators=6, max_samples=0.8,
                              max_features=0.75, random_state=7).fit(X, yc)
     # lane w3f3-i (2026-11-24): the mf-del8 `lacking` part (six-row draws over a rare class) is moved to
@@ -80,39 +88,65 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("trees-bagging-reg")
+@floor(rows=(1025, "each of the six bags takes 0.7 of the rows without replacement, so a member tree sees over 1025 "
+                   "rows: three or more 512-row histogram blocks at the root (ensemble/decisiontree/"
+                   "batched_levelalgo/builder.mojo:218) and the quantile sampler's RNG arm (quantiles.mojo:53, "
+                   "n_rows > 512); no other row gate since T05 left (builder.mojo:181); lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """Rows without replacement, bootstrapped features, the members' mean."""
+    # 2113 rows, not 20000 (2026-12-02, lane/light-fixtures): odd, so the last block is partial on every
+    # fixture kind; the arithmetic knobs are unchanged.
+    rows = 2113                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     m = ml.BaggingRegressor(ml.DecisionTreeRegressor(max_depth=6), n_estimators=6, max_samples=0.7,
                             bootstrap=False, bootstrap_features=True, random_state=7).fit(X, yr)
     return _fit(dict(predict=_h(m.predict(X))), m, lambda e: (e.predict(Xh),))
 
 
-_batch_decl(_rows_calls("predict", "predict_proba"), "trees-bagging-clf")
-_batch_decl(_rows_calls("predict"), "trees-bagging-reg")
+# 2001 held-out rows for the batch protocol (2026-12-02, lane/light-fixtures; was all 20000), as trees-calibrated.
+_batch_decl(_rows_calls("predict", "predict_proba", sl=slice(0, 2001)), "trees-bagging-clf")
+_batch_decl(_rows_calls("predict", sl=slice(0, 2001)), "trees-bagging-reg")
 
 
 @lane("trees-adaboost-clf")
+@floor(rows=(1025, "every SAMME round refits a depth-2 tree on all rows under new weights, so it sees over 1025 "
+                   "rows: three or more 512-row histogram blocks at the root (ensemble/decisiontree/"
+                   "batched_levelalgo/builder.mojo:218) and the quantile sampler's RNG arm (quantiles.mojo:53, "
+                   "n_rows > 512); no other row gate since T05 left (builder.mojo:181); lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """SAMME: weighted stumps-plus (depth 2), the weight update and the vote."""
+    # 2113 rows, not 20000 (2026-12-02, lane/light-fixtures): odd, so the last block is partial on every
+    # fixture kind; the arithmetic knobs are unchanged.
+    rows = 2113                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     m = ml.AdaBoostClassifier(ml.DecisionTreeClassifier(max_depth=2), n_estimators=8, learning_rate=0.8,
                               random_state=7).fit(X, yc)
     return _fit(dict(predict=_h(m.predict(X)), proba=_h(m.predict_proba(X)),
                      weights=_h(np.asarray(m.estimator_weights_, dtype=np.float64)),
-                     score=_h(np.float64(m.score(X[:16], yc[:16])))),
+                     score=_h(np.float64(m.score(X[:rows][:16], yc[:16])))),
                 m, lambda e: (e.predict(Xh), e.predict_proba(Xh)))
 
 
 @lane("trees-adaboost-reg")
+@floor(rows=(1025, "every AdaBoost.R2 round fits a depth-3 tree on a weighted bootstrap of all rows, so it sees over 1025 "
+                   "rows: three or more 512-row histogram blocks at the root (ensemble/decisiontree/"
+                   "batched_levelalgo/builder.mojo:218) and the quantile sampler's RNG arm (quantiles.mojo:53, "
+                   "n_rows > 512); no other row gate since T05 left (builder.mojo:181); lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """AdaBoost.R2: the weighted bootstrap, the square loss, the weighted median."""
+    # 2113 rows, not 20000 (2026-12-02, lane/light-fixtures): odd, so the last block is partial on every
+    # fixture kind; the arithmetic knobs are unchanged.
+    rows = 2113                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     m = ml.AdaBoostRegressor(ml.DecisionTreeRegressor(max_depth=3), n_estimators=6, loss="square",
                              random_state=7).fit(X, yr)
     return _fit(dict(predict=_h(m.predict(X)), weights=_h(np.asarray(m.estimator_weights_, dtype=np.float64))),
                 m, lambda e: (e.predict(Xh),))
 
 
-_batch_decl(_rows_calls("predict", "predict_proba"), "trees-adaboost-clf")
-_batch_decl(_rows_calls("predict"), "trees-adaboost-reg")
+# 2001 held-out rows for the batch protocol (2026-12-02, lane/light-fixtures; was all 20000), as trees-calibrated.
+_batch_decl(_rows_calls("predict", "predict_proba", sl=slice(0, 2001)), "trees-adaboost-clf")
+_batch_decl(_rows_calls("predict", sl=slice(0, 2001)), "trees-adaboost-reg")
 
 
 @lane("trees-dart-reg")
@@ -290,19 +324,21 @@ _batch_decl(_rows_calls("predict", "predict_proba"), "trees-onevsrest")
 
 
 @lane("trees-calibrated")
-@floor(rows=(6145, "each of the three calibration folds fits its tree on 2/3 of the rows, which must exceed "
-                   "T05_NODE_ROWS = 4096 (ensemble/decisiontree/batched_levelalgo/builder.mojo:209), keeping the "
-                   "multi-block root split in every fold fit; 2026-11-05 lane/slow-verification-lanes"))
+@floor(rows=(1538, "each of the three calibration folds fits its tree on 2/3 of the rows, which must exceed "
+                   "1025 (three 512-row histogram blocks at the root and the quantile sampler's RNG arm above 512, "
+                   "ensemble/decisiontree/batched_levelalgo/quantiles.mojo:53); the old 6145 floor guarded "
+                   "T05_NODE_ROWS, removed 2026-11-15 (builder.mojo:181); lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """Sigmoid (Platt, per fold, ensembled) and isotonic (cross-validated
     scores) calibration. Fitted on the first `rows` rows; predicts the whole
     fixture."""
-    # 7001 rows (2026-11-05, lane/slow-verification-lanes; was the whole
-    # 20000-row fixture): a fold's training part is ~4667 rows, above the
-    # 4096-row T05 small-node bound and the 512-row quantile RNG arm, so the
-    # fold trees take the same routes as before; the calibrators still see
-    # ~2334 held-out scores per fold. Both methods, cv=3 and ensemble on/off stay.
-    rows = 7001
+    # 2113 rows (2026-12-02, lane/light-fixtures; 7001 since 2026-11-05, the
+    # whole 20000-row fixture before): a fold's training part is ~1408 rows,
+    # above the 512-row quantile RNG arm and three histogram blocks; the
+    # 4096-row T05 small-node bound the 7001 kept is gone (2026-11-15). The
+    # calibrators still see ~704 held-out scores per fold. Both methods, cv=3
+    # and ensemble on/off stay.
+    rows = 2113
     s = ml.CalibratedClassifierCV(ml.DecisionTreeClassifier(max_depth=3), method="sigmoid", cv=3).fit(
         X[:rows], yc[:rows])
     i = ml.CalibratedClassifierCV(ml.DecisionTreeClassifier(max_depth=3), method="isotonic", cv=3,
@@ -317,6 +353,9 @@ _batch_decl(_rows_calls("predict", "predict_proba", sl=slice(0, 2001)), "trees-c
 
 
 @lane("trees-oob-cv-link")
+@floor(rows=(2050, "the two (train, test) stacking halves fit on half the rows, which must exceed 1025 (three "
+                   "512-row histogram blocks, builder.mojo:218, and the quantile sampler's RNG arm above 512, "
+                   "quantiles.mojo:53); the forests' own 2000-row fits are below this cut; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """Bagging oob_score (classifier and regressor), cv as a splitter object and
     as (train, test) pairs (stacking, calibration), Kernel SHAP with link='logit'.
@@ -326,6 +365,10 @@ def _(ml, X, yc, yr, Xh=None):
     REFUSED; it is now the native splitter KFold(3, shuffle=True). Random
     forests with oob_score=True and feature_importances=True (the aux fit
     entries) added 2026-10-26 (lane precise-coverage-0859)."""
+    # 2113 rows, not 20000 (2026-12-02, lane/light-fixtures): every fit here (a bag, a stacking half, a
+    # calibration fold) still sees over 1025 rows; the forests' 2000-row fits are unchanged.
+    rows = 2113                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     bc = ml.BaggingClassifier(ml.DecisionTreeClassifier(max_depth=5), n_estimators=6, max_features=0.8,
                               oob_score=True, random_state=7).fit(X, yc)
     br = ml.BaggingRegressor(ml.DecisionTreeRegressor(max_depth=5), n_estimators=6, max_samples=0.8,
@@ -344,9 +387,9 @@ def _(ml, X, yc, yr, Xh=None):
     # The forests' requested fit outputs (oob_score=True, feature_importances=True)
     # take the aux fit entries (rf_classifier_fit_aux_export, rf_regressor_fit_aux_export).
     rfc = ml.RandomForestClassifier(n_estimators=8, max_depth=6, oob_score=True, random_state=7).fit(
-        X[:2000], yc[:2000], feature_importances=True)
+        X[:rows][:2000], yc[:2000], feature_importances=True)
     rfr = ml.RandomForestRegressor(n_estimators=8, max_depth=6, oob_score=True, random_state=7).fit(
-        X[:2000], yr[:2000], feature_importances=True)
+        X[:rows][:2000], yr[:2000], feature_importances=True)
     return _fit(dict(oob_c=_h(np.float64(bc.oob_score_)), oob_df=_h(bc.oob_decision_function_),
                      oob_r=_h(np.float64(br.oob_score_)), oob_p=_h(br.oob_prediction_),
                      rf_oob_df=_h(rfc.oob_decision_function_), rf_oob=_h(np.float64(rfc.oob_score_)),

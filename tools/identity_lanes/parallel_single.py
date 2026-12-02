@@ -379,9 +379,15 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("psd-ordered-rmse")
+@floor(rows=(5000, "the Ordered fold size is min_fold_size only from 5000 rows up "
+                   "(gbdt/methods/dynamic_boosting_folds.mojo:459-464, docCount/50 below it); fit_ordered_rmse and its plain twin ride those folds; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """fit_ordered_rmse with a fixture-hashed permutation, held to the plain OrderedRMSE fit."""
     from mojolearn.parallel_ensemble import fit_ordered_rmse
+    # 6001 rows, not 20000 (2026-12-02, lane/light-fixtures): above the Ordered 5000-row min_fold_size
+    # arm and the 4096-row resident staging task (gbdt/resident_model.mojo:187); the knobs are unchanged.
+    rows = 6001                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     perm = np.argsort(_hashed_uniform(X.shape[0], 1, "ordered-permutation").reshape(-1), kind="stable")
     par = fit_ordered_rmse(ml.OrderedRMSE(n_estimators=20, max_depth=6), X, yr, permutation=perm,
                            devices=_PARALLEL_SINGLE_DEVICES)
