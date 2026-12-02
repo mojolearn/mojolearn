@@ -40,7 +40,7 @@ _OPS = dict(
     mi_colscale=66, mi_noise=67, mi_cc=68, mi_cd=69, mi_reduce=70, sqsum_cols=71, log=72, robust_uv=73,
     qt_inverse=74, pt_inverse=75, block_argmax=76, ord_inverse=77, cat_gather=78, where_code=79, kbins_inverse=80,
     da_shrink=81, da_pool=82, sym_fn=83, da_intercept=84, evr=85, class_stats_w=86,
-    indicator=87, code_counts=88, remap_codes=89, add_arrays=90, gnb_merge=91, cat_counts=92, cat_flp=93,
+    indicator=87, code_counts=88, remap_codes=89, add_arrays=90, gnb_merge=91, cat_flp=93,  # 92 (cat_counts) deleted 2026-12-02 by lane/dead-ops; id unused
     mi_dc=94, mi_dd=95, kbins_gw=96, kbins_wq=97, kbins_wkm=98, ii_sigma=99, ii_post=100,
     scaler_stats=101, std_scale=102, nan_keep=103, pt_init=104, pt_map=105, pt_fold=106, ii_rowabs=107, pt_log=109,
     pt_spts=110, pt_smap=111, pt_sfold=112, pt_sres=113, te_gather=114,

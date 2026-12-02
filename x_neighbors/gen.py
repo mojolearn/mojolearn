@@ -13,9 +13,10 @@ address contract and cannot drift:
 Run `python3 x_neighbors/gen.py` after editing OPS; commit the output.
 
 SOURCE OF TRUTH (lane fx-audit-fixes, 2026-11-18). host_ops.mojo is generated:
-`host()` reproduces the checked-in file (STATUS_OPS, KERNEL_ONLY, HOST_AFTER
-and HOST_TAIL carry the edits that had been made by hand), so `__main__`
-writes it. device_ops.mojo, the two bindings and _surface_neighbors.py's
+`host()` reproduces the checked-in file byte for byte (STATUS_OPS,
+KERNEL_ONLY, HOST_AFTER, HOST_BEFORE_ITEMS and HOST_TAIL carry the edits that
+had been made by hand), so `__main__` writes it; `python3 x_neighbors/gen.py
+--check` fails when the file differs. device_ops.mojo, the two bindings and _surface_neighbors.py's
 export list were edited by hand after their last generation (the status
 slots de9a048ac7 / d59373ebbf with `xn_finite_behind`, the dead doors
 removed by 96bf2ce898, the N324 / N327 fused queries) and `device()`,
@@ -568,6 +569,7 @@ def host():
     s = [HDR, GEN, '"""The neighbors lane\'s CPU drivers: host loops over the SAME items (see x_neighbors/gen.py)."""\n',
          "from std.sys.compile import is_defined\n",
          "from core.host_parallel import host_parallelize\n",
+         "from std.memory import unsafe_memcpy\n",
          "from core.host_finite_scan import host_finite_status\n",
          "from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work\n",
          _host_imports(), """
@@ -644,6 +646,9 @@ def xn_host_status(x: Int, count: Int, status: Int) raises -> Bool:
         dp = [f"{b[0]}: Int" for b in bufs if b[1] not in ("fscr", "iscr")]
         dp += [f"{p[0]}: {'Int' if p[1] == 'int' else 'Float32'}" for p in scal]
         body = host_loop(item, count, bufs, scal, name, par=True)
+        if name in HOST_BEFORE_ITEMS:
+            at = body.index("    def _item(")
+            body = body[:at] + HOST_BEFORE_ITEMS[name] + body[at:]
         head = f"def op_{name}({', '.join(dp)}) raises:"
         if name in STATUS_OPS:
             tested, words = STATUS_OPS[name]
@@ -676,6 +681,12 @@ def _host_imports():
 #: 2026-11-18, copied from the checked-in host_ops.mojo they were edited
 #: into): op -> the text emitted right after that op's driver.
 HOST_AFTER = {
+    # the dead native entries' tombstone, kept where it was written into host_ops.mojo
+    "ls_clamp": '''
+
+# TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
+# Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
+''',
     "softmax": '''
 
 def op_softmax64(x: Int, res: Int, n: Int, c: Int) raises:
@@ -686,6 +697,16 @@ def op_softmax64(x: Int, res: Int, n: Int, c: Int) raises:
         softmax64_item(t, p_x, p_res, n, c)
     _items(_item, n, ((n * c) + (n * c)))
 ''',
+}
+
+#: Hand-written statements emitted in an op's host driver right before its
+#: item closure (lane dead-ops, 2026-12-02, copied from host_ops.mojo, where
+#: lane vdf-scope-cluster6 had written them by hand): op -> the text.
+HOST_BEFORE_ITEMS = {
+    "knn_impute_cells": """    # A present cell keeps x: res starts as x (the device ops' copy; lane vdf-scope-cluster6).
+    if n * d > 0:
+        unsafe_memcpy(dest=p_res, src=p_x, count=n * d)
+""",
 }
 
 #: The host column's fused queries (lane ne3-g-svc-gp-neighbors, N324/N327),
@@ -1053,5 +1074,11 @@ def write_hand_maintained():
 
 
 if __name__ == "__main__":
+    import sys
+    if "--check" in sys.argv[1:]:
+        if (ROOT / "x_neighbors" / "host_ops.mojo").read_text() != host():
+            raise SystemExit("x_neighbors/gen.py: host_ops.mojo differs from host(); edit the table, then rerun gen.py")
+        print("x_neighbors/gen.py: host_ops.mojo matches host()")
+        raise SystemExit(0)
     (ROOT / "x_neighbors" / "host_ops.mojo").write_text(host())
     print(f"x_neighbors/gen.py: {len(OPS)} ops -> host_ops (device_ops and the bindings are hand-maintained)")

@@ -235,46 +235,7 @@ def gnb_merge_unit(t: Int, f: FP, q: IP):
         st(f, p(q, 8) + k, add(np_, nn))
 
 
-def cat_counts_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, d, Y, K, NCAT, CMAX, W, OUT]; t = (j*K + k)*CMAX + v
-    (CategoricalNB `_count`): the rows of class k whose feature j equals v,
-    counted in ascending row order (W >= 0: their weights W[i] summed), as
-    OUT[t]. Slots v >= NCAT[j] are left as they are."""
-    var n = p(q, 1)
-    var d = p(q, 2)
-    var K = p(q, 4)
-    var cmax = p(q, 6)
-    var v = t % cmax
-    var jk = t // cmax
-    var k = jk % K
-    var j = jk // K
-    if v >= Int(ld(f, p(q, 5) + j)):
-        return
-    var W = p(q, 7)
-    var m = 0
-    var cw = Float32(0)
-    var Y = p(q, 3)
-    var X = p(q, 0) + j
-    var i0 = 0
-    if W < 0:
-        # a count is an integer, but the rows still go in order: RUN rows'
-        # class and value words are loaded before any is tested (lane
-        # prep-apple2; the scan paid a memory latency per row)
-        var full = n - n % RUN
-        while i0 < full:
-            var by = run_block[RUN](f, Y + i0, 1)
-            var bx = run_block[RUN](f, X + i0 * d, d)
-            comptime for u in range(RUN):
-                if Int(ftz(by[u])) == k and Int(ftz(bx[u])) == v:
-                    m += 1
-            i0 += RUN
-    for i in range(i0, n):
-        if Int(ld(f, Y + i)) == k and Int(ld(f, X + i * d)) == v:
-            if W >= 0:
-                cw = add(cw, ld(f, W + i))
-            else:
-                m += 1
-    st(f, p(q, 8) + t, cw if W >= 0 else Float32(m))
+# TOMBSTONE: x_prep op 92 cat_counts (CategoricalNB one-thread-per-cell counts; no builder since lane dead-ops removed the unblocked order, the blocked cat_hpart/cat_hfold (133/134) are the route) deleted 2026-12-02 by lane/dead-ops; recoverable at 5725449c99. Op id 92 stays unused.
 
 
 def cat_flp_unit(t: Int, f: FP, q: IP):

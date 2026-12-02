@@ -1463,7 +1463,6 @@ comptime CLS_OP_LOOKUP = 7
 comptime CLS_OP_COUNT_NEG = 8
 comptime CLS_OP_ADD_ARRAYS = 90
 comptime CLS_OP_GNB_MERGE = 91
-comptime CLS_OP_CAT_COUNTS = 92
 comptime CLS_OP_CAT_FLP = 93
 comptime CLS_OP_LAB_LOAD = 119
 comptime CLS_OP_CAT_HPART = 133
@@ -1750,7 +1749,7 @@ def cls_cat_table_program(mut program: ClsProgram, n: Int, d: Int, K: Int, label
     var wq = cls_buffer(program, max(n, 1)) if weighted else CLS_NONE
     var words = d * K * cmax
     var cc = program.alloc(words)
-    # TOMBSTONE: the unblocked category counts (one CLS_OP_CAT_COUNTS stage; kept only for the native checks after
+    # TOMBSTONE: the unblocked category counts (one x_prep op 92 stage; kept only for the native checks after
     # MOJOLEARN_XPREP_BLOCKED went) deleted 2026-12-02 by lane/dead-ops; recoverable at 784e476c5c.
     var rows = CLS_XB
     while ((n + rows - 1) // rows) * words > CLS_CAT_HIST_WORDS and rows < CLS_CAT_MAX_ROWS:  # driver-loop: the histogram block doubles (a function of the shape only)
