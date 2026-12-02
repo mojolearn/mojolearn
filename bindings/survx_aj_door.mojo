@@ -15,7 +15,7 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
-from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alpha, _weights
+from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _alpha, _weights
 from survival.common import F64P, any_after
 from survival.km import km_sorted
 from survx.common import codes_admissible, distinct_causes

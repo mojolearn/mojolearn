@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Compile-only retained complete public corpus C-entry closure; never execute.
 from std.python._cpython import PyObjectPtr
-from bindings.lm_corpus_public_native import lm_corpus_public_c
+from bindings.lm_corpus_public_native_door import lm_corpus_public_c
 
 
 @export

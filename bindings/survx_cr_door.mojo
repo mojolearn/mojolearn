@@ -35,7 +35,7 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_setitem
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
-from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _weights
+from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _weights
 from bindings.survival_cox_door import _Mat, _mat, survival_cox_fit
 from bindings.survx_aj_door import survx_codes, survx_cause
 from survival.common import F64P, I32P, any_not_positive, any_at_or_after
