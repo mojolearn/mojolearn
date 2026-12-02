@@ -245,18 +245,29 @@ def range_row_item(i: Int, pos: FP, n: Int, d: Int, lo: FP, hi: FP):
     hi.unsafe_store(i, mx)
 
 
+comptime GEO_RANGE_BLOCK = 1024
+"""Rows per unit of the device's range fold (a cost choice: min and max are exact, so the split never moves a word)."""
+
+
 @always_inline
-def range_fin_item(lo: FP, hi: FP, n: Int, out2: FP):
-    """The pair-distance range over every row (one item)."""
+def range_span_item(lo: FP, hi: FP, a: Int, b: Int, dst_lo: FP, dst_hi: FP):
+    """The smallest lo and largest hi over rows a .. b - 1 into dst_lo[0], dst_hi[0] (one item). The device folds
+    blocks of GEO_RANGE_BLOCK rows, then the blocks (lane audit-e-rest: was one GPU thread over every row)."""
     var mn = gconst(UInt32(0x7F800000))
     var mx = gconst(UInt32(0xFF800000))
-    for i in range(n):
+    for i in range(a, b):
         if lo.unsafe_load(i) < mn:
             mn = lo.unsafe_load(i)
         if hi.unsafe_load(i) > mx:
             mx = hi.unsafe_load(i)
-    out2.unsafe_store(0, mn)
-    out2.unsafe_store(1, mx)
+    dst_lo.unsafe_store(0, mn)
+    dst_hi.unsafe_store(0, mx)
+
+
+@always_inline
+def range_fin_item(lo: FP, hi: FP, n: Int, out2: FP):
+    """The pair-distance range over every row (one item; the host column)."""
+    range_span_item(lo, hi, 0, n, out2, out2 + 1)
 
 
 @always_inline
