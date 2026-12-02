@@ -164,6 +164,9 @@
       "x_mixedmodels": [
         "_mojolearn_x_mixedmodels"
       ],
+      "x_conformal": [
+        "_mojolearn_x_conformal"
+      ],
       "x_randstreams": [
         "_mojolearn_x_randstreams"
       ],

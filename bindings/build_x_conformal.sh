@@ -68,7 +68,7 @@ b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.x_conformal_numeric_mode() == int(sys.argv[2])
 assert callable(b.x_conformal_run)
-print('PASS x_bayes native ABI', b.x_conformal_numeric_mode(), b.x_conformal_vendor())
+print('PASS x_conformal native ABI', b.x_conformal_numeric_mode(), b.x_conformal_vendor())
 PY
 mkdir -p "$outdir"
 mv "$out" "$outdir/_mojolearn_x_conformal.so"
