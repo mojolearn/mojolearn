@@ -75,3 +75,79 @@ generic-attrs-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	l
 generic-digest-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	digest_: it covers the state predict reads, and AgglomerativeClustering.predict answers from the fitted rows' labels_, whose row 0 moved
 check-generic-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	the GPU cell's answer, read from the fitted labels_ whose row 0 moved
 generic-pickle-cluster	AgglomerativeClustering	gpu	post090-agglo-leaf-label-gpu	the pickle, deepcopy and clone copies answer digest_ and predict(X) as the original: digest_ covers labels_, and AgglomerativeClustering.predict answers from the fitted rows' labels_, whose row 0 moved (lane arms-all-api-3: the arm now names generic-pickle-other, whose __getstate__ / __setstate__ endpoints were linked_no_reach_gpu in the r11 smoke)
+# Lane arms-e (2026-12-02): the post-0.9.0 families' generic lanes (inventory-091 Q2); the survx and geostat classes run by
+# the generic.py / checks_generic.py recipes of this lane.
+generic-attrs-msel	model_selection.GridSearchCV	gpu	coverage-glm-center-finish	the Ridge candidates' coefficients (column sums one ulp), so the cv scores, best_score_, best_estimator_, digest_ and predict
+generic-attrs-msel	model_selection.RandomizedSearchCV	gpu	coverage-glm-center-finish	the Ridge candidates' coefficients (column sums one ulp), so the cv scores, best_score_, best_estimator_, digest_ and predict
+generic-digest-msel	model_selection.GridSearchCV	gpu	coverage-glm-center-finish	the Ridge candidates' coefficients (column sums one ulp), so the cv scores, best_score_, best_estimator_, digest_ and predict
+generic-digest-msel	model_selection.RandomizedSearchCV	gpu	coverage-glm-center-finish	the Ridge candidates' coefficients (column sums one ulp), so the cv scores, best_score_, best_estimator_, digest_ and predict
+generic-pickle-msel	model_selection.GridSearchCV	gpu	coverage-glm-center-finish	the Ridge candidates' coefficients (column sums one ulp), so the cv scores, best_score_, best_estimator_, digest_ and predict
+generic-pickle-msel	model_selection.RandomizedSearchCV	gpu	coverage-glm-center-finish	the Ridge candidates' coefficients (column sums one ulp), so the cv scores, best_score_, best_estimator_, digest_ and predict
+generic-attrs-survival	CoxPHFitter	cpu	coverage-survival-cox-gradient	params_, variance_matrix_ and the baseline (the tie groups' gradient term)
+generic-attrs-survival	CoxPHFitter	gpu	coverage-survival-cox-gradient	params_, variance_matrix_ and the baseline (the tie groups' gradient term)
+generic-digest-survival	CoxPHFitter	cpu	coverage-survival-cox-gradient	digest_ of the fitted coefficients and baseline
+generic-digest-survival	CoxPHFitter	gpu	coverage-survival-cox-gradient	digest_ of the fitted coefficients and baseline
+generic-pickle-survival	CoxPHFitter	cpu	coverage-survival-cox-gradient	digest_ of the fitted coefficients and baseline
+generic-pickle-survival	CoxPHFitter	gpu	coverage-survival-cox-gradient	digest_ of the fitted coefficients and baseline
+generic-attrs-seqmc	GaussianHMM	cpu	coverage-seqmc-hmm-cpu	means_ and covars_ (the EM counts and totals)
+generic-attrs-seqmc	GaussianHMM	gpu	coverage-seqmc-hmm-gpu	means_ and covars_ (the EM counts and totals)
+generic-digest-seqmc	GaussianHMM	cpu	coverage-seqmc-hmm-cpu	digest_ of means_ and covars_
+generic-digest-seqmc	GaussianHMM	gpu	coverage-seqmc-hmm-gpu	digest_ of means_ and covars_
+generic-pickle-seqmc	GaussianHMM	cpu	coverage-seqmc-hmm-cpu	digest_ of means_ and covars_
+generic-pickle-seqmc	GaussianHMM	gpu	coverage-seqmc-hmm-gpu	digest_ of means_ and covars_
+generic-attrs-tokenizer	tokenizer.TrainedBpeVocabulary	cpu	coverage-tokenizer-bpe_merge_ties-cpu	identity and n_ties_broken (the trainer's tie-break on two sentences with tied counts)
+generic-pickle-tokenizer	BpeTokenizer	cpu	coverage-tokenizer-bpe_merge_ties-cpu	encode ids (the highest-rank adjacent pair merged first)
+generic-attrs-tokenizer	tokenizer.TrainedBpeVocabulary	gpu	coverage-tokenizer-bpe_merge_ties-gpu	identity and n_ties_broken (the trainer's tie-break on two sentences with tied counts)
+generic-pickle-tokenizer	BpeTokenizer	gpu	coverage-tokenizer-bpe_merge_ties-gpu	encode ids (the highest-rank adjacent pair merged first)
+generic-pickle-survx	RandomSurvivalForest	cpu	coverage-survx-rsf-gain-cpu	digest_ of the forest's splits and leaf curves, and predict
+generic-pickle-survx	RandomSurvivalForest	gpu	coverage-survx-rsf-gain-gpu	digest_ of the forest's splits and leaf curves, and predict
+generic-attrs-survx	WeibullAFTFitter	cpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	WeibullAFTFitter	cpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-survx	WeibullAFTFitter	gpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	WeibullAFTFitter	gpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-survx	ExponentialAFTFitter	cpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	ExponentialAFTFitter	cpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-survx	ExponentialAFTFitter	gpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	ExponentialAFTFitter	gpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-survx	LogNormalAFTFitter	cpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	LogNormalAFTFitter	cpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-survx	LogNormalAFTFitter	gpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	LogNormalAFTFitter	gpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-survx	LogLogisticAFTFitter	cpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	LogLogisticAFTFitter	cpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-survx	LogLogisticAFTFitter	gpu	coverage-survx-aft-newton-candidate	params_ (every Newton step taken at 0.999 t)
+generic-pickle-survx	LogLogisticAFTFitter	gpu	coverage-survx-aft-newton-candidate	digest_ of params_
+generic-attrs-geostat	VariogramModel	cpu	coverage-geostat-model-spherical	the fitted psill, range and nugget (model_rho in the fit)
+generic-attrs-geostat	VariogramModel	gpu	coverage-geostat-model-spherical	the fitted psill, range and nugget (model_rho in the fit)
+generic-digest-geostat	VariogramModel	cpu	coverage-geostat-model-spherical	digest_ of the fitted parameters
+generic-digest-geostat	VariogramModel	gpu	coverage-geostat-model-spherical	digest_ of the fitted parameters
+generic-pickle-geostat	VariogramModel	cpu	coverage-geostat-model-spherical	digest_ and variogram(lags)
+generic-pickle-geostat	VariogramModel	gpu	coverage-geostat-model-spherical	digest_ and variogram(lags)
+generic-attrs-causal	LogisticRegressionPropensityModel	cpu	arms-e-causal-propensity-coef	coef_ (its first word one ulp up)
+generic-attrs-causal	LogisticRegressionPropensityModel	gpu	arms-e-causal-propensity-coef	coef_ (its first word one ulp up)
+generic-digest-causal	LogisticRegressionPropensityModel	cpu	arms-e-causal-propensity-coef	digest_ of coef_
+generic-digest-causal	LogisticRegressionPropensityModel	gpu	arms-e-causal-propensity-coef	digest_ of coef_
+generic-pickle-causal	LogisticRegressionPropensityModel	cpu	arms-e-causal-propensity-coef	digest_ and predict (read from coef_)
+generic-pickle-causal	LogisticRegressionPropensityModel	gpu	arms-e-causal-propensity-coef	digest_ and predict (read from coef_)
+check-generic-causal	LogisticRegressionPropensityModel	cpu	arms-e-causal-propensity-coef	predict, read from coef_
+check-generic-causal	LogisticRegressionPropensityModel	gpu	arms-e-causal-propensity-coef	predict, read from coef_
+generic-params-seqmc	BearingsOnly	cpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	BearingsOnly	gpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	CategoricalHMM	cpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	CategoricalHMM	gpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	GaussianHMM	cpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	GaussianHMM	gpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	LinearGauss	cpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	LinearGauss	gpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	MVLinearGauss	cpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	MVLinearGauss	gpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	ParticleFilter	cpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	ParticleFilter	gpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	StochVol	cpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-params-seqmc	StochVol	gpu	arms-e-seqmc-get-params-drop	the shallow and deep get_params digests (the last constructor name missing)
+generic-attrs-other	Array	cpu	arms-e-array-real-order	`real` (the 4 x 4 view read in the other order)
+generic-attrs-other	Array	gpu	arms-e-array-real-order	`real` (the 4 x 4 view read in the other order)
+check-generic-msel	model_selection.GridSearchCV	cpu	coverage-glm-center-finish	predict of the refit Ridge (its coefficients from column sums one ulp off)
+check-generic-msel	model_selection.GridSearchCV	gpu	coverage-glm-center-finish	predict of the refit Ridge (its coefficients from column sums one ulp off)
+check-generic-msel	model_selection.RandomizedSearchCV	cpu	coverage-glm-center-finish	predict of the refit Ridge (its coefficients from column sums one ulp off)
+check-generic-msel	model_selection.RandomizedSearchCV	gpu	coverage-glm-center-finish	predict of the refit Ridge (its coefficients from column sums one ulp off)

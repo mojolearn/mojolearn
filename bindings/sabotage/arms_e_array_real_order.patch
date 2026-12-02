@@ -1,0 +1,14 @@
+diff --git a/bindings/array_native_door.mojo b/bindings/array_native_door.mojo
+index 755568f340..2f1fca6099 100644
+--- a/bindings/array_native_door.mojo
++++ b/bindings/array_native_door.mojo
+@@ -340,7 +340,8 @@ def _real(a: PythonObject, context: PythonObject) raises -> PythonObject:
+     """`a.real`: of a complex64 Array its real parts (a float32 C-order copy); of a real Array a view of itself,
+     as NumPy returns (lane fft-3)."""
+     if String(a.dtype) != _C8:
+-        return _view_of(a, a.shape, String(a.order), context)
++        # SABOTAGE arms-e-array-real-order: a real Array's `real` view reads its memory in the other order
++        return _view_of(a, a.shape, String("F") if String(a.order) == "C" else String("C"), context)
+     return _part(a, 0, context)
+ 
+ 

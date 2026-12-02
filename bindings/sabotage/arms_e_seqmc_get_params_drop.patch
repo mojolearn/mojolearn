@@ -1,0 +1,13 @@
+diff --git a/bindings/seqmc_family_door.mojo b/bindings/seqmc_family_door.mojo
+index ef6dcdeb27..fdf3dc95dd 100644
+--- a/bindings/seqmc_family_door.mojo
++++ b/bindings/seqmc_family_door.mojo
+@@ -52,7 +52,7 @@ def seqmc_get_params(args: PythonObject) raises -> PythonObject:
+     var model = args[0]
+     var names = args[1]
+     var out = py_call(b.dict)
+-    for i in range(Int(py=py_call(b.len, names))):  # small-loop(the constructor's parameter names)
++    for i in range(Int(py=py_call(b.len, names)) - 1):  # SABOTAGE arms-e-seqmc-get-params-drop: the last name is left out
+         var name = names[i]
+         py_setitem(out, name, family_raw_get(model, String(name)))
+     return out
