@@ -630,10 +630,15 @@ class Run:
                 labels[c], reused, len(lanes) if self.a.record_families != "all" else "all (%d)" % len(lanes),
                 self.a.record_families or "none"))
         tasks = []
+        # CHUNKS PER WORKER (2026-12-02, round 17): MOJOLEARN_RECORD_CHUNKS_PER_WORKER=K deals K chunks to each slot,
+        # run one after another (the slot's queue below), each in a FRESH harness process. The laptop's one-worker
+        # Apple record of the neural stage (355 lanes in one process) corrupted its own state after ~290 lanes and
+        # segfaulted, while the same lanes pass alone; fresh processes bound what one process accumulates.
+        per = max(1, int(os.environ.get("MOJOLEARN_RECORD_CHUNKS_PER_WORKER") or 1))
         for c in columns:
             cost = lane_costs(selected[c], hints=hints[c])
-            for i, (chunk, slot) in enumerate(zip(chunks(selected[c], len(slots[c]), cost), slots[c])):
-                tasks.append((c, i, chunk, slot))
+            for i, chunk in enumerate(chunks(selected[c], len(slots[c]) * per, cost)):
+                tasks.append((c, i, chunk, slots[c][i % len(slots[c])]))
         total = sum(len(s) for s in slots.values()) if devices else len(next(iter(slots.values())))
         busy = len(tasks)
         self.say("busy plan: %d worker(s) of %d (%d device(s), %d core(s) from %s, %d CPU thread(s) per worker%s%s%s;"
