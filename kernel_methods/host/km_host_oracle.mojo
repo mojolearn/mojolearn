@@ -71,7 +71,9 @@ from std.math import abs
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-from kernel_methods.epilogue_cells import km_chi2_cell, km_dot_cell, krr_weight_cell
+from kernel_methods.epilogue_cells import (
+    km_chi2_cell, km_dot_cell, krr_weight_cell, rbf_proj_chain, rbf_feature_cell,
+)
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import (
@@ -761,22 +763,22 @@ def kmh_rbf_sampler_transform(
     comptime if KMH_RBF_FUSED:
         chain = d <= KMH_RBF_FUSED_MAX_D
     if chain:
-        # rbf_fused_transform_kernel / rbf_fused_project_kernel: one chain
-        # per cell over the features ascending
+        # the device fused kernels' body (`rbf_proj_chain`): one chain per
+        # cell over the features ascending
         p = List[Float32](length=m * q, fill=Float32(0.0))
         var pp = host_list_ptr(p)
         var tasks = host_predict_task_count(m)
         var chunk = host_predict_chunk(m, tasks)
 
-        def _proj_rows(task: Int) {imm x, imm weights, imm m, imm q, imm d, imm chunk, imm pp}:
+        var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x.unsafe_ptr()))
+        var wp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(weights.unsafe_ptr()))
+
+        def _proj_rows(task: Int) {imm xp, imm wp, imm m, imm q, imm d, imm chunk, imm pp}:
             var lo = task * chunk
             var hi = min(lo + chunk, m)
             for i in range(lo, hi):
                 for jc in range(q):
-                    var acc = Float32(0.0)
-                    for f in range(d):
-                        acc = ftz(identical_mul_add(ftz(x[i * d + f]), ftz(weights[f * q + jc]), acc))
-                    pp.unsafe_store(i * q + jc, acc)
+                    pp.unsafe_store(i * q + jc, rbf_proj_chain(xp, i * d, wp, jc, q, d))
 
         if tasks == 1:
             _proj_rows(0)
@@ -785,8 +787,5 @@ def kmh_rbf_sampler_transform(
     else:
         p = host_gemm_identical(x, weights, OP_NN, m, q, d)
     for t in range(m * q):
-        var j = t % q
-        var pv = ftz(p[t])
-        var shifted = ftz(pv + ftz(offset[j]))
-        p[t] = ftz(identical_mul(identical_cos(shifted), scale))
+        p[t] = rbf_feature_cell(p[t], offset[t % q], scale)  # the device epilogue's body
     return p^

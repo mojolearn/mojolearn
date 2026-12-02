@@ -4,7 +4,7 @@
 (kernel_methods/impl/distance/kernel_matrices.mojo) and the host columns (svm/host/smo_oracle.mojo; lane one-body,
 2026-12-02), and the kernel-matrix cells of kernel_methods/checks/kernel_matrix.mojo and kernel_methods/estimator.mojo
 that kernel_methods/host/km_host_oracle.mojo used to restate. No GPU import: the CPU bindings import this file."""
-from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_mul_add, identical_tanh
+from checks.numerics import ftz, identical_cos, identical_div, identical_exp, identical_mul, identical_mul_add, identical_tanh
 
 comptime _KMC_F32P = MutPointer[Float32, MutAnyOrigin]
 
@@ -72,3 +72,20 @@ def krr_weight_cell(kij: Float32, si: Float32, sj: Float32) -> Float32:
     first (DEVIATION 1688)."""
     var w = ftz(ftz(si) * ftz(sj))
     return ftz(ftz(kij) * w)
+
+
+@always_inline
+def rbf_proj_chain(x: _KMC_F32P, x_off: Int, w: _KMC_F32P, j: Int, q: Int, d: Int) -> Float32:
+    """The random-feature projection's cell: one chain over the d features ascending of
+    ftz(fma(ftz(x_f), ftz(w[f, j])), acc) from +0.0, w row-major d x q (kernel_methods/rbf_fused.mojo)."""
+    var acc = Float32(0.0)
+    for f in range(d):  # one cell's features
+        acc = ftz(identical_mul_add(ftz(x.unsafe_load(x_off + f)), ftz(w.unsafe_load(f * q + j)), acc))
+    return acc
+
+
+@always_inline
+def rbf_feature_cell(p: Float32, offset: Float32, scale: Float32) -> Float32:
+    """The feature map's epilogue of one projected cell: ftz(cos(ftz(ftz(p) + ftz(offset))) * scale)."""
+    var shifted = ftz(ftz(p) + ftz(offset))
+    return ftz(identical_mul(identical_cos(shifted), scale))
