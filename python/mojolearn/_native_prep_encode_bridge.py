@@ -124,7 +124,9 @@ def connect_composition():
     # native refusal when that host is not built. The context is the encode
     # owner's own (`connect`), unchanged.
     from types import BuiltinFunctionType
-    from .tokenizer import _binding
+    # the host-owner loader itself, not its re-export in tokenizer.py, whose import names the GPU tokenizer
+    # binding (lane untangle-bridges-2, 2026-12-02): the same function object
+    from ._native_host_owner import _binding
     from ._host_import_aliases import connect_owners  # the composition owner, at its family's import (lane host-owner-load-1)
     connect_owners("_mojolearn_runtime_composition_host")
     call = _binding()._module.prep_composition_native_call
