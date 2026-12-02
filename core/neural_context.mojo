@@ -51,7 +51,9 @@ tools/devctx_lifetime_proof.sh). Rules for a caller:
     context is created where the path is host-only.
   * Every entry still synchronizes before it returns. The context is no
     longer destroyed at the end of the call, so nothing may lean on that.
-  * Multi-GPU drivers (`DeviceContext(device_id=rank)`) are not on this slot.
+  * A multi-GPU driver takes its per-device contexts from the same slot with
+    `process_device_ctx[name](device_id)` (lane metal-long-process); only a
+    driver that needs two streams on one device opens its own.
 
 THE DEVICE PLAN'S ROOT (lane/native-parallel-driver-20261024,
 plan NATIVE_PARALLEL_DRIVER_20261024 (git history)). A native multi-GPU driver
@@ -118,21 +120,42 @@ def process_ctx[name: StaticString]() raises -> DeviceContext:
 
 def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
     """`process_ctx` on the root of a plan the entry already read."""
+    return process_device_ctx[name](dplan.root if dplan.root > 0 else 0)
+
+
+def process_device_ctx[name: StaticString](device_id: Int) raises -> DeviceContext:
+    """The binding's process-lifetime context (slot `name`) on GPU
+    `device_id`, created on first use and kept for the process; device 0 is
+    the slot's root context (`process_ctx` without a plan).
+
+    For a multi-GPU driver that opens one context per selected device
+    (lane metal-long-process, 2026-12-02): the byte-LM replica, layer-pool,
+    model-pool and offload schedules opened `DeviceContext(device_id=d)` at
+    every trainer open, a new Metal command queue (and a key for every
+    ctx-keyed process cache, core/ctx_key.mojo, which then keeps that
+    context alive) per trainer. The Apple neural record of 669a8529a4 ran
+    ~35 byte-LM trainers in one process; from then on every new context's
+    enqueues stopped executing and the readbacks returned garbage (the
+    document cutter's 0 offsets, an infinity in a layer-norm weight that the
+    host never wrote, then rc 139). A driver that needs two independent
+    streams on ONE device (the logical-shard test option of
+    core/device_plan.mojo) keeps its own contexts and does not call this."""
     comptime SLOT = SharedSlot[_NeuralContext, name, _NEURAL_CONTEXT_LAYOUT]
     var slot = SLOT.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
-    var root = dplan.root
-    if root > 0:
+    # a negative index reaches DeviceContext, which refuses it (the drivers
+    # refuse it first); no second check on the per-entry path
+    if device_id != 0:
         shared_slot_lock(lock)
         try:
             for i in range(len(slot[].device_ids)):  # driver-loop: over the devices this binding has opened
-                if slot[].device_ids[i] == root:
+                if slot[].device_ids[i] == device_id:
                     var found = slot[].device_contexts[i].copy()
                     shared_slot_unlock(lock)
                     return found^
-            var ctx = DeviceContext(device_id=root)
+            var ctx = DeviceContext(device_id=device_id)
             slot[].device_contexts.append(ctx.copy())
-            slot[].device_ids.append(root)
+            slot[].device_ids.append(device_id)
             shared_slot_unlock(lock)
             return ctx^
         except error:

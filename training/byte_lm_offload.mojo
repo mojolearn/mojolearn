@@ -12,8 +12,9 @@ from core.device_scan import DeviceScanScratch
 from training.byte_lm import (
     byte_validate_state, byte_validate_optimizer, byte_validate_tokens, byte_require_tokens_device,
     _require_profile, _byte_validate_allocations, _require_device_finite,
-    _require_finite, byte_glue_update_launch, _FAULT_NAN, _FAULT_INF, _FAULT_MINUS_ONE,
+    _require_finite, byte_glue_update_launch, _FAULT_NAN, _FAULT_INF, _FAULT_MINUS_ONE, _BYTE_VALIDATE_CTX,
 )
+from core.neural_context import process_device_ctx
 from training.byte_lm_optimizer_pool import pool_maybe_fault
 from training.byte_lm_afn import afn_upload_ids
 from training.byte_lm_config import ByteConfig
@@ -251,7 +252,10 @@ struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
         self.m = m.copy()
         self.v = v.copy()
         self.g = List[Float32](length=shape.n_total(),fill=Float32(0))
-        self.context = DeviceContext(device_id=devices[0])
+        # one process-lifetime context per device (core/neural_context.mojo
+        # process_device_ctx, lane metal-long-process): a context per open was a new
+        # Metal command queue per trainer, and a long Apple process ran out of them
+        self.context = process_device_ctx[_BYTE_VALIDATE_CTX](devices[0])
         self.head = BytePooledHead(self.context.value(),shape)
         self.rope = LlamaRopeTable(self.context.value(),byte_dims(shape),Float32(10000),shape.length)
         self.cache = LlamaKVCache(self.context.value(),shape.batch,byte_dims(shape),shape.length)

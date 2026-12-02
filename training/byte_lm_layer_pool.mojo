@@ -12,8 +12,9 @@ from core.device_scan import DeviceScanScratch
 from core.step_phase import step_count_d2h
 from training.byte_lm import (
     byte_dims, _block_weights, _require_profile, _byte_validate_allocations,
-    _require_finite_params, _require_device_finite,
+    _require_finite_params, _require_device_finite, _BYTE_VALIDATE_CTX,
 )
+from core.neural_context import process_device_ctx
 from training.byte_lm_config import ByteConfig
 # TOMBSTONE: MOJOLEARN_IDN_TRAIN_NO_DECODE_CACHE (opt-in arm, no A/B recorded; owner elsewhere) folded to False
 # 2026-11-15 by lane/expdel2-31-neural (retain_kv_cache=True); code recoverable at f105b7dcfb.
@@ -129,7 +130,10 @@ struct ByteLayerPool(Movable):
                     raise Error("byte layer pool: duplicate device index")
         self.config = shape.copy()
         for i in range(len(devices)):  # small-loop(devices: device ids, at most 64): one context, rope table and cache per device
-            self.contexts.append(DeviceContext(device_id=devices[i]))
+            # one process-lifetime context per device (core/neural_context.mojo
+            # process_device_ctx, lane metal-long-process): a context per open was a new
+            # Metal command queue per trainer, and a long Apple process ran out of them
+            self.contexts.append(process_device_ctx[_BYTE_VALIDATE_CTX](devices[i]))
             self.ropes.append(LlamaRopeTable(self.contexts[i], byte_dims(shape), Float32(10000), shape.length))
             self.caches.append(LlamaKVCache(self.contexts[i], shape.batch, byte_dims(shape), shape.length))
         for layer in range(shape.n_layers):  # small-loop(n_layers: model layers): one owned layer per block, its weights go up by DMA
