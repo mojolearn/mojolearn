@@ -236,9 +236,11 @@ class DecisionTests(unittest.TestCase):
                     linux=dict(wheel="mojolearn-0.8.15-py3-none-manylinux_2_35_x86_64.whl", sha256="0" * 64),
                     macos=dict(wheel="mojolearn-0.8.15-py3-none-macosx_11_0_arm64.whl", sha256="1" * 64))
 
+    # The DecisionTests take make_plan(families=False): they decide per binding; a release then makes the rows whole
+    # per family (a191e2a860), whose decisions tools/test_release_reuse_families.py covers.
     def test_python_only_release_rents_nothing(self):
         prev = self.record(self.cur, dict(xcode="16"))
-        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev)
+        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev, families=False)
         # A PYTHON-ONLY RELEASE WITHOUT A RETAINED PTX PROOF builds the PTX set
         # (its manifest binds the source commit): its leg is the only one it
         # launches, and it needs no GPU. Without the PTX slot it launches nothing.
@@ -261,7 +263,7 @@ class DecisionTests(unittest.TestCase):
                 ident = dict(ident, closure=dict(scope="closure", digest="9" * 64))
             return ident
         prev = self.record(self.cur, dict(xcode="16"), mutate)
-        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev)
+        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev, families=False)
         self.assertEqual(plan["legs"], PTX_LEGS + ["hip-gfx942"])
         builds = [r for r in rr.plan_rows(plan, decision="BUILD") if (r["vendor"], r["arch"]) != rr.PTX_SET]
         self.assertEqual([(r["vendor"], r["arch"], r["tier"], r["name"]) for r in builds],
@@ -317,7 +319,7 @@ class DecisionTests(unittest.TestCase):
         def mutate(b, ident):
             return dict(ident, flags=dict(ident["flags"], compile_jobs="9")) if b.name == "_mojolearn_core_host" else ident
         prev = self.record(self.cur, dict(xcode="16"), mutate)
-        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev)
+        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev, families=False)
         # Without a retained completed-leg proof, PTX builds the host bindings;
         # without the PTX slot no set builds, so the cheapest leg (HOST_LEG) builds them
         self.assertEqual(plan["legs"], PTX_LEGS or ["%s-%s" % rr.HOST_LEG])
@@ -326,11 +328,11 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(len(rr.plan_rows(plan, rr.MACOS, "BUILD")), 1)
 
     def test_no_record_or_unknown_apple_toolchain_builds(self):
-        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=None)
+        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=None, families=False)
         self.assertEqual({r["decision"] for r in plan["rows"]}, {"BUILD"})
         self.assertEqual(plan["legs"], ALL_LEGS)
         prev = self.record(self.cur, None)
-        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev)
+        plan = rr.make_plan(self.cur, self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=prev, families=False)
         self.assertEqual({r["decision"] for r in rr.plan_rows(plan, rr.LINUX)
                           if (r["vendor"], r["arch"]) != rr.PTX_SET}, {"REUSE"})
         self.assertEqual({r["decision"] for r in rr.plan_rows(plan, rr.MACOS)}, {"BUILD"})
@@ -1234,7 +1236,7 @@ class IdentityUpgradeTests(unittest.TestCase):
         text = add_to_list(real(LINUX_SETS_SH), "EXT_NAMES", "_mojolearn_newthing")
         (self.repo / LINUX_SETS_SH).write_text(text)
         subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-am", "a list edit"], check=True, env=self.env)
-        plan = rr.make_plan("HEAD", self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=self.v1_record())
+        plan = rr.make_plan("HEAD", self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=self.v1_record(), families=False)
         self.assertIn("upgraded after reproducing", plan["previous_identities_from"])
         self.assertEqual({r["decision"] for r in plan["rows"] if (r["vendor"], r["arch"]) != rr.PTX_SET}, {"REUSE"})
         # the runtime keeps every list whole, so it builds on this fixture's PTX leg
@@ -1247,7 +1249,7 @@ class IdentityUpgradeTests(unittest.TestCase):
             if b.name == "_mojolearn_gbdt" and b.target == rr.LINUX and b.arch == "gfx942" and b.tier == "fast":
                 return dict(ident, flags=dict(ident["flags"], compile_jobs="7"))
             return ident
-        plan = rr.make_plan("HEAD", self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=self.v1_record(tamper))
+        plan = rr.make_plan("HEAD", self.cache, self.repo, host_toolchain=dict(xcode="16"), prev=self.v1_record(tamper), families=False)
         builds = [r for r in rr.plan_rows(plan, decision="BUILD") if (r["vendor"], r["arch"]) != rr.PTX_SET]
         self.assertEqual([(r["arch"], r["tier"], r["name"]) for r in builds], [("gfx942", "fast", "_mojolearn_gbdt")])
         self.assertIn("does not reproduce", builds[0]["reason"])
