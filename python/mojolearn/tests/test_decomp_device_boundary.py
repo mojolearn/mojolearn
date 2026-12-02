@@ -375,3 +375,27 @@ def test_cholesky_set_params_drops_the_route():
     assert gpu.vendor_used() != "cpu"
     gpu.set_params(device="cpu")                               # the constructor runs again: the route is dropped
     assert gpu.vendor_used() == "cpu"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Edge shapes (lane edge-hunt-classical, 2026-12-02). MinCovDet / EllipticEnvelope fitted on ONE column read their
+# (1, 1) _precision back as 1-D (bindings/mcd_native_door.mojo `_fitted` derived the rank from the row count), so
+# every query of a one-feature fit refused. The fitted field's own rank is now read.
+@pytest.mark.parametrize("device", ["cpu", None])
+@pytest.mark.parametrize("order", ["C", "F"])
+@pytest.mark.parametrize("name", ["MinCovDet", "EllipticEnvelope"])
+def test_mcd_one_feature_queries(name, order, device):
+    import mojolearn as ml
+    cls = getattr(ml, name)
+    x = np.asarray(np.random.default_rng(3).normal(size=(48, 1)), dtype=np.float32, order=order)
+    kw = {} if device is None else {"device": device}
+    model = cls(random_state=0, **kw).fit(x)
+    assert np.asarray(model.precision_).shape == (1, 1)
+    assert np.asarray(model.get_precision()).shape == (1, 1)
+    dist = np.asarray(model.mahalanobis(x))
+    assert dist.shape == (48,) and np.isfinite(dist).all()
+    one = np.asarray(model.mahalanobis(x[:1]))
+    assert one.shape == (1,) and one[0] == dist[0]
+    if name == "EllipticEnvelope":
+        assert np.asarray(model.predict(x)).shape == (48,)
+        assert np.isfinite(np.asarray(model.decision_function(x))).all()

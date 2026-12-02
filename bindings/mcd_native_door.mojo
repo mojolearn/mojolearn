@@ -61,13 +61,16 @@ def _name(model: PythonObject) raises -> String:
     return String(py=py_type(model).__name__)
 
 
-def _fitted(mut door: DecompDoor, mut kit: DKit, fields: PythonObject, name: String, rows: Int,
+def _fitted(mut door: DecompDoor, mut kit: DKit, fields: PythonObject, name: String, rows: Int, rank: Int,
             context: PythonObject) raises -> Int:
-    # UNPACK a fitted float32 Array (location_ (p,) as 1 x p, _precision p x p).
+    # UNPACK a fitted float32 Array (location_ (p,) as 1 x p, _precision p x p). `rank` is the field's own rank (1
+    # for location_, 2 for _precision), never derived from `rows`: with one feature _precision is (1, 1), and
+    # `1 if rows == 1 else 2` asked it to be 1-D, so every MinCovDet / EllipticEnvelope query of a one-column fit
+    # refused ("_precision must be 1-D, got 2-D shape (1, 1)"; lane edge-hunt-classical).
     var hit = decomp_door_resident_hit(door, kit, fields[name], name)  # frozen and resident: no re-admission
     if hit >= 0:
         return hit
-    var array = admit_x(fields[name], 1 if rows == 1 else 2, name, context)
+    var array = admit_x(fields[name], rank, name, context)
     var size = Int(py=array.size)
     # On a query its device copy is kept across calls (the model's record).
     var held = decomp_door_resident_input(door, kit, fields[name], name, array, Int(py=classical_address(array)),
@@ -193,14 +196,14 @@ def mcd_operation(model: PythonObject, operation: Int, args: PythonObject, envel
     try:
         if operation == MCD_OPN_GET_PRECISION:
             var p = Int(py=py_item(fields, nk[].k__precision).shape[0])
-            return decomp_kit_publish(door, kit, _fitted(door, kit, fields, "_precision", p, context))
+            return decomp_kit_publish(door, kit, _fitted(door, kit, fields, "_precision", p, 2, context))
         # A query: the fitted location and precision stay on the device across calls.
         door.owner = model
         # UNPACK: X, then the fitted location and precision (and offset_).
         var x = decomp_door_input(door, kit, args[0], "X", context)
         var p = kit.ncols(x)
-        var loc = _fitted(door, kit, fields, "location_", 1, context)
-        var precision = _fitted(door, kit, fields, "_precision", p, context)
+        var loc = _fitted(door, kit, fields, "location_", 1, 1, context)
+        var precision = _fitted(door, kit, fields, "_precision", p, 2, context)
         var py = Python()
         if operation == MCD_OPN_SCORE:
             var value = Float64(0.0)
