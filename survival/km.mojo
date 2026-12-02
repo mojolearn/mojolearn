@@ -43,7 +43,8 @@ from survival.w64 import WP64, W_ZERO, f2w, w2f
 from survival.km_words import (
     IP64, km_chunks, km_min_unit, km_base, km_key_unit, km_row_unit, km_sum_unit, km_base_entrance, km_risk_offsets,
     km_risk_scan_unit, km_terms_unit, km_scan_offsets, km_curve_scan_unit, km_read_unit, km_quantile,
-    km_quantile_strided, km_entry_exhausted_words, km_at_prefix, km_at_unit,
+    km_quantile_strided, km_exhaust_part_unit, km_exhaust_pick, km_at_part_unit, km_at_offsets,
+    km_at_scan_unit, km_at_unit,
     KM_CI_LOGLOG as _W_CI_LOGLOG, KM_CI_LOG as _W_CI_LOG, KM_CI_PLAIN as _W_CI_PLAIN,
     KM_AT_SURVIVAL as _W_AT_SURVIVAL, KM_AT_CDF as _W_AT_CDF, KM_AT_PERCENTILE as _W_AT_PERCENTILE,
     KM_AT_RISK_COUNTS as _W_AT_RISK_COUNTS, KM_TABLE_COLUMNS as _W_TABLE_COLUMNS, KM_COL_TIME as _W_COL_TIME,
@@ -328,8 +329,26 @@ def km_at(kind: Int, times: F64P, curve: F64P, count: Int, interpolate: Bool, xs
     var pre = List[UInt64](length=max(3 * pre_n, 1), fill=0)
     var pp = _w(Int(pre.unsafe_ptr()))
     var tw = _w(Int(table))
+    # the at-risk prefix as a blocked scan (survival/common.mojo THE BLOCKED SCANS), the device column's units
+    var pc = km_chunks(pre_n)
+    var ptots = List[UInt64](length=3 * pc, fill=0)
+    var poffs = List[UInt64](length=3 * pc, fill=0)
+    var ptp = _w(Int(ptots.unsafe_ptr()))
+    var pop = _w(Int(poffs.unsafe_ptr()))
     if pre_n > 0:
-        km_at_prefix(tw, pre_n, pp)
+
+        def at_part(c: Int) {imm tw, imm pre_n, imm ptp}:
+            km_at_part_unit(c, tw, pre_n, ptp)
+
+        host_parallelize(at_part, pc)
+        km_at_offsets(pc, ptp, pop)
+
+        def at_scan(c: Int) {imm tw, imm pre_n, imm pop, imm pp}:
+            km_at_scan_unit(c, tw, pre_n, pop, pp)
+
+        host_parallelize(at_scan, pc)
+    _ = len(ptots)
+    _ = len(poffs)
     var tiw = _w(Int(times))
     var cw = _w(Int(curve))
     var xw = _w(Int(xs))
@@ -374,9 +393,25 @@ def km_table_rows(table: KmTable) -> List[Float64]:
 
 
 def km_entry_exhausted(table: KmTable) -> Int:
-    """lifelines' left-truncation check (survival/km_words.mojo `km_entry_exhausted_words`)."""
-    return km_entry_exhausted_words(table.count(), _w(Int(table.entrance.unsafe_ptr())),
-                                    _w(Int(table.removed.unsafe_ptr())))
+    """lifelines' left-truncation check (survival/km_words.mojo `km_exhaust_part_unit`, `km_exhaust_pick`): one unit
+    per chunk of the table's first half, then the chunks in order."""
+    var half = table.count() // 2
+    var nc = km_chunks(half)
+    var low = List[UInt64](length=nc, fill=0)
+    var at = List[Int64](length=nc, fill=Int64(-1))
+    var lp = _w(Int(low.unsafe_ptr()))
+    var ap = _i64(Int(at.unsafe_ptr()))
+    var arp = _w(Int(table.at_risk.unsafe_ptr()))
+    var rp = _w(Int(table.removed.unsafe_ptr()))
+
+    def part(c: Int) {imm half, imm arp, imm rp, imm lp, imm ap}:
+        km_exhaust_part_unit(c, half, arp, rp, lp, ap)
+
+    host_parallelize(part, nc)
+    var gone = km_exhaust_pick(nc, lp, ap)
+    _ = len(low)
+    _ = len(at)
+    return gone
 
 
 # REMOVED (lane gpu-owed, 2026-12-02; not an experiment): `km_band`, `km_quantile_time`, `km_band_rows`,

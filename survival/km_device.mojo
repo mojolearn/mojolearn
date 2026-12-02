@@ -27,7 +27,8 @@ from survival.km_words import (
     IP64, KM_TABLE_COLUMNS, KM_COL_TIME, KM_COL_REMOVED, KM_COL_OBSERVED, KM_COL_CENSORED, KM_COL_ENTRANCE,
     KM_COL_AT_RISK, km_chunks, km_min_unit, km_base, km_key_unit, km_row_unit, km_sum_unit, km_base_entrance,
     km_risk_offsets, km_risk_scan_unit, km_terms_unit, km_scan_offsets, km_curve_scan_unit, km_read_unit,
-    km_quantile, km_quantile_strided, km_entry_exhausted_words, km_at_prefix, km_at_unit,
+    km_quantile, km_quantile_strided, km_exhaust_part_unit, km_exhaust_pick, km_at_part_unit, km_at_offsets,
+    km_at_scan_unit, km_at_unit,
 )
 from survival.run import (
     KmFitRequest, KmAtRequest, KM_OUT_ROWS, KM_OUT_POINTS, KM_OUT_MEDIAN, KM_OUT_MEDIAN_LOWER, KM_OUT_MEDIAN_UPPER,
@@ -203,9 +204,16 @@ def k_km_table(count: Int32, tp: WP64, rp: WP64, op: WP64, cp: WP64, ep: WP64, a
         row[KM_COL_AT_RISK] = arp[s]
 
 
-def k_km_finish(m: Int32, count: Int32, has_entry: Int32, ot: WP64, os: WP64, ob: WP64, ep: WP64, rp: WP64,
-                sc: WP64):
-    """One thread: the medians of S and of the band's two curves, the left-truncation check, the counts."""
+def k_km_exhaust(half: Int32, nh: Int32, arp: WP64, rp: WP64, low: WP64, at: IP64):
+    var c = _tid()
+    if c < Int(nh):
+        km_exhaust_part_unit(c, Int(half), arp, rp, low, at)
+
+
+def k_km_finish(m: Int32, count: Int32, has_entry: Int32, ot: WP64, os: WP64, ob: WP64, nh: Int32, low: WP64,
+                at: IP64, sc: WP64):
+    """One thread: the medians of S and of the band's two curves (binary searches), the left-truncation check from
+    the chunks' lowest rows (`k_km_exhaust`), the counts."""
     if _tid() == 0:
         var mm = Int(m)
         sc[KM_OUT_ROWS] = wint(Int(count))
@@ -213,13 +221,25 @@ def k_km_finish(m: Int32, count: Int32, has_entry: Int32, ot: WP64, os: WP64, ob
         sc[KM_OUT_MEDIAN] = km_quantile(ot, os, mm, _HALF)
         sc[KM_OUT_MEDIAN_LOWER] = km_quantile_strided(ot, ob, 2, mm, _HALF)
         sc[KM_OUT_MEDIAN_UPPER] = km_quantile_strided(ot, ob + 1, 2, mm, _HALF)
-        var gone = km_entry_exhausted_words(Int(count), ep, rp) if has_entry != 0 else -1
+        var gone = km_exhaust_pick(Int(nh), low, at) if has_entry != 0 else -1
         sc[KM_OUT_EXHAUSTED] = wint(gone)
 
 
-def k_km_at_prefix(table: WP64, table_count: Int32, pre: WP64):
+def k_km_at_part(table: WP64, table_count: Int32, nc: Int32, tots: WP64):
+    var c = _tid()
+    if c < Int(nc):
+        km_at_part_unit(c, table, Int(table_count), tots)
+
+
+def k_km_at_offsets(nc: Int32, tots: WP64, offs: WP64):
     if _tid() == 0:
-        km_at_prefix(table, Int(table_count), pre)
+        km_at_offsets(Int(nc), tots, offs)
+
+
+def k_km_at_scan(table: WP64, table_count: Int32, nc: Int32, offs: WP64, pre: WP64):
+    var c = _tid()
+    if c < Int(nc):
+        km_at_scan_unit(c, table, Int(table_count), offs, pre)
 
 
 def k_km_at(n_x: Int32, kind: Int32, times: WP64, curve: WP64, count: Int32, interpolate: Int32, xs: WP64, dst: WP64,
@@ -340,9 +360,18 @@ def km_fit_device(ctx: DeviceContext, r: KmFitRequest) raises:
     ctx.enqueue_function[k_km_table](Int32(s_count), tp.unsafe_ptr(), rp.unsafe_ptr(), op.unsafe_ptr(),
                                      cp.unsafe_ptr(), ep.unsafe_ptr(), arp.unsafe_ptr(), rows.unsafe_ptr(),
                                      grid_dim=_grid(s_count), block_dim=KM_TPB)
+    # lifelines' left-truncation check: one unit per chunk of the table's first half (was one thread over it)
+    var half = s_count // 2
+    var nh = km_chunks(half)
+    var ex_low = ctx.enqueue_create_buffer[DType.uint64](nh)
+    var ex_at = ctx.enqueue_create_buffer[DType.int64](nh)
+    if r.has_entry:
+        ctx.enqueue_function[k_km_exhaust](Int32(half), Int32(nh), arp.unsafe_ptr(), rp.unsafe_ptr(),
+                                           ex_low.unsafe_ptr(), ex_at.unsafe_ptr(), grid_dim=_grid(nh),
+                                           block_dim=KM_TPB)
     ctx.enqueue_function[k_km_finish](Int32(pts), Int32(s_count), he, ot.unsafe_ptr(), os.unsafe_ptr(),
-                                      ob.unsafe_ptr(), ep.unsafe_ptr(), rp.unsafe_ptr(), sc.unsafe_ptr(),
-                                      grid_dim=1, block_dim=1)
+                                      ob.unsafe_ptr(), Int32(nh), ex_low.unsafe_ptr(), ex_at.unsafe_ptr(),
+                                      sc.unsafe_ptr(), grid_dim=1, block_dim=1)
     _down(ctx, rows, s_count * KM_TABLE_COLUMNS, r.out_table)
     _down(ctx, ot, pts, r.out_t)
     _down(ctx, os, pts, r.out_s)
@@ -388,11 +417,13 @@ def km_fit_device(ctx: DeviceContext, r: KmFitRequest) raises:
     _ = ocb^
     _ = rows^
     _ = sc^
+    _ = ex_low^
+    _ = ex_at^
 
 
 def km_at_device(ctx: DeviceContext, r: KmAtRequest) raises:
     """RUN of a fitted curve's read on the device: the curve, the points (and the table) up once, the at-risk prefix
-    one thread (serial by nature), one thread per point, the answers down once."""
+    as a blocked scan (one unit per chunk), one thread per point, the answers down once."""
     var width = 3 if r.kind == 3 else 1
     var times = _up(ctx, r.times, r.count)
     var curve = _up(ctx, r.curve, r.count)
@@ -401,9 +432,17 @@ def km_at_device(ctx: DeviceContext, r: KmAtRequest) raises:
     var table = _up(ctx, r.table, tcount * KM_TABLE_COLUMNS)
     var pre = ctx.enqueue_create_buffer[DType.uint64](max(3 * tcount, 1))
     var dst = ctx.enqueue_create_buffer[DType.uint64](max(width * r.n_x, 1))
+    # the at-risk prefix as a blocked scan (one unit per chunk; was one thread over the table)
+    var pc = km_chunks(tcount)
+    var ptots = ctx.enqueue_create_buffer[DType.uint64](3 * pc)
+    var poffs = ctx.enqueue_create_buffer[DType.uint64](3 * pc)
     if r.kind == 3 and tcount > 0:
-        ctx.enqueue_function[k_km_at_prefix](table.unsafe_ptr(), Int32(tcount), pre.unsafe_ptr(), grid_dim=1,
-                                             block_dim=1)
+        ctx.enqueue_function[k_km_at_part](table.unsafe_ptr(), Int32(tcount), Int32(pc), ptots.unsafe_ptr(),
+                                           grid_dim=_grid(pc), block_dim=KM_TPB)
+        ctx.enqueue_function[k_km_at_offsets](Int32(pc), ptots.unsafe_ptr(), poffs.unsafe_ptr(), grid_dim=1,
+                                              block_dim=1)
+        ctx.enqueue_function[k_km_at_scan](table.unsafe_ptr(), Int32(tcount), Int32(pc), poffs.unsafe_ptr(),
+                                           pre.unsafe_ptr(), grid_dim=_grid(pc), block_dim=KM_TPB)
     ctx.enqueue_function[k_km_at](Int32(r.n_x), Int32(r.kind), times.unsafe_ptr(), curve.unsafe_ptr(),
                                   Int32(r.count), Int32(1 if r.interpolate else 0), xs.unsafe_ptr(), dst.unsafe_ptr(),
                                   table.unsafe_ptr(), Int32(tcount), pre.unsafe_ptr(), grid_dim=_grid(r.n_x),
@@ -415,3 +454,5 @@ def km_at_device(ctx: DeviceContext, r: KmAtRequest) raises:
     _ = table^
     _ = pre^
     _ = dst^
+    _ = ptots^
+    _ = poffs^
