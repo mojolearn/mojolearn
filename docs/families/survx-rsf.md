@@ -25,7 +25,7 @@ per-time event and censoring counts of each side of a split; its gain is replace
 its leaf vector (the class shares) is turned into the leaf's curves. The bins, quantile thresholds, level-wise node
 batches, column sampling, bootstrap streams (`core/philox.mojo`, per tree) and the pinned split order are the
 forest's own, unchanged. The CPU column is the forest's host builder (`ensemble/host/rf_oracle.mojo`, node for node
-the device builder) with one branch added by the patch `survx/registration/rf_oracle_logrank.patch` that calls the
+the device builder) with one branch (`RF_LOGRANK`, `_node_best_split`) that calls the
 same statistic body (`rsf_host_logrank_gain` over `rsf_lr_step`).
 
 ## The pinned decisions (the family's rows for the paper's hazards table)
