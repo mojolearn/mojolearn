@@ -44,6 +44,10 @@ __all__ = [
 
 from . import parallel_forecasting as _pf
 from . import _native_family_bridge, _native_parallel_public
+# glue: bootstrap, permutation_test and monte_carlo_integrate take no estimator, so nothing else imports the
+# module whose import adds the resample tables (family_rs_*) the compiled owner reads; without this line a call
+# made before `import mojolearn.resample` raised ValueError: 'family_rs_codes' (release shard check, 2026-12-01).
+from . import resample as _resample_tables  # noqa: F401
 from . import _parallel_plans_linear, _parallel_plans_decomp, _parallel_plans_cluster
 from . import _parallel_plans_kernel, _parallel_plans_resample, _parallel_plans_linalg
 

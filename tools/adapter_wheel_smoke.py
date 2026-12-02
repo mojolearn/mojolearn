@@ -175,8 +175,12 @@ def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
             raise ValueError(f"the installed wheel declares no [{w}] extra; a user cannot install {w} through it")
         cmd = [python, "-m", "pip", "install", "--disable-pip-version-check", *listed, *test_deps.get(w, ())]
         if w == "torch" and torch_index and "pypi.org" not in torch_index:
-            # the backend's own index (PyTorch's ROCm wheels); dependencies still from PyPI
-            cmd += ["--index-url", torch_index, "--extra-index-url", "https://pypi.org/simple"]
+            # the backend's own index (PyTorch's ROCm wheels) and ONLY that index for torch itself, first: with PyPI
+            # beside it pip took PyPI's newer CUDA build on the AMD box (torch 2.15.0, 2026-12-01) and the adapter
+            # check found no GPU. The second command then adds the other requirements from PyPI and keeps that torch.
+            torch_only = [r for r in listed if r.replace(" ", "").split(">")[0].split("=")[0].split("<")[0] == "torch"]
+            cmds["install-torch-backend"] = [python, "-m", "pip", "install", "--disable-pip-version-check",
+                                             *torch_only, "--index-url", torch_index]
         cmds["install-" + w] = cmd
     return cmds
 

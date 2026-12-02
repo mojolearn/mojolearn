@@ -38,6 +38,7 @@ otherwise.
 
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
+from gbdt.exact_compare import exact_f32_gt  # one body: the fit, predict and importance quantizers
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from gbdt.apple_fast_classical import AFCL_T03
@@ -87,38 +88,6 @@ def write_compressed_index_kernel(
 # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
 comptime BINARIZE_BLOCK_SIZE = 512 if AFT_G05 or AFCL_T03 else 1024
 comptime BINARIZE_DOCS_PER_THREAD = 8
-
-
-@always_inline
-def exact_f32_gt(a: Float32, b: Float32) -> Bool:
-    """IEEE `a > b` on float32, decided on the BIT PATTERNS, so a device
-    that flushes subnormal operands of a float compare (Metal) answers what
-    the host answers. gbdt-depthwise / denormal on an Apple M4 (0.8.35,
-    `verify --cross-check all`): a subnormal value against a subnormal
-    border compared as `0 > 0` on Metal and as the true order on the host,
-    so GPU and host predicts of the same saved model put rows in different
-    bins. The fit quantizes through this same kernel, so Metal fits on
-    subnormal inputs now see the order NVIDIA, AMD and the host already
-    saw.
-
-    Exactly the float `>`: NaN on either side is false; -0 and +0 are
-    equal (both map to key 0x80000000); every other pair compares by the
-    sign-magnitude total order of its bits."""
-    var ua = bitcast[DType.uint32](a)
-    var ub = bitcast[DType.uint32](b)
-    var ma = ua & UInt32(0x7FFFFFFF)
-    var mb = ub & UInt32(0x7FFFFFFF)
-    if ma > UInt32(0x7F800000) or mb > UInt32(0x7F800000):
-        return False
-    # a positive value's key is its bits with the sign set; a negative
-    # value's key is the bitwise NOT. A signed zero is canonicalised to +0.
-    var ka = (ua | UInt32(0x80000000)) if (ua >> 31) == 0 else ~ua
-    var kb = (ub | UInt32(0x80000000)) if (ub >> 31) == 0 else ~ub
-    if ma == 0:
-        ka = UInt32(0x80000000)
-    if mb == 0:
-        kb = UInt32(0x80000000)
-    return ka > kb
 
 
 def binarize_float_feature_kernel(

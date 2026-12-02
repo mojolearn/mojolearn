@@ -60,6 +60,7 @@ from core.soft_f64 import (
     sf64_to_f32,
 )
 from gbdt.ctrs.ctr import CTR_BORDERS, CTR_COUNTER, CTR_FEATURE_FREQ
+from gbdt.exact_compare import exact_f32_gt
 from gbdt.models.ctr_value_table import (
     TCtrValueTable,
     column_plan,
@@ -217,12 +218,14 @@ def _simple_value(  # device-helper: one row's CTR value inside ctr_simple_expan
 def _bin_of(  # device-helper: one value's bin against one column's borders inside the expansion kernels
     borders: MutPointer[Float32, MutAnyOrigin], column: Int, v: Float32
 ) -> UInt32:
-    """`for b in borders[column]: if v > b: bin += 1`."""
+    """`for b in borders[column]: if v > b: bin += 1`, the `>` decided on the
+    bit patterns (`exact_f32_gt`, the fit's quantizer) so a subnormal CTR value
+    is not flushed by Metal's float compare (round 17, gbdt importances)."""
     var slab = column * CTR_BORDER_SLAB
     var count = Int(borders[slab])
     var bin = 0
     for b in range(count):  # small-loop(count: borders of one model column, under 256): device statement, one value's bin
-        if v > borders[slab + 1 + b]:
+        if exact_f32_gt(v, borders[slab + 1 + b]):
             bin += 1
     return UInt32(bin)
 

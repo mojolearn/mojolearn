@@ -99,13 +99,17 @@ def entry(unit):
 
 
 def wheel_members(wheels):
-    """{member: sha256} over WHEELS (members of several wheels never collide: core and plugins are disjoint)."""
+    """{member: sha256} over WHEELS (members of several wheels never collide: core and plugins are disjoint). A build
+    manifest that names the source commit among its build facts (the PTX set's PTX_BASELINE.json) is digested without
+    that field (tools/release_content_key.py member_digest), so the freeze's commit never moves a unit key: the same
+    rule as the column records' content key (AGENTS.md part 4, 2026-12-01: every check runs once per content)."""
+    from release_content_key import member_digest
     out = {}
     for w in wheels:
         with zipfile.ZipFile(w) as z:
             for info in z.infolist():
                 if not info.filename.endswith("/"):
-                    out[info.filename] = sha256_bytes(z.read(info.filename))
+                    out[info.filename] = member_digest(info.filename, z.read(info.filename))
     return out
 
 

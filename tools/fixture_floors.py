@@ -445,7 +445,9 @@ MUTATIONS = (
     ("the revision key says one size and the body runs another",
      '"hdbscan": "rows-4000-1"', '"hdbscan": "rows-3000-1"', "hdbscan"),
     ("a revision key that names no size at all, undeclared",
-     '"spectral": "rows-512-1"', '"spectral": "made-it-smaller-1"', "spectral"),
+     # (anchored on the key's size prefix only, so a later suffix such as main's rows-512-r17-lanczos-20261201-1
+     # keeps the mutation live; the exact '"rows-512-1"' anchor went stale there and broke the self-test)
+     '"spectral": "rows-512-', '"spectral": "made-it-smaller-', "spectral"),
     ("the non-size list used on a revision that DOES name a size",
      '    "tokenizer": (', '    "holtwinters": "an exemption this check must refuse",\n    "tokenizer": (',
      "holtwinters"),

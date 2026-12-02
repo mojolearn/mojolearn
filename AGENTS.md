@@ -172,8 +172,10 @@ that is already queued or running is left to finish: never cancel a job without 
   better fold order, a refactor or a cleanup because it changes an older version's bits. "Keeps the old bits" is
   never a reason to keep a duplicate path, a slower kernel or a serial fold. Change every vendor column and the host
   column together, then record the new reference in the release's one verification.
-- **The CPU column is required (Andrew, 2026-11-09).** It is recorded first, on GitHub runners (free), and the GPU
-  columns are checked against it. The public contract sentence stays about the three GPU vendors.
+- **The CPU column is required (Andrew, 2026-11-09; where and when: 2026-12-01).** It is recorded once, from the
+  CPU-only wheel, on whatever machine is free and at hand (the laptop, a GitHub runner, the CPU side of a box). It
+  does not have to be first and does not have to be GitHub. The GPU columns are checked against it. The public
+  contract sentence stays about the three GPU vendors.
 - Never accept a vendor-specific reference column to hide a disagreement, and never regenerate expected hashes from
   a failing vendor to make it pass (Andrew, 2026-10-29). A mismatch is a bug to fix in code.
 - Preserve historical tables, raw failures and provenance. Fresh reference hashes are not independent correctness
@@ -560,9 +562,20 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ### Verify once, before the release, at the very end (Andrew, 2026-11-05)
 
-- Verification happens once, before the release: freeze the source, run one verify of every lane of every changed
-  family on every device from the built wheels (unchanged families keep their recorded columns: see the next
-  rule), see the columns match, publish. Nothing is verified after a release.
+- Verification happens once, before the release: every lane of every changed family is recorded on every device
+  from the built binaries (unchanged families keep their recorded columns: see the family rule below), the columns
+  are seen to match, then publish. Nothing is verified after a release.
+- **Every check runs once per content (Andrew, 2026-12-01: "we check once, period").** A column, a gate or a test
+  that has run on some content is never run again on the same content: not because it ran before the release run
+  and not inside it, not because the frozen commit, the version string, the changelog or the wheel's packaging
+  moved, not because another device is still owed, and not "to be sure". A device's column may be recorded IN
+  ADVANCE, as soon as its binaries exist and whenever that device is at hand (the laptop for Apple and for the CPU
+  column, a box while it is rented), and the release run takes that record as it is. What makes a record still
+  valid is decided BY CODE from a content key (the compiled binaries the lanes load, the lane harness and the
+  fixtures), never by an agent's reading and never by where or when it ran. The release tool refuses a record
+  whose key no longer matches and runs only that part again. A release step that would repeat a check on unchanged
+  content is a defect in the tool: fix the tool, do not run the check. The release run does what is left: the
+  devices not yet recorded, the cross-vendor admit over all the records together, publish.
 - No same-bits checks during development: see the hard rule "RELEASE-ONLY WORK" in part 1, which lists what a
   round runs and what only the release runs. A plan that would run identity twice for one release is wrong: say so
   up front and fix the order or the tool.

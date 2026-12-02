@@ -98,6 +98,19 @@ VENDORS = {
     "nvidia": dict(wrapper="tools/nvidia_central.sh", target="sm_89", compile_jobs=2),
     "amd": dict(wrapper="tools/do_amd_steward.sh", target="gfx942", compile_jobs=8),
 }
+#: the AMD box's wrappers (lane hotaisle-restore-1, 2026-12-01): the DigitalOcean droplet or the Hot Aisle 1x MI300X VM,
+#: one command set (ssh, run). release.py passes the held box's with --box-wrapper; the --state keeps it for await-final.
+AMD_WRAPPERS = ("tools/do_amd_steward.sh", "tools/hotaisle_amd.sh")
+
+
+def box_wrapper(vendor, wrapper=None):
+    """The wrapper of VENDOR's box: its VENDORS default, or (amd) one of AMD_WRAPPERS; anything else is refused."""
+    if not wrapper or wrapper == VENDORS[vendor]["wrapper"]:
+        return VENDORS[vendor]["wrapper"]
+    if vendor != "amd" or wrapper not in AMD_WRAPPERS:
+        raise SystemExit(f"release-gate: --box-wrapper {wrapper!r} is not an {vendor} box wrapper "
+                         f"({', '.join(AMD_WRAPPERS) if vendor == 'amd' else VENDORS[vendor]['wrapper']})")
+    return wrapper
 #: nvidia_central.sh submit --cap (minutes; the wrapper's maximum is 240): pixi env + eight compiles
 #: (bounded by BUILD_MINUTES) + the gate + the installed-runtime qualifier. At 0.8.65 build and gate took
 #: ~20 minutes and the full qualifier needs ~125 more on the L40S, so the wrapper's maximum is used; the job
@@ -265,6 +278,23 @@ def gate_disk_plan():
     return mod
 
 
+#: a --record-families value: all, none, or families and tokens (release_families.record_tokens)
+RECORD_TOKENS = r"all|none|[a-z_]+(\.[A-Za-z0-9_.+-]+)?(,[a-z_]+(\.[A-Za-z0-9_.+-]+)?)*"
+#: no further identity stage starts on the box below this free disk (GB): a stage writes its records (tens of MB)
+#: into a venv the job already holds; the figure is the laptop's floor (release_identity_wheels.STAGE_DISK_FLOOR_GIB)
+STAGE_DISK_FLOOR_GB = 5
+
+
+def read_stages(path):
+    """[[family, tokens], ...] from a --record-stages-file (JSON), or []."""
+    if not path:
+        return []
+    doc = json.loads(Path(path).read_text())
+    if not isinstance(doc, list) or not all(isinstance(x, list) and len(x) == 2 for x in doc):
+        raise SystemExit(f"release-gate: {path} is not a list of [family, tokens]")
+    return doc
+
+
 def bash_array(name, items):
     return f"{name}=(" + " ".join(shlex.quote(str(i)) for i in items) + ")"
 
@@ -275,7 +305,7 @@ class Plan:
     def __init__(self, vendor, version, source_commit, source_tree, out, wheels, tag, adapters=True,
                  profile="release-light-v1", prior=None, prior_files=(), staged=None, overlay=None,
                  runtime_prior=None, identity_columns=(), label_device="", units_plan=None, rebuild_all=False,
-                 record_families="all"):
+                 record_families="all", wrapper=None, record_stages=()):
         if vendor not in VENDORS:
             raise SystemExit(f"release-gate: vendor must be nvidia or amd, not {vendor!r}")
         if not re.fullmatch(r"[0-9a-f]{40}", source_commit or ""):
@@ -284,14 +314,17 @@ class Plan:
             raise SystemExit("release-gate: the tag must be [A-Za-z0-9_.-]")
         self.vendor, self.version, self.commit, self.tag = vendor, version, source_commit, tag
         self.v = VENDORS[vendor]
-        self.wrapper = self.v["wrapper"]
+        self.wrapper = box_wrapper(vendor, wrapper)
         self.source_tree, self.out = str(source_tree), Path(out)
         stem = self.out.name
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", stem):
             raise SystemExit(f"release-gate: the out directory's name {stem!r} must be [A-Za-z0-9_.-]")
         self.indir = f"{IN_BASE}/{version}/{vendor}/{stem}/in"
-        self.res = f"{RESULTS_BASE}/{version}/{vendor}/{stem}/{tag}/results"
-        self.work = f"{RESULTS_BASE}/{version}/{vendor}/{stem}/{tag}"
+        # the box job accepts only plain /root paths ([A-Za-z0-9/_.-]); a measurement build's version carries "+"
+        # (2026-12-01: "GATE_TREE / GATE_WORK must be plain /root paths" one minute into the rented L40S)
+        vdir = re.sub(r"[^A-Za-z0-9_.-]", "-", version)
+        self.res = f"{RESULTS_BASE}/{vdir}/{vendor}/{stem}/{tag}/results"
+        self.work = f"{RESULTS_BASE}/{vdir}/{vendor}/{stem}/{tag}"
         # NVIDIA: the lane tree the sync puts at the commit; AMD: a tree the job fetches at the commit
         self.tree = f"/root/mojolearn-{LANE}" if vendor == "nvidia" else f"{IN_BASE}/src/{source_commit[:12]}"
         self.fetch_url = "" if vendor == "nvidia" else REPO_URL
@@ -324,10 +357,18 @@ class Plan:
         self.rebuild_all = bool(rebuild_all)
         #: --record-families (release.py's family plan, tools/release_families.py): the families whose lanes the
         #: job records (`all`, `none` or a comma list); identity_wheel_record.py maps them to lanes in the tree
-        if not re.fullmatch(r"all|none|[a-z_]+(,[a-z_]+)*", record_families or ""):
-            raise SystemExit(f"release-gate: --record-families is all, none or a comma list of families, "
-                             f"not {record_families!r}")
+        # a family, or a token release.py passes for a partial take (release_families.record_tokens: lane.<name>,
+        # shared.<binding>, sharedpy.<hex>); the family-only pattern refused every lane token (record-stages-1)
+        if not re.fullmatch(RECORD_TOKENS, record_families or ""):
+            raise SystemExit(f"release-gate: --record-families is all, none or a comma list of families and "
+                             f"lane./shared./sharedpy. tokens, not {record_families!r}")
         self.record_families = record_families
+        #: --record-stages-file (record-stages-1): [[family, tokens], ...] smallest first; the job records one
+        #: stage at a time and sends each finished one home at once (release_gate_job.sh phase identity)
+        for stage, toks in record_stages:
+            if not re.fullmatch(r"[a-z_]+", stage) or not re.fullmatch(RECORD_TOKENS, toks) or toks in ("all", "none"):
+                raise SystemExit(f"release-gate: bad stage {stage!r} ({toks[:80]!r})")
+        self.record_stages = [list(x) for x in record_stages]
         #: THE DEVICE CHECKS AS UNITS (tools/release_check_units.py): the plan the Mac made before the rental; with
         #: it the job runs exactly its owed units (install/load, autograd entries, adapters) instead of the gate's
         #: stage list, and builds the autograd executables only when a compiled check is owed
@@ -372,6 +413,8 @@ class Plan:
                  f"GATE_UNITS={1 if self.units_plan else 0}", f"GATE_BUILD_AUTOGRAD={1 if self.build_autograd else 0}",
                  f"GATE_REBUILD_ALL={1 if self.rebuild_all else 0}",
                  f"GATE_RECORD_FAMILIES={self.record_families}",
+                 bash_array("GATE_RECORD_STAGES", ["%s=%s" % (n, t) for n, t in self.record_stages]),
+                 f"GATE_STAGE_DISK_FLOOR_GB={STAGE_DISK_FLOOR_GB:g}",
                  bash_array("MEASURE_SMOKE_PIP", MEASURE_SMOKE_PIP),
                  bash_array("MEASURE_SMOKE_FIXTURE_PIP", MEASURE_SMOKE_FIXTURE_PIP),
                  f"GATE_MEASURE_SMOKE_MINUTES={MEASURE_SMOKE_MINUTES}",
@@ -781,7 +824,10 @@ class Runner:
         """(plan, key, state path, state): the launch's plan, its input key and a resumable earlier launch."""
         a = self.a
         prior = prior_files(a.autograd_prior, a.vendor)
-        tag = f"rel-{a.version}-gate-{a.vendor}-{dt.datetime.fromtimestamp(self.clock(), dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+        # A measurement build's version carries a local part ("0.9.1.dev0+f2929bd12ddd"); "+" is not a tag character
+        # (the advance record of 2026-12-01 rented an L40S and stopped here). The tag names the job, not the version.
+        vtag = re.sub(r"[^A-Za-z0-9_.-]", "-", a.version)
+        tag = f"rel-{vtag}-gate-{a.vendor}-{dt.datetime.fromtimestamp(self.clock(), dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
         state_path = Path(a.state) if a.state else None
         st = {}
         if state_path and state_path.is_file():
@@ -799,10 +845,15 @@ class Runner:
             key_inputs.append(["identity", a.identity_columns, getattr(a, "label_device", "")])
         if getattr(a, "rebuild_all", False):
             key_inputs.append("rebuild-all")
+        if box_wrapper(a.vendor, getattr(a, "box_wrapper", None)) != VENDORS[a.vendor]["wrapper"]:
+            key_inputs.append(["wrapper", a.box_wrapper])   # another provider's box is a new job, never a resumed one
         if (getattr(a, "record_families", "all") or "all") != "all":
             key_inputs.append(["record-families", a.record_families])
         if getattr(a, "units_plan", None) and Path(a.units_plan).is_file():
             key_inputs.append(["units", sha256(a.units_plan)])
+        stages = read_stages(getattr(a, "record_stages_file", None))
+        if stages:
+            key_inputs.append(["record-stages", stages])
         key = hashlib.sha256(json.dumps(key_inputs).encode()).hexdigest()
         if st.get("key") == key and st.get("tag"):
             tag = st["plan_tag"]
@@ -814,10 +865,10 @@ class Runner:
                     staged=(state_path.parent if state_path else a.out.parent) / f"inputs-{tag}",
                     overlay=overlay, runtime_prior=getattr(a, "runtime_prior", None),
                     identity_columns=[c for c in (getattr(a, "identity_columns", "") or "").split(",") if c],
-                    label_device=getattr(a, "label_device", "") or "",
+                    label_device=getattr(a, "label_device", "") or "", wrapper=getattr(a, "box_wrapper", None),
                     units_plan=getattr(a, "units_plan", None),
                     rebuild_all=getattr(a, "rebuild_all", False),
-                    record_families=getattr(a, "record_families", "all") or "all")
+                    record_families=getattr(a, "record_families", "all") or "all", record_stages=stages)
         return plan, key, state_path, st
 
     def dry_lines(self):
@@ -868,7 +919,7 @@ class Runner:
                 f"(presigned GETs; files already at their pins on the box are kept)")
             (plan.staged / "gate.env").write_text(plan.env_text())
             self.stage(plan)
-            record = dict(key=key, plan_tag=tag, vendor=a.vendor, launched_at=dt.datetime.now(
+            record = dict(key=key, plan_tag=tag, vendor=a.vendor, wrapper=plan.wrapper, launched_at=dt.datetime.now(
                 dt.timezone.utc).isoformat(timespec="seconds"), launch=plan.launch())
 
             def keep(**fields):
@@ -958,6 +1009,9 @@ def parse(argv):
     ap.add_argument("--record-families", default="all",
                     help="with --identity-columns: the release families whose lanes record (release.py's family plan, "
                          "tools/release_families.py): all (default), none or a comma list")
+    ap.add_argument("--record-stages-file", default=None,
+                    help="with --identity-columns: a JSON list of [family, tokens] (smallest first): the job records "
+                         "one stage per family and sends each finished stage home at once (record-stages-1)")
     ap.add_argument("--rebuild-all", action="store_true",
                     help="with --identity-columns: every runtime unit runs (default: a unit whose key is unchanged is "
                          "reused)")
@@ -970,6 +1024,8 @@ def parse(argv):
                          "measurement smoke (await-final brings it home); final: wait for the final upload")
     ap.add_argument("--poll-seconds", type=int, default=60)
     ap.add_argument("--max-wait-hours", type=float, default=72.0)
+    ap.add_argument("--box-wrapper", default=None,
+                    help="amd: the held box's wrapper, " + " or ".join(AMD_WRAPPERS) + " (default the first)")
     ap.add_argument("--dry-run", action="store_true", help="print the wrapper commands; run nothing")
     return ap.parse_args(argv)
 
@@ -977,10 +1033,10 @@ def parse(argv):
 class JobRef:
     """The wrapper commands await-final needs of a launched job (Plan.fetch / Plan.status), from its vendor."""
 
-    def __init__(self, vendor):
+    def __init__(self, vendor, wrapper=None):
         if vendor not in VENDORS:
             raise SystemExit(f"release-gate: the state names vendor {vendor!r}")
-        self.wrapper = VENDORS[vendor]["wrapper"]
+        self.wrapper = box_wrapper(vendor, wrapper)
 
     fetch = Plan.fetch
     status = Plan.status
@@ -1002,7 +1058,7 @@ def await_final(argv, runner=None):
         say(f"await-final: {state_path} names no launched job; nothing to bring home")
         return 1
     r = runner(a) if runner else Runner(a)
-    plan = JobRef(st.get("vendor") or "")
+    plan = JobRef(st.get("vendor") or "", st.get("wrapper"))
     final = r.wait_final(plan, st["tag"], st.get("job"))
     if final is None:
         say(f"await-final: no final result for {st['tag']} within {a.max_wait_hours} h; rerun to resume")

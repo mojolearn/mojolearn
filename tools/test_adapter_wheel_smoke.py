@@ -56,7 +56,10 @@ EXTRAS = dict(torch=["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"],
 
 def test_install_uses_the_torch_index_it_is_given():
     cmds = smoke.install_commands("py", ["torch"], EXTRAS, torch_index=ROCM)
-    assert cmds["install-torch"][-4:] == ["--index-url", ROCM, "--extra-index-url", "https://pypi.org/simple"]
+    # torch itself from the backend's index ONLY, first; then the whole extra from PyPI, which keeps that torch
+    assert list(cmds) == ["install-torch-backend", "install-torch"]
+    assert cmds["install-torch-backend"][-3:] == ["torch>=2.13", "--index-url", ROCM]
+    assert "pypi.org" not in " ".join(cmds["install-torch-backend"]) and "--index-url" not in cmds["install-torch"]
     assert "torch>=2.13" in cmds["install-torch"]
     assert "--index-url" not in smoke.install_commands("py", ["torch"], EXTRAS)["install-torch"]
     pypi = smoke.install_commands("py", ["torch"], EXTRAS, torch_index="https://pypi.org/simple")

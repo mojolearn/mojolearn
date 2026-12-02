@@ -97,9 +97,21 @@ right commit, a PASSED receipt for that wheel's sha256, the file on PyPI), not m
 so. A rerun resumes only what is not done.
 
 THE STEPS
-  box-stock          FIRST: every GPU the selected gate steps rent (the L40S pod, the AMD droplet) is in stock by
-                     the providers' read-only listings (nvidia_central.sh stock, do_amd_steward.sh stock), else
-                     the release stops before anything is frozen, built or rented
+  box-stock          FIRST: every GPU a selected gate step still OWES (not held, not passed, no box job of that
+                     vendor in the advance store) is looked up in the providers' read-only listings
+                     (nvidia_central.sh stock; amd: do_amd_steward.sh stock, then hotaisle_amd.sh stock, in the
+                     --amd-provider order). A vendor with no stock stops only its
+                     own gate (state stock_owed / box_owed; gate-<vendor> fails "owed: <vendor>"); everything
+                     else runs and identity-admit stops with "owed: <vendor>" (2026-12-01)
+
+RECORDS MADE IN ADVANCE (AGENTS.md part 4, Andrew 2026-12-01: every check runs once per content;
+tools/release_content_key.py). A device's column, and a vendor's whole box job, is kept in
+<evidence>/release/advance-records/ under a CONTENT KEY: the wheel members the lanes load (not
+the version, the commit, the table or the dist-info), the lane harness and the device class.
+`tools/release.py candidate --commit <sha> --record apple|cpu|nvidia|amd` records one device now
+from a finished measurement build with these same steps. gate-apple, identity-cpu and the gates
+take every lane a stored record of the same content covers (per family: a changed unit re-records
+only its family's lanes) and record only the rest; a box job that passed whole is taken whole.
   freeze-version     _version.py and pyproject.toml say <version> (edited if not)
   freeze-changelog   CHANGELOG.md has `## <version> (published YYYY-MM-DD)`; the
                      prose is the releaser's, so a missing entry stops here
@@ -219,7 +231,9 @@ THE STEPS
   gate-boxes         ORCHESTRATOR ONLY (MOJOLEARN_ORCHESTRATOR=1; it rents): the boxes the selected box
                      steps (gate-*) still need: the shared NVIDIA pod
                      (tools/nvidia_central.sh up 1, out of stock retried there; lane release-gate synced to
-                     the frozen source) and the DigitalOcean AMD droplet (tools/do_amd_steward.sh up 240), or
+                     the frozen source) and the AMD box: the DigitalOcean droplet (tools/do_amd_steward.sh up 240),
+                     else a Hot Aisle 1x MI300X VM (tools/hotaisle_amd.sh up 240: billed from the create, the
+                     offering's minimum reservation at least; --amd-provider do|hotaisle|auto), or
                      the live ones adopted; recorded in the state. While a box step is pending the release
                      holds the pod busy (one `nvidia_central.sh sh release-gate` hold, renewed) and renews
                      the droplet's lease (do_amd_steward.sh extend 120 every 85 minutes). --plan says
@@ -728,7 +742,10 @@ AMD_BUILD_PROVIDERS = ("auto", "do", "cpu-box")
 
 
 def amd_build_want(args):
-    return getattr(args, "amd_build_provider", None) or os.environ.get("MOJOLEARN_AMD_PROVIDER") or "auto"
+    # MOJOLEARN_AMD_PROVIDER=hotaisle names the gate's AMD box (Release.amd_box_providers); the build leg compiles
+    # gfx942 ahead of time and has no Hot Aisle route, so it stays auto (lane hotaisle-restore-1, 2026-12-01)
+    env = os.environ.get("MOJOLEARN_AMD_PROVIDER")
+    return getattr(args, "amd_build_provider", None) or (env if env != "hotaisle" else None) or "auto"
 
 
 def amd_build_route(ctx):
@@ -1540,8 +1557,9 @@ class BoxKeeper:
     def renew_amd(self, rec):
         if self.r.clock() - float(rec.get("lease_extended_at") or 0) < self.r.AMD_RENEW_EVERY_S:
             return
-        rc = self.r.run(["bash", self.r.do_amd(), "extend", str(self.r.AMD_RENEW_MIN)],
-                        log=self.r.rel / "boxes" / "amd-extend.log")
+        provider = rec.get("provider") or "do"
+        rc = self.r.run(["bash", self.r.amd_script(provider), "extend", str(self.r.AMD_RENEW_MIN)],
+                        env=self.r.amd_env(provider), log=self.r.rel / "boxes" / "amd-extend.log")
         with self.r._lock:
             # a failed renewal is retried five minutes later, before the lease can run out
             rec["lease_extended_at"] = self.r.clock() - (0 if rc == 0 else self.r.AMD_RENEW_EVERY_S - 300)
@@ -1881,6 +1899,12 @@ class Release(release_identity_wheels.IdentityOnWheels):
         dirty = git_at(p, "status", "--porcelain", "--untracked-files=no")
         if dirty is None:
             return "git status failed in it"
+        # The identity records' own outputs (2026-12-01, round 17): a staged record running from this checkout
+        # (the Apple column on the laptop) writes INDEX.tsv and the auto verification page here as each stage
+        # lands; that made every other column's record on the same commit refuse. Those two paths are record
+        # outputs, not source; any other tracked change still refuses.
+        RECORD_OUTPUTS = ("verification/records/identity/INDEX.tsv", "docs/verification/latest/auto/")
+        dirty = "\n".join(l for l in dirty.splitlines() if not l.split(None, 1)[-1].startswith(RECORD_OUTPUTS))
         if dirty:
             return "it has tracked changes (a partial or edited checkout): " + dirty.splitlines()[0]
         # A sparse worktree (lean_worktree.sh excludes bench/results) is clean by git status but lacks the
@@ -2629,16 +2653,29 @@ class Release(release_identity_wheels.IdentityOnWheels):
         return bool(self.state.get("commit")) and not getattr(self.args, "refreeze", False)
 
     #: vendor -> the read-only stock check of the box its gate rents (the same check the rental makes, alone)
+    #: amd: DigitalOcean; "amd-hotaisle" is asked after it (stock_checks) when the run may rent from Hot Aisle
     STOCK_CHECKS = {"nvidia": ["bash", str(ROOT / "tools" / "nvidia_central.sh"), "stock"],
-                    "amd": ["bash", str(ROOT / "tools" / "do_amd_steward.sh"), "stock"]}
+                    "amd": ["bash", str(ROOT / "tools" / "do_amd_steward.sh"), "stock"],
+                    "amd-hotaisle": ["bash", str(ROOT / "tools" / "hotaisle_amd.sh"), "stock"]}
+
+    def stock_checks(self, vendor):
+        """The read-only stock checks of VENDOR's box, in the order its gate rents (amd: amd_box_providers())."""
+        if vendor != "amd":
+            return [self.STOCK_CHECKS[vendor]]
+        keys = {"do": "amd", "hotaisle": "amd-hotaisle"}
+        return [self.STOCK_CHECKS[keys[p]] for p in self.amd_box_providers() if keys[p] in self.STOCK_CHECKS]
 
     def step_box_stock(self):
-        """BOX STOCK, THE FIRST STEP (lane release-family-1, 2026-11-28): every GPU the selected box steps rent
-        (BOX_CONSUMERS: the NVIDIA L40S pod through tools/nvidia_central.sh, the DigitalOcean AMD droplet through
-        tools/do_amd_steward.sh) is in stock RIGHT NOW, by the providers' own read-only listings, else the release
-        stops here with what is missing: nothing frozen, built or rented. On 2026-11-27 the release found no MI300X
-        80 minutes in, after renting the L40S. A box this release already holds needs no stock. It is a snapshot:
-        the rental still walks and retries, and gate-boxes rents nothing it cannot use."""
+        """BOX STOCK, THE FIRST STEP (lane release-family-1, 2026-11-28; OWED ONLY, lane release-advance-records-1,
+        2026-12-01): every GPU a selected box step still OWES is looked up in the providers' read-only listings
+        (tools/nvidia_central.sh stock, tools/do_amd_steward.sh stock). A vendor is not owed, and its stock is not
+        asked, when this release holds its box, when its gate already passed for these wheels, or when the advance
+        store (tools/release_content_key.py) holds a box job of that vendor recorded with this source's harness:
+        its members are compared once the wheels are packed (Release.take_gate), and a mismatch rents then. A vendor
+        with no stock NO LONGER STOPS THE RELEASE (AGENTS.md part 4, Andrew 2026-12-01: every column recorded is kept
+        by its content key): it is written to the state as owed (`stock_owed`), the run does everything else, the
+        vendor's gate step stops alone, and identity-admit stops with "owed: <vendor>". A rerun when stock exists
+        records only that vendor and goes on."""
         selected = self.selected_steps()
         vendors = sorted({v for step, v in BOX_CONSUMERS.items() if step in selected})
         if not vendors:
@@ -2651,32 +2688,58 @@ class Release(release_identity_wheels.IdentityOnWheels):
                 return bool(self.gate_ok(vendor)[0])
             except Exception:
                 return False
-        ask = [v for v in vendors if v not in held and (self.dry or not passed(v))]
-        if not ask and not held:
-            return "not needed: every selected gate already passed for this freeze"
+
+        def stored(vendor):
+            # a box job of this vendor is in the advance store with this source's harness (members checked later)
+            if not self.single():
+                return None
+            try:
+                import release_content_key as K
+                return K.presumed(self.advance_store(), "gate-" + vendor, self.commit, ROOT,
+                                  accept=self.advance_accept(self.vendor_columns(vendor)[0]))
+            except Exception:
+                return None
+        recorded = {v: stored(v) for v in vendors if v not in held}
+        ask = [v for v in vendors if v not in held and not recorded.get(v) and (self.dry or not passed(v))]
+        notes = ["%s recorded in advance (%s; taken if its content key matches the packed wheels)"
+                 % (v, recorded[v]["path"].name) for v in vendors if recorded.get(v)]
+        if not ask:
+            with self._lock:
+                self.state.pop("stock_owed", None)
+            return "; ".join(["not needed: no selected gate owes a box"] + notes + ["%s held" % v for v in sorted(held)])
         if self.dry:
-            return "would check stock: " + ", ".join(" ".join(self.STOCK_CHECKS[v][1:]) for v in ask) \
-                + ("" if not held else "; held: " + ", ".join(sorted(held)))
-        lines, missing = [], []
+            return "would check stock: " + ", ".join(" then ".join(" ".join(c[1:]) for c in self.stock_checks(v))
+                                                     for v in ask) \
+                + ("" if not held else "; held: " + ", ".join(sorted(held))) + "".join("; " + n for n in notes)
+        lines, missing = [], {}
         log = self.rel / "box-stock.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         with open(log, "a") as fh:
             for v in ask:
-                try:
-                    p = subprocess.run(self.STOCK_CHECKS[v], capture_output=True, text=True, timeout=180)
-                    out, rc = (p.stdout or "").strip(), p.returncode
-                    fh.write("$ %s\n%s%s\n" % (" ".join(self.STOCK_CHECKS[v]), p.stdout or "", p.stderr or ""))
-                except (OSError, subprocess.SubprocessError) as exc:
-                    out, rc = "%s: %s" % (type(exc).__name__, exc), 1
-                last = out.splitlines()[-1] if out else ""
-                if rc == 0 and last.startswith("STOCK "):
-                    lines.append(last)
+                whys = []
+                for check in self.stock_checks(v):   # amd: DigitalOcean, then Hot Aisle; the first with stock wins
+                    try:
+                        p = subprocess.run(check, capture_output=True, text=True, timeout=180)
+                        out, rc = (p.stdout or "").strip(), p.returncode
+                        fh.write("$ %s\n%s%s\n" % (" ".join(check), p.stdout or "", p.stderr or ""))
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        out, rc = "%s: %s" % (type(exc).__name__, exc), 1
+                    last = out.splitlines()[-1] if out else ""
+                    if rc == 0 and last.startswith("STOCK "):
+                        lines.append(last)
+                        break
+                    whys.append(last or "%s: stock check %s exited %s (see %s)" % (v, " ".join(check[1:2]), rc, log))
                 else:
-                    missing.append(last or "%s: stock check exited %s (see %s)" % (v, rc, log))
-        if missing:
-            raise StepFailed("NO GPU IN STOCK for " + "; ".join(missing) + ": nothing was frozen, built or rented; "
-                             "rerun when the provider has stock")
-        return "; ".join(lines + ["%s held" % v for v in sorted(held)])
+                    missing[v] = "; ".join(whys)
+        with self._lock:
+            if missing:
+                self.state["stock_owed"] = {v: dict(why=why, at=now()) for v, why in missing.items()}
+            else:
+                self.state.pop("stock_owed", None)
+            self.save()
+        owed = ["OWED %s: no GPU in stock (%s): its gate stops alone, everything else runs, identity-admit stops with "
+                "'owed: %s'; rerun when the provider has stock" % (v, why, v) for v, why in sorted(missing.items())]
+        return "; ".join(lines + owed + notes + ["%s held" % v for v in sorted(held)])
 
     def step_freeze_version(self):
         files = ["python/mojolearn/_version.py", "python/pyproject.toml"]
@@ -4429,6 +4492,15 @@ class Release(release_identity_wheels.IdentityOnWheels):
                 ("nvidia-hopper", "cuda", self.hopper_column_ok, self.rel / "column-nvidia-hopper"),
                 ("amd", "hip", self.amd_column_ok, self.rel / "column-amd")]
 
+    def column_amd_provider(self):
+        """release_wheel_smoke.sh's AMD provider (the --gpu-smoke column route): auto, runpod or do. Hot Aisle is the
+        gate box's provider only (tools/hotaisle_amd.sh); this route has no Hot Aisle leg, so it is refused here."""
+        want = self.args.amd_provider
+        if want == "hotaisle":
+            raise StepFailed("--amd-provider hotaisle: the --gpu-smoke AMD column (release_wheel_smoke.sh) has no "
+                             "Hot Aisle route; the gate's AMD box does (gate-boxes, tools/hotaisle_amd.sh)")
+        return want
+
     def column_legs(self, names=("nvidia", "nvidia-hopper", "amd")):
         """The two GPU wheel columns as detached legs, each only when its
         record for this wheel is not already there and no PASSED column of a
@@ -4474,7 +4546,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
                 leg = ColumnLeg("amd", "hip",
                                 ["bash", "tools/release_wheel_smoke.sh", final, "--expected-source-commit",
                                  self.commit, "--out", str(out), "--rent", "--vendor", "hip",
-                                 "--provider", self.args.amd_provider, *self.plugin_args("amd")],
+                                 "--provider", self.column_amd_provider(), *self.plugin_args("amd")],
                                 work, out, ok)
             keyed = self.column_wheel(vendor, name)
             leg.provenance = dict(schema="mojolearn.release-column-provenance.v1", column=name, vendor=vendor,
@@ -5358,7 +5430,11 @@ class Release(release_identity_wheels.IdentityOnWheels):
         except (StepFailed, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
             return False, 'candidate artifacts are not ready: '+str(error)
         if self.single():
-            # --identity-on-wheels: the one box job (identity + device-check units + runtime), not the gate stages
+            # --identity-on-wheels: the one box job (identity + device-check units + runtime), not the gate stages.
+            # ONCE PER CONTENT (AGENTS.md part 4, 2026-12-01): a stored box job of the same content key that passed
+            # whole (made in advance on a measurement build, or by an earlier freeze) is this freeze's output
+            if not (output / "identity" / release_identity_wheels.SUMMARY).is_file():
+                self.take_gate(vendor, output)
             return self.single_gate_ok(vendor, output, measure=measure)
         doc = read_json(output / "gate-smoke.json")
         if not doc:
@@ -5466,7 +5542,13 @@ class Release(release_identity_wheels.IdentityOnWheels):
         work = self.rel / "gates"
         output = self.gate_out(vendor)
         if not job_ok:
-            self.launch_gate_job(vendor, run_id, work, output)
+            try:
+                self.launch_gate_job(vendor, run_id, work, output)
+            finally:
+                # every identity stage the job finished is kept, whatever its exit (record-stages-1): a box that
+                # died or a failed later phase loses only the unfinished stage
+                if not self.dry and self.single():
+                    self.deposit_gate_stages(vendor, output, work)
             if self.dry:
                 return None
             job_ok, job_why = self.gate_ok(vendor, measure=False)
@@ -5478,6 +5560,8 @@ class Release(release_identity_wheels.IdentityOnWheels):
             exited = getattr(self, "_box_exit", {}).pop(vendor, None)
             if exited:
                 self.soft_fail(vendor, "box-exit", exited + " (its HARD parts passed)", work / f"gate-{vendor}.log")
+            # kept by its content key: no later freeze or release runs this box job again on the same content
+            self.deposit_gate(vendor, output)
         if self.dry:
             return None
         if not self.strict():
@@ -5639,6 +5723,11 @@ class Release(release_identity_wheels.IdentityOnWheels):
         if not adapter_gate_module().enabled():
             cmd.append("--no-adapters")  # no adapters ship: the gate records its adapter stage as disabled
         cmd += self.gate_identity_args(vendor)   # --identity-on-wheels: the one box job records the columns too
+        if vendor == "amd":
+            # the held AMD box's own wrapper (DigitalOcean or Hot Aisle; release_gate.py keeps it in its --state)
+            held = (self.held_boxes().get("amd") or {}) if hasattr(self, "state") else {}
+            if held.get("provider") == "hotaisle":
+                cmd += ["--box-wrapper", self.amd_script("hotaisle")]
         self.refuse_device_lanes_after_publish("gate-" + vendor)
         if not self.dry:
             work.mkdir(parents=True, exist_ok=True)
@@ -5665,10 +5754,11 @@ class Release(release_identity_wheels.IdentityOnWheels):
         """Every retained directory of installed-runtime unit receipts under GATE (gate-nvidia, gate-amd,
         gate-apple) of every version and freeze in the release state root: the unit stores the jobs append
         to (runtime-units-<class>/) and the per-run receipts (runtime-*/qualify/units/)."""
-        root = self.base.parent
-        found = sorted(root.glob(f"*/*/{gate}/*/runtime-units-*")) + sorted(root.glob(f"*/*/{gate}/runtime-units-*"))
-        found += sorted(root.glob(f"*/*/{gate}/*/runtime-*/qualify/units"))
-        found += sorted(root.glob(f"*/*/{gate}/runtime-*/qualify/units"))
+        found = []
+        for root in self.state_roots():   # the releases' and the measurement builds' states (one content, one run)
+            found += sorted(root.glob(f"*/*/{gate}/*/runtime-units-*")) + sorted(root.glob(f"*/*/{gate}/runtime-units-*"))
+            found += sorted(root.glob(f"*/*/{gate}/*/runtime-*/qualify/units"))
+            found += sorted(root.glob(f"*/*/{gate}/runtime-*/qualify/units"))
         return [p for p in found if p.is_dir()]
 
     def gate_runtime_prior(self, vendor):
@@ -5805,7 +5895,14 @@ class Release(release_identity_wheels.IdentityOnWheels):
 
     def step_gate(self, vendor):
         ok, why = self.candidate_verdict(vendor)
-        return why if ok else self.run_gate(vendor)
+        if ok:
+            return why
+        owed = (self.state.get("box_owed") or {}).get(vendor)
+        if owed and vendor not in self.held_boxes() and not self.dry:
+            raise StepFailed("owed: %s: gate-boxes found no box (%s at %s); every column recorded so far is kept by "
+                             "its content key: rerun the release when the provider has stock and only %s records"
+                             % (vendor, str(owed.get("why"))[:300], owed.get("at"), vendor))
+        return self.run_gate(vendor)
 
     def step_gate_nvidia(self):
         return self.step_gate("nvidia")
@@ -5833,6 +5930,10 @@ class Release(release_identity_wheels.IdentityOnWheels):
     @staticmethod
     def do_amd():
         return os.environ.get("MOJOLEARN_RELEASE_DO_AMD", "tools/do_amd_steward.sh")
+
+    @staticmethod
+    def ha_amd():
+        return os.environ.get("MOJOLEARN_RELEASE_HOTAISLE_AMD", "tools/hotaisle_amd.sh")
 
     @staticmethod
     def box_persist():
@@ -5863,6 +5964,57 @@ class Release(release_identity_wheels.IdentityOnWheels):
         except OSError:
             return None
         return m.group(1) if m else "unknown"
+
+    # ------------------------------------------------------------ THE AMD BOX PROVIDERS (lane hotaisle-restore-1)
+    #: Andrew 2026-12-01: "lets restore hot aisle" (no MI300X on DigitalOcean for three days). The gate's AMD box comes
+    #: from DigitalOcean (tools/do_amd_steward.sh) and, when it has none, from Hot Aisle (tools/hotaisle_amd.sh: a 1x
+    #: MI300X VM, the same commands: stock, up, extend, run, ssh, down). --amd-provider / MOJOLEARN_AMD_PROVIDER: do or
+    #: hotaisle pins one; auto (and runpod, a --gpu-smoke column route only) walks this order. The record of the held
+    #: box keeps its ref under "droplet" (a droplet id or a VM deployment id) and its "provider" (absent: do).
+    AMD_BOX_ORDER = ("do", "hotaisle")
+
+    @staticmethod
+    def ha_state():
+        return Path(os.environ.get("MOJOLEARN_HOTAISLE_STATE")
+                    or Release.nvc_state_root() / "hotaisle-amd")
+
+    def amd_box_providers(self):
+        want = getattr(self.args, "amd_provider", None) or "auto"
+        return [want] if want in self.AMD_BOX_ORDER else list(self.AMD_BOX_ORDER)
+
+    def amd_script(self, provider):
+        return self.ha_amd() if provider == "hotaisle" else self.do_amd()
+
+    def amd_state_env(self, provider):
+        return (self.ha_state() if provider == "hotaisle" else self.do_state()) / "state.env"
+
+    def amd_live_ref(self, provider):
+        """The ref of PROVIDER's live AMD box (a droplet id, a Hot Aisle VM deployment id), or None."""
+        if provider != "hotaisle":
+            return self.do_droplet()
+        try:
+            m = re.search(r"^VM_REF=['\"]?([A-Za-z0-9_.-]+)", self.amd_state_env(provider).read_text(), re.M)
+        except OSError:
+            return None
+        return m.group(1) if m else "unknown"
+
+    def amd_live(self):
+        """(provider, ref) of the first live AMD box among this run's providers, or (None, None)."""
+        for provider in self.amd_box_providers():
+            ref = self.amd_live_ref(provider)
+            if ref:
+                return provider, ref
+        return None, None
+
+    def amd_env(self, provider):
+        """A Hot Aisle up/extend/down: the orchestrator flag and the VM's owner and task labels (its description
+        mojolearn:<owner>:<task>:<utc>; down refuses another owner's VM). DigitalOcean: nothing, as before."""
+        if provider != "hotaisle":
+            return None
+        # a measurement build's version carries "+" ("0.9.1.dev0+f2929bd12ddd"), which a box label refuses
+        owner = "release-" + re.sub(r"[^A-Za-z0-9_.-]", "-", self.version)
+        return dict(MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_RENTAL_OWNER=owner,
+                    MOJOLEARN_RENTAL_TASK=f"gate-amd-{self.commit[:12]}")
 
     def selected_steps(self):
         return getattr(self, "selected", None) or self.STEPS
@@ -5911,7 +6063,8 @@ class Release(release_identity_wheels.IdentityOnWheels):
     def box_alive(self, vendor, rec):
         if vendor == "nvidia":
             return bool(rec.get("pod")) and (self.nvc_state_root() / rec["pod"] / "state.env").is_file()
-        return self.do_droplet() is not None and self.do_droplet() == rec.get("droplet")
+        ref = self.amd_live_ref(rec.get("provider") or "do")
+        return ref is not None and ref == rec.get("droplet")
 
     def boxes_pending(self):
         """The vendors with a selected box step still to run (the schedule's view when one runs)."""
@@ -5943,10 +6096,15 @@ class Release(release_identity_wheels.IdentityOnWheels):
                          f"sh {self.BOX_LANE}, at most {self.HOLD_MAX_S // 60} minutes a hold, renewed) while "
                          + ", ".join(n.split(':')[0] for n in needs['nvidia']) + " are pending")
         if "amd" in needs:
-            what = ("adopt the live AMD droplet " + str(self.do_droplet()) + " (nothing rented; its lease extended to "
-                    f"{self.AMD_LEASE_MIN} minutes)" if self.do_droplet() else
-                    f"rent the AMD droplet: bash {self.do_amd()} up {self.AMD_LEASE_MIN} (gpu-mi300x1-192gb, else "
-                    f"gpu-mi325x1-256gb; gfx942) for a {self.AMD_LEASE_MIN}-minute lease")
+            live, ref = self.amd_live()
+            rents = {"do": f"bash {self.do_amd()} up {self.AMD_LEASE_MIN} (gpu-mi300x1-192gb, else gpu-mi325x1-256gb; "
+                           "gfx942)",
+                     "hotaisle": f"bash {self.ha_amd()} up {self.AMD_LEASE_MIN} (a Hot Aisle 1x MI300X VM, gfx942; "
+                                 "billed from the create, the offering's minimum reservation at least)"}
+            what = (f"adopt the live AMD box {ref} ({live}; nothing rented; its lease extended to "
+                    f"{self.AMD_LEASE_MIN} minutes)" if live else
+                    "rent the AMD box: " + ", else ".join(rents[p] for p in self.amd_box_providers())
+                    + f" for a {self.AMD_LEASE_MIN}-minute lease")
             lines.append(f"would {what}, renewed by {self.AMD_RENEW_MIN} minutes every {self.AMD_RENEW_EVERY_S // 60} "
                          "minutes while " + ", ".join(n.split(':')[0] for n in needs['amd']) + " are pending")
         lines.append("then boxes-down takes down what this release rented once every box step has settled")
@@ -6006,26 +6164,47 @@ class Release(release_identity_wheels.IdentityOnWheels):
         return f"NVIDIA {rec['pod']} " + ("rented" if rec.get("rented") else "adopted (already up)")
 
     def amd_box_up(self):
+        """The AMD box: a live one adopted (its lease extended), else rented from the first provider of
+        amd_box_providers() that gives one (DigitalOcean, then Hot Aisle; each `up` checks its own stock and creates
+        nothing when it has none). All refusing: StepFailed naming each, and gate-boxes records amd as owed."""
         boxes = self.state.setdefault("boxes", {})
         prev = boxes.get("amd") or {}
         logs = self.rel / "boxes"
-        if self.do_droplet():
-            # already up: this release's own droplet, or adopted; its lease is extended to the first lease
-            ours = bool(prev.get("rented") and not prev.get("down") and prev.get("droplet") == self.do_droplet())
-            self.must(["bash", self.do_amd(), "extend", str(self.AMD_LEASE_MIN)], log=logs / "amd-extend.log",
-                      what="do_amd_steward.sh extend")
-            rec = dict(droplet=self.do_droplet(), rented=ours, adopted=not ours, at=prev.get("at") if ours else now())
+        provider, ref = self.amd_live()
+        if provider:
+            # already up: this release's own box, or adopted; its lease is extended to the first lease
+            script = self.amd_script(provider)
+            ours = bool(prev.get("rented") and not prev.get("down") and prev.get("droplet") == ref
+                        and (prev.get("provider") or "do") == provider)
+            self.must(["bash", script, "extend", str(self.AMD_LEASE_MIN)], env=self.amd_env(provider),
+                      log=logs / "amd-extend.log", what=f"{Path(script).name} extend")
+            rec = dict(droplet=ref, provider=provider, rented=ours, adopted=not ours,
+                       at=prev.get("at") if ours else now())
         else:
-            self.must(["bash", self.do_amd(), "up", str(self.AMD_LEASE_MIN)], log=logs / "amd-up.log",
-                      what=f"do_amd_steward.sh up {self.AMD_LEASE_MIN}")
-            if not self.do_droplet():
-                raise StepFailed(f"do_amd_steward.sh up left no droplet state ({logs / 'amd-up.log'})")
-            rec = dict(droplet=self.do_droplet(), rented=True, adopted=False, at=now())
+            rec, refused = None, []
+            for provider in self.amd_box_providers():
+                script = self.amd_script(provider)
+                log = logs / ("amd-up.log" if provider == "do" else f"amd-up-{provider}.log")
+                try:
+                    self.must(["bash", script, "up", str(self.AMD_LEASE_MIN)], env=self.amd_env(provider), log=log,
+                              what=f"{Path(script).name} up {self.AMD_LEASE_MIN}")
+                except StepFailed as error:
+                    refused.append(f"{provider}: {error}")
+                    continue
+                ref = self.amd_live_ref(provider)
+                if not ref:
+                    refused.append(f"{provider}: {Path(script).name} up left no box state ({log})")
+                    continue
+                rec = dict(droplet=ref, provider=provider, rented=True, adopted=False, at=now())
+                break
+            if rec is None:
+                raise StepFailed("no AMD box from " + " or ".join(self.amd_box_providers()) + ": " + "; ".join(refused))
         rec["lease_extended_at"] = self.clock()
         with self._lock:
             boxes["amd"] = rec
             self.save()
-        return f"AMD droplet {rec['droplet']} " + ("rented" if rec["rented"] else "adopted (already up)")
+        return (f"AMD {'droplet' if rec['provider'] == 'do' else 'Hot Aisle VM'} {rec['droplet']} "
+                + ("rented" if rec["rented"] else "adopted (already up)"))
 
     def step_gate_boxes(self):
         """GATE-BOXES (ORCHESTRATOR ONLY): the boxes the selected box steps need, up and recorded; held while
@@ -6057,12 +6236,27 @@ class Release(release_identity_wheels.IdentityOnWheels):
         if missing:
             raise StepFailed("gate-boxes rents nothing: the box steps would wait on this machine for "
                              + "; ".join(missing))
-        done = []
-        if "nvidia" in needs:
-            done.append(self.nvidia_box_up())
-        if "amd" in needs:
-            done.append(self.amd_box_up())
+        # ONE VENDOR'S MISSING BOX STOPS ONLY THAT VENDOR (AGENTS.md part 4, Andrew 2026-12-01): a rental that fails
+        # (no stock after the wrapper's own retries) is written to the state as owed (`box_owed`); its gate step
+        # stops alone with "owed: <vendor>", every other box step goes on, and a rerun rents only what is owed
+        done, owed = [], {}
+        for vendor, up in (("nvidia", self.nvidia_box_up), ("amd", self.amd_box_up)):
+            if vendor not in needs:
+                continue
+            try:
+                done.append(up())
+            except StepFailed as error:
+                owed[vendor] = str(error)
+        with self._lock:
+            box_owed = {v: r for v, r in (self.state.get("box_owed") or {}).items() if v not in needs}
+            box_owed.update({v: dict(why=why, at=now()) for v, why in owed.items()})
+            if box_owed:
+                self.state["box_owed"] = box_owed
+            else:
+                self.state.pop("box_owed", None)
+            self.save()
         self.keep_boxes()
+        done += ["OWED %s: no box (%s): gate-%s stops alone" % (v, why[:300], v) for v, why in sorted(owed.items())]
         return "; ".join(done), dict(boxes={v: dict(b) for v, b in self.held_boxes().items()})
 
     def ready_to_rent(self, needs):
@@ -6102,7 +6296,7 @@ class Release(release_identity_wheels.IdentityOnWheels):
     def box_rate(self, vendor):
         held = self.held_boxes().get(vendor) or {}
         env = (self.nvc_state_root() / held["pod"] / "state.env" if vendor == "nvidia" and held.get("pod")
-               else self.do_state() / "state.env" if vendor == "amd" else None)
+               else self.amd_state_env(held.get("provider") or "do") if vendor == "amd" else None)
         return release_box_watch.hourly_rate(vendor, env)
 
     def idle_watch(self):
@@ -6204,8 +6398,10 @@ class Release(release_identity_wheels.IdentityOnWheels):
                     self.must(["bash", self.nvc(), "down", rec["pod"]], env=dict(MOJOLEARN_ORCHESTRATOR="1"),
                               log=self.rel / "boxes" / "nvidia-down.log", what="nvidia_central.sh down")
                 else:
-                    self.must(["bash", self.do_amd(), "down"], log=self.rel / "boxes" / "amd-down.log",
-                              what="do_amd_steward.sh down")
+                    provider = rec.get("provider") or "do"
+                    self.must(["bash", self.amd_script(provider), "down"], env=self.amd_env(provider),
+                              log=self.rel / "boxes" / "amd-down.log",
+                              what=f"{Path(self.amd_script(provider)).name} down")
             with self._lock:
                 rec["down" if vendor in rented else "released"] = now()
                 self.save()
@@ -7256,6 +7452,14 @@ def release_parser():
     ap.add_argument("--rebuild-all", action="store_true",
                     help="build every family and record every lane on every device (every check unit runs); default: "
                          "an unchanged family ships the previous release's bytes and keeps its recorded columns")
+    ap.add_argument("--cpu-on", default="github", choices=("github", "laptop"),
+                    help="with --identity-on-wheels: where identity-cpu records the cpu column: github (default; the "
+                         "column and every CPU check group on GitHub's free runners) or laptop (the column alone, on "
+                         "this Mac from the macOS wheel; the release takes it by its content key)")
+    ap.add_argument("--families", default="",
+                    help="with --identity-on-wheels: record only these stages (release families, comma list) of the "
+                         "columns this run records (Apple, cpu, the box jobs); every other owed stage stays owed and "
+                         "is named. Default: every owed stage, smallest first (record-stages-1)")
     ap.add_argument("--nvidia-columns", default="",
                     help="with --identity-on-wheels: the NVIDIA columns of the box job, comma list of nvidia, ptx "
                          "(default nvidia,ptx); each on its own GPU when the pod has several")
@@ -7280,10 +7484,12 @@ def release_parser():
     ap.add_argument('--gate-autograd-root', help='precompiled gate artifacts under nvidia/ and amd/, each with build-manifest.json (default release-dir/autograd-bin)')
     ap.add_argument("--smoke-gpu", default="", help="RunPod GPU(s) for the Linux smoke, |-separated, walked on no stock (default the 4090, L40S, L40, RTX 6000 Ada)")
     _amd_env = os.environ.get("MOJOLEARN_AMD_PROVIDER") or "auto"
-    ap.add_argument("--amd-provider", default=_amd_env if _amd_env in ("auto", "runpod", "do") else "auto",
-                    choices=["auto", "runpod", "do"],
-                    help="where the AMD column rents: auto = RunPod MI300X, then DigitalOcean "
-                         "MI325X (default MOJOLEARN_AMD_PROVIDER, else auto)")
+    ap.add_argument("--amd-provider", default=_amd_env if _amd_env in ("auto", "runpod", "do", "hotaisle") else "auto",
+                    choices=["auto", "runpod", "do", "hotaisle"],
+                    help="where the AMD box rents. The gate's box (gate-boxes): auto = DigitalOcean, then Hot Aisle "
+                         "(a 1x MI300X VM, tools/hotaisle_amd.sh); do or hotaisle pins one. The --gpu-smoke column: "
+                         "auto = RunPod MI300X, then DigitalOcean MI325X; hotaisle is refused there "
+                         "(default MOJOLEARN_AMD_PROVIDER, else auto)")
     ap.add_argument("--amd-build-provider", default=None, choices=list(AMD_BUILD_PROVIDERS),
                     help="where the AMD build leg rents: auto = DigitalOcean MI325X "
                          "(default MOJOLEARN_AMD_PROVIDER, else auto)")

@@ -270,15 +270,20 @@ def run(args, *, closure_of=None, launch=None):
         report = dict(schema=REPORT_SCHEMA, tool="tools/release_runtime_installed.py", vendor=args.vendor,
                       status="failed", exit_code=1, qualifier_exit=code,
                       error=type(error).__name__ + ": " + str(error))
-        try:
-            receipt = json.loads((out / QUALIFY_DIR / "run" / "receipt.json").read_text())
-        except (OSError, ValueError):
-            receipt = {}
-        if receipt.get("error"):
-            report["qualifier_error"] = str(receipt["error"])[:500]
+    # gate-soft-1 (2026-12-01): the run's own refusal (qualify/run/receipt.json "error") is reported whether or not
+    # the summary could be built; on f2929bd12ddd it was the one cause of 74 units failing "no unit receipt", and
+    # the gate log showed only those 74 lines.
+    try:
+        receipt = json.loads((out / QUALIFY_DIR / "run" / "receipt.json").read_text()) if to_run else {}
+    except (OSError, ValueError):
+        receipt = {}
+    if receipt.get("error"):
+        report["qualifier_error"] = str(receipt["error"])[:500]
     (out / REPORT).write_text(json.dumps(report, indent=2) + "\n")
     rows = report.get("unit_rows") or [dict(row, status="failed") for row in plan["units"]]
     print(units.counts_line(rows), flush=True)
+    if report.get("qualifier_error"):
+        print("RUNTIME qualifier refused: " + report["qualifier_error"], flush=True)
     for row in report.get("failed_units", [])[:20]:
         print("RUNTIME unit FAILED %s: %s" % (row["unit"], str(row["reason"])[:200]))
     print("RUNTIME vendor=%s status=%s cases=%s %s" % (args.vendor, report["status"], report.get("cases"),

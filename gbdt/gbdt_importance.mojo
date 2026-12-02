@@ -60,6 +60,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_mul
+from gbdt.exact_compare import exact_f32_gt
 from ensemble.forest_host_predict import host_task_count, host_worker_count
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
@@ -141,7 +142,15 @@ def gbdt_imp_bin_body(
     non-decreasing borders, else the linear count), a NaN replaced by the
     column's substitution first (`nan_substitution`: +inf AsTrue, -inf
     AsFalse; AsIs keeps it and it exceeds no border). A column carries at
-    most 255 borders, so the bin fits a byte."""
+    most 255 borders, so the bin fits a byte.
+
+    The compare is `exact_f32_gt` (the fit's and predict's quantizer,
+    `gbdt/gpu_data/kernel/binarize.mojo`), decided on the bit patterns, not
+    the float `>`: Metal flushes a subnormal operand of a float compare, so a
+    subnormal value against a zero border binned as `0 > 0` on Apple and as
+    the true order on the host, NVIDIA and AMD; the leaf weights and so the
+    importances of a model fitted on subnormal inputs moved on Apple alone
+    (round 17, gbdt-* lanes, fixture `denormal`)."""
     var v = value
     if v != v:
         if treat == NAN_TREATMENT_AS_TRUE:
@@ -154,14 +163,14 @@ def gbdt_imp_bin_body(
         var b = n_b
         while a < b:
             var mid = (a + b) // 2
-            if v > borders[lo + mid]:
+            if exact_f32_gt(v, borders[lo + mid]):
                 a = mid + 1
             else:
                 b = mid
         index = a
     else:
         for k in range(n_b):
-            if v > borders[lo + k]:
+            if exact_f32_gt(v, borders[lo + k]):
                 index += 1
     return UInt8(index)
 

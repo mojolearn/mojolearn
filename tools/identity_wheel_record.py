@@ -561,6 +561,15 @@ class Run:
         # names a caller-owned venv instead, which the caller removes.
         if self.a.venv:
             venv = Path(self.a.venv)
+            listed = self.out / "installed-wheels.txt"
+            stamp = venv / "installed-wheels.txt"
+            # --reuse-venv (record-stages-1): the stages of one column share one venv; a venv that holds exactly
+            # these wheel bytes (its stamp, written after a complete install) is kept, never installed again
+            if (self.a.reuse_venv and stamp.is_file() and stamp.read_text() == "\n".join(lines) + "\n"
+                    and (venv / "bin" / "python").exists()):
+                listed.write_text("\n".join(lines) + "\n")
+                self.say("venv %s already holds these wheels: reused" % venv)
+                return venv / "bin" / "python", listed
             if venv.exists():
                 shutil.rmtree(venv)
         else:
@@ -576,6 +585,9 @@ class Run:
         self.run([str(py), "-m", "pip", "install", "-q", "--no-cache-dir", *HARNESS_REQUIREMENTS], check=True)
         listed = self.out / "installed-wheels.txt"
         listed.write_text("\n".join(lines) + "\n")
+        if self.a.venv:
+            Path(venv).mkdir(parents=True, exist_ok=True)
+            (Path(venv) / "installed-wheels.txt").write_text("\n".join(lines) + "\n")
         return py, listed
 
     def env(self, py, listed, device, column, extra=None):
@@ -686,9 +698,16 @@ class Run:
         # next chunk of a column it records as soon as it is free
         groups = lane_groups(sorted({x for c in columns for x in selected[c]}))
         tasks = []
+        # CHUNKS PER WORKER (2026-12-02, round 17): MOJOLEARN_RECORD_CHUNKS_PER_WORKER=K deals K chunks to each slot,
+        # run one after another (the slot's queue below), each in a FRESH harness process. The laptop's one-worker
+        # Apple record of the neural stage (355 lanes in one process) corrupted its own state after ~290 lanes and
+        # segfaulted, while the same lanes pass alone; fresh processes bound what one process accumulates.
+        per = max(1, int(os.environ.get("MOJOLEARN_RECORD_CHUNKS_PER_WORKER") or 1))
         for c in columns:
             cost = lane_costs(selected[c], hints=hints[c])
-            for i, (key, chunk) in enumerate(group_chunks(selected[c], len(slots[c]), cost, groups)):
+            # K chunks per slot (`per`, round 17) over the declared-set grouping (post090-vsplit-A): the queue below
+            # hands each chunk to the next free slot, and every chunk is its own fresh harness process
+            for i, (key, chunk) in enumerate(group_chunks(selected[c], len(slots[c]) * per, cost, groups)):
                 tasks.append((c, i, key, chunk, sum(cost.get(x, 1.0) for x in chunk)))
         tasks.sort(key=lambda t: -t[4])
         total = sum(len(s) for s in slots.values()) if devices else len(next(iter(slots.values())))
@@ -789,7 +808,9 @@ class Run:
                 ok = False
         failed = ["%s w%d (%d lane(s), rc %s)" % (labels[c], i, r["lanes"], r["rc"]) for (c, i), r in sorted(results.items())
                   if not (r["rc"] == 0 and r["records"] and all(x["admissible"] for x in r["records"]))]
-        if shard_i == 0:
+        # --extended no (record-stages-1): a column recorded in stages captures the extended references in one
+        # stage only (the caller's first); the others record lanes alone
+        if shard_i == 0 and self.a.extended == "yes":
             report["extended_references"] = self.capture_extended(py, columns, devices)
             bad = ["%s %s rc %s" % (r["column"], r["profile"], r["rc"]) for r in report["extended_references"]
                    if r["rc"] != 0]
@@ -909,6 +930,12 @@ def parse(argv=None):
     ap.add_argument("--record-families", default="all",
                     help="the release families whose lanes record (tools/release_families.py; tools/release.py passes "
                          "the families its plan records): a comma list, `all` (default: every lane) or `none`")
+    ap.add_argument("--extended", default="yes", choices=("yes", "no"),
+                    help="capture the single-device verify references after the lanes (default yes; a column recorded "
+                         "in stages captures them in one stage: the others pass no)")
+    ap.add_argument("--reuse-venv", action="store_true",
+                    help="with --venv: keep a venv that already holds exactly these wheel bytes (the stages of one "
+                         "column share it) instead of installing again")
     a = ap.parse_args(argv)
     m = re.fullmatch(r"(\d+)/(\d+)", a.shard)
     if not m or not 0 <= int(m.group(1)) < int(m.group(2)):

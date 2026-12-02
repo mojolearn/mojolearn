@@ -3811,6 +3811,20 @@ def _race_data_files(ctx, race):
             if k in DATA_FILES]
 
 
+def race_input_files(files):
+    """{name: identity} of the files a race reads (race_data_files), for its measurement recipe: a dataset file's
+    sha256 (None when it is missing: the recipe refuses before timing). In the smoke's synthetic mode a file is the
+    seeded stand-in tools/smoke_inputs.py generates from its schema alone (_rng(rel)), written by the race's loader
+    when it opens it; its identity is that schema. gate-soft-1 (2026-12-01): the synthetic files were hashed from
+    disk, but the prep deletes them as soon as its blocks are written (main: shutil.rmtree of synthetic_dir before
+    audit_plan), so every synthetic-file recipe had a None file, its batch exited 1 "measurement input identity is
+    missing" and took its verify-fixture recipes with it (136 of 140 failures of the f2929bd12ddd AMD smoke)."""
+    if _synthetic_on():
+        SI = _smoke_inputs()
+        return {name: "synthetic smoke input %s (tools/smoke_inputs.py)" % SI._schema_of(path) for name, path in files}
+    return {name: sha256_file(path) if os.path.isfile(path) else None for name, path in files}
+
+
 def race_data_sha(ctx, race, box):
     """sha256 of what the race reads (one hash over several files); the neural
     family's inputs come from the installed wheel's sources, so its wheel; a
@@ -4166,7 +4180,7 @@ def audit_plan(ctx, races):
         files = race_data_files(ctx, race)
         data = dict(name=race["dataset"], rows_requested=race.get("rows"),
                     identity=race_data_sha(ctx, race, ctx["box"]),
-                    files={name: sha256_file(path) if os.path.isfile(path) else None for name, path in files},
+                    files=race_input_files(files),
                     # the same record run_race writes, so the race can keep this recipe (ONE PROBE PER RACE below)
                     generator="retained source and recorded seed" if not files else None)
         directory, recipe = E.begin(ctx, race, race_settings(ctx, race), data)
@@ -4524,7 +4538,7 @@ def run_race(ctx, race):
         files = race_data_files(ctx, race)
         data = {"name": race["dataset"], "rows_requested": race.get("rows"),
                 "identity": race_data_sha(ctx, race, ctx["box"]),
-                "files": {name: sha256_file(path) if os.path.isfile(path) else None for name, path in files},
+                "files": race_input_files(files),
                 "generator": "retained source and recorded seed" if not files else None}
         if audited and audited["data"] == data:
             evidence = (audited["directory"], audited["recipe"])

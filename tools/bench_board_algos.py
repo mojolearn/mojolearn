@@ -3075,8 +3075,12 @@ def lane_arrays(lane, B):
         D["X"] = np.ascontiguousarray(D["X"][:, j])
         D["Xq"] = np.ascontiguousarray(D["Xq"][:, j])
     if s.get("target") == "gamma":
-        D["y"] = D["y"] + (1.0 if D["y"].min() <= 0 else 0.0)
-        D["yq"] = D["yq"] + (1.0 if D["yq"].min() <= 0 else 0.0)
+        # gate-soft-1 (2026-12-01): a strictly positive target. The shift was a flat +1.0, which leaves a target
+        # whose minimum is below -1 (the verify fixture's regression label in the measurement smoke) non-positive,
+        # and both arms refused "Some value(s) of y are out of the valid range of the loss 'HalfGammaLoss'". The
+        # shift is now 1 - min, which is +1.0 exactly when the minimum is 0 (the board datasets: same inputs).
+        D["y"] = D["y"] + ((1.0 - D["y"].min()) if D["y"].min() <= 0 else 0.0)
+        D["yq"] = D["yq"] + ((1.0 - D["yq"].min()) if D["yq"].min() <= 0 else 0.0)
     if s.get("target") in ("poisson", "tweedie"):
         D["y"], D["yq"] = np.maximum(D["y"], 0), np.maximum(D["yq"], 0)
     return D

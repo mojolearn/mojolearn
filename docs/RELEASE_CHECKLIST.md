@@ -475,6 +475,28 @@ orchestrator steps complete. Preserve the original receipts and their SHA256s,
 run the existing exact-artifact admission checks, publish both Linux plugins
 before the Linux core, and complete the post-index installation checks.
 
+## Columns recorded in advance (Andrew, 2026-12-01: every check runs once per content)
+
+A device's column is recorded as soon as its binaries exist and the device is at hand, from a finished
+measurement build (`tools/release.py candidate`), with the release's own steps, and kept in
+`~/mojolearn-evidence/release/advance-records/<kind>/` under its CONTENT KEY (`tools/release_content_key.py`):
+every wheel member the lanes load except what the freeze writes (`_version.py`, `identity_columns/COMMIT`, the
+reference table, `*.dist-info/*`; `PTX_BASELINE.json` without its `source_commit`), the lane harness
+(`tools/identity_break.py`, `tools/identity_lanes/`, `tools/record_identity_column.sh` at the source commit) and the
+device class. The release recomputes the key on its own wheels and takes every lane a stored record covers; a
+changed unit re-records only its family's lanes. The freeze cannot move a compiled unit's key: no file it writes is
+in any binding's closure (`tools/test_release_content_key.py::test_the_freeze_moves_no_compiled_unit_key`).
+
+    python3 tools/release.py candidate --commit <sha40> --record apple --apple-wheel <macOS wheel>
+    python3 tools/release.py candidate --commit <sha40> --record cpu --cpu-on laptop --apple-wheel <macOS wheel>   # or --cpu-on github
+    MOJOLEARN_ORCHESTRATOR=1 python3 tools/release.py candidate --commit <sha40> --record nvidia
+    MOJOLEARN_ORCHESTRATOR=1 python3 tools/release.py candidate --commit <sha40> --record amd
+    python3 tools/release_content_key.py list
+
+`box-stock` then asks only for the vendors still owed, and a vendor with no stock stops only its own gate:
+the run freezes, builds, packs and rehearses, and `identity-admit` stops with `owed: <vendor>`. A rerun (without
+`--refreeze`) records only that vendor, admits and publishes.
+
 ## 0. Release rehearsal
 
 The release driver runs the rehearsal on the frozen source and keeps the logs

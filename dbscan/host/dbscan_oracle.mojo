@@ -55,22 +55,23 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            when `acc <= thresh` with `thresh =
                            dbscan_metric_threshold` (`Float32(eps * eps)`
                            for L2, `Float32(eps)` for L1).
-  `host_weak_cc`           `weak_cc_init_kernel` and `weak_cc_label_kernel`,
-                           `dbscan/impl/sparse/detail/csr.mojo`, one batch
+  `host_weak_cc`           `weak_cc_init_kernel`, then the IDENTICAL gated
+                           route's synchronous passes
+                           (`weak_cc_snapshot_kernel`,
+                           `weak_cc_label_gated_kernel`,
+                           `weak_cc_commit_gated_kernel`,
+                           `dbscan/impl/sparse/detail/csr.mojo`), one batch
                            of every row: a core row starts at `i + 1`, a
-                           non-core row at MAX_LABEL; each pass walks the
-                           rows in index order and, for each neighbor `j`,
-                           propagates `min` from a core row and adopts the
-                           label of a core neighbor, until a pass changes
-                           nothing. THE PASS COUNT IS SCHEDULE DEPENDENT on
-                           the device (every row runs concurrently with
-                           atomics); this replay is the one-thread schedule
-                           in row order, whose fixed point is the same
-                           labels (the minimum core index of each
-                           core-connected component, and for a border row
-                           the minimum over its core neighbors) and whose
-                           count is what `n_iter_` reports on the host. No
-                           column hashes the count.
+                           non-core row at MAX_LABEL; each pass reads its
+                           start state, propagates `min` from a core row
+                           and adopts the label of a core neighbor into a
+                           copy, then pointer-jumps the core rows, until a
+                           pass changes no core label. Every pass is a
+                           function of its start state on every column, so
+                           the pass count (`n_iter_`, which
+                           `training_digest_` hashes) is the device's
+                           (lane r17-cpu-side, 2026-12-01; it was a
+                           one-thread row-order replay whose count differed).
   `host_make_monotonic`    `make_monotonic` and `relabel_for_skl_kernel`:
                            the distinct non-noise labels ranked ascending,
                            each label replaced by its rank, MAX_LABEL to
@@ -135,7 +136,9 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from dbscan.cosine_rows import cosine_unit_rows
+from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
+from std.atomic import Atomic
 from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
 from core.host_predict_threads import HostF32Ptr
 
@@ -464,42 +467,83 @@ def host_weak_cc(
     n_rows: Int,
     max_iterations: Int,
 ) raises -> Int:
-    """`weak_cc_batched` over one batch of every row, the one-thread
-    schedule in row order; returns the pass count."""
+    """`weak_cc_batched` over one batch of every row (the IDENTICAL gated
+    route, `dbscan/impl/sparse/detail/csr.mojo`); returns the pass count.
+
+    SYNCHRONOUS, AS THE DEVICE (lane r17-cpu-side, 2026-12-01). Each pass
+    reads the state at its start (`labels`) and lowers a copy of it
+    (`work`): `weak_cc_snapshot_kernel`, `weak_cc_label_gated_kernel`. When
+    a pass changed a core label, the commit pointer-jumps every core vertex
+    on the pass's result (`weak_cc_commit_gated_kernel`); the state becomes
+    the result either way (a pass that changed only border labels still
+    keeps them). This was the one-thread row-order schedule with no pointer
+    jump: the same fixed point, but a different pass count (`n_iter_`,
+    hashed by `training_digest_`): CPU against NVIDIA and AMD on
+    generic-digest-linear/denormal_ftz at f2929bd12ddd. Every pass is now a
+    function of its start state, so the rows run as independent tasks and
+    the count is the device's."""
     for i in range(n_rows):
         if core[i] != UInt8(0):
             labels[i] = Int32(i + 1)
         else:
             labels[i] = MAX_LABEL
+    var work = labels.copy()
+    var flags = List[UInt8](length=n_rows, fill=UInt8(0))
+    var lp = labels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp = work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var fp = flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    # One row of `weak_cc_label_gated_kernel`, statement for statement: every read from the start state `lp`,
+    # every lowering an atomic minimum into `wp` (a minimum is the same in any order, so the rows run as
+    # independent tasks); `fp[i]` = 1 where the kernel's thread would write its gate cell.
+    def _row(i: Int) {imm lp, imm wp, imm fp, imm row_ptr, imm col_ind, imm core}:
+        var ci = lp[i]
+        var ci_mod = False
+        var ci_allow_prop = core[i] != UInt8(0)
+        var hit = False
+        for p in range(row_ptr[i], row_ptr[i + 1]):
+            var j = Int(col_ind[p])
+            var cj = lp[j]
+            var cj_allow_prop = core[j] != UInt8(0)
+            if ci < cj and ci_allow_prop:
+                _ = Atomic.min(wp.unsafe_offset(j), ci)
+                if cj_allow_prop:
+                    hit = True
+            elif ci > cj and cj_allow_prop:
+                ci = cj
+                ci_mod = True
+        if ci_mod:
+            _ = Atomic.min(wp.unsafe_offset(i), ci)
+            if ci_allow_prop:
+                hit = True
+        fp[i] = UInt8(1) if hit else UInt8(0)
+
     var passes = 0
     var converged = False
     for _it in range(max_iterations):
+        def _snap(v: Int) {imm lp, imm wp}:
+            wp[v] = lp[v]
+        host_parallelize(_snap, n_rows)
+        host_parallelize(_row, n_rows)
         var changed = False
-        for gi in range(n_rows):
-            var ci = labels[gi]
-            var ci_mod = False
-            var ci_allow_prop = core[gi] != UInt8(0)
-            for p in range(row_ptr[gi], row_ptr[gi + 1]):
-                var j = Int(col_ind[p])
-                var cj = labels[j]
-                var cj_allow_prop = core[j] != UInt8(0)
-                if ci < cj and ci_allow_prop:
-                    if ci < labels[j]:
-                        labels[j] = ci
-                    if cj_allow_prop:
-                        changed = True
-                elif ci > cj and cj_allow_prop:
-                    ci = cj
-                    ci_mod = True
-            if ci_mod:
-                if ci < labels[gi]:
-                    labels[gi] = ci
-                if ci_allow_prop:
-                    changed = True
+        for v in range(n_rows):  # driver-loop: over the pass's per-row flags, any set
+            if flags[v] != UInt8(0):
+                changed = True
+                break
         passes += 1
+        # the commit: the state becomes the pass's result, pointer-jumped on core rows when a core label moved
+        def _commit(v: Int) {imm lp, imm wp, imm core, imm changed}:
+            var l = wp[v]
+            if changed and core[v] != UInt8(0) and l != MAX_LABEL:
+                var up = wp[Int(l) - 1]
+                if up < l:
+                    l = up
+            lp[v] = l
+        host_parallelize(_commit, n_rows)
         if not changed:
             converged = True
             break
+    _ = work^
+    _ = flags^
     if not converged:
         raise Error(
             "weak_cc_batched: label propagation did not converge in "

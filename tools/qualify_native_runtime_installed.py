@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -506,6 +507,22 @@ def source_match(source, commit, wheels, payload, git_root=None):
         require("python/" + member in tracked,
                 "wheel Python member " + member + " is neither tracked under python/ at " + commit
                 + " nor a generated member in tools/generated_wheel_members.py")
+        if member == VERSION_MEMBER:
+            blob = subprocess.check_output(["git", "-C", str(git_root), "show", commit + ":python/" + member])
+            with zipfile.ZipFile(row["wheel"]) as archive:
+                shipped = archive.read(member)
+            if hashlib.sha256(shipped).hexdigest() != hashlib.sha256(blob).hexdigest():
+                # gate-soft-1 (2026-12-01): a measurement build (tools/release.py candidate) ships _version.py
+                # with only its __version__ line set to the local <X.Y.Z>.devN+<commit12> version
+                # (packaging/linux/pack_wheel.py candidate_version_py); every unit failed "wheel/source Python
+                # mismatch: mojolearn/_version.py" on f2929bd12ddd (AMD gate, CPU GitHub checks). That member
+                # is proved by rebuilding it from the committed blob with the wheel's version, nothing looser.
+                expected = candidate_version_member(blob, shipped, commit)
+                require(hashlib.sha256(expected).hexdigest() == row["sha256"],
+                        "wheel _version.py is neither the committed one nor its candidate form at " + commit)
+            require(hashlib.sha256(shipped).hexdigest() == row["sha256"], "wheel/source Python mismatch: " + member)
+            matched[member] = row["sha256"]
+            continue
         path = source / "python" / member
         if path.is_file():
             require(digest(path) == row["sha256"], "wheel/source Python mismatch: " + member)
@@ -513,6 +530,24 @@ def source_match(source, commit, wheels, payload, git_root=None):
         require(hashlib.sha256(blob).hexdigest() == row["sha256"], "uncommitted package source: " + member)
         matched[member] = row["sha256"]
     return matched
+
+
+VERSION_MEMBER = "mojolearn/_version.py"
+#: packaging/linux/pack_wheel.py LOCAL_VERSION_RE: the candidate's local version (PyPI refuses it).
+CANDIDATE_VERSION_RE = re.compile(r"\d+\.\d+\.\d+\.dev\d+\+([0-9a-f]{12})(\.[a-z0-9]+)*")
+VERSION_LINE_RE = re.compile(r'^__version__ = "([^"]*)"$', re.M)
+
+
+def candidate_version_member(committed_blob, shipped, commit):
+    """The committed _version.py with its one __version__ line set to the shipped local version, exactly as
+    packaging/linux/pack_wheel.py candidate_version_py writes it; the local version must name `commit`."""
+    text, shipped_text = committed_blob.decode(), shipped.decode()
+    committed, local = VERSION_LINE_RE.findall(text), VERSION_LINE_RE.findall(shipped_text)
+    require(len(committed) == 1 and len(local) == 1, "_version.py must hold one __version__ line")
+    m = CANDIDATE_VERSION_RE.fullmatch(local[0])
+    require(m is not None and m.group(1) == commit[:12],
+            "wheel _version.py says " + local[0] + ", not a candidate version of " + commit[:12])
+    return VERSION_LINE_RE.sub(lambda _: '__version__ = "' + local[0] + '"', text).encode()
 
 
 def _generated_wheel_members():

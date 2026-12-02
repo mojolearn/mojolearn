@@ -53,18 +53,25 @@ def _module(name, package_dir):
     return module
 
 
-def captures(dirs):
-    """{profile: {column: report}} from every <...>/extended-references/<column>/<profile>.json under DIRS."""
+def all_captures(dirs):
+    """{profile: {column: [(path, report), ...]}} from every <...>/extended-references/<column>/<profile>.json under
+    DIRS, the copies inside a staged evidence part (<...>/evidence/<column>/<part>/extended-references/...,
+    tools/verification_evidence.py) left out: they are the same files. A column recorded in stages
+    (tools/release_identity_wheels.py staged_record; the box job's stages) captures once per stage, and a record
+    taken from the advance store sits beside this run's: several captures of one column, which must agree."""
     out = {}
     for d in dirs:
         for path in sorted(Path(d).rglob("extended-references/*/*.json")):
             profile, column = path.stem, path.parent.name
-            if profile not in REFERENCED:
+            if profile not in REFERENCED or "evidence" in path.relative_to(d).parts:
                 continue
-            if column in out.get(profile, {}):
-                raise AdmitError("two %s captures for the %s column (%s)" % (profile, column, path))
-            out.setdefault(profile, {})[column] = json.loads(path.read_text())
+            out.setdefault(profile, {}).setdefault(column, []).append((path, json.loads(path.read_text())))
     return out
+
+
+def captures(dirs):
+    """{profile: {column: report}}: the first capture of each column (all_captures)."""
+    return {p: {c: rows[0][1] for c, rows in by.items()} for p, by in all_captures(dirs).items()}
 
 
 def _own_problem(profile, report):
@@ -94,14 +101,22 @@ def admit(dirs, tree=ROOT, commit=None, say=print):
     tree = Path(tree)
     package = tree / "python" / "mojolearn"
     written = []
-    for profile, by_column in sorted(captures(dirs).items()):
+    for profile, rows in sorted(all_captures(dirs).items()):
+        by_column = {c: r[0][1] for c, r in rows.items()}
         columns = sorted(by_column, key=lambda c: (COLUMN_ORDER.index(c) if c in COLUMN_ORDER else 9, c))
         for column in columns:
-            problem = _own_problem(profile, by_column[column])
-            if problem:
-                raise AdmitError("%s on the %s column did not pass its own checks (%s): nothing is admitted"
-                                 % (profile, column, problem))
+            for path, report in rows[column]:
+                problem = _own_problem(profile, report)
+                if problem:
+                    raise AdmitError("%s on the %s column did not pass its own checks (%s; %s): nothing is admitted"
+                                     % (profile, column, problem, path))
         module = _module(MODULES[profile], package)
+        for column in columns:
+            for path, report in rows[column][1:]:
+                words = _differ(module, profile, by_column[column], report)
+                if words:
+                    raise AdmitError("%s: two captures of the %s column differ (%s; %s); a mismatch is a bug to fix "
+                                     "in code, nothing is admitted" % (profile, column, path, words))
         first = columns[0]
         for column in columns[1:]:
             words = _differ(module, profile, by_column[first], by_column[column])
