@@ -93,6 +93,113 @@ def test_a_changed_shared_member_or_harness_rerecords_every_lane(tmp_path):
     assert K.covered(a, key(tmp_path, "d.whl", column="apple"), LANES, FAM)[0] == []   # another device class
 
 
+# ---------------------------------------------------------------- the fast tier (lane content-key-fast-tier)
+def gpu_wheel(path, linear=b"LIN", fast=None, ptx=None, flat_fast=None, tokenizer_fast=None):
+    """A fake NVIDIA plugin wheel laid out as the release packs it: the identical set under
+    `<vendor root>/<arch>/identical/`, the fast set (FAST: its linear bytes; None: an identical-only build) directly in
+    the arch directory, the PTX manifest listing both tiers (PTX: its raw bytes instead), and the macOS layout's flat
+    fast set (FLAT_FAST) and the fast tokenizer the identical process loads at import (TOKENIZER_FAST)."""
+    idx = json.dumps(dict(format=1, files={"_mojolearn_native_linear.so": ["_mojolearn_linear"]}))
+    rows = [dict(file="identical/_mojolearn_native_linear.so", numeric_mode="identical", sha256="1" * 64)]
+    indexes = [dict(file="identical/_mojolearn_merged.json", sha256="2" * 64)]
+    with zipfile.ZipFile(path, "w") as z:
+        for d in ("mojolearn/cuda_native/sm_89/", "mojolearn/cuda_ptx/sm_80/", "mojolearn/hip_native/gfx942/"):
+            z.writestr(d + "identical/_mojolearn_merged.json", idx)
+            z.writestr(d + "identical/_mojolearn_native_linear.so", linear)
+            if fast is not None:
+                z.writestr(d + "_mojolearn_merged.json", idx)
+                z.writestr(d + "_mojolearn_native_linear.so", fast)
+        if fast is not None:
+            # the fast rows first, as the release's manifest lists them
+            rows = [dict(file="_mojolearn_native_linear.so", numeric_mode="fast", sha256=K.sha256_bytes(fast))] + rows
+            indexes = [dict(file="_mojolearn_merged.json", sha256="3" * 64)] + indexes
+        z.writestr("mojolearn/cuda_ptx/sm_80/PTX_BASELINE.json", ptx if ptx is not None else json.dumps(
+            dict(schema="mojolearn.ptx-set.v2", errors=[], files=rows, indexes=indexes, source_commit="c" * 40)))
+        if flat_fast is not None:
+            z.writestr("mojolearn/_mojolearn_merged.json", idx)
+            z.writestr("mojolearn/_mojolearn_native_linear.so", flat_fast)
+        if tokenizer_fast is not None:
+            z.writestr("mojolearn/_mojolearn_tokenizer_fast.so", tokenizer_fast)
+        z.writestr("mojolearn/linear_glue.py", "def fit(): pass\n")
+    return path
+
+
+def gkey(tmp_path, name, column="nvidia", **kw):
+    return K.column_key(column, [gpu_wheel(tmp_path / name, **kw)], HEAD, ROOT, FAM)
+
+
+def test_other_tier_places_only_the_fast_set():
+    fast = ["mojolearn/cuda_native/sm_89/_mojolearn_native_trees.so", "mojolearn/cuda_native/sm_89/_mojolearn_merged.json",
+            "mojolearn/cuda_ptx/sm_80/_mojolearn_native.so", "mojolearn/hip_native/gfx942/_mojolearn_native_x_pmx.so",
+            "mojolearn/cuda/sm_90a/_mojolearn_gbdt.so", "mojolearn/hip/_mojolearn_gbdt.so",   # legacy layouts
+            "mojolearn/_mojolearn_native_trees_m1.so", "mojolearn/_mojolearn_merged.json"]   # the macOS flat set
+    kept = ["mojolearn/cuda_native/sm_89/identical/_mojolearn_native_trees.so",
+            "mojolearn/cuda_ptx/sm_80/identical/_mojolearn_merged.json", "mojolearn/identical/_mojolearn_native.so",
+            "mojolearn/cuda_ptx/sm_80/PTX_BASELINE.json", "mojolearn/host/_mojolearn_native_trees_host.so",
+            "mojolearn/host/_mojolearn_merged.json", "mojolearn/.libs/libMojolearnMath.so", "mojolearn/.dylibs/x.dylib",
+            "mojolearn/ALPHA_API.md", "mojolearn/_backend.py", "mojolearn/cuda_native/sm_89/notes/_mojolearn_x.so",
+            "mojolearn/cuda_native/notanarch/_mojolearn_x.so", "mojolearn/_mojolearn_tokenizer_fast.so",
+            "mojolearn_nvidia-0.9.0.dist-info/RECORD"]
+    assert [m for m in fast if not K.other_tier(m)] == []
+    assert [m for m in kept if K.other_tier(m)] == []
+    # a fast merged file holding a binding the identical process loads stays keyed
+    tok = "mojolearn/_mojolearn_native_tokenizer.so"
+    assert K.other_tier(tok) and not K.other_tier(tok, {tok: ["_mojolearn_tokenizer_fast"]})
+
+
+def test_the_fast_tier_owes_no_lane(tmp_path):
+    # THE 0.9.0 DEFECT: identical-only advance records against the release's `identical fast` wheels
+    only = gkey(tmp_path, "only.whl")
+    both = gkey(tmp_path, "both.whl", fast=b"FAST")
+    assert both["digest"] == only["digest"] and both["members"] == only["members"]
+    assert not [m for m in both["members"] if K.other_tier(m)]
+    assert K.covered(only, both, LANES, FAM) == (LANES, {})
+    # another fast build: still nothing owed; the macOS flat fast set likewise
+    assert gkey(tmp_path, "both2.whl", fast=b"FAST2")["digest"] == only["digest"]
+    assert gkey(tmp_path, "flat.whl", column="apple", flat_fast=b"M")["digest"] == gkey(
+        tmp_path, "flat0.whl", column="apple")["digest"]
+    # an identical change still owes its family
+    moved = gkey(tmp_path, "moved.whl", linear=b"LIN2", fast=b"FAST")
+    ok, why = K.covered(only, moved, LANES, FAM)
+    assert ok == ["tree-a"] and set(why) == {"lin-a", "both", "unknown"}
+    assert "identical/_mojolearn_native_linear.so" in why["lin-a"]
+    # the fast binary an identical process loads at import is keyed: its change owes the lanes
+    t1 = gkey(tmp_path, "t1.whl", tokenizer_fast=b"T1")
+    assert gkey(tmp_path, "t2.whl", tokenizer_fast=b"T2")["digest"] != t1["digest"]
+
+
+def test_the_ptx_manifest_is_keyed_on_its_identical_rows(tmp_path):
+    name = "mojolearn/cuda_ptx/sm_80/PTX_BASELINE.json"
+    only = gkey(tmp_path, "only.whl")
+    # an identical-only manifest keeps the digest the rule before this one gave it: old records stay usable
+    with zipfile.ZipFile(tmp_path / "only.whl") as z:
+        doc = json.loads(z.read(name))
+    assert only["members"][name] == K.digest({k: v for k, v in doc.items() if k != "source_commit"})
+    assert gkey(tmp_path, "both.whl", fast=b"FAST")["members"][name] == only["members"][name]
+    # an identical row that changes moves the manifest
+    doc2 = dict(doc, files=[dict(doc["files"][0], sha256="9" * 64)])
+    assert gkey(tmp_path, "c.whl", ptx=json.dumps(doc2))["members"][name] != only["members"][name]
+    # fail closed: not JSON, or a tier list of another shape -> the whole file
+    assert gkey(tmp_path, "d.whl", ptx=b"not json")["members"][name] == K.sha256_bytes(b"not json")
+    odd = json.dumps(dict(doc, files={"identical/x.so": 1})).encode()
+    assert gkey(tmp_path, "e.whl", ptx=odd)["members"][name] == K.sha256_bytes(odd)
+
+
+def test_a_stored_key_with_fast_members_is_read_through_the_rule(tmp_path):
+    # a record made before the rule from a wheel that carried a fast set (the Apple wheel's flat Metal set): its
+    # key holds the fast members; the release's key does not; no bucket moves
+    new = gkey(tmp_path, "new.whl", column="apple", flat_fast=b"M")
+    with zipfile.ZipFile(tmp_path / "new.whl") as z:
+        extra = {m: K.sha256_bytes(z.read(m)) for m in z.namelist() if K.other_tier(m)}
+    assert extra and not set(extra) & set(new["members"])
+    members = dict(new["members"], **extra)
+    old = dict(new, members=members, member_bucket=K.member_buckets(members, {}, FAM),
+               digest=K.digest(dict(column="apple", members=members, harness=new["harness"])))
+    assert old["digest"] != new["digest"]
+    assert K.covered(old, new, LANES, FAM) == (LANES, {})
+    assert not [m for m in K.changed_members(old, new) if m in extra]
+
+
 def test_the_store_takes_the_union_of_its_entries_newest_first(tmp_path):
     store = tmp_path / "store"
     src = tmp_path / "rec"

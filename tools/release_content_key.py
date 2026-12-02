@@ -12,7 +12,10 @@ function of three things, and the key is exactly those three:
             admission write (FREEZE_ONLY: mojolearn/_version.py, mojolearn/identity_columns/COMMIT, the reference
             table, the admitted extended references, every *.dist-info/ file: version, metadata, RECORD, payload
             and plugin markers); a build manifest that names the source commit among its build facts
-            (PROVENANCE_FIELDS: the PTX set's PTX_BASELINE.json) is keyed with that field dropped. So the compiled
+            (PROVENANCE_FIELDS: the PTX set's PTX_BASELINE.json) is keyed with that field dropped. Every record runs
+            `identical` only, so the members of another numeric tier (other_tier: the fast set directly in a set
+            directory) are not in it either, and a manifest listing both tiers (TIER_MANIFESTS) is keyed on its
+            identical rows: adding or changing the fast tier owes no lane. So the compiled
             units the lanes load (every .so, .dylib, .metallib, PTX module), the Python package, its data and the
             runtime libraries are in; the frozen commit, the version string and the wheel's packaging are not.
   harness   {path: git blob} of the lane harness at the record's source commit: tools/identity_break.py (its
@@ -81,6 +84,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import symtable
@@ -101,6 +105,17 @@ FREEZE_ONLY = ("mojolearn/_version.py", "mojolearn/identity_columns/COMMIT", "mo
 FREEZE_ONLY_PREFIXES = ("mojolearn/verify_reference/extended/",)
 #: build manifests that carry the source commit among their build facts: keyed with these fields dropped
 PROVENANCE_FIELDS = {"PTX_BASELINE.json": ("source_commit",)}
+#: build manifests that list the files of both tiers of their set directory: keyed with only the identical rows of
+#: these list fields (other_tier, member_digest)
+TIER_MANIFESTS = {"PTX_BASELINE.json": ("files", "indexes")}
+#: the vendor roots of a Linux GPU set (mojolearn/_backend.py _vendor_directory, gpu_plugins.native_directory, the
+#: PTX set's cuda_ptx; `cuda`/`hip` the unsplit legacy layout) and the architecture directory under one
+#: (_backend._ARCH_RE)
+TIER_ROOTS = ("cuda_native", "cuda_ptx", "hip_native", "cuda", "hip")
+ARCH_RE = re.compile(r"^(sm_[0-9]+a?|gfx[0-9a-f]+)$")
+#: bindings of the fast tier an identical process loads all the same (mojolearn/tokenizer.py
+#: `_fast_binding(connect_all=True)` at import): their fast files stay in the key
+IDENTICAL_LOADS_FAST = frozenset({"_mojolearn_tokenizer_fast"})
 #: the lane harness (release_families.HARNESS_PATHS) and the recorder that runs it
 HARNESS_PATHS = ("tools/identity_break.py", "tools/identity_lanes", "tools/record_identity_column.sh")
 MERGED_INDEX = "_mojolearn_merged.json"
@@ -145,21 +160,76 @@ def freeze_only(member):
             or ".dist-info/" in member or member.endswith("/"))
 
 
+def other_tier(member, merged=None):
+    """True for a wheel member of a numeric tier other than `identical` (THE FAST TIER, lane content-key-fast-tier,
+    2026-12-02: the 0.9.0 release built `identical fast` wheels and the 41 new fast members moved every family
+    bucket, so the gate re-recorded all 2214 NVIDIA and 1107 AMD lanes against identical-only records whose every
+    `identical/` member was byte-identical). Every column record runs `identical` only
+    (tools/record_identity_column.sh exports MOJOLEARN_NUMERIC_MODE=identical; identity_break refuses `fast` without
+    --allow-fast, which no recorder passes), and the loader (mojolearn/_backend.py tier_dir) reads the identical set
+    from `<set dir>/identical/` and the fast set from the set directory itself. A set directory is
+    `mojolearn/<vendor root>/<arch>/` (TIER_ROOTS, ARCH_RE), the arch-less legacy `mojolearn/<vendor root>/`, or the
+    flat package directory `mojolearn/` (the macOS wheel's Metal set). A fast member is a native binary (NATIVE) or
+    the merged index directly in a set directory whose name is a binding file (`_mojolearn*`); every other file there
+    (PTX_BASELINE.json, the package's Python and data) stays in the key. A fast member holding a binding the
+    identical process still loads (IDENTICAL_LOADS_FAST: the tokenizer connects its fast binary at import) stays in
+    the key too. Nothing here judges a member it cannot place: it stays (fail closed)."""
+    parts = member.split("/")
+    base = parts[-1]
+    if len(parts) < 2 or parts[0] != "mojolearn" or "identical" in parts or not base.startswith("_mojolearn"):
+        return False
+    if not (base.endswith(NATIVE) or base == MERGED_INDEX):
+        return False
+    middle = parts[1:-1]
+    if not (middle == [] or (len(middle) <= 2 and middle[0] in TIER_ROOTS
+                             and (len(middle) == 1 or ARCH_RE.match(middle[1])))):
+        return False
+    names = {base.split(".", 1)[0]} | set((merged or {}).get(member) or ())
+    return not (names & IDENTICAL_LOADS_FAST)
+
+
+def _identical_rows(rows):
+    """The rows of a tier manifest list (each {file: <path in the set directory>, ...}) that belong to the identical
+    tier, in order; None when the list is not that shape (the caller then keys the whole file)."""
+    if not isinstance(rows, list) or not all(isinstance(r, dict) and isinstance(r.get("file"), str) for r in rows):
+        return None
+    return [r for r in rows if r["file"].split("/", 1)[0] == "identical"]
+
+
 def member_digest(member, data):
-    """sha256 of one member's bytes; a PROVENANCE_FIELDS manifest without its source-commit fields."""
-    drop = PROVENANCE_FIELDS.get(member.rsplit("/", 1)[-1])
-    if drop:
+    """sha256 of one member's bytes; a PROVENANCE_FIELDS manifest without its source-commit fields; a TIER_MANIFESTS
+    manifest with only its identical rows (other_tier: the records run `identical`), so an identical-only wheel's
+    manifest keeps the digest it always had. Unparsable or of another shape: the whole file (fail closed)."""
+    name = member.rsplit("/", 1)[-1]
+    drop = PROVENANCE_FIELDS.get(name)
+    tiered = TIER_MANIFESTS.get(name)
+    if drop or tiered:
         try:
             doc = json.loads(data)
         except ValueError:
             return sha256_bytes(data)
-        if isinstance(doc, dict):
-            return digest({k: v for k, v in doc.items() if k not in drop})
+        if not isinstance(doc, dict):
+            return sha256_bytes(data)
+        doc = {k: v for k, v in doc.items() if k not in (drop or ())}
+        for field in tiered or ():
+            if field in doc:
+                rows = _identical_rows(doc[field])
+                if rows is None:
+                    return sha256_bytes(data)
+                doc[field] = rows
+        return digest(doc)
     return sha256_bytes(data)
 
 
+def keyed_members(members, merged=None):
+    """MEMBERS without the members of another tier (other_tier): what a key compares. A stored key made before the
+    rule (its members include a fast set: the Apple wheel's) is read through it too, so the rule moves no bucket."""
+    return {m: d for m, d in members.items() if not other_tier(m, merged)}
+
+
 def wheel_content(wheels):
-    """({member: sha256} without the freeze-only members, {member: [bindings]} from every merged index)."""
+    """({member: sha256} without the freeze-only members and the members of another tier (keyed_members),
+    {member: [bindings]} from every merged index)."""
     members, merged = {}, {}
     for w in wheels:
         with zipfile.ZipFile(w) as z:
@@ -178,7 +248,7 @@ def wheel_content(wheels):
                         merged[here + f] = list(bindings or [])
                 if not freeze_only(name):
                     members[name] = member_digest(name, data)
-    return members, merged
+    return keyed_members(members, merged), merged
 
 
 def harness(commit, root=ROOT):
@@ -252,6 +322,8 @@ def changed_members(old, new, limit=8):
     out = []
     for part in ("harness", "members"):
         a, b = old.get(part) or {}, new.get(part) or {}
+        if part == "members":
+            a, b = keyed_members(a), keyed_members(b)
         out += sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
     return out[:limit] + (["... %d more" % (len(out) - limit)] if len(out) > limit else [])
 
@@ -261,7 +333,9 @@ def moved_buckets(old, new, root=ROOT):
     both keys' copies are their own harness map byte for byte (copies_match): the harness view judges it. With a
     `member_bucket` in either key, the buckets of the changed members (a member neither key places: `shared`);
     with none (two older keys), the buckets whose digests differ (a changed harness copy then moves `shared`)."""
-    om, nm = old.get("members") or {}, new.get("members") or {}
+    # both keys read through keyed_members: a stored key made before the tier rule (fast members in it) moves
+    # nothing for its fast members
+    om, nm = keyed_members(old.get("members") or {}), keyed_members(new.get("members") or {})
     diff = {m for m in set(om) | set(nm) if om.get(m) != nm.get(m)}
     copies = {m for m in diff if harness_copy(m)}
     if copies and not (copies_match(old, root) and copies_match(new, root)):
