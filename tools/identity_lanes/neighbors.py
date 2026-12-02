@@ -976,3 +976,10 @@ def _(ml, X, yc, yr, Xh=None):
                      score=_h(np.float64(clf.score(Xr[:24], y[:24])), np.float64(reg.score(Xr[:24], t[:24])))),
                 clf, lambda e: (e.predict_proba(Q),),
                 model_na="n/a:no-save (scikit-learn's radius estimators have no save; pickling keeps the fit)")
+
+
+_batch_decl("n/a:whole-graph partition (PhenoGraph clusters the kNN graph of every row with Louvain or Leiden, "
+            "optimizing a graph-wide quality; there are no input rows to split)", "x-neighbors-phenograph")
+_batch_decl("n/a:ragged-radius (several radius estimators on the lane's own radius fixture; the ragged neighbour rows, "
+            "votes, averages and graphs are parts and no single estimator is handed to the property)",
+            "x-neighbors-radius-estimators")

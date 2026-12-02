@@ -316,3 +316,7 @@ def _(ml, X, yc, yr, Xh=None):
                     "Session.checkpoint recompute=False " + what, runs[False][k])
     parts["checkpoint"] = _h(*runs[True])
     return _fit(parts)
+
+
+_batch_decl("n/a:fixed-shape (each operation runs once on fixed hashed-stream arrays; its outputs and gradients "
+            "are parts, digested whole)", "ops-select-reduce")

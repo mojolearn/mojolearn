@@ -45,3 +45,7 @@ def _(ml, X, yc, yr, Xh=None):
     incremental.partial_fit(x, y)
     full = ml.MLPRegressor(**options).fit(x, y)
     return _mlp_partial_result(incremental, full, incremental.predict(x), full.predict(x))
+
+
+_batch_decl("n/a:training-step (partial_fit against fit on three fixed rows; the parts are the trained parameters "
+            "and their predictions on those rows)", "sequence-mlp-classifier-partial", "sequence-mlp-regressor-partial")

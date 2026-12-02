@@ -340,8 +340,17 @@ if [ $CHECK_ONLY = 1 ]; then
         case "$f" in "$PREVIEW_INPUTS/"*) record_args+=(--records "$f") ;; esac
     done
 fi
+# THE BATCH DECLARATION (lane admit-batch-decl, 2026-12-02): the table build runs through tools/admit_batch_decl.py,
+# which admits a lane's recorded batch `n/a:UNDECLARED` as the n/a sentence the TOOLING's harness declares for it
+# (BATCH_DECLS: the tooling's declarations, written by tools/release_identity_wheels.py for a frozen tree; unset,
+# this checkout's), only when every column carries it; a callable or no declaration is refused as before.
+emit_cli() {
+    local decls=(); [ -n "${BATCH_DECLS:-}" ] && decls=(--decls "$BATCH_DECLS")
+    env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH="$ROOT/python" \
+        "${PY[@]}" tools/admit_batch_decl.py emit ${decls[@]+"${decls[@]}"} -- "$@"
+}
 candidate() {
-    cli --all --emit-reference "$tmp/table.json" --reference-table "$tmp/base.json" \
+    emit_cli --all --emit-reference "$tmp/table.json" --reference-table "$tmp/base.json" \
         --lanes "$LANES" "$@" > "$tmp/emit.log" 2>&1 \
         || die "emit-reference refused; table unchanged; see $tmp/emit.log"
     "${PY[@]}" tools/identity_admission_guard.py check --base "$tmp/base.json" \

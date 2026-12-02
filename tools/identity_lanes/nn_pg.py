@@ -192,3 +192,7 @@ def _(ml, X, yc, yr, Xh=None):
         parts[f"{name}_norms"] = _h(np.asarray(norms, np.float64))
         parts[f"{name}_state"] = _h(*state)
     return _fit(parts)
+
+
+_batch_decl("n/a:training-trajectory (the lane compares full optimizer updates and checkpoint resume)",
+            "ops-param-groups", "ops-param-groups-program-fit", "training-param-groups")

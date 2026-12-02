@@ -100,3 +100,7 @@ def _(ml, X, yc, yr, Xh=None):
     _same_bytes("trained after save", trained, "trained after load", again)
     return _fit(dict(tanh=_h(np.asarray(g_custom), np.asarray(y_custom)), two_paths=_h(np.asarray(g_two)),
                      trained=_h(np.asarray(trained))))
+
+
+_batch_decl("n/a:program-endpoints (a user-defined backward rule in a recording session and a saved program "
+            "trained one step; the gradients and parameters are parts, digested whole)", "nn-cbw-custom-vjp")

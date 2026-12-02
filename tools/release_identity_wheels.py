@@ -49,7 +49,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 SUMMARY = "identity-wheels.json"
 #: the admission tooling run from HEAD inside the frozen admission tree (admit_records; never committed there)
-ADMIT_TOOLING = ("tools/admit_identity_columns.sh", "tools/identity_columns.py", "tools/release_content_key.py")
+ADMIT_TOOLING = ("tools/admit_identity_columns.sh", "tools/identity_columns.py", "tools/release_content_key.py",
+                 "tools/admit_batch_decl.py")
 #: the default NVIDIA columns: what main records today (the native sm_89 column and the PTX column)
 DEFAULT_NVIDIA_COLUMNS = ("nvidia", "ptx")
 #: the device slug of each vendor's column labels (MOJOLEARN_IDENTITY_LABEL_<VENDOR> overrides); only the label
@@ -1599,6 +1600,15 @@ class IdentityOnWheels:
         K.write_reuse_keys(keys_file, self.commit, self.identity_dir() / "taken",
                            {cls: self.advance_wheels(cls) for cls in ("apple", "cpu", "nvidia", "ptx", "amd")})
         env["REUSE_CONTENT_KEYS"] = str(keys_file)
+        # THE TOOLING'S BATCH DECLARATIONS (lane admit-batch-decl, 2026-12-02): a lane the frozen harness left without
+        # a batch declaration recorded `n/a:UNDECLARED` on every column and the admission refused it (0.9.0:
+        # `fn-rankdata/base: missing parts ['batch']`). The admission takes that value as the n/a sentence the
+        # TOOLING's harness (HEAD) declares for the lane, when every column carries it (tools/admit_batch_decl.py).
+        import admit_batch_decl as B
+        decls_file = self.identity_dir() / "batch-decls.json"
+        decls = B.declarations(ROOT)
+        decls_file.write_text(json.dumps(decls, indent=1, sort_keys=True) + "\n")
+        env["BATCH_DECLS"] = str(decls_file)
         # CROSS-VENDOR AGREEMENT IN FULL (AGENTS.md part 4): every lane is selected, the kept families' too, so the
         # admission regenerates and compares every lane's columns, new records and kept ones together (a kept lane
         # keeps its committed records; a part without agreeing Apple, NVIDIA, AMD and cpu columns is refused)

@@ -483,6 +483,85 @@ def _string_prefixes(node):
     return None
 
 
+#: the harness's batch declaration call (identity_break._batch_decl(spec, *lanes, revision=None))
+BATCH_DECL = "_batch_decl"
+
+
+def _string_constants(body):
+    """{name: text} of the module-level names BODY binds exactly once, by a plain `name = "<str>"` assignment."""
+    counts, texts = {}, {}
+    for stmt in body:
+        for x in ast.walk(stmt):
+            if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store):
+                counts[x.id] = counts.get(x.id, 0) + 1
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) \
+                and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+            texts[stmt.targets[0].id] = stmt.value.value
+    return {n: t for n, t in texts.items() if counts.get(n) == 1}
+
+
+def batch_na_decl(stmt, consts):
+    """{lane: n/a text} when STMT is a top-level `_batch_decl("n/a:<reason>", "lane", ...)` (the spec a string
+    literal or a module-level string constant of CONSTS, every lane a string literal, no `revision=`), else None.
+
+    THE BATCH N/A DECLARATION IS PER LANE (lane admit-batch-decl, 2026-12-02). Such a statement only stores a sentence
+    in BATCH for the lanes it names: no train, infer or model hash can read it, and it computes nothing (recording
+    again would write the same sentence, and the admission takes a lane's recorded `n/a:UNDECLARED` as its current
+    string declaration: tools/admit_batch_decl.py). As import-time code it was CORE, so declaring fn-rankdata's
+    missing batch owed every one of the 1107 lanes. It is now each named lane's own `batch_na` entry (lane_view)
+    and is cut from the fragment's import code and its per-lane text (fragment_text_key). A callable spec, a
+    computed name, a starred lane or a `revision=` is not one: it stays a statement (core), fail closed."""
+    if not (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)):
+        return None
+    call = stmt.value
+    if not (isinstance(call.func, ast.Name) and call.func.id == BATCH_DECL) or call.keywords or len(call.args) < 2:
+        return None
+    spec = call.args[0]
+    if isinstance(spec, ast.Constant) and isinstance(spec.value, str):
+        text = spec.value
+    elif isinstance(spec, ast.Name):
+        text = consts.get(spec.id)
+    else:
+        return None
+    if not isinstance(text, str) or not text.startswith("n/a:") or len(text) <= 4:
+        return None
+    names = [a.value for a in call.args[1:] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    if len(names) != len(call.args) - 1 or len(set(names)) != len(names):
+        return None
+    return {n: text for n in names}
+
+
+def fragment_text_key(text, tree, decls):
+    """The fragment's text with each batch n/a declaration statement of DECLS (top-level statements) cut out, with
+    the blank lines between it and its neighbouring statements (outside any statement, so never inside a string),
+    as a digest: what a lane of the fragment rests on besides its `batch_na` entry. Everything else, comments
+    included, is compared byte for byte, as the blob was."""
+    lines = text.split("\n")
+    drop = set()
+    body = tree.body
+
+    def start(s):
+        return min([s.lineno] + [d.lineno for d in getattr(s, "decorator_list", None) or ()])
+
+    for i, stmt in enumerate(body):
+        if stmt not in decls:
+            continue
+        lo, hi = start(stmt) - 1, stmt.end_lineno          # 0-based [lo, hi)
+        drop.update(range(lo, hi))
+        floor = body[i - 1].end_lineno if i > 0 else 0
+        j = lo - 1
+        while j >= floor and not lines[j].strip():
+            drop.add(j)
+            j -= 1
+        ceil = start(body[i + 1]) - 1 if i + 1 < len(body) else len(lines)
+        j = hi
+        while j < ceil and not lines[j].strip():
+            drop.add(j)
+            j += 1
+    kept = "\n".join(line for k, line in enumerate(lines) if k not in drop)
+    return "text:" + sha256_bytes(kept.rstrip("\n").encode("utf-8"))
+
+
 def fragment_facts(text):
     """What a lane fragment's text says about the lanes, read without running it (one unit of harness_view):
     dict(lanes, defs, refs, lane_refs, dynamic (why or ""), whole (why or ""), table_refs, items), where `items` is
@@ -558,7 +637,16 @@ def fragment_facts(text):
     refs = set(refs)
     refs.discard("_")
     items = []
+    consts = _string_constants(tree.body)
+    batch_na, decl_stmts = {}, set()
     for stmt in tree.body:
+        decl = batch_na_decl(stmt, consts)
+        if decl is not None and not set(decl) & set(batch_na):
+            batch_na.update(decl)
+            decl_stmts.add(stmt)
+    for stmt in tree.body:
+        if stmt in decl_stmts:
+            continue   # a lane's batch n/a sentence: its `batch_na` entry, not import-time code (batch_na_decl)
         if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant):
             continue   # a docstring or a bare constant: does nothing
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -574,7 +662,8 @@ def fragment_facts(text):
         else:
             items.append(("stmt", _dump(stmt), sorted(_loads([stmt]))))
     return dict(lanes=sorted(lanes), defs=sorted(defs), refs=sorted(refs), lane_refs=sorted(lane_refs),
-                dynamic="; ".join(dynamic[:3]), whole="; ".join(whole[:3]), table_refs=table_refs, items=items)
+                dynamic="; ".join(dynamic[:3]), whole="; ".join(whole[:3]), table_refs=table_refs, items=items,
+                batch_na=sorted(batch_na.items()), text_key=fragment_text_key(text, tree, decl_stmts))
 
 
 def core_facts(data):
@@ -786,8 +875,16 @@ def harness_view(hmap, root=ROOT, workers=None):
                     seen.add(f)
                     todo.append(f)
         reach[g] = sorted(seen)
+    # a lane's batch n/a sentence and each fragment's text without those statements (batch_na_decl): a fragment the
+    # facts could not read keeps its blob; a lane declared twice is not split (its entry reads every declaration)
+    batch_na = {}
+    for f in frags:
+        for lane, text in ff[f].get("batch_na") or ():
+            batch_na.setdefault(lane, []).append(text)
     view.update(lane_fragments={lane: sorted(fs) for lane, fs in registers.items()}, reach=reach,
-                dynamic={f: ff[f]["dynamic"] for f in frags if ff[f].get("dynamic")})
+                dynamic={f: ff[f]["dynamic"] for f in frags if ff[f].get("dynamic")},
+                batch_na={lane: (texts[0] if len(texts) == 1 else sorted(texts)) for lane, texts in batch_na.items()},
+                text_keys={f: ff[f].get("text_key") or "blob:" + hmap[f] for f in frags})
     _VIEWS[stamp] = view
     return view
 
@@ -798,8 +895,10 @@ def lane_view(view, lane):
     reach = set()
     for f in view["lane_fragments"].get(lane, ()):
         reach |= set(view["reach"].get(f, (f,)))
+    keys = view.get("text_keys") or {}
     return dict(tables={t: (view["tables"].get(t) or {}).get(lane) for t in sorted(view["tables"])},
-                fragments={f: view["blobs"].get(f) for f in sorted(reach)})
+                fragments={f: keys.get(f) or view["blobs"].get(f) for f in sorted(reach)},
+                batch_na=(view.get("batch_na") or {}).get(lane))
 
 
 def harness_owed(old, new, lanes, root=ROOT):
@@ -824,10 +923,17 @@ def harness_owed(old, new, lanes, root=ROOT):
     owed = {}
     for lane in lanes:
         a, b = lane_view(vo, lane), lane_view(vn, lane)
+        # A lane the old harness did not declare (its records read batch `n/a:UNDECLARED`) and the new one declares
+        # with an n/a SENTENCE owes nothing: the admission takes the recorded n/a:UNDECLARED as that declaration
+        # (tools/admit_batch_decl.py). Any other change of the declaration (a sentence changed or removed) owes it.
+        if a.get("batch_na") is None and isinstance(b.get("batch_na"), str):
+            a = dict(a, batch_na=b["batch_na"])
         if a == b:
             continue
         what = ["%s[%r]" % (t, lane) for t in sorted(set(a["tables"]) | set(b["tables"]))
                 if a["tables"].get(t) != b["tables"].get(t)]
+        if a.get("batch_na") != b.get("batch_na"):
+            what.append("its batch declaration")
         fa, fb = a["fragments"], b["fragments"]
         what += [f for f in sorted(set(fa) | set(fb)) if fa.get(f) != fb.get(f)]
         owed[lane] = "the harness changed for this lane: " + ", ".join(what[:4])
