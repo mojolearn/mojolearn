@@ -1037,6 +1037,141 @@ def presumed(store, kind, commit, root=ROOT, accept=None):
                  and (accept is None or accept(e["manifest"]))), None)
 
 
+# ---------------------------------------------------------------- the admission of taken records (reuse-check)
+#: the file tools/release_identity_wheels.py writes before the admission (REUSE_CONTENT_KEYS of
+#: tools/admit_identity_columns.sh, `identity_columns.py reuse-check --content-keys`)
+REUSE_KEYS_SCHEMA = "mojolearn.reuse-content-keys.v1"
+#: a record's device class -> the column its content key is computed for (the PTX column is the NVIDIA box job's)
+CLASS_COLUMN = {"nvidia": "nvidia", "ptx": "nvidia", "amd": "amd", "apple": "apple", "cpu": "cpu"}
+
+
+def write_reuse_keys(path, commit, taken, wheel_sets):
+    """Write the reuse-check's content-key input: the release COMMIT (its harness and family map), the TAKEN
+    directory (taken/<kind>/<entry>/ with each entry's advance.json and record files) and {class: [[wheel, ...]]},
+    the wheel sets each column's release key is computed from (release_identity_wheels.advance_wheels). The keys
+    themselves are not written: the reuse-check computes them from these wheels, so the file names inputs only."""
+    doc = dict(schema=REUSE_KEYS_SCHEMA, commit=commit, taken=str(taken),
+               wheels={c: [[str(w) for w in ws] for ws in sets] for c, sets in sorted(wheel_sets.items()) if sets})
+    Path(path).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    return path
+
+
+def _taken_index(taken):
+    """{record sha256: (entry dir, manifest)} over every *.identical.json of every taken/<kind>/<entry>/ whose
+    advance.json is a store manifest with a content key (the files hashed across threads: hashlib frees the GIL)."""
+    from concurrent.futures import ThreadPoolExecutor
+    rows = []
+    for d in sorted(Path(taken).glob("*/*")):
+        if not d.is_dir() or d.name.startswith("."):
+            continue
+        try:
+            m = json.loads((d / MANIFEST).read_text())
+        except (OSError, ValueError):
+            continue
+        if m.get("schema") != STORE_SCHEMA or not isinstance(m.get("key"), dict):
+            continue
+        rows += [(p, d, m) for p in sorted(d.rglob("*.identical.json"))]
+    with ThreadPoolExecutor(max_workers=max(1, min(len(rows), os.cpu_count() or 1))) as pool:
+        shas = list(pool.map(lambda r: sha256_file(r[0]), rows))
+    out = {}
+    for sha, (_p, d, m) in zip(shas, rows):
+        out.setdefault(sha, (d, m))
+    return out
+
+
+def admit_by_content(doc_path, records, root=ROOT, fam=None):
+    """THE CONTENT KEY ADMITS A TAKEN RECORD'S LANES (lane admit-content-key, 2026-12-02: the 0.9.0 release took
+    Apple and CPU records of the same content from the advance store and its admission then refused them, because
+    their lane closure had changed since the commit they were made at: same wheel bytes, same harness, same result,
+    AGENTS.md part 4 "a verdict is reused automatically for the same bytes").
+
+    RECORDS: [dict(path, cls, lanes)], the older incoming rows still owed. A row's lanes are admitted when its file is
+    byte for byte a record file of an entry under the doc's `taken` directory, and the entry's stored key `covered`s
+    the lane under the key of the release's wheels for the row's class (computed here from the doc's wheel sets with
+    the harness and family map at the doc's commit), the lane is in the entry's manifest lanes, and none of the
+    entry's cells of the lane is unusable (unusable_lanes). Everything else fails closed: no file, an unreadable or
+    foreign file, no wheels for the class, a key not computed, a record no entry holds: nothing admitted.
+
+    Returns ({path: sorted admitted lanes}, {path: key12 of the entry that admitted them}, [notes])."""
+    notes = []
+    try:
+        doc = json.loads(Path(doc_path).read_text())
+        if not isinstance(doc, dict) or doc.get("schema") != REUSE_KEYS_SCHEMA:
+            raise ValueError("schema %r" % (doc.get("schema") if isinstance(doc, dict) else type(doc).__name__))
+        commit, taken, wheels = doc.get("commit"), doc.get("taken"), doc.get("wheels")
+        if not (isinstance(commit, str) and commit) or not (isinstance(taken, str) and taken) \
+                or not isinstance(wheels, dict):
+            raise ValueError("commit, taken and wheels are required")
+    except (OSError, ValueError) as exc:
+        return {}, {}, ["content keys %s not read (%s): nothing admitted by content key" % (doc_path, exc)]
+    try:
+        fam = fam or load_families(commit, root)
+    except Exception as exc:   # fail closed: no family map, no buckets, nothing covered
+        return {}, {}, ["family map at %s not read (%s): nothing admitted by content key" % (commit[:12], exc)]
+    index = _taken_index(taken)
+    by_entry = {}
+    for r in records:
+        try:
+            sha = sha256_file(r["path"])
+        except OSError as exc:
+            notes.append("%s not read (%s)" % (r["path"], exc))
+            continue
+        hit = index.get(sha)
+        if hit is None:
+            notes.append("%s: no taken record holds these bytes" % Path(r["path"]).name)
+            continue
+        by_entry.setdefault(str(hit[0]), (hit, []))[1].append(r)
+    # the release's keys: each wheel set of each class the rows need keyed once, the sets across threads
+    classes = sorted({r["cls"] for _hit, rs in by_entry.values() for r in rs})
+    sets_of = {}
+    for cls in classes:
+        sets = wheels.get(cls)
+        ok_sets = [tuple(ws) for ws in sets if isinstance(ws, list) and ws and all(isinstance(w, str) for w in ws)] \
+            if isinstance(sets, list) else []
+        if not ok_sets:
+            notes.append("%s: no release wheels named: nothing admitted by content key" % cls)
+        sets_of[cls] = [(CLASS_COLUMN.get(cls, cls), ws) for ws in ok_sets]
+    items = sorted({item for v in sets_of.values() for item in v})
+
+    def one(item):
+        column, ws = item
+        try:
+            return column_key(column, list(ws), commit, root, fam)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+            notes.append("the %s key of %s not computed (%s)" % (column, ", ".join(Path(w).name for w in ws), exc))
+            return None
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(1, min(len(items), os.cpu_count() or 1))) as pool:
+        computed = dict(zip(items, pool.map(one, items)))
+    class_keys = {cls: [computed[i] for i in v if computed.get(i)] for cls, v in sets_of.items()}
+    # each row's candidate lanes: in its entry's manifest, no unusable cell there
+    groups = {}   # (stored key digest, class) -> (stored key, [(row, candidate lanes)])
+    for _d, ((entry, manifest), rows) in sorted(by_entry.items()):
+        recorded = set(manifest.get("lanes") or [])
+        bad = unusable_lanes(entry)
+        for r in rows:
+            lanes = sorted(l for l in r["lanes"] if l in recorded and l not in bad and "*" not in bad)
+            if lanes and class_keys.get(r["cls"]):
+                g = groups.setdefault((str(manifest["key"].get("digest")), r["cls"]), (manifest["key"], []))
+                g[1].append((r, lanes))
+    admitted, via = {}, {}
+    # one `covered` per stored key and class over the union of its rows' lanes (a lane's verdict depends only on
+    # the two keys and the lane), the best of the release's keys for the class
+    for (sdig, cls), (skey, rows) in sorted(groups.items()):
+        union = sorted({l for _r, lanes in rows for l in lanes})
+        best = set()
+        for k in class_keys[cls]:
+            ok, _why = covered(skey, k, union, fam, root)
+            if len(ok) > len(best):
+                best = set(ok)
+        for r, lanes in rows:
+            got = sorted(best.intersection(lanes))
+            if got:
+                admitted[r["path"]] = got
+                via[r["path"]] = sdig[:12]
+    return admitted, via, notes
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = ap.add_subparsers(dest="cmd", required=True)

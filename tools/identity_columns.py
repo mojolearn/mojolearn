@@ -36,10 +36,12 @@ no binding is imported and nothing runs on a device.
         evidence of THIS device class (table rows and admissible column records
         under the --records dirs); unchanged lanes are reused, changed ones
         listed. Prints a REUSE-SUMMARY line to stderr.
-  identity_columns.py reuse-check --commit C FILE...
+  identity_columns.py reuse-check --commit C [--content-keys F] FILE...
         admission of incoming records at older commits than C: every lane an
         older record carries is superseded by a newer same-class record, or
-        its closure is unchanged since that record's commit; else exit 1
+        its closure is unchanged since that record's commit, or (--content-keys)
+        the record was taken from the advance store and its content key covers
+        the lane for the release's wheels; else exit 1
   identity_columns.py report --table TABLE --commit SHA [--scope routine] [--out JSON]
         for the profile's lanes, how many reference cell parts the table takes
         from a record at SHA and which still rest on an older commit
@@ -1086,16 +1088,41 @@ def cmd_reuse_check(args):
         lanes = {k.partition("/")[0] for k in (j.get("cells") or {})}
         recs.append(dict(path=path, cls=cls, commit=commit, time=t, lanes=lanes))
     target = args.commit
-    owed = {}          # (commit, cls) -> lanes whose closure must be unchanged since commit
+    older = []         # (record, lanes not superseded by a newer record of its class)
     for r in recs:
         if r["commit"] == target:
             continue
         newer = set().union(*([o["lanes"] for o in recs if o["cls"] == r["cls"] and o["time"] > r["time"]] or [set()]))
         rest = r["lanes"] - newer
         if rest:
-            owed.setdefault((r["commit"], r["cls"]), set()).update(rest)
+            older.append((r, rest))
+    # THE CONTENT KEY (lane admit-content-key, 2026-12-02): a row of a record the release TOOK from the advance store
+    # stands for every lane its stored content key covers under the key of the release's wheels (same wheel bytes,
+    # same harness view: same result; tools/release_content_key.py admit_by_content). Fail closed: no key file, an
+    # unreadable one, a record no taken entry holds, or a lane not covered goes to the closure check below as before.
+    by_key = {}
+    if older and getattr(args, "content_keys", ""):
+        import release_content_key as K
+        admitted, via, notes = K.admit_by_content(
+            args.content_keys, [dict(path=r["path"], cls=r["cls"], lanes=sorted(rest)) for r, rest in older], ROOT)
+        for note in notes[:10]:
+            print(f"  REUSE-CONTENT-KEY-NOTE {note}")
+        kept = []
+        for r, rest in older:
+            got = set(admitted.get(r["path"]) or ()) & rest
+            if got:
+                by_key.setdefault((r["cls"], r["commit"], via[r["path"]]), set()).update(got)
+            if rest - got:
+                kept.append((r, rest - got))
+        older = kept
+        for (cls, commit, key12), lanes in sorted(by_key.items()):
+            print(f"REUSE-CONTENT-KEY {cls}@{commit[:12]}: {len(lanes)} lanes admitted by content key {key12}")
+    owed = {}          # (commit, cls) -> lanes whose closure must be unchanged since commit
+    for r, rest in older:
+        owed.setdefault((r["commit"], r["cls"]), set()).update(rest)
     if not owed:
-        print(f"REUSE-CHECK ok=yes: every older incoming row is superseded by a newer record of its class")
+        how = " or admitted by its content key" if by_key else ""
+        print(f"REUSE-CHECK ok=yes: every older incoming row is superseded by a newer record of its class{how}")
         return 0
     problems, checked = [], 0
     for (commit, cls), lanes in sorted(owed.items()):
@@ -1154,6 +1181,9 @@ def main():
     g.set_defaults(floor_desc="")
     k = sub.add_parser("reuse-check")
     k.add_argument("--commit", required=True, help="the newest incoming record commit (the admitted one)")
+    k.add_argument("--content-keys", default="",
+                   help="tools/release_content_key.py write_reuse_keys output: rows of records the release took "
+                        "from the advance store are admitted for the lanes their content key covers")
     k.add_argument("files", nargs="+")
     r = sub.add_parser("report")
     r.add_argument("--table", required=True)
