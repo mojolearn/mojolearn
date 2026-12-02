@@ -232,7 +232,7 @@ def test_whitening_accepts_ordinary_readonly_numpy_state(tmp_path, field, method
     assert _state(audit_native_call(getattr(model, method), x).assert_native()) == _state(_expected(model, x, "whiten", method))
 
 
-@pytest.mark.parametrize("fault", ["shape", "dtype", "fortran", "negative_singular", "nonfinite_mean", "samples"])
+@pytest.mark.parametrize("fault", ["shape", "dtype", "negative_singular", "nonfinite_mean", "samples"])
 @pytest.mark.parametrize("method", METHODS)
 def test_whitening_invalid_state_is_refused_before_prediction(tmp_path, fault, method):
     model = _model(tmp_path, "whiten")
@@ -240,8 +240,6 @@ def test_whitening_invalid_state_is_refused_before_prediction(tmp_path, fault, m
         model.explained_variance_ = np.ones(1, dtype=np.float32)
     elif fault == "dtype":
         model.singular_values_ = np.ones(2, dtype=np.float64)
-    elif fault == "fortran":
-        model.components_ = np.asfortranarray(np.asarray(model.components_))
     elif fault == "negative_singular":
         model.singular_values_ = np.asarray([-1, 2], dtype=np.float32)
     elif fault == "nonfinite_mean":
@@ -265,13 +263,27 @@ def test_whitening_preserves_metadata_only_explained_variance_contract(tmp_path,
     assert _state(audit_native_call(getattr(model, method), x).assert_native()) == _state(expected)
 
 
-@pytest.mark.parametrize("case", ["pca", "tsvd"])
+@pytest.mark.parametrize("case", ["pca", "tsvd", "whiten"])
 @pytest.mark.parametrize("method", METHODS)
 def test_unwhitened_components_keep_existing_fortran_physical_layout(tmp_path, case, method):
-    model = _model(tmp_path, case)
-    model.components_ = np.asfortranarray(np.asarray(model.components_))
+    # edge-hunt-classical round 2 (2026-12-02): the kernels read components_ as rows; a Fortran-order (or strided)
+    # components_ was passed as it is and read column-major (whitening refused it). It holds the same components, so
+    # it projects as the C-order model does, whitened or not; the legacy oracle (raw addresses) is asked of that
+    # C-order model. The model's own field keeps its layout.
     x = _query(method)
-    assert _state(audit_native_call(getattr(model, method), x).assert_native()) == _state(_expected(model, x, case, method))
+    expected = _expected(_model(tmp_path, case), x, case, method)
+    for layout in ("fortran", "strided"):
+        model = _model(tmp_path, case)
+        c_order = np.array(model.components_, order="C", copy=True)
+        assert c_order.shape[0] > 1 and c_order.shape[1] > 1
+        if layout == "fortran":
+            model.components_ = np.asfortranarray(c_order)
+        else:
+            wide = np.zeros((c_order.shape[0], 2 * c_order.shape[1]), dtype=c_order.dtype)
+            wide[:, ::2] = c_order
+            model.components_ = wide[:, ::2]
+        assert _state(audit_native_call(getattr(model, method), x).assert_native()) == _state(expected)
+        assert not np.asarray(model.components_).flags.c_contiguous
 
 
 @pytest.mark.parametrize("field", ["n_features_in_", "n_components_", "n_samples_", "whiten", "_mojolearn_fitted", "_mojolearn_fitting"])

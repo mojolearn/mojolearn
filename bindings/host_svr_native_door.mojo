@@ -18,6 +18,7 @@ from bindings.host_sparse_native_door import host_sparse_format, host_sparse_den
 from bindings.host_inference_features_unpack import host_inference_feature_names
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.host_kernel_inference_native_unpack import _kernel_entry, _kernel_buffer
+from bindings.host_kde_fit_native_door import _kde_cast
 from bindings.public_result_door import _outside
 from core.host_archive_impl import host_archive_support_bound
 from core.host_sparse_impl import host_sparse_uint64_bound
@@ -49,11 +50,14 @@ def _svr_matrix(value: PythonObject, rows: Int, columns: Int, context: PythonObj
         raise Error("SVR support vectors require native float32 storage")
     if Int(py=array.ndim) != 2 or Int(py=array.shape[0]) != rows or Int(py=array.shape[1]) != columns:
         raise Error("SVR support vector shape differs from fitted dimensions")
-    var f_order = String(array.order) == "F" if classical_is_array(array, context) else Bool(py=array.flags.f_contiguous)
-    # The old address-only ABI consumed C or F contiguous state in place.
-    # Preserve those physical words rather than silently reorder model state.
-    if not classical_c_order(array, context) and not f_order:
-        raise Error("SVR support vectors require contiguous native storage")
+    # edge-hunt-classical round 2 (2026-12-02): svc_dual_gemv (coef_) and the SVR/SVC kernels read the support
+    # vectors as row-major words (no layout word), but a Fortran-order support_vectors_ (a saved buffer reassigned or
+    # restored in F order) was passed as it is, its column-major bytes read as rows: silently wrong coef_ and
+    # predictions for more than one support vector and feature. Such a buffer (or a strided one, refused before) is
+    # copied once into C-order float32 (_kde_cast, the fit's cast) for the call; the model's field is unchanged. A
+    # C-order buffer (every fit's and load's) takes no copy.
+    if not classical_c_order(array, context):
+        return _kde_cast(array, context, "SVR support vectors")
     return array
 
 

@@ -70,12 +70,18 @@ def test_kde_metric_aliases_preserve_results(tmp_path, metric, method):
 @pytest.mark.parametrize("layout", ["c", "fortran", "readonly"])
 @pytest.mark.parametrize("method", METHODS)
 def test_kde_saved_native_buffer_layouts_preserve_physical_storage(tmp_path, field, layout, method):
+    # The legacy oracle hands the kernel the buffer's address as it is, so it is asked of the C-order model: a
+    # Fortran-order `_x` holds the same samples and scores the same rows (edge-hunt-classical round 2).
+    x = _input(2, "float32")
+    expected = legacy.kde(_model(tmp_path), x, method == "score")
     model = _model(tmp_path)
     value = np.array(vars(model)[field], order="F" if layout == "fortran" else "C", copy=True)
     if layout == "readonly":
         value.flags.writeable = False
     setattr(model, field, value)
-    _check(model, _input(2, "float32"), method)
+    before = _state(value)
+    assert _state(audit_native_call(getattr(model, method), x).assert_native()) == _state(expected)
+    assert _state(vars(model)[field]) == before
 
 
 @pytest.mark.parametrize("method", METHODS)

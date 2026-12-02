@@ -81,16 +81,29 @@ def test_svr_native_coefficient_property_preserves_contract(tmp_path, kernel, ze
 
 
 @pytest.mark.parametrize("field", ["dual_coef_", "support_vectors_"])
-@pytest.mark.parametrize("layout", ["c", "fortran", "readonly"])
+@pytest.mark.parametrize("layout", ["c", "fortran", "readonly", "strided"])
 def test_svr_fitted_native_buffer_layout_is_preserved(tmp_path, field, layout):
+    # The legacy oracle hands the kernels each buffer's address as it is, so it is asked of the C-order model: a
+    # Fortran-order or strided support_vectors_ holds the same vectors and predicts the same values (edge-hunt-classical
+    # round 2: it was read column-major as rows).
+    if layout == "strided" and field == "dual_coef_":
+        pytest.skip("a strided dual_coef_ is refused (stored kernel arrays keep their C layout), not misread")
+    x = _input(2, "float32")
+    reference = _model(tmp_path, "linear")
+    expected, coef = _expected(reference, x), legacy.svr_coefficients(reference)
     model = _model(tmp_path, "linear")
-    value = np.array(vars(model)[field], order="F" if layout == "fortran" else "C", copy=True)
+    c_order = np.array(vars(model)[field], order="C", copy=True)
+    if layout == "strided":
+        wide = np.zeros((c_order.shape[0], 2 * c_order.shape[1]), dtype=c_order.dtype)
+        wide[:, ::2] = c_order
+        value = wide[:, ::2]
+    else:
+        value = np.array(c_order, order="F" if layout == "fortran" else "C", copy=True)
     if layout == "readonly":
         value.flags.writeable = False
     setattr(model, field, value)
-    x = _input(2, "float32")
-    assert _state(audit_native_call(model.predict, x).assert_native()) == _state(_expected(model, x))
-    assert _state(audit_native_call(getattr, model, "coef_").assert_native()) == _state(legacy.svr_coefficients(model))
+    assert _state(audit_native_call(model.predict, x).assert_native()) == _state(expected)
+    assert _state(audit_native_call(getattr, model, "coef_").assert_native()) == _state(coef)
 
 
 @pytest.mark.parametrize("kind", ["list", "tuple", "int32", "int64", "float64", "strided", "readonly"])
