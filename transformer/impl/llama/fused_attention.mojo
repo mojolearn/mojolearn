@@ -172,6 +172,7 @@ from checks.numerics import (
     nv_flush_by_one_kernel,
 )
 from checks.nv_fma_rn import nv_fma_rn_kernel
+from checks.mode_policy import CONTRACT_IDENTICAL
 from core.shared_slot import SharedSlot
 
 
@@ -2201,6 +2202,39 @@ call still writes every partial and zero-fills the flag before it reads
 them, and waits before the host reads, so the values read are the same: no
 bit moves (a regime BOUND and a flag; nothing reaches a card). One cache
 per process, as the other process workspaces are."""
+
+comptime ATTN_FAST_NO_SCAN = (
+    is_defined["MOJOLEARN_TRANSFORMER_FAST_ATTN_NO_SCAN"]()
+    and not CONTRACT_IDENTICAL
+    and IDN_ATTN_SCAN_CACHE
+    and not ATTN_SPECULATIVE
+)
+"""FAST PASS (lane fast-neural, 2026-12-02; docs/plans/FAST_PASS_NEURAL_2026-12-02.tsv), `fast` only, default OFF,
+A/B owed on the NVIDIA L40S: `-D MOJOLEARN_TRANSFORMER_FAST_ATTN_NO_SCAN`.
+
+What identity forces on every fused attention call (forward twice a layer per step, backward once): a regime scan
+(`device_absmax4` over q, k and v, plus dctx in the backward: a full read of the operands, a partials kernel and a
+device-to-host copy the host waits for), then after the kernels a copy of the corner flag the host reads. Both
+exist only so that no BIT moves: the regime bounds the scores below the magnitude at which a skipped masked cell
+stops being exactly `-FLT_MAX`, and the corner flag catches a chain that ends at `-0.0` (the eager path then
+recomputes the call). The kernels write every output in both cases (the flag is metadata beside the stored word).
+In a `fast` build neither decides a value that matters: a masked cell's weight is zero by definition, so skipping
+it is the semantics at any magnitude; a non-finite operand gives NaN on either path; `-0.0` against `+0.0` is no
+quality change. With the define the fused launchers run no scan, raise no regime refusal and do not copy or read
+the flag; one plain wait stays at the end (local scratch is released on return). Per call: one scan kernel, one
+copy and one round trip fewer forward and backward, and no eager recompute. The flag buffer is the process
+cache's (`IDN_ATTN_SCAN_CACHE`, True in the fast-rows set, which compiles the identical kernels). Not with
+ATTN_SPECULATIVE (Apple: its one wait already carries the scan). Bits change in `fast` only; `identical`
+compiles none of it (CONTRACT_IDENTICAL), and an identical build that passes the define stops
+(`_attn_fast_no_scan_guard`). Quality beside time: lm-train-step / byte-lm mean_nll, transformer-forward
+max_abs_diff against the base arm."""
+
+
+@always_inline
+def _attn_fast_no_scan_guard():
+    comptime assert not (
+        CONTRACT_IDENTICAL and is_defined["MOJOLEARN_TRANSFORMER_FAST_ATTN_NO_SCAN"]()
+    ), "MOJOLEARN_TRANSFORMER_FAST_ATTN_NO_SCAN is a fast-only experiment; this build promises identical bits"
 
 comptime _SCAN_CACHE_PART = 4 * ABSMAX_BLOCKS
 comptime _SCAN_CACHE_FLAGS = 4
@@ -7849,6 +7883,7 @@ def fused_forward_launch_ran(
     written inside the branch that launched, so a check reads the path, not
     a copy of the dispatch; `fused_attention_arm_forward_resolved` is what
     it must equal at head_dim 64. Sabotage bits are never reported."""
+    _attn_fast_no_scan_guard()
     ran = ATTN_ARM_BASELINE
     if not fused_forward_supported_head_dim(hd):
         return FUSED_REFUSED_REGIME
@@ -7859,7 +7894,7 @@ def fused_forward_launch_ran(
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
     # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
-    if not speculative:
+    if not speculative and not ATTN_FAST_NO_SCAN:
         var amx = device_absmax4(
             ctx, q_rope.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * l * nh * hd, k_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             b * nkv * s * hd, v_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd,
@@ -8096,6 +8131,14 @@ def fused_forward_launch_ran(
             return FUSED_REFUSED_REGIME
         if hit2:
             return FUSED_CORNER
+        return FUSED_RAN
+    # ATTN_FAST_NO_SCAN (fast only, default off): the kernels wrote every output; the corner flag
+    # (a sign-of-zero marker, metadata) is not copied or read. ONE wait stays: the launchers' local
+    # scratch (y_st, dy_st, a grown cache entry) is released when they return ("the caller synchronizes
+    # before it returns, as every attention launcher does", `_attn_scratch`).
+    if ATTN_FAST_NO_SCAN:
+        step_count_sync()
+        ctx.synchronize()
         return FUSED_RAN
     # IDN_ATTN_ONE_FLAG_WAIT: the flag read below waits once behind
     # the kernels; the wait that sat here was a second round trip.
@@ -10143,20 +10186,22 @@ def fused_backward_launch_ran_report(
         )
     var ton = _attn_timer_on()
     var tk = Int(perf_counter_ns())
-    # IDN_ATTN_BWD_SCAN_REUSE: dctx alone when the forward's maxima came in.
-    var amx = _attn_bwd_regime_scan(
-        ctx, q_rope, dctx, k_cache, v_cache, b * l * nh * hd, b * nkv * s * hd,
-        fwd_qmax, fwd_kmax, fwd_vmax,
-    )
-    var qmax = amx[0]
-    var kmax = amx[1]
-    var vmax = amx[2]
-    var dmax = amx[3]
-    if not regime_product_ok(hd, qmax, kmax):
-        return FUSED_REFUSED_REGIME
-    if not regime_product_ok(hd, dmax, vmax):
-        return FUSED_REFUSED_REGIME
-    _attn_tick(ctx, ton, tk, "bwd_regime_scan")
+    # ATTN_FAST_NO_SCAN (fast only, default off): no regime scan, no refusal.
+    if not ATTN_FAST_NO_SCAN:
+        # IDN_ATTN_BWD_SCAN_REUSE: dctx alone when the forward's maxima came in.
+        var amx = _attn_bwd_regime_scan(
+            ctx, q_rope, dctx, k_cache, v_cache, b * l * nh * hd, b * nkv * s * hd,
+            fwd_qmax, fwd_kmax, fwd_vmax,
+        )
+        var qmax = amx[0]
+        var kmax = amx[1]
+        var vmax = amx[2]
+        var dmax = amx[3]
+        if not regime_product_ok(hd, qmax, kmax):
+            return FUSED_REFUSED_REGIME
+        if not regime_product_ok(hd, dmax, vmax):
+            return FUSED_REFUSED_REGIME
+        _attn_tick(ctx, ton, tk, "bwd_regime_scan")
     var corner = _zero_flag(ctx)
     var tq = fused_rows_per_block(hd)
     var row_blocks = b * nh * ((l + tq - 1) // tq)
@@ -10494,6 +10539,14 @@ def fused_backward_launch_ran_report(
                 v_cache, amax, denom, b, l, nh, nkv, s, pos0, key_lo, window,
                 scale, row_blocks, key_blocks, nt,
             )
+    # ATTN_FAST_NO_SCAN (fast only, default off): the kernels wrote every output; the corner flag
+    # (a sign-of-zero marker, metadata) is not copied or read. ONE wait stays: the launchers' local
+    # scratch (y_st, dy_st, a grown cache entry) is released when they return ("the caller synchronizes
+    # before it returns, as every attention launcher does", `_attn_scratch`).
+    if ATTN_FAST_NO_SCAN:
+        step_count_sync()
+        ctx.synchronize()
+        return FUSED_RAN
     # IDN_ATTN_ONE_FLAG_WAIT: the flag read below waits once behind
     # the kernels; the wait that sat here was a second round trip.
     comptime if not IDN_ATTN_ONE_FLAG_WAIT:
@@ -10563,7 +10616,7 @@ def fused_forward_launch_estash_ran(
             # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_DECODE_RESIDENT_IO.patch; record in docs/TOMBSTONES.md.
             # TOMBSTONE: MOJOLEARN_IDN_TRAIN_ONE_WAIT (NOISE, EXP:2261; refused since 2026-11-09) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
             # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_TRAIN_ONE_WAIT.patch; record in docs/TOMBSTONES.md.
-            if not speculative:
+            if not speculative and not ATTN_FAST_NO_SCAN:
                 var amx = device_absmax4(
                     ctx, q_rope.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * l * nh * hd, k_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     b * nkv * s * hd, v_cache.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), b * nkv * s * hd,
@@ -10653,6 +10706,15 @@ def fused_forward_launch_estash_ran(
                 kept_cells = cells
                 if hit2:
                     return FUSED_CORNER
+                return FUSED_RAN
+            # ATTN_FAST_NO_SCAN (fast only, default off): the kernels wrote every output; the corner flag
+            # (a sign-of-zero marker, metadata) is not copied or read. ONE wait stays: the launchers' local
+            # scratch (y_st, dy_st, a grown cache entry) is released when they return ("the caller synchronizes
+            # before it returns, as every attention launcher does", `_attn_scratch`).
+            if ATTN_FAST_NO_SCAN:
+                step_count_sync()
+                ctx.synchronize()
+                kept_cells = cells
                 return FUSED_RAN
             # IDN_ATTN_ONE_FLAG_WAIT: the flag read below waits once behind
             # the kernels; the wait that sat here was a second round trip.
@@ -10763,20 +10825,22 @@ def fused_backward_launch_estash_report(
                 )
             var ton = _attn_timer_on()
             var tk = Int(perf_counter_ns())
-            # IDN_ATTN_BWD_SCAN_REUSE: dctx alone when the forward's maxima came in.
-            var amx = _attn_bwd_regime_scan(
-                ctx, q_rope, dctx, k_cache, v_cache, b * l * nh * hd, b * nkv * s * hd,
-                fwd_qmax, fwd_kmax, fwd_vmax,
-            )
-            var qmax = amx[0]
-            var kmax = amx[1]
-            var vmax = amx[2]
-            var dmax = amx[3]
-            if not regime_product_ok(hd, qmax, kmax):
-                return FUSED_REFUSED_REGIME
-            if not regime_product_ok(hd, dmax, vmax):
-                return FUSED_REFUSED_REGIME
-            _attn_tick(ctx, ton, tk, "bwd_regime_scan")
+            # ATTN_FAST_NO_SCAN (fast only, default off): no regime scan, no refusal.
+            if not ATTN_FAST_NO_SCAN:
+                # IDN_ATTN_BWD_SCAN_REUSE: dctx alone when the forward's maxima came in.
+                var amx = _attn_bwd_regime_scan(
+                    ctx, q_rope, dctx, k_cache, v_cache, b * l * nh * hd, b * nkv * s * hd,
+                    fwd_qmax, fwd_kmax, fwd_vmax,
+                )
+                var qmax = amx[0]
+                var kmax = amx[1]
+                var vmax = amx[2]
+                var dmax = amx[3]
+                if not regime_product_ok(hd, qmax, kmax):
+                    return FUSED_REFUSED_REGIME
+                if not regime_product_ok(hd, dmax, vmax):
+                    return FUSED_REFUSED_REGIME
+                _attn_tick(ctx, ton, tk, "bwd_regime_scan")
             var corner = _zero_flag(ctx)
             comptime HD = ATTN_STASH_HD
             var keys = fused_attention_kv_keys(arm)
@@ -10862,6 +10926,14 @@ def fused_backward_launch_estash_report(
             )
             if swz:
                 ran = ran | ATTN_ARM_BSWZ
+            # ATTN_FAST_NO_SCAN (fast only, default off): the kernels wrote every output; the corner flag
+            # (a sign-of-zero marker, metadata) is not copied or read. ONE wait stays: the launchers' local
+            # scratch (y_st, dy_st, a grown cache entry) is released when they return ("the caller synchronizes
+            # before it returns, as every attention launcher does", `_attn_scratch`).
+            if ATTN_FAST_NO_SCAN:
+                step_count_sync()
+                ctx.synchronize()
+                return FUSED_RAN
             # IDN_ATTN_ONE_FLAG_WAIT: the flag read below waits once behind
             # the kernels; the wait that sat here was a second round trip.
             comptime if not IDN_ATTN_ONE_FLAG_WAIT:
