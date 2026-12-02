@@ -156,8 +156,8 @@ NOT_MEASURED = (
                                "program's compute is ops.Program, timed by neural/program-run"),
     # lane measure-lists-1 (2026-11-30): the 0.9.0 names the board does not time; every other 0.9.0 family has an
     # own-arm lane in tools/bench_board_families.py
-    ("mojolearn.KaplanMeierFitter", "runs on the CPU only ('gpu' raises ValueError); the board never times a "
-                                    "CPU route (AGENTS.md)"),
+    ("mojolearn.KaplanMeierFitter", "a sort and blocked scans over the unique times (lane gpu-owed: on the GPU "
+                                    "too); no pinned GPU peer to race"),
     ("mojolearn.logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times a CPU route"),
     ("mojolearn.multivariate_logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times "
                                             "a CPU route"),

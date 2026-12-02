@@ -10,12 +10,12 @@ or not finite; group labels as int32 codes (`classical_encode_labels`). RUN: sur
 survival/logrank.mojo on the host cores with the GIL released. PACK: the fitted attributes (float64 Arrays) on the
 estimator, or the test's attributes on the result object the public function passed in.
 
-Kaplan-Meier and the log-rank tests were a CPU implementation only, in float64 (a sort and one pass over the rows) (the door's device rule: `device="gpu"` is refused by name,
-None and "cpu" run on the host cores of any installation). No module state.
+Kaplan-Meier and the log-rank tests run on the host cores or the GPU image (`surv_device`, `surv_image`; Kaplan-Meier
+since lane gpu-owed, 2026-12-02: survival/km_device.mojo, survival/km_words.mojo's units on both columns). No module
+state.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
@@ -23,13 +23,16 @@ from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from bindings.classical_labels_door import classical_encode_labels
 from bindings.survival_unpack import (
-    _Vec, _vec, _ones, _f64_out, _device, _alpha, _events, _weights, surv_device, surv_image, surv_run,
+    _Vec, _vec, _ones, _f64_out, _f64_out_n, _alpha, _events, _weights, surv_device, surv_image, surv_run,
 )
-from survival.run import LogrankRequest
+from survival.run import (
+    LogrankRequest, KmFitRequest, KmAtRequest, KM_OUT_ROWS, KM_OUT_POINTS, KM_OUT_MEDIAN, KM_OUT_MEDIAN_LOWER,
+    KM_OUT_EXHAUSTED, KM_OUT_WORDS,
+)
+from survival.common import normal_quantile
 from survival.common import F64P, I32P, any_not_positive, any_after
 from survival.km import (
-    KmFit, km_fit, km_at, km_table_rows, km_band_rows, km_cdf, km_sorted, KM_TABLE_COLUMNS, km_cdf_band_rows,
-    km_entry_exhausted,
+    KM_TABLE_COLUMNS,
     KM_CI_LOGLOG, KM_CI_LOG, KM_CI_PLAIN, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS,
 )
 from survival.logrank import (
@@ -80,13 +83,16 @@ def _ci_code(value: PythonObject, b: PythonObject) raises -> Int:
 
 def survival_km_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """KaplanMeierFitter.fit(durations, event_observed, timeline, entry, label, alpha, ci_labels, weights): args =
-    (model, durations, event_observed, timeline, entry, label, alpha, ci_labels, weights)."""
+    (model, durations, event_observed, timeline, entry, label, alpha, ci_labels, weights). lane gpu-owed
+    (2026-12-02): RUN is one request (survival/run.mojo KmFitRequest) on the host cores or the GPU image
+    (survival/km_device.mojo; survival/km_words.mojo's units in both); before, the host only, 'gpu' refused."""
     # UNPACK
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("KaplanMeierFitter")
     var model = args[0]
-    _device(family_raw_get(model, "device"), "mojolearn.KaplanMeierFitter", context, b)
+    var device = surv_device(family_raw_get(model, "device"), "mojolearn.KaplanMeierFitter", True, context, b)
+    var image = surv_image(device, context, "mojolearn.KaplanMeierFitter", b)
     var dur = _vec(args[1], who, "durations", context)
     var n = dur.n
     if n < 1:
@@ -94,8 +100,6 @@ def survival_km_fit(args: PythonObject, context: PythonObject) raises -> PythonO
     var ev = _events(args[2], n, who, "event_observed", context)
     var wt = _weights(args[8], n, who, "weights", context)
     var ones = _ones(n if (ev.address == 0 or wt.address == 0) else 0)
-    var ev_ptr = ev.ptr() if ev.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
-    var wt_ptr = wt.ptr() if wt.address != 0 else F64P(unsafe_from_address=Int(ones.unsafe_ptr()))
     var has_entry = args[4] is not None
     var entry = _Vec(PythonObject(None), 0, 0, False)
     if has_entry:
@@ -105,19 +109,13 @@ def survival_km_fit(args: PythonObject, context: PythonObject) raises -> PythonO
                         + " durations")
         if any_after(entry.ptr(), dur.ptr(), n):
             raise Error("ValueError: KaplanMeierFitter: an entry time is after its duration")
-    var timeline = List[Float64]()
+    var given = _Vec(PythonObject(None), 0, 0, False)
     var n_timeline = 0
     if args[3] is not None:
-        var given = _vec(args[3], who, "timeline", context)
+        given = _vec(args[3], who, "timeline", context)
         if given.n < 1:
             raise Error("ValueError: KaplanMeierFitter: timeline must hold at least one time")
         n_timeline = given.n
-        timeline = km_sorted(given.ptr(), n_timeline)
-        _ = given^
-    var dummy = List[Float64](length=1, fill=0.0)
-    var tl_ptr = F64P(unsafe_from_address=Int(timeline.unsafe_ptr())) if n_timeline > 0 else F64P(
-        unsafe_from_address=Int(dummy.unsafe_ptr()))
-    var en_ptr = entry.ptr() if has_entry else F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
     var alpha_word = args[6]
     if alpha_word is None:
         alpha_word = family_raw_get(model, "alpha")
@@ -128,55 +126,74 @@ def survival_km_fit(args: PythonObject, context: PythonObject) raises -> PythonO
         label = family_raw_get(model, "label")
     if label is None:
         label = PythonObject("KM_estimate")
-    var dur_ptr = dur.ptr()
+    # the request: outputs sized for the most rows (n + the entry keys) and points
+    var rows_cap = n + (n if has_entry else 1)
+    var pts_cap = n_timeline if n_timeline > 0 else rows_cap
+    var out = List[Float64](length=rows_cap * KM_TABLE_COLUMNS + 8 * pts_cap + KM_OUT_WORDS, fill=0.0)
+    var base = Int(out.unsafe_ptr())
+    var req = KmFitRequest()
+    req.n = n
+    req.has_entry = has_entry
+    req.n_timeline = n_timeline
+    req.ci = ci
+    req.z = normal_quantile(1.0 - 0.5 * alpha)
+    req.dur = dur.address
+    req.ev = ev.address if ev.address != 0 else Int(ones.unsafe_ptr())
+    req.wt = wt.address if wt.address != 0 else Int(ones.unsafe_ptr())
+    req.entry = entry.address
+    req.timeline = given.address
+    req.out_table = base
+    req.out_t = base + 8 * rows_cap * KM_TABLE_COLUMNS
+    req.out_s = req.out_t + 8 * pts_cap
+    req.out_v = req.out_s + 8 * pts_cap
+    req.out_band = req.out_v + 8 * pts_cap
+    req.out_cdf = req.out_band + 16 * pts_cap
+    req.out_cdf_band = req.out_cdf + 8 * pts_cap
+    req.out_scalars = req.out_cdf_band + 16 * pts_cap
     # RUN
-    var fit = KmFit()
-    with GILReleased(Python()):
-        fit = km_fit(dur_ptr, ev_ptr, wt_ptr, en_ptr, n, has_entry, tl_ptr, n_timeline, alpha, ci)
+    surv_run(image, req.write())
     _ = dur^  # the admitted inputs stay alive through the run above
     _ = ev^
     _ = wt^
     _ = entry^
+    _ = given^
     _ = len(ones)
-    _ = len(timeline)
-    _ = len(dummy)
-    if has_entry:
+    var sc = F64P(unsafe_from_address=req.out_scalars)
+    var s_count = Int(sc[KM_OUT_ROWS])
+    var m = Int(sc[KM_OUT_POINTS])
+    var gone = Int(sc[KM_OUT_EXHAUSTED])
+    if gone >= 0:
         # lifelines kaplan_meier_fitter.py:368-379 (its StatError; raised here as ValueError)
-        var gone = km_entry_exhausted(fit.table)
-        if gone >= 0:
-            raise Error("ValueError: KaplanMeierFitter: There are too few early truncation times and too many events."
-                        " S(t)==0 for all t>" + String(fit.table.times[gone])
-                        + ". Recommend BreslowFlemingHarringtonFitter.")
+        raise Error("ValueError: KaplanMeierFitter: There are too few early truncation times and too many events."
+                    " S(t)==0 for all t>" + String(F64P(unsafe_from_address=req.out_table)[gone * KM_TABLE_COLUMNS])
+                    + ". Recommend BreslowFlemingHarringtonFitter.")
     # PACK
     mods.released()  # the GIL window above ended: the next request re-checks
     var array_module = mods.module("array")
-    var m = len(fit.timeline)
-    var s_count = fit.table.count()
-    var timeline_out = _f64_out(fit.timeline, Python.tuple(m), array_module, context)
+    var timeline_out = _f64_out_n(req.out_t, m, Python.tuple(m), array_module, context)
     py_setattr(model, "timeline_", timeline_out)
     py_setattr(model, "timeline", timeline_out)  # lifelines' name (kaplan_meier_fitter.py via _preprocess_inputs)
-    py_setattr(model, "survival_function_", _f64_out(fit.survival, Python.tuple(m), array_module, context))
-    py_setattr(model, "cumulative_density_", _f64_out(km_cdf(fit), Python.tuple(m), array_module, context))
-    py_setattr(model, "variance_", _f64_out(fit.variance, Python.tuple(m), array_module, context))
-    var band_out = _f64_out(km_band_rows(fit), Python.tuple(m, 2), array_module, context)
+    py_setattr(model, "survival_function_", _f64_out_n(req.out_s, m, Python.tuple(m), array_module, context))
+    py_setattr(model, "cumulative_density_", _f64_out_n(req.out_cdf, m, Python.tuple(m), array_module, context))
+    py_setattr(model, "variance_", _f64_out_n(req.out_v, m, Python.tuple(m), array_module, context))
+    var band_out = _f64_out_n(req.out_band, 2 * m, Python.tuple(m, 2), array_module, context)
     py_setattr(model, "confidence_interval_", band_out)
     # lifelines kaplan_meier_fitter.py:392-394: the survival band under its second name, and the CDF band
     py_setattr(model, "confidence_interval_survival_function_", band_out)
     py_setattr(model, "confidence_interval_cumulative_density_",
-               _f64_out(km_cdf_band_rows(fit), Python.tuple(m, 2), array_module, context))
-    var table_out = _f64_out(km_table_rows(fit.table), Python.tuple(s_count, KM_TABLE_COLUMNS), array_module, context)
+               _f64_out_n(req.out_cdf_band, 2 * m, Python.tuple(m, 2), array_module, context))
+    var table_out = _f64_out_n(req.out_table, s_count * KM_TABLE_COLUMNS, Python.tuple(s_count, KM_TABLE_COLUMNS),
+                               array_module, context)
     py_setattr(model, "event_table_", table_out)
     py_setattr(model, "event_table", table_out)  # lifelines' name (an Array of the same six columns)
-    py_setattr(model, "median_survival_time_", PythonObject(fit.median))
-    var med_band = List[Float64](length=2, fill=0.0)
-    med_band[0] = fit.median_lower
-    med_band[1] = fit.median_upper
-    py_setattr(model, "median_confidence_interval_", _f64_out(med_band, Python.tuple(2), array_module, context))
+    py_setattr(model, "median_survival_time_", PythonObject(sc[KM_OUT_MEDIAN]))
+    py_setattr(model, "median_confidence_interval_",
+               _f64_out_n(req.out_scalars + 8 * KM_OUT_MEDIAN_LOWER, 2, Python.tuple(2), array_module, context))
     py_setattr(model, "alpha_", PythonObject(alpha))
     py_setattr(model, "label_", label)
     py_setattr(model, "ci_labels_", args[7])
     py_setattr(model, "n_samples_", PythonObject(n))
-    _ = fit^
+    _ = len(out)
     return model
 
 
@@ -215,8 +232,21 @@ def survival_km_at(args: PythonObject, context: PythonObject) raises -> PythonOb
     var xs_ptr = xs.ptr()
     var count = times.n
     var n_x = xs.n
-    with GILReleased(Python()):
-        km_at(kind, times_ptr, curve_ptr, count, interpolate, xs_ptr, n_x, dst, table_ptr, table_count)
+    # lane gpu-owed (2026-12-02): RUN is one request (survival/run.mojo KmAtRequest) on the fitted estimator's device
+    var device = surv_device(family_raw_get(model, "device"), "mojolearn.KaplanMeierFitter", True, context, b)
+    var image = surv_image(device, context, "mojolearn.KaplanMeierFitter", b)
+    var req = KmAtRequest()
+    req.kind = kind
+    req.count = count
+    req.interpolate = interpolate
+    req.n_x = n_x
+    req.table_count = table_count
+    req.times = Int(times_ptr)
+    req.curve = Int(curve_ptr)
+    req.xs = Int(xs_ptr)
+    req.table = Int(table_ptr)
+    req.dst = Int(dst)
+    surv_run(image, req.write())
     _ = table^
     _ = times^
     _ = curve^

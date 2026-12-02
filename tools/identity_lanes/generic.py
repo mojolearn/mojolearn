@@ -548,10 +548,9 @@ def _generic_more_recipes(Xp, ycp, yrp):
 #: functions (no generic lane walks them) or take no device at all (NON_COMPUTING in python/mojolearn/_verify_device.py:
 #: the view passes them through unchanged, the same on both sides). KaplanMeierFitter has no `check`, so no
 #: check-generic lane walks it. A class added here has its own one-sided lane.
-_generic_NO_GPU_SIDE = {
-    "KaplanMeierFitter": "KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is "
-                         "refused by name",
-}
+#: lane gpu-owed (2026-12-02): KaplanMeierFitter left this table (it runs on the GPU set: survival/km_device.mojo), so
+#: the generic lanes fit it on both sides; the table is empty until a class with no GPU implementation appears.
+_generic_NO_GPU_SIDE = {}
 
 
 def _generic_no_gpu_part(cls):
