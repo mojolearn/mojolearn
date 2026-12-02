@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE `fast` BODIES OF THE SEQUENCE LANE'S GEMM REDUCTION AND RECURRENT-CELL MATH (lane fast-neural, 2026-12-02).
+
+Compiled into a build only where it does NOT promise identical bits (`checks/mode_policy.mojo` `CONTRACT_IDENTICAL`
+False: the fast-rows set of NVIDIA and AMD, whose `GLOBAL_NUMERIC_MODE` is NUMERIC_IDENTICAL because it compiles the
+identical kernels with the contract off, and the legacy Apple fast set). `sequence/ops.mojo` reaches these through one
+comptime dispatch at the top of `gemm_dot`, `sigm` and `tanh_`; their identical bodies are unchanged and are what every
+identical build compiles. THE fast path, by reasoning (Andrew, 2026-12-02: no A/B, no define):
+
+  gemm_dot_fast   acc0 + sum_k a_k b_k folded into FOUR independent FP32 accumulators (term k into k mod 4), then
+                  (c0 + c1) + (c2 + c3). The identical body is one dependent fused-multiply-add chain: each term
+                  waits out the previous FMA's latency (about 4 cycles), and the recurrent cells (op_cell_fwd_h:
+                  G gate folds over K = H; op_cell_bwd_h: K = G H; the scans) run that chain once per time step on
+                  the serial critical path of LSTM / GRU / RNN training and inference. Four chains overlap; the loads
+                  are the same, staged GEMM_STAGE (16 + 16 floats, the register budget the recurrent bodies were tuned
+                  to on AMD) at a time. The same products and the same sum in FP32 in another association: the bits
+                  move, the precision class does not (each partial is a K/4-term FP32 sum, as accurate or better).
+                  The FMA is the hardware fused form (one rounding), no ftz pin on the accumulators beyond the
+                  identical body's flushed loads.
+  sigmoid_fast    1 / (1 + exp(-x)) through the stdlib exp, in place of the portable software sigmoid.
+  tanh_fast       std.math.tanh, in place of the portable software tanh. Both are the narrowing of the mode policy's
+                  VENDOR_MATH row to the recurrent cells' five transcendentals a step (LSTM; GRU three; RNN one).
+
+Same algorithm, same stopping rule, FP32 throughout. Quality to watch on the board (no gate): accuracy / log loss and
+r2 of lstm, gru and rnn rows.
+
+Self-contained on purpose: this module imports only leaves (checks.numerics, core.f32_pointer, std), never
+sequence/ops.mojo, so the dispatch adds no import cycle.
+"""
+from std.math import exp as _std_exp, fma as _std_fma, tanh as _std_tanh
+from checks.numerics import ftz
+from core.f32_pointer import FP
+
+#: The staging width of the identical body (sequence/ops.mojo GEMM_STAGE); kept equal so the fast body has the same
+#: register footprint as the one the recurrent cells were tuned to.
+comptime FAST_GEMM_STAGE = 16
+
+
+@always_inline
+def _ld(p: FP, i: Int) -> Float32:
+    return ftz(p.unsafe_load(i))
+
+
+@always_inline
+def _fma(a: Float32, b: Float32, c: Float32) -> Float32:
+    return _std_fma(a, b, c)
+
+
+@always_inline
+def gemm_dot_fast(
+    pa: FP, abase: Int, sak: Int, pb: FP, bbase: Int, sbk: Int, K: Int, acc0: Float32
+) -> Float32:
+    """acc0 + sum_k pa[abase + k sak] pb[k sbk + bbase] in four independent FP32 accumulators (module docstring)."""
+    var c0 = acc0
+    var c1 = Float32(0.0)
+    var c2 = Float32(0.0)
+    var c3 = Float32(0.0)
+    var k = 0
+    while k + FAST_GEMM_STAGE <= K:
+        var va = SIMD[DType.float32, FAST_GEMM_STAGE]()
+        var vb = SIMD[DType.float32, FAST_GEMM_STAGE]()
+        comptime for i in range(FAST_GEMM_STAGE):
+            va[i] = _ld(pa, abase + (k + i) * sak)
+            vb[i] = _ld(pb, (k + i) * sbk + bbase)
+        comptime for j in range(FAST_GEMM_STAGE // 4):
+            comptime i = j * 4
+            c0 = _fma(va[i], vb[i], c0)
+            c1 = _fma(va[i + 1], vb[i + 1], c1)
+            c2 = _fma(va[i + 2], vb[i + 2], c2)
+            c3 = _fma(va[i + 3], vb[i + 3], c3)
+        k += FAST_GEMM_STAGE
+    while k + 4 <= K:
+        c0 = _fma(_ld(pa, abase + k * sak), _ld(pb, k * sbk + bbase), c0)
+        c1 = _fma(_ld(pa, abase + (k + 1) * sak), _ld(pb, (k + 1) * sbk + bbase), c1)
+        c2 = _fma(_ld(pa, abase + (k + 2) * sak), _ld(pb, (k + 2) * sbk + bbase), c2)
+        c3 = _fma(_ld(pa, abase + (k + 3) * sak), _ld(pb, (k + 3) * sbk + bbase), c3)
+        k += 4
+    while k < K:
+        c0 = _fma(_ld(pa, abase + k * sak), _ld(pb, k * sbk + bbase), c0)
+        k += 1
+    return ftz((c0 + c1) + (c2 + c3))
+
+
+@always_inline
+def sigmoid_fast(x: Float32) -> Float32:
+    """The logistic through the stdlib exp. exp(-x) overflows to +inf for x < -88.7 and the quotient is +0.0, the
+    limit; no NaN for a finite x."""
+    return ftz(Float32(1.0) / (Float32(1.0) + _std_exp(-x)))
+
+
+@always_inline
+def tanh_fast(x: Float32) -> Float32:
+    """std.math.tanh, the stdlib's device path."""
+    return ftz(_std_tanh(x))

@@ -1,8 +1,0 @@
-define	estimators	datasets (full board + neighbour shape + non-board)	metric beside time	box	note
-MOJOLEARN_SEQ_FAST_DOT_ILP	lstm-clf, lstm-reg, gru-clf, rnn-clf fit+infer; sequential-predict	HIGGS (board, full); neighbour: hidden 96, 48 steps; non-board: covertype	accuracy, log loss, r2	nv L40S	fast-rows wheel with/without the define
-MOJOLEARN_SEQ_FAST_CELL_MATH	lstm-clf, lstm-reg, gru-clf, rnn-clf fit+infer	HIGGS (board, full); neighbour: hidden 96; non-board: covertype	accuracy, log loss, r2	nv L40S	also run with SEQ_FAST_DOT_ILP together as a third arm
-MOJOLEARN_TRANSFORMER_FAST_ATTN_NO_SCAN	lm-train-step, lm-forward, transformer-forward, transformer-decode, samba-train-step	bytes (board, full); neighbour: seq 1536 window 1024; non-board: enwik8 slice	mean_nll, max_abs_diff vs base	nv L40S	
-MOJOLEARN_MODE_FAST_VENDOR_MATH (global row, exists)	every neural row: mlp, lstm/gru/rnn, cnn, lm-train-step, lm-forward, transformer-forward, samba, layernorm, scvi	board rows full; neighbour shapes as above; non-board: covertype	accuracy/r2/mean_nll/max_abs_diff	nv L40S	row is shared; measure on neural rows here, other areas queue their own
-MOJOLEARN_MODE_FAST_CONTRACT_FREE (global row, exists)	as VENDOR_MATH	as above	as above	nv L40S	
-MOJOLEARN_MODE_FAST_FLUSH_OFF (global row, exists)	as VENDOR_MATH	as above	as above	nv L40S	
-MOJOLEARN_MODE_FAST_FOLD_FREE (global row, exists)	cnn-clf, layernorm, sequential, autograd ops	as above	as above	nv L40S	

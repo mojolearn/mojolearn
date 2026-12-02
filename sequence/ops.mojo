@@ -35,7 +35,6 @@ from checks.numerics import (
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.math import fma as _std_fma
-from std.math import exp as _std_exp, tanh as _std_tanh
 from std.memory import bitcast
 from core.row_cells import softmax_row_from_max_f32
 
@@ -44,7 +43,10 @@ from core.row_cells import softmax_row_from_max_f32
 # (Sweep 2026-11-15: NN42_INPUT_BIAS_FUSED = False removed; autograd/rules_recurrent.mojo keeps the bias in GX.)
 
 from core.f32_pointer import FP
+# THE fast dispatch (lane fast-neural, 2026-12-02): where the build does not promise identical bits,
+# gemm_dot, sigm and tanh_ return their sequence/ops_fast.mojo bodies; the identical bodies below are unchanged.
 from checks.mode_policy import CONTRACT_IDENTICAL
+from sequence.ops_fast import gemm_dot_fast, sigmoid_fast, tanh_fast
 
 #: lane/apple-fast-tier (2026-10-02). Under FAST `identical_mul_add` is the
 #: unfused `a * b + c` (two roundings, two instructions); the board's theta
@@ -66,26 +68,6 @@ comptime SEQ_FAST_FMA = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE
 #: host binding only): the GEMM reduction runs k DESCENDING, so every trained
 #: model this binary returns differs from the device's.
 comptime SEQUENCE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-#: FAST PASS (lane fast-neural, 2026-12-02; docs/plans/FAST_PASS_NEURAL_2026-12-02.tsv). Two `fast`-only
-#: experiments of this lane's bodies, default OFF, A/B owed on the NVIDIA L40S (docs/apple-fast/EXPERIMENTS.md).
-#: Both are compiled only where the build does NOT promise identical bits (`CONTRACT_IDENTICAL` False: the
-#: fast-rows set of NVIDIA and AMD and the legacy Apple fast set). `GLOBAL_NUMERIC_MODE` is NUMERIC_IDENTICAL in
-#: the fast-rows set (it compiles the identical kernels with the contract off), so a `!= NUMERIC_IDENTICAL` test
-#: would never reach NVIDIA or AMD `fast`; the contract constant does. An identical build that passes either
-#: define stops (`gemm_dot`, `sigm`).
-#:   MOJOLEARN_SEQ_FAST_DOT_ILP: `gemm_dot` folds into four independent accumulators (term k into k mod 4),
-#:     added at the end, instead of one dependent chain. The recurrent cells (op_cell_fwd_h, op_cell_bwd_h, the
-#:     scans: G gate folds over K = H forward, K = G H backward, once per time step on the critical path) and
-#:     every unrouted OP_GEMM / OP_GEMM_SPLITK stage fold through it; a K-long chain of dependent FMAs is
-#:     latency-bound (about 4 cycles a term), four chains overlap. Same loads, same staging (16 + 16 floats:
-#:     no new register pressure on the cells), FP32 accumulation, a different fold order: bits change, fast only.
-#:   MOJOLEARN_SEQ_FAST_CELL_MATH: the recurrent cells' `sigm` and `tanh_` take the stdlib forms
-#:     (`1 / (1 + exp(-x))`, `std.math.tanh`) instead of the portable software forms: the family narrowing of
-#:     the mode policy's VENDOR_MATH row (checks/mode_policy.mojo) to the five transcendentals of an LSTM / GRU
-#:     cell step (RNN: one), which sit on the serial time chain.
-comptime SEQ_FAST_DOT_ILP = is_defined["MOJOLEARN_SEQ_FAST_DOT_ILP"]() and not CONTRACT_IDENTICAL and not SEQUENCE_HOST_SABOTAGE
-comptime SEQ_FAST_CELL_MATH = is_defined["MOJOLEARN_SEQ_FAST_CELL_MATH"]() and not CONTRACT_IDENTICAL
 #: nr-small D9 (2026-10-04): softmax / cross-entropy rows compute each exp
 #: once and park it in the output row (the same flushed word the second exp
 #: produced, so the same bits on every column and the host).
@@ -496,24 +478,16 @@ def sumsq_fold(p: FP, start: Int, n: Int, stride: Int) -> Float32:
 
 @always_inline
 def sigm(x: Float32) -> Float32:
-    comptime assert not (CONTRACT_IDENTICAL and is_defined["MOJOLEARN_SEQ_FAST_CELL_MATH"]()), "MOJOLEARN_SEQ_FAST_CELL_MATH is a fast-only experiment; this build promises identical bits"
-    comptime if SEQ_FAST_CELL_MATH:
-        return ftz(_fast_sigmoid(x))
+    comptime if not CONTRACT_IDENTICAL:
+        return sigmoid_fast(x)
     return ftz(identical_sigmoid(x))
 
 
 @always_inline
 def tanh_(x: Float32) -> Float32:
-    comptime if SEQ_FAST_CELL_MATH:
-        return ftz(_std_tanh(x))
+    comptime if not CONTRACT_IDENTICAL:
+        return tanh_fast(x)
     return ftz(identical_tanh(x))
-
-
-@always_inline
-def _fast_sigmoid(x: Float32) -> Float32:
-    """MOJOLEARN_SEQ_FAST_CELL_MATH (fast only): the logistic through the stdlib exp. exp(-x) overflows to +inf
-    for x < -88.7 and the quotient is +0.0, the limit; no NaN for a finite x."""
-    return Float32(1.0) / (Float32(1.0) + _std_exp(-x))
 
 
 # ------------------------------------------------------------------ bodies
@@ -525,9 +499,8 @@ def gemm_dot(
     k ascending, one fused multiply-add per term. `op_gemm` and the fused
     recurrent steps (`op_cell_fwd_h`, `op_cell_bwd_h`) all fold through it, so
     one seam (5500) holds every GEMM of the lane."""
-    comptime assert not (CONTRACT_IDENTICAL and is_defined["MOJOLEARN_SEQ_FAST_DOT_ILP"]()), "MOJOLEARN_SEQ_FAST_DOT_ILP is a fast-only experiment; this build promises identical bits"
-    comptime if SEQ_FAST_DOT_ILP:
-        return _gemm_dot_ilp(pa, abase, sak, pb, bbase, sbk, K, acc0)
+    comptime if not CONTRACT_IDENTICAL:
+        return gemm_dot_fast(pa, abase, sak, pb, bbase, sbk, K, acc0)
     var acc = acc0
     comptime if SEQUENCE_HOST_SABOTAGE:
         var k = K - 1
@@ -552,44 +525,6 @@ def gemm_dot(
             acc = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), acc)
             k += 1
     return acc
-
-
-@always_inline
-def _gemm_dot_ilp(
-    pa: FP, abase: Int, sak: Int, pb: FP, bbase: Int, sbk: Int, K: Int, acc0: Float32
-) -> Float32:
-    """MOJOLEARN_SEQ_FAST_DOT_ILP (fast only; the comment at SEQ_FAST_DOT_ILP): `gemm_dot`'s sum with term k
-    folded into accumulator k mod 4 (accumulator 0 starts at acc0, the others at +0.0), then
-    (c0 + c1) + (c2 + c3). The same GEMM_STAGE staging of the loads; four independent FMA chains in place of
-    one. FP32 throughout."""
-    var c0 = acc0
-    var c1 = Float32(0.0)
-    var c2 = Float32(0.0)
-    var c3 = Float32(0.0)
-    var k = 0
-    while k + GEMM_STAGE <= K:
-        var va = SIMD[DType.float32, GEMM_STAGE]()
-        var vb = SIMD[DType.float32, GEMM_STAGE]()
-        comptime for i in range(GEMM_STAGE):
-            va[i] = ld(pa, abase + (k + i) * sak)
-            vb[i] = ld(pb, (k + i) * sbk + bbase)
-        comptime for j in range(GEMM_STAGE // 4):
-            comptime i = j * 4
-            c0 = fma3(va[i], vb[i], c0)
-            c1 = fma3(va[i + 1], vb[i + 1], c1)
-            c2 = fma3(va[i + 2], vb[i + 2], c2)
-            c3 = fma3(va[i + 3], vb[i + 3], c3)
-        k += GEMM_STAGE
-    while k + 4 <= K:
-        c0 = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), c0)
-        c1 = fma3(ld(pa, abase + (k + 1) * sak), ld(pb, (k + 1) * sbk + bbase), c1)
-        c2 = fma3(ld(pa, abase + (k + 2) * sak), ld(pb, (k + 2) * sbk + bbase), c2)
-        c3 = fma3(ld(pa, abase + (k + 3) * sak), ld(pb, (k + 3) * sbk + bbase), c3)
-        k += 4
-    while k < K:
-        c0 = fma3(ld(pa, abase + k * sak), ld(pb, k * sbk + bbase), c0)
-        k += 1
-    return add(add(c0, c1), add(c2, c3))
 
 
 def op_gemm(t: Int, a: Args):

@@ -4886,14 +4886,13 @@ path is byte-identical (no bits change). Kept, with reason: `MOJOLEARN_XPREP_PRO
 
 ## Fast pass, neural: lane fast-neural (2026-12-02)
 
-`fast`-only experiments, default OFF, compiled only where the build does not promise identical bits
-(`checks/mode_policy.mojo` `CONTRACT_IDENTICAL` False: the fast-rows set of NVIDIA / AMD and the legacy Apple fast set;
-an identical build that passes the define stops at a comptime assert). Code only: no compile, no measurement. A/B owed on
-the NVIDIA L40S (AGENTS.md part 8), arm = the fast-rows wheel with the define, base = the same wheel without it, rows in
-`docs/plans/FAST_PASS_AB_QUEUE_2026-12-02.tsv`. Inventory: `docs/plans/FAST_PASS_NEURAL_2026-12-02.tsv`.
+THE `fast` path by reasoning (Andrew, 2026-12-02: no A/B, no define). Compiled only where the build does not promise
+identical bits (`checks/mode_policy.mojo` `CONTRACT_IDENTICAL` False: the fast-rows set of NVIDIA / AMD, whose
+GLOBAL_NUMERIC_MODE is NUMERIC_IDENTICAL, and the legacy Apple fast set). The fast bodies live in `sequence/ops_fast.mojo`;
+`sequence/ops.mojo` gained only the comptime dispatch, its identical bodies are byte-for-byte unchanged. Code only, uncompiled.
+Inventory: `docs/plans/FAST_PASS_NEURAL_2026-12-02.tsv`.
 
-| define | algorithm / dataset | branch @ sha | A/B tag | before -> after ms | verdict | reason / note |
+| change | algorithm / dataset | branch @ sha | A/B tag | before -> after ms | verdict | reason / note |
 |---|---|---|---|---|---|---|
-| `MOJOLEARN_SEQ_FAST_DOT_ILP` | neural: lstm-clf, lstm-reg, gru, rnn fit and predict; Sequential / MLP products the matrix-units route does not take (sequence/ops.mojo `gemm_dot`) | lane/fast-neural@3405d84473 | owed | PENDING | PENDING A/B (fast only, default off) | `gemm_dot` folds into four independent FMA chains (term k into k mod 4) instead of one dependent chain; the recurrent cells fold G gates over K = H forward and K = G H backward once per time step on the serial critical path. Same loads and staging, FP32 accumulation. Bits change (fast only). Quality: accuracy / log loss, r2. Not a repeat: the deleted SEQ_FAST_RNN_STEP_GEMM moved the step product to a separate launch; this keeps the fused cell. |
-| `MOJOLEARN_SEQ_FAST_CELL_MATH` | neural: lstm, gru, rnn (tanh) cells, fit and predict (sequence/ops.mojo `sigm`, `tanh_`) | lane/fast-neural@3405d84473 | owed | PENDING | PENDING A/B (fast only, default off) | the family narrowing of the VENDOR_MATH row to the recurrent cells: `1 / (1 + exp(-x))` and `std.math.tanh` in place of the portable software forms; five transcendentals per LSTM cell step on the time chain. Quality: accuracy / log loss, r2. Compare with the global row `MOJOLEARN_MODE_FAST_VENDOR_MATH` on the same rows. |
-| `MOJOLEARN_TRANSFORMER_FAST_ATTN_NO_SCAN` | neural: lm-train-step, lm-forward, transformer-forward, samba-train-step (transformer/impl/llama/fused_attention.mojo, the four fused launchers) | lane/fast-neural@3405d84473 | owed | PENDING | PENDING A/B (fast only, default off) | no regime scan (`device_absmax4` over q, k, v, dctx plus a device-to-host read and wait) and no corner-flag copy and read per fused call; no regime refusal and no eager recompute on a `-0.0` corner. One plain wait stays (local scratch). Identity-only checks: a masked weight is zero at any magnitude. Quality: mean_nll, max_abs_diff vs base. Not a repeat: IDN_ATTN_DEFER_REGIME and ATTN_SPECULATIVE moved the scan; this removes it in fast. |
+| fast `gemm_dot` = `gemm_dot_fast` (four independent FP32 FMA accumulators) | neural: lstm, gru, rnn fit and predict (recurrent cells, scans); unrouted sequence OP_GEMM / split-K stage 0 (Sequential, MLP small products) | lane/fast-neural (see HEAD) | none | not measured | fast default by reasoning (Andrew 2026-12-02, no A/B) | one dependent FMA chain per gate cell per time step is latency-bound; four chains overlap; same loads and 16-wide staging (the register budget the recurrent bodies were tuned to); FP32 accumulation, a different association: bits change in fast only. Quality to show: accuracy, log loss, r2. Not the deleted SEQ_FAST_RNN_STEP_GEMM (a separate step launch); the fused cell stays. |
+| fast `sigm` / `tanh_` = stdlib exp / tanh | neural: lstm, gru, rnn cells, fit and predict | lane/fast-neural (see HEAD) | none | not measured | fast default by reasoning (Andrew 2026-12-02, no A/B) | the portable software sigmoid / tanh on the serial time chain replaced by the vendor forms (VENDOR_MATH narrowed to the cells); FP32; bits change in fast only. |
