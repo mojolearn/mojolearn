@@ -77,8 +77,9 @@ def test_check_refuses_a_binding_or_a_lane_with_no_family_and_a_lane_loading_ano
     assert any("lane orphan has no family" in p for p in problems)
     assert any(p.startswith("lane knn is in family cluster but loads _mojolearn_gbdt (trees)") for p in problems)
     assert not any("gbdt-rmse" in p for p in problems)            # its own family and shared only
-    # the committed rule `*` -> shared until derive --write: every lane has a family, every lane is shared
-    assert RF.load().lane("anything") == "shared"
+    # the committed families come from derive --write (b77574c45f and before): a lane nobody declared has none
+    # (the check above refuses it), where the old `*` -> shared rule gave every lane one
+    assert RF.load().lane("anything") is None
 
 
 def test_derive_gives_a_lane_the_set_of_families_it_loads_and_shared_only_when_unknown():
@@ -285,7 +286,9 @@ def test_the_lanes_command_maps_families_to_lanes(tmp_path):
     lanes.write_text("knn,ols\n")
     run = lambda *a: subprocess.run([sys.executable, str(ROOT / "tools" / "release_families.py"), "lanes", *a,
                                      "--lanes-file", str(lanes)], capture_output=True, text=True, timeout=120)
-    p = run("--families", "shared")          # the committed rule sends every lane to shared until derive --write
+    # the committed families (derive --write): a lane records when any family it loads is selected
+    fams = sorted(set(RF.load().lane_families("knn")) | set(RF.load().lane_families("ols")))
+    p = run("--families", ",".join(fams))
     assert p.returncode == 0 and p.stdout.strip().splitlines()[-1] == "knn,ols"
     p = run("--families", "none")
     assert p.returncode == 0 and p.stdout.strip() == ""
@@ -305,8 +308,11 @@ def test_no_merged_file_of_this_checkout_holds_two_families():
              for d in ("fast", "identical", "host")}
     # 57 since lane host-split-1 (2026-11-28): the composition host, one new member in its own group
     # 60 since lane family-host-split-1 (2026-11-28): the cluster, metrics and linalg runtime hosts
-    assert len(names["host"]) == len(set(names["host"])) == 60
-    assert names["fast"] == names["identical"] and len(names["identical"]) == len(set(names["identical"])) == 34
+    # 96 host and 66 fast + the identical-only nlme pair on 2026-12-02 (the post-0.9.0 families and GPU-gap round)
+    assert len(names["host"]) == len(set(names["host"])) == 96
+    assert len(names["identical"]) == len(set(names["identical"])) == 68
+    assert set(names["identical"]) - set(names["fast"]) == {"_mojolearn_nlme", "_mojolearn_nlme_ext"}
+    assert set(names["fast"]) <= set(names["identical"])
     assert "_mojolearn_byte_lm" in names["identical"]
 
 
@@ -329,7 +335,9 @@ def test_check_refuses_a_merged_file_that_spans_families():
 def test_the_tokenizer_host_owner_is_shared():
     f = RF.load()
     assert f.binding("_mojolearn_tokenizer_host") == "shared"
-    assert f.binding("_mojolearn_x_tokenizer") == f.binding("_mojolearn_runtime_catalog_host") == "tokenizer"
+    assert f.binding("_mojolearn_x_tokenizer") == "tokenizer"
+    # the catalog host owns the model catalog and the language-model corpus doors: neural (cd82b231bd)
+    assert f.binding("_mojolearn_runtime_catalog_host") == "neural"
 
 
 # ---------------------------------------------------------------- the Python glue is in a family's identity
@@ -348,7 +356,10 @@ def test_every_python_file_of_this_checkout_has_a_family_and_no_family_file_is_i
     # a composition, and a new file under a pattern stay shared
     assert f.python("ops.py") == f.python("importers/_program.py") == f.python("models/_catalog.py") == "neural"
     assert f.python("_x_sequence_ets.py") == "neural" and f.python("_x_sequence_autoarima.py") == "series"
-    assert f.python("_expansion_ann.py") == "cluster" and f.python("_surface_trees.py") == "trees"
+    # _expansion_ann.py imports the shared hub parts, so derive --write gives it shared (395011ca9a); its fragment is
+    # cluster's
+    assert f.python("_surface_ann.py") == "cluster" and f.python("_surface_trees.py") == "trees"
+    assert f.python("_expansion_ann.py") == "shared"
     assert f.python("_x_sequence_model.py") == f.python("_training_impl.py") == f.python("_expansion_trees.py") == "shared"
     assert f.python("_x_sequence_new.py") == f.python("importers/new.py") == f.python("models/__init__.py") == "shared"
     assert f.python("_surface_new.py") is None                # a new lane fragment must be given its family
@@ -929,6 +940,9 @@ def test_record_problems_reads_a_directory_and_skips_what_is_not_a_record(tmp_pa
 
 def test_the_checkout_declares_the_pharmacometrics_lanes():
     f = RF.load()
-    assert {f.declared(n) for n in f.lane_tests} <= {("pkpd",), ("nlme",)}
+    # every family declares its own lanes now (bindings/lane_tests/<family>.json): the pharmacometrics file's lanes
+    doc = json.loads((ROOT / "bindings" / "lane_tests" / "pharmacometrics.json").read_text())
+    names = [n for n in doc.get("lane_tests", doc) if not n.startswith("_")]
+    assert names and {f.declared(n) for n in names} <= {("pkpd",), ("nlme",)}
     assert f.python("pharmacometrics.py") == "shared" and f.python("_pmx_diagnostics.py") == "nlme"
 
