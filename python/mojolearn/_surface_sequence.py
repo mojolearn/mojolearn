@@ -78,6 +78,8 @@ FAMILIES = (
                         "sequence-composed-blocks", "sequence-composed-mamba1-block", "sequence-composed-mamba2-block",
                         # p090n-kinds2: MoEBlock's block as a layer, one seeded step (tools/identity_lanes/nn_kinds2.py)
                         "sequence-composed-moe",
+                        # nf-leftovers-2: the graph and spectral convolutions as layers (tools/identity_lanes/nn_graph_kinds.py)
+                        "sequence-composed-graph", "sequence-composed-spectral",
                         # cov-neural: the fitted-state members, digests, pickled copy, next_tokens (tools/identity_lanes/nn_cov_state.py)
                         "sequence-composed-state",
                         # cov-neural (sub-lanes covn-act, covn-spatial): activations as their own layers, 2-D pads under a gradient

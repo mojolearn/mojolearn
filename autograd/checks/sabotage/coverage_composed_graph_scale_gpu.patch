@@ -1,0 +1,21 @@
+diff --git a/autograd/nn_graph_kinds.mojo b/autograd/nn_graph_kinds.mojo
+index 24d49de566..0db3fd1609 100644
+--- a/autograd/nn_graph_kinds.mojo
++++ b/autograd/nn_graph_kinds.mojo
+@@ -44,6 +44,7 @@ Host work here is the program building (a list of steps; driver loops over model
+ steps) and the argument words, once per recorded layer; no host loop reads or writes data.
+ """
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (nf-leftovers-2): the side switch
+ from autograd.tape import Tape, Tensor, BackwardRules
+ from autograd.rankn import ShapeN
+ from autograd.rankn_api import rn_shape, rn_with_batch
+@@ -716,6 +717,8 @@ def ngk_forward[E: Exec](
+         saved.p1 = FP(unsafe_from_address=view_tgt)
+         saved.p2 = FP(unsafe_from_address=view_src)
+         saved.p3 = FP(unsafe_from_address=view_w)
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (nf-leftovers-2): the graph/spectral layer's output doubled, GPU bindings only
++        return tape.scale(ex, tape.custom_nd(ex, inputs, Y, shape, NGK_TAG, saved), Float32(2))  # SABOTAGE coverage (nf-leftovers-2): the fault
+     return tape.custom_nd(ex, inputs, Y, shape, NGK_TAG, saved)
+ 
+ 
