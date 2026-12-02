@@ -487,8 +487,11 @@ def test_metrics_and_linalg_are_families_of_their_own_and_their_merged_files_hol
     # the x_metrics program runner every estimator's score() runs is shared (lane audit-8, 2026-11-28)
     for name in ("_mojolearn_x_metrics", "_mojolearn_x_metrics_host"):
         assert f.binding(name) == "shared"
-    for name in ("_mojolearn_solver", "_mojolearn_solver_host", "_mojolearn_linalg", "_mojolearn_linalg_host"):
+    for name in ("_mojolearn_linalg", "_mojolearn_linalg_host"):
         assert f.binding(name) == "linalg"
+    # coordinate descent (the solver binding and its host twin) is linear's own (lane untangle-bridges-2, 2026-12-02)
+    for name in ("_mojolearn_solver", "_mojolearn_solver_host"):
+        assert f.binding(name) == "linear"
     # the Metal 1 builds take their binding's family
     assert f.binding("_mojolearn_metrics_m1") == "metrics"
     assert f.binding("_mojolearn_x_metrics_m1") == "shared"
@@ -501,11 +504,14 @@ def test_metrics_and_linalg_are_families_of_their_own_and_their_merged_files_hol
     for tier in ("fast", "identical"):
         assert files[tier + "/_mojolearn_native_metrics"] == ["_mojolearn_metrics"]
         assert files[tier + "/_mojolearn_native_x_metrics"] == ["_mojolearn_x_metrics"]
-        assert files[tier + "/_mojolearn_native_linalg"] == ["_mojolearn_solver", "_mojolearn_linalg"]
+        assert files[tier + "/_mojolearn_native_linalg"] == ["_mojolearn_linalg"]
         assert files[tier + "/_mojolearn_native_prep"] == ["_mojolearn_preprocessing", "_mojolearn_x_prep"]
-        assert files[tier + "/_mojolearn_native_linear"] == ["_mojolearn_estimators", "_mojolearn_x_linear"]
+        # lane untangle-bridges-2: coordinate descent (the solver binding) is linear's own again
+        assert files[tier + "/_mojolearn_native_linear"] == ["_mojolearn_estimators", "_mojolearn_x_linear",
+                                                             "_mojolearn_solver"]
     assert files["host/_mojolearn_native_metrics_host"] == ["_mojolearn_metrics_host"]
-    assert files["host/_mojolearn_native_linalg_host"] == ["_mojolearn_linalg_host", "_mojolearn_solver_host"]
+    assert files["host/_mojolearn_native_linalg_host"] == ["_mojolearn_linalg_host"]
+    assert files["host/_mojolearn_native_linear_host"] == ["_mojolearn_estimators_host", "_mojolearn_solver_host"]
     assert RF.merged_span_problems(f) == []
     assert f.python("_surface_metrics.py") == "metrics" and f.python("linalg_fast.py") == "linalg"
 
@@ -514,10 +520,11 @@ def test_a_scaler_edit_no_longer_records_a_lane_that_only_scores_and_a_metrics_e
     lanes, problems = RF.derive(fam(), {"rf-clf": ["_mojolearn_rf", "_mojolearn_metrics", "_mojolearn_metrics_host"],
                                         "scaler": ["_mojolearn_preprocessing", "_mojolearn_metrics"],
                                         "pca": ["_mojolearn_x_decomp", "_mojolearn_linalg"],
-                                        "ols": ["_mojolearn_estimators", "_mojolearn_solver"]})
+                                        "ols": ["_mojolearn_estimators", "_mojolearn_linalg"],
+                                        "lasso": ["_mojolearn_estimators", "_mojolearn_solver"]})
     assert problems == []
     assert lanes == {"rf-clf": ["metrics", "trees"], "scaler": ["metrics", "prep"],
-                     "pca": ["decomp", "linalg"], "ols": ["linalg", "linear"]}
+                     "pca": ["decomp", "linalg"], "ols": ["linalg", "linear"], "lasso": "linear"}
     f = fam(lanes=lanes)
 
     def recorded(*names):
@@ -525,7 +532,7 @@ def test_a_scaler_edit_no_longer_records_a_lane_that_only_scores_and_a_metrics_e
                                   sorted(lanes), f)
     assert recorded("prep") == ["scaler"]
     assert recorded("metrics") == ["rf-clf", "scaler"]
-    assert recorded("linear") == ["ols"]
+    assert recorded("linear") == ["lasso", "ols"]
     assert recorded("linalg") == ["ols", "pca"]
 
 

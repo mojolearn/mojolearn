@@ -287,6 +287,14 @@ left `_native_linear`; `_native_metrics_host` left `_native_prep_host`; `_native
 (`MERGED_JOBS_PER_SET` 56 -> 64). On macOS `_mojolearn_native_linear` and `_mojolearn_native_metrics` have only
 Metal 1 members (their `_m1` files alone); `_mojolearn_native_linalg` has none.
 
+**Coordinate descent is linear's again (2026-12-02, lane untangle-bridges-2).** Once the linkage left for
+`_mojolearn_linkage` (cluster), `_mojolearn_solver` held only coordinate descent (`cd_fit`, `cd_predict`: Lasso,
+ElasticNet), linear's own solver, connected only by the linear bridge; 112 lanes loaded `linalg` through it alone, every
+one of them already `linear`'s. `_mojolearn_solver` returns to `_native_linear` and `_mojolearn_solver_host` to
+`_native_linear_host`, the groups they compiled in before the split (peaks bounded by those pre-split groups);
+`_native_linalg` / `_native_linalg_host` keep `_mojolearn_linalg` / `_mojolearn_linalg_host` alone. Same sources and
+flags, no bit change.
+
 **How a member is found at import, and why each still resolves.** Nothing in the package or the packers names a
 group stem; each path below reads the directory's `_mojolearn_merged.json`, which `bindings/merged_build.sh` writes
 from this manifest (`tools/merged_bindings.py index`), or lists files.

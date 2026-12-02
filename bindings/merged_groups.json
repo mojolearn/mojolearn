@@ -88,7 +88,8 @@
   "tools/merged_bindings.py reads this file; bindings/merged_build.sh builds it.",
   "2026-12-01 (lane cov-nf-b, GPU-gap round): _mojolearn_native_survx holds the survx family's GPU binding _mojolearn_x_survx and _mojolearn_native_mixedmodels the mixedmodels family's GPU binding _mojolearn_x_mixedmodels (darwin_metal1 like every family GPU binding); no build has recorded their peaks.",
   "2026-12-01 (lane nf-portfolio-rsf): _mojolearn_native_portfolio / _host hold the portfolio family (minimum variance, mean-variance, maximum Sharpe, risk parity); they compile optimize/qp_body.mojo, optimize/linalg_body.mojo, optimize/words.mojo and pmx/words.mojo in (the one ADMM body) and import helpers from bindings/optimize_door.mojo; new sources, no build has recorded a peak.",
-  "2026-12-01 (lane nf-portfolio-rsf): _mojolearn_native_survx_rsf / _host hold the random survival forest (survx family); they compile the random forest's builder (ensemble/randomforest.mojo fit_forest with survx/rsf_objective.mojo; ensemble/host/rf_oracle.mojo on the host), so their peak is the RF image's; new sources, no build has recorded it."
+  "2026-12-01 (lane nf-portfolio-rsf): _mojolearn_native_survx_rsf / _host hold the random survival forest (survx family); they compile the random forest's builder (ensemble/randomforest.mojo fit_forest with survx/rsf_objective.mojo; ensemble/host/rf_oracle.mojo on the host), so their peak is the RF image's; new sources, no build has recorded it.",
+  "2026-12-02 (lane untangle-bridges-2): _mojolearn_solver (coordinate descent only since the linkage left) is release family linear again and returns to _mojolearn_native_linear, and _mojolearn_solver_host to _mojolearn_native_linear_host: the groups they compiled in before lane-loads-2 split them out, so each peak is bounded by that pre-split group's; _mojolearn_native_linalg / _host keep _mojolearn_linalg / _host alone. Same sources and flags, no bit change."
  ],
  "index_file": "_mojolearn_merged.json",
  "dirs": {
@@ -100,10 +101,10 @@
     ],
     "_mojolearn_native_linear": [
      "_mojolearn_estimators",
-     "_mojolearn_x_linear"
+     "_mojolearn_x_linear",
+     "_mojolearn_solver"
     ],
     "_mojolearn_native_linalg": [
-     "_mojolearn_solver",
      "_mojolearn_linalg"
     ],
     "_mojolearn_native_prep": [
@@ -251,10 +252,10 @@
     ],
     "_mojolearn_native_linear": [
      "_mojolearn_estimators",
-     "_mojolearn_x_linear"
+     "_mojolearn_x_linear",
+     "_mojolearn_solver"
     ],
     "_mojolearn_native_linalg": [
-     "_mojolearn_solver",
      "_mojolearn_linalg"
     ],
     "_mojolearn_native_prep": [
@@ -408,11 +409,11 @@
      "_mojolearn_core_host"
     ],
     "_mojolearn_native_linear_host": [
-     "_mojolearn_estimators_host"
+     "_mojolearn_estimators_host",
+     "_mojolearn_solver_host"
     ],
     "_mojolearn_native_linalg_host": [
-     "_mojolearn_linalg_host",
-     "_mojolearn_solver_host"
+     "_mojolearn_linalg_host"
     ],
     "_mojolearn_native_prep_host": [
      "_mojolearn_preprocessing_host"

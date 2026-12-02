@@ -38,10 +38,12 @@
   "runs for accuracy's COUNT tail and the R^2 programs (`_metrics_common.py`, `_native_labels_bridge.py`,",
   "`_native_x_linear_bridge.py` connect it), the whole binding and not a part of it, so it left `metrics` whole.",
   "`metrics` holds the metric functions' bindings (the kernel metrics, device and host, and their owner doors). `linalg` holds",
-  "`_mojolearn_linalg` (gemm, QR, eigh, SVD, Cholesky, the BF16 and integer codecs) and `_mojolearn_solver`, which is not",
-  "only general algebra: it holds coordinate descent (cd_fit, cd_predict: Lasso, ElasticNet) and the agglomerative linkage",
-  "(linkage_fit). Both are loaded far beyond the GLMs (solver 476 lanes, linalg 419), so they left `linear`: a GLM edit",
-  "records the GLM lanes, a solver or linalg edit records every lane that loads one. `_mojolearn_runtime_prep_host` and",
+  "`_mojolearn_linalg` (gemm, QR, eigh, SVD, Cholesky, the BF16 and integer codecs), loaded far beyond the GLMs, so it left",
+  "`linear`: a GLM edit records the GLM lanes, a linalg edit records every lane that loads it. `_mojolearn_solver` and its",
+  "host twin went with it then, but since the linkage left (`_mojolearn_linkage`, cluster) they hold only coordinate descent",
+  "(cd_fit, cd_predict: Lasso, ElasticNet), linear's own solver, which only the linear bridge connects: they are `linear`",
+  "again (lane untangle-bridges-2, 2026-12-02; 112 lanes then loaded linalg through the solver alone, every one already",
+  "linear's). `_mojolearn_runtime_prep_host` and",
   "`_mojolearn_runtime_linear_host` stay with prep and linear: they carry those families' owner doors, not only metrics.",
   "PYTHON GLUE. `python.rules` are fnmatch patterns over the tracked files under `python.root`, tried in order; the first match gives",
   "the file's family, and `-` means the file is not product glue. A family whose Python files changed since the previous release",
@@ -102,11 +104,11 @@
    "_mojolearn_estimators_host",
    "_mojolearn_x_linear",
    "_mojolearn_x_linear_host",
-   "_mojolearn_runtime_linear_host"
+   "_mojolearn_runtime_linear_host",
+   "_mojolearn_solver",
+   "_mojolearn_solver_host"
   ],
   "linalg": [
-   "_mojolearn_solver",
-   "_mojolearn_solver_host",
    "_mojolearn_linalg",
    "_mojolearn_linalg_host",
    "_mojolearn_runtime_linalg_host"
@@ -6828,7 +6830,7 @@
    ],
    [
     "_host_solver.py",
-    "linalg"
+    "linear"
    ],
    [
     "_host_decomp.py",

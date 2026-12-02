@@ -36,12 +36,15 @@ def test_manifest_lookup_after_the_host_split():
     # lane audit-8 (2026-11-28): the x_metrics program runner is shared and has its own file
     assert mb.member_file("identical", "_mojolearn_x_metrics") == mb.member_file("fast", "_mojolearn_x_metrics") \
         == "_mojolearn_native_x_metrics.so"
-    assert mb.member_file("identical", "_mojolearn_solver") == mb.member_file("fast", "_mojolearn_linalg") \
+    assert mb.member_file("identical", "_mojolearn_linalg") == mb.member_file("fast", "_mojolearn_linalg") \
         == "_mojolearn_native_linalg.so"
+    # lane untangle-bridges-2 (2026-12-02): coordinate descent is linear's again, in the linear files
+    assert mb.member_file("identical", "_mojolearn_solver") == mb.member_file("fast", "_mojolearn_solver") \
+        == "_mojolearn_native_linear.so"
+    assert mb.member_file("host", "_mojolearn_solver_host") == "_mojolearn_native_linear_host.so"
     assert mb.member_file("identical", "_mojolearn_x_prep") == "_mojolearn_native_prep.so"
     assert mb.member_file("host", "_mojolearn_metrics_host") == "_mojolearn_native_metrics_host.so"
-    assert mb.member_file("host", "_mojolearn_solver_host") == mb.member_file("host", "_mojolearn_linalg_host") \
-        == "_mojolearn_native_linalg_host.so"
+    assert mb.member_file("host", "_mojolearn_linalg_host") == "_mojolearn_native_linalg_host.so"
     assert mb.member_file("host", "_mojolearn_estimators_host") == "_mojolearn_native_linear_host.so"
     assert mb.member_file("host", "_mojolearn_preprocessing_host") == "_mojolearn_native_prep_host.so"
     assert mb.member_file("identical", "_mojolearn_x_tokenizer") == "_mojolearn_native_tokenizer.so"
