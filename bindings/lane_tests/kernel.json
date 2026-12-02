@@ -1,7 +1,8 @@
 {
  "_doc": [
   "DECLARED: the families each lane TESTS (lane post090-vsplit-C, 2026-12-01; tools/release_families.py module docstring, 'A LANE MAY DECLARE WHAT IT TESTS'; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md section 4, batch C). Each set is what the lane's process loads by a reading of the import-time connections it reaches (the record's lane-loads-v1 check refuses a set that is too small, so a wrong set re-records, never hides).",
-  "SVC / SVR: _svm_impl connects the kernel door, _mojolearn_svm and _mojolearn_x_neighbors (the fingerprint kernels): [cluster, kernel]. KernelRidge, Nystroem, RBFSampler: kernel_methods connects the kernel door, _mojolearn_kernel_methods and _mojolearn_metrics: [kernel, metrics]. The Gaussian processes: _gp_impl imports preprocessing for normalize_y's StandardScaler (family_gp_scaler, bindings/gp_regressor_native_door.mojo): [kernel, prep]."
+  "SVC / SVR: _svm_impl connects the kernel door, _mojolearn_svm and _mojolearn_x_neighbors (the fingerprint kernels): [cluster, kernel]. KernelRidge, Nystroem, RBFSampler: kernel_methods connects the kernel door, _mojolearn_kernel_methods and _mojolearn_metrics: [kernel, metrics]. The Gaussian processes: _gp_impl imports preprocessing for normalize_y's StandardScaler (family_gp_scaler, bindings/gp_regressor_native_door.mojo): [kernel, prep].",
+  "lane untangle-bridges (2026-12-02): the k-NN, radius, KernelRidge and SVGP regressors' `score` reads the score binding (bindings/mcls_cluster_door.mojo `mcls_score_r2`), so neighbors.py, _expansion_neighbors.py and kernel_methods.py no longer connect `_mojolearn_metrics`; metrics left the sets whose only metrics load that was. Kept where another load remains: PLS (decomp group), model selection's scorer table (msel), the tree meta-estimators' metric owner (trees), the parallel shard (neighbors-reference-shard)."
  ],
  "gp": [
   "kernel",
@@ -47,42 +48,15 @@
   "kernel",
   "prep"
  ],
- "kernel-ridge": [
-  "kernel",
-  "metrics"
- ],
- "kernel-ridge-laplacian": [
-  "kernel",
-  "metrics"
- ],
- "kernel-ridge-poly": [
-  "kernel",
-  "metrics"
- ],
- "kernel-ridge-sigmoid": [
-  "kernel",
-  "metrics"
- ],
- "nystroem": [
-  "kernel",
-  "metrics"
- ],
- "nystroem-laplacian": [
-  "kernel",
-  "metrics"
- ],
- "nystroem-poly": [
-  "kernel",
-  "metrics"
- ],
- "nystroem-sigmoid": [
-  "kernel",
-  "metrics"
- ],
- "rbf-sampler": [
-  "kernel",
-  "metrics"
- ],
+ "kernel-ridge": "kernel",
+ "kernel-ridge-laplacian": "kernel",
+ "kernel-ridge-poly": "kernel",
+ "kernel-ridge-sigmoid": "kernel",
+ "nystroem": "kernel",
+ "nystroem-laplacian": "kernel",
+ "nystroem-poly": "kernel",
+ "nystroem-sigmoid": "kernel",
+ "rbf-sampler": "kernel",
  "svc": [
   "cluster",
   "kernel"

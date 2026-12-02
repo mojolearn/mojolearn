@@ -10,7 +10,8 @@
   "never wider than the derived set it replaces except where that set missed a real load. Sets wider than the",
   "family scored come from glue other batches own (C: `_native_classical_bridge._connect_tables`, the solver; B: the",
   "trees runtime owner) or from model_selection's scorer table (`model_selection._scorer_table` imports",
-  "_metrics_impl): narrow them when those land and the smoke's lane-loads shows the lane clean."
+  "_metrics_impl): narrow them when those land and the smoke's lane-loads shows the lane clean.",
+  "lane untangle-bridges (2026-12-02): the k-NN, radius, KernelRidge and SVGP regressors' `score` reads the score binding (bindings/mcls_cluster_door.mojo `mcls_score_r2`), so neighbors.py, _expansion_neighbors.py and kernel_methods.py no longer connect `_mojolearn_metrics`; metrics left the sets whose only metrics load that was. Kept where another load remains: PLS (decomp group), model selection's scorer table (msel), the tree meta-estimators' metric owner (trees), the parallel shard (neighbors-reference-shard)."
  ],
  "elasticnet-score": [
   "linalg",
@@ -90,14 +91,8 @@
   "prep"
  ],
  "kde-score": "cluster",
- "kernel-ridge-score": [
-  "kernel",
-  "metrics"
- ],
- "knn-clf-score": [
-  "cluster",
-  "metrics"
- ],
+ "kernel-ridge-score": "kernel",
+ "knn-clf-score": "cluster",
  "lasso-score": [
   "linalg",
   "linear"
@@ -129,10 +124,7 @@
   "metrics"
  ],
  "m-kmeans-score": "cluster",
- "m-knn-reg-score": [
-  "cluster",
-  "metrics"
- ],
+ "m-knn-reg-score": "cluster",
  "m-linear-ridge-score": [
   "decomp",
   "linear",
