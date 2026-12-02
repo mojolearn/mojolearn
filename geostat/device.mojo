@@ -26,7 +26,7 @@ from cholesky.checks.potrf import (
 )
 from cholesky.checks.trsm import trsm_lower
 from geostat.items import (
-    FP, IP, LP, VG_STATS, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
+    FP, IP, LP, VG_STATS, range_row_item, range_span_item, GEO_RANGE_BLOCK, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
     centre_finish_item, aniso_item, drift_row_item, offset_item,
@@ -99,9 +99,15 @@ def k_range_row(pos: FP, n_: Int64, d_: Int64, lo: FP, hi: FP):
         range_row_item(t, pos, Int(n_), Int(d_), lo, hi)
 
 
-def k_range_fin(lo: FP, hi: FP, n_: Int64, out2: FP):
+def k_range_part(lo: FP, hi: FP, n_: Int64, blocks_: Int64, plo: FP, phi: FP):
+    var b = _tid()
+    if b < Int(blocks_):
+        range_span_item(lo, hi, b * GEO_RANGE_BLOCK, min((b + 1) * GEO_RANGE_BLOCK, Int(n_)), plo + b, phi + b)
+
+
+def k_range_fin(plo: FP, phi: FP, blocks_: Int64, out2: FP):
     if _tid() == 0:
-        range_fin_item(lo, hi, Int(n_), out2)
+        range_span_item(plo, phi, 0, Int(blocks_), out2, out2 + 1)
 
 
 def k_vario_row(pos: FP, z: FP, n_: Int64, d_: Int64, edges: FP, nb_: Int64, dirs: FP, groups_: Int64,
@@ -226,13 +232,20 @@ def range_device(q: RangeRequest) raises:
     var dout = ctx.enqueue_create_buffer[DType.float32](2)
     ctx.enqueue_function[k_range_row](dpos.unsafe_ptr(), Int64(n), Int64(q.d), dlo.unsafe_ptr(), dhi.unsafe_ptr(),
                                       grid_dim=_grid(n), block_dim=GEO_TPB)
-    ctx.enqueue_function[k_range_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(n), dout.unsafe_ptr(),
+    var nb = max((n + GEO_RANGE_BLOCK - 1) // GEO_RANGE_BLOCK, 1)
+    var dplo = ctx.enqueue_create_buffer[DType.float32](nb)
+    var dphi = ctx.enqueue_create_buffer[DType.float32](nb)
+    ctx.enqueue_function[k_range_part](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(n), Int64(nb), dplo.unsafe_ptr(),
+                                       dphi.unsafe_ptr(), grid_dim=_grid(nb), block_dim=GEO_TPB)
+    ctx.enqueue_function[k_range_fin](dplo.unsafe_ptr(), dphi.unsafe_ptr(), Int64(nb), dout.unsafe_ptr(),
                                       grid_dim=1, block_dim=1)
     _down(ctx, dout, q.dst, 0, 2)
     ctx.synchronize()
     _ = dpos^
     _ = dlo^
     _ = dhi^
+    _ = dplo^
+    _ = dphi^
     _ = dout^
 
 

@@ -22,8 +22,10 @@ THE UNITS (module docstring of survival/km.mojo has the estimator; SURV_SCAN_CHU
   km_curve_scan_unit          one chunk's survival and Greenwood values on the table rows
   km_read_unit                one output time: the step read, the band, the cumulative density and its band
   km_quantile                 a curve's q time (lifelines `qth_survival_time`)
-  km_entry_exhausted_words    lifelines' left-truncation check (serial by nature, one prefix over half the table)
-  km_at_prefix / km_at_unit   a fitted curve read at points (the at-risk prefix, then one point per unit)
+  km_exhaust_part_unit / km_exhaust_pick  lifelines' left-truncation check (each chunk's lowest net row, then the
+                              chunks in order)
+  km_at_part_unit / km_at_offsets / km_at_scan_unit / km_at_unit  a fitted curve read at points (the at-risk
+                              prefix as a blocked scan, then one point per unit)
 No module state. Nothing here allocates, launches or reads Python.
 """
 from core.d64_words import dto_int
@@ -344,20 +346,35 @@ def km_quantile(times: WP64, curve: WP64, count: Int, q: UInt64) -> UInt64:
     return km_quantile_strided(times, curve, 1, count, q)
 
 
-def km_entry_exhausted_words(count: Int, entrance: WP64, removed: WP64) -> Int:
-    """lifelines' left-truncation check (kaplan_meier_fitter.py:368-379): the first of the first int(rows / 2) table
-    rows where the cumulative entrance less removals is 0, else -1. Serial by nature: one prefix over half the
-    table, once per fit with entry."""
-    var half = count // 2
-    var net = W_ZERO
+@always_inline
+def km_exhaust_part_unit(c: Int, half: Int, at_risk: WP64, removed: WP64, low: WP64, at: IP64):
+    """Chunk c of the table's first `half` rows for lifelines' left-truncation check (kaplan_meier_fitter.py:368-379):
+    its lowest net weight (at_risk - removed: what entered at or before the row less what left at or before it) and
+    the first row holding it (-1 for an empty chunk). One unit per chunk on both columns (lane audit-e-rest: was one
+    prefix over half the table on one GPU thread); the net is read from the at-risk scan, so no new fold."""
     var best = -1
-    var low = W_ZERO
-    for s in range(half):  # serial by nature: the prefix sum of the table's first half
-        net = wadd(net, wsub(entrance[s], removed[s]))
-        if best < 0 or wlt(net, low):
-            low = net
+    var lo = W_ZERO
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, half)):  # the chunk's rows, ascending
+        var net = wsub(at_risk[s], removed[s])
+        if best < 0 or wlt(net, lo):
+            lo = net
             best = s
-    if best >= 0 and weq(low, W_ZERO):
+    low[c] = lo
+    at[c] = Int64(best)
+
+
+def km_exhaust_pick(nc: Int, low: WP64, at: IP64) -> Int:
+    """lifelines' left-truncation check from the chunks (chunk order; a strict < keeps the first row): the first of
+    the first int(rows / 2) table rows where the cumulative entrance less removals is lowest, when that lowest is 0;
+    else -1. Comparisons only, so the chunking never moves the answer."""
+    var best = -1
+    var lo = W_ZERO
+    for c in range(nc):  # the scan chunks
+        var b = Int(at[c])
+        if b >= 0 and (best < 0 or wlt(low[c], lo)):
+            lo = low[c]
+            best = b
+    if best >= 0 and weq(lo, W_ZERO):
         return best
     return -1
 
@@ -365,13 +382,46 @@ def km_entry_exhausted_words(count: Int, entrance: WP64, removed: WP64) -> Int:
 # ---------------------------------------------------------------- a fitted curve read at points
 
 
-def km_at_prefix(table: WP64, table_count: Int, pre: WP64):
-    """The at-risk counts' running sums over the published table (3 words per row: entered, left, seen); serial by
-    nature, one running sum the points share."""
+@always_inline
+def km_at_part_unit(c: Int, table: WP64, table_count: Int, tots: WP64):
+    """Chunk c of the published table (3 words per chunk: entered, left, seen), each an ascending sum of its rows.
+    One unit per chunk on both columns (lane audit-e-rest: was one running sum over the whole table on one GPU
+    thread)."""
     var entered = W_ZERO
     var left = W_ZERO
     var seen = W_ZERO
-    for s in range(table_count):  # the table rows
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, table_count)):  # the chunk's rows, ascending
+        var row = table + s * KM_TABLE_COLUMNS
+        entered = wadd(entered, row[KM_COL_ENTRANCE])
+        left = wadd(left, row[KM_COL_REMOVED])
+        seen = wadd(seen, row[KM_COL_OBSERVED])
+    tots[3 * c] = entered
+    tots[3 * c + 1] = left
+    tots[3 * c + 2] = seen
+
+
+def km_at_offsets(nc: Int, tots: WP64, offs: WP64):
+    """Each chunk's entered, left and seen offsets (chunk order)."""
+    var entered = W_ZERO
+    var left = W_ZERO
+    var seen = W_ZERO
+    for c in range(nc):  # the scan chunks
+        offs[3 * c] = entered
+        offs[3 * c + 1] = left
+        offs[3 * c + 2] = seen
+        entered = wadd(entered, tots[3 * c])
+        left = wadd(left, tots[3 * c + 1])
+        seen = wadd(seen, tots[3 * c + 2])
+
+
+@always_inline
+def km_at_scan_unit(c: Int, table: WP64, table_count: Int, offs: WP64, pre: WP64):
+    """Chunk c's at-risk running sums over the published table (3 words per row: entered, left, seen), from the
+    chunk's offsets."""
+    var entered = offs[3 * c]
+    var left = offs[3 * c + 1]
+    var seen = offs[3 * c + 2]
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, table_count)):  # the chunk's rows, ascending
         var row = table + s * KM_TABLE_COLUMNS
         entered = wadd(entered, row[KM_COL_ENTRANCE])
         left = wadd(left, row[KM_COL_REMOVED])

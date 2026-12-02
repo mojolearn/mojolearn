@@ -67,8 +67,9 @@ def host_density_hash(model: PythonObject, args: PythonObject, context: PythonOb
     var plan = py_item(context, nk[].k_classical_public_layouts)[py_type(model)]
     var mro = py_item(plan, nk[].k_mro)
     var known = False
+    var kinds = py_item(context, nk[].k_host_inference_kinds)  # resolved once (was once per ancestry class)
     for i in range(len(mro)):  # driver-loop: registered density class ancestry
-        var kind = py_get(py_item(context, nk[].k_host_inference_kinds), mro[i])
+        var kind = py_get(kinds, mro[i])
         known = known or (kind is not None and String(kind) == family)
     if not known or (family != "kde" and family != "iforest"):
         raise Error("TypeError: density hash requires its connected native host class")
