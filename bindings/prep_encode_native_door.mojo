@@ -277,8 +277,7 @@ def _list_text(values: List[Int]) -> String:
 def _cs(mut p: EncProg, mode: PythonObject, entries: PythonObject, xo: Int, n: Int, d: Int, out_buf: Int, variance: Bool = True) raises:
     """`_cs`: col_stats' six rows of d at `out`. UNPACK of the image's
     family word (IDN_STATS_BLOCKED, IDENTICAL), then the typed stages
-    (bindings/prep_encode_prog_run.mojo `enc_col_stats`, which reads the
-    MOJOLEARN_XPREP_BLOCKED run-time switch)."""
+    (bindings/prep_encode_prog_run.mojo `enc_col_stats`)."""
     enc_col_stats(p.prog, (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0, xo, n, d, out_buf, variance)
 
 

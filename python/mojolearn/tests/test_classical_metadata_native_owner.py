@@ -6,7 +6,6 @@ import pytest
 from mojolearn import LinearRegression, Ridge
 from mojolearn._native_classical_bridge import connect
 from mojolearn._verify_native_runtime import audit_native_call
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 ENTRY, CONTEXT = connect(Ridge, LinearRegression)
 

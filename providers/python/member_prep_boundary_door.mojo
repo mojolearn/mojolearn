@@ -81,7 +81,6 @@ from bindings.robust_native_unpack import _truth as robust_truth
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
-from core.env_switches import xprep_blocked_on
 from core.prep_member import (
     PREP_KIND_ROBUST, PREP_ROBUST_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE,
     PREP_KIND_MAXABS, PREP_MAXABS_PARAM_COUNT, PREP_BLOCK_MAX_ABS,
@@ -135,8 +134,10 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
         var vendor = py_get(entries, "x_prep_vendor")
         select = vendor is not None and String(py_call(vendor)) == "metal"
     words[6] = 1.0 if select else 0.0
-    # The door reads these per call; a member reads them once, here.
-    words[7] = 1.0 if xprep_blocked_on() else 0.0
+    # The door reads this per call; a member reads it once, here.
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    words[7] = 1.0
     words[8] = 1.0 if xprep_r3("work") else 0.0
     _route_admit(model, entries, context, owner, scaler_held_caps(scaler_route_held(model, entries)), True)
     owner.plan.params = words^
@@ -193,10 +194,11 @@ def _maxabs_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     # so max_abs_ and scale_ are the same words (lane mf-ens6).
     var words = List[Float64](length=PREP_MAXABS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_MAXABS)
-    # The door reads these per fit; a member reads them once, here.
-    var blocked = xprep_blocked_on()
-    words[1] = 1.0 if blocked else 0.0
-    words[2] = 1.0 if blocked and xprep_r3("work") else 0.0
+    # The door reads this per fit; a member reads it once, here.
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    words[1] = 1.0
+    words[2] = 1.0 if xprep_r3("work") else 0.0
     _route_admit(model, entries, context, owner, scaler_held_caps(held), True)
     owner.plan.params = words^
     return True

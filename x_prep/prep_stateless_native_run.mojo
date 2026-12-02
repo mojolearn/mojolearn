@@ -7,7 +7,6 @@ Mojo. Imports no Python. The binding keeps UNPACK (fields, the tier, the
 entry words `_fam`/`_pt_flags`, the work switch) and PACK (fitted arrays), and
 runs each program through the shared transport as before."""
 from core.preprocessing_program import prep_program_stage as _stage
-from core.env_switches import xprep_blocked_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -146,8 +145,9 @@ def _col_stats_run(mut program: List[Int32], mut layout: PrepLayout, fam: Int, x
                    out_buf: Int, variance: Bool = True) raises:
     """`_col_stats` with the family word `fam` read by the door (`_fam`: the
     IDENTICAL binding's x_prep_idn_fam, 0 on another tier)."""
-    var blocked = xprep_blocked_on()
-    if blocked and (fam & IDN_STATS_BLOCKED) != 0:
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    if (fam & IDN_STATS_BLOCKED) != 0:
         var nb = (n + ROW_BLOCK - 1) // ROW_BLOCK
         var part = layout.work_words(5 * nb * d)
         _stage(program, OP_COLB_PART, nb * d, xo, n, d, part, nb)
@@ -248,8 +248,7 @@ def _power_program(mut program: List[Int32], mut layout: PrepLayout, fam: Int, f
     var anchor = layout.alloc(d) if centered else -1
     var anchor_kind = layout.alloc(d) if centered else -1
     _col_stats_run(program, layout, fam, xo, n, d, st)
-    var blocked = xprep_blocked_on()
-    var fam_pt = blocked and (fam & IDN_PT_BLOCKED) != 0
+    var fam_pt = (fam & IDN_PT_BLOCKED) != 0
     var nb = (n + ROW_BLOCK - 1) // ROW_BLOCK
     var unit = 1 if standardize else 0
     if not fam_pt and host:

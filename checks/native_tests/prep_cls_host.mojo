@@ -9,7 +9,7 @@ the caller's words in record order and every constant record from the program's 
 doors and the members build through (`cls_gnb_fit_program`, `cls_dnb_counts`, `cls_dnb_params`,
 `cls_score_program`, the discriminant builders), so the stages, their order and their words are the product's.
 
-The route words are the identical host image's: MOJOLEARN_XPREP_BLOCKED on (its default), the class and naive Bayes
+The route words are the identical host image's: the blocked order (the only product order), the class and naive Bayes
 one-pass bits (`IDN_CLASS_ONEPASS`, `IDN_NB_ONEPASS`), the family word of `x_prep_idn_fam2` composed from the same
 switches the host binding composes it from (bindings/_mojolearn_x_prep_host.mojo `idn_fam2_binding`), no float64
 probabilities (`PROBA64` is the fast mode's).

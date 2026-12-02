@@ -18,7 +18,6 @@ from mojolearn._array import Array
 from mojolearn._arena_io import DeviceRows
 from mojolearn.model_selection import _Resident
 from mojolearn._verify_native_runtime import audit_native_call
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 
 @pytest.mark.parametrize('estimator', ['MaxAbsScaler', 'RobustScaler'])

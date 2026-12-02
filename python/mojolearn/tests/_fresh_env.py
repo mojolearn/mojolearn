@@ -24,7 +24,6 @@ import pytest
 
 #: What an unset switch means to the product (the readers' defaults).
 _DEFAULTS = {
-    "MOJOLEARN_XPREP_BLOCKED": "1",
     "MOJOLEARN_XPREP_R3_OFF": "",
     "MOJOLEARN_XPREP_PROFILE": "0",
     "MOJOLEARN_XN_OLD_ITEMS": "",

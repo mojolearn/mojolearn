@@ -3,7 +3,6 @@ import numpy as np
 import pytest
 
 from mojolearn.svm import LinearSVC
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 __mojolearn_user_boundary__ = True
 

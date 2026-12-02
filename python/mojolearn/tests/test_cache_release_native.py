@@ -24,7 +24,6 @@ from mojolearn import _arena_io as arena
 from mojolearn._array import Array
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests.test_device_cache_native_state import _real, _source
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 
 def test_empty_lifecycle_calls_are_native():

@@ -186,11 +186,10 @@ def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypa
     assert int(binding.x_prep_dev_live()) == initial and not calls
 
 
-@pytest.mark.parametrize('blocked', ['0', '1'])
 @pytest.mark.parametrize('work_off', [False, True])
-def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(blocked, work_off, capfd, request):
+def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(work_off, capfd, request):
     from mojolearn import _expansion_prep
-    if not fresh_node(request, {'MOJOLEARN_XPREP_PROFILE': '1', 'MOJOLEARN_XPREP_BLOCKED': blocked,
+    if not fresh_node(request, {'MOJOLEARN_XPREP_PROFILE': '1',
                                 'MOJOLEARN_XPREP_R3_OFF': 'work' if work_off else ''}):
         return
     n, d = 2050, 7
@@ -203,7 +202,7 @@ def test_fit_preserves_scratch_capacity_or_existing_fast_direct_route(blocked, w
     else:
         match = re.search(r'XPPROG .* arena=(\d+) scratch=(\d+)', output)
         assert match, output
-        scratch = 5*((n+2047)//2048)*d if blocked == '1' and not work_off else 0
-        host = n*d+(2*d+(0 if scratch else 5*((n+2047)//2048)*d) if blocked == '1' else 7*d)
+        scratch = 5*((n+2047)//2048)*d if not work_off else 0
+        host = n*d+2*d+(0 if scratch else 5*((n+2047)//2048)*d)
         assert tuple(map(int, match.groups())) == (host, scratch)
     np.testing.assert_array_equal(model.max_abs_, x[-1])

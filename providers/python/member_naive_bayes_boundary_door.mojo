@@ -16,8 +16,8 @@ published (admit answers False and the caller keeps its door).
     route's held selection, else resolved and kept), that image's transport
     entry in the route's entry slot, its capabilities and mode bits in
     `route.flags`, and the parameter words of core/naive_bayes_member.mojo.
-    The switches the door reads per fit (MOJOLEARN_XPREP_BLOCKED, the R3
-    `work` choice) are read once here.
+    The switch the door reads per fit (the R3 `work` choice) is read once
+    here.
   * `naive_bayes_member_pack` (PACK): the fitted attributes the estimator's
     own fit writes (bindings/prep_classify_native_door.mojo `_gnb_publish`,
     `_params`),
@@ -40,7 +40,7 @@ from bindings.classical_arrays_door import classical_wrap_array
 from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_classify_prog_door import cls_selection, cls_image_plan, f32_array, f32_input
 from bindings.prep_classify_common_door import (
-    cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, blocked, float_list, check_priors,
+    cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, float_list, check_priors,
     gnb_refuse, is_real, IDN_CLASS_ONEPASS, IDN_NB_ONEPASS,
 )
 from bindings.x_prep_native_owner_run import xprep_r3
@@ -62,7 +62,7 @@ from core.member_abi import (
 )
 
 
-def _route(model: PythonObject, mode: PythonObject, is_blocked: Bool, context: PythonObject,
+def _route(model: PythonObject, mode: PythonObject, context: PythonObject,
     mut owner: MemberOwner) raises:
     """The x_prep image the estimator's own fit selects for `mode`, as the
     member's route: its transport entry, its capabilities and mode bits."""
@@ -83,9 +83,9 @@ def _route(model: PythonObject, mode: PythonObject, is_blocked: Bool, context: P
         flags |= NB_ROUTE_TAKE_ROWS
     if cls_entry(mode, "x_prep_proba64", context) is not None:
         flags |= NB_ROUTE_PROBA64
-    if is_blocked and (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0:
+    if (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0:
         flags |= NB_ROUTE_CLASS_ONEPASS
-    if is_blocked and (idn_int(mode, context) & IDN_NB_ONEPASS) != 0:
+    if (idn_int(mode, context) & IDN_NB_ONEPASS) != 0:
         flags |= NB_ROUTE_NB_ONEPASS
     # The image words of the transport entry: the member table key the
     # x_prep images publish this family under.
@@ -128,8 +128,9 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
         if len(priors) == 0:
             raise Error("mojolearn: " + name + ": number of priors must match number of classes")
         check_priors(priors, name, False)
-    var is_blocked = blocked()
-    _route(model, cls_mode(context), is_blocked, context, owner)
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    _route(model, cls_mode(context), context, owner)
     # CategoricalNB's min_categories (the door's `_cat_fit_programs` reads it per fit): None, one integer for
     # every feature, or a list whose length its fit checks.
     var min_mode = 0
@@ -149,7 +150,7 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
     var words = List[Float64](length=NB_DISCRETE_PARAM_HEAD + len(priors) + len(mins), fill=0.0)
     words[0] = Float64(kind)
     words[1] = cls_float(alpha)
-    words[2] = 1.0 if is_blocked else 0.0
+    words[2] = 1.0
     words[3] = 1.0 if xprep_r3("work") else 0.0
     words[4] = Float64(len(priors))
     words[5] = 1.0 if Bool(py=py_item(fields, nk[].k_fit_prior)) else 0.0
@@ -180,8 +181,9 @@ def naive_bayes_member_admit(model: PythonObject, fields: PythonObject, kind: In
         return True
     var nk = prep_keys()
     gnb_refuse(fields, context)
-    var is_blocked = blocked()
-    _route(model, cls_requested_mode(fields, context), is_blocked, context, owner)
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
+    _route(model, cls_requested_mode(fields, context), context, owner)
     var priors = List[Float64]()
     if py_item(fields, nk[].k_priors) is not None:
         priors = float_list(py_item(fields, nk[].k_priors), context)
@@ -191,7 +193,7 @@ def naive_bayes_member_admit(model: PythonObject, fields: PythonObject, kind: In
     var words = List[Float64](length=NB_GAUSSIAN_PARAM_HEAD + len(priors), fill=0.0)
     words[0] = Float64(NB_KIND_GAUSSIAN)
     words[1] = cls_float(py_item(fields, nk[].k_var_smoothing))
-    words[2] = 1.0 if is_blocked else 0.0
+    words[2] = 1.0
     words[3] = 1.0 if xprep_r3("work") else 0.0
     words[4] = Float64(len(priors))
     for i in range(len(priors)):  # driver-loop: over the user prior list (class-count sized)

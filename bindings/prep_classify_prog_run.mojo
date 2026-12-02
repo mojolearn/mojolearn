@@ -729,7 +729,8 @@ def cls_gnb_fit_program(mut program: ClsProgram, n: Int, d: Int, K: Int, weighte
     """The GaussianNB fit program. Buffer records, in order: X (n * d
     float32), the class codes (n int32), then the sample weights
     (max(n, 1) float32) when `weighted`. `priors`: the checked `priors`
-    parameter when `has_priors`. `blocked`: MOJOLEARN_XPREP_BLOCKED;
+    parameter when `has_priors`. `blocked`: the blocked order (every
+    product caller; the native checks also build the unblocked one);
     `onepass`: the image's IDN_CLASS_ONEPASS bit."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
@@ -947,7 +948,7 @@ def cls_dnb_counts(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: In
     (n * d float32; none when the caller staged X at `xo_in`), the sample
     weights (max(n, 1) float32) when `weighted`, the class codes (n int32).
     `has_threshold`: BernoulliNB's `binarize`. `nb_onepass`: the image's
-    IDN_NB_ONEPASS bit under MOJOLEARN_XPREP_BLOCKED (`blocked`)."""
+    IDN_NB_ONEPASS bit (with `blocked`, the blocked order)."""
     var xo = xo_in
     if xo == CLS_NONE:
         xo = cls_buffer(program, n * d)
@@ -1062,10 +1063,9 @@ comptime CLS_LDA_EIGEN = 2
 @fieldwise_init
 struct ClsDaMode(ImplicitlyCopyable, Movable):
     """The image's mode words a discriminant program is laid out from, read
-    once per operation. `stats_blocked`: MOJOLEARN_XPREP_BLOCKED and the
-    IDN_STATS_BLOCKED bit of `x_prep_idn_fam`; `class_onepass`: the same
-    switch and its IDN_CLASS_ONEPASS bit; `gram`: the `x_prep_idn_fam2` word
-    (0 with the switch off, or for an image without it)."""
+    once per operation. `stats_blocked`: the IDN_STATS_BLOCKED bit of
+    `x_prep_idn_fam`; `class_onepass`: its IDN_CLASS_ONEPASS bit; `gram`:
+    the `x_prep_idn_fam2` word (0 for an image without it)."""
     var stats_blocked: Bool
     var class_onepass: Bool
     var gram: Int

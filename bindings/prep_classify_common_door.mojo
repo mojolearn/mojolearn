@@ -26,7 +26,6 @@ from bindings.sequential_admission_door import _one_of
 from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 from bindings.prep_keys_unpack import prep_keys
 from bindings.py_balanced import py_item
-from core.env_switches import xprep_blocked_on
 
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -189,11 +188,8 @@ def classical_shared(mode: PythonObject, context: PythonObject) raises -> Int:
     return _bits(mode, "x_prep_classical_shared", context)
 
 
-def blocked() -> Bool:
-    """`_expansion_prep._blocked()`: MOJOLEARN_XPREP_BLOCKED unset or not "0"."""
-    return xprep_blocked_on()
-
-
+# TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+# Restore: git apply experiments/removed/MOJOLEARN_XPREP_BLOCKED.patch
 def check_fitted(model: PythonObject, fields: PythonObject) raises:
     var nk = prep_keys()
     if not py_contains(fields, nk[].k_n_features_in_):
@@ -500,14 +496,12 @@ def cls_da_mode(mode: PythonObject, context: PythonObject) raises -> ClsDaMode:
     operation: the typed groups `cls_da_stats`, `cls_gram`, `cls_qda_cov`
     replaced the door groups that read them at every group (`_cs`, `_cls`,
     `_gram`, `_qda_cov`)."""
-    if not blocked():
-        return ClsDaMode(False, False, 0)
     var fam = idn_fam(mode, context)
     return ClsDaMode((fam & IDN_STATS_BLOCKED) != 0, (fam & IDN_CLASS_ONEPASS) != 0, idn_fam2(mode, context))
 
 
 def nb_onepass(mode: PythonObject, context: PythonObject) raises -> Bool:
-    return blocked() and (idn_int(mode, context) & IDN_NB_ONEPASS) != 0
+    return (idn_int(mode, context) & IDN_NB_ONEPASS) != 0
 
 
 # ---------------------------------------------------------------- labels

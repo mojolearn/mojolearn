@@ -46,7 +46,7 @@ Route slots read: `second` the x_prep transport entry; `flags`
 PREP_ROUTE_OUT (x_prep_run_out), PREP_ROUTE_SCRATCH (x_prep_run_scratch),
 PREP_ROUTE_RANGES (x_prep_run_ranges),
 PREP_ROUTE_DEV_PUT (x_prep_dev_put and x_prep_dev_free). The switches the
-door reads per call (MOJOLEARN_XPREP_BLOCKED, the R3
+door reads per call (the R3
 `work` choice) are read once at the caller's UNPACK.
 
 MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
@@ -55,12 +55,12 @@ MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
   [3] quantile_range lower, [4] upper (percent, checked at admission)
   [5] unit_variance 0 / 1
   [6] radix quantile selection 0 / 1 (the door's `select`: fast, Metal, robust_qselect)
-  [7] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [7] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
   [8] R3 work region 0 / 1 (`xprep_r3("work")`)
 
 MEMBER_OP_NEW parameters, MaxAbsScaler (Float64 words, 3):
   [0] kind: 1 MaxAbsScaler
-  [1] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [1] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
   [2] R3 work region 0 / 1 (`xprep_r3("work")`, read only with [1])
 MEMBER_OP_NEW parameters, Binarizer (Float64 words, 2): [0] kind 2,
 [1] threshold (rounded to float32 at transform, as the door).

@@ -30,7 +30,7 @@ image; the discrete kinds' one-pass count).
 MEMBER_OP_NEW parameters, GaussianNB (Float64 words, 5 + P):
   [0] kind: 0 GaussianNB
   [1] var_smoothing (checked at admission)
-  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [2] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
   [3] R3 work region 0 / 1 (`xprep_r3("work")`)
   [4] P: the count of the `priors` parameter (0: priors=None)
   [5 .. 5 + P) the priors (non-negative, summing to one: checked at
@@ -39,7 +39,7 @@ MEMBER_OP_NEW parameters, GaussianNB (Float64 words, 5 + P):
 MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
   [0] kind: 1 MultinomialNB, 2 BernoulliNB, 3 ComplementNB
   [1] alpha (positive: checked at admission)
-  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [2] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
   [3] R3 work region 0 / 1
   [4] P: the count of the `class_prior` parameter (0: None)
   [5] fit_prior 0 / 1 (read when P is 0)
@@ -52,7 +52,7 @@ MEMBER_OP_NEW parameters, the discrete kinds (Float64 words, 9 + P):
 MEMBER_OP_NEW parameters, CategoricalNB (Float64 words, 9 + P + L):
   [0] kind: 4 CategoricalNB
   [1] alpha (positive: checked at admission)
-  [2] 2048-row statistics blocks 0 / 1 (MOJOLEARN_XPREP_BLOCKED)
+  [2] 2048-row statistics blocks 0 / 1 (always 1 from the boundary)
   [3] R3 work region 0 / 1
   [4] P: the count of the `class_prior` parameter (0: None)
   [5] fit_prior 0 / 1 (read when P is 0)

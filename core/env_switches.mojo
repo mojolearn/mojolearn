@@ -14,11 +14,6 @@ from core.env_int_once import env_int_once, env_is_once, env_text_once
 
 
 
-def xprep_blocked_on() -> Bool:
-    """MOJOLEARN_XPREP_BLOCKED: unset or anything but "0" (stripped): the blocked folds."""
-    return not env_is_once["MojolearnEnvXprepBlockedOffV1"]("MOJOLEARN_XPREP_BLOCKED", "0", True)
-
-
 
 def xprep_profile_on() -> Bool:
     """MOJOLEARN_XPREP_PROFILE == "1": the XPPROG / XPPHASE timing lines."""
