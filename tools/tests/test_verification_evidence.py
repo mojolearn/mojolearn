@@ -96,9 +96,14 @@ def test_install_overwrites_per_column_and_commits(tmp_path):
     assert "Verification evidence of aaaaaaaaaaaa" in log
 
 
-def test_parts_of_two_commits_for_one_column_are_refused(tmp_path):
+def test_parts_of_two_commits_for_one_column_each_keep_their_commit(tmp_path):
+    """A release that admits older records of the same content (two candidate commits) installs both records'
+    evidence in one column; each part keeps its own commit and the column names both (0.9.0 identity-admit)."""
     a, b = job(tmp_path, "a"), job(tmp_path, "b")
     E.stage(a, a / "evidence/amd/record", "amd", "record", commit=COMMIT)
     E.stage(b, b / "evidence/amd/proving", "amd", "proving", commit="c" * 40)
-    with pytest.raises(SystemExit, match="different commits"):
-        E.install([a, b], tree=git_tree(tmp_path), say=lambda m: None)
+    tree = git_tree(tmp_path)
+    E.install([a, b], tree=tree, say=lambda m: None)
+    m = json.loads((tree / E.LATEST / "amd/MANIFEST.json").read_text())
+    assert m["commit"] is None and m["commits"] == sorted([COMMIT, "c" * 40])
+    assert m["parts"]["record"]["commit"] == COMMIT and m["parts"]["proving"]["commit"] == "c" * 40

@@ -328,31 +328,32 @@ def install(dirs, tree=ROOT, commit=False, say=print):
         by_column.setdefault(column, []).append((part, src, doc))
     for column, parts in sorted(by_column.items()):
         dest = tree / LATEST / column
-        commits = {doc.get("commit") for _, _, doc in parts}
-        if len(commits) > 1:
-            raise SystemExit("verification_evidence: the %s parts name different commits %s; install one commit "
-                             "at a time" % (column, sorted(c or "?" for c in commits)))
-        new_commit = commits.pop()
+        # A column may hold parts of several commits: a release that admits older records of the same content
+        # (release_content_key: the 0.9.0 Apple column took records made at two candidate commits) installs each
+        # record's own evidence. Every part keeps its own commit; the column names them all.
+        commits = sorted({doc.get("commit") or "?" for _, _, doc in parts})
+        new_commit = commits[0] if len(commits) == 1 else None
         old = _read_json(dest / "MANIFEST.json") or {}
-        if dest.exists() and old.get("commit") != new_commit:
-            shutil.rmtree(dest)          # another commit: the column is replaced whole
-            say("evidence %s: replaced whole (was %s, now %s)" % (column, (old.get("commit") or "?")[:12],
-                                                                 (new_commit or "?")[:12]))
+        old_commits = sorted(old.get("commits") or [old.get("commit") or "?"])
+        if dest.exists() and old_commits != commits:
+            shutil.rmtree(dest)          # another commit set: the column is replaced whole
+            say("evidence %s: replaced whole (was %s, now %s)" % (column, "+".join(c[:12] for c in old_commits),
+                                                                 "+".join(c[:12] for c in commits)))
         kept = {p: d for p, d in (old.get("parts") or {}).items()} if dest.exists() else {}
         for part, src, doc in parts:
             target = dest / part
             if target.exists():
                 shutil.rmtree(target)
             shutil.copytree(src, target)
-            kept[part] = dict(staged=doc.get("staged"), version=doc.get("version"),
+            kept[part] = dict(commit=doc.get("commit"), staged=doc.get("staged"), version=doc.get("version"),
                               verdict=(doc.get("verify") or {}).get("verdict"),
                               steps=[dict(name=s.get("name"), rc=s.get("rc"), seconds=s.get("seconds"),
                                           busy=s.get("busy")) for s in doc.get("steps", [])],
                               r2=doc.get("r2"))
             say("evidence %s/%s <- %s" % (column, part, src))
         version = next((d.get("version") for _, _, d in parts if d.get("version")), old.get("version"))
-        _write_json(dest / "MANIFEST.json", dict(schema=SCHEMA, column=column, commit=new_commit, version=version,
-                                                 installed=_now(), parts=kept))
+        _write_json(dest / "MANIFEST.json", dict(schema=SCHEMA, column=column, commit=new_commit, commits=commits,
+                                                 version=version, installed=_now(), parts=kept))
     if commit and by_column:
         paths = [str(LATEST / c) for c in sorted(by_column)]
         subprocess.run(["git", "-C", str(tree), "add", "-A", "--", *paths], check=True)
