@@ -117,6 +117,7 @@ from std.math import exp
 from std.memory import bitcast
 
 from kde.impl.distance.distance_ops import l2_unexp_core
+from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 from checks.numerics import (
     ftz,
     identical_div,
@@ -311,11 +312,12 @@ def sabotage_rbf_kernel(
     if sab == GP_SAB_NO_FTZ_KERNEL:
         out_k.unsafe_store(t, identical_exp(Float32(-0.5) * d2))
         return
-    var e = ftz(identical_mul(Float32(-0.5), d2))
+    # The epilogue is the product's one body (gp_stationary_cells.gp_rbf_cell; lane cleanup-e, 2026-12-02: this
+    # kernel spelled it a second time); the STD_EXP arm swaps only its `exp`.
     if sab == GP_SAB_STD_EXP:
-        out_k.unsafe_store(t, ftz(exp(e)))
+        out_k.unsafe_store(t, gp_rbf_cell[1, True](d2)[0])
         return
-    out_k.unsafe_store(t, ftz(identical_exp(e)))
+    out_k.unsafe_store(t, gp_rbf_cell[1](d2)[0])
 
 
 def sabotage_matern_kernel(
@@ -345,34 +347,12 @@ def sabotage_matern_kernel(
     var i = t // n
     var j = t - i * n
     var d2 = sabotage_scaled_sqdist(x, y, ls, i, j, d, ls_len, sab)
-    var dist = ftz(identical_sqrt(d2))
-
-    if nu_sel == 1:
-        var s3v = ftz(identical_mul(dist, sqrt3))
-        var pre3 = ftz(Float32(1.0) + s3v)
-        if sab == GP_SAB_STD_EXP:
-            out_k.unsafe_store(t, ftz(identical_mul(pre3, ftz(exp(-s3v)))))
-            return
-        out_k.unsafe_store(
-            t, ftz(identical_mul(pre3, ftz(identical_exp(-s3v))))
-        )
-        return
-    if nu_sel == 2:
-        var s5v = ftz(identical_mul(dist, sqrt5))
-        var ss = ftz(identical_mul(s5v, s5v))
-        var third = ftz(identical_div(ss, Float32(3.0)))
-        var pre5 = ftz(ftz(Float32(1.0) + s5v) + third)
-        if sab == GP_SAB_STD_EXP:
-            out_k.unsafe_store(t, ftz(identical_mul(pre5, ftz(exp(-s5v)))))
-            return
-        out_k.unsafe_store(
-            t, ftz(identical_mul(pre5, ftz(identical_exp(-s5v))))
-        )
-        return
+    # The epilogue is the product's one body (gp_stationary_cells.gp_matern_cell; lane cleanup-e, 2026-12-02: this
+    # kernel spelled the three closed forms a second time); the STD_EXP arm swaps only its `exp`.
     if sab == GP_SAB_STD_EXP:
-        out_k.unsafe_store(t, ftz(exp(-dist)))
+        out_k.unsafe_store(t, gp_matern_cell[1, True](d2, nu_sel, sqrt3, sqrt5)[0])
         return
-    out_k.unsafe_store(t, ftz(identical_exp(-dist)))
+    out_k.unsafe_store(t, gp_matern_cell[1](d2, nu_sel, sqrt3, sqrt5)[0])
 
 
 def sabotage_combine_kernel(

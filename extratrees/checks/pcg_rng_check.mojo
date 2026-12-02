@@ -37,9 +37,9 @@ from extratrees.checks.pcg_rng import (
     key_for,
     uniform_float,
     uniform_int_u32,
-    uniform_int_u64,
     uniform_threshold,
 )
+from ensemble.pcg_body import custom_next_uniform_int_u64 as uniform_int_u64
 from std.memory import bitcast
 
 comptime ORACLE = "extratrees/tools/rng_oracle/pcg_reference.txt"

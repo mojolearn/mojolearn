@@ -130,6 +130,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identic
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
+from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
 from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
 from ensemble.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
 # lane nf-portfolio-rsf (2026-12-01): the random survival forest's log-rank statistic, the body its device
@@ -296,7 +297,7 @@ def _mullo32(a: UInt32, b: UInt32) -> UInt32:
 
 
 @fieldwise_init
-struct HostPhilox(ImplicitlyCopyable, Movable):
+struct HostPhilox(ImplicitlyCopyable, Movable, U32Stream):
     """`PhiloxState`, `core/philox.mojo:61-167`, the four counter words, the
     two key words, the cached block and the word index as scalars."""
 
@@ -421,19 +422,9 @@ def host_philox_init(seed: UInt64, subsequence: UInt64, offset: UInt64) -> HostP
 
 
 def host_philox_uniform_int(mut gen: HostPhilox, start: Int32, diff: UInt32) -> Int32:
-    """`custom_next_uniform_int_u32`, `core/philox.mojo:173-192`."""
-    var s = diff
-    var x = gen.next_u32()
-    var m = (UInt64(x) & UInt64(0xFFFFFFFF)) * (UInt64(s) & UInt64(0xFFFFFFFF))
-    var l = UInt32(m & UInt64(0xFFFFFFFF))
-    if l < s:
-        var t = (~s + UInt32(1)) % s
-        while l < t:
-            x = gen.next_u32()
-            m = (UInt64(x) & UInt64(0xFFFFFFFF)) * (UInt64(s) & UInt64(0xFFFFFFFF))
-            l = UInt32(m & UInt64(0xFFFFFFFF))
-    var hi = UInt32((m >> 32) & UInt64(0xFFFFFFFF))
-    return (hi + start.cast[DType.uint32]()).cast[DType.int32]()
+    """`custom_next_uniform_int_u32`, core/lemire_draw.mojo's one body (lane cleanup-e, 2026-12-02: this was a
+    restated copy of its statements)."""
+    return custom_next_uniform_int_u32(gen, start, diff)
 
 
 # ===========================================================================

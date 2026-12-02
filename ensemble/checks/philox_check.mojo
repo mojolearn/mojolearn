@@ -66,12 +66,11 @@ from core.philox import (
     custom_next_uniform_double,
     philox_next_u64,
 )
+from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
 from core.philox import (
     PhiloxState,
     RNG_BLOCK_THREADS,
     RNG_STRIDE,
-    U32Stream,
-    custom_next_uniform_int_u32,
     launch_uniform_int,
     launch_uniform_int_ex,
     uniform_int_host,

@@ -43,7 +43,8 @@ Checked cell-for-cell against the references' own arithmetic by
 
 from std.math import fma
 from std.sys.compile import is_defined
-from ensemble.pcg_body import PCGenerator, wmul_64bit
+from core.lemire_draw import custom_next_uniform_int_u32
+from ensemble.pcg_body import PCGenerator
 
 
 
@@ -131,44 +132,15 @@ def row_sample_seed(seed: UInt64, tree_id: Int32) -> UInt32:
 def uniform_int_u32(mut gen: PCGenerator, start: UInt32, diff: UInt32) -> UInt32:
     """rng_device.cuh:185-206, `custom_next` for `UniformIntDistParams<_, uint32_t>`.
 
-    Lemire's multiply-shift with the rejection loop, drawing in `[start, start+diff)`.
-    It is NOT `x % diff`, and the rejection threshold is `(-diff) % diff`, i.e.
-    `(2**32 - diff) mod diff`, not `2**32 % diff`.
-    """
-    var s = diff
-    var x = gen.next_u32()
-    var m = x.cast[DType.uint64]() * s.cast[DType.uint64]()
-    var l = m.cast[DType.uint32]()
-    if l < s:
-        var t = (UInt32(0) - s) % s  # (2^32 - s) mod s
-        while l < t:
-            x = gen.next_u32()
-            m = x.cast[DType.uint64]() * s.cast[DType.uint64]()
-            l = m.cast[DType.uint32]()
-    return (m >> 32).cast[DType.uint32]() + start
+    Lemire's multiply-shift with the rejection loop, drawing in `[start, start+diff)`: core/lemire_draw.mojo's one
+    body (lane cleanup-e, 2026-12-02: this file held a second copy of its statements). The Int32 start and result
+    are the same 32 bits, wrapped."""
+    return custom_next_uniform_int_u32(gen, start.cast[DType.int32](), diff).cast[DType.uint32]()
 
 
-def uniform_int_u64(mut gen: PCGenerator, start: UInt64, diff: UInt64) -> UInt64:
-    """rng_device.cuh:208-230, `custom_next` for `UniformIntDistParams<_, uint64_t>`.
-
-    This is the overload cuML's feature sampler actually instantiates
-    (`builder_kernels.cuh:173`, `UniformIntDistParams<IdxT, uint64_t>`). Same
-    Lemire scheme over the wide product, so it burns a 64-bit draw (two u32s)
-    per attempt, not one.
-    """
-    var s = diff
-    var x = gen.next_u64()
-    var hi_lo = wmul_64bit(x, s)
-    var m_hi = hi_lo[0]
-    var m_lo = hi_lo[1]
-    if m_lo < s:
-        var t = (UInt64(0) - s) % s  # (2^64 - s) mod s
-        while m_lo < t:
-            x = gen.next_u64()
-            hi_lo = wmul_64bit(x, s)
-            m_hi = hi_lo[0]
-            m_lo = hi_lo[1]
-    return m_hi + start
+# `uniform_int_u64` (rng_device.cuh:208-230, the uint64 Lemire draw cuML's feature sampler instantiates) is
+# ensemble/pcg_body.mojo's `custom_next_uniform_int_u64`; its callers import it from there under this name (lane
+# cleanup-e, 2026-12-02: this file held a second copy of its statements).
 
 
 @no_inline

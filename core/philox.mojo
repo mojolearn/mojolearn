@@ -3,6 +3,7 @@
 """RAFT's Philox generator and `uniformInt`, the thing that decides which rows every tree in the forest is trained on."""
 
 from core.launch_log import log_launch
+from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
 from std.math import fma
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
@@ -49,13 +50,6 @@ def philox4x32_10(
         k[0] = k[0] + PHILOX_W32_0
         k[1] = k[1] + PHILOX_W32_1
     return _philox4x32_round(c, k)
-
-
-trait U32Stream:
-    """The `GenType` half of RAFT's `template <typename GenType, ...> custom_next` (`rng_device.cuh:174-175`), declared here because Mojo needs it before the struct that conforms."""
-
-    def next_u32(mut self) -> UInt32:
-        ...
 
 
 @fieldwise_init
@@ -170,27 +164,8 @@ struct PhiloxState(Copyable, Movable, U32Stream):
 
 
 
-@always_inline
-def custom_next_uniform_int_u32[
-    G: U32Stream, //
-](mut gen: G, start: Int32, diff: UInt32) -> Int32:
-    """`raft::random::custom_next` for `UniformIntDistParams<OutType, uint32_t>`, `rng_device.cuh:175-196`."""
-    var s = diff
-    var x = gen.next_u32()
-    var m = (x.cast[DType.uint64]() & 0xFFFFFFFF) * (
-        s.cast[DType.uint64]() & 0xFFFFFFFF
-    )
-    var l = UInt32(m & 0xFFFFFFFF)
-    if l < s:
-        var t = (~s + UInt32(1)) % s
-        while l < t:
-            x = gen.next_u32()
-            m = (x.cast[DType.uint64]() & 0xFFFFFFFF) * (
-                s.cast[DType.uint64]() & 0xFFFFFFFF
-            )
-            l = UInt32(m & 0xFFFFFFFF)
-    var hi = UInt32((m >> 32) & 0xFFFFFFFF)
-    return (hi + start.cast[DType.uint32]()).cast[DType.int32]()
+# `U32Stream` and `custom_next_uniform_int_u32` live in core/lemire_draw.mojo (lane cleanup-e, 2026-12-02): one
+# body for the device, the host column and ExtraTrees' draws.
 
 
 
