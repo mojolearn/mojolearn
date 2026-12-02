@@ -190,12 +190,12 @@ def run_case(unit: Int) raises:
             xseq_run_rnn_rank_check(2)
             require(False, "rank-two X accepted")
         except problem:
-            _refuses(problem, "X must be 3-D: (n_samples, n_timesteps, n_features)")
+            _refuses(problem, "ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)")
         try:
             xseq_run_rnn_dims_check(2, 0)
             require(False, "no time steps accepted")
         except problem:
-            _refuses(problem, "X needs at least one sample and one time step")
+            _refuses(problem, "ValueError: X needs at least one sample and one time step")
     elif unit == 8:
         # one LSTM layer, D 3, H 2, O 1: 4*2*3 + 4*2*2 + 2*4*2, then 1*2 + 1
         require(xseq_run_rnn_param_count(4, 3, 2, 1, 1) == 24 + 16 + 16 + 3, "recurrent parameter count")

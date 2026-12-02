@@ -251,3 +251,46 @@ def test_a_padding_label_first_seen_in_validation_or_partial_fit_is_not_refused(
     unknown[0, 0] = 5
     with pytest.raises(ValueError, match="which is not one of the fitted classes"):
         m.partial_fit(x, unknown, lengths=lengths)
+
+
+# ---------------------------------------------------------------- lane edge-hunt-neural (2026-12-02)
+# Degenerate shapes at the recurrent door (bindings/xseq_neural_native_door.mojo): a classifier's y must hold one
+# label per sequence (a shorter y let the loss read past the target buffer), and every call refuses an X without
+# a sample or a time step (only fit checked it).
+CLASSIFIERS = [mojolearn.GRUClassifier, mojolearn.LSTMClassifier, mojolearn.RNNClassifier]
+REGRESSORS = [mojolearn.GRURegressor, mojolearn.LSTMRegressor, mojolearn.RNNRegressor]
+
+
+@pytest.mark.parametrize("device", SIDES)
+@pytest.mark.parametrize("cls", CLASSIFIERS)
+@pytest.mark.parametrize("count", [N - 1, N + 1])
+def test_classifier_refuses_a_y_of_another_length(device, cls, count):
+    x, _, ys = _data()
+    y = np.resize(ys[:, -1], count)
+    with pytest.raises(ValueError, match=f"y must hold {N} labels, got {count}"):
+        _side(cls, device).fit(x, y)
+
+
+@pytest.mark.parametrize("device", SIDES)
+@pytest.mark.parametrize("cls", CLASSIFIERS + REGRESSORS)
+@pytest.mark.parametrize("shape", [(0, T, D), (N, 0, D)])
+def test_predict_refuses_an_x_without_a_sample_or_a_step(device, cls, shape):
+    x, y, ys = _data()
+    m = _side(cls, device).fit(x, ys[:, -1] if cls in CLASSIFIERS else y)
+    with pytest.raises(ValueError, match="X needs at least one sample and one time step"):
+        m.predict(np.zeros(shape, np.float32))
+    with pytest.raises(ValueError, match="X needs at least one sample and one time step"):
+        m.hidden_sequence(np.zeros(shape, np.float32))
+
+
+@pytest.mark.parametrize("device", SIDES)
+@pytest.mark.parametrize("cls", CLASSIFIERS + REGRESSORS)
+def test_one_sequence_of_one_step_fits_and_predicts(device, cls):
+    x, y, ys = _data()
+    target = ys[:, -1] if cls in CLASSIFIERS else y
+    m = _side(cls, device).fit(x[:, :1], target)
+    out = np.asarray(m.predict(x[:1, :1]))
+    assert out.shape[0] == 1
+    # a Fortran-ordered and a strided X give the C-ordered X's answer
+    np.testing.assert_array_equal(np.asarray(m.predict(np.asfortranarray(x))), np.asarray(m.predict(x)))
+    np.testing.assert_array_equal(np.asarray(m.predict(x[::2])), np.asarray(m.predict(np.ascontiguousarray(x[::2]))))

@@ -195,12 +195,12 @@ def xseq_run_rnn_gates(cell: Int) -> Int:
 
 def xseq_run_rnn_rank_check(rank: Int) raises:
     if rank != 3:
-        raise Error("X must be 3-D: (n_samples, n_timesteps, n_features)")
+        raise Error("ValueError: X must be 3-D: (n_samples, n_timesteps, n_features)")
 
 
 def xseq_run_rnn_dims_check(n: Int, steps_t: Int) raises:
     if n < 1 or steps_t < 1:
-        raise Error("X needs at least one sample and one time step")
+        raise Error("ValueError: X needs at least one sample and one time step")
 
 
 def xseq_run_rnn_param_count(gates: Int, d: Int, hidden: Int, layers: Int, outputs: Int) -> Int:

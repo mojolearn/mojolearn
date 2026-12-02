@@ -505,6 +505,29 @@ fi
 say "shardcheck exited $src"
 
 disk_line shardcheck
+PHASE=edgeshapes
+# THE EDGE-SHAPE SWEEPS (Andrew 2026-12-02: once per release, here and in the release CPU gate
+# tools/qualify_release_host_boundary.py, never on measurement, development or lane builds): every
+# tools/ops/edge_shapes_<share>.py runs the share's public estimators on degenerate shapes (one row, one column,
+# one step, F order, strided, float64, one class, ...) with device="cpu" and the default device, from the exact
+# wheel bytes in the shardcheck phase's venv (NumPy already in it). Tiny inputs, parallel across the cores; one
+# line per case and a last line "EDGE-SHAPES share=<x> pass=.. refused=.. fail=..". Any FAIL fails the job.
+erc=0
+if [ "$src" = 0 ] && [ -x "$shpy" ]; then
+    mkdir -p "$GATE_WORK/out/edgeshapes"
+    for sweep in tools/ops/edge_shapes_*.py; do
+        [ -e "$sweep" ] || continue
+        share=$(basename "$sweep" .py); share=${share#edge_shapes_}
+        "$shpy" "$sweep" > "$GATE_WORK/out/edgeshapes/$share.log" 2>&1 || erc=$?
+        grep -E '^EDGE-SHAPES' "$GATE_WORK/out/edgeshapes/$share.log" | tail -n 1 \
+            || tail -n 3 "$GATE_WORK/out/edgeshapes/$share.log"
+    done
+else
+    say "edgeshapes: no installed wheel venv (shardcheck phase exited $src): FAIL"
+    erc=2
+fi
+say "edgeshapes exited $erc"
+disk_line edgeshapes
 PHASE=gate
 grc=0
 if [ "${GATE_UNITS:-0}" = 1 ]; then
@@ -610,6 +633,8 @@ PHASE=hard-done
 [ "$grc" != 0 ] || grc=$irc
 # ... and the one-GPU multi-device gate's (phase shardcheck, unconditional)
 [ "$grc" != 0 ] || grc=$src
+# ... and the edge-shape sweeps' (phase edgeshapes, once per release)
+[ "$grc" != 0 ] || grc=$erc
 # Settled: the reports go home NOW (a `hard` ring-slot upload; the manifest stays `running`), so the release judges
 # the HARD parts and goes on while this box runs the smoke. gate-hard.json is the marker tools/ops/release_gate.py
 # waits for; the final upload at exit carries the same reports plus out/measuresmoke/.
