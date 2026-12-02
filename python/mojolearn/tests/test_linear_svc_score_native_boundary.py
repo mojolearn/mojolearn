@@ -3,7 +3,6 @@ import numpy as np
 import pytest
 
 from mojolearn.svm import LinearSVC
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 __mojolearn_user_boundary__ = True
 
@@ -89,14 +88,16 @@ def test_svc_score_native_metrics_factory_refuses_python_callback(fitted, monkey
     assert calls == []
 
 
-@pytest.mark.parametrize("ranges,out_entry", [("1", True), ("0", True), ("0", False)])
-def test_svc_score_preserves_count_transfer_switches(fitted, monkeypatch, request, ranges, out_entry):
+@pytest.mark.parametrize("ranges_entry,out_entry", [(True, True), (False, True), (False, False)])
+def test_svc_score_preserves_count_transfer_routes(fitted, monkeypatch, ranges_entry, out_entry):
+    # The image's routes decide the transfer (MOJOLEARN_ARENA_RANGES deleted 2026-12-02): an image
+    # without the range entry, then without the output-range entry too.
     from mojolearn import _expansion_metrics
 
-    if not fresh_node(request, {"MOJOLEARN_ARENA_RANGES": ranges}):
-        return
+    context = _expansion_metrics._PROG_CONTEXT
+    entries = context["prog_bindings"][context["backend_fields"]["_DEFAULT_MODE"]]
+    if not ranges_entry:
+        monkeypatch.setitem(entries, "x_metrics_run_ranges", None)
     if not out_entry:
-        context = _expansion_metrics._PROG_CONTEXT
-        entries = context["prog_bindings"][context["backend_fields"]["_DEFAULT_MODE"]]
         monkeypatch.setitem(entries, "x_metrics_run_out", None)
     assert fitted.score(_query(), [-5, 999]) == 0.5

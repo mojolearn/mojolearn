@@ -116,8 +116,8 @@ struct ImpTransformRequest(Copyable, Movable):
     # `x`: the admitted float32 rows; `mask`: cells equal to `missing` become
     # NaN first. `fit_x`: the fitted rows (`fit_rows` x `features`). `dst`:
     # the public result, `rows` x `imp_result_columns(...)` float32.
-    # `uncompact` / `old_items`: the import-time arms MOJOLEARN_XN_UNCOMPACT_IMPUTE
-    # and MOJOLEARN_XN_OLD_ITEMS. `keep_empty`: keep_empty_features.
+    # `uncompact`: the import-time arm MOJOLEARN_XN_UNCOMPACT_IMPUTE.
+    # `keep_empty`: keep_empty_features.
     var x: Int
     var fit_x: Int
     var dst: Int
@@ -129,7 +129,6 @@ struct ImpTransformRequest(Copyable, Movable):
     var mask: Bool
     var missing: Float64
     var uncompact: Bool
-    var old_items: Bool
     var keep_empty: Bool
 
 
@@ -198,7 +197,7 @@ def imp_transform_run(driver: XnDriver, request: ImpTransformRequest, columns: I
         if missing_cells != 0:
             var a: Array[Int, 4] = [Int(cells.unsafe_ptr()), source, request.fit_x, imputed]
             var p: Array[Int, 6] = [n, request.fit_rows, d, request.neighbors, distance, missing_cells]
-            _ = driver.run(imp_cells_operation(request.old_items), a, p, no_f)
+            _ = driver.run(imp_cells_operation(), a, p, no_f)
         elif count != 0:
             imp_copy_rows(driver, source, imputed, n, d)
         _ = cells^

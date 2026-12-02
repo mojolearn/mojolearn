@@ -56,8 +56,7 @@ from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
 
 def metric_program_reads_slots(binding: PythonObject, mode: PythonObject, context: PythonObject) raises -> Bool:
     """Whether the x_metrics program image `mode` names reads the metrics
-    image's store in place: it has the store (on either arm of
-    `MOJOLEARN_ARENA_RANGES`, lane vdf-xm-wire4) and is of the same
+    image's store in place: it has the store and is of the same
     tier and vendor as the metrics image (`metrics_cluster_key`). Asked
     inside `resident()` only (lane vdf-xm-wire2; shared here by lane
     vdf-xm-wire3)."""

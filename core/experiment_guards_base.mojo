@@ -251,6 +251,19 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF.ab-outcome-3.patch
     comptime assert not is_defined["MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF"](), "removed 2026-11-24 (lane/o3-prep of ab-outcome-3, A/B nvc-ab-20261124T115722Z-d8f8b2 NVIDIA L40S, wheel 4519097d380a, job nvc1-0003, one run per arm): XPREP_FAST_SORT_QUAD_OFF (one bitonic pass per global stride in sort_cols_device instead of two strides a pass) was no faster: 16 cells, median 1.00, 0.95..1.02; the two-stride passes stay the default, the single pass only for the last stride above the tile; code at f0ddedf522; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_FAST_SORT_QUAD_OFF.ab-outcome-3.patch"
     # ---- end lane ab-outcome-3 / o3-prep
+    # Lane owed-deletions (2026-12-02): run-time switches with no A/B recorded four weeks after they merged
+    # (AGENTS.md "An unmeasured arm is deleted"); an environment variable has no define, so the refusal is of a
+    # define of the same name. See docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm) deleted 2026-12-02 by 91975fa5b4 (lane owed-deletions); code recoverable at 3599ba38a4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
+    comptime assert not is_defined["MOJOLEARN_SCALER_DIRECT"](), "removed 2026-12-02 (lane owed-deletions, 91975fa5b4): SCALER_DIRECT was a run-time switch with no A/B recorded in four weeks; the direct scaler route is decided by the image alone; the default path is unchanged (no bits change); code recoverable at 3599ba38a4; see docs/TOMBSTONES.md"
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm) deleted 2026-12-02 by f40496d988 (lane owed-deletions); code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    comptime assert not is_defined["MOJOLEARN_ARENA_RANGES"](), "removed 2026-12-02 (lane owed-deletions, f40496d988): ARENA_RANGES was a run-time switch with no A/B recorded in four weeks; the ranges runner is the route wherever the image has it; the whole-arena slot forms went with it; the default path is unchanged (no bits change); code recoverable at 91975fa5b4; see docs/TOMBSTONES.md"
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm) deleted 2026-12-02 by 6fb65d616c (lane owed-deletions); code recoverable at f40496d988.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
+    comptime assert not is_defined["MOJOLEARN_XPREP_BLOCKED"](), "removed 2026-12-02 (lane owed-deletions, 6fb65d616c): XPREP_BLOCKED was a run-time switch with no A/B recorded in four weeks; the blocked folds are the route wherever the image has them; the default path is unchanged (no bits change); code recoverable at f40496d988; see docs/TOMBSTONES.md"
+    # ---- end lane owed-deletions
     return True
 
 

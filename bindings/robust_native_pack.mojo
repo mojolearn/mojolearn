@@ -26,7 +26,6 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
 from gemm.f16_widen import f16_bits_to_f32
 from bindings.py_optional import py_or_none, py_present
-from core.env_switches import xprep_blocked_on
 from bindings.scaler_route_unpack import (
     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_numeric_mode_used, scaler_route_held,
     scaler_held_flags, scaler_held_caps, ScalerHeld, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH,
@@ -139,11 +138,12 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
         select = vendor is not None and String(py_call(vendor)) == "metal"
     # Preserve the existing 2048-row statistics blocks and optional radix
     # quantile selection; no benchmark dimension selects a route.
-    var blocked = xprep_blocked_on()
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var blocks = (n+2047)//2048
     var work = xprep_r3("work")
     var sort_words = 0 if select else n*d
-    var part_words = 5*blocks*d if blocked else 0
+    var part_words = 5*blocks*d
     var scratch = sort_words+part_words if work else 0
     var sorted = n*d
     var stats = n*d+(0 if work else sort_words)
@@ -177,7 +177,7 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
     _ = fraction_values  # keep the Python object alive through the native call above
     var inputs = Python.tuple(Python.tuple(0,values),Python.tuple(fractions,Python.tuple(0,fraction_values,PythonObject(None),3,1)))
     var program = List[Int32]()
-    _robust_fit_program(program,select,blocked,unit,fused,centering,scaling,n,d,blocks,sorted,part,stats,fractions,q,center,scale,dest)
+    _robust_fit_program(program,select,True,unit,fused,centering,scaling,n,d,blocks,sorted,part,stats,fractions,q,center,scale,dest)
     xprep_run_caps(arena,host,scratch,PythonObject(None),0,program^,inputs,entries,context,scaler_held_caps(held))
     var scaled = xprep_take(arena[0],dest,n,d,context["output_context"]) if fused else PythonObject(None)
     py_setitem(fields,"center_",xprep_take(arena[0],center,d,0,context["output_context"]) if centering else PythonObject(None))

@@ -60,27 +60,6 @@ def _merge_pairs(var pairs: List[Int]) -> List[Int32]:
     return out^
 
 
-def _whole_arena_spans(ins: List[Int32], size: Int) raises -> List[Int32]:
-    # The whole-arena slot form's input spans (lane vdf-xm-wire4): the store
-    # slot spans of `ins` kept, every other word of the `size`-word arena one
-    # host span between them (what `MP_RUN` uploads, the slots excepted).
-    var whole = List[Int32]()
-    var at = 0
-    for i in range(len(ins) // 3):  # driver-loop: over the program's input spans
-        var lo = Int(ins[3 * i])
-        var hi = Int(ins[3 * i + 1])
-        var src = Int(ins[3 * i + 2])
-        if src < 0:
-            continue
-        if lo > at:
-            _add_input(whole, at, lo, -1)
-        _add_input(whole, lo, hi, src)
-        at = hi
-    if at < size:
-        _add_input(whole, at, size, -1)
-    return whole^
-
-
 def _pad(var words: List[Int32], fill: List[Int32]) -> List[Int32]:
     # A packed descriptor list is never empty (the entry reads a pointer).
     if len(words) == 0:
@@ -222,21 +201,12 @@ struct MetricArenaOwner(Copyable, Movable):
 def metrics_plan_execute(entry: NativeDescriptorCall, plan: MetricProgramPlan, inputs: List[MetricProgramInput],
                          ranges_on: Bool, output_ranges: Bool) raises -> MetricArenaOwner:
     """RUN: copy the inputs into a fresh arena and run the plan's stages.
-    `ranges_on`: MOJOLEARN_ARENA_RANGES and the image has the range route
-    (device images; MP_CAPABILITIES is read here as well); `output_ranges`:
-    the image has the output-range route. An input with a store `slot` is
-    not copied: its range names the slot, and the range route copies it
-    device to device (it never reaches the host arena). No Python object is
-    read.
-
-    `MOJOLEARN_ARENA_RANGES=0` (the whole-arena A/B arm) with a store slot
-    (lane vdf-xm-wire4): the whole-arena slot form. Every host word of the
-    arena goes up (the whole arena but the slot spans, as `MP_RUN` uploads
-    it), the slot spans are copied device to device, and the download is the
-    whole-arena arm's (the declared outputs with the output-range route, else
-    the whole arena). A resident input is never refused or read on the host
-    by one arm and not the other: both arms read it in place, and only the
-    host transfers differ, which is what the switch measures."""
+    `ranges_on`: the image has the range route (device images;
+    MP_CAPABILITIES is read here as well); `output_ranges`: the image has the
+    output-range route. An input with a store `slot` is not copied: its range
+    names the slot, and the range route copies it device to device (it never
+    reaches the host arena); only the range route reads a slot. No Python
+    object is read."""
     var ranges = ranges_on and (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_RANGES) != 0
     var arena = MetricArenaOwner(plan.size)
     var base = arena.base()
@@ -247,7 +217,7 @@ def metrics_plan_execute(entry: NativeDescriptorCall, plan: MetricProgramPlan, i
         if record.words == 0:
             continue
         if record.slot >= 0:
-            # a resident input: the range entry reads a store slot (on either arm of the switch)
+            # a resident input: the range entry reads a store slot
             any_slot = True
             _add_input(ins, record.offset, record.offset + record.words, record.slot)
             continue
@@ -259,17 +229,15 @@ def metrics_plan_execute(entry: NativeDescriptorCall, plan: MetricProgramPlan, i
     var nst = len(plan.stages) // _STAGE_WORDS
     var pa = Int(plan.stages.unsafe_ptr())
     var size = plan.size
-    var whole_slots = any_slot and not ranges
-    if whole_slots:
-        # the whole-arena slot form (see above): only the range entry reads a slot
-        if (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_RANGES) == 0:
-            raise Error("RuntimeError: x_metrics: a device-resident input needs the image's range route")
-        ins = _whole_arena_spans(ins, size)
-    if ranges or whole_slots:
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    # (the whole-arena slot form, which served only the switch's off arm, went with it)
+    if any_slot and not ranges:
+        raise Error("RuntimeError: x_metrics: a device-resident input needs the image's range route")
+    if ranges:
         # the shared ranges runner (x_prep/arena_io.mojo): only the inputs go
-        # up, only the outputs come back (ranges on); the whole arena's host
-        # words up and the whole-arena arm's download (the slot form)
-        var outs = merged.copy() if known and (ranges or output_ranges) else [Int32(0), Int32(size), Int32(-1), Int32(1)]
+        # up, only the outputs come back
+        var outs = merged.copy() if known else [Int32(0), Int32(size), Int32(-1), Int32(1)]
         var n_in = len(ins) // 3
         var n_out = len(outs) // 4
         var ia = _pad(ins.copy(), [Int32(0), Int32(0), Int32(-1)])
@@ -300,11 +268,7 @@ struct MetricRoute(ImplicitlyCopyable, Movable):
     `store` (lane vdf-xm-transport, 2026-11-24): the image has the range
     entry and a resident input store (`MP_HAS_STORE`), so a program input may
     be a store slot (`metric_slots_run`). False for the host column, a
-    CPU-only install and every route built with the three-word form. Lane
-    vdf-xm-wire4: independent of `MOJOLEARN_ARENA_RANGES` (`ranges`), whose
-    off arm reads a slot through the whole-arena slot form
-    (`metrics_plan_execute`); it was `store and ranges`, which refused
-    resident inputs on the off arm and made the A/B unlike for like."""
+    CPU-only install and every route built with the three-word form."""
 
     var program: NativeDescriptorCall
     var ranges: Bool

@@ -9,7 +9,6 @@ from core.linear_model_state import LinearModelState, linear_state_predict_reque
 from core.linear_score_program import LinearR2Layout
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.env_switches import arena_ranges_on
 from x_metrics.descriptor_schema import (
     MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_HAS_RANGES, MP_HAS_STORE, MP_RUN_OUT, MP_RUN_RANGES,
     MP_DEV_FIRST_NONFINITE,
@@ -72,8 +71,9 @@ def linear_r2_sums(entry: NativeDescriptorCall, layout: LinearR2Layout, address:
         raise Error("RuntimeError: score mode differs from process default")
     unsafe_memcpy(dest=f32_ptr(address) + layout.y, src=f32_ptr(target), count=rows)
     var inputs: List[Int32] = [0, Int32(2 * rows + 1), -1]
-    var ranges = arena_ranges_on()
-    return linear_r2_execute(entry, layout, address, inputs, ranges)
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    return linear_r2_execute(entry, layout, address, inputs, True)
 
 
 def linear_r2_finish(entry: NativeDescriptorCall, layout: LinearR2Layout, address: Int,

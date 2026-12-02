@@ -9,8 +9,7 @@ Three pieces every arena family shares:
    (`upload_ranges`, `download_ranges`) moves only those: the other words
    are zeroed on the device (as the host arena's words arrive zeroed) and
    never come back. x_metrics (`x_metrics_run_ranges`) and x_prep
-   (`x_prep_run_ranges`) run on it; `MOJOLEARN_ARENA_RANGES=0` sends both
-   back to the whole-arena entries (the A/B arm). The range descriptors are
+   (`x_prep_run_ranges`) run on it wherever the image has them. The range descriptors are
    laid out by the native program runner, `bindings/arena_prog_native_door.mojo`
    (lane migrate-prog-staging), which every `_Prog.run` calls once.
 

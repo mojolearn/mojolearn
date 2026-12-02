@@ -2,7 +2,6 @@
 """Frozen b32103c00 Python paths of PageRank.fit, Louvain.fit/fit_predict,
 connected_components and SVGP.fit/predict/score, used only as an independent
 test oracle for their one-call native doors (lane native-neighbors-20261024)."""
-import os
 import struct
 
 import mojolearn
@@ -13,7 +12,6 @@ from mojolearn.tests._typed_input import f32_dense as _f32, f32_1d as _f32_1d, i
 
 # Local copies of the product's python/mojolearn/_expansion_neighbors.py helpers and flags.
 _U_IDENTITY = 6  # position 6 of `_U_EXP, _U_LOG, _U_SQRT, _U_TANH, _U_COS, _U_SIN, _U_IDENTITY, _U_RECIP = range(8)`
-_OLD_ITEMS = os.environ.get("MOJOLEARN_XN_OLD_ITEMS", "") == "1"
 
 
 def _take_rows(self, X, rows):
@@ -480,7 +478,7 @@ def svgp_predict_f(self, X):
     """
     Q = _f32(X)
     M = self.Z_.shape[0]
-    if not _OLD_ITEMS and Q.shape[0]:
+    if Q.shape[0]:
         # the fused chain (lane/py-dn-kern): Ksu, the mean and the
         # variance per row tile on the device (`xn_svgp_predict`)
         nq = Q.shape[0]

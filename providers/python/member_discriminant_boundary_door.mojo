@@ -34,7 +34,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_classify_prog_door import f32_input
 from bindings.prep_classify_common_door import (
-    cls_mode, cls_float, cls_repr, blocked, float_list, check_priors, classical_shared, cls_da_mode,
+    cls_mode, cls_float, cls_repr, float_list, check_priors, classical_shared, cls_da_mode,
     da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
 )
 from bindings.prep_classify_prog_run import CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN
@@ -106,7 +106,7 @@ def discriminant_member_admit(model: PythonObject, fields: PythonObject, kind: I
             raise Error("mojolearn: " + who + ": number of priors must match number of classes")
         check_priors(priors, who, False)
     var mode = cls_mode(context)
-    _route(model, mode, blocked(), context, owner)
+    _route(model, mode, context, owner)
     var da = cls_da_mode(mode, context)
     var words = List[Float64](length=DA_PARAM_HEAD + len(priors), fill=0.0)
     words[0] = Float64(kind)

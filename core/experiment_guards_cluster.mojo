@@ -649,6 +649,13 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DBSCAN_FAST_BRUTE_EPS_FILTER.ab-outcome-4.patch
     comptime assert not is_defined["MOJOLEARN_DBSCAN_FAST_BRUTE_EPS_FILTER"](), "removed 2026-11-24 (lane/ab-outcome-4, A/B nvc-ab-20261124T182912Z-977cc8 NVIDIA L40S, wheel 71db45de5d, job nvc1-0004, one run per arm): SPLIT by width (istella full 220 features 0.58, taxi full 11 features 0.99, taxi 250000 1.12); the GEMM filter is the default from DBF_MIN_FEATURES = 50 features by the per-pair cost rule dbf_filter_pays (dbscan/impl/brute_eps_filter.mojo); drop the define; code at 2631af4005; see docs/TOMBSTONES.md"
     # ---- end lane ab-outcome-4
+    # Lane owed-deletions (2026-12-02): run-time switches with no A/B recorded four weeks after they merged
+    # (AGENTS.md "An unmeasured arm is deleted"); an environment variable has no define, so the refusal is of a
+    # define of the same name. See docs/TOMBSTONES.md.
+    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured run-time arm) deleted 2026-12-02 by e148ad19ff (lane owed-deletions); code recoverable at 3758b6481a.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
+    comptime assert not is_defined["MOJOLEARN_XN_OLD_ITEMS"](), "removed 2026-12-02 (lane owed-deletions, e148ad19ff): XN_OLD_ITEMS was a run-time switch with no A/B recorded in four weeks; the tiled, resident and fused x_neighbors forms are the only forms; the default path is unchanged (no bits change); code recoverable at 3758b6481a; see docs/TOMBSTONES.md"
+    # ---- end lane owed-deletions
     return True
 
 

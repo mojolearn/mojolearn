@@ -6,11 +6,10 @@ move no bit.
 `x_prep/arena_io.mojo` uploads only an arena program's input words (the rest
 is zeroed on the device) and downloads only its outputs; `DeviceCache` /
 `resident()` keep a big input on the device between programs. Every x_prep
-and x_metrics program below runs three ways on the GPU binding: the
-whole-arena entries (`MOJOLEARN_ARENA_RANGES=0`), the ranges entries, and
-the ranges entries inside `resident()` (every x_prep input resident, the battery
+and x_metrics program below runs two ways on the GPU binding: the
+ranges entries and the ranges entries inside `resident()` (every x_prep input resident, the battery
 run twice so the second pass re-uses the device copies; x_metrics programs
-have no resident store and copy their inputs). All three must return the
+have no resident store and copy their inputs). Both must return the
 same bytes, and the store must hold nothing after the block.
 
     .pixi/envs/test/bin/python -m pytest python/mojolearn/tests/test_arena_ranges.py -q
@@ -23,7 +22,6 @@ import pytest
 from mojolearn import _arena_io
 from mojolearn import _backend
 from mojolearn import _expansion_prep as XP
-from mojolearn.tests._fresh_env import fresh_value
 
 
 def _digest(v):
@@ -99,8 +97,7 @@ def _gpu_ranges():
 
 
 def _arms():
-    """One process's arms under its MOJOLEARN_ARENA_RANGES (read once per process): the battery
-    outside any scope, then twice inside `resident()`, with the scope's counters and live slots.
+    """The battery outside any scope, then twice inside `resident()`, with the scope's counters and live slots.
     None on a process without the GPU ranges entries."""
     b = _gpu_ranges()
     if b is None:
@@ -118,34 +115,17 @@ def _arms():
 
 
 def test_ranges_and_resident_move_no_bit():
-    off = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "0"})
-    if off is None:
+    on = _arms()
+    if on is None:
         pytest.skip("no GPU binding with the ranges entries in this process")
-    on = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "1"})
-    whole = off["plain"]
-    for arm, got in (("ranges", on["plain"]), ("resident", on["res1"]), ("resident second pass", on["res2"])):
+    whole = on["plain"]
+    for arm, got in (("resident", on["res1"]), ("resident second pass", on["res2"])):
         assert got == whole, (arm, [n for (n, a), (_, c) in zip(whole, got) if a != c])
     stats = on["stats"]
     assert stats and all(u > 0 for u, _ in stats), stats
     assert all(h > 0 for _, h in stats), stats
     assert on["live_inside"] > 0, on["live_inside"]
     assert on["live_after"] == 0, on["live_after"]
-
-
-def test_ranges_off_reads_resident_slots():
-    # The switch is an A/B arm (lane vdf-tail-b): with it off, inside resident(), the x_prep runner reads
-    # the inputs the scope keeps from their slots (the range runner's whole-arena form) instead of copying
-    # them from the host; same bytes as the whole-arena run outside the scope, every slot freed.
-    off = fresh_value(__name__, "_arms", {"MOJOLEARN_ARENA_RANGES": "0"})
-    if off is None:
-        pytest.skip("no GPU binding with the ranges entries in this process")
-    whole = off["plain"]
-    for arm, got in (("ranges off, resident", off["res1"]), ("ranges off, resident second pass", off["res2"])):
-        assert got == whole, (arm, [n for (n, a), (_, c) in zip(whole, got) if a != c])
-    stats = off["stats"]
-    assert stats and any(h > 0 for _, h in stats), stats
-    assert off["live_inside"] > 0, off["live_inside"]
-    assert off["live_after"] == 0, off["live_after"]
 
 
 def test_device_cache_frees_deterministically():

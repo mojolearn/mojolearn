@@ -37,7 +37,6 @@ from bindings.scaler_route_unpack import (
     ScalerHeld, SCALER_CAP_TRANSPORT, SCALER_CAP_KERNEL, SCALER_CAP_KERNEL_DIRECT, SCALER_CAP_STANDARD_FIT,
 )
 from bindings.py_balanced import py_item
-from core.env_switches import scaler_direct_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -121,8 +120,9 @@ struct ScalerDoorCalls(ScalerCalls, Movable):
             var a: Array[Int, 0] = []
             var p: Array[Int, 0] = []
             var f: Array[Float64, 0] = []
-            direct = (scaler_direct_on()
-                      and entry_ref_call(scaler, SCALER_OP_DIRECT, a, p, f) == 1)
+            # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+            # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
+            direct = entry_ref_call(scaler, SCALER_OP_DIRECT, a, p, f) == 1
         self.table = ScalerTableCalls(scaler, xp_transport_ref(key), direct)
         self.has_table = table_kernels
         self.entries = entries
@@ -130,9 +130,8 @@ struct ScalerDoorCalls(ScalerCalls, Movable):
     def __init__(out self, entries: PythonObject, held: ScalerHeld, table_kernels: Bool):
         """From an estimator's device route (bindings/scaler_route_unpack.mojo):
         the two table entries and the image's direct answer were resolved
-        once per estimator; only the run-time switch is read here."""
-        var direct = (table_kernels and (held.flags & SCALER_CAP_KERNEL_DIRECT) != 0
-                      and scaler_direct_on())
+        once per estimator."""
+        var direct = table_kernels and (held.flags & SCALER_CAP_KERNEL_DIRECT) != 0
         self.table = ScalerTableCalls(held.kernel, held.transport, direct)
         self.has_table = table_kernels
         self.entries = entries

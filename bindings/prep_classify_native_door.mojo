@@ -55,7 +55,7 @@ from bindings.prep_classify_prog_run import (
 from bindings.prep_classify_common_door import (
     XIn, CsrIn, PartialCodes, cls_builtins, cls_name, cls_repr, cls_str, cls_kind, cls_mode, cls_requested_mode, cls_entry,
     cls_vendor_used, cls_numeric_mode_used,
-    idn_int, classical_shared, blocked, check_fitted, check_width, cls_x2d, is_sparse, csr_input, csr_dense_x,
+    idn_int, classical_shared, check_fitted, check_width, cls_x2d, is_sparse, csr_input, csr_dense_x,
     float_list, given_priors, is_real, cls_float, cls_da_mode,
     da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
     nb_onepass, encode_y, partial_codes, partial_labels, own_partial_labels, partial_refuse,
@@ -283,7 +283,7 @@ def _base_scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kin
     var attrs = _score_attrs(kind, fields, K, context)
     var p64 = (want & W_PROBA) != 0 and _proba64_on(mode, context)
     var o = cls_score_program(pr.program, attrs.kind, xo, n, d, K, attrs.words(0), attrs.words(1), attrs.words(2),
-                              want, p64, pair, attrs.kind == CLS_KIND_CAT and blocked(), attrs.has_threshold,
+                              want, p64, pair, attrs.kind == CLS_KIND_CAT, attrs.has_threshold,
                               attrs.threshold, attrs.cmax)
     if xo == NONE:
         pr.own(x_owner)
@@ -459,10 +459,11 @@ def _gnb_fit(model: PythonObject, fields: PythonObject, args: PythonObject, cont
     var priors = List[Float64]()
     if has_priors:
         priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
-    var is_blocked = blocked()
-    var onepass = is_blocked and (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
+    var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
     var pr = ClsProg(model)
-    var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors, is_blocked,
+    var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors, True,
                                 onepass)
     pr.own(arr.value)
     pr.own(codes)
@@ -512,11 +513,12 @@ def _gnb_partial_fit(model: PythonObject, fields: PythonObject, args: PythonObje
     var priors = List[Float64]()
     if has_priors:
         priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
-    var is_blocked = blocked()
-    var onepass = is_blocked and (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
+    var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
     var pr = ClsProg(model)
     var o = cls_gnb_partial_program(pr.program, n, d, K, labels, var_smoothing, w is not None, prev, has_priors,
-                                    priors, is_blocked, onepass)
+                                    priors, True, onepass)
     pr.own(arr.value)
     own_partial_labels(pr, pc)
     if w is not None:
@@ -621,7 +623,7 @@ def _fit_counts(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind
     var threshold = cls_float(binarize) if has_threshold else 0.0
     var prior = _dnb_prior(fields, K, cls_name(model), context)
     var c = cls_dnb_counts(pr.program, _kind_word(kind), xo, n, d, K, w is not None, has_threshold, threshold,
-                           nb_onepass(mode, context), blocked(), prior.choice, prior.priors)
+                           nb_onepass(mode, context), True, prior.choice, prior.priors)
     if xo == NONE:
         pr.own(x_owner)
     if w is not None:
@@ -776,7 +778,7 @@ def _dnb_partial_fit(model: PythonObject, fields: PythonObject, kind: String, ar
     var prior = _dnb_prior(fields, K, cls_name(model), context)
     var pr = ClsProg(model)
     var o = cls_dnb_partial_program(pr.program, _kind_word(kind), n, d, K, labels, w is not None, has_threshold,
-                                    threshold, onepass, blocked(), prev, prior.choice, prior.priors)
+                                    threshold, onepass, True, prev, prior.choice, prior.priors)
     pr.own(arr.value)
     if w is not None:
         pr.own(w)
@@ -859,10 +861,11 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
     if merge:
         _prev_block(fields, "class_count_", prev_words, prev_owners, context)
     var prior = _dnb_prior(fields, K, "CategoricalNB", context)
-    var is_blocked = blocked()
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     var pr = ClsProg(model)
     var o = cls_cat_count_program(pr.program, n, d, K, labels, weighted, prev_words[0] if merge else 0, merge,
-                                  prior.choice, prior.priors, is_blocked)
+                                  prior.choice, prior.priors, True)
     pr.own(arr.value)
     own_partial_labels(pr, pc)
     if weighted:
@@ -897,7 +900,7 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
     var q = ClsProg(model)
     var t = cls_cat_table_program(q.program, n, d, K, labels, ncat, cmax, cls_float(py_item(fields, nk[].k_alpha)),
                                   weighted, merge, prev_cmax, table_words[0] if len(table_words) > 0 else 0,
-                                  is_blocked)
+                                  True)
     q.own(arr.value)
     own_partial_labels(q, pc)
     q.own(class_count)

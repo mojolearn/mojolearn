@@ -27,7 +27,6 @@ from x_prep.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANG
 from bindings.arena_prog_run import _add_input, _merge_pairs, _pad
 from core.entry_table import entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, ARENA_HANDLE_NONE, DeviceCacheState, arena_handle
-from core.env_switches import arena_ranges_on
 from bindings.arena_cache_run import (
     ArenaCachePut, arena_cache_upload, arena_cache_drop, arena_scope_cache, arena_scope_cache_found,
     arena_scope_floor,
@@ -297,8 +296,8 @@ comptime CLS_INPUT_DIRECT = 2    # put from its own buffer into a slot this run 
 @fieldwise_init
 struct ClsRunPlan(ImplicitlyCopyable, Movable):
     """The selected image as one run reads it: its x_prep transport entry and
-    its capabilities (`has_ranges` is the `x_prep_run_ranges` entry alone; the
-    MOJOLEARN_ARENA_RANGES switch is read by `cls_run_route`). `dev_store`:
+    its capabilities (`has_ranges` is the `x_prep_run_ranges` entry).
+    `dev_store`:
     both `x_prep_dev_put` and `x_prep_dev_free`. `take_rows`: those two and
     `x_prep_dev_take_rows`."""
     var key: EntryRef
@@ -317,7 +316,9 @@ def cls_run_route(plan: ClsRunPlan, program: ClsProgram) raises -> ClsRoute:
     var dev_scratch = sc > 0 and (plan.has_out or has_scratch_entry)
     if program.size + sc > CLS_INT32_MAX:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    var ranges = (dev_scratch or sc == 0) and plan.has_ranges and arena_ranges_on()
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    var ranges = (dev_scratch or sc == 0) and plan.has_ranges
     return ClsRoute(dev_scratch, plan.has_out, ranges)
 
 
@@ -728,7 +729,8 @@ def cls_gnb_fit_program(mut program: ClsProgram, n: Int, d: Int, K: Int, weighte
     """The GaussianNB fit program. Buffer records, in order: X (n * d
     float32), the class codes (n int32), then the sample weights
     (max(n, 1) float32) when `weighted`. `priors`: the checked `priors`
-    parameter when `has_priors`. `blocked`: MOJOLEARN_XPREP_BLOCKED;
+    parameter when `has_priors`. `blocked`: the blocked order (every
+    product caller; the native checks also build the unblocked one);
     `onepass`: the image's IDN_CLASS_ONEPASS bit."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
@@ -946,7 +948,7 @@ def cls_dnb_counts(mut program: ClsProgram, kind: Int, xo_in: Int, n: Int, d: In
     (n * d float32; none when the caller staged X at `xo_in`), the sample
     weights (max(n, 1) float32) when `weighted`, the class codes (n int32).
     `has_threshold`: BernoulliNB's `binarize`. `nb_onepass`: the image's
-    IDN_NB_ONEPASS bit under MOJOLEARN_XPREP_BLOCKED (`blocked`)."""
+    IDN_NB_ONEPASS bit (with `blocked`, the blocked order)."""
     var xo = xo_in
     if xo == CLS_NONE:
         xo = cls_buffer(program, n * d)
@@ -1061,10 +1063,9 @@ comptime CLS_LDA_EIGEN = 2
 @fieldwise_init
 struct ClsDaMode(ImplicitlyCopyable, Movable):
     """The image's mode words a discriminant program is laid out from, read
-    once per operation. `stats_blocked`: MOJOLEARN_XPREP_BLOCKED and the
-    IDN_STATS_BLOCKED bit of `x_prep_idn_fam`; `class_onepass`: the same
-    switch and its IDN_CLASS_ONEPASS bit; `gram`: the `x_prep_idn_fam2` word
-    (0 with the switch off, or for an image without it)."""
+    once per operation. `stats_blocked`: the IDN_STATS_BLOCKED bit of
+    `x_prep_idn_fam`; `class_onepass`: its IDN_CLASS_ONEPASS bit; `gram`:
+    the `x_prep_idn_fam2` word (0 for an image without it)."""
     var stats_blocked: Bool
     var class_onepass: Bool
     var gram: Int

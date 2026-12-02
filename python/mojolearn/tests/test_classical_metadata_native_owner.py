@@ -6,7 +6,6 @@ import pytest
 from mojolearn import LinearRegression, Ridge
 from mojolearn._native_classical_bridge import connect
 from mojolearn._verify_native_runtime import audit_native_call
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 ENTRY, CONTEXT = connect(Ridge, LinearRegression)
 
@@ -108,10 +107,7 @@ def test_native_metadata_refuses_python_parameter_protocol_before_hook():
 
 @pytest.mark.parametrize("cls", [Ridge, LinearRegression])
 @pytest.mark.parametrize("case", ["ordinary", "constant", "single_row", "strided", "float64"])
-@pytest.mark.parametrize("ranges", ["0", "1"])
-def test_native_score_preserves_existing_grouped_program_and_independent_value(monkeypatch, request, cls, case, ranges):
-    if not fresh_node(request, {"MOJOLEARN_ARENA_RANGES": ranges}):
-        return
+def test_native_score_preserves_existing_grouped_program_and_independent_value(monkeypatch, request, cls, case):
     rng = np.random.default_rng(319)
     x = rng.normal(size=(35, 3)).astype("f4")
     y = (x @ np.array([0.25, -0.75, 0.5], dtype="f4") + 1.0).astype("f4")

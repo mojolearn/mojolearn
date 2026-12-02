@@ -120,7 +120,6 @@ def polynomial_oracle(source: List[Float32], indices: List[Int32], signs: List[I
 
 def fixture(driver: PCSNativeDriver, unit: Int) raises:
     var profile = unit // 2
-    var old_items = unit % 2 == 0
     var rows = 60 if profile == 0 else (0 if profile == 5 else 2)
     var features = 6 if profile == 0 else (0 if profile == 4 else 2)
     var degree = 1 if profile == 1 else (2 if profile == 2 or profile == 4 else 3)
@@ -182,7 +181,7 @@ def fixture(driver: PCSNativeDriver, unit: Int) raises:
             expected = polynomial_oracle(source, indices, signs, rows, features, plan.augmented,
                 degree, components, gamma, coef0)
         driver.query(plan.query(Int(source.unsafe_ptr()), ia, sa, Int(destination.unsafe_ptr()) + 4,
-            rows, gamma, coef0, old_items))
+            rows, gamma, coef0))
         close_values(destination, expected, rows * components, 1e-3 if profile == 0 else 0.0,
             1e-3 if profile == 0 else 0.0, "PCS independent polynomial oracle")
         guards(destination, "PCS output")

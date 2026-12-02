@@ -122,7 +122,7 @@ def original_case(driver: XnDriver, unit: Int) raises:
     var route = unit % 3
     var source = source_values("fit", 300)
     var original = source.copy()
-    var fitted = LofPlan(60, 60, 5, neighbors, True, route == 2, route == 1)
+    var fitted = LofPlan(60, 60, 5, neighbors, True, route == 2)
     var prefix = String("fit-k") + String(neighbors)
     var reference_distances = reference_values(prefix + "-distances", 60 * neighbors)
     var reference_density = reference_values(prefix + "-density", 60)
@@ -145,7 +145,7 @@ def original_case(driver: XnDriver, unit: Int) raises:
         else:
             var query = source_values("query", 125)
             var before = query.copy()
-            var request = LofPlan(25, 60, 5, 6, False, route == 2, route == 1)
+            var request = LofPlan(25, 60, 5, 6, False, route == 2)
             var query_distances = reference_values("query-distances", 150)
             var query_density = reference_values("query-density", 25)
             var query_scores = reference_values("query-scores", 25)
@@ -175,8 +175,8 @@ def analytic_case(driver: XnDriver, route: Int) raises:
     # follow from points at 0,1,2,9 on a line; no product output is an oracle.
     var source: List[Float32] = [0, 0, 1, 0, 2, 0, 9, 0]
     var query: List[Float32] = [0.5, 0, 8, 0]
-    var fitted = LofPlan(4, 4, 2, 2, True, route == 2, route == 1)
-    var request = LofPlan(2, 4, 2, 2, False, route == 2, route == 1)
+    var fitted = LofPlan(4, 4, 2, 2, True, route == 2)
+    var request = LofPlan(2, 4, 2, 2, False, route == 2)
     var distances: List[Float64] = [1, 2, 1, 1, 1, 2, 7, 8]
     var densities: List[Float64] = [2.0 / 3.0, 0.5, 2.0 / 3.0, 2.0 / 15.0]
     var scores: List[Float64] = [-0.875, -4.0 / 3.0, -0.875, -4.375]
@@ -214,7 +214,7 @@ def finite_case(driver: XnDriver, route: Int) raises:
     var source: List[Float32] = [0, 0, 1, 0, 2, 0, 9, 0]
     source[0] = bitcast[DType.float32](UInt32(0x7FC00042))
     var before = source.copy()
-    var plan = LofPlan(4, 4, 2, 2, True, route == 2, route == 1)
+    var plan = LofPlan(4, 4, 2, 2, True, route == 2)
     try:
         require(plan.query_neighbors(driver, Int(source.unsafe_ptr()), Int(source.unsafe_ptr())) == 1, "LOF deferred NaN status across route")
         unchanged(source, before, "LOF nonfinite source")

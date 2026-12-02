@@ -11,9 +11,7 @@ word as Bool fields, X and the vectors as owners of the door's `EncProg`),
 then one builder here on the typed `EncProgram`, then the typed run, then
 PACK. No builder reads a field, a mode or an entry table. The same
 allocations and stages in the same order as the door's former builders, so
-the bits do not move. The run-time switch MOJOLEARN_XPREP_BLOCKED is read
-here, where the builders read it before (its arm is intact inside RUN). No
-Python import (tools/python_free_dirs.sh).
+the bits do not move. No Python import (tools/python_free_dirs.sh).
 
 Each builder stages one program; the stages themselves are the parallel
 x_prep kernels. Staging is a fixed handful of words per program, so there
@@ -21,7 +19,6 @@ is nothing to split."""
 from bindings.prep_encode_prog_run import EncProgram, enc_input, enc_col_stats
 from bindings.prep_encode_cats_run import cat_i2f_stage
 from core.preprocessing_program import prep_program_stage
-from core.env_switches import xprep_blocked_on
 
 comptime SEL_NONE = -1
 # x_prep stage codes (_expansion_prep._OPS).
@@ -51,11 +48,8 @@ comptime SEL_ROW_BLOCK = 2048
 comptime SEL_CLS_BLOCK_WORDS = 67108864
 
 
-def _blocked() -> Bool:
-    # The run-time switch of the blocked orders (default on).
-    return xprep_blocked_on()
-
-
+# TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
 @fieldwise_init
 struct ScorePlan(Copyable, Movable):
     """Arena offsets of a score program: the d scores, the d p-values and
@@ -99,9 +93,8 @@ def score_classif_stage(mut prog: EncProgram, r: ScoreClassif) -> ScorePlan:
     var sums = prog.alloc(K * d)
     var sc = prog.alloc(d)
     var pv = prog.alloc(d)
-    var blocked = _blocked()
     var nb = (n + SEL_ROW_BLOCK - 1) // SEL_ROW_BLOCK
-    if blocked and r.stats_blocked and nb * K * d <= SEL_CLS_BLOCK_WORDS:
+    if r.stats_blocked and nb * K * d <= SEL_CLS_BLOCK_WORDS:
         var ps = prog.work(nb * K * d)
         var pc = prog.work(nb * K * d)
         var cn = prog.work(K * d)
@@ -130,7 +123,7 @@ def score_classif_stage(mut prog: EncProgram, r: ScoreClassif) -> ScorePlan:
         var neg = prog.alloc(1)
         prep_program_stage(prog.program, SEL_OP_COUNT_NEG, 1, st + 3 * d, d, 1, neg)
         return ScorePlan(sc, pv, neg)
-    if blocked and r.select_blocked:
+    if r.select_blocked:
         var ps = prog.work(nb * d)
         prep_program_stage(prog.program, SEL_OP_FCB_PART, nb * d, xo, n, d, yo, mean, ps, nb)
         prep_program_stage(prog.program, SEL_OP_FCB_FIN, d, ps, n, d, nb, K, cnt, mean, sc, pv)
@@ -165,7 +158,7 @@ def score_pearson_stage(mut prog: EncProgram, r: ScorePearson) -> ScorePlan:
     var co = prog.alloc(d)
     var center = 1 if r.center else 0
     var finite = 1 if r.force_finite else 0
-    if _blocked() and r.select_blocked:
+    if r.select_blocked:
         var nb = (n + SEL_ROW_BLOCK - 1) // SEL_ROW_BLOCK
         # no mean words unless centred
         var mx = SEL_NONE

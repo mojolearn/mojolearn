@@ -105,7 +105,6 @@ from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.resident_upload_count import RUC_ISOTONIC, RUC_X_LINEAR, resident_upload_note
-from core.env_switches import x_linear_enetcv_fast_on, x_linear_gram_sse_on, x_linear_sgd_chunk
 
 
 struct _LinearContext(Defaultable, Movable):
@@ -521,7 +520,7 @@ def bayes_step_kernel(fw: FP, res: FP, fp: FP, d: Int32, nb: Int32, parts: FP, s
 #: - ev_k z_k^2), z_k = vty_k / (ev_k+ + lam/alpha)) in place of the row
 #: pass (`bayes_resid_kernel` + `bayes_part_kernel`): O(d) an iteration on
 #: one thread. yy = |y - ym|^2 once, on the grid (`bayes_yy_parts_kernel`).
-#: hip[5] turns it on (`MOJOLEARN_X_LINEAR_GRAM_SSE=0` is the A/B arm).
+#: hip[5] turns it on (always, on that build; the run-time off-switch was deleted 2026-12-02).
 #: IDENTICAL and the other vendors never compile it.
 def bayes_yy_parts_kernel(y: FP, n: Int32, state: FP, parts: FP, wf: IP, woff: Int32, nonce: Int32):
     """Thread b: row block b's |y - ym|^2 from zero (ym = state[2])."""
@@ -954,8 +953,9 @@ def sgd_mb_step_kernel(parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP, bias:
 # here one block runs each batch's rows, partials and step in order with
 # device-ordering barriers between them, the same helpers in the same order,
 # and the rate of each batch from the same schedule (`mb_eta` with t
-# counting as the host does). `MOJOLEARN_X_LINEAR_SGD_CHUNK=1` restores one
-# batch a launch (the three kernels).
+# counting as the host does).
+# TOMBSTONE: MOJOLEARN_X_LINEAR_SGD_CHUNK (unmeasured run-time override; 64 minibatches a launch is the only chunk) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 6fb65d616c.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_SGD_CHUNK.patch
 comptime SGD_CHUNK_DEFAULT = 64
 
 # lane/idn-sgd-multiblock (2026-10-04): IDENTICAL on NVIDIA and AMD runs the
@@ -1437,13 +1437,13 @@ def sgd_mb_chunk_ovr_kernel(
     witness_end(wf, woff, nonce)
 
 
-def _sgd_mb_ovr_applies(problems: Int, n: Int, d: Int, batch: Int, chunk: Int) -> Bool:
+def _sgd_mb_ovr_applies(problems: Int, n: Int, d: Int, batch: Int) -> Bool:
     """The parallel one-vs-rest driver serves this fit: more than one
     problem, the chunk kernel's shape (`_sgd_mb_grid`'s own test), and
     per-problem buffers of a bounded size."""
     comptime if SGD_IDN_OVR_PAR:
         return (
-            problems > 1 and n > 0 and d >= 1 and chunk > 1 and batch <= XG_TPB and d + 2 <= XG_TPB
+            problems > 1 and n > 0 and d >= 1 and batch <= XG_TPB and d + 2 <= XG_TPB
             and problems * n <= SGD_OVR_MAX_CELLS
         )
     return False
@@ -1530,7 +1530,7 @@ struct _SgdOvrEpochs(LoopStep, Movable):
         var dblk = mb_dblk(batch)
         var nsub = mb_subs(batch, sub)
         var nbk = (d + MB_DBLK - 1) // MB_DBLK
-        var chunk = _sgd_chunk()
+        var chunk = SGD_CHUNK_DEFAULT
         var pa_rate = lr == LR_PA1 or lr == LR_PA2
         var need_obj = tol > Float32(-3.0e38)
         var opt_init = mb_optimal_init(loss, alpha, eps) if lr == LR_OPTIMAL else Float32(0)
@@ -1808,10 +1808,6 @@ def _sgd_mb_ovr_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[
     _ = step^
 
 
-def _sgd_chunk() -> Int:
-    # read once per process (core/env_switches.mojo, lane loop-calls)
-    return max(1, x_linear_sgd_chunk(SGD_CHUNK_DEFAULT))
-
 # ------------------------------------------------ the SGD epochs on the executor's device loop
 # Lane n3b-sgd-on-program-fit (2026-11-09; plan plan EXECUTOR_CONSOLIDATION_AND_CLEANUP (git history) row
 # "SGD / Perceptron / PA", plan EXECUTOR_X1_API (git history) section 5). The three SGD drivers (minibatch,
@@ -1980,7 +1976,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         var dblk = mb_dblk(batch)
         var nsub = mb_subs(batch, sub)
         var ocm = mb_oc_mode(one_class, fi, has_sw)
-        var chunk = _sgd_chunk()
+        var chunk = SGD_CHUNK_DEFAULT
         var pa_rate = lr == LR_PA1 or lr == LR_PA2
         var max_iter = Int(ip[5])
         self.dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
@@ -2077,7 +2073,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         var arm = SGD_ARM_THREE
         if SGD_FAST_EPOCH_RESIDENT and ocm == 0 and sub == XG_TPB:
             arm = SGD_ARM_FAST_RESIDENT
-        elif chunk > 1 and batch <= XG_TPB and d + 2 <= XG_TPB:
+        elif batch <= XG_TPB and d + 2 <= XG_TPB:
             # TOMBSTONE: lane fg-linear S1 (MOJOLEARN_IDN_SGD_EPOCH_KERNEL, large batches through this chunk kernel)
             # deleted 2026-10-09 (lane postmerge-act-2): noise, sgd-clf istella NV 0.99x / AMD 1.00x, taxi 1.00x / 1.00x
             # (nv n0606->n0615, amd a1065->a1074), accuracy SAME, same digests; code recoverable at main 5c137b55e.
@@ -2466,7 +2462,7 @@ def _sgd_mb_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int3
     var k = Int(ip[0])
     var problems = k if k > 2 else 1
     # lane fam2-linear: the one-vs-rest problems side by side (SGD_IDN_OVR_PAR)
-    if _sgd_mb_ovr_applies(problems, n, d, sgd_batch(Int(ip[12]), k, n), _sgd_chunk()):
+    if _sgd_mb_ovr_applies(problems, n, d, sgd_batch(Int(ip[12]), k, n)):
         _sgd_mb_ovr_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
     var ctx = linear_ctx()
@@ -5600,9 +5596,11 @@ def fit_device(
     var ctx = linear_ctx()
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
         # LassoCV / ElasticNetCV with every row pass on the grid
-        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical); `=0` is the A/B arm
+        # (x_linear/enetcv_fast.mojo, lane/apple-fast-classical)
         # (the weighted fit, ip[7] = 1, takes the grid's weighted arm)
-        if (algo == ALGO_ENETCV and n > 0 and x_linear_enetcv_fast_on()
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_ENETCV_FAST (unmeasured run-time off-switch of the FAST Apple ElasticNetCV grid route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch
+        if (algo == ALGO_ENETCV and n > 0
                 and not (len(ip) > 7 and Int(ip[7]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
                 return
@@ -5665,11 +5663,13 @@ def fit_device(
     var fast_gram = False
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU:
         # x_linear/bayes.mojo `X_LINEAR_GRAM_SSE`: ip[5], the sse from the
-        # normal equations (lane/apple-fast-classical); `=0` is the A/B arm
+        # normal equations (lane/apple-fast-classical)
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
         if bayes_like:
             while len(hip) < 6:
                 hip.append(Int32(0))
-            hip[5] = Int32(1 if x_linear_gram_sse_on() else 0)
+            hip[5] = Int32(1)
         # lane/apple-fast-gram: the shared grid Gram (x_linear/fast_gram.mojo,
         # row chunks across the grid) fills the words main's moments grid
         # fills on one block per tile pair (taxi's 16 features: ONE block);

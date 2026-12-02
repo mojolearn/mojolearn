@@ -9,7 +9,6 @@ from core.scaler_native_api import SCALER_NATIVE_ABI, PREP_PROGRAM_ABI, ScalerDr
 from core.gp_native_normalization import GPRNormalizeRequest, GPRNormalizeResult, gp_normalize_targets
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item
-from core.env_switches import scaler_direct_on
 
 
 struct GPNormalizationConnection(Movable):
@@ -32,7 +31,9 @@ struct GPNormalizationConnection(Movable):
         self.program = PrepProgramDriver(self.program_provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
         if self.scaler.metadata(0) != expected or self.program.mode() != expected:
             raise Error("RuntimeError: Scaler native numeric mode disagrees with requested mode")
-        self.direct = self.scaler.metadata(1) != 0 and scaler_direct_on()
+        # TOMBSTONE: MOJOLEARN_SCALER_DIRECT (unmeasured run-time arm; the direct route is the only route) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3599ba38a4.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SCALER_DIRECT.patch
+        self.direct = self.scaler.metadata(1) != 0
 
 
 def gp_normalization_run(connection: GPNormalizationConnection, request: GPRNormalizeRequest) raises -> GPRNormalizeResult:

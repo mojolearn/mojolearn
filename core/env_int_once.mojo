@@ -6,8 +6,7 @@
 value) and `env_text_once` (the raw text) read their variable the first time
 any thread of the process asks and never again. Route switches the UNPACK
 doors consulted with `String(getenv(...).strip())` at every public call
-(MOJOLEARN_ARENA_RANGES, MOJOLEARN_XPREP_BLOCKED, MOJOLEARN_SCALER_DIRECT,
-MOJOLEARN_XPREP_PROFILE, MOJOLEARN_XPREP_R3_OFF, MOJOLEARN_XN_OLD_ITEMS, ...)
+(MOJOLEARN_XPREP_PROFILE, MOJOLEARN_XPREP_R3_OFF, ...)
 use them: tests and A/B tools set a switch in the environment of the process
 they start (python/mojolearn/tests/_fresh_env.py), never inside a running
 process (AGENTS.md: verify and its tools never steer the product).

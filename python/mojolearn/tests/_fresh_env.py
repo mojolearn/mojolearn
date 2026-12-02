@@ -2,18 +2,17 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Run a test under environment switches the product reads once per process.
 
-The product reads its route switches (MOJOLEARN_ARENA_RANGES, MOJOLEARN_XPREP_BLOCKED,
-MOJOLEARN_SCALER_DIRECT, MOJOLEARN_XPREP_R3_OFF, MOJOLEARN_XPREP_PROFILE, MOJOLEARN_XN_OLD_ITEMS, ...)
+The product reads its route switches (MOJOLEARN_XPREP_R3_OFF, MOJOLEARN_XPREP_PROFILE, ...)
 the first time a call needs them and never again (core/env_int_once.mojo), so a test can no
 longer flip one with `monkeypatch.setenv` in the middle of a process. These helpers start a
 fresh interpreter with the switches set instead. When the running process already has the
 requested values (the usual unset defaults) the work runs in place, with no subprocess.
 
-    if not fresh_node(request, {"MOJOLEARN_ARENA_RANGES": "0"}):
+    if not fresh_node(request, {"MOJOLEARN_XPREP_R3_OFF": "all"}):
         return                       # the parent: the node ran (and passed) in the child
     ...                              # the child, or a process that already matches
 
-    value = fresh_value(__name__, "_child_fn", {"MOJOLEARN_ARENA_RANGES": "0"}, arg1, arg2)
+    value = fresh_value(__name__, "_child_fn", {"MOJOLEARN_XPREP_R3_OFF": "all"}, arg1, arg2)
 """
 import json
 import os
@@ -24,12 +23,8 @@ import pytest
 
 #: What an unset switch means to the product (the readers' defaults).
 _DEFAULTS = {
-    "MOJOLEARN_ARENA_RANGES": "1",
-    "MOJOLEARN_XPREP_BLOCKED": "1",
-    "MOJOLEARN_SCALER_DIRECT": "1",
     "MOJOLEARN_XPREP_R3_OFF": "",
     "MOJOLEARN_XPREP_PROFILE": "0",
-    "MOJOLEARN_XN_OLD_ITEMS": "",
 }
 _CHILD = "MOJOLEARN_TEST_FRESH_NODE"
 _RESULT = "@@MOJOLEARN_FRESH_RESULT@@"

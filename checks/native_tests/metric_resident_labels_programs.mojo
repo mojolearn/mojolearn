@@ -26,15 +26,14 @@ over the same host codes.
   4 roc ovr micro    `roc_ovr_micro_run_slot` on the codes slot vs
                      `roc_ovr_micro_run` on host codes, both columns
   5 roc ovo          `roc_ovo_run_slot` vs `roc_ovo_run`
-  6 whole-arena form case 1 with MOJOLEARN_ARENA_RANGES off (route `ranges`
-                     False, `store` True): equal to the CPU column
+  6 (deleted 2026-12-02 with MOJOLEARN_ARENA_RANGES: the whole-arena form)
   7 int64 labels     the same values as 8-byte labels: same k, same mapped codes
   8 miss row         a table marking a class -1 answers the first row of that
                      class, as the host gather; every slot freed (`XP_DEV_LIVE`)
 
 What a sabotage changes here: a gather that writes the table index instead of
 the table word, an encode that does not sort, a slot read as the label words
-instead of the mapped codes, the whole-arena form uploading over a slot span.
+instead of the mapped codes.
 
 Importable; `main()` only runs the suite. GPU only: a host-column build never
 instantiates the device cases.
@@ -225,7 +224,6 @@ def _device_cases() raises:
         var cpu = _host_route(metrics_program_host_v1, False)
         var gpu = _host_route(metrics_program_device_v1, True)
         var slot_route = MetricRoute(metrics_program_device_v1, True, True, True)
-        var whole_route = MetricRoute(metrics_program_device_v1, False, True, True)
         var codes = _codes_host()
         var y = _labels32(codes)
         var w = _weights()
@@ -245,8 +243,7 @@ def _device_cases() raises:
         var ll_cpu = _log_loss(cpu, proba, at, -1, w, False)
         _same(_log_loss(gpu, proba, at, -1, w, False), ll_cpu, "case 1: GPU host input vs CPU column")
         _same(_log_loss(slot_route, proba, 0, mapped[0], w, False), ll_cpu, "case 1: GPU code slot vs CPU column")
-        # case 6: the whole-arena slot form
-        _same(_log_loss(whole_route, proba, 0, mapped[0], w, False), ll_cpu, "case 6: ranges off, code slot")
+        # case 6 (the whole-arena slot form of MOJOLEARN_ARENA_RANGES=0) deleted 2026-12-02 by lane/owed-deletions
         # case 2: log_loss binary, the positive flags (class 2 positive)
         var eq: List[Int32] = [0, 0, 1, 0]
         var flags = _gather(enc[0], eq, taken)

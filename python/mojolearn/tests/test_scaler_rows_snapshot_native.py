@@ -18,7 +18,6 @@ from mojolearn._array import Array
 from mojolearn._arena_io import DeviceRows
 from mojolearn.model_selection import _Resident
 from mojolearn._verify_native_runtime import audit_native_call
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 
 @pytest.mark.parametrize('estimator', ['MaxAbsScaler', 'RobustScaler'])
@@ -62,10 +61,8 @@ def test_row_class_layout_is_refused_before_dictionary_or_lifecycle_hooks(estima
 @pytest.mark.parametrize('estimator', ['MaxAbsScaler', 'RobustScaler'])
 @pytest.mark.parametrize('preexisting', [False, True])
 def test_host_rows_snapshot_survives_base_and_index_mutation(estimator, preexisting, monkeypatch, request):
-    # This explicitly selects the established host-materialization path on
-    # every vendor; GPU range gather has its own resident-base contract.
-    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '0'}):
-        return
+    # The image's route (the host column materializes, a GPU image gathers on
+    # the device; MOJOLEARN_ARENA_RANGES=0 deleted 2026-12-02).
     calls = []
     def forbidden(*args):
         calls.append(True)

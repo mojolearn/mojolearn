@@ -36,7 +36,6 @@ from x_linear.bayes import (
     X_LINEAR_GRAM_SSE, ard_kept_count, ard_posterior_cell,
 )
 from x_linear.bayes_words import ard_out_words
-from core.env_switches import x_linear_gram_sse_on
 
 comptime AG_TPB = 256
 comptime AG_BATCH = 8
@@ -224,8 +223,10 @@ def ard_fit_grid(
     var nb = fold_blocks(n)
     var gram = 0
     comptime if X_LINEAR_GRAM_SSE:
-        # FAST on Apple (lane/apple-fast-classical); `=0` is that lane's A/B arm
-        if n >= d and x_linear_gram_sse_on():
+        # FAST on Apple (lane/apple-fast-classical)
+        # TOMBSTONE: MOJOLEARN_X_LINEAR_GRAM_SSE (unmeasured run-time off-switch of the FAST Apple Gram SSE route; the route stays the only form) deleted 2026-12-02 by lane/owed-deletions; code recoverable at e148ad19ff.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch
+        if n >= d:
             gram = 1
     var hfp = fp.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))

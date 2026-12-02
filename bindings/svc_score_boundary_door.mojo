@@ -40,7 +40,6 @@ from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvid
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
 from bindings.svm_keys_unpack import svm_keys
 from bindings.py_balanced import py_item
-from core.env_switches import arena_ranges_on
 
 
 struct SvcScoreLabels(Movable):
@@ -294,7 +293,9 @@ def svc_accuracy_native(model: PythonObject, truth: PythonObject, prediction: Sv
         Int(true_codes.unsafe_ptr()), Int(pred_codes.unsafe_ptr()))
     _ = true_codes
     _ = pred_codes
-    var ranges = arena_ranges_on() and py_get(entries, nk[].k_x_metrics_run_ranges) is not None
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    var ranges = py_get(entries, nk[].k_x_metrics_run_ranges) is not None
     var output_ranges = py_get(entries, nk[].k_x_metrics_run_out) is not None
     var result = Float64(0)
     try:

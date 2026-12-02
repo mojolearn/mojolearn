@@ -226,8 +226,8 @@ struct ScalerDriverCalls(ScalerCalls, Movable):
     (core/scaler_native_api.mojo) as the `ScalerCalls` of the scaler cores,
     for a caller holding the descriptor entries instead of the prep entry
     table (the native checks). `allow_direct` is the caller's
-    MOJOLEARN_SCALER_DIRECT reading; the route is direct when the kernel
-    entry also reports it (SCALER_OP_DIRECT)."""
+    choice (the native checks run both routes); the route is direct when the
+    kernel entry also reports it (SCALER_OP_DIRECT)."""
 
     var scaler: ScalerDriver
     var program: PrepProgramDriver

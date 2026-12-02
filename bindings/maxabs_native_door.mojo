@@ -23,7 +23,6 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
 from core.scaler_fit_impl import scaler_refuse_infinite
 from bindings.py_optional import py_or_none, py_present
-from core.env_switches import xprep_blocked_on
 from bindings.scaler_route_unpack import (
     scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_route_numeric_mode_used, scaler_route_held,
     scaler_held_flags, scaler_held_caps, ScalerHeld, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH,
@@ -78,11 +77,12 @@ def maxabs_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
         _ = output^
     else:
         # Existing row blocks are 2048 rows, independent of benchmark shapes.
-        var blocked = xprep_blocked_on()
+        # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
         var blocks = (n+2047)//2048
-        var work = blocked and xprep_r3("work")
+        var work = xprep_r3("work")
         var scratch = 5*blocks*d if work else 0
-        var host = n*d+(2*d+(0 if work else 5*blocks*d) if blocked else 7*d)
+        var host = n*d+2*d+(0 if work else 5*blocks*d)
         # fit_transform: the scaled X takes n*d words after the fit's host
         # words. The same affine stage, operands and order the transform
         # program runs, so the words are the same.
@@ -96,7 +96,7 @@ def maxabs_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
         var arena = xprep_storage(host+(0 if device_scratch else scratch),context)
         var sc = n*d
         var program = List[Int32]()
-        var ma = _maxabs_fit_program(program,blocked,work,fused,n,d,blocks,host,sc,dest)
+        var ma = _maxabs_fit_program(program,True,work,fused,n,d,blocks,host,sc,dest)
         xprep_run_caps(arena,host,scratch,PythonObject(None),0,program^,Python.tuple(Python.tuple(0,values)),entries,context,scaler_held_caps(held))
         maximum = xprep_take(arena[0],ma,d,0,context["output_context"])
         scale = xprep_take(arena[0],sc,d,0,context["output_context"])

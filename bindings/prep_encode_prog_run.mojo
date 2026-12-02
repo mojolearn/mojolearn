@@ -14,7 +14,6 @@ The run is the x_prep owner's typed run (bindings/x_prep_native_owner_run.mojo
 (tools/python_free_dirs.sh)."""
 from bindings.x_prep_native_owner_run import XprepInput
 from core.preprocessing_program import prep_program_stage
-from core.env_switches import xprep_blocked_on
 
 # `_Prog.output`: below this many words the output is plain arena words.
 comptime OUT_MIN_WORDS = 134217728
@@ -232,12 +231,11 @@ comptime ENC_OP_COLB_VAR = 127
 def enc_col_stats(mut prog: EncProgram, family_blocked: Bool, xo: Int, n: Int, d: Int, dst: Int, variance: Bool = True):
     """`_cs`: col_stats' six rows of d at `dst`, in x_prep/blocked.mojo's
     blocked order when the image has it (`family_blocked`: the IDENTICAL
-    binding's IDN_STATS_BLOCKED word, read by the door) and
-    MOJOLEARN_XPREP_BLOCKED is not 0 (the run-time switch, read here as
-    before), else one thread per column; variance False skips the blocked
-    variance pass."""
-    var blocked = xprep_blocked_on()
-    if blocked and family_blocked:
+    binding's IDN_STATS_BLOCKED word, read by the door), else one thread per
+    column; variance False skips the blocked variance pass."""
+    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
+    if family_blocked:
         var nb = (n + ENC_ROW_BLOCK - 1) // ENC_ROW_BLOCK
         var part = prog.work(5 * nb * d)
         prep_program_stage(prog.program, ENC_OP_COLB_PART, nb * d, xo, n, d, part, nb)

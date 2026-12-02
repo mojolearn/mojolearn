@@ -47,7 +47,7 @@ def witness(operation: Int, a: List[Int], p: List[Int], ff: Int, nf: Int) raises
         square[5] = 9
         indices[0] = 1
         indices[5] = 4
-    elif operation == xn_operation_id("knn_sq") or operation == xn_operation_id("knn_sq_tiled"):  # legacy fused / tiled
+    elif operation == xn_operation_id("knn_sq_tiled"):  # the fused (tiled) selection
         require(len(a) == 4 and len(p) == 6 and nf == 0, "fused envelope lengths")
         require(a[0] == 101 and a[1] == 103, "fused query/reference order")
         require(p[0] == 3 and p[1] == 5 and p[2] == 7 and p[3] == 2 and p[5] != 0, "fused dimensions/status")
@@ -148,15 +148,12 @@ def refusal_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
 
 
 comptime _ROUTE_UNFUSED = 0
-comptime _ROUTE_FUSED = 1
 comptime _ROUTE_TILED = 2
 
 
 def route_operation(route: Int) raises -> Int:
     if route == _ROUTE_TILED:
         return xn_operation_id("knn_sq_tiled")
-    if route == _ROUTE_FUSED:
-        return xn_operation_id("knn_sq")
     return xn_operation_id("sqdist")
 
 
@@ -165,15 +162,14 @@ def route_entry[ROUTE: Int, EXCLUDE: Int](operation: Int, aa: Int, na: Int, pp: 
     try:
         var sqdist = xn_operation_id("sqdist")
         var select_op = xn_operation_id("knn_select")
-        var fused = xn_operation_id("knn_sq")
         var tiled = xn_operation_id("knn_sq_tiled")
         var expected = route_operation(ROUTE)
-        if operation == sqdist or operation == select_op or operation == fused or operation == tiled:
+        if operation == sqdist or operation == select_op or operation == tiled:
             require(operation == expected or (expected == sqdist and operation == select_op), "selected neighbor route changed")
             var p = native_descriptor_words(pp, np)
             if operation == select_op:
                 require(np == 4 and p[3] == EXCLUDE, "unfused exclusion flag changed")
-            elif operation == fused or operation == tiled:
+            elif operation == tiled:
                 require(np == 6 and p[4] == EXCLUDE, "fused exclusion flag changed")
         return witness_entry(operation, aa, na, pp, np, ff, nf, result, context, sink)
     except error:
@@ -192,15 +188,15 @@ def fixture(unit: Int) raises:
         if unit == 1:
             selected = route_entry[_ROUTE_TILED, 1]
         elif unit == 2:
-            selected = route_entry[_ROUTE_FUSED, 0]
+            selected = route_entry[_ROUTE_TILED, 0]  # was the old-items route (MOJOLEARN_XN_OLD_ITEMS deleted 2026-12-02 (lane owed-deletions))
         elif unit == 3:
-            selected = route_entry[_ROUTE_FUSED, 1]
+            selected = route_entry[_ROUTE_TILED, 1]
         elif unit == 4:
             selected = route_entry[_ROUTE_UNFUSED, 0]
         elif unit == 5:
             selected = route_entry[_ROUTE_UNFUSED, 1]
         driver = XnDriver(selected)
-        var plan = LofPlan(3, 5, 7, 2, unit % 2 == 1, route == 2, route == 1 or unit == 5)
+        var plan = LofPlan(3, 5, 7, 2, unit % 2 == 1, route == 2)
         require(len(plan.squared) == 0 and len(plan.indices) == 0, "construction must defer scratch")
         require(plan.select(driver, 101, 103) == 23, "selection status survives native return")
         var destination = List[Float32](length=6, fill=0)

@@ -118,7 +118,7 @@ def _optional_prep_entry(binding, name):
 #:                            into the host arena first (at the board's 1M x 220
 #:                            that copy was 880 MB of fresh pages a call).
 #:                            Where a word travels moves no bit.
-#:   MOJOLEARN_XPREP_BLOCKED  naive Bayes and MaxAbsScaler fold rows in
+#:   MOJOLEARN_XPREP_BLOCKED  (switch deleted 2026-12-02, unmeasured: always on) naive Bayes and MaxAbsScaler fold rows in
 #:                            x_prep/blocked.mojo's blocks (one unit per block,
 #:                            class and column, then the partials) instead of
 #:                            col_stats / class_stats / cat_counts' one thread per

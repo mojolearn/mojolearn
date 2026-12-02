@@ -50,8 +50,8 @@ LocalOutlierFactor (kind 1). RUN: neighbors/lof_run.mojo (`lof_fit_run`,
 (bindings/neighbors_local_native_door.mojo `_lof_fit`, `_lof_query`) runs
 them. MEMBER_OP_NEW parameters (count 7): [0] kind 1, [1] n_neighbors, [2]
 novelty (0 / 1), [3] contamination 'auto' (0 / 1), [4] contamination (when
-not auto), [5] the unfused-kNN switch, [6] the old-items switch (the two
-context flags the door reads). Views: X float32 rows x features (host,
+not auto), [5] the unfused-kNN switch (the context flag the door reads),
+[6] reserved, 0 (was the old-items switch, deleted 2026-12-02). Views: X float32 rows x features (host,
 dense; no y, no weights, no index, no device view). FIT with `fit_output =
 MEMBER_OP_PREDICT` (novelty 0 only: fit_predict) also writes the fit rows'
 labels to `dst` as int64 (-1 outlier, 1 inlier), rows x 1. With novelty 1:
@@ -72,7 +72,7 @@ kernel code (the family's `family_svc_xn_kernels` code), [2] nu, [3] degree,
 features), [6] gamma value, [7] the solve's iteration cap (max_iter, or
 10000000 for -1), [8] tol, [9] the solve (svm/svc_ocsvm_native_run.mojo
 OC_SOLVE_*), [10] the resident solve's fast tier (0 / 1), [11] the image's
-fused labels (0 / 1), [12] the old-items switch (`family_svc_xn_old_items`),
+fused labels (0 / 1), [12] reserved, 0 (was the old-items switch, deleted 2026-12-02),
 [13] a precomputed kernel (lane mf-nbr6: X is the square Gram matrix, the
 Gram solve, no support vectors kept (supports x 0), queries on the support
 columns, OC_QUERY_GRAM_PRECOMPUTED). Views: X float32
@@ -94,8 +94,8 @@ the eigensolver image's KernelPCA entry, `third` = that image's reduction
 entry. MEMBER_OP_NEW parameters (count 11): [0] kind 3, [1] kernel code (the
 `kpca_kernels` table), [2] n_components (-1 None), [3] eigen_solver 'auto'
 (0 / 1), [4] the image's resident route (0 / 1), [5] gamma given (0: 1 /
-features), [6] gamma, [7] degree, [8] coef0, [9] remove_zero_eig, [10] the
-old-items switch (`kpca_old_items`). A precomputed kernel is the kernel word
+features), [6] gamma, [7] degree, [8] coef0, [9] remove_zero_eig, [10]
+reserved, 0 (was the old-items switch, deleted 2026-12-02). A precomputed kernel is the kernel word
 KPCA_PRECOMPUTED (lane mf-nbr6): a square X at fit, queries of one column per
 fitted row, in `kpca_fit` / `kpca_transform`'s words.
 Views: X float32 rows x features (host, dense; no y, weights, index or
@@ -115,7 +115,7 @@ bindings/neighbors_native_pack.mojo `_pcs_transform` run them. MEMBER_OP_NEW
 parameters (count 7): [0] kind 4, [1] degree, [2] n_components, [3] gamma,
 [4] coef0, [5] the seed word (`pcs_seed_unpack` of the door's `pcs_seed`:
 an exact int, or ONE native draw from a RandomState / None made at the
-admission), [6] the old-items switch (`MOJOLEARN_XN_OLD_ITEMS`). Views: fit
+admission), [6] reserved, 0 (was the old-items switch). Views: fit
 reads only the width of X; transform X float32 rows x features -> float32
 rows x n_components (host, dense). OUTPUTS answers n_components with no
 state. Blocks: 64 indexHash int32 degree x augmented, 65 bitHash int32 degree
@@ -158,7 +158,7 @@ state (the door builds it per transform). MEMBER_OP_NEW parameters (count
 10): [0] kind 9, [1] n_neighbors, [2] weights 'distance' (0 / 1), [3]
 missing_values is a number (0: NaN), [4] that number as a float32 word, [5]
 keep_empty_features, [6] add_indicator, [7] the uncompact-impute switch, [8]
-the old-items switch (the door's `family_xn_loc_flags`), [9] the image's lean
+reserved, 0 (was the old-items switch), [9] the image's lean
 fit entry (`x_neighbors_nc_fit_lean`). An n_neighbors below 1 fits and is
 refused at transform, as the door. Views: X float32 rows x features
 (host, dense) -> float32 rows x (kept columns + one indicator column per
@@ -176,8 +176,8 @@ fit) and `svgp_query_run` (the mean), over the x_neighbors entry, as
 bindings/neighbors_graph_native_door.mojo `_svgp_fit` / `_svgp_query` run
 them. MEMBER_OP_NEW parameters (count 10): [0] kind 10, [1] n_inducing, [2]
 gamma (`_svgp_gamma`: 1 / (2 lengthscale^2)), [3] kernel_variance, [4]
-noise_variance, [5] jitter, [6] the old-items switch
-(`family_svc_xn_old_items`), [7] the address of caller-given inducing points
+noise_variance, [5] jitter, [6] reserved, 0 (was the
+old-items switch), [7] the address of caller-given inducing points
 (float32 C order, admitted and pinned with the plan at UNPACK; 0: the rows
 are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Views: X float32 rows x features, y float32
 rows x 1 (host, dense; no weights, index or device view). PREDICT writes the
@@ -204,7 +204,7 @@ word is the class count (every row labeled). MEMBER_OP_NEW parameters (count
 raw-graph switch (`x_neighbors_classical_graph_normalization`), [6] the
 label step's clamp weight (1 for propagation, `xn_lp_static_weight(alpha)`
 for spreading), [7] alpha as the float32 word (0 for propagation), [8] tol,
-[9] max_iter, [10] the unfused-kNN arm, [11] the old-items arm, [12] the
+[9] max_iter, [10] the unfused-kNN arm, [11] reserved, 0 (was the old-items arm), [12] the
 image's dense-proba operation (`lp_dense_available`), [13] the marker code. Views: X float32 rows
 x features, y int32 codes rows x 1 (host, dense; no weights, index or
 device view; every class present). PREDICT int32 codes rows x 1;
@@ -403,7 +403,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var auto: Bool
     var contamination: Float64
     var unfused: Bool
-    var old_items: Bool
     var neighbors: Int
     var offset: Float64
     var rows_addr: Int
@@ -432,7 +431,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var oc_solve: Int
     var oc_fast: Bool
     var oc_labels: Bool
-    var oc_old_items: Bool
     var oc_precomputed: Bool
     var oc_gamma: Float64
     var oc_rho: Float64
@@ -452,7 +450,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var kp_degree: Int
     var kp_coef0: Float64
     var kp_remove_zero: Bool
-    var kp_old_items: Bool
     var kp_gamma: Float64
     var kp_kept: Int
     var kp_values: List[Float32]
@@ -467,7 +464,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var pc_gamma: Float64
     var pc_coef0: Float64
     var pc_seed: Int
-    var pc_old_items: Bool
     var pc_augmented: Int
     var pc_indices: List[Int32]
     var pc_signs: List[Int32]
@@ -494,7 +490,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var im_keep_empty: Bool
     var im_indicator: Bool
     var im_uncompact: Bool
-    var im_old_items: Bool
     var im_lean: Bool
     var im_valid: List[Int32]
     var im_miss: List[Int]
@@ -506,7 +501,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var sv_kernel_variance: Float64
     var sv_noise_variance: Float64
     var sv_jitter: Float64
-    var sv_old_items: Bool
     var sv_given: Int
     var sv_given_rows: Int
     var sv_given_cols: Int
@@ -531,7 +525,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lp_tol: Float64
     var lp_max_iter: Int
     var lp_unfused: Bool
-    var lp_old: Bool
     var lp_fused: Bool
     var lp_marker: Int
     var lp_k: Int
@@ -566,7 +559,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.auto = True
         self.contamination = 0.0
         self.unfused = False
-        self.old_items = False
         self.neighbors = 0
         self.offset = 0.0
         self.rows_addr = 0
@@ -588,7 +580,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.oc_solve = 0
         self.oc_fast = False
         self.oc_labels = False
-        self.oc_old_items = False
         self.oc_precomputed = False
         self.oc_gamma = 0.0
         self.oc_rho = 0.0
@@ -606,7 +597,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.kp_degree = 3
         self.kp_coef0 = 1.0
         self.kp_remove_zero = False
-        self.kp_old_items = False
         self.kp_gamma = 0.0
         self.kp_kept = 0
         self.kp_values = List[Float32]()
@@ -620,7 +610,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.pc_gamma = 1.0
         self.pc_coef0 = 0.0
         self.pc_seed = 0
-        self.pc_old_items = False
         self.pc_augmented = 0
         self.pc_indices = List[Int32]()
         self.pc_signs = List[Int32]()
@@ -642,7 +631,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.im_keep_empty = False
         self.im_indicator = False
         self.im_uncompact = False
-        self.im_old_items = False
         self.im_lean = False
         self.im_valid = List[Int32]()
         self.im_miss = List[Int]()
@@ -653,7 +641,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.sv_kernel_variance = 1.0
         self.sv_noise_variance = 1.0
         self.sv_jitter = 0.0
-        self.sv_old_items = False
         self.sv_given = 0
         self.sv_given_rows = 0
         self.sv_given_cols = 0
@@ -675,7 +662,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.lp_tol = 0.001
         self.lp_max_iter = 1000
         self.lp_unfused = False
-        self.lp_old = False
         self.lp_marker = -1
         self.lp_fused = False
         self.lp_k = 0
@@ -798,7 +784,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].oc_solve = Int(words[9])
             slot[].oc_fast = words[10] != 0.0
             slot[].oc_labels = words[11] != 0.0
-            slot[].oc_old_items = words[12] != 0.0
             slot[].oc_precomputed = words[13] != 0.0
         elif slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
             slot[].kp_kernel = Int(words[1])
@@ -810,14 +795,12 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].kp_degree = Int(words[7])
             slot[].kp_coef0 = words[8]
             slot[].kp_remove_zero = words[9] != 0.0
-            slot[].kp_old_items = words[10] != 0.0
         elif slot[].kind == XNEIGHBORS_KIND_PCS:
             slot[].pc_degree = Int(words[1])
             slot[].pc_components = Int(words[2])
             slot[].pc_gamma = words[3]
             slot[].pc_coef0 = words[4]
             slot[].pc_seed = Int(words[5])
-            slot[].pc_old_items = words[6] != 0.0
         elif slot[].kind == XNEIGHBORS_KIND_ACHI2:
             slot[].ac_steps = Int(words[1])
             slot[].ac_interval = words[2]
@@ -836,7 +819,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].im_keep_empty = words[5] != 0.0
             slot[].im_indicator = words[6] != 0.0
             slot[].im_uncompact = words[7] != 0.0
-            slot[].im_old_items = (words[8] != 0.0) and not slot[].im_uncompact
             slot[].im_lean = words[9] != 0.0
         elif slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
             slot[].lp_knn = words[1] != 0.0
@@ -849,7 +831,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].lp_tol = words[8]
             slot[].lp_max_iter = Int(words[9])
             slot[].lp_unfused = words[10] != 0.0
-            slot[].lp_old = words[11] != 0.0
             slot[].lp_fused = words[12] != 0.0
             slot[].lp_marker = Int(words[LP_MARKER_WORD])
         elif slot[].kind == XNEIGHBORS_KIND_SVGP:
@@ -858,7 +839,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].sv_kernel_variance = words[3]
             slot[].sv_noise_variance = words[4]
             slot[].sv_jitter = words[5]
-            slot[].sv_old_items = words[6] != 0.0
             slot[].sv_given = Int(words[7])
             slot[].sv_given_rows = Int(words[8])
             slot[].sv_given_cols = Int(words[9])
@@ -868,7 +848,6 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].auto = words[3] != 0.0
             slot[].contamination = words[4]
             slot[].unfused = words[5] != 0.0
-            slot[].old_items = (words[6] != 0.0) and not slot[].unfused
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -1401,7 +1380,7 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].distances = List[Float32](length=rows * k, fill=Float32(0.0))
     slot[].densities = List[Float32](length=rows, fill=Float32(0.0))
     slot[].scores = List[Float32](length=rows, fill=Float32(0.0))
-    var request = LofFitRequest(call[].x.data, rows, features, k, slot[].unfused, slot[].old_items,
+    var request = LofFitRequest(call[].x.data, rows, features, k, slot[].unfused,
         slot[].auto, slot[].contamination)
     request.distances = Int(slot[].distances.unsafe_ptr())
     request.densities = Int(slot[].densities.unsafe_ptr())
@@ -1435,7 +1414,7 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         raise Error("ValueError: the result buffer holds one value per row of X")
     var request = LofQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].distances.unsafe_ptr()),
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
-        slot[].unfused, slot[].old_items, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
+        slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -slot[].offset)
     request.dst = call[].dst.data
     var status = lof_query_run(XnDriver(call[].route.entry.call), request)
     admitted_finite_refuse(status, estimator)
@@ -1646,7 +1625,7 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
         request.path = OC_QUERY_GRAM_PRECOMPUTED
         request.support = Int(slot[].oc_support.unsafe_ptr())
         request.support_count = len(slot[].oc_support)
-    elif supports > 0 and rows > 0 and not slot[].oc_old_items:
+    elif supports > 0 and rows > 0:
         request.path = OC_QUERY_KERNEL_PRODUCT
         if labels and slot[].oc_labels:
             request.offset = slot[].oc_rho
@@ -1823,8 +1802,8 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
 def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """`KernelPCA.transform` (`kpca_transform`): the scaled alphas (computed
     once per fitted state here; the door recomputes them per call), then the
-    fused query, or the centered query and its finish (the old-items switch,
-    an empty query or no components)."""
+    fused query, or the centered query and its finish (an empty query or no
+    components)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before transform")
@@ -1850,7 +1829,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].kp_alphas_ready = True
     var options = KPCAKernelOptions(slot[].kp_kernel, slot[].kp_degree, slot[].kp_gamma, slot[].kp_coef0)
     var alphas = Int(slot[].kp_alphas.unsafe_ptr())
-    if rows != 0 and count != 0 and not slot[].kp_old_items:
+    if rows != 0 and count != 0:
         near.fused_query(KPCAQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].kp_columns.unsafe_ptr()),
             Int(slot[].kp_total.unsafe_ptr()), alphas, call[].dst.data, rows, slot[].rows, call[].x.cols, count,
             options^))
@@ -1994,7 +1973,7 @@ def _pc_transform(slot: _SlotPtr, call: _CallPtr) raises:
     var plan = _pc_plan(slot)
     var driver = PCSNativeDriver(XnDriver(call[].route.entry.call))
     driver.query(plan.query(call[].x.data, Int(slot[].pc_indices.unsafe_ptr()), Int(slot[].pc_signs.unsafe_ptr()),
-        call[].dst.data, rows, slot[].pc_gamma, slot[].pc_coef0, slot[].pc_old_items))
+        call[].dst.data, rows, slot[].pc_gamma, slot[].pc_coef0))
 
 
 def _pc_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2329,7 +2308,7 @@ def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: the transform buffer holds " + String(width) + " columns per row of X")
     var request = ImpTransformRequest(call[].x.data, slot[].rows_addr, call[].dst.data, rows, slot[].rows, features,
         slot[].im_k, slot[].im_distance, slot[].im_mask and rows * features != 0, slot[].im_missing,
-        slot[].im_uncompact, slot[].im_old_items, slot[].im_keep_empty)
+        slot[].im_uncompact, slot[].im_keep_empty)
     var driver = XnDriver(call[].route.entry.call)
     if slot[].im_indicator and rows != 0 and len(slot[].im_miss) > 0:
         imp_transform_run(driver, request, slot[].im_plan, slot[].im_miss)
@@ -2484,7 +2463,7 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: the prediction buffer holds one column per row of X")
     svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, Int(slot[].sv_z.unsafe_ptr()),
         Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, 0, rows, slot[].sv_m,
-        slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, 0.0, SVGP_VARIANCE_NONE, slot[].sv_old_items))
+        slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, 0.0, SVGP_VARIANCE_NONE))
 
 
 def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2559,15 +2538,6 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 # ------------------------------------------------------------ LabelPropagation / LabelSpreading
-
-
-def _lp_fit_old_items(slot: _SlotPtr) -> Bool:
-    """The fit's old-items arm as the door's `_lp_fit` reads it: the compact
-    kNN graph unless unfused; the RBF graph only for spreading's normalized
-    Laplacian (not raw)."""
-    if slot[].lp_knn:
-        return slot[].lp_old and not slot[].lp_unfused
-    return slot[].lp_old and slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING and not slot[].lp_raw
 
 
 def _lp_codes_check(codes: Int, rows: Int, classes: Int, marker: Int, estimator: String) raises:
@@ -2667,8 +2637,7 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var request = LpFitRequest(call[].x.data, call[].y.data, Int(slot[].lp_dist.unsafe_ptr()),
         Int(slot[].lp_codes.unsafe_ptr()), rows, features, classes, marker_word,
         slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING, slot[].lp_knn, k, slot[].lp_kernel, slot[].lp_gamma,
-        slot[].lp_raw, slot[].lp_weight, slot[].lp_alpha, slot[].lp_tol, slot[].lp_max_iter, slot[].lp_unfused,
-        _lp_fit_old_items(slot))
+        slot[].lp_raw, slot[].lp_weight, slot[].lp_alpha, slot[].lp_tol, slot[].lp_max_iter, slot[].lp_unfused)
     var outcome = lp_fit_run(XnDriver(call[].route.entry.call), request)
     if outcome.status != 0:
         admitted_finite_refuse(outcome.status, estimator)
@@ -2682,8 +2651,8 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _lp_request(slot: _SlotPtr, call: _CallPtr, want_labels: Bool) raises -> LpQueryRequest:
     """`lp_query_unpack`'s words (bindings/neighbors_lp_query_unpack.mojo)
-    over the fitted state: the query reads the old-items arm and the unfused
-    arm only on the compact kNN graph, the image's dense-proba operation only
+    over the fitted state: the query reads the unfused arm only on the
+    compact kNN graph, the image's dense-proba operation only
     on the RBF kernel. `q`, `dst` / `labels` are set by the caller."""
     var estimator = _name(slot)
     if not slot[].fitted:
@@ -2695,13 +2664,11 @@ def _lp_request(slot: _SlotPtr, call: _CallPtr, want_labels: Bool) raises -> LpQ
             + " is expecting " + String(slot[].features) + " features as input.")
     var knn = slot[].lp_knn
     var unfused = knn and slot[].lp_unfused
-    var old_items = knn and slot[].lp_old and not slot[].lp_unfused
     var kind = 0 if knn else slot[].lp_kernel
     var gamma = 0.0 if knn else slot[].lp_gamma
     var fused = (not knn) and slot[].lp_fused
     return LpQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].lp_dist.unsafe_ptr()), 0, 0, call[].x.rows,
-        slot[].rows, slot[].features, slot[].classes, knn, slot[].lp_k, kind, gamma, fused, want_labels, unfused,
-        old_items)
+        slot[].rows, slot[].features, slot[].classes, knn, slot[].lp_k, kind, gamma, fused, want_labels, unfused)
 
 
 def _lp_predict(slot: _SlotPtr, call: _CallPtr) raises:
@@ -3037,7 +3004,7 @@ def _new(call: _CallPtr) raises:
     elif kind == XNEIGHBORS_KIND_OCSVM:
         if call[].param_count != 14:
             raise Error("member ABI: a OneClassSVM member takes fourteen parameters (kind, kernel, nu, degree, "
-                + "coef0, gamma mode, gamma, max_iter cap, tol, solve, fast, fused labels, old_items, precomputed)")
+                + "coef0, gamma mode, gamma, max_iter cap, tol, solve, fast, fused labels, reserved, precomputed)")
         if words[13] != 0.0 and words[9] != Float64(OC_SOLVE_GRAM):
             raise Error("member ABI: a precomputed OneClassSVM member solves on its Gram matrix")
         if words[5] != 0.0 and words[5] != 1.0 and words[5] != 2.0:
@@ -3045,11 +3012,11 @@ def _new(call: _CallPtr) raises:
     elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
         if call[].param_count != 11:
             raise Error("member ABI: a KernelPCA member takes eleven parameters (kind, kernel, n_components, "
-                + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, old_items)")
+                + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, reserved)")
     elif kind == XNEIGHBORS_KIND_PCS:
         if call[].param_count != 7:
             raise Error("member ABI: a PolynomialCountSketch member takes seven parameters (kind, degree, "
-                + "n_components, gamma, coef0, seed word, old_items)")
+                + "n_components, gamma, coef0, seed word, reserved)")
         _ = pcs_options(Int(words[1]), Int(words[2]))
     elif kind == XNEIGHBORS_KIND_ACHI2:
         if call[].param_count != 5:
@@ -3062,24 +3029,24 @@ def _new(call: _CallPtr) raises:
     elif kind == XNEIGHBORS_KIND_IMPUTER:
         if call[].param_count != 10:
             raise Error("member ABI: a KNNImputer member takes ten parameters (kind, n_neighbors, distance, "
-                + "mask, missing value, keep_empty_features, add_indicator, uncompact, old_items, lean)")
+                + "mask, missing value, keep_empty_features, add_indicator, uncompact, reserved, lean)")
         # n_neighbors below 1 fits and is refused at transform, as the door (lane mf-nbr6).
     elif kind == XNEIGHBORS_KIND_SVGP:
         if call[].param_count != 10:
             raise Error("member ABI: an SVGP member takes ten parameters (kind, n_inducing, gamma, "
-                + "kernel_variance, noise_variance, jitter, old_items, inducing address, inducing rows, "
+                + "kernel_variance, noise_variance, jitter, reserved, inducing address, inducing rows, "
                 + "inducing columns)")
     elif kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         if call[].param_count != _LP_WORDS:
             raise Error("member ABI: a LabelPropagation / LabelSpreading member takes fourteen parameters (kind, "
                 + "knn, n_neighbors, rbf kernel code, gamma, raw graph, clamp weight, alpha, tol, max_iter, "
-                + "unfused, old_items, dense proba, unlabeled marker)")
+                + "unfused, reserved, dense proba, unlabeled marker)")
         if words[1] != 0.0 and words[1] != 1.0:
             raise Error("member ABI: unknown LabelPropagation graph code")
     else:
         if call[].param_count != 7:
             raise Error("member ABI: a LocalOutlierFactor member takes seven parameters (kind, n_neighbors, "
-                + "novelty, contamination auto, contamination, unfused, old_items)")
+                + "novelty, contamination auto, contamination, unfused, reserved)")
         local_check_n_neighbors(Int(words[1]))
     call[].state = _mint(words, call[].param_count)
 

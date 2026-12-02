@@ -7,7 +7,7 @@ mf-entries5) against the family's own public RUN (neighbors/label_propagation_ru
 
 The member is handed the parameter words providers/python/member_xneighbors_boundary_door.mojo `_lp_admit` writes
 for the estimator's defaults (LabelPropagation kernel='knn', n_neighbors 7, tol 1e-3, max_iter 1000;
-LabelSpreading kernel='rbf', gamma 20, alpha 0.2, max_iter 30), every arm off (unfused, old items, raw graph,
+LabelSpreading kernel='rbf', gamma 20, alpha 0.2, max_iter 30), every arm off (unfused, raw graph,
 dense proba). The direct RUN is called with the same words and the marker word = the class count (every row
 labeled), as the door's fit of the same codes computes it. The rows are a fixed generator's (no fixture).
 
@@ -218,7 +218,7 @@ def _direct(kind: Int, knn: Bool, x: List[Float32], codes: List[Int32], q: List[
     var driver = XnDriver(xn_native_v1)
     var request = LpFitRequest(Int(x.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(out.dist.unsafe_ptr()),
         Int(out.codes.unsafe_ptr()), _N, _D, _C, _C, spreading, knn, k, 0 if knn else _RBF,
-        0.0 if knn else 20.0, False, words[6], words[7], 0.001, Int(words[9]), False, False)
+        0.0 if knn else 20.0, False, words[6], words[7], 0.001, Int(words[9]), False)
     var outcome = lp_fit_run(driver, request)
     require(outcome.status == 0, "the direct fit refused finite rows")
     out.iterations = outcome.iterations
@@ -226,7 +226,7 @@ def _direct(kind: Int, knn: Bool, x: List[Float32], codes: List[Int32], q: List[
     out.proba = List[Float32](length=_Q * _C, fill=Float32(0.0))
     var query = LpQueryRequest(Int(q.unsafe_ptr()), Int(x.unsafe_ptr()), Int(out.dist.unsafe_ptr()), 0,
         Int(out.predicted.unsafe_ptr()), _Q, _N, _D, _C, knn, k, 0 if knn else _RBF, 0.0 if knn else 20.0,
-        False, True, False, False)
+        False, True, False)
     require(lp_query_run(driver, query) == 0, "the direct predict refused finite rows")
     query.want_labels = False
     query.labels = 0
@@ -360,12 +360,12 @@ def test_lp_member_unlabeled_marker() raises:
     var driver = XnDriver(xn_native_v1)
     var request = LpFitRequest(Int(x.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(dist.unsafe_ptr()),
         Int(trans.unsafe_ptr()), _N, _D, _C, 0, False, True, k, 0, 0.0, False, words[6], words[7], 0.001,
-        Int(words[9]), False, False)
+        Int(words[9]), False)
     var outcome = lp_fit_run(driver, request)
     require(outcome.status == 0, "the direct fit refused finite rows")
     var predicted = List[Int32](length=_Q, fill=Int32(0))
     var query = LpQueryRequest(Int(q.unsafe_ptr()), Int(x.unsafe_ptr()), Int(dist.unsafe_ptr()), 0,
-        Int(predicted.unsafe_ptr()), _Q, _N, _D, _C, True, k, 0, 0.0, False, True, False, False)
+        Int(predicted.unsafe_ptr()), _Q, _N, _D, _C, True, k, 0, 0.0, False, True, False)
     require(lp_query_run(driver, query) == 0, "the direct predict refused finite rows")
     var state = _new(words)
     try:

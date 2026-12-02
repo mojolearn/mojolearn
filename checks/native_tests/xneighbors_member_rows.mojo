@@ -6,7 +6,7 @@
 
 A LocalOutlierFactor fold fit keeps its fold's rows resident in the x_prep store slot it took them into, and every
 later query reads the fitted rows from that slot (a negative X word). Claims, per column:
-  device: (case 0, fused tiled k-NN; case 1, the old-items `knn_sq`) the fit over the fold word == the fit over
+  device: (case 0, fused tiled k-NN; case 1, the same since MOJOLEARN_XN_OLD_ITEMS deleted 2026-12-02 (lane owed-deletions)) the fit over the fold word == the fit over
           the host-gathered rows (root distances, densities, scores bits, offset bits); score_samples and
           decision_function of the test fold, with the query AND the fitted rows as slot words == with both as
           host rows (float32 bits); OneClassSVM's support-vector gather over the fold word == the host rows
@@ -87,10 +87,10 @@ struct _Fit(Movable):
         self.offset = 0.0
 
 
-def _fit(driver: XnDriver, x_word: Int, rows: Int, old_items: Bool) raises -> _Fit:
+def _fit(driver: XnDriver, x_word: Int, rows: Int) raises -> _Fit:
     """The member's `_lof_fit` RUN (contamination 0.1)."""
     var fit = _Fit(rows)
-    var request = LofFitRequest(x_word, rows, _D, _K, False, old_items, False, 0.1)
+    var request = LofFitRequest(x_word, rows, _D, _K, False, False, 0.1)
     request.distances = Int(fit.distances.unsafe_ptr())
     request.densities = Int(fit.densities.unsafe_ptr())
     request.scores = Int(fit.scores.unsafe_ptr())
@@ -100,12 +100,12 @@ def _fit(driver: XnDriver, x_word: Int, rows: Int, old_items: Bool) raises -> _F
     return fit^
 
 
-def _query(driver: XnDriver, query: Int, fit_x: Int, fit: _Fit, nq: Int, nt: Int, old_items: Bool,
+def _query(driver: XnDriver, query: Int, fit_x: Int, fit: _Fit, nq: Int, nt: Int,
            kind: Int) raises -> List[Float32]:
     """The member's `_lof_query` RUN (score_samples or decision_function)."""
     var out = List[Float32](length=nq, fill=0.0)
     var request = LofQueryRequest(query, fit_x, Int(fit.distances.unsafe_ptr()), Int(fit.densities.unsafe_ptr()),
-        nq, nt, _D, _K, nt, False, old_items, kind, 0.0 if kind == LOF_RESULT_SCORES else -fit.offset)
+        nq, nt, _D, _K, nt, False, kind, 0.0 if kind == LOF_RESULT_SCORES else -fit.offset)
     request.dst = Int(out.unsafe_ptr())
     require(lof_query_run(driver, request) == 0, "the query refused finite rows")
     return out^
@@ -132,7 +132,7 @@ def _host_case(unit: Int) raises:
         var taken = List[Float32](length=n * _D, fill=0.0)
         member_fold_take_f32(Int(x.unsafe_ptr()), Int(index.unsafe_ptr()), n, _D, Int(taken.unsafe_ptr()))
         _same_f32(taken, _serial(x, index), "host take of the fold")
-        var fit = _fit(XnDriver(xn_host_v1), Int(taken.unsafe_ptr()), n, unit == 1)
+        var fit = _fit(XnDriver(xn_host_v1), Int(taken.unsafe_ptr()), n)
         _ = fit^
         _ = x^
         _ = taken^
@@ -141,7 +141,6 @@ def _host_case(unit: Int) raises:
 def _device_case(unit: Int) raises:
     comptime if not CPU_COLUMN_BUILD:
         var driver = XnDriver(xn_device_v1)
-        var old_items = unit == 1
         var x = _x()
         var train = _index(True)
         var test = _index(False)
@@ -156,15 +155,15 @@ def _device_case(unit: Int) raises:
         var test_slot = store[].take_rows(store_ctx, base, _D, Int(test.unsafe_ptr()), nq)
         var failure = String("")
         try:
-            var host_fit = _fit(driver, Int(train_rows.unsafe_ptr()), nt, old_items)
-            var fold_fit = _fit(driver, fold_x_word(train_slot), nt, old_items)
+            var host_fit = _fit(driver, Int(train_rows.unsafe_ptr()), nt)
+            var fold_fit = _fit(driver, fold_x_word(train_slot), nt)
             _same_fit(fold_fit, host_fit)
             for kind in range(2):  # small-loop(score_samples, then decision_function)
                 var which = LOF_RESULT_SCORES if kind == 0 else LOF_RESULT_DECISION
                 var resident = _query(driver, fold_x_word(test_slot), fold_x_word(train_slot), fold_fit, nq, nt,
-                                      old_items, which)
+                                      which)
                 var host = _query(driver, Int(test_rows.unsafe_ptr()), Int(train_rows.unsafe_ptr()), host_fit,
-                                  nq, nt, old_items, which)
+                                  nq, nt, which)
                 _same_f32(resident, host, "query over the resident fitted rows")
             # The export's download: `take_rows` with the identity index over the slot word.
             var identity = List[Int32](capacity=nt)

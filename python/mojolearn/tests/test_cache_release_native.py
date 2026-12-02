@@ -24,7 +24,6 @@ from mojolearn import _arena_io as arena
 from mojolearn._array import Array
 from mojolearn._verify_native_runtime import audit_native_call
 from mojolearn.tests.test_device_cache_native_state import _real, _source
-from mojolearn.tests._fresh_env import fresh_node, fresh_value
 
 
 def test_empty_lifecycle_calls_are_native():
@@ -183,8 +182,6 @@ def test_arrow_hidden_python_owner_is_refused_before_finalizer():
 
 @pytest.mark.parametrize('prefix', ['x_prep'])
 def test_resident_scope_exit_frees_scope_caches(prefix, request):
-    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
-        return
     binding = _real()
     base = int(binding.x_prep_dev_live())
     x = Array.from_list([[1., 2.], [3., 4.], [5., 6.]], '<f4')

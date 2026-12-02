@@ -68,7 +68,6 @@ from core.member_families import (
 from core.member_notices import member_notices_take
 from x_linear.door_run import xl_bayes_sigma_run
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
-from core.env_switches import arena_ranges_on
 
 comptime SEL_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime SEL_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -948,8 +947,9 @@ def rfe_rows_gather(run: ClsRunPlan) -> Bool:
     ROUTE, lane mf-rfe6): the take-rows entries, the ranges entry and switch, and a device scratch for any
     scratch the program has (`cls_run_route`'s `ranges`, true for every program size). False: the caller
     hands the fold's host rows (the door's programs then copied them, `_values(..., True)`)."""
-    return (run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
-            and arena_ranges_on())
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    return run.take_rows and run.has_ranges and (run.has_out or run.has_scratch)
 
 
 struct RfeFitResult(Movable):

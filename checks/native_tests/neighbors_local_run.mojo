@@ -81,13 +81,12 @@ def fixture(unit: Int) raises:
         require(lof_fit_neighbors(20, 10) == 9, "k is capped at n - 1")
         require(lof_fit_neighbors(3, 10) == 3, "k below the cap is kept")
     elif unit == 6:
-        var plan = lof_plan(7, 8, 3, 2, True, False, True)
+        var plan = lof_plan(7, 8, 3, 2, True, False)
         require(plan.rows == 7 and plan.reference_rows == 8 and plan.features == 3 and plan.neighbors == 2,
                 "plan shape")
-        require(plan.exclude_self and not plan.unfused and plan.old_items, "fused plan keeps old items")
-        var unfused = lof_plan(7, 8, 3, 2, False, True, True)
-        require(not unfused.exclude_self and unfused.unfused and not unfused.old_items,
-                "the unfused arm drops old items")
+        require(plan.exclude_self and not plan.unfused, "fused plan")
+        var unfused = lof_plan(7, 8, 3, 2, False, True)
+        require(not unfused.exclude_self and unfused.unfused, "the unfused arm")
     elif unit == 7:
         try:
             lof_refuse_fit_predict_novelty()
@@ -176,8 +175,7 @@ def fixture(unit: Int) raises:
         require(imp_cells_length(3, 4, False) == 12 and imp_cells_length(0, 4, False) == 1
                 and imp_cells_length(3, 4, True) == 1, "cell list length")
         require(imp_colmiss_length(0) == 1 and imp_colmiss_length(5) == 5, "column count length")
-        require(imp_cells_operation(True) == "knn_impute_cells" and imp_cells_operation(False) == "knn_impute_tiled",
-                "cells operation arm")
+        require(imp_cells_operation() == "knn_impute_tiled", "cells operation")
     elif unit == 17:
         var info: List[Int32] = [7]
         require(imp_read_count(Int(info.unsafe_ptr())) == 7, "info count")
@@ -216,10 +214,10 @@ def fixture(unit: Int) raises:
         # column step's decision and the public result's width
         var fit = ImpFitRequest(1, 0, 3, 4, 0.0, True)
         require(fit.x == 1 and fit.masked == 0 and fit.rows == 3 and fit.features == 4 and fit.lean, "fit request")
-        var request = ImpTransformRequest(1, 2, 3, 5, 6, 4, 2, True, True, 0.5, False, False, True)
+        var request = ImpTransformRequest(1, 2, 3, 5, 6, 4, 2, True, True, 0.5, False, True)
         require(request.x == 1 and request.fit_x == 2 and request.dst == 3 and request.rows == 5
                 and request.fit_rows == 6 and request.features == 4 and request.neighbors == 2 and request.distance
-                and request.mask and request.missing == 0.5 and not request.uncompact and not request.old_items
+                and request.mask and request.missing == 0.5 and not request.uncompact
                 and request.keep_empty, "transform request")
         var present: List[Bool] = [True, False, True, True]
         var plan = imp_keep_plan(present)
