@@ -2010,6 +2010,9 @@ def _pelt_predict(args: PythonObject, context: PythonObject) raises -> SigJob:
     var fname = String("Pelt")
     if len(args) != 5:
         raise Error("TypeError: mojolearn.signal.Pelt.predict takes (signal, min_size, jump, pen, device)")
+    # The fitted-state refusal (lane no-python-runtime, 2026-12-02: was a Python check in Pelt.predict)
+    if args[0] is None:
+        raise Error("ValueError: Pelt.predict: call fit(signal) first")
     var route = _route(args[4], fname, context)
     var min_size = _index(args[1], "min_size", fname)
     var jump = _index(args[2], "jump", fname)

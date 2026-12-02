@@ -1036,8 +1036,6 @@ class Pelt:
     def predict(self, pen):
         """The optimal segmentation for the penalty `pen`: the sorted list of segment ends, the last being
         n_samples."""
-        if self._signal is None:
-            raise ValueError("Pelt.predict: call fit(signal) first")
         return _DOOR(27, (self._signal, self.min_size, self.jump, pen, self.device), _CONTEXT)
 
     def fit_predict(self, signal, pen):
