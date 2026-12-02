@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The portfolio family on the device (lane nf-portfolio-rsf, 2026-12-01): the launches of the table's operations
+(portfolio/words.mojo). Every portfolio's arithmetic is the body of portfolio/qp_form.mojo (`pf_qp_problem`, which
+forms the program and calls the optimize family's ADMM body) or portfolio/rp_body.mojo (`pf_rp_problem`), the same
+bodies the host column (portfolio/host/host.mojo) calls.
+
+ONE THREAD PER PORTFOLIO OF A BATCH. ADMM and coordinate descent are chains of iterations, each reading the last
+(serial by nature within one portfolio); the independent units are the portfolios (a batch of expected-return
+scenarios, of resampled covariances, of risk aversions), and a batch of them fills the device in one launch. Each
+thread's scratch is its own slice of one device workspace (never the thread's frame), sized per portfolio from n
+and the method. A batch whose workspace would pass PF_WS_WORDS runs as consecutive launches over contiguous ranges
+of portfolios: the range decides WHICH THREAD runs a portfolio, never what it computes. One upload of the inputs,
+the launches, one download of each output: no host step between them.
+"""
+from std.math import ceildiv
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
+from core.hostptr import f32_ptr
+from optimize.linalg_body import PF, PI
+from portfolio.qp_form import pf_qp_problem, pf_qp_scratch, pf_qp_plan, pf_qp_settings
+from portfolio.rp_body import pf_rp_problem, pf_rp_scratch
+from portfolio.words import (
+    PW_N, PW_BATCH, PW_METHOD, PW_HAS_MU, PW_HAS_TARGET, PW_SMU, PW_SCOV, PW_SLO, PW_SHI, PW_STARGET, PW_MAX_ITER,
+    PF_EPS_ABS, PF_EPS_REL, RW_N, RW_BATCH, RW_HAS_MU, RW_SCOV, RW_SMU, RW_SB, PI_LEN, pf_words32, pf_floats32,
+)
+
+#: Threads per block: one portfolio per thread, each a long chain of small dense loops.
+comptime PF_TPB = 64
+#: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
+comptime PF_WS_WORDS = 64 * 1024 * 1024
+
+#: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
+#: command queues.
+comptime PF_CTX_SLOT = ("MojolearnPortfolioContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+                        else "MojolearnPortfolioContextFastV1")
+comptime _PF_POOL = ("MojolearnPortfolioTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
+                     else "MojolearnPortfolioTransferStagesFastV1")
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(n: Int) -> Int:
+    return ceildiv(max(n, 1), PF_TPB)
+
+
+# ---------------------------------------------------------------------------------------------------- kernels
+
+
+def pf_qp_kernel(mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco: PF, info: PF, pi: PI, pf: PF, qpi: PI,
+                 qpf: PF, ws: PF, words_in: Int32, first_in: Int32, count_in: Int32):
+    """Portfolio first + t of the batch on thread t, its scratch slice t of `ws` (`words_in` words each)."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    pf_qp_problem(Int(first_in) + t, mu, cov, lo, hi, tgt, wo, rco, info, pi, pf, qpi, qpf, ws + t * Int(words_in))
+
+
+def pf_rp_kernel(cov: PF, mu: PF, bud: PF, wo: PF, rco: PF, info: PF, pi: PI, pf: PF, ws: PF, first_in: Int32,
+                 count_in: Int32):
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var words = pf_rp_scratch(Int(pi[RW_N]))
+    pf_rp_problem(Int(first_in) + t, cov, mu, bud, wo, rco, info, pi, pf, ws + t * words)
+
+
+# ---------------------------------------------------------------------------------------------------- transfers
+
+
+def _pf_ctx() raises -> DeviceContext:
+    return process_ctx[PF_CTX_SLOT]()
+
+
+@always_inline
+def pf_input_count(stride: Int, per: Int, batch: Int) -> Int:
+    """Words of one input: one block when shared (stride 0), else one per portfolio; 0 when the call has none."""
+    if per <= 0:
+        return 0
+    if stride == 0:
+        return per
+    return batch * per
+
+
+def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 words at `addr` (the caller's, alive for the call), or a one-word stand-in for an input the
+    call does not have (never read)."""
+    if count <= 0:
+        return ctx.enqueue_create_buffer[DType.float32](1)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
+
+
+def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
+    var n = len(words)
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
+
+
+def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DType.float32]:
+    var n = len(words)
+    return transfer_upload_ptr[DType.float32](
+        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
+
+
+def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
+    transfer_download_f32_into[_PF_POOL](ctx, buf, n, f32_ptr(addr))
+
+
+@always_inline
+def pf_range(per_portfolio: Int, batch: Int) -> Int:
+    """Portfolios per launch so one launch's workspace stays within PF_WS_WORDS (at least one)."""
+    return max(1, min(batch, PF_WS_WORDS // max(per_portfolio, 1)))
+
+
+# ---------------------------------------------------------------------------------------------------- operations
+
+
+def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 1: the batch of quadratic-program portfolios, one thread per portfolio (portfolio/qp_form.mojo)."""
+    var n = p[PW_N]
+    var batch = p[PW_BATCH]
+    var method = p[PW_METHOD]
+    var has_mu = p[PW_HAS_MU] != 0
+    var has_t = p[PW_HAS_TARGET] != 0
+    var ctx = _pf_ctx()
+    var dmu = _up(ctx, a[0], pf_input_count(p[PW_SMU], n if has_mu else 0, batch))
+    var dcov = _up(ctx, a[1], pf_input_count(p[PW_SCOV], n * n, batch))
+    var dlo = _up(ctx, a[2], pf_input_count(p[PW_SLO], n, batch))
+    var dhi = _up(ctx, a[3], pf_input_count(p[PW_SHI], n, batch))
+    var dt = _up(ctx, a[4], pf_input_count(p[PW_STARGET], 1 if has_t else 0, batch))
+    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var drc = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * PI_LEN)
+    var words = pf_words32(p)
+    var floats = pf_floats32(f)
+    var qwords = pf_words32(pf_qp_plan(n, method, has_t, p[PW_MAX_ITER]))
+    var qfloats = pf_floats32(pf_qp_settings(f[PF_EPS_ABS], f[PF_EPS_REL]))
+    var pib = _up_i32(ctx, words)
+    var pfb = _up_f32(ctx, floats)
+    var qpib = _up_i32(ctx, qwords)
+    var qpfb = _up_f32(ctx, qfloats)
+    var per = pf_qp_scratch(n, method, has_t)
+    var span = pf_range(per, batch)
+    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var first = 0
+    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
+        var count = min(span, batch - first)
+        ctx.enqueue_function[pf_qp_kernel](
+            dmu.unsafe_ptr(), dcov.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), dt.unsafe_ptr(), dw.unsafe_ptr(),
+            drc.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), qpib.unsafe_ptr(),
+            qpfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(per), Int32(first), Int32(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    _download(ctx, dw, batch * n, a[5])
+    _download(ctx, drc, batch * n, a[6])
+    _download(ctx, dinfo, batch * PI_LEN, a[7])
+    # the buffers the queued launches read stay alive past the last download (AGENTS.md part 6)
+    _ = dmu^
+    _ = dcov^
+    _ = dlo^
+    _ = dhi^
+    _ = dt^
+    _ = ws^
+    _ = pib^
+    _ = pfb^
+    _ = qpib^
+    _ = qpfb^
+    _ = words^
+    _ = floats^
+    _ = qwords^
+    _ = qfloats^
+
+
+def portfolio_rp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operation 2: the batch of risk parity portfolios, one thread per portfolio (portfolio/rp_body.mojo)."""
+    var n = p[RW_N]
+    var batch = p[RW_BATCH]
+    var has_mu = p[RW_HAS_MU] != 0
+    var ctx = _pf_ctx()
+    var dcov = _up(ctx, a[0], pf_input_count(p[RW_SCOV], n * n, batch))
+    var dmu = _up(ctx, a[1], pf_input_count(p[RW_SMU], n if has_mu else 0, batch))
+    var db = _up(ctx, a[2], pf_input_count(p[RW_SB], n, batch))
+    var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var drc = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * PI_LEN)
+    var words = pf_words32(p)
+    var floats = pf_floats32(f)
+    var pib = _up_i32(ctx, words)
+    var pfb = _up_f32(ctx, floats)
+    var per = pf_rp_scratch(n)
+    var span = pf_range(per, batch)
+    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    var first = 0
+    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
+        var count = min(span, batch - first)
+        ctx.enqueue_function[pf_rp_kernel](
+            dcov.unsafe_ptr(), dmu.unsafe_ptr(), db.unsafe_ptr(), dw.unsafe_ptr(), drc.unsafe_ptr(),
+            dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first), Int32(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
+        first += count
+    ctx.synchronize()
+    _download(ctx, dw, batch * n, a[3])
+    _download(ctx, drc, batch * n, a[4])
+    _download(ctx, dinfo, batch * PI_LEN, a[5])
+    _ = dcov^
+    _ = dmu^
+    _ = db^
+    _ = ws^
+    _ = pib^
+    _ = pfb^
+    _ = words^
+    _ = floats^

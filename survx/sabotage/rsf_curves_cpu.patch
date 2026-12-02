@@ -1,0 +1,22 @@
+diff --git a/survx/rsf_body.mojo b/survx/rsf_body.mojo
+index 12a4667521..4159d30bbe 100644
+--- a/survx/rsf_body.mojo
++++ b/survx/rsf_body.mojo
+@@ -34,6 +34,7 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/survx-rsf.md):
+      hazard over the event times (slots 1 .. T, ascending), sksurv's `predict`.
+ Every product is `_nd_mul` (never fused), every sum `_nd_add` in the stated order.
+ """
++from std.sys.compile import is_defined
+ from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div
+ 
+ comptime RF32 = MutPointer[Float32, MutAnyOrigin]
+@@ -124,6 +125,9 @@ def rsf_leaf_curves(p: RF32, dst: RF32, slots: Int):
+         var h = Float32(0)
+         if n > Float32(0):
+             h = _nd_div(p[2 * j + 1], n)
++            # SABOTAGE survx-rsf-curves-cpu (lane nf-portfolio-rsf): each hazard step scaled by 1.001, CPU bindings only
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++                h = _nd_mul(h, Float32(1.001))
+         H = _nd_add(H, h)
+         S = _nd_mul(S, _nd_sub(Float32(1), h))
+         dst[j] = H

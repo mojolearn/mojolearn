@@ -1,0 +1,24 @@
+diff --git a/portfolio/qp_form.mojo b/portfolio/qp_form.mojo
+index 3558dcd3c9..96a1cc84e6 100644
+--- a/portfolio/qp_form.mojo
++++ b/portfolio/qp_form.mojo
+@@ -33,7 +33,8 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/portfolio.md):
+      docs/families/optimize.md), with OSQP's defaults for every setting the call does not name.
+ Every product is `_nd_mul`, every sum an ascending fold from +0.0. Float32 only.
+ """
+-from checks.numerics import _nd_sub, _nd_mul, _nd_div, _nd_nan
++from std.sys.compile import is_defined
++from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
+ from optimize.linalg_body import PF, PI, opt_abs
+ from optimize.qp_body import opt_qp_problem, opt_qp_scratch
+ from optimize.words import (
+@@ -247,6 +248,9 @@ def pf_qp_problem(b: Int, mu: PF, cov: PF, lo: PF, hi: PF, tgt: PF, wo: PF, rco:
+         for k in range(n):  # small-loop(over the assets' columns of P)
+             var c = pf_cov_at(covb, n, j, k)
+             P[j * nv + k] = _nd_mul(delta, c) if utility else c
++    # SABOTAGE portfolio-qp-p00-gpu (lane nf-portfolio-rsf): asset 0's variance raised by 1e-3, GPU bindings only
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():
++        P[0] = _nd_add(P[0], Float32(1.0e-3))
+     for j in range(nv):  # small-loop(over q)
+         q[j] = Float32(0)
+     if utility:
