@@ -1,7 +1,8 @@
 {
  "_doc": [
   "The fourteen lanes the neural branch added (lane post090-merge-neural-1, 2026-12-01: nn-gradcheck and the sequence-composed / sequence-optim / sequence-language-model lanes) test the neural family only. They are declared here with the set their process loads today (tools/release_families.py derive: the neural modules connect the tokenizer, linalg and metrics images at import), so a record is not refused as too small. Batch D of docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md (section 4) makes those connections lazy, moves these lanes to neural.json and narrows them to neural.",
-  "The forty generic and check-generic lanes declared here (lane post090-vsplit-F) moved to bindings/lane_tests/generic.json, one group one family (lane untangle-lanes, 2026-12-02)."
+  "The forty generic and check-generic lanes declared here (lane post090-vsplit-F) moved to bindings/lane_tests/generic.json, one group one family (lane untangle-lanes, 2026-12-02).",
+  "lane untangle-bridges-2 (2026-12-02): the solver binding (coordinate descent) is linear's, so linalg left the sets whose only linalg load it was; PLS scores on the score binding and the neighbors door's dead `_accuracy` (its _expansion_metrics import) is gone, so metrics left the PLS, kPCA and x-neighbors sets that held it for those alone. Generic/check-generic group sets other than linear's, and the parallel psd- lanes, are left as declared (their loads the static reach misses)."
  ],
  "bootstrap": "series",
  "classical-float16-sequences": [
@@ -338,16 +339,9 @@
  "x-decomp-lda-fit-calls": "decomp",
  "x-decomp-lda-perplexity": "decomp",
  "x-decomp-srp-fit-calls": "decomp",
- "x-huber-outliers": [
-  "linalg",
-  "linear"
- ],
- "x-lasso-short": [
-  "linalg",
-  "linear"
- ],
+ "x-huber-outliers": "linear",
+ "x-lasso-short": "linear",
  "x-logistic-cv-proba": [
-  "linalg",
   "linear",
   "metrics"
  ],
@@ -362,7 +356,6 @@
  "x-prep-normalizer-fit-transform": "prep",
  "x-prep-variance-threshold-fit-transform": "prep",
  "x-ridge-cv-kfold": [
-  "linalg",
   "linear",
   "metrics"
  ],

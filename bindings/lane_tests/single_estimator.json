@@ -2,7 +2,8 @@
  "_doc": [
   "DECLARED (lane untangle-lanes, 2026-12-02; docs/plans/VERIFY_FAMILY_SPLIT_2026-12-01.md batch F). Lanes that fit ONE estimator (the parallel single-device lanes psd-*, the method lanes of m_transform.py / m_predict.py, coverage.py and a few harness lanes) but whose DERIVED set (tools/lane_select.py, a static closure over the fragment's shared helpers) spanned two to nine families. Each takes the declaration of its estimator's own lane (pca, umap, gp, gpc, kernel-ridge, x-neighbors-*, x-prep-*, x-isotonic, logistic, ridge, cholesky, trees-*; a derived single family where that lane is undeclared: kmeans, dbscan, gmm, kde, iforest, arima, holtwinters), plus the families the lane's own extra calls name (UMAP's neighbors graph and parallel_graph.fit_graph: cluster; StackingRegressor's default Ridge final estimator: linear; permutation_test_score's scorer: metrics). sequence-autoarima and m-autoarima-predict run AutoARIMA (x_sequence: neural; its ARIMA search: series) and keep the neural lanes' import-time linalg and tokenizer (cross_family.json's reason).",
   "A record of one of these lanes that loads a family outside its set is refused by tools/release_families.py record_problems and the lane records (kept_refusals): the declaration narrows what is re-recorded, never what is checked.",
-  "lane untangle-bridges (2026-12-02): the k-NN, radius, KernelRidge and SVGP regressors' `score` reads the score binding (bindings/mcls_cluster_door.mojo `mcls_score_r2`), so neighbors.py, _expansion_neighbors.py and kernel_methods.py no longer connect `_mojolearn_metrics`; metrics left the sets whose only metrics load that was. Kept where another load remains: PLS (decomp group), model selection's scorer table (msel), the tree meta-estimators' metric owner (trees), the parallel shard (neighbors-reference-shard)."
+  "lane untangle-bridges (2026-12-02): the k-NN, radius, KernelRidge and SVGP regressors' `score` reads the score binding (bindings/mcls_cluster_door.mojo `mcls_score_r2`), so neighbors.py, _expansion_neighbors.py and kernel_methods.py no longer connect `_mojolearn_metrics`; metrics left the sets whose only metrics load that was. Kept where another load remains: PLS (decomp group), model selection's scorer table (msel), the tree meta-estimators' metric owner (trees), the parallel shard (neighbors-reference-shard).",
+  "lane untangle-bridges-2 (2026-12-02): the solver binding (coordinate descent) is linear's, so linalg left the sets whose only linalg load it was; PLS scores on the score binding and the neighbors door's dead `_accuracy` (its _expansion_metrics import) is gone, so metrics left the PLS, kPCA and x-neighbors sets that held it for those alone. Generic/check-generic group sets other than linear's, and the parallel psd- lanes, are left as declared (their loads the static reach misses)."
  ],
  "cholesky-profile-jitter": [
   "kernel",
@@ -147,13 +148,9 @@
  ],
  "x-decomp-eigh-wide-kpca-fit": [
   "cluster",
-  "decomp",
-  "metrics"
+  "decomp"
  ],
- "x-decomp-pls-fit-calls": [
-  "decomp",
-  "metrics"
- ],
+ "x-decomp-pls-fit-calls": "decomp",
  "x-decomp-rsvd-rank-deficient": "decomp",
  "x-isotonic-fit-transform": [
   "linear",
@@ -171,44 +168,21 @@
   "metrics",
   "trees"
  ],
- "x-neighbors-additive-chi2-fit-transform": [
-  "cluster",
-  "metrics"
- ],
- "x-neighbors-knn-imputer-fit-transform": [
-  "cluster",
-  "metrics"
- ],
- "x-neighbors-leiden-fit-predict": [
-  "cluster",
-  "metrics"
- ],
- "x-neighbors-lof-decision-function": [
-  "cluster",
-  "metrics"
- ],
- "x-neighbors-louvain-fit-predict": [
-  "cluster",
-  "metrics"
- ],
+ "x-neighbors-additive-chi2-fit-transform": "cluster",
+ "x-neighbors-knn-imputer-fit-transform": "cluster",
+ "x-neighbors-leiden-fit-predict": "cluster",
+ "x-neighbors-lof-decision-function": "cluster",
+ "x-neighbors-louvain-fit-predict": "cluster",
  "x-neighbors-ocsvm-fit-predict": [
   "cluster",
-  "kernel",
-  "metrics"
+  "kernel"
  ],
  "x-neighbors-ocsvm-score-samples": [
   "cluster",
-  "kernel",
-  "metrics"
+  "kernel"
  ],
- "x-neighbors-poly-sketch-fit-transform": [
-  "cluster",
-  "metrics"
- ],
- "x-neighbors-skewed-chi2-fit-transform": [
-  "cluster",
-  "metrics"
- ],
+ "x-neighbors-poly-sketch-fit-transform": "cluster",
+ "x-neighbors-skewed-chi2-fit-transform": "cluster",
  "x-prep-encoder-categories-fit-transform": [
   "decomp",
   "linear",

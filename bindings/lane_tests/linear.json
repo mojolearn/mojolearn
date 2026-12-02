@@ -4,20 +4,12 @@
   "linear_model (ols, ridge, logistic, qn): its import connects the estimators and x_linear images, LinearRegression's TSQR on the x_decomp image (decomp; _native_classical_bridge._connect_tables) and LogisticRegression's class-weight programs on the x_trees image (trees; _native_logistic_bridge.connect): [decomp, linear, trees].",
   "lasso, elasticnet: _solver_impl loads _mojolearn_solver, which the map keeps in linalg (merged with _mojolearn_linalg in _mojolearn_native_linalg): [linalg, linear] until the solver is re-homed to linear.",
   "LinearSVC / LinearSVR: svm.py connects the kernel door and imports _svm_impl (_mojolearn_svm and _mojolearn_x_neighbors) and connects _mojolearn_estimators and _mojolearn_x_trees: [cluster, kernel, linear, trees].",
-  "the x-* expansion lanes: _expansion_linear depends on model_selection (_families.DEPENDS), whose import connects the x_trees tables (trees) and the metrics door (_expansion_metrics -> _metrics_door): [linear, metrics, trees]."
+  "the x-* expansion lanes: _expansion_linear depends on model_selection (_families.DEPENDS), whose import connects the x_trees tables (trees) and the metrics door (_expansion_metrics -> _metrics_door): [linear, metrics, trees].",
+  "lane untangle-bridges-2 (2026-12-02): the solver binding (coordinate descent) is linear's, so linalg left the sets whose only linalg load it was; PLS scores on the score binding and the neighbors door's dead `_accuracy` (its _expansion_metrics import) is gone, so metrics left the PLS, kPCA and x-neighbors sets that held it for those alone. Generic/check-generic group sets other than linear's, and the parallel psd- lanes, are left as declared (their loads the static reach misses)."
  ],
- "elasticnet": [
-  "linalg",
-  "linear"
- ],
- "elasticnet-l2end-no-intercept": [
-  "linalg",
-  "linear"
- ],
- "lasso": [
-  "linalg",
-  "linear"
- ],
+ "elasticnet": "linear",
+ "elasticnet-l2end-no-intercept": "linear",
+ "lasso": "linear",
  "linear-svc": [
   "cluster",
   "kernel",

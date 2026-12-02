@@ -351,27 +351,21 @@
   ],
   "bayes-diagnostics": [
    "bayes",
-   "cluster",
    "linalg",
    "linear",
-   "neural",
-   "trees"
+   "neural"
   ],
   "bayes-hmc-rwm": [
    "bayes",
-   "cluster",
    "linalg",
    "linear",
-   "neural",
-   "trees"
+   "neural"
   ],
   "bayes-nuts": [
    "bayes",
-   "cluster",
    "linalg",
    "linear",
-   "neural",
-   "trees"
+   "neural"
   ],
   "bootstrap": [
    "cluster",
@@ -399,148 +393,103 @@
   ],
   "byte-lm-host-train": "neural",
   "byte-lm-resident": "neural",
-  "check-function": [
-   "cluster",
-   "linalg",
-   "linear",
-   "trees"
-  ],
+  "check-function": "linear",
   "check-generic-causal": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-cluster": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-decomp": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-geostat": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-kernel": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-linear": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-msel": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-neighbors": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-nlme": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-other": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-prep": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-randstreams": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-seqmc": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-sequence": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-series": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-stats": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-survival": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-survx": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-tokenizer": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
   ],
   "check-generic-trees": [
-   "cluster",
-   "linalg",
    "linear",
    "tokenizer",
    "trees"
@@ -605,25 +554,14 @@
   "dbscan-brute-l1": "cluster",
   "dbscan-fit-predict": "cluster",
   "dbscan-weighted": "cluster",
-  "elasticnet": [
-   "linalg",
-   "linear"
-  ],
-  "elasticnet-l2end-no-intercept": [
-   "linalg",
-   "linear"
-  ],
-  "elasticnet-score": [
-   "linalg",
-   "linear"
-  ],
+  "elasticnet": "linear",
+  "elasticnet-l2end-no-intercept": "linear",
+  "elasticnet-score": "linear",
   "embedding": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "embedding-sort": [
    "linalg",
@@ -656,8 +594,6 @@
   "fn-catboost-auto-learning-rate": "trees",
   "fn-causal-check": [
    "causal",
-   "cluster",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -715,7 +651,6 @@
   ],
   "fn-conformal-split-estimators": [
    "conformal",
-   "linalg",
    "linear",
    "metrics",
    "stats",
@@ -727,7 +662,6 @@
   ],
   "fn-connected-components": [
    "cluster",
-   "metrics",
    "stats"
   ],
   "fn-f-classif": [
@@ -770,24 +704,20 @@
    "stats"
   ],
   "fn-geostat-kriging": [
-   "cluster",
    "geostat",
    "linalg",
    "linear",
    "neural",
    "stats",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "fn-geostat-local": [
-   "cluster",
    "geostat",
    "linalg",
    "linear",
    "neural",
    "stats",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "fn-geostat-variogram": [
    "geostat",
@@ -958,12 +888,10 @@
    "stats"
   ],
   "fn-mcrisk-copula-digest": [
-   "cluster",
    "linalg",
    "linear",
    "mcrisk",
-   "neural",
-   "trees"
+   "neural"
   ],
   "fn-mcrisk-iv": [
    "mcrisk",
@@ -1286,13 +1214,11 @@
    "stats"
   ],
   "fn-mixedmodels-explicit": [
-   "cluster",
    "linalg",
    "linear",
    "mixedmodels",
    "neural",
-   "stats",
-   "trees"
+   "stats"
   ],
   "fn-msel-check-cv": [
    "metrics",
@@ -1408,12 +1334,10 @@
    "stats"
   ],
   "fn-optimize-results-digest": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "optimize",
-   "trees"
+   "optimize"
   ],
   "fn-pde-heat": [
    "pde",
@@ -1682,22 +1606,18 @@
    "survival"
   ],
   "fn-survival-digest-cox": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
    "stats",
-   "survival",
-   "trees"
+   "survival"
   ],
   "fn-survival-digest-km": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
    "stats",
-   "survival",
-   "trees"
+   "survival"
   ],
   "fn-survival-km": [
    "stats",
@@ -1720,11 +1640,8 @@
    "survx"
   ],
   "fn-survx-check": [
-   "cluster",
-   "linalg",
    "linear",
-   "survx",
-   "trees"
+   "survx"
   ],
   "fn-survx-csh": [
    "stats",
@@ -1799,7 +1716,7 @@
    "trees"
   ],
   "forest-shard": [
-   "cluster",
+   "linalg",
    "neural",
    "trees"
   ],
@@ -1937,7 +1854,6 @@
    "linear"
   ],
   "generic-attrs-causal": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -1945,7 +1861,6 @@
    "trees"
   ],
   "generic-attrs-cluster": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -1953,7 +1868,6 @@
    "trees"
   ],
   "generic-attrs-decomp": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -1961,7 +1875,6 @@
    "trees"
   ],
   "generic-attrs-geostat": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -1969,7 +1882,6 @@
    "trees"
   ],
   "generic-attrs-kernel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -1977,7 +1889,6 @@
    "trees"
   ],
   "generic-attrs-linear": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -1985,7 +1896,6 @@
    "trees"
   ],
   "generic-attrs-msel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -1993,7 +1903,6 @@
    "trees"
   ],
   "generic-attrs-neighbors": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2001,7 +1910,6 @@
    "trees"
   ],
   "generic-attrs-nlme": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2009,7 +1917,6 @@
    "trees"
   ],
   "generic-attrs-other": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2017,7 +1924,6 @@
    "trees"
   ],
   "generic-attrs-prep": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2025,7 +1931,6 @@
    "trees"
   ],
   "generic-attrs-randstreams": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2033,7 +1938,6 @@
    "trees"
   ],
   "generic-attrs-seqmc": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2041,7 +1945,6 @@
    "trees"
   ],
   "generic-attrs-sequence": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2049,7 +1952,6 @@
    "trees"
   ],
   "generic-attrs-series": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2057,7 +1959,6 @@
    "trees"
   ],
   "generic-attrs-stats": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2065,7 +1966,6 @@
    "trees"
   ],
   "generic-attrs-survival": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2073,7 +1973,6 @@
    "trees"
   ],
   "generic-attrs-survx": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2081,7 +1980,6 @@
    "trees"
   ],
   "generic-attrs-tokenizer": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2089,7 +1987,6 @@
    "trees"
   ],
   "generic-attrs-trees": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2097,7 +1994,6 @@
    "trees"
   ],
   "generic-digest-causal": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2105,7 +2001,6 @@
    "trees"
   ],
   "generic-digest-cluster": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2113,7 +2008,6 @@
    "trees"
   ],
   "generic-digest-decomp": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2121,7 +2015,6 @@
    "trees"
   ],
   "generic-digest-geostat": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2129,7 +2022,6 @@
    "trees"
   ],
   "generic-digest-kernel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2137,7 +2029,6 @@
    "trees"
   ],
   "generic-digest-linear": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2145,7 +2036,6 @@
    "trees"
   ],
   "generic-digest-msel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2153,7 +2043,6 @@
    "trees"
   ],
   "generic-digest-neighbors": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2161,7 +2050,6 @@
    "trees"
   ],
   "generic-digest-nlme": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2169,7 +2057,6 @@
    "trees"
   ],
   "generic-digest-other": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2177,7 +2064,6 @@
    "trees"
   ],
   "generic-digest-prep": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2185,7 +2071,6 @@
    "trees"
   ],
   "generic-digest-randstreams": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2193,7 +2078,6 @@
    "trees"
   ],
   "generic-digest-seqmc": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2201,7 +2085,6 @@
    "trees"
   ],
   "generic-digest-sequence": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2209,7 +2092,6 @@
    "trees"
   ],
   "generic-digest-series": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2217,7 +2099,6 @@
    "trees"
   ],
   "generic-digest-stats": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2225,7 +2106,6 @@
    "trees"
   ],
   "generic-digest-survival": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2233,7 +2113,6 @@
    "trees"
   ],
   "generic-digest-survx": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2241,7 +2120,6 @@
    "trees"
   ],
   "generic-digest-tokenizer": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2249,7 +2127,6 @@
    "trees"
   ],
   "generic-digest-trees": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2257,7 +2134,6 @@
    "trees"
   ],
   "generic-params-causal": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2265,7 +2141,6 @@
    "trees"
   ],
   "generic-params-cluster": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2273,7 +2148,6 @@
    "trees"
   ],
   "generic-params-decomp": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2281,7 +2155,6 @@
    "trees"
   ],
   "generic-params-geostat": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2289,7 +2162,6 @@
    "trees"
   ],
   "generic-params-kernel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2297,7 +2169,6 @@
    "trees"
   ],
   "generic-params-linear": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2305,7 +2176,6 @@
    "trees"
   ],
   "generic-params-msel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2313,7 +2183,6 @@
    "trees"
   ],
   "generic-params-neighbors": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2321,7 +2190,6 @@
    "trees"
   ],
   "generic-params-nlme": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2329,7 +2197,6 @@
    "trees"
   ],
   "generic-params-other": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2337,7 +2204,6 @@
    "trees"
   ],
   "generic-params-prep": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2345,7 +2211,6 @@
    "trees"
   ],
   "generic-params-randstreams": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2353,7 +2218,6 @@
    "trees"
   ],
   "generic-params-seqmc": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2361,7 +2225,6 @@
    "trees"
   ],
   "generic-params-sequence": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2369,7 +2232,6 @@
    "trees"
   ],
   "generic-params-series": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2377,7 +2239,6 @@
    "trees"
   ],
   "generic-params-stats": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2385,7 +2246,6 @@
    "trees"
   ],
   "generic-params-survival": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2393,7 +2253,6 @@
    "trees"
   ],
   "generic-params-survx": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2401,7 +2260,6 @@
    "trees"
   ],
   "generic-params-tokenizer": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2409,7 +2267,6 @@
    "trees"
   ],
   "generic-params-trees": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2417,7 +2274,6 @@
    "trees"
   ],
   "generic-pickle-causal": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2425,7 +2281,6 @@
    "trees"
   ],
   "generic-pickle-cluster": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2433,7 +2288,6 @@
    "trees"
   ],
   "generic-pickle-decomp": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2441,7 +2295,6 @@
    "trees"
   ],
   "generic-pickle-geostat": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2449,7 +2302,6 @@
    "trees"
   ],
   "generic-pickle-kernel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2457,7 +2309,6 @@
    "trees"
   ],
   "generic-pickle-linear": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2465,7 +2316,6 @@
    "trees"
   ],
   "generic-pickle-msel": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2473,7 +2323,6 @@
    "trees"
   ],
   "generic-pickle-neighbors": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2481,7 +2330,6 @@
    "trees"
   ],
   "generic-pickle-nlme": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2489,7 +2337,6 @@
    "trees"
   ],
   "generic-pickle-other": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2497,7 +2344,6 @@
    "trees"
   ],
   "generic-pickle-prep": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2505,7 +2351,6 @@
    "trees"
   ],
   "generic-pickle-randstreams": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2513,7 +2358,6 @@
    "trees"
   ],
   "generic-pickle-seqmc": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2521,7 +2365,6 @@
    "trees"
   ],
   "generic-pickle-sequence": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2529,7 +2372,6 @@
    "trees"
   ],
   "generic-pickle-series": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2537,7 +2379,6 @@
    "trees"
   ],
   "generic-pickle-stats": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2545,7 +2386,6 @@
    "trees"
   ],
   "generic-pickle-survival": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2553,7 +2393,6 @@
    "trees"
   ],
   "generic-pickle-survx": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2561,7 +2400,6 @@
    "trees"
   ],
   "generic-pickle-tokenizer": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2569,7 +2407,6 @@
    "trees"
   ],
   "generic-pickle-trees": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
@@ -2671,11 +2508,9 @@
   "hdbscan-fit-predict": "cluster",
   "hdbscan-leaf": "cluster",
   "hf-causal-lm": [
-   "cluster",
    "linalg",
    "linear",
-   "neural",
-   "trees"
+   "neural"
   ],
   "hf-causal-lm-stream": [
    "linalg",
@@ -2736,6 +2571,7 @@
   "ivf": "cluster",
   "ivf-distributed": [
    "cluster",
+   "linalg",
    "neural"
   ],
   "ivf-euclidean": "cluster",
@@ -2754,23 +2590,17 @@
   "kde-tophat-sqeuclidean": "cluster",
   "kde-weighted": "cluster",
   "kernel-ridge": [
-   "cluster",
    "kernel",
-   "linalg",
    "linear",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "kernel-ridge-laplacian": "kernel",
   "kernel-ridge-laplacian-fit-transform": "kernel",
   "kernel-ridge-poly": "kernel",
   "kernel-ridge-score": [
-   "cluster",
    "kernel",
-   "linalg",
    "linear",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "kernel-ridge-sigmoid": "kernel",
   "kernel-ridge-wide": [
@@ -2803,14 +2633,8 @@
    "linalg",
    "neural"
   ],
-  "lasso": [
-   "linalg",
-   "linear"
-  ],
-  "lasso-score": [
-   "linalg",
-   "linear"
-  ],
+  "lasso": "linear",
+  "lasso-score": "linear",
   "linalg-eigh": [
    "decomp",
    "kernel",
@@ -2881,7 +2705,6 @@
    "trees"
   ],
   "m-huber-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -2893,14 +2716,12 @@
   "m-linear-ridge-score": "linear",
   "m-multioutput-clf-score": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "m-multioutput-ridge-score": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -2914,7 +2735,6 @@
   "m-robust-cov-methods": "decomp",
   "m-stacking-reg-calls": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -3005,7 +2825,6 @@
   ],
   "multioutput-ridge": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "neural",
@@ -3018,6 +2837,7 @@
   ],
   "neighbors-reference-shard": [
    "cluster",
+   "linalg",
    "neural"
   ],
   "neural-scvi": [
@@ -3027,22 +2847,18 @@
   ],
   "nlme": "nlme",
   "nlme-digest": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "nlme",
-   "trees"
+   "nlme"
   ],
   "nlme-nmtran": "nlme",
   "nlme-saem": "nlme",
   "nn-cbw-custom-vjp": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "nn-ep-cnn-fits": "neural",
   "nn-ep-cnn-layers": "neural",
@@ -3096,12 +2912,10 @@
    "neural"
   ],
   "nn-gradcheck": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "nn-pg-array": "shared",
   "nn-pg-bpe-decode": "tokenizer",
@@ -3110,12 +2924,10 @@
    "neural"
   ],
   "nn-pg-imported-program": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "nn-pg-program-decode": "neural",
   "nn-pg-session-blocks": [
@@ -3149,20 +2961,16 @@
    "neural"
   ],
   "numeric-profile-parallel-default": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "numeric-profile-parts": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "nystroem": "kernel",
   "nystroem-laplacian": "kernel",
@@ -3172,22 +2980,18 @@
   "ols-no-intercept": "linear",
   "ols-weighted": "linear",
   "ops-attention-qkv": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "ops-batch-source-resume": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "ops-composed-cases": "shared",
   "ops-conv-layers": "neural",
@@ -3209,36 +3013,26 @@
   "ops-pool-adaptive": "neural",
   "ops-pool-window": "neural",
   "ops-public-control-graph": [
-   "cluster",
-   "linalg",
    "linear",
-   "neural",
-   "trees"
+   "neural"
   ],
   "ops-public-tensor-math": [
-   "cluster",
-   "linalg",
    "linear",
-   "neural",
-   "trees"
+   "neural"
   ],
   "ops-resize": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "ops-scan-cell": [
-   "cluster",
    "decomp",
    "kernel",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "ops-scatter-nd-grad": "neural",
   "ops-scatter-nd-nms": "neural",
@@ -3318,11 +3112,11 @@
    "series"
   ],
   "psd-boosting": [
-   "cluster",
+   "linalg",
    "trees"
   ],
   "psd-boosting-reg": [
-   "cluster",
+   "linalg",
    "trees"
   ],
   "psd-byte-lm": [
@@ -3347,19 +3141,15 @@
    "neural"
   ],
   "psd-causal-lm": [
-   "cluster",
    "linalg",
    "linear",
-   "neural",
-   "trees"
+   "neural"
   ],
   "psd-causal-lm-text": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "psd-cd": [
    "cluster",
@@ -3393,7 +3183,7 @@
    "series"
   ],
   "psd-feature-freq": [
-   "cluster",
+   "linalg",
    "trees"
   ],
   "psd-forecast-arima": [
@@ -3407,7 +3197,7 @@
    "series"
   ],
   "psd-forest-pool": [
-   "cluster",
+   "linalg",
    "trees"
   ],
   "psd-gmm": [
@@ -3429,8 +3219,8 @@
    "series"
   ],
   "psd-gpc": [
-   "cluster",
    "kernel",
+   "linalg",
    "linear",
    "prep"
   ],
@@ -3452,10 +3242,13 @@
    "prep",
    "series"
   ],
-  "psd-graph-agglomerative": "cluster",
-  "psd-graph-umap": [
+  "psd-graph-agglomerative": [
    "cluster",
+   "linalg"
+  ],
+  "psd-graph-umap": [
    "decomp",
+   "linalg",
    "linear"
   ],
   "psd-hdbscan": [
@@ -3477,7 +3270,7 @@
    "series"
   ],
   "psd-iforest": [
-   "cluster",
+   "linalg",
    "linear",
    "trees"
   ],
@@ -3518,11 +3311,17 @@
    "series"
   ],
   "psd-ordered-rmse": [
-   "cluster",
+   "linalg",
    "trees"
   ],
-  "psd-queries-kde": "cluster",
-  "psd-queries-knn": "cluster",
+  "psd-queries-kde": [
+   "cluster",
+   "linalg"
+  ],
+  "psd-queries-knn": [
+   "cluster",
+   "linalg"
+  ],
   "psd-rbf-sampler": [
    "cluster",
    "decomp",
@@ -3532,7 +3331,10 @@
    "prep",
    "series"
   ],
-  "psd-reference-proba": "cluster",
+  "psd-reference-proba": [
+   "cluster",
+   "linalg"
+  ],
   "psd-resample": [
    "cluster",
    "decomp",
@@ -3543,12 +3345,12 @@
    "series"
   ],
   "psd-scaler": [
-   "cluster",
+   "linalg",
    "linear",
    "prep"
   ],
   "psd-scaler-minmax": [
-   "cluster",
+   "linalg",
    "linear",
    "prep"
   ],
@@ -3585,7 +3387,6 @@
   "public-scorer-factories": [
    "cluster",
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -3593,7 +3394,6 @@
   "public-set-params": [
    "cluster",
    "decomp",
-   "linalg",
    "linear",
    "metrics",
    "prep",
@@ -3804,13 +3604,11 @@
    "neural"
   ],
   "sequence-composed-activations": [
-   "cluster",
    "linalg",
    "linear",
    "metrics",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "sequence-composed-activations-2": [
    "linalg",
@@ -3843,13 +3641,11 @@
    "neural"
   ],
   "sequence-composed-cov-act": [
-   "cluster",
    "linalg",
    "linear",
    "metrics",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "sequence-composed-graph": [
    "linalg",
@@ -4167,12 +3963,10 @@
   ],
   "sequence-program-save-load": "neural",
   "sequence-projected-lstm": [
-   "cluster",
    "linalg",
    "linear",
    "neural",
-   "tokenizer",
-   "trees"
+   "tokenizer"
   ],
   "sequence-prophet": [
    "linalg",
@@ -4386,14 +4180,12 @@
   "trees-bagging-reg-score": "trees",
   "trees-calibrated": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-calibrated-score": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -4401,7 +4193,6 @@
   "trees-dart-clf": "trees",
   "trees-dart-options": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -4417,7 +4208,6 @@
   "trees-import-model": "trees",
   "trees-multioutput": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -4426,7 +4216,6 @@
   "trees-onevsrest-score": "trees",
   "trees-oob-cv-link": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -4436,63 +4225,54 @@
   "trees-rf-weighted": "trees",
   "trees-shap-gbdt": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-shap-interactions": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-shap-kernel": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-shap-permutation": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-shap-tree": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-stacking-clf": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-stacking-clf-fit-transform": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-stacking-clf-score": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "trees-stacking-reg": [
    "kernel",
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -4571,31 +4351,26 @@
    "linear"
   ],
   "x-ard": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-ard-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-bayes-ridge": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-bayes-ridge-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-bayes-ridge-sw": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -4665,13 +4440,11 @@
   ],
   "x-decomp-eigh-wide-kpca": [
    "cluster",
-   "decomp",
-   "metrics"
+   "decomp"
   ],
   "x-decomp-eigh-wide-kpca-fit": [
    "cluster",
-   "decomp",
-   "metrics"
+   "decomp"
   ],
   "x-decomp-eigh-wide-linalg": [
    "decomp",
@@ -4734,14 +4507,8 @@
    "decomp",
    "linear"
   ],
-  "x-decomp-pls": [
-   "decomp",
-   "metrics"
-  ],
-  "x-decomp-pls-fit-calls": [
-   "decomp",
-   "metrics"
-  ],
+  "x-decomp-pls": "decomp",
+  "x-decomp-pls-fit-calls": "decomp",
   "x-decomp-robust-cov": "decomp",
   "x-decomp-robust-cov-fit-predict": "decomp",
   "x-decomp-rsvd-rank-deficient": [
@@ -4768,170 +4535,142 @@
    "linear"
   ],
   "x-enet-cv": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-enet-cv-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-glm-gamma": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-glm-gamma-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-glm-poisson": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-glm-poisson-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-glm-poisson-sw": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-glm-tweedie": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-glm-tweedie-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-huber": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-huber-outliers": [
-   "linalg",
    "linear",
    "metrics",
    "neural",
    "trees"
   ],
   "x-huber-sw": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-isotonic": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-isotonic-fit-transform": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-isotonic-methods": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lars": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lars-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lasso-cv": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lasso-cv-pos": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lasso-cv-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lasso-lars": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lasso-lars-pos": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lasso-lars-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-lasso-short": [
-   "linalg",
    "linear",
    "neural"
   ],
   "x-logistic-cv": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-logistic-cv-proba": [
-   "linalg",
    "linear",
    "metrics",
    "neural",
    "trees"
   ],
   "x-logistic-cv-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-logistic-cv-w": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -4958,22 +4697,10 @@
    "metrics",
    "trees"
   ],
-  "x-neighbors-additive-chi2": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-additive-chi2-fit-transform": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-connected-components": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-fingerprint": [
-   "cluster",
-   "metrics"
-  ],
+  "x-neighbors-additive-chi2": "cluster",
+  "x-neighbors-additive-chi2-fit-transform": "cluster",
+  "x-neighbors-connected-components": "cluster",
+  "x-neighbors-fingerprint": "cluster",
   "x-neighbors-fingerprint-knn": [
    "cluster",
    "kernel"
@@ -4988,133 +4715,51 @@
    "prep"
   ],
   "x-neighbors-km-kernels": "kernel",
-  "x-neighbors-knn-imputer": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-knn-imputer-fit-transform": [
-   "cluster",
-   "metrics"
-  ],
+  "x-neighbors-knn-imputer": "cluster",
+  "x-neighbors-knn-imputer-fit-transform": "cluster",
   "x-neighbors-kpca": [
    "cluster",
-   "decomp",
-   "metrics"
+   "decomp"
   ],
   "x-neighbors-krr-options": "kernel",
-  "x-neighbors-label-propagation": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-label-propagation-score": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-label-spreading": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-label-spreading-score": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-leiden": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-leiden-fit-predict": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-lof": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-lof-decision-function": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-louvain": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-louvain-fit-predict": [
-   "cluster",
-   "metrics"
-  ],
+  "x-neighbors-label-propagation": "cluster",
+  "x-neighbors-label-propagation-score": "cluster",
+  "x-neighbors-label-spreading": "cluster",
+  "x-neighbors-label-spreading-score": "cluster",
+  "x-neighbors-leiden": "cluster",
+  "x-neighbors-leiden-fit-predict": "cluster",
+  "x-neighbors-lof": "cluster",
+  "x-neighbors-lof-decision-function": "cluster",
+  "x-neighbors-louvain": "cluster",
+  "x-neighbors-louvain-fit-predict": "cluster",
   "x-neighbors-metrics": "cluster",
-  "x-neighbors-nearest-centroid": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-nearest-centroid-score": [
-   "cluster",
-   "metrics"
-  ],
+  "x-neighbors-nearest-centroid": "cluster",
+  "x-neighbors-nearest-centroid-score": "cluster",
   "x-neighbors-ocsvm": [
    "cluster",
-   "kernel",
-   "metrics"
+   "kernel"
   ],
   "x-neighbors-ocsvm-fit-predict": [
    "cluster",
-   "kernel",
-   "metrics"
+   "kernel"
   ],
   "x-neighbors-ocsvm-score-samples": [
    "cluster",
-   "kernel",
-   "metrics"
+   "kernel"
   ],
-  "x-neighbors-paga": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-pagerank": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-phenograph": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-poly-sketch": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-poly-sketch-fit-transform": [
-   "cluster",
-   "metrics"
-  ],
+  "x-neighbors-paga": "cluster",
+  "x-neighbors-pagerank": "cluster",
+  "x-neighbors-phenograph": "cluster",
+  "x-neighbors-poly-sketch": "cluster",
+  "x-neighbors-poly-sketch-fit-transform": "cluster",
   "x-neighbors-radius-estimators": "cluster",
-  "x-neighbors-skewed-chi2": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-skewed-chi2-fit-transform": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-snn": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-spatial-autocorr": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-spatial-neighbors": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-spatial-nhood": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-spatial-ripley": [
-   "cluster",
-   "metrics"
-  ],
+  "x-neighbors-skewed-chi2": "cluster",
+  "x-neighbors-skewed-chi2-fit-transform": "cluster",
+  "x-neighbors-snn": "cluster",
+  "x-neighbors-spatial-autocorr": "cluster",
+  "x-neighbors-spatial-neighbors": "cluster",
+  "x-neighbors-spatial-nhood": "cluster",
+  "x-neighbors-spatial-ripley": "cluster",
   "x-neighbors-svc-multiclass": [
    "cluster",
    "kernel"
@@ -5131,14 +4776,8 @@
    "cluster",
    "kernel"
   ],
-  "x-neighbors-svgp": [
-   "cluster",
-   "metrics"
-  ],
-  "x-neighbors-svgp-score": [
-   "cluster",
-   "metrics"
-  ],
+  "x-neighbors-svgp": "cluster",
+  "x-neighbors-svgp-score": "cluster",
   "x-neighbors-svm-precomputed": [
    "cluster",
    "kernel"
@@ -5156,37 +4795,31 @@
    "neural"
   ],
   "x-pa-clf": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-pa-clf-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-pa-reg": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-pa-reg-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-perceptron": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-perceptron-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -5540,62 +5173,52 @@
    "trees"
   ],
   "x-quantile": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-quantile-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-quantile-sw": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-ridge-clf": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-ridge-clf-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-ridge-clf-w": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-ridge-cv": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-ridge-cv-kfold": [
-   "linalg",
    "linear",
    "metrics",
    "neural",
    "trees"
   ],
   "x-ridge-cv-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-ridge-cv-sw": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -5605,56 +5228,47 @@
    "neural"
   ],
   "x-sgd-clf": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-sgd-clf-proba": [
-   "linalg",
    "linear",
    "metrics",
    "neural",
    "trees"
   ],
   "x-sgd-clf-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-sgd-clf-w": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-sgd-ocsvm": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-sgd-ocsvm-score-samples": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-sgd-reg": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-sgd-reg-score": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
   ],
   "x-sgd-reg-sw": [
-   "linalg",
    "linear",
    "metrics",
    "trees"
@@ -8543,9 +8157,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -9966,6 +9578,7 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
+   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -10000,6 +9613,7 @@
    "py:exceptions.py",
    "py:extratrees.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:randomforest.py",
    "py:tokenizer.py"
@@ -10740,6 +10354,7 @@
    "py:_sk_validate.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:tokenizer.py"
   ],
@@ -11835,6 +11450,7 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
+   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -11862,6 +11478,7 @@
    "py:_sklearn_modules.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:neighbors.py",
    "py:parallel_*.py",
    "py:tokenizer.py"
@@ -12518,6 +12135,7 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
+   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -12556,6 +12174,7 @@
    "py:exceptions.py",
    "py:extratrees.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:randomforest.py",
    "py:tokenizer.py"
@@ -12795,6 +12414,7 @@
    "py:_sklearn_modules.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:preprocessing.py",
    "py:tokenizer.py"
@@ -12893,6 +12513,7 @@
    "py:_sk_validate.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:tokenizer.py"
   ],
@@ -12908,6 +12529,7 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
+   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -12938,6 +12560,7 @@
    "py:_umap_impl.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:tokenizer.py",
    "py:umap.py"
@@ -13044,6 +12667,7 @@
    "py:exceptions.py",
    "py:extratrees.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:randomforest.py",
    "py:tokenizer.py"
@@ -13113,6 +12737,7 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
+   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -13139,6 +12764,7 @@
    "py:density.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:neighbors.py",
    "py:parallel_*.py",
    "py:tokenizer.py"
@@ -13155,6 +12781,7 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
+   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -13183,6 +12810,7 @@
    "py:density.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:neighbors.py",
    "py:parallel_*.py",
    "py:tokenizer.py"
@@ -13199,6 +12827,7 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
+   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -13229,6 +12858,7 @@
    "py:_sklearn_modules.py",
    "py:exceptions.py",
    "py:gpu_plugins.py",
+   "py:lowbit.py",
    "py:parallel_*.py",
    "py:preprocessing.py",
    "py:tokenizer.py"
@@ -15621,9 +15251,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -15736,7 +15364,6 @@
    "_mojolearn_tokenizer_host",
    "_mojolearn_x_metrics",
    "_mojolearn_x_metrics_host",
-   "py:_*_impl.py",
    "py:__init__.py",
    "py:_arena_io.py",
    "py:_array.py",
@@ -15755,17 +15382,9 @@
    "py:_host_guard.py",
    "py:_host_import_aliases.py",
    "py:_host_routes.py",
-   "py:_hub_parts.py",
    "py:_labels.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
-   "py:_metrics_cluster.py",
    "py:_metrics_common.py",
-   "py:_metrics_curves.py",
-   "py:_metrics_door.py",
-   "py:_metrics_ranking.py",
-   "py:_metrics_regression.py",
-   "py:_metrics_reports.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_numeric_profile.py",
@@ -16127,9 +15746,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_chi2_samplers.py",
@@ -16176,9 +15793,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16356,9 +15971,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16405,9 +16018,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16454,9 +16065,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16503,9 +16112,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16552,9 +16159,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16601,9 +16206,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16650,9 +16253,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16701,9 +16302,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16750,9 +16349,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16798,9 +16395,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16847,9 +16442,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16897,9 +16490,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16947,9 +16538,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -16996,9 +16585,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
@@ -17045,9 +16632,7 @@
    "py:_labels.py",
    "py:_lazy_out.py",
    "py:_merged.py",
-   "py:_metrics_classification.py",
    "py:_metrics_common.py",
-   "py:_metrics_door.py",
    "py:_mode.py",
    "py:_native_*.py",
    "py:_neighbors_common.py",
