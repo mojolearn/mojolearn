@@ -21,7 +21,7 @@ from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_setitem
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
-from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _device, _alpha, _events, _weights
+from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _alpha, _events, _weights
 from bindings.survival_cox_door import _Mat, _mat, _text, _option, _percent
 from survival.common import F64P, mul, expd, logd, any_not_positive, any_not_binary, normal_quantile
 from survival.common import normal_two_sided

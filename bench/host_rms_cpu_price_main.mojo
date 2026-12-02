@@ -6,7 +6,6 @@ from std.time import perf_counter_ns
 
 from core.identity_trace import FNV_OFFSET, FNV_PRIME
 from training.host.samba_ops_oracle import (
-    HOST_RMS_FORCE_SERIAL,
     host_samba_rms_norm_backward,
     host_samba_rms_norm_forward,
 )
@@ -64,7 +63,8 @@ def main() raises:
         h = _hash(h, bwd[1])
         print(
             "RMS_CPU_PRICE",
-            "serial" if HOST_RMS_FORCE_SERIAL else "parallel",
+            # The serial arm (MOJOLEARN_HOST_RMS_FORCE_SERIAL) was deleted by 5b6269eefe; one row schedule remains.
+            "parallel",
             rep,
             Float64(t1 - t0) / 1.0e6,
             Float64(t2 - t1) / 1.0e6,
