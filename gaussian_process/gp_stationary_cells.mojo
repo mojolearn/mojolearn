@@ -19,6 +19,7 @@ rounding each with nothing to contract into; `ftz_v` is `ftz` lane by lane; the 
 
 Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 """
+from std.math import exp
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from core.host_simd_identical import expf_v, ftz_v
 
@@ -48,7 +49,11 @@ def _gp_div[w: Int](a: SIMD[DType.float32, w], b: SIMD[DType.float32, w]) -> SIM
 
 
 @always_inline
-def _gp_exp[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+def _gp_exp[w: Int, std_exp: Bool = False](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+    comptime if std_exp:
+        # SABOTAGE-ONLY (`GP_SAB_STD_EXP`, gaussian_process/checks/gp_sabotage.mojo): the library `exp` in place of
+        # the pinned one, inside this same chain. Every product caller takes the default, so its code is unchanged.
+        return exp(x)
     comptime if w == 1:
         return SIMD[DType.float32, w](identical_exp(x[0]))
     else:
@@ -65,30 +70,30 @@ def _gp_sqrt_f[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
 
 
 @always_inline
-def gp_rbf_cell[w: Int](d2: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+def gp_rbf_cell[w: Int, std_exp: Bool = False](d2: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     """`RBF` from the scaled squared distance. `-0.5` is a power of two, so the product is exact; it is still the
-    pinned product (DEVIATION 826) so no codegen may contract it."""
+    pinned product (DEVIATION 826) so no codegen may contract it. `std_exp` is the sabotage arm's library `exp`."""
     var e = _gp_f[w](_gp_mul[w](SIMD[DType.float32, w](-0.5), d2))
-    return _gp_f[w](_gp_exp[w](e))
+    return _gp_f[w](_gp_exp[w, std_exp](e))
 
 
 @always_inline
-def gp_matern_cell[w: Int](
+def gp_matern_cell[w: Int, std_exp: Bool = False](
     d2: SIMD[DType.float32, w], nu_sel: Int, sqrt3: Float32, sqrt5: Float32
 ) -> SIMD[DType.float32, w]:
     """`Matern` from the scaled squared distance. `nu_sel` is 0, 1 or 2 (`gp_matern_nu_selector`, resolved on the
     host); `sqrt3` / `sqrt5` are `gp_sqrt3()` / `gp_sqrt5()`. `s*s / 3` is a DIVIDE as in sklearn (one rounding,
-    DEVIATION 1643's argument), never a multiply by a stored third."""
+    DEVIATION 1643's argument), never a multiply by a stored third. `std_exp` is the sabotage arm's library `exp`."""
     comptime V = SIMD[DType.float32, w]
     var dist = _gp_sqrt_f[w](d2)
     if nu_sel == 0:
-        return _gp_f[w](_gp_exp[w](-dist))
+        return _gp_f[w](_gp_exp[w, std_exp](-dist))
     if nu_sel == 1:
         var s = _gp_f[w](_gp_mul[w](dist, V(sqrt3)))
         var pre = _gp_f[w](V(1.0) + s)
-        return _gp_f[w](_gp_mul[w](pre, _gp_f[w](_gp_exp[w](-s))))
+        return _gp_f[w](_gp_mul[w](pre, _gp_f[w](_gp_exp[w, std_exp](-s))))
     var s5 = _gp_f[w](_gp_mul[w](dist, V(sqrt5)))
     var ss = _gp_f[w](_gp_mul[w](s5, s5))
     var third = _gp_f[w](_gp_div[w](ss, V(3.0)))
     var pre5 = _gp_f[w](_gp_f[w](V(1.0) + s5) + third)
-    return _gp_f[w](_gp_mul[w](pre5, _gp_f[w](_gp_exp[w](-s5))))
+    return _gp_f[w](_gp_mul[w](pre5, _gp_f[w](_gp_exp[w, std_exp](-s5))))

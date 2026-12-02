@@ -218,6 +218,7 @@ def gp_oracle_kernel_matrix(
             var xs = _scaled_copy(x, m, d, ls, ls_len)
             var ys = _scaled_copy(y, n, d, ls, ls_len)
             if kind == GP_K_RBF:
+                # independent-oracle: independent check-suite oracle: gp_check gates gp_stationary_cells' one epilogue (device kernels and host column) bit for bit against this second spelling.
                 # `kernels.py:1569-1570`: K = exp(-0.5 * sqeuclidean)
                 for i in range(m):
                     for j in range(n):
@@ -225,6 +226,7 @@ def gp_oracle_kernel_matrix(
                         var e = ftz(identical_mul(Float32(-0.5), d2))
                         slot.append(ftz(identical_exp(e)))
             else:
+                # independent-oracle: independent check-suite oracle: the Matern epilogue's second spelling, as above.
                 # `kernels.py:1722-1730`: the three closed forms, in their
                 # order, over the EUCLIDEAN distance.
                 var nu_sel = gp_matern_nu_selector(spec.params[t])

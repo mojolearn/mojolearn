@@ -82,11 +82,11 @@ from core.launch_log import log_launch
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.instruments import FitInstruments
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
+from core.lemire_draw import custom_next_uniform_int_u32
 from core.philox import (
     RNG_BLOCK_THREADS,
     RNG_STRIDE,
     PhiloxState,
-    custom_next_uniform_int_u32,
     launch_uniform_int,
 )
 

@@ -88,7 +88,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from core.identity_trace import IdentityTrace, first_divergence
-from core.philox import PhiloxState, custom_next_uniform_int_u32
+from core.lemire_draw import custom_next_uniform_int_u32
+from core.philox import PhiloxState
 from metrics.checks.pinned_sum import (
     PINNED_SUM_W,
     canonicalize_nan,

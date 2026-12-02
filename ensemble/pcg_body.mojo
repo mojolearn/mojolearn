@@ -9,7 +9,12 @@ Lane one-body-2 (2026-12-02): ExtraTrees' keyed draws (`extratrees/checks/pcg_rn
 host checks) held a third copy of the generator and of `wmul_64bit`; they use this one now. The three-argument
 constructor and `next_i32` / `next_i64` / `next_float` / `next_double` came with them (RAFT `rng_device.cuh:569-572`
 and `:619-651`). Its `wmul_64bit` was RAFT's portable carry-counting arm, the same exact 128-bit product as the one
-below."""
+below.
+
+Lane cleanup-e (2026-12-02): `PCGenerator` conforms to `U32Stream`, so its uint32 bounded draw is
+core/lemire_draw.mojo's one body (GPU-free, like this file)."""
+
+from core.lemire_draw import U32Stream
 
 
 @always_inline
@@ -48,7 +53,7 @@ def wmul_64bit(a: UInt64, b: UInt64) -> Tuple[UInt64, UInt64]:
     return (hi, lo)
 
 
-struct PCGenerator(Copyable, Movable):
+struct PCGenerator(Copyable, Movable, U32Stream):
     """`raft::random::PCGenerator`, `rng_device.cuh:546-683`.
 
     Transcribed constant for constant and shift for shift. This is the

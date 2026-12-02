@@ -147,9 +147,9 @@ see `draw_uniform_in`.
 from max.gpu import block_dim, block_idx, thread_idx
 
 from core.identity_trace import FNV_OFFSET, FNV_PRIME
+from core.lemire_draw import custom_next_uniform_int_u32
 from core.philox import (
     PhiloxState,
-    custom_next_uniform_int_u32,
     philox_next_u64,
 )
 from checks.numerics import ftz, identical_mul_add
