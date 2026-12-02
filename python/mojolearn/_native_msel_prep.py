@@ -147,7 +147,7 @@ def connect(context, register, registry):
 
     # The public operations' None binding (bindings/gp_native_pack.mojo `gp_operation`: the public sentinel), as
     # GaussianProcessClassifier's schema below: the door resolves the estimator's device route and packs the public
-    # output. A pinned `_mojolearn_gp` binding ran a device="cpu" GPR of a search or a cross-validation on the
+    # output. A pinned GP binding ran a device="cpu" GPR of a search or a cross-validation on the
     # process's GPU image and returned the float32 internal mean from GridSearchCV.predict where
     # best_estimator_.predict returns float64 (proving suite, 2026-11-22).
     native = constant(None)
@@ -183,7 +183,9 @@ def connect(context, register, registry):
     if neighbors is not None:
         for cls, prefix in ((neighbors.KNeighborsClassifier, 'clf'), (neighbors.KNeighborsRegressor, 'reg')):  # glue: fixed ABI metadata connected once during package import
             methods = {
-                'fit': ('family_xn_knn_' + prefix + '_fit', (binding('_mojolearn_x_neighbors'), arg(0), arg(1))),
+                # the x_neighbors binding's name is the neighbors module's (`_XN`): this hub file, which every
+                # family's pass reaches, names no cluster binding (lane untangle-bridges-2, 2026-12-02)
+                'fit': ('family_xn_knn_' + prefix + '_fit', (binding(neighbors._XN), arg(0), arg(1))),
                 'predict': ('family_xn_knn_' + prefix + '_predict', (binding('_mojolearn'), arg(0))),
                 # The regressor's score takes a fifth argument (None, unread: the door
                 # resolves the score binding), as the public score passes it;
@@ -413,7 +415,9 @@ def connect(context, register, registry):
     wanted = {item[1] for plan in registry.values() for _, recipe in plan['methods'].values()  # glue: fixed ABI metadata connected once during package import
               for item in recipe if item[0] == 'binding'}  # glue: fixed ABI metadata connected once during package import
     if trees is not None:
-        wanted.add('_mojolearn_metrics')  # the tree meta-estimators' metric owner, below
+        # the tree meta-estimators' metric owner, below; its name is the metrics module's (`_DEPENDS` loads it
+        # with the trees), so this hub file names no metrics binding (lane untangle-bridges-2, 2026-12-02)
+        wanted.add(metrics._BINDING)
     # The composed call hands a recipe's binding to the same native door the
     # public call reaches, and that door admits only the exact compiled module
     # (bindings/gp_native_boundary_door.mojo gp_entry_key,
@@ -449,7 +453,7 @@ def connect(context, register, registry):
         cpu_modules.setdefault(basename, cpu_connections[basename][0])
     # (family context, metrics bindings by mode): bindings/trees_public_meta_door.mojo calls the metrics owner natively
     if trees is not None:
-        trees._TREES_CONTEXT['native_meta_metrics'] = (metrics._NATIVE_CONTEXT, modules['_mojolearn_metrics'])
+        trees._TREES_CONTEXT['native_meta_metrics'] = (metrics._NATIVE_CONTEXT, modules[metrics._BINDING])
     if linear is not None:
         linear._XL_CONTEXT.update(native_estimator_entry=ms._NATIVE, native_estimator_context=context)
     _connect_device_rows(registry)

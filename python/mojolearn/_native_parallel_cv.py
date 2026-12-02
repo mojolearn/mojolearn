@@ -37,7 +37,9 @@ def connect(context, package):
     try:
         if not boosting:
             raise ImportError('the boosting family is not loaded')
-        binding = _backend.binding('_mojolearn_gbdt', 'identical')
+        # the boosting binding's name is the boosting class's (lane untangle-bridges-2, 2026-12-02: this hub
+        # connection, which every family's pass runs, named the trees binding itself)
+        binding = _backend.binding(ensemble.GradientBoosting._BINDING, 'identical')
         binding = _backend.exact_host_module(binding)  # import-time: the CPU-only facade resolved to its compiled host module once
         if type(binding) is ModuleType:
             filename = binding.__file__

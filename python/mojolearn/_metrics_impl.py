@@ -145,9 +145,14 @@ __all__ = [
 # `_metrics_mode`); the Python string check that stood here had no caller
 # with a user value (lane py-metrics, 2026-11-15). The backend checks vendor
 # provenance and never falls back.
+#: This family's binding. Connectors of other modules read it from here (`_native_msel_prep.py`), so they name
+#: no metrics binding themselves (lane untangle-bridges-2, 2026-12-02).
+_BINDING = "_mojolearn_metrics"
+
+
 def _get_binding(mode):
     expected = mode
-    mod = _backend.binding("_mojolearn_metrics", expected)
+    mod = _backend.binding(_BINDING, expected)
     read_mode = getattr(mod, "metrics_numeric_mode", None)
     if read_mode is None:
         read_mode = getattr(mod, "umap_numeric_mode", None)
