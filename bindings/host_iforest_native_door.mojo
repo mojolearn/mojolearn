@@ -11,6 +11,7 @@ from bindings.host_kernel_inference_native_unpack import _kernel_entry
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.host_inference_features_unpack import host_inference_feature_names
 from bindings.host_svc_native_door import _svc_input
+from bindings.host_kde_fit_native_door import _kde_cast
 from bindings.host_sparse_native_door import host_sparse_format
 from bindings.host_tree_native_door import host_tree_wide
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
@@ -357,9 +358,14 @@ def host_iforest_inference(model: PythonObject, fields: PythonObject, source: Py
         raise Error("IsolationForest fitted sample shape differs from fitted dimensions")
     if not classical_is_f32(train, context) or (not classical_is_array(train, context) and not Bool(py=train.dtype.isnative)):
         raise Error("IsolationForest fitted samples require native float32 storage")
-    var f_order = String(train.order) == "F" if classical_is_array(train, context) else Bool(py=train.flags.f_contiguous)
-    if not classical_c_order(train, context) and not f_order:
-        raise Error("IsolationForest fitted samples require contiguous storage")
+    # edge-hunt-trees (2026-12-02): the run reads `request.train` as row-major words (IFRunRequest carries no layout
+    # word), but a Fortran-order `_x` (a saved buffer reassigned or restored in F order) was accepted as it is and its
+    # column-major bytes scored as rows: silently wrong scores for any `_x` with more than one row and column. Such a
+    # buffer (or a strided one, refused before) is now copied once into C-order float32 (_kde_cast, the fit's own
+    # cast) for this call; `_x` itself is unchanged, so the resident token keyed on it is too. A C-order `_x` (every
+    # fit's and load's) takes no copy: the same borrow as before.
+    if not classical_c_order(train, context):
+        train = _kde_cast(train, context, "IsolationForest fitted samples")
     var count = Int(py=train.shape[0])
     if features < 1 or count < 1 or count > 2147483647 // features:
         raise Error("IsolationForest fitted dimensions exceed native indexing")
