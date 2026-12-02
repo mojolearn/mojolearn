@@ -53,13 +53,16 @@ cd /root/mojolearn || exit 9
 OUT=/root/gemm_leg_out/gpu-class-gaps
 mkdir -p "$OUT/logs"
 G="$OUT/gate.txt"
-JOBS="${MOJOLEARN_COMPILE_JOBS:-8}"
+# EVERY CORE (hard rule 2026-11-05): the compile job count defaults to this pod's cores (affinity / cgroup:
+# nproc), never a fixed 8; MOJOLEARN_COMPILE_JOBS overrides only for a measured memory limit.
+JOBS="${MOJOLEARN_COMPILE_JOBS:-$(nproc 2>/dev/null || echo 8)}"
 
 # PHASE A: the 18 lanes that reach three classes with this column, plus the
 # four gbdt lanes that share _mojolearn_gbdt with gbdt-query-rmse.
 LANES_A=gbdt-query-rmse,gbdt-categorical-ctr-tables,gbdt-pair-logit,gbdt-tensor-ctr-tables,gbdt-yeti-rank,gmm-random-init-sample,gmm-sample,gp-normalize-y,gp-optimize,gp-optimize-restarts,gp-sample-y,gp-sample-y-normalize,gpc,gpc-multiclass,ivf-extend,kernel-ridge-laplacian,kernel-ridge-poly,kernel-ridge-sigmoid,nystroem-laplacian,nystroem-poly,nystroem-sigmoid,svc-poly
-# PHASE B: the apple-only weight-format and gemm lanes. Two classes, not three.
-LANES_B=gemm-bf16,gemm-int8,mamba1-bf16w,mamba1-int8w,mamba2-bf16w,mamba2-int8w,mamba3-bf16w,mamba3-int8w,samba-bf16w,samba-int8w,transformer-bf16w,transformer-int8w
+# PHASE B: the apple-only weight-format and gemm lanes. Two classes, not three. (samba-bf16w and samba-int8w
+# went with SAMBA, 2026-12-01, docs/TOMBSTONES.md.)
+LANES_B=gemm-bf16,gemm-int8,mamba1-bf16w,mamba1-int8w,mamba2-bf16w,mamba2-int8w,mamba3-bf16w,mamba3-int8w,transformer-bf16w,transformer-int8w
 
 say() { echo "$@" >> "$G"; }
 run() {
@@ -234,7 +237,7 @@ cp "$OUT/logs/column-a.log" "$OUT/column-a.log" 2>/dev/null
 # --------------------------------------------------- PHASE B builds, then the column
 # The weight-format lanes: ml.lowbit.pack goes through _mojolearn_linalg on a
 # GPU column, the blocks through _mojolearn_mamba and _mojolearn_transformer,
-# SmallMLPTrainer and SambaStack through _mojolearn_training, and the infer
+# SmallMLPTrainer through _mojolearn_training, and the infer
 # part of each through the CPU-only _mojolearn_neural_host. `env -u
 # MOJOLEARN_GPU_ARCHS` comes FIRST and not as decoration: this file exports
 # that variable above and bindings/build_host_family.sh refuses a CPU build
