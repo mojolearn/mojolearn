@@ -193,6 +193,50 @@ def differences(actual,expected):
 COLUMNS=('cpu','metal','cuda','hip')
 
 
+#: THE CPU COLUMN'S OWN WITNESS (lane verify-getstate-timing round 2, 2026-12-02). The CPU side of a capture is judged
+#: against the agreed CPU-side capture (`cpu_witness`), the GPU sides against the NVIDIA one: a fixture output that
+#: describes its side (`device` = "gpu" / "cpu", a residency flag, the query tile or candidate count of the route that
+#: ran) can never equal the other side's, and 0.9.0's admission refused on exactly those 282 endpoints (no numeric
+#: output differed). The bits cross-check of CPU against GPU lives in the identity table (every lane cell admits
+#: CPU == GPU); here admit still refuses a CPU output that differs from the NVIDIA one on an endpoint both sides
+#: executed, once the side-descriptive parts are neutralised (_side_neutral):
+#:   - the side's own device label ("gpu" on the GPU side, "cpu" on the CPU side) reads "<side>" where it is the value
+#:     of a `device` key (get_params, nested estimators too) or the `before` of a set_params(device=...) contract;
+#:     any other value, and a label that is not the side's own, is compared as is;
+#:   - a dict key in _digest_fields.NOT_STATE is dropped (how the call ran, never state);
+#:   - the endpoints in SIDE_REPORTING_METHODS are not cross-checked (their whole output reports the side's route).
+SIDE_REPORTING_METHODS=frozenset((
+    'resident_:get',               # optimizer state resident on the device: true on the GPU side, false on the CPU
+    'params_resident_available',   # whether device-resident parameter I/O exists on this side
+    'used_query_tile_',            # neighbours: the query tile the GPU kernel used (1 on the host route)
+    'n_candidate_distances_',      # neighbours: candidate distances the route evaluated (kernel-specific)
+    'attention_stage_report'))     # trainer: the attention stage's materialization / eager-backward bytes
+
+
+def _side_neutral(value,label):
+    from ._digest_fields import NOT_STATE
+    if isinstance(value,dict):
+        # the side's device label: a `device` value, and the previous value a set_params(device=...) contract returns
+        labelled={'device'}|({'before'} if value.get('parameter')=='device' else set())
+        return {k:('<side>' if k in labelled and v==label else _side_neutral(v,label))
+                for k,v in value.items() if k not in NOT_STATE}
+    if isinstance(value,list):
+        return [_side_neutral(v,label) for v in value]
+    return value
+
+
+def side_differences(gpu,cpu):
+    """Endpoints both sides captured whose outputs differ once the side-descriptive parts are neutralised."""
+    out=[]
+    for e in sorted(set(gpu.get('endpoints',{}))&set(cpu.get('endpoints',{}))):
+        a,b=gpu['endpoints'][e],cpu['endpoints'][e]
+        if a.get('status')!='captured' or b.get('status')!='captured' or e.rsplit('.',1)[-1] in SIDE_REPORTING_METHODS:
+            continue
+        if a.get('kind')!=b.get('kind') or _side_neutral(a.get('output'),'gpu')!=_side_neutral(b.get('output'),'cpu'):
+            out.append(e)
+    return out
+
+
 def _cpu_only_endpoints():
     return {row['endpoint'] for row in TARGETS if row.get('public') in CPU_ONLY_CLASSES}
 
@@ -216,7 +260,12 @@ def admit(captures):
     routes=registry()
     host_only=_cpu_only_endpoints()
     cpu_witness={e:row for e,row in captures.get('cpu',{}).get('endpoints',{}).items()
-                 if e in host_only and row.get('status')=='captured'}
+                 if row.get('status')=='captured'}
+    if 'cpu' in captures:
+        moved=side_differences(canonical,captures['cpu'])
+        if moved:
+            raise ValueError('the CPU side differs from the NVIDIA capture beyond its side label: '
+                             +', '.join(moved[:8])+(' (+%d more)'%(len(moved)-8) if len(moved)>8 else ''))
     validation={}
     for vendor,report in captures.items():
         if report.get('vendor')!=vendor or report.get('numeric_mode')!='identical':
@@ -261,7 +310,8 @@ def admit(captures):
             failures={e:row.get('error','unexecuted') for e,row in report['endpoints'].items()
                 if row.get('status')!='captured' and e not in not_applicable}, pending=report.get('pending',[]))
     complete=sorted(v for v,row in validation.items() if not row['incomplete'] and not row['pending'])
-    return dict(format='mojolearn.api-reference.v1',witness=canonical,cpu_only_witness=cpu_witness,
+    return dict(format='mojolearn.api-reference.v1',witness=canonical,cpu_witness=cpu_witness,
+        cpu_only_witness={e:row for e,row in cpu_witness.items() if e in host_only},
         validated_vendors=complete,untested_vendors=sorted(set(COLUMNS)-set(captures)),
         device_validation=validation,release_qualified=False,
         witnesses={v:{k:r[k] for k in ('vendor','version','sources','bindings')} for v,r in captures.items()})
@@ -366,7 +416,9 @@ def _judge_side(clean,reference,scope):
         selected_witness=dict(witness,expected=[e for e in clean['expected'] if e not in not_applicable])
         if clean['vendor']=='cpu':
             host_only=_cpu_only_endpoints()
-            cpu_rows={e:row for e,row in reference.get('cpu_only_witness',{}).items() if e in host_only}
+            # the CPU column's own witness (cpu_witness); a reference admitted before it holds the host-only rows
+            cpu_rows=reference.get('cpu_witness') or {e:row for e,row in reference.get('cpu_only_witness',{}).items()
+                                                      if e in host_only}
             if host_only.intersection(selected_witness['expected'])-cpu_rows.keys():
                 result['errors'].append('CPU-only endpoints need a recorded CPU witness')
                 result['status']='FAILED' if result['failures'] or result['pending'] else 'OWED'

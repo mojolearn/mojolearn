@@ -57,6 +57,14 @@ RECORD_OUTPUTS = (TABLE_PATH, "verification/records/identity/", "bench/results/i
                   "python/mojolearn/verify_reference/extended/",
                   "python/mojolearn/_verification_light_reference.py",
                   "python/mojolearn/_verification_api_reference.py")
+#: THE VERIFY FIXTURE MODULES PATCHED AFTER A FREEZE (lane verify-getstate-timing, 2026-12-02; Andrew: patch verify,
+#: repack, no refreeze): pure-Python `verify` fixtures the identity-admit step copies from the tooling into the
+#: admission commit (release_identity_wheels.admit_records) and repacks into the core and macOS wheels
+#: (wheel_table_repack.VERIFY_FIXTURE_MODULES, the same list: tools/test_wheel_table_repack.py pins it). Accepted
+#: ONLY where an admission commit is compared with its freeze (source_equal(..., admission=True)), never as a record
+#: output: a lane record made at another commit still owes a change here (an identity lane imports
+#: _verify_api_misc, which imports _verify_api_estimators.dataset).
+VERIFY_FIXTURES = ("python/mojolearn/_verify_api_estimators.py", "python/mojolearn/_verify_api_runner.py")
 #: The harness every column runs: a change here invalidates the table rows of every lane (their
 #: lane_admission harness_sha256 no longer matches), so every lane of the column is owed.
 HARNESS_PATHS = ("tools/identity_break.py", "tools/identity_lanes/")
@@ -97,11 +105,29 @@ def diff_paths(root, a, b):
     return sorted(out)
 
 
-def source_equal(root, a, b):
-    """True when commits A and B hold the same source: equal, or differing only in record outputs."""
+def source_equal(root, a, b, admission=False):
+    """True when commits A and B hold the same source: equal, or differing only in record outputs. ADMISSION (B is
+    the identity admission of the freeze A): the listed VERIFY_FIXTURES may differ too."""
     if a == b:
         return True
-    return not source_paths(diff_paths(root, a, b))
+    rest = source_paths(diff_paths(root, a, b))
+    if admission:
+        rest = [p for p in rest if p not in VERIFY_FIXTURES]
+    return not rest
+
+
+def without_admission_patch(root, commit, paths):
+    """PATHS less the VERIFY_FIXTURES whose bytes at COMMIT equal the bytes at ROOT's HEAD (the freeze the admission
+    tree is checked out at): their only change since COMMIT is the admission's own uncommitted verify patch, which
+    source_equal(admission=True) already accepts for the freeze. A fixture that changed between COMMIT and the freeze
+    stays in, so its lanes are judged as before (fail closed)."""
+    out = []
+    for p in paths:
+        if p in VERIFY_FIXTURES and subprocess.run(["git", "-C", str(root), "diff", "--quiet", commit, "HEAD", "--", p],
+                                                   capture_output=True).returncode == 0:
+            continue
+        out.append(p)
+    return out
 
 
 def is_placeholder(ent):

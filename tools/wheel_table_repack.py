@@ -18,6 +18,11 @@ of the single-device verify commands, `mojolearn/verify_reference/extended/<prof
 admit_extended_references.py), and the two generated public reference modules `mojolearn/_verification_light_reference.py`
 and `mojolearn/_verification_api_reference.py` (tools/admit_public_references.py; REFERENCE_MODULES, checked to hold
 data only); a NAME the wheel does not carry is refused, so nothing is ever added.
+VERIFY FIXTURE MODULES (lane verify-getstate-timing, 2026-12-02; Andrew: "patch verify, repack", no refreeze): the
+explicit list VERIFY_FIXTURE_MODULES names the only pure-Python verify fixture modules a repack may also replace
+(`--member NAME=FILE` as above), each checked to parse and to import no binding; any other Python member is refused.
+Without `--table` the table member is kept byte for byte (a verify-fixture-only repack of the frozen wheels for the
+public reference captures: tools/verify_fixture_wheels.py).
 Nothing here builds, installs or runs a lane. Tests: tools/test_wheel_table_repack.py.
 """
 import argparse
@@ -35,6 +40,12 @@ NATIVE = (".so", ".dylib", ".metallib", ".ptx", ".hsaco", ".cubin", ".bin")
 #: (tools/admit_public_references.py writes them at identity-admit), the only Python members a repack may replace.
 #: Each must be exactly the generator's form: a docstring, stdlib decoding imports and one DATA dict, nothing else.
 REFERENCE_MODULES = ("mojolearn/_verification_light_reference.py", "mojolearn/_verification_api_reference.py")
+#: THE VERIFY FIXTURE MODULES a repack may replace (lane verify-getstate-timing, 2026-12-02): pure-Python modules of
+#: `python -m mojolearn verify` that no product operation imports. Exactly the files patched after the 0.9.0 freeze:
+#: _verify_api_estimators.py (the `__getstate__` endpoint output drops _digest_fields.NOT_STATE, i.e. fit_loop_'s
+#: wall seconds); round 2: _verify_api_runner.py (the CPU column judged against its own witness). Never a binding,
+#: a product module or a generated reference: a new entry needs the same review.
+VERIFY_FIXTURE_MODULES = ("mojolearn/_verify_api_estimators.py", "mojolearn/_verify_api_runner.py")
 
 
 def reference_module_data(name, data):
@@ -65,6 +76,32 @@ def reference_module_data(name, data):
 
 class RepackError(RuntimeError):
     pass
+
+
+def verify_fixture_module(name, data):
+    """Check one replacement verify fixture module: listed, Python that parses, and reaching the package only through
+    its public names, sibling verify modules (`_verify*`, `_verification*`) and `_digest_fields`: an import of any other private module
+    (a binding, a native door, a product internal) is refused."""
+    import ast
+    if name not in VERIFY_FIXTURE_MODULES:
+        raise RepackError("%s is not a listed verify fixture module" % name)
+    try:
+        tree = ast.parse(data.decode())
+    except (SyntaxError, UnicodeDecodeError) as exc:
+        raise RepackError("%s does not parse: %s" % (name, exc))
+    allowed = ("_verify", "_verification", "_digest_fields")
+    for node in ast.walk(tree):
+        mods = []
+        if isinstance(node, ast.ImportFrom) and node.level:
+            mods = node.module.split(".") if node.module else [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "mojolearn":
+            mods = node.module.split(".")[1:] + [a.name for a in node.names]
+        elif isinstance(node, ast.Import):
+            mods = [part for a in node.names if a.name.split(".")[0] == "mojolearn" for part in a.name.split(".")[1:]]
+        bad = [m for m in mods if m.startswith("_") and not m.startswith(allowed + ("__",))]   # `__version__` is public
+        if bad:
+            raise RepackError("%s imports %s (line %d): a verify fixture module reaches only public names and "
+                              "verify modules" % (name, ", ".join(bad), node.lineno))
 
 
 def sha256(data):
@@ -100,13 +137,18 @@ def new_record(text, table, extra=None):
 
 
 def repack(wheel, table_path, out_dir, extra_members=None):
+    """TABLE_PATH None keeps the wheel's table byte for byte (a verify-fixture-only repack)."""
     wheel, out_dir = Path(wheel), Path(out_dir)
-    table = Path(table_path).read_bytes()
-    json.loads(table)   # an unreadable table never ships
+    if table_path is not None:
+        table = Path(table_path).read_bytes()
+        json.loads(table)   # an unreadable table never ships
     extra = {name: Path(path).read_bytes() for name, path in (extra_members or {}).items()}
     for name, data in extra.items():
         if name in REFERENCE_MODULES:
             reference_module_data(name, data)
+            continue
+        if name.endswith(".py"):
+            verify_fixture_module(name, data)   # refuses every Python member not listed
             continue
         if not name.startswith("mojolearn/verify_reference/") or not name.endswith(".json"):
             raise RepackError("only verify reference data members are repacked, not %s" % name)
@@ -128,6 +170,8 @@ def repack(wheel, table_path, out_dir, extra_members=None):
         if len(records) != 1:
             raise RepackError("%s has %d RECORD files" % (wheel.name, len(records)))
         old_table = src.read(TABLE_MEMBER)
+        if table_path is None:
+            table = old_table
         tmp = out.with_suffix(".tmp")
         with zipfile.ZipFile(tmp, "w") as dst:
             for info in infos:
@@ -156,7 +200,7 @@ def repack(wheel, table_path, out_dir, extra_members=None):
     return dict(schema=SCHEMA, input=dict(file=wheel.name, path=str(wheel.resolve()), sha256=sha256(wheel.read_bytes())),
                 output=dict(file=out.name, path=str(out), sha256=sha256(out.read_bytes())),
                 table=dict(member=TABLE_MEMBER, old_sha256=sha256(old_table), new_sha256=sha256(table),
-                           source=str(Path(table_path).resolve())),
+                           source=str(Path(table_path).resolve()) if table_path is not None else "kept as built"),
                 references={n: dict(old_sha256=before[n], new_sha256=sha256(d)) for n, d in sorted(extra.items())},
                 unchanged_members=len(before) - 2 - len(extra),
                 native_members={n: d for n, d in sorted(before.items()) if n.endswith(NATIVE)})
@@ -165,11 +209,11 @@ def repack(wheel, table_path, out_dir, extra_members=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("wheel")
-    ap.add_argument("--table", required=True)
+    ap.add_argument("--table", default=None, help="the admitted table (omitted: the wheel's table is kept as built)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--receipt", default="")
     ap.add_argument("--member", action="append", default=[], metavar="NAME=FILE",
-                    help="also replace this existing verify reference member (repeatable)")
+                    help="also replace this existing verify reference or listed verify fixture member (repeatable)")
     a = ap.parse_args(argv)
     try:
         doc = repack(a.wheel, a.table, a.out, dict(m.split("=", 1) for m in a.member))

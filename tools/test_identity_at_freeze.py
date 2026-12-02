@@ -191,3 +191,16 @@ def test_the_ledger_reference_adopts_a_source_equal_record_without_a_selection(r
     later = RIR.source_equal_to(repo, y)
     assert not later(x) and not later(m)
     assert not later("0" * 40)          # an unknown commit is never source-equal (the selector decides)
+
+
+def test_the_admission_verify_patch_is_not_a_lane_change_only_when_the_record_holds_the_freeze_bytes(repo):
+    """The reuse check drops a VERIFY_FIXTURES path whose bytes at the record's commit equal the freeze (HEAD): its
+    only change is the admission's uncommitted patch. A fixture changed between the record and the freeze stays."""
+    fx, other = F.VERIFY_FIXTURES[0], "python/mojolearn/a.py"
+    old = commit(repo, {fx: "def dataset():\n    return 1\n", other: "x = 1\n"}, "record")
+    commit(repo, {other: "x = 2\n"}, "freeze")
+    (repo / fx).write_text("def dataset():\n    return 1\n\ndef state_output(s):\n    return s\n")  # the patch
+    assert F.without_admission_patch(repo, old, [fx, other]) == [other]
+    moved = commit(repo, {fx: "def dataset():\n    return 2\n"}, "fixture moved before the freeze")
+    assert moved
+    assert F.without_admission_patch(repo, old, [fx, other]) == [fx, other]
