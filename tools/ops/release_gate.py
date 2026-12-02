@@ -557,8 +557,39 @@ def prior_files(prior, vendor):
     return ["build-manifest.json", *files]
 
 
-def gate_verdict_home(out, vendor, version):
-    """(ok, why) of the gate-smoke.json that came home."""
+#: the device-check units' summary (tools/release_check_units.py SUMMARY) under out/units/
+UNITS_SUMMARY = "units/check-units.json"
+
+
+def units_verdict_home(out, vendor, version):
+    """(ok, why) of a device-check-units job (--units-plan, GATE_UNITS=1): tools/ops/release_gate_job.sh runs
+    tools/release_check_units.py in place of tools/gate_smoke_box.py, so no gate-smoke.json is ever written. Its
+    verdict is the HARD marker gate-hard.json (exit = units, identity and shardcheck together) and the units'
+    summary; tools/release.py single_gate_ok judges the parts (identity summary, units, shardcheck, runtime).
+    0.9.1.dev0+d3871a85f1d3 AMD gate (2026-12-02): the job exited 0 in phase complete, gate-hard exit 0, and this
+    controller said "no gate-smoke.json came home" and exited 1 (a SOFT FAIL box-exit in tools/release.py)."""
+    try:
+        hard = json.loads((Path(out) / HARD_MARKER).read_text())
+    except (OSError, ValueError):
+        return False, f"no gate-smoke.json and no {HARD_MARKER} came home"
+    if hard.get("vendor") != vendor or hard.get("version") != version:
+        return False, f"{HARD_MARKER} is for {hard.get('vendor')} {hard.get('version')}"
+    if hard.get("exit") != 0:
+        return False, f"{HARD_MARKER}: the job's HARD parts exited {hard.get('exit')}"
+    try:
+        units = json.loads((Path(out) / UNITS_SUMMARY).read_text())
+    except (OSError, ValueError):
+        return False, f"no {UNITS_SUMMARY} came home"
+    if units.get("vendor") != vendor or units.get("ok") is not True:
+        return False, f"{UNITS_SUMMARY}: vendor {units.get('vendor')} ok {units.get('ok')}"
+    return True, f"PASS ({HARD_MARKER} exit 0, {UNITS_SUMMARY} ok)"
+
+
+def gate_verdict_home(out, vendor, version, units=False):
+    """(ok, why) of the gate-smoke.json that came home; UNITS (a --units-plan job, which writes none): of its
+    HARD marker and units summary (units_verdict_home)."""
+    if units and not (Path(out) / "gate-smoke.json").is_file():
+        return units_verdict_home(out, vendor, version)
     try:
         doc = json.loads((Path(out) / "gate-smoke.json").read_text())
     except (OSError, ValueError):
@@ -885,7 +916,7 @@ class Runner:
         if self.adopt_landed():
             if state_path and state_path.is_file():
                 state_path.unlink()   # a landed PASS for this candidate settles any earlier launch
-            ok, why = gate_verdict_home(a.out, a.vendor, a.version)
+            ok, why = gate_verdict_home(a.out, a.vendor, a.version, units=bool(getattr(a, "units_plan", None)))
             return 0 if ok else 1
         job_script_committed()
         if a.vendor == "nvidia" and not on_origin_main(a.source_commit):
@@ -962,7 +993,7 @@ class Runner:
                     st["hard_home_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
                     state_path.parent.mkdir(parents=True, exist_ok=True)
                     state_path.write_text(json.dumps(st, indent=2) + "\n")
-                ok, why = gate_verdict_home(a.out, a.vendor, a.version)
+                ok, why = gate_verdict_home(a.out, a.vendor, a.version, units=bool(getattr(a, "units_plan", None)))
                 say(f"gate {a.vendor} {a.version}: HARD parts home (job exit {hard_rc} so far), {why}; the box runs "
                     f"the measurement smoke, `release_gate.py await-final --state {state_path}` brings it home")
                 return 0 if ok else (hard_rc or 1)
@@ -983,7 +1014,7 @@ class Runner:
             state_path.unlink()
         if not home:
             return job_rc or 1
-        ok, why = gate_verdict_home(a.out, a.vendor, a.version)
+        ok, why = gate_verdict_home(a.out, a.vendor, a.version, units=bool(getattr(a, "units_plan", None)))
         say(f"gate {a.vendor} {a.version}: {why}")
         return 0 if ok else (job_rc or 1)
 
