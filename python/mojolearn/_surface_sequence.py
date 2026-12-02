@@ -372,6 +372,11 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
                        "sequence-composed-mamba1-block": "Sequential composed: mamba1_block",
                        "sequence-composed-mamba2-block": "Sequential composed: mamba2_block",
                        "sequence-composed-moe": "Sequential composed: moe",
+                       # nf-leftovers-2: the graph and spectral convolutions as layers (declared in training_lanes,
+                       # named here by lane tooling-tests-e: covered_lanes refused the family's lanes and the names
+                       # disagreeing)
+                       "sequence-composed-graph": "Sequential composed: gcn_conv, sage_conv, gat_conv, gin_conv",
+                       "sequence-composed-spectral": "Sequential composed: spectral_conv1d",
                        "sequence-language-model": "LanguageModel (registry parameters), train_step, evaluate, next_tokens",
                        # nn-activations end
                        # nn-norms begin
@@ -561,6 +566,8 @@ PUBLIC_PENDING_LANES = {
     "sequence-composed-mamba1-block": "no reference",
     "sequence-composed-mamba2-block": "no reference",
     "sequence-composed-moe": "no reference",
+    "sequence-composed-graph": "no reference",  # nf-leftovers-2
+    "sequence-composed-spectral": "no reference",  # nf-leftovers-2
     "sequence-language-model": "no reference",
     # nn-activations end
     # nn-norms begin
