@@ -1820,7 +1820,7 @@ LANE_REVISIONS = {
     "x-decomp-umap-options": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS); was umap-optin-20261128-1
     "x-decomp-manifold": "verify-light-20261128-2",
     "x-decomp-factor-analysis": "verify-light-20261128-2",
-    "trees-calibrated": "light-fixture-20261105-1",
+    "trees-calibrated": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS); was light-fixture-20261105-1
     "trees-stacking-clf": "lacking-fold-20261124-1",
     "trees-voting-clf": "light-fixture-20261105-1",
     "gbdt-symmetric": "light-fixture-20261105-1",
@@ -2010,6 +2010,21 @@ LANE_REVISIONS = {
     "umap-fit-transform": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
     "umap-supplied-graph": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
     "psd-graph-umap": "r17-lanczos-20261201-1",  # lane r17-diffmap-lanczos (NON_SIZE_REVISIONS)
+    # lane light-fixtures, 2026-12-02: verify lanes on light fixtures (fixture rows down, every route kept)
+    "trees-bagging-clf": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-bagging-reg": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-clf": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-reg": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-oob-cv-link": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "gbdt-border-types": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "gbdt-bfa-quantile": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "gbdt-ordered-rmse": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "psd-ordered-rmse": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-bagging-clf-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-bagging-reg-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-reg-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-calibrated-score": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
+    "trees-adaboost-clf-methods": "light-fixtures-20261202-1",  # lane light-fixtures (NON_SIZE_REVISIONS)
 }
 
 
@@ -2252,6 +2267,9 @@ NON_SIZE_REVISIONS = {
         "2026-11-28 lane/verify-speed-2: EM max_iter 60 to 16 (the main fit), 40 to 12 (varimax, quartimax) "
         "and 20 to 8 (fit_transform); rows, n_components, rotations and every hashed part unchanged."),
     "trees-calibrated": (
+        "2026-12-02 (lane light-fixtures): both calibrators fit on the first 2113 rows (was 7001); the 7001 kept "
+        "a 4096-row T05 small-node bound that left the tree builder on 2026-11-15; methods, cv=3 and ensemble arms "
+        "unchanged; ALSO "
         "2026-11-05 lane/slow-verification-lanes: both calibrators fit on the first 7001 rows (was 20000) "
         "with depth-3 trees (was 4), batch protocol on 2001 held-out rows; methods, cv=3 and ensemble arms "
         "unchanged"),
@@ -2826,6 +2844,20 @@ NON_SIZE_REVISIONS = {
     "psd-graph-umap": (
         "2026-12-01 (lane r17-diffmap-lanczos): the spectral Lanczos (device steps, restarts and the host oracle) clamps u before a second Gram-Schmidt pass, takes beta after it, and replaces a zero beta with a fixed orthogonalized breakdown vector (DEVIATION 774), so every Lanczos alpha, beta, Ritz value and vector moves on every column; fixture sizes unchanged"
     ),
+    "trees-bagging-clf": ("2026-12-02 (lane light-fixtures): the bags fit on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; trees, depth, bag fractions and seeds unchanged"),
+    "trees-bagging-reg": ("2026-12-02 (lane light-fixtures): the bags fit on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; trees, depth, bag fractions and seeds unchanged"),
+    "trees-adaboost-clf": ("2026-12-02 (lane light-fixtures): SAMME fits on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; rounds, depth and learning rate unchanged"),
+    "trees-adaboost-reg": ("2026-12-02 (lane light-fixtures): AdaBoost.R2 fits on the first 2113 rows (was 20000), batch protocol on 2001 held-out rows; rounds, depth and loss unchanged"),
+    "trees-oob-cv-link": ("2026-12-02 (lane light-fixtures): the bags, the stacking halves, the calibration folds and the DART/SHAP fit run on the first 2113 rows (was 20000); the forests' 2000-row fits unchanged"),
+    "gbdt-border-types": ("2026-12-02 (lane light-fixtures): the six border-type fits run on the first 2113 rows (was 20000), above the 2048-value radix arm of the border sort; types, trees, depth and border count unchanged"),
+    "gbdt-bfa-quantile": ("2026-12-02 (lane light-fixtures): the four fits run on the first 6001 rows (was 20000), above the Ordered 5000-row min_fold_size arm; losses, trees and depth unchanged"),
+    "gbdt-ordered-rmse": ("2026-12-02 (lane light-fixtures): OrderedRMSE fits on the first 6001 rows (was 20000) with the hashed permutation of 6001; trees and depth unchanged"),
+    "psd-ordered-rmse": ("2026-12-02 (lane light-fixtures): fit_ordered_rmse and its plain twin fit on the first 6001 rows (was 20000) with the hashed permutation of 6001; trees and depth unchanged"),
+    "trees-bagging-clf-score": ("2026-12-02 (lane light-fixtures): its base lane trees-bagging-clf fits on 2113 rows (was 20000), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-bagging-reg-score": ("2026-12-02 (lane light-fixtures): its base lane trees-bagging-reg fits on 2113 rows (was 20000), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-adaboost-reg-score": ("2026-12-02 (lane light-fixtures): its base lane trees-adaboost-reg fits on 2113 rows (was 20000), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-calibrated-score": ("2026-12-02 (lane light-fixtures): its base lane trees-calibrated fits on 2113 rows (was 7001), so the scored estimator moved; the 256 scored rows unchanged"),
+    "trees-adaboost-clf-methods": ("2026-12-02 (lane light-fixtures): its base lane trees-adaboost-clf fits on 2113 rows (was 20000), so the probed estimator moved; the probed rows unchanged"),
 }
 
 
@@ -3728,6 +3760,8 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("gbdt-bfa-quantile")
+@floor(rows=(5000, "the Ordered fold size is min_fold_size only from 5000 rows up "
+                   "(gbdt/methods/dynamic_boosting_folds.mojo:459-464, docCount/50 below it); the lane's Ordered-MAE fit keeps that arm; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """boost_from_average at CatBoost's default for MAE, Quantile and MAPE
     (unset is True for them since 2026-09-19): the starting point is their
@@ -3735,6 +3769,10 @@ def _(ml, X, yc, yr, Xh=None):
     (`gbdt/metrics/sample_quantile.mojo`, host code the device fit and the
     CPU host path share). Plain MAE, Quantile at alpha 0.25, MAPE, and one
     Ordered MAE fit, 8 trees of depth 4 each."""
+    # 6001 rows, not 20000 (2026-12-02, lane/light-fixtures): above the Ordered 5000-row min_fold_size
+    # arm and the 4096-row resident staging task (gbdt/resident_model.mojo:187); the knobs are unchanged.
+    rows = 6001                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     y = _pos(yr)
     parts, first = {}, None
     for name, kw in (("MAE", dict(loss="MAE")),
@@ -3749,6 +3787,9 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("gbdt-border-types")
+@floor(rows=(2048, "border selection sorts each feature's values with the LSD radix sort only from 2048 "
+                   "values up (gbdt/grid_creator/binarization.mojo:366 `_sort_ascending`, the prelude sort "
+                   "below), so every border type keeps the radix arm; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """One symmetric Logloss fit per non-default feature_border_type (8
     trees of depth 4 at 32 borders, the recorded GBDT configuration of
@@ -3756,6 +3797,10 @@ def _(ml, X, yc, yr, Xh=None):
     type's borders reach the train column; the infer, model and batch
     columns probe the Median fit. Border selection is host code shared by
     the device fit and the CPU host path (`select_borders`)."""
+    # 2113 rows, not 20000 (2026-12-02, lane/light-fixtures): above the 2048-value radix arm of the border
+    # sort, odd so every block size ends partial; types, trees, depth and border count are unchanged.
+    rows = 2113                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     parts, first = {}, None
     for bt in _GBDT_BORDER_TYPES:
         m = _gbdt(ml.GradientBoosting, n_estimators=8, max_depth=4, border_count=32,
@@ -4483,9 +4528,15 @@ def _(ml, X, yc, yr, Xh=None):
 
 
 @lane("gbdt-ordered-rmse")
+@floor(rows=(5000, "the Ordered fold size is min_fold_size only from 5000 rows up "
+                   "(gbdt/methods/dynamic_boosting_folds.mojo:459-464, docCount/50 below it); OrderedRMSE's explicit permutation rides those folds; lane/light-fixtures 2026-12-02"))
 def _(ml, X, yc, yr, Xh=None):
     """OrderedRMSE takes one explicit row permutation; it is the stable
     argsort of a hashed stream, the same on every box."""
+    # 6001 rows, not 20000 (2026-12-02, lane/light-fixtures): above the Ordered 5000-row min_fold_size
+    # arm and the 4096-row resident staging task (gbdt/resident_model.mojo:187); the knobs are unchanged.
+    rows = 6001                                  # FLOORED, see @floor above
+    X, yc, yr = X[:rows], yc[:rows], yr[:rows]
     perm = np.argsort(_hashed_uniform(X.shape[0], 1, "ordered-permutation").reshape(-1), kind="stable")
     m = ml.OrderedRMSE(n_estimators=20, max_depth=6).fit(X, yr, permutation=perm)
     return _fit(dict(predict=_h(m.predict(X))), m, lambda e: (e.predict(Xh),))
