@@ -56,7 +56,8 @@ EXCLUDE_MODULE = re.compile(r"_cnn|_trees_|_gbdt|randomforest|extratrees|ensembl
                             r"/ops\.py|_byte_lm|_mamba|_transformer|neural|model_selection")
 # Small settings so every case is a tiny run (Andrew, 2026-12-02: the point is the shape and the path, never the
 # model quality), and a fixed seed so two fits of the same values compare: applied only where the constructor takes it.
-CHEAP = {"random_state": 0, "max_iter": 5, "n_iter": 5, "n_init": 1, "n_epochs": 5, "n_estimators": 3, "n_restarts_optimizer": 0}
+CHEAP = {"random_state": 0, "max_iter": 5, "n_iter": 5, "n_init": 1, "n_epochs": 5, "n_estimators": 3,
+         "n_restarts_optimizer": 0}
 METRIC_RE = re.compile(r"(_score|_error|_loss|_deviance)$")
 
 N, D = 64, 4
