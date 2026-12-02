@@ -105,7 +105,10 @@ from core.soft_f64 import (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GBDT_EST_ONE_STEP_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (DELETE-OLD-PATH, EXP:2438 master old-path switch already deleted, rule e; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 931e7ca76a.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-comptime IDN_EST_ONE_STEP_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): the constant `IDN_EST_ONE_STEP_DEVICE` (identical-mode truth) is gone: no
+# code read it since lane cpu4-gbdt moved every single-dimensional walk to `device_walker.mojo`, whose
+# one-step walk runs `newton_one_step_kernel`'s statements. The kernel below stays (the device walk and
+# the Ordered batched tasks launch it). Not a define: no tombstone parts.
 
 
 #: lane fix-g1-gbdt (audit G1 / F7 "GBDT multiclass leaf solve"; IDENTICAL,
@@ -285,7 +288,7 @@ def newton_one_step_kernel(
     out_values: MutPointer[Float32, MutAnyOrigin],
     has_mask: Int32,
 ):
-    """`IDN_EST_ONE_STEP_DEVICE`: `TNewtonLikeWalker::Estimate` at
+    """The one-step device Newton (lane fam2-gbdt F5): `TNewtonLikeWalker::Estimate` at
     `Iterations == 1` on the diagonal arm, one thread per leaf, from the
     evaluation's per-leaf sums `part_stats[2 * leaf] = sum(der)`,
     `part_stats[2 * leaf + 1] = sum(der2)`:

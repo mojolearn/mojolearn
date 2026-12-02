@@ -282,7 +282,7 @@ comptime ORDERED_SABOTAGE = is_defined["MOJOLEARN_ORDERED_SABOTAGE"]()
 #: batched Ordered estimation tasks (`_ordered_estimate_prepare`) take
 #: `_estimate_prepare(one_step_device=True)`: a one-step diagonal Newton
 #: task (`leaf_iterations == 1`, Newton, a single-dimensional pointwise
-#: loss) solves its leaves on the device with `IDN_EST_ONE_STEP_DEVICE`'s
+#: loss) solves its leaves on the device with lane fam2-gbdt F5's
 #: `newton_one_step_kernel` (the host walker's statements in soft-float64,
 #: so the host walker's bits; the host column is untouched), the weighted
 #: `Regularize` decision formed on the device from the deferred weight fold.
