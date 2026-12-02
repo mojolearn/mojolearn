@@ -14,6 +14,7 @@ from bindings.host_inference_features_unpack import host_inference_feature_names
 from bindings.host_inference_preparation_unpack import host_inference_pandas_finite
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.host_kernel_inference_native_unpack import _kernel_entry
+from bindings.host_kde_fit_native_door import _kde_cast
 from core.host_inference_impl import host_inference_raw_finite
 from core.host_sparse_impl import host_sparse_uint64_bound
 from bindings.py_optional import py_present
@@ -31,7 +32,7 @@ def host_projection_admit_state(fields: PythonObject, pca: Bool, context: Python
         host_inference_scalar(py_item(fields, nk[].k_whiten), context, True)
 
 
-def _projection_buffer(value: PythonObject, rows: Int, columns: Int, matrix: Bool, c_required: Bool, context: PythonObject) raises -> PythonObject:
+def _projection_buffer(value: PythonObject, rows: Int, columns: Int, matrix: Bool, context: PythonObject) raises -> PythonObject:
     var array = classical_input(value, context, "stored projection array")
     if not classical_is_f32(array, context) or (not classical_is_array(array, context) and not Bool(py=array.dtype.isnative)):
         raise Error("stored projection arrays require native float32 values")
@@ -39,13 +40,15 @@ def _projection_buffer(value: PythonObject, rows: Int, columns: Int, matrix: Boo
         raise Error("stored projection array shape differs from fitted dimensions")
     if matrix and Int(py=array.shape[1]) != columns:
         raise Error("stored projection array shape differs from fitted dimensions")
-    var c_order = classical_c_order(array, context)
-    var f_order = String(array.order) == "F" if classical_is_array(array, context) else Bool(py=array.flags.f_contiguous)
-    # Ordinary unwhitened calls passed contiguous buffers directly, including
-    # Fortran storage. Retain that physical layout contract; whitening has
-    # always explicitly required C order before its kernel sees any address.
-    if not c_order and (c_required or not f_order):
-        raise Error("stored projection arrays require contiguous native storage")
+    # edge-hunt-classical round 2 (2026-12-02): pca_transform / tsvd_transform / inverse_transform read components_
+    # as row-major words (no layout word), but an unwhitened call passed a Fortran-order components_ (a saved buffer
+    # reassigned or restored in F order) as it is, its column-major bytes read as rows: silently wrong projections
+    # for more than one component and feature. Any buffer that is not C-order (F-order or strided; whitening and
+    # strided refused before) is copied once into C-order float32 (_kde_cast, the fit's cast) for the call; the
+    # model's field is unchanged. A C-order buffer (every fit's and load's) takes no copy. `c_required` (whitening)
+    # has nothing left to decide here and is gone.
+    if not classical_c_order(array, context):
+        return _kde_cast(array, context, "stored projection array")
     return array
 
 
@@ -94,17 +97,17 @@ def host_projection_inference(model: PythonObject, fields: PythonObject, pca: Bo
     if not fitting and not inverse:
         host_inference_feature_names(model, fields, context)
     var whiten = pca and Bool(py=py_item(fields, nk[].k_whiten))
-    var basis = _projection_buffer(py_item(fields, nk[].k_components_), components, features, True, whiten, context)
-    var mean = _projection_buffer(py_item(fields, nk[].k_mean_), features, 1, False, whiten, context) if pca else basis
+    var basis = _projection_buffer(py_item(fields, nk[].k_components_), components, features, True, context)
+    var mean = _projection_buffer(py_item(fields, nk[].k_mean_), features, 1, False, context) if pca else basis
     var singular = PythonObject(None)
     var variance = PythonObject(None)
     var samples = 0
     if whiten:
-        singular = _projection_buffer(py_item(fields, nk[].k_singular_values_), components, 1, False, True, context)
+        singular = _projection_buffer(py_item(fields, nk[].k_singular_values_), components, 1, False, context)
         # The established public check inspects variance metadata only. The
         # whitening ABI consumes singular values, not explained variance;
         # retain that distinction for caller-assigned native model state.
-        variance = _projection_buffer(py_item(fields, nk[].k_explained_variance_), components, 1, False, True, context)
+        variance = _projection_buffer(py_item(fields, nk[].k_explained_variance_), components, 1, False, context)
         samples = Int(py=py_item(fields, nk[].k_n_samples_))
         if samples < 2:
             raise Error("PCA whitening requires fit rows >=2 and nonnegative singular values/variance")

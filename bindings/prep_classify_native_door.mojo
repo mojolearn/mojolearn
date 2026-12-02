@@ -22,7 +22,7 @@ from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_address, classical_wrap_array, classical_typed
+from bindings.classical_arrays_door import classical_address, classical_wrap_array, classical_typed, classical_dtype_str, classical_c_order
 from bindings.prep_lda_admission_door import (
     lda_native_fields, lda_native_labels, lda_native_context, lda_native_initialize,
     lda_native_get_params, lda_native_set_params, lda_require_fitted,
@@ -211,22 +211,46 @@ def _tail(mut pr: ClsProg, fields: PythonObject, kind: String, mode: PythonObjec
     var p64 = (want & W_PROBA) != 0 and _proba64_on(mode, context)
     var o = cls_tail_stages(pr.program, n, d, K, jll, want, p64, False, chk)
     pr.run(mode, context)
-    _score_refusals(pr, fields, kind, d, chk)
+    _score_refusals(pr, fields, kind, d, chk, context)
     return o
 
 
-def _score_refusals(pr: ClsProg, fields: PythonObject, kind: String, d: Int, st: Int) raises:
+def _ncat_address(fields: PythonObject, d: Int, mut store: List[Int64], context: PythonObject) raises -> Int:
+    """The address of the fitted n_categories_ as `d` int64 words: the field's own words when it is a C-order int64
+    vector of `d` entries (every fit's and load's), else `store` filled with its values once (an assigned or restored
+    field of another integer dtype, a strided view or a list). Before (edge-hunt-classical round 2, 2026-12-02) the
+    field's address was read as int64 words whatever its dtype, layout or length: an int32 or strided n_categories_
+    was misread, a short one read past its end."""
+    var nk = prep_keys()
+    var value = py_item(fields, nk[].k_n_categories_)
+    if py_type(value) is not cls_builtins().list and py_type(value) is not cls_builtins().tuple:
+        if (classical_dtype_str(value, context) == "<i8" and Int(py=value.ndim) == 1 and Int(py=value.size) == d
+                and classical_c_order(value, context)):
+            return Int(py=classical_address(value))
+    var counts = _int_list(value, context)
+    if len(counts) != d:
+        raise Error("ValueError: mojolearn: CategoricalNB n_categories_ has " + String(len(counts)) + " entries for "
+                    + String(d) + " features")
+    store = List[Int64](length=d, fill=Int64(0))
+    for j in range(d):  # driver-loop: over the feature columns (model structure)
+        store[j] = Int64(counts[j])
+    return Int(store.unsafe_ptr())
+
+
+def _score_refusals(pr: ClsProg, fields: PythonObject, kind: String, d: Int, st: Int, context: PythonObject) raises:
     """CategoricalNB's `_score_refusals`: a category index outside the fitted range."""
     var nk = prep_keys()
     if kind != "cat" or st == NONE:
         return
-    var ncat = I64P(unsafe_from_address=Int(py=classical_address(py_item(fields, nk[].k_n_categories_))))
+    var ncat_store = List[Int64]()
+    var ncat = I64P(unsafe_from_address=_ncat_address(fields, d, ncat_store, context))
     for j in range(d):  # driver-loop: over the feature columns' fitted category counts
         if pr.value(st + 3 * d + j) < 0:
             raise Error("IndexError: mojolearn: CategoricalNB got a category index outside the fitted range")
     for j in range(d):  # driver-loop: over the feature columns' fitted category counts
         if Int(pr.value(st + 4 * d + j)) >= Int(ncat[j]):
             raise Error("IndexError: mojolearn: CategoricalNB got a category index outside the fitted range")
+    _ = ncat_store^  # the words `ncat` reads when the field was copied: alive past the last read
 
 
 def _csr_ready(kind: String, context: PythonObject) raises -> Bool:
@@ -289,7 +313,7 @@ def _base_scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kin
         pr.own(x_owner)
     attrs.own(pr)
     pr.run(mode, context)
-    _score_refusals(pr, fields, kind, d, o.chk)
+    _score_refusals(pr, fields, kind, d, o.chk, context)
     return o
 
 
@@ -885,9 +909,11 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
             mins = _int_list(mc, context)
     var prev_ncat = List[Int]()
     if merge:
-        var old = I64P(unsafe_from_address=Int(py=classical_address(py_item(fields, nk[].k_n_categories_))))
+        var old_store = List[Int64]()
+        var old = I64P(unsafe_from_address=_ncat_address(fields, d, old_store, context))
         for j in range(d):  # driver-loop: over the feature columns (model structure)
             prev_ncat.append(Int(old[j]))
+        _ = old_store^  # alive past the last read of `old`
     var cmax = cls_cat_bounds(ncat, has_min, mins, prev_ncat)
     var class_count = pr.get(o.cnt, K, 0, context)
     var prev_cmax = 0

@@ -70,12 +70,39 @@ def test_kde_metric_aliases_preserve_results(tmp_path, metric, method):
 @pytest.mark.parametrize("layout", ["c", "fortran", "readonly"])
 @pytest.mark.parametrize("method", METHODS)
 def test_kde_saved_native_buffer_layouts_preserve_physical_storage(tmp_path, field, layout, method):
+    # The legacy oracle hands the kernel the buffer's address as it is, so it is asked of the C-order model: a
+    # Fortran-order `_x` holds the same samples and scores the same rows (edge-hunt-classical round 2).
+    x = _input(2, "float32")
+    expected = legacy.kde(_model(tmp_path), x, method == "score")
     model = _model(tmp_path)
     value = np.array(vars(model)[field], order="F" if layout == "fortran" else "C", copy=True)
     if layout == "readonly":
         value.flags.writeable = False
     setattr(model, field, value)
-    _check(model, _input(2, "float32"), method)
+    before = _state(value)
+    assert _state(audit_native_call(getattr(model, method), x).assert_native()) == _state(expected)
+    assert _state(vars(model)[field]) == before
+
+
+@pytest.mark.parametrize("method", METHODS)
+@pytest.mark.parametrize("layout", ["fortran", "strided"])
+def test_kde_saved_buffer_layout_scores_the_same_rows(tmp_path, method, layout):
+    # edge-hunt-classical round 2 (2026-12-02): kde_score_samples reads the fitted samples as rows; a Fortran-order
+    # `_x` was passed as it is and its column-major bytes scored as rows (a strided one was refused). The C-order and
+    # the reordered buffer hold the same samples, so their scores are equal; the oracle of the test above reads the
+    # model itself and cannot see this.
+    x = _input(2, "float32")
+    reference = getattr(_model(tmp_path), method)(x)
+    model = _model(tmp_path)
+    c_order = np.array(model._x, order="C", copy=True)
+    assert c_order.shape[0] > 1 and c_order.shape[1] > 1
+    if layout == "fortran":
+        model._x = np.asfortranarray(c_order)
+    else:
+        wide = np.zeros((c_order.shape[0], 2 * c_order.shape[1]), dtype=c_order.dtype)
+        wide[:, ::2] = c_order
+        model._x = wide[:, ::2]
+    np.testing.assert_array_equal(np.asarray(getattr(model, method)(x)), np.asarray(reference))
 
 
 @pytest.mark.parametrize("kind", ["float", "string", "bytes", "numpy32", "zero_dim", "infinity"])

@@ -160,6 +160,12 @@ def test_svc_binary_precomputed_support_converts_ordinary_array_words(tmp_path, 
 @pytest.mark.parametrize("multi", [False, True])
 @pytest.mark.parametrize("kind", ["fortran", "readonly"])
 def test_svc_saved_support_matrix_preserves_physical_storage(tmp_path, multi, kind):
+    # The legacy oracle hands the kernels the support matrix's address as it is, so it is asked of the C-order model:
+    # a Fortran-order matrix holds the same vectors and gives the same values (edge-hunt-classical round 2: it was
+    # read column-major as rows).
+    x = _input(2, "float32")
+    reference = _model(tmp_path, "linear", multi)
+    expected, coef = _expected(reference, x, "decision_function"), legacy.svc_coefficients(reference)
     model = _model(tmp_path, "linear", multi)
     if multi:
         for pair in model._pairs:
@@ -172,9 +178,8 @@ def test_svc_saved_support_matrix_preserves_physical_storage(tmp_path, multi, ki
         if kind == "readonly":
             value.flags.writeable = False
         model.support_vectors_ = value
-    x = _input(2, "float32")
-    assert _state(audit_native_call(model.decision_function, x).assert_native()) == _state(_expected(model, x, "decision_function"))
-    assert _state(audit_native_call(getattr, model, "coef_").assert_native()) == _state(legacy.svc_coefficients(model))
+    assert _state(audit_native_call(model.decision_function, x).assert_native()) == _state(expected)
+    assert _state(audit_native_call(getattr, model, "coef_").assert_native()) == _state(coef)
 
 
 @pytest.mark.parametrize("labels", [[-2, 4], [-2., 4.5], [False, True], [None, b"warm"], [1j, 2j], [2**70, 2**71]])
