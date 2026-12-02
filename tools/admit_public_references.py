@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""ADMIT THE PUBLIC TAPE AND ENDPOINT REFERENCES at identity-admit (lane admit-tamper-owed, 2026-12-02).
+
+`verify --tamper-test` (the admission's SELFTEST) runs the public checks against two references shipped in the
+wheel: `mojolearn/_verification_light_reference.py` (the tape) and `mojolearn/_verification_api_reference.py` (the
+endpoints). Each fingerprints the fixture source it was captured from, so a fixture change makes it stale on every
+device and the self-test reads OWED ("reference fixture source is stale", "endpoint fixtures changed; current
+reference is stale"). No release step recorded them (the last were 0.8.63 / 0.8.67.dev0); 0.9.0's admission refused
+on exactly that. This tool admits fresh ones from captures of THIS release's wheels
+(tools/public_reference_capture.py: <root>/public-references/<column>/{tape,tape-cpu,endpoints,endpoints-cpu}.json):
+
+    python3 tools/admit_public_references.py --from DIR [--from ...] --tree TREE
+
+Fail closed, nothing weakened:
+  tape       witnesses metal (apple), cuda (nvidia), hip (amd), all three required, admitted by the verifier's own
+             `_verify_light_command.reference_errors` (same release, complete scope, equal bits, fixture fingerprints
+             equal to TREE's); every CPU-side capture must equal the metal witness under `_verify_light.compare`
+             (verify holds the CPU side to it);
+  endpoints  columns cpu, metal, cuda, hip, all four required, admitted by `_verify_api_runner.admit` of TREE (the
+             canonical NVIDIA capture executes every endpoint, every column equal to it, fixture sources equal to
+             TREE's); every other CPU-side capture must equal the admitted CPU column on the endpoints both executed.
+  Two captures of one column must agree too. A missing column leaves that reference OWED (nothing written, exit 3,
+  the self-test then still reads OWED); a disagreement is a bug to fix in code: exit 1, nothing written.
+TREE's modules are loaded by path under a bare package stub (no bindings: admission is a pure function of the
+captures). Called by tools/release_identity_wheels.py admit_records BEFORE tools/admit_identity_columns.sh, so its
+SELFTEST reads the admitted references; the paths are committed with the admission and repacked into the wheels.
+"""
+import argparse
+import importlib
+import importlib.util
+import json
+import sys
+import textwrap
+import base64
+import zlib
+from pathlib import Path
+from types import ModuleType
+
+ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = Path("python") / "mojolearn"
+TAPE_FILE = PACKAGE / "_verification_light_reference.py"
+API_FILE = PACKAGE / "_verification_api_reference.py"
+#: column -> the vendor key of the GPU-side captures
+VENDOR = dict(apple="metal", nvidia="cuda", amd="hip")
+COLUMN_ORDER = ("cpu", "nvidia", "amd", "apple")
+
+
+class AdmitError(RuntimeError):
+    pass
+
+
+class Owed(RuntimeError):
+    pass
+
+
+def tree_modules(tree):
+    """(light, light_command, api_runner) of TREE, under a bare `mojolearn` package stub."""
+    package = Path(tree) / PACKAGE
+    existing = sys.modules.get("mojolearn")
+    if existing is None:
+        stub = ModuleType("mojolearn")
+        stub.__path__ = [str(package)]
+        sys.modules["mojolearn"] = stub
+    elif [str(package)] != list(getattr(existing, "__path__", [])):
+        raise AdmitError("a different mojolearn package is already loaded in this process: %s" % existing)
+    return (importlib.import_module("mojolearn._verify_light"),
+            importlib.import_module("mojolearn._verify_light_command"),
+            importlib.import_module("mojolearn._verify_api_runner"))
+
+
+def all_captures(dirs):
+    """{name: {column: [(path, report), ...]}} for every <...>/public-references/<column>/<name>.json under DIRS
+    (copies inside a staged evidence part left out)."""
+    out = {}
+    for d in dirs:
+        for path in sorted(Path(d).rglob("public-references/*/*.json")):
+            if path.name == "capture.json" or "evidence" in path.relative_to(d).parts:
+                continue
+            column = path.parent.name
+            if column not in COLUMN_ORDER:
+                continue
+            out.setdefault(path.stem, {}).setdefault(column, []).append((path, json.loads(path.read_text())))
+    return out
+
+
+def _same(rows, differ, what):
+    """The first report of ROWS; every other must not differ from it."""
+    first_path, first = rows[0]
+    for path, report in rows[1:]:
+        words = differ(report, first)
+        if words:
+            raise AdmitError("%s: two captures differ (%s vs %s: %s); a mismatch is a bug to fix in code, nothing is "
+                             "admitted" % (what, path, first_path, "; ".join(words[:3])))
+    return first
+
+
+def admit_tape(caps, light, command):
+    gpu = caps.get("tape", {})
+    missing = sorted(c for c in VENDOR if c not in gpu)
+    if missing:
+        raise Owed("tape: no capture of the %s column(s)" % ", ".join(missing))
+    witnesses = {VENDOR[c]: _same(gpu[c], light.compare, "tape " + c) for c in VENDOR}
+    data = dict(witnesses=witnesses)
+    errors = command.reference_errors(data, light)
+    if errors:
+        raise AdmitError("tape: " + "; ".join(errors[:5]))
+    for column, rows in sorted(caps.get("tape-cpu", {}).items()):
+        for path, report in rows:
+            errors = light.compare(report, witnesses["metal"])
+            if errors:
+                raise AdmitError("tape: the CPU side on the %s column differs from the metal witness (%s: %s)"
+                                 % (column, path, "; ".join(errors[:3])))
+    return data
+
+
+def _api_differ(api):
+    def differ(a, b):
+        both = sorted(e for e in set(a.get("endpoints", {})) & set(b.get("endpoints", {}))
+                      if a["endpoints"][e].get("status") == "captured" and b["endpoints"][e].get("status") == "captured")
+        return api.differences(dict(a, expected=both, pending=[]), dict(b, expected=both))
+    return differ
+
+
+def admit_endpoints(caps, api):
+    differ = _api_differ(api)
+    gpu, cpu = caps.get("endpoints", {}), caps.get("endpoints-cpu", {})
+    missing = sorted(c for c in VENDOR if c not in gpu) + ([] if cpu else ["cpu (any CPU side)"])
+    if missing:
+        raise Owed("endpoints: no capture of the %s column(s)" % ", ".join(missing))
+    columns = {VENDOR[c]: _same(gpu[c], differ, "endpoints " + c) for c in VENDOR}
+    # the CPU column: the CPU-only installation's capture when there is one (it runs the installation-side
+    # endpoints too), else the first GPU box's CPU side; every other CPU side must agree with it
+    order = sorted(cpu, key=lambda c: COLUMN_ORDER.index(c))
+    cpu_rows = [row for c in order for row in cpu[c]]
+    columns["cpu"] = cpu_rows[0][1]
+    for path, report in cpu_rows[1:]:
+        words = differ(report, columns["cpu"])
+        if words:
+            raise AdmitError("endpoints: two CPU-side captures differ (%s vs %s: %s); a mismatch is a bug to fix in "
+                             "code, nothing is admitted" % (path, cpu_rows[0][0], "; ".join(words[:3])))
+    try:
+        return api.admit(columns)
+    except ValueError as exc:
+        raise AdmitError("endpoints: " + str(exc)[:600])
+
+
+def write_tape(path, data):
+    payload = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    path.write_text('"""Generated by tools/light_verifier_reference.py; eight fixtures only."""\n'
+                    'import json as _json\nDATA = _json.loads(' + repr(payload) + ')\n')
+
+
+def write_endpoints(path, data):
+    payload = base64.b85encode(zlib.compress(json.dumps(data, sort_keys=True, separators=(",", ":")).encode(), 9)).decode()
+    chunks = "\n".join("    " + repr(s) for s in textwrap.wrap(payload, 100, break_on_hyphens=False, drop_whitespace=False))
+    path.write_text('"""Generated endpoint reference; DATA records the actual validated vendors."""\n'
+                    'import base64 as _base64\nimport json as _json\nimport zlib as _zlib\n'
+                    '_PAYLOAD = (\n' + chunks + '\n)\n'
+                    'DATA = _json.loads(_zlib.decompress(_base64.b85decode(_PAYLOAD)))\ndel _PAYLOAD\n')
+
+
+def admit(dirs, tree=ROOT, say=print):
+    """Write every complete reference into TREE: (written relative paths, owed reasons). AdmitError on a mismatch
+    (nothing written)."""
+    tree = Path(tree)
+    light, command, api = tree_modules(tree)
+    caps = all_captures(dirs)
+    staged, owed = [], []
+    for rel, build, writer in ((TAPE_FILE, lambda: admit_tape(caps, light, command), write_tape),
+                               (API_FILE, lambda: admit_endpoints(caps, api), write_endpoints)):
+        try:
+            staged.append((rel, build(), writer))
+        except Owed as exc:
+            owed.append(str(exc))
+    for rel, data, writer in staged:   # written only once both decided: a refusal writes nothing
+        writer(tree / rel, data)
+        say("admit-public: %s admitted" % rel)
+    return [str(rel) for rel, _, _ in staged], owed
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--from", dest="dirs", action="append", required=True)
+    ap.add_argument("--tree", default=str(ROOT))
+    a = ap.parse_args(argv)
+    try:
+        paths, owed = admit(a.dirs, a.tree)
+    except AdmitError as exc:
+        print("admit-public: REFUSED %s" % exc, file=sys.stderr)
+        return 1
+    for reason in owed:
+        print("ADMIT-PUBLIC-OWED %s" % reason)
+    print("ADMIT-PUBLIC-NEXT %s" % ",".join(paths))
+    return 3 if owed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

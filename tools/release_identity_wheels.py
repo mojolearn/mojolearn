@@ -1609,6 +1609,15 @@ class IdentityOnWheels:
         decls = B.declarations(ROOT)
         decls_file.write_text(json.dumps(decls, indent=1, sort_keys=True) + "\n")
         env["BATCH_DECLS"] = str(decls_file)
+        # THE PUBLIC TAPE AND ENDPOINT REFERENCES (lane admit-tamper-owed, 2026-12-02): the script's SELFTEST
+        # (`verify --tamper-test`) judges the public checks against the tree's _verification_light_reference.py and
+        # _verification_api_reference.py, which fingerprint their fixtures; 0.9.0's were from 0.8.63 / 0.8.67.dev0 and
+        # read OWED ("reference fixture source is stale", "endpoint fixtures changed"), so the admission refused. They
+        # are admitted HERE, before the script runs, from this release's captures (tools/public_reference_capture.py:
+        # the records' public-references/<column>/, or identity-wheels/public-references/<column>/ fetched from a
+        # capture job), fail closed; a column still owed leaves them as they are and the SELFTEST names it.
+        public_paths = self.admit_public(tree)
+
         # CROSS-VENDOR AGREEMENT IN FULL (AGENTS.md part 4): every lane is selected, the kept families' too, so the
         # admission regenerates and compares every lane's columns, new records and kept ones together (a kept lane
         # keeps its committed records; a part without agreeing Apple, NVIDIA, AMD and cpu columns is refused)
@@ -1628,8 +1637,8 @@ class IdentityOnWheels:
         # tables (verify-complete, Andrew 2026-11-26): every column's capture equal, else nothing is admitted
         import admit_extended_references as X
         try:
-            paths = list(paths) + X.admit(self.evidence_roots(), tree=tree, commit=self.commit,
-                                          say=lambda m: self.say("  " + m))
+            paths = list(paths) + public_paths + X.admit(self.evidence_roots(), tree=tree, commit=self.commit,
+                                                         say=lambda m: self.say("  " + m))
         except X.AdmitError as exc:
             raise StepFailed("the single-device verify references were refused: %s" % exc)
         self.must(["git", "-C", str(tree), "add", "--", *paths], what="staging the admission")
@@ -1641,6 +1650,38 @@ class IdentityOnWheels:
                   what="pushing " + branch, log=self.rel / "identity-admit-push.log")
         return subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
+
+    def public_reference_roots(self):
+        """Where public tape / endpoint captures are looked for: the records' roots and the fetched capture jobs'
+        dir identity-wheels/public-references/ (tools/ops/public_reference_capture_job.sh)."""
+        extra = self.identity_dir() / "public-references"
+        return self.evidence_roots() + ([str(extra)] if extra.is_dir() else [])
+
+    def admit_public(self, tree):
+        """tools/admit_public_references.py into TREE (in its own process: it loads the tree's verifier modules under a
+        package stub); the written paths. A refusal (two columns differ) fails the step; an owed column is said and
+        nothing is written for that reference (the SELFTEST then reads OWED and names it)."""
+        roots = [str(r) for r in self.public_reference_roots()]
+        if not roots:
+            self.say("  admit-public: no capture roots; the public references stay as built")
+            return []
+        argv = [sys.executable, str(ROOT / "tools" / "admit_public_references.py"), "--tree", str(tree)]
+        for r in roots:
+            argv += ["--from", r]
+        p = subprocess.run(argv, capture_output=True, text=True)
+        log = self.rel / "identity-admit-public.log"
+        log.write_text((p.stdout or "") + (p.stderr or ""))
+        if p.returncode not in (0, 3):
+            raise StepFailed("the public tape / endpoint references were refused (rc %s; %s)" % (p.returncode, log))
+        written = []
+        for line in (p.stdout or "").splitlines():
+            if line.startswith("ADMIT-PUBLIC-OWED "):
+                self.say("  OWED " + line[len("ADMIT-PUBLIC-OWED "):] + " (tools/ops/public_reference_capture_job.sh)")
+            elif line.startswith("ADMIT-PUBLIC-NEXT "):
+                written = [x for x in line[len("ADMIT-PUBLIC-NEXT "):].split(",") if x]
+        for path in written:
+            self.say("  admit-public: %s from this release's captures" % path)
+        return written
 
     def repack_dir(self):
         return self.identity_dir() / "repacked"
@@ -1654,6 +1695,13 @@ class IdentityOnWheels:
             path = self.identity_dir() / "admit-tree" / X.REFERENCE_DIR / (profile + ".json")
             if path.is_file() and (read_json(path) or {}).get("admitted"):
                 out["mojolearn/verify_reference/extended/%s.json" % profile] = str(path)
+        # the public tape / endpoint references when the admission commit changed them (admit_public)
+        tree = self.identity_dir() / "admit-tree"
+        for rel in ("python/mojolearn/_verification_light_reference.py", "python/mojolearn/_verification_api_reference.py"):
+            changed = subprocess.run(["git", "-C", str(tree), "diff", "--quiet", self.commit, "HEAD", "--", rel],
+                                     capture_output=True)
+            if (tree / rel).is_file() and changed.returncode == 1:
+                out["mojolearn/" + rel.split("python/mojolearn/", 1)[1]] = str(tree / rel)
         return out
 
     def repack(self, table, extra=None):
