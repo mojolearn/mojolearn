@@ -272,6 +272,12 @@ def read_columns(verify_reference):
     missing or changed is refused; `tools/record_index.py check` lists the
     column-shaped files no index names."""
     cols = []
+    # a listed record may sit in a fixture pack (verification/records/classical_host/<case>.tar): unpack first
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_vm_fixture_packs", os.path.join(ROOT, "tools", "fixture_packs.py"))
+    packs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(packs)
+    packs.ensure(ROOT)
     for path in verify_reference.indexed_cells_paths(ROOT):
         try:
             with open(path) as fh:

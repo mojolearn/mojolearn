@@ -98,6 +98,10 @@ def census(root=ROOT):
     cols = []
     # The record indexes, never a glob of the tree (2026-11-21, lane
     # tree-readers; tools/record_index.py): the same files the glob took.
+    # a listed record may sit in a fixture pack (verification/records/classical_host/<case>.tar): unpack first
+    packs = os.path.join(root, "tools/fixture_packs.py")
+    if os.path.isfile(packs):
+        _load(packs, "_psc_packs").ensure(root)
     for path in vr.indexed_cells_paths(root):
         try:
             with open(path) as fh:
