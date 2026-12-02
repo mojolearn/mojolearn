@@ -163,4 +163,15 @@ class CalibratedClassifierCV(_MetaClassifierScore, _TreesWrapperBase):
 # the class's schema, once at import.
 from . import _native_trees_bridge  # noqa: E402
 _native_trees_bridge.register_meta(CalibratedClassifierCV, "calibrated")
+# The default members this part's native owner reads
+# (`native_estimator_defaults`: Ridge, LogisticRegression, LinearSVC), built by
+# the estimator hub's pass after every constructor is connected
+# (`_native_msel_prep.connect_estimator_defaults`, entered once per process).
+# Entered here, by the part that reads them, not by the tree door (lane
+# untangle-loads, 2026-12-02): through the door every tree lane reached the
+# linear model and SVM modules.
+from ._families import after_constructors as _after_constructors  # noqa: E402
+from ._native_msel_prep import connect_estimator_defaults as _connect_estimator_defaults  # noqa: E402
+_after_constructors(_connect_estimator_defaults)
+del _after_constructors, _connect_estimator_defaults
 from . import _expansion_trees  # noqa: E402,F401

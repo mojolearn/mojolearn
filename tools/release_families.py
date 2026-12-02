@@ -878,6 +878,10 @@ HUB_PART_CALLS = frozenset((
     "_native_family_bridge.tables", "_native_family_bridge.connect", "_native_family_bridge.connect_bindings",
     "_native_decomp_bridge.connect_public", "_native_runtime_manifold_bridge.connect", "_connect_native_init",
     "_connect_explainers", "_enter_cluster_class",
+    # lane untangle-loads (2026-12-02): `_after_constructors(_connect_estimator_defaults)` in the three tree parts
+    # whose native owner reads `native_estimator_defaults` (stacking, calibration, multioutput); the defaults are
+    # read by those owners only, so a lane that uses no name of the part computes nothing with them
+    "_after_constructors",
 ))
 #: The class decorators a listed part may put on its own top-level classes: each marks that class only
 #: (`_forest_protocol.forest_estimator`: the forest protocol's estimator kind on DecisionTreeClassifier/Regressor).
