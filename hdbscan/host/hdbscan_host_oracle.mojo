@@ -77,6 +77,7 @@ from hdbscan.impl.prediction_data import (
     refuse_soft_clustering_inputs,
 )
 from hdbscan.impl.detail.condense import _add_edge, _collapse_host, bfs_from_node_host
+from hdbscan.impl.detail.predict import min_mr_row, prediction_lambda, cluster_probability_row
 from hdbscan.impl.detail.soft_clustering import (
     SoftF32,
     SoftI32,
@@ -259,47 +260,26 @@ def hdbh_approximate_predict_ptr(
     var out_inds = List[Int32](capacity=nq)
     var out_lams = List[Float32](capacity=nq)
     var nl = Int32(n_leaves)
+    var ic = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(input_core))
+    var dp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dist.unsafe_ptr()))
+    var ipp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(idx.unsafe_ptr()))  # UInt32 rows < 2^31
+    var iic = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(index_into_children))
+    var dth = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(deaths))
+    var sc = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(selected_clusters))
+    var tl = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(tree_lambdas))
     for q in range(nq):
-        # core_distances_kernel, slot min_samples - 1
+        # the device's core-distance slot min_samples - 1, then its three kernels' bodies
         var pcore = dist[q * k + (min_samples - 1)]
-        # min_mutual_reachability_kernel
         var best = HDBH_FLOAT32_MAX
-        var best_ind = -1
-        for i in range(k):
-            var mr = pcore
-            var nb = Int(idx[q * k + i])
-            if input_core[nb] > mr:
-                mr = input_core[nb]
-            if dist[q * k + i] > mr:
-                mr = dist[q * k + i]
-            if best > mr:
-                best = mr
-                best_ind = nb
-        # prediction_lambda_kernel
-        var lam = HDBH_FLOAT32_MAX
-        if best > Float32(0.0):
-            lam = identical_div(Float32(1.0), best)
-        out_inds.append(Int32(best_ind))
+        var best_ind = Int32(-1)
+        min_mr_row(ic, pcore, dp, ipp, q * k, k, best, best_ind)
+        var lam = prediction_lambda(best)
+        out_inds.append(best_ind)
         out_lams.append(lam)
-        # cluster_probability_kernel
-        var cl = labels[best_ind]
         var got = Int32(-1)
-        if cl >= Int32(0):
-            var sel = selected_clusters[Int(cl)]
-            if sel > nl:
-                if tree_lambdas[Int(index_into_children[Int(sel)])] < lam:
-                    got = cl
-            elif sel == nl:
-                got = cl
-        out_labels.append(got)
         var prob = Float32(0.0)
-        if got >= Int32(0):
-            var max_lambda = deaths[Int(selected_clusters[Int(cl)] - nl)]
-            if max_lambda > Float32(0.0):
-                var num = max_lambda if max_lambda < lam else lam
-                prob = identical_div(num, max_lambda)
-            else:
-                prob = Float32(1.0)
+        cluster_probability_row(labels[Int(best_ind)], lam, iic, dth, sc, tl, nl, got, prob)
+        out_labels.append(got)
         comptime if HDBH_PREDICT_SABOTAGE:
             # THE SABOTAGE ARM: the lowest bit of every probability. Wrong
             # on purpose.
@@ -307,6 +287,8 @@ def hdbh_approximate_predict_ptr(
                 bitcast[DType.uint32](prob) ^ UInt32(1)
             )
         out_probs.append(prob)
+    _ = len(idx)  # `ipp` reads it through the loop
+    _ = len(dist)
     return HdbscanHostPredict(out_labels^, out_probs^, out_inds^, out_lams^)
 
 

@@ -80,6 +80,66 @@ comptime PREDICT_TPB = 256
 comptime PREDICT_FLOAT32_MAX = Float32(3.4028234663852886e38)
 
 
+comptime _PF32P = MutPointer[Float32, MutAnyOrigin]
+comptime _PI32P = MutPointer[Int32, MutAnyOrigin]
+
+
+@always_inline
+def min_mr_row(input_core: _PF32P, pcore: Float32, pairwise: _PF32P, nbr: _PI32P, base: Int, neighborhood: Int,
+               mut best: Float32, mut best_ind: Int32):
+    """One query's nearest mutual-reachability neighbour over its `neighborhood` slots from `base` (`predict.cuh:13-44`,
+    the strict `>` scan, DEVIATION 1615). The one body of `min_mutual_reachability_kernel` and the host column."""
+    best = PREDICT_FLOAT32_MAX
+    best_ind = Int32(-1)
+    for i in range(neighborhood):  # one query's neighbour slots
+        var slot = base + i
+        var mr_dist = pcore
+        var nb = Int(nbr.unsafe_load(slot))
+        var nb_core = input_core.unsafe_load(nb)
+        if nb_core > mr_dist:
+            mr_dist = nb_core
+        var pd = pairwise.unsafe_load(slot)
+        if pd > mr_dist:
+            mr_dist = pd
+        if best > mr_dist:
+            best = mr_dist
+            best_ind = Int32(nb)
+
+
+@always_inline
+def prediction_lambda(dist: Float32) -> Float32:
+    """`predict.cuh:75-82`: `dist > 0 ? 1 / dist : numeric_limits<float>::max()`. One body, device and host."""
+    if dist > Float32(0.0):
+        return identical_div(Float32(1.0), dist)
+    return PREDICT_FLOAT32_MAX
+
+
+@always_inline
+def cluster_probability_row(cluster_label: Int32, pl: Float32, index_into_children: _PI32P, deaths: _PF32P,
+                            selected_clusters: _PI32P, lambdas: _PF32P, n_leaves: Int32, mut out_label: Int32,
+                            mut prob: Float32):
+    """`kernels/predict.cuh:46-86`: the label and probability of a query whose nearest neighbour carries
+    `cluster_label`, at prediction lambda `pl`. The one body of `cluster_probability_kernel` and the host column."""
+    out_label = Int32(-1)
+    if cluster_label >= Int32(0):
+        var sel = selected_clusters.unsafe_load(Int(cluster_label))
+        if sel > n_leaves:
+            var birth = lambdas.unsafe_load(Int(index_into_children.unsafe_load(Int(sel))))
+            if birth < pl:
+                out_label = cluster_label
+        elif sel == n_leaves:
+            out_label = cluster_label
+    prob = Float32(0.0)
+    if out_label >= Int32(0):
+        var sel2 = selected_clusters.unsafe_load(Int(cluster_label))
+        var max_lambda = deaths.unsafe_load(Int(sel2 - n_leaves))
+        if max_lambda > Float32(0.0):
+            var num = max_lambda if max_lambda < pl else pl
+            prob = identical_div(num, max_lambda)
+        else:
+            prob = Float32(1.0)
+
+
 def min_mutual_reachability_kernel(
     input_core_dists: MutPointer[Float32, MutAnyOrigin],
     prediction_core_dists: MutPointer[Float32, MutAnyOrigin],
@@ -97,19 +157,8 @@ def min_mutual_reachability_kernel(
     var neighborhood = Int(neighborhood_in)
     var min_mr_dist = PREDICT_FLOAT32_MAX
     var min_mr_ind = Int32(-1)
-    for i in range(neighborhood):
-        var slot = idx * neighborhood + i
-        var mr_dist = prediction_core_dists.unsafe_load(idx)
-        var nb = Int(neighbor_indices.unsafe_load(slot))
-        var nb_core = input_core_dists.unsafe_load(nb)
-        if nb_core > mr_dist:
-            mr_dist = nb_core
-        var pd = pairwise_dists.unsafe_load(slot)
-        if pd > mr_dist:
-            mr_dist = pd
-        if min_mr_dist > mr_dist:
-            min_mr_dist = mr_dist
-            min_mr_ind = Int32(nb)
+    min_mr_row(input_core_dists, prediction_core_dists.unsafe_load(idx), pairwise_dists, neighbor_indices,
+               idx * neighborhood, neighborhood, min_mr_dist, min_mr_ind)
     min_mr_dists.unsafe_store(idx, min_mr_dist)
     min_mr_indices.unsafe_store(idx, min_mr_ind)
 
@@ -124,11 +173,7 @@ def prediction_lambda_kernel(
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if idx >= Int(n_prediction_points):
         return
-    var dist = min_mr_dists.unsafe_load(idx)
-    if dist > Float32(0.0):
-        prediction_lambdas.unsafe_store(idx, identical_div(Float32(1.0), dist))
-    else:
-        prediction_lambdas.unsafe_store(idx, PREDICT_FLOAT32_MAX)
+    prediction_lambdas.unsafe_store(idx, prediction_lambda(min_mr_dists.unsafe_load(idx)))
 
 
 def cluster_probability_kernel(
@@ -148,31 +193,13 @@ def cluster_probability_kernel(
     var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if idx >= Int(n_prediction_points):
         return
-    var n_leaves = n_leaves_in
     var cluster_label = labels.unsafe_load(Int(min_mr_indices.unsafe_load(idx)))
-    var pl = prediction_lambdas.unsafe_load(idx)
     var out_label = Int32(-1)
-    if cluster_label >= Int32(0):
-        var sel = selected_clusters.unsafe_load(Int(cluster_label))
-        if sel > n_leaves:
-            var birth = lambdas.unsafe_load(
-                Int(index_into_children.unsafe_load(Int(sel)))
-            )
-            if birth < pl:
-                out_label = cluster_label
-        elif sel == n_leaves:
-            out_label = cluster_label
+    var prob = Float32(0.0)
+    cluster_probability_row(cluster_label, prediction_lambdas.unsafe_load(idx), index_into_children, deaths,
+                            selected_clusters, lambdas, n_leaves_in, out_label, prob)
     predicted_labels.unsafe_store(idx, out_label)
-    if out_label >= Int32(0):
-        var sel2 = selected_clusters.unsafe_load(Int(cluster_label))
-        var max_lambda = deaths.unsafe_load(Int(sel2 - n_leaves))
-        if max_lambda > Float32(0.0):
-            var num = max_lambda if max_lambda < pl else pl
-            cluster_probabilities.unsafe_store(idx, identical_div(num, max_lambda))
-        else:
-            cluster_probabilities.unsafe_store(idx, Float32(1.0))
-    else:
-        cluster_probabilities.unsafe_store(idx, Float32(0.0))
+    cluster_probabilities.unsafe_store(idx, prob)
 
 
 struct PredictOutput(Movable):
