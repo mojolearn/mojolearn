@@ -337,7 +337,11 @@ comptime SAMPLE_BLOCK = 256
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_RF_QBIN_DEVICE_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path switch; EXP:2438 DELETED) deleted 2026-11-15 by lane/expdel2-38-trees; code recoverable at 52922acecb.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-38-trees.patch; record in docs/TOMBSTONES.md.
-comptime IDN_RF_QBIN_DEVICE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane care-2-trees (2026-12-02): `IDN_RF_QBIN_DEVICE` (identical only) is gone: EVERY mode computes the index in the
+# kernel in exact integers. Fast NVIDIA/AMD ran the old host Float64 fill and upload (a host loop over the bins and
+# a copy per fit) although the exact form is cheaper and mathematically exact. Removed with it: the host Float64 arm
+# of `quantile_bin_index`, the host/device bin-index buffers and the kernel's unread `bin_idx` argument. Bits: fast
+# only, and only where the Float64 product crossed an exact half (identical unchanged).
 
 
 @always_inline
@@ -430,15 +434,14 @@ def compute_quantiles_batched_kernel(
     quantiles: MutPointer[Float32, MutAnyOrigin],
     n_bins: MutPointer[Int32, MutAnyOrigin],
     sorted_data: MutPointer[Float32, MutAnyOrigin],
-    bin_idx: MutPointer[Int32, MutAnyOrigin],
     max_n_bins: Int32,
     sample_count: Int32,
 ):
     """`computeQuantilesBatchedKernel`, `quantiles.cuh:84-111`.
 
-    `bin_idx` is DEVIATION 110's host-computed table; it holds exactly
-    the `idx` their `:94-95` computes, already clamped by their
-    `min(max(0, idx), sample_count - 1)`. Everything else is theirs.
+    The `idx` their `:94-95` computes (clamped by their
+    `min(max(0, idx), sample_count - 1)`) is `quantile_bin_index_exact`,
+    in exact integers on the device. Everything else is theirs.
     """
     var col = Int(block_idx.x)
     # `:88-89`, the int64 casts are theirs
@@ -450,14 +453,9 @@ def compute_quantiles_batched_kernel(
     # launch shape requires.
     var bin = Int(thread_idx.x)
     while bin < Int(max_n_bins):
-        var idx: Int
-        comptime if IDN_RF_QBIN_DEVICE:
-            # `bin_idx` is not read on this arm (and not uploaded).
-            idx = quantile_bin_index_exact(
-                bin, Int(sample_count), Int(max_n_bins)
-            )
-        else:
-            idx = Int(bin_idx.unsafe_load(bin))
+        var idx = quantile_bin_index_exact(
+            bin, Int(sample_count), Int(max_n_bins)
+        )
         quantiles.unsafe_store(
             col_q + bin, sorted_data.unsafe_load(col_d + idx)
         )
@@ -536,34 +534,9 @@ struct QuantileResult(Movable):
 
 
 def quantile_bin_index(bin: Int, sample_count: Int, max_n_bins: Int) -> Int:
-    """`quantiles.cuh:90, 94-95`, evaluated on the host in Float64.
-
-        double bin_width = static_cast<double>(sample_count) / max_n_bins;
-        int idx          = int(round((bin + 1) * bin_width)) - 1;
-        idx              = min(max(0, idx), sample_count - 1);
-
-    See DEVIATION 110 for why this is here and not in the kernel. The
-    rounding is written out because C's `round` is round-half-away-from-
-    zero and Mojo's `round` is not documented to be; `(bin + 1) *
-    bin_width` is strictly positive at every call, so `floor` plus a
-    half-test IS round-half-away there. `int(...)` in C++ truncates
-    toward zero, and `round` has already produced an integral value, so
-    the truncation is exact and not a second rounding.
-    """
-    comptime if IDN_RF_QBIN_DEVICE:
-        return quantile_bin_index_exact(bin, sample_count, max_n_bins)
-    else:
-        var bin_width = Float64(sample_count) / Float64(max_n_bins)
-        var x = Float64(bin + 1) * bin_width
-        var r = floor(x)
-        if x - r >= Float64(0.5):
-            r = r + Float64(1.0)
-        var idx = Int(r) - 1
-        if idx < 0:
-            idx = 0
-        if idx > sample_count - 1:
-            idx = sample_count - 1
-        return idx
+    """`quantiles.cuh:90, 94-95` (`round((bin + 1) * sample_count / max_n_bins) - 1`, clamped), in exact integers:
+    the index the kernel computes (`quantile_bin_index_exact`), every mode."""
+    return quantile_bin_index_exact(bin, sample_count, max_n_bins)
 
 
 def compute_quantiles(
@@ -710,20 +683,8 @@ def compute_quantiles(
         sort_bsum,
     )
 
-    # DEVIATION 110: their `:90` and `:94-95`, on the host.
-    # `IDN_RF_QBIN_DEVICE`: the kernel computes the index itself, so the
-    # host fill and the upload are compiled out; the buffers stay only as
-    # the kernel's (unread) argument and the keep-alive list below.
-    var h_bin_idx = ctx.enqueue_create_host_buffer[DType.int32](max_n_bins)
-    var d_bin_idx = ctx.enqueue_create_buffer[DType.int32](max_n_bins)
-    comptime if not IDN_RF_QBIN_DEVICE:
-        for bin in range(max_n_bins):
-            h_bin_idx.unsafe_ptr().unsafe_store(
-                bin, Int32(quantile_bin_index(bin, sample_count, max_n_bins))
-            )
-        log_launch_ctx(ctx, "xfer_quantiles_bin_idx")
-        ctx.enqueue_copy(dst_buf=d_bin_idx, src_ptr=h_bin_idx.unsafe_ptr())
-
+    # DEVIATION 110 (their `:90` and `:94-95` on the host, uploaded) is gone: the kernel computes the index itself in
+    # exact integers in every mode (lane care-2-trees, 2026-12-02).
     # `:271-272` -- grid `n_cols`, block `min(1024, max_n_bins)`.
     var quantile_block = max_n_bins
     if quantile_block > QUANTILE_BLOCK_CAP:
@@ -733,7 +694,6 @@ def compute_quantiles(
         quantiles_array.unsafe_ptr(),
         n_bins_array.unsafe_ptr(),
         sorted_samples.unsafe_ptr(),
-        d_bin_idx.unsafe_ptr(),
         Int32(max_n_bins),
         Int32(sample_count),
         grid_dim=(n_cols, 1, 1),
@@ -763,8 +723,6 @@ def compute_quantiles(
     _ = sort_b^
     _ = sort_off^
     _ = sort_bsum^
-    _ = h_bin_idx^
-    _ = d_bin_idx^
 
     # `:278`
     return QuantileResult(quantiles_array^, n_bins_array^)
