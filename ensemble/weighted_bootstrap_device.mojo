@@ -48,10 +48,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 from ensemble.launch_clock import log_launch_ctx
-from ensemble.decisiontree.batched_levelalgo.quantiles import (
-    PCGenerator,
-    custom_next_uniform_int_u64,
-)
+from ensemble.pcg_body import wb_draw_row
 
 #: elements per scan / max tile, and threads per block
 comptime WB_TILE = 256
@@ -201,24 +198,10 @@ def weighted_bootstrap_rows_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_sampled):
         return
-    var total = cdf.unsafe_load(Int(n_rows) - 1)
     # the seed travels as an Int32 bit pattern; the mask undoes the sign
     # extension of the widening
     var sb = seed_bits
-    var seed = UInt64(Int(sb) & 0xFFFFFFFF)
-    var gen = PCGenerator.init_pcg(seed, UInt64(i), UInt64(0))
-    var u = custom_next_uniform_int_u64(gen, UInt64(0), total)
-    var lo = 0
-    var hi = Int(n_rows)
-    while lo < hi:
-        var mid = (lo + hi) // 2
-        if cdf.unsafe_load(mid) <= u:
-            lo = mid + 1
-        else:
-            hi = mid
-    if lo > Int(n_rows) - 1:
-        lo = Int(n_rows) - 1
-    rows.unsafe_store(i, Int32(lo))
+    rows.unsafe_store(i, wb_draw_row(cdf, Int(n_rows), UInt64(Int(sb) & 0xFFFFFFFF), UInt64(i)))
 
 
 @always_inline

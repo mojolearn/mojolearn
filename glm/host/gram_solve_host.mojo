@@ -13,7 +13,7 @@ from checks.numerics import ftz, identical_mul, identical_mul_add
 from core.classical_centered import centered_cross_v1_cell, centered_gram_v1_cell
 from core.host_parallel import host_parallelize
 from glm.host.center_host import col_sums_on_cpu
-from glm.host.glm_oracle import host_equilibration_scale
+from glm.impl.ols_cells import ols_equilibration_scale
 from glm.impl.gram_solve_cells import gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
 from x_decomp.cells import F32Ptr, chol_serial, div0
 from core.classical_identical_controls.fg_linear_controls import IDN_GRAM_FF_FALLBACK
@@ -103,7 +103,7 @@ def host_linear_gram_fit(
     var fg = F32Ptr(unsafe_from_address=Int(g.unsafe_ptr()))
     var fc = F32Ptr(unsafe_from_address=Int(c.unsafe_ptr()))
     for i in range(d):
-        sv[i] = host_equilibration_scale(gs_regularized_diag(g[i * d + i], alpha))
+        sv[i] = ols_equilibration_scale(gs_regularized_diag(g[i * d + i], alpha))
     for q in range(d * d):
         var i = q // d
         var j = q - i * d
@@ -214,7 +214,7 @@ def _host_gff_fit(
     var blp = _AP(unsafe_from_address=Int(bl.unsafe_ptr()))
     var svp = _AP(unsafe_from_address=Int(sv.unsafe_ptr()))
     for i in range(d):
-        sv[i] = host_equilibration_scale(gff_regularized_diag_f32(ghp, glp, i, d, alpha))
+        sv[i] = ols_equilibration_scale(gff_regularized_diag_f32(ghp, glp, i, d, alpha))
     for q in range(d * d):
         var i = q // d
         var j = q - i * d

@@ -36,7 +36,6 @@ check-generic-sequence	VAR	n/a:generic-fixture: it has none of predict, transfor
 generic-attrs-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-attrs-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-attrs-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
-generic-attrs-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-attrs-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-attrs-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
 generic-attrs-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=
@@ -63,7 +62,6 @@ generic-params-sequence	SAGEConv	n/a:generic-fixture: its constructor requires i
 generic-pickle-sequence	GCNConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-sequence	SAGEConv	n/a:generic-fixture: its constructor requires in_channels=
 generic-pickle-other	DistributedIVFIndex	n/a:generic-fixture: its constructor raised TypeError: use DistributedIVFIndex.from_index(index, devices=...)
-generic-pickle-other	KaplanMeierFitter	n/a:one-sided: no GPU implementation: KaplanMeierFitter runs on the host cores in float64 (lane fn-survival-km); device='gpu' is refused by name
 generic-pickle-other	model_selection.ParameterGrid	n/a:generic-fixture: its constructor requires param_grid=
 generic-pickle-other	model_selection.ParameterSampler	n/a:generic-fixture: its constructor requires param_distributions=
 generic-pickle-sequence	models.CausalLM	n/a:generic-fixture: its constructor requires plan=

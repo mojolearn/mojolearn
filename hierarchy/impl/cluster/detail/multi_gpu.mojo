@@ -2,6 +2,7 @@
 """Pinned pairwise rows; root diagonal policy and Boruvka order stay intact."""
 from core.device_plan import DevicePlan, device_plan_current
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx
 from std.os import getenv
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone
@@ -52,7 +53,7 @@ def pairwise_rows(ctx: DeviceContext, mut x: DeviceBuffer[DType.float32],
     for rank in range(count):
         var first = m * rank // count
         var rows = m * (rank + 1) // count - first
-        devices.append(DeviceContext(device_id=dplan.device(rank)))
+        devices.append(driver_device_ctx(dplan, rank))
         var source = first
         comptime if is_defined["MOJOLEARN_HIERARCHY_PARALLEL_SABOTAGE"]():
             # Check-only reach witness: later owners read their query rows one row early.

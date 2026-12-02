@@ -54,16 +54,16 @@ def test_km_estimate_and_band() raises:
     require(fit.table.censored[2] == 1.0 and fit.table.censored[4] == 1.0, "the censored rows")
     require(fit.table.entrance[0] == 5.0, "every subject enters at 0")
     require(fit.median == 3.0, "median " + String(fit.median))
-    require(fit.lower[0] == 1.0 and fit.upper[0] == 1.0, "the band is [1, 1] where S = 1")
+    require(fit.band[2 * (0)] == 1.0 and fit.band[2 * (0) + 1] == 1.0, "the band is [1, 1] where S = 1")
     var z = 1.959963984540054
     for j in range(1, 5):
         var v = log(surv[j])
         var shift = z * sqrt(green[j]) / v
         var lo = exp(-exp(log(-v) - shift))
         var hi = exp(-exp(log(-v) + shift))
-        require(_near(fit.lower[j], lo, 1e-12), "lower " + String(j))
-        require(_near(fit.upper[j], hi, 1e-12), "upper " + String(j))
-        require(fit.lower[j] < fit.survival[j] and fit.survival[j] < fit.upper[j], "band around S " + String(j))
+        require(_near(fit.band[2 * (j)], lo, 1e-12), "lower " + String(j))
+        require(_near(fit.band[2 * (j) + 1], hi, 1e-12), "upper " + String(j))
+        require(fit.band[2 * (j)] < fit.survival[j] and fit.survival[j] < fit.band[2 * (j) + 1], "band around S " + String(j))
     # reads: the step, a percentile, the at-risk counts
     var xs: List[Float64] = [0.5, 2.5, 10.0]
     var out_values: List[Float64] = [0.0, 0.0, 0.0]
@@ -108,7 +108,7 @@ def test_km_left_truncation() raises:
         require(fit.timeline[j] == times[j], "time " + String(j))
         require(fit.table.at_risk[j] == risk[j], "at risk " + String(j))
         require(_near(fit.survival[j], surv[j], 1e-14), "S " + String(j))
-    require(fit.lower[4] == 0.0 and fit.upper[4] == 0.0, "the band is [0, 0] where S = 0")
+    require(fit.band[2 * (4)] == 0.0 and fit.band[2 * (4) + 1] == 0.0, "the band is [0, 0] where S = 0")
     # (no median assertion here: S(3) = exp(log 1 - log 2) is 1/2 within an ulp, on either side of the threshold)
     _ = fit^
     _ = dur^

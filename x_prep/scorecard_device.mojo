@@ -18,8 +18,10 @@ from x_prep.store_slot import x_prep_ctx
 from x_prep.common import key, canon
 from gbdt.gpu_util.kernel.segmented_sort import launch_segmented_radix_sort
 from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
+from x_prep.padjust_device import sc_padjust_device, sc_multitest_device
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, sc_ops_check_spans,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
+    SC_OP_MULTITEST, sc_ops_check_spans,
 )
 from x_prep.scorecard import (
     ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
@@ -28,6 +30,7 @@ from x_prep.scorecard import (
     sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
     sc_logit_entries, sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit,
     sc_ks_exact_live, SC_KS_ASYMP, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
+    sc_iv_rank_unit, sc_iv_count_unit,
 )
 from x_linear.team import team_barrier
 
@@ -98,6 +101,19 @@ def sc_points_kernel(d: Int32, bmax: Int32, flags: Int32, intercept: Float32, co
         # flags >> 4: the scaling method (lane api-gaps-tab: the points depend on it, x_prep/scorecard.mojo)
         sc_points_unit(j, Int(d), Int(bmax), (fl & 2) != 0, (fl & 4) != 0, (fl & 8) != 0, intercept, coef, bi, bf,
                        scale, points, fl >> 4)
+
+
+def sc_iv_count_kernel(d: Int32, bmax: Int32, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Int32, count: ScI):
+    """One thread: the number of kept features (lane gpu-owed; a count over the d totals, model-sized)."""
+    if _tid() == 0:
+        sc_iv_count_unit(Int(d), Int(bmax), bf, lo, hi, has_hi != 0, count)
+
+
+def sc_iv_rank_kernel(d: Int32, bmax: Int32, bf: ScF, lo: UInt64, hi: UInt64, has_hi: Int32, order: ScI):
+    """One thread per feature: its place in the selection (lane gpu-owed)."""
+    var j = _tid()
+    if j < Int(d):
+        sc_iv_rank_unit(j, Int(d), Int(bmax), bf, lo, hi, has_hi != 0, order)
 
 
 # ---------------------------------------------------------------- the records and their sort (lane devices-gaps-a)
@@ -752,6 +768,34 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     _ = dst^
 
 
+def sc_iv_select_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises:
+    """SC_OP_IV_SELECT (lane gpu-owed): the totals up once, the count and the rank launches, the order and the count
+    down once."""
+    var d = p[0]
+    var bmax = p[1]
+    var ctx = x_prep_ctx()
+    var dbf = ctx.enqueue_create_buffer[DType.float32](max(d * sc_of_stride(bmax), 1))
+    if d > 0:
+        ctx.enqueue_copy(dst_buf=dbf, src_ptr=_f(a[0]))
+    var dorder = ctx.enqueue_create_buffer[DType.int32](max(d, 1))
+    var dcount = ctx.enqueue_create_buffer[DType.int32](1)
+    ctx.enqueue_function[sc_iv_count_kernel](
+        Int32(d), Int32(bmax), dbf.unsafe_ptr(), UInt64(p[3]), UInt64(p[4]), Int32(p[2]), dcount.unsafe_ptr(),
+        grid_dim=1, block_dim=1,
+    )
+    ctx.enqueue_function[sc_iv_rank_kernel](
+        Int32(d), Int32(bmax), dbf.unsafe_ptr(), UInt64(p[3]), UInt64(p[4]), Int32(p[2]), dorder.unsafe_ptr(),
+        grid_dim=_grid(d), block_dim=SC_TPB,
+    )
+    if d > 0:
+        ctx.enqueue_copy(dst_ptr=_i(a[1]), src_buf=dorder)
+    ctx.enqueue_copy(dst_ptr=_i(a[2]), src_buf=dcount)
+    ctx.synchronize()
+    _ = dbf^
+    _ = dorder^
+    _ = dcount^
+
+
 # ---------------------------------------------------------------- the table entry
 
 
@@ -772,6 +816,12 @@ def scorecard_ops_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
             sc_psi_device(a, p, Float32(f[0]))
         elif operation == SC_OP_KS:
             sc_ks_device(a, p)
+        elif operation == SC_OP_IV_SELECT:
+            sc_iv_select_device(a, p)
+        elif operation == SC_OP_PADJUST:
+            sc_padjust_device(a, p)
+        elif operation == SC_OP_MULTITEST:
+            sc_multitest_device(a, p)
         else:
             sc_logit_device(a, p, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0

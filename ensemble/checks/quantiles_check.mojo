@@ -113,11 +113,10 @@ from std.memory import bitcast
 from std.sys import has_accelerator
 
 from ensemble.decisiontree.batched_levelalgo.quantiles import (
-    PCGenerator,
     compute_quantiles,
-    custom_next_uniform_int_u64,
     quantile_bin_index,
 )
+from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64
 from core.segmented_sort import segmented_sort_keys_f32
 from checks.native_tests.kit import download_host_into, upload_host_into
 

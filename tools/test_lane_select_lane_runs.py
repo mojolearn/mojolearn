@@ -39,8 +39,21 @@ def _membership_lane(ml):
     return "base" in LANES
 
 
+def _base_fit(name, ml):
+    return LANES[name](ml)
+
+
+def _memo_lane(ml):
+    est = _base_fit("base", ml)
+    return est.score(None)
+
+
+def _memo_computed_lane(ml, name="base"):
+    return _base_fit(name, ml)
+
+
 LANES = {"base": _base_lane, "ext": _extension_lane, "computed": _computed_lane, "get": _get_lane,
-         "member": _membership_lane}
+         "member": _membership_lane, "memo": _memo_lane, "memo-computed": _memo_computed_lane}
 
 
 def test_a_literal_registry_subscript_follows_the_base_lane():
@@ -54,6 +67,15 @@ def test_a_registry_read_that_cannot_be_placed_follows_every_lane():
     for fn in (_computed_lane, _get_lane):
         assert ls._lane_subscripts(fn) is None, fn.__name__
         assert "KernelDensity" in ls._code_names(fn, globals()), fn.__name__
+
+
+def test_a_base_fit_call_follows_the_base_lane_it_names():
+    """`_base_fit("base", ...)` (lane light-fixtures, 2026-12-02) reaches exactly what `LANES["base"]` reaches; the
+    helper's own computed `LANES[name]` must not widen every caller to the whole registry."""
+    assert ls._lane_subscripts(_memo_lane) == frozenset({"base"})
+    assert "KernelDensity" in ls._code_names(_memo_lane, globals())
+    assert ls._lane_subscripts(_memo_computed_lane) is None
+    assert "KernelDensity" in ls._code_names(_memo_computed_lane, globals())
 
 
 def test_a_membership_test_runs_no_lane():

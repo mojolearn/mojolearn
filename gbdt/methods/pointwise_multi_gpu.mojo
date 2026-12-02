@@ -26,6 +26,7 @@ run the feature-group shard plans below.
 """
 from core.device_plan import DevicePlan, device_plan_gbdt_one_device
 from max.gpu.host import DeviceContext, DeviceBuffer
+from core.driver_device_ctx import driver_device_ctx_on
 from core.host_parallel import host_parallelize
 from core.device_zero import enqueue_fill
 from std.sys.compile import is_defined
@@ -138,6 +139,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
     ctx.enqueue_copy(dst_ptr=hn.unsafe_ptr(), src_buf=folds)
     ctx.synchronize()
     var shards = List[PointwiseShard]()
+    var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
     for rank in range(count):
         var begin = groups*rank//count*group
         var end = min(features, groups*(rank+1)//count*group)
@@ -150,7 +152,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
             # packed group early. Bin ranges and widths keep the true `begin`.
             if rank > 0:
                 source = begin - group
-        var device = DeviceContext(device_id=gbdt_plan_shard_device(plan, rank))
+        var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
         var v_offset = offset.create_sub_buffer[DType.uint32](source,width)
         var d_offset = peer_clone(ctx,device,v_offset)
         var v_first = first.create_sub_buffer[DType.uint32](source,width)
@@ -458,6 +460,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
         for f in range(block.n_features):  # small-loop(n_features: block fold counts): shard bin ranges are launch shape
             prefix[f + 1] = prefix[f] + Int(host_folds.unsafe_ptr()[f])
         var shards = List[FeatureHistogramShard]()
+        var seen = List[Int]()  # the device of each rank so far (driver_device_ctx_on)
         for rank in range(active):
             var first_group = groups * rank // active
             var end_group = groups * (rank + 1) // active
@@ -467,7 +470,7 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
             var folds = prefix[end_feature] - prefix[first_feature]
             var first = first_bin + prefix[first_feature]
             var cells = max_leaves * stat_count * folds
-            var device = DeviceContext(device_id=gbdt_plan_shard_device(plan, rank))
+            var device = driver_device_ctx_on(gbdt_plan_shard_device(plan, rank), seen)
             var desc_folds = List[UInt32]()
             var desc_offsets = List[UInt32]()
             var desc_groups = List[UInt32](length=nf, fill=0)

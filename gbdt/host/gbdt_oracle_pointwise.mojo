@@ -179,7 +179,7 @@ struct GbdtPointwiseFit(Movable):
 
 
 # Lane gbdt-cpu-rest-4-pwl (2026-11-23): `_pw_tree_onto_rows`, this file's
-# copy of `compute_bins_kernel` + `add_bin_model_value_kernel` for the test
+# copy of the device's bin and model-value kernels for the test
 # cursor (TakeGreater only), is deleted: the held-out apply is the shared
 # arm's (`gbdt_eval_test_bins`, which also takes a one-hot column's equality
 # test, then `gbdt_eval_add_tree`), the same per-row compares and one add of

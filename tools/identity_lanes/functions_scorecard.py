@@ -52,9 +52,10 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("fn-select-features-by-iv")
 def _(ml, X, yc, yr, Xh=None):
-    """mojolearn.select_features_by_iv (lane devices-gaps-a, 2026-11-29: moved out of fn-woe-binning when the
-    selection became host-only by decision): the IV selection of a 600 x 4 binning with no bounds, with a minimum
-    and a maximum IV, and the top two. One-sided: the selection reads a fitted binning's totals on the host."""
+    """mojolearn.select_features_by_iv (lane devices-gaps-a, 2026-11-29: moved out of fn-woe-binning): the IV
+    selection of a 600 x 4 binning with no bounds, with a minimum and a maximum IV, and the top two. Two-sided since
+    lane gpu-owed (2026-12-02): the selection is the images' SC_OP_IV_SELECT (x_prep/scorecard.mojo
+    `sc_iv_rank_unit`, one thread per feature on the GPU, the same units on the host cores)."""
     F = _scorecard_x(X, 600, 4, "fn-select-iv:x")
     y = _functions_classes(X, 600, 2, "fn-select-iv:y")
     b = ml.woe_binning(F, y)
@@ -182,7 +183,6 @@ def _(ml, X, yc, yr, Xh=None):
 
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-woe-binning", "fn-scorecard-points", "fn-stability-index", "fn-ks-2samp",
             "fn-logistic-inference")
-# lane devices-gaps-a (2026-11-29): host-only by decision (bindings/prep_scorecard_native_door.mojo `_select_by_iv`)
-_one_sided("fn-select-features-by-iv", missing="gpu",
-           reason="select_features_by_iv reads a fitted binning's d IV totals on the host (no data, no program); device='gpu' is refused by name")
+# lane gpu-owed (2026-12-02): the one-sided record of lane devices-gaps-a is removed; the selection runs on the GPU
+# (SC_OP_IV_SELECT) and both sides are recorded and must agree.
 _batch_decl(_FUNCTIONS_BATCH_NA, "fn-select-features-by-iv")

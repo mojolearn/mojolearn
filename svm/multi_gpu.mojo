@@ -19,6 +19,7 @@ same `kernel_op` call with the same arguments.
 """
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.driver_device_ctx import driver_device_ctx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_plan import DevicePlan
@@ -131,7 +132,7 @@ def _kernel_rows(plan: DevicePlan, ctx: DeviceContext, kp: KernelParams,
             # Check-only arm: later owners read their left rows one row early.
             if rank > 0:
                 source = first - 1
-        var device = DeviceContext(device_id=plan.device(rank))
+        var device = driver_device_ctx(plan, rank)
         var av = a.create_sub_buffer[DType.float32](source * k, rows * k)
         var bv = b.create_sub_buffer[DType.float32](0, n * k)
         var na = norm_a.create_sub_buffer[DType.float32](source if kp.kernel == KERNEL_RBF else 0,

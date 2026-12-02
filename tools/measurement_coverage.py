@@ -156,17 +156,17 @@ NOT_MEASURED = (
                                "program's compute is ops.Program, timed by neural/program-run"),
     # lane measure-lists-1 (2026-11-30): the 0.9.0 names the board does not time; every other 0.9.0 family has an
     # own-arm lane in tools/bench_board_families.py
-    ("mojolearn.KaplanMeierFitter", "runs on the CPU only ('gpu' raises ValueError); the board never times a "
-                                    "CPU route (AGENTS.md)"),
+    ("mojolearn.KaplanMeierFitter", "a sort and blocked scans over the unique times (lane gpu-owed: on the GPU "
+                                    "too); no pinned GPU peer to race"),
     ("mojolearn.logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times a CPU route"),
     ("mojolearn.multivariate_logrank_test", "runs on the CPU only ('gpu' raises ValueError); the board never times "
                                             "a CPU route"),
-    ("mojolearn.false_discovery_control", "a float64 correction on the CPU only ('gpu' raises ValueError); the "
-                                          "board never times a CPU route"),
-    ("mojolearn.multipletests", "a float64 correction on the CPU only ('gpu' raises ValueError); the board never "
-                                "times a CPU route"),
-    ("mojolearn.select_features_by_iv", "a host read of a fitted binning's totals ('gpu' raises ValueError); no "
-                                        "array compute"),
+    ("mojolearn.false_discovery_control", "a float64 correction, a sort and one pass per set (lane gpu-owed: on "
+                                          "the GPU too); no pinned GPU peer to race"),
+    ("mojolearn.multipletests", "a float64 correction, a sort and one pass (lane gpu-owed: on the GPU too); no "
+                                "pinned GPU peer to race"),
+    ("mojolearn.select_features_by_iv", "a model-sized read of a fitted binning's d totals (one thread per "
+                                        "feature); no array compute"),
     ("mojolearn.StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "
                          "2026-11-17; race_fairness.lane_class rule 1c)"),
     ("mojolearn.ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),

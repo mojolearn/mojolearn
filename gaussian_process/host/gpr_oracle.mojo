@@ -71,7 +71,8 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
-from gaussian_process.gp_fp_items import gp_fp_value
+from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
+from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -84,7 +85,7 @@ from checks.numerics import (
     identical_mul_add_simd,
     identical_sqrt,
 )
-from core.host_simd_identical import expf_v, ftz_v
+from core.host_simd_identical import ftz_v
 from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
@@ -599,16 +600,12 @@ def gpr_host_kernel_matrix(
     for t in range(len(spec.kinds)):
         var kind = Int(spec.kinds[t])
         if kind == GPR_K_SUM or kind == GPR_K_PROD:
-            # gp_combine_kernel: into the LEFT (deeper) operand's slot.
+            # the device combine kernel's body: into the LEFT (deeper) operand's slot.
             var rhs = stack.pop()
             var lhs = stack.pop()
+            var is_prod = kind == GPR_K_PROD
             for c in range(cells):
-                var av = ftz(lhs[c])
-                var bv = ftz(rhs[c])
-                if kind == GPR_K_PROD:
-                    lhs[c] = ftz(identical_mul(av, bv))
-                else:
-                    lhs[c] = ftz(av + bv)
+                lhs[c] = gp_combine_cell(lhs[c], rhs[c], is_prod)
             stack.append(lhs^)
             _ = rhs^
             continue
@@ -619,19 +616,17 @@ def gpr_host_kernel_matrix(
         var slot = List[Float32](length=cells, fill=Float32(0.0))
         var slotp = host_list_ptr(slot)
         if kind == GPR_K_CONST:
-            # gp_const_kernel
+            # the device constant kernel: one flushed value in every cell
             var v = ftz(spec.params[t])
             for c in range(cells):
                 slotp.unsafe_store(c, v)
         elif kind == GPR_K_WHITE:
-            # gp_white_kernel: the STRUCTURAL test (DEVIATION 1762), global
-            # row start 0.
+            # the device white kernel's body: the STRUCTURAL test (DEVIATION 1762),
+            # global row start 0.
+            var noise = spec.params[t]
             for i in range(m):
                 for j in range(n):
-                    if is_self and i == j:
-                        slotp.unsafe_store(i * n + j, ftz(spec.params[t]))
-                    else:
-                        slotp.unsafe_store(i * n + j, Float32(0.0))
+                    slotp.unsafe_store(i * n + j, gp_white_cell(i, j, is_self, noise))
         elif kind < GPR_K_SUM:
             # RBF and MATERN (lane chem-graph-4: the one compare that sends the
             # fingerprint leaves past this branch)
@@ -646,7 +641,7 @@ def gpr_host_kernel_matrix(
             # instead of once per cell; y's are packed flushed and
             # feature-major, GPR_W columns per block, and GPR_W cells run
             # as the lanes of one register (the `diff` chain and the
-            # epilogue lane-wise; `expf_v` is measured equal to
+            # epilogue lane-wise through gp_stationary_cells; `expf_v` is measured equal to
             # `portable_expf` on all 2^32 words; `identical_sqrt` per lane).
             var xs = _gpr_scaled(x, m, d, spec.length_scales, off, ln)
             var nbj = (n + GPR_W - 1) // GPR_W
@@ -658,22 +653,20 @@ def gpr_host_kernel_matrix(
             var xsp = host_list_ptr(xs)
             var yspp = host_list_ptr(ysp)
             if kind == GPR_K_RBF:
-                # gp_rbf_kernel
+                # the device RBF kernel's epilogue (gp_rbf_cell), GPR_W cells a register
                 def _rbf_rows(c: Int) {imm xsp, imm yspp, imm slotp, imm chunk, imm m, imm n, imm d, imm nbj}:
                     var lo = c * chunk
                     var hi = min(lo + chunk, m)
                     for i in range(lo, hi):
                         for jb in range(nbj):
                             var d2 = _gpr_sqdist_v(xsp + i * d, yspp + jb * d * GPR_W, d)
-                            var e = ftz_v[GPR_W](GprV(-0.5) * d2)
-                            _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W,
-                                       ftz_v[GPR_W](expf_v[GPR_W](e)))
+                            _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W, gp_rbf_cell[GPR_W](d2))
                 if tasks == 1:
                     _rbf_rows(0)
                 else:
                     host_parallelize(_rbf_rows, tasks)
             else:
-                # gp_matern_kernel, the three closed forms in sklearn's order
+                # the device Matern kernel's epilogue (gp_matern_cell), the three closed forms in sklearn's order
                 var nu_sel = _matern_selector(spec.params[t])
                 def _matern_rows(c: Int) {imm xsp, imm yspp, imm slotp, imm chunk, imm m, imm n, imm d, imm nbj, imm nu_sel, imm sqrt3, imm sqrt5}:
                     var lo = c * chunk
@@ -681,22 +674,7 @@ def gpr_host_kernel_matrix(
                     for i in range(lo, hi):
                         for jb in range(nbj):
                             var d2 = _gpr_sqdist_v(xsp + i * d, yspp + jb * d * GPR_W, d)
-                            var dist = d2
-                            comptime for l in range(GPR_W):
-                                dist[l] = ftz(identical_sqrt(d2[l]))
-                            var val: GprV
-                            if nu_sel == 0:
-                                val = ftz_v[GPR_W](expf_v[GPR_W](-dist))
-                            elif nu_sel == 1:
-                                var s = ftz_v[GPR_W](dist * GprV(sqrt3))
-                                var pre = ftz_v[GPR_W](GprV(1.0) + s)
-                                val = ftz_v[GPR_W](pre * ftz_v[GPR_W](expf_v[GPR_W](-s)))
-                            else:
-                                var s5 = ftz_v[GPR_W](dist * GprV(sqrt5))
-                                var ss = ftz_v[GPR_W](s5 * s5)
-                                var third = ftz_v[GPR_W](ftz_v[GPR_W](ss) / GprV(3.0))
-                                var pre5 = ftz_v[GPR_W](ftz_v[GPR_W](GprV(1.0) + s5) + third)
-                                val = ftz_v[GPR_W](pre5 * ftz_v[GPR_W](expf_v[GPR_W](-s5)))
+                            var val = gp_matern_cell[GPR_W](d2, nu_sel, sqrt3, sqrt5)
                             _gpr_store(slotp, i * n + jb * GPR_W, n - jb * GPR_W, val)
                 if tasks == 1:
                     _matern_rows(0)
@@ -706,7 +684,7 @@ def gpr_host_kernel_matrix(
             _ = ys^
             _ = ysp^
         else:
-            # lane chem-graph-4: GPR_K_TANIMOTO / GPR_K_MINMAX, `gp_fp_kernel`'s
+            # lane chem-graph-4: GPR_K_TANIMOTO / GPR_K_MINMAX, the device fingerprint kernel's
             # cell (gaussian_process/gp_fp_items.mojo, the one spelling), whole
             # rows per task as the RBF above
             var minmax = kind == GPR_K_MINMAX
@@ -726,7 +704,7 @@ def gpr_host_kernel_matrix(
             else:
                 host_parallelize(_fp_rows, fp_tasks)
         stack.append(slot^)
-    # gp_copy_kernel: bit for bit, no ftz.
+    # the device's final copy kernel: bit for bit, no ftz (no arithmetic).
     return stack.pop()
 
 

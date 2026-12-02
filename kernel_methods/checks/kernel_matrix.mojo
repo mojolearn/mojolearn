@@ -109,6 +109,7 @@ WHAT IS NOT HERE, AND WHERE IT IS
 
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from kernel_methods.epilogue_cells import km_chi2_cell, km_dot_cell
 
 from kde.impl.distance.distance import pairwise_distance
 from kde.impl.distance.distance_ops import DIST_L1
@@ -460,22 +461,7 @@ def km_dot_cell_kernel(
     var j = t - i * n
     if sym_in != Int32(0) and j < i:
         return
-    var dot = Float32(0.0)
-    for c in range(k):
-        dot = ftz(
-            identical_mul_add(
-                ftz(a.unsafe_load(i * k + c)), ftz(b.unsafe_load(j * k + c)), dot
-            )
-        )
-    var base = ftz(identical_mul_add(gain, dot, offset))
-    var v: Float32
-    if poly_in != Int32(0):
-        var acc = Float32(1.0)
-        for _ in range(Int(degree_in)):
-            acc = ftz(identical_mul(acc, base))
-        v = acc
-    else:
-        v = ftz(identical_tanh(base))
+    var v = km_dot_cell(a, i * k, b, j * k, k, gain, offset, Int(degree_in), poly_in != Int32(0))
     output.unsafe_store(t, v)
     if sym_in != Int32(0) and j != i:
         output.unsafe_store(j * n + i, v)
@@ -553,18 +539,7 @@ def chi2_cell_kernel(
         return
     var i = t // n
     var j = t - i * n
-    var acc = Float32(0.0)
-    for c in range(k):
-        var x = ftz(a.unsafe_load(i * k + c))
-        var y = ftz(b.unsafe_load(j * k + c))
-        var s = ftz(x + y)
-        if s != Float32(0.0):
-            var d = ftz(x - y)
-            acc = ftz(acc + ftz(identical_div(ftz(identical_mul(d, d)), s)))
-    if exp_it != 0:
-        out_k.unsafe_store(t, ftz(identical_exp(ftz(identical_mul(gain, acc)))))
-    else:
-        out_k.unsafe_store(t, -acc)
+    out_k.unsafe_store(t, km_chi2_cell(a, i * k, b, j * k, k, gain, exp_it != 0))
 
 
 def cosine_rows_kernel(

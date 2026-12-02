@@ -922,7 +922,7 @@ struct HostOps(ClusterOps):
         host_cells(body_v, dd, 2 * npc)
 
     def fs_pca_grid(mut self, cov: Int, mean: Int, d: Int, xdim: Int, ydim: Int, work: Int, codes: Int) raises:
-        # the device kernel's phases in its order (x_cluster/flowsom_kernels.mojo `fs_pca_kernel`), serially
+        # the device one-block kernel's phases in its order (x_cluster/flowsom_kernels.mojo), serially, through its cell bodies
         var pw = self._fp(work)
         var pv0 = self._fp(cov)
         var pm = self._fp(mean)

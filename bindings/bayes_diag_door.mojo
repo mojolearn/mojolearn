@@ -169,8 +169,9 @@ def _names(data: PythonObject, var_names: PythonObject, who: String, b: PythonOb
         return py_call(b.list, data)
     var names = py_call(b.list, var_names)
     var count = Int(py=py_call(b.len, names))
+    var contains = py_attr(data, "__contains__")  # lane loop-calls: resolved once before the loop (was one lookup per iteration)
     for i in range(count):  # admission: every name is a key
-        if not Bool(py=py_call(py_attr(data, "__contains__"), names[i])):
+        if not Bool(py=py_call(contains, names[i])):
             raise Error("ValueError: " + who + ": var_names names " + String(names[i]) + ", which is not in the data")
     return names
 

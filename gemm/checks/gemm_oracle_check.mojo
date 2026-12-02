@@ -139,8 +139,8 @@ comptime TWO_P24 = Float32(16777216.0)
 # alternatives a reasonable person reaches for, and each is somebody's
 # shipping code somewhere in this tree.
 #
-#: SERIAL ASCENDING, seeded `+0.0`. `core/gram_splitk.mojo::
-#: gram_splitk_reduce_kernel`'s shape, and **the SUPERSEDED rule** -- this
+#: SERIAL ASCENDING, seeded `+0.0`. `core/gram_splitk.mojo`'s split-K
+#: reduce shape, and **the SUPERSEDED rule** -- this
 #: was the contract's fold until the Phase 2 call of 2026-08-23 replaced it
 #: with the balanced tree. Now an ADVERSARY, separated by F5.
 comptime FOLD_SERIAL_ZERO_SEED = 0

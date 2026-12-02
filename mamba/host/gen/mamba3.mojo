@@ -1493,7 +1493,7 @@ def mamba3_block_forward(
         host_launch(_launch_1, launch_count((_grid(m * nh), 1, 1), (MAMBA3_TPB, 1, 1)), 90)
     else:
         # ONE launch: S5 + S6 + the working-row copies (dt, ADT, sigma) +
-        # the new rows' raw v. The core then skips its m3_pre_kernel.
+        # the new rows' raw v. The core then skips its pre kernel.
         afn_m3_prep(
             ctx,
             stages.a_out,

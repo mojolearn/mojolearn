@@ -701,6 +701,8 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
         helper = module_globals.get(name)
         if bare is not None and name not in bare:
             continue
+        if name == BASE_FIT:
+            continue        # it runs exactly the base its caller names (`_lane_subscripts`), followed below
         if callable(helper) and hasattr(helper, "__code__") and id(helper) not in seen:
             seen.add(id(helper))
             out |= _code_names(helper, module_globals, seen, funcs)
@@ -714,8 +716,12 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
     # and missed what its base lane's fit reaches. The registry entry a load-context subscript names is the
     # base lane's function, followed like a helper. A key that is not a literal (or a source that cannot be
     # read) can be any lane, so it follows every lane: never narrower than what can run.
+    # Since lane light-fixtures (2026-12-02) they call `_base_fit("kde", ml, X, yc, yr, Xh)`, which runs
+    # `LANES["kde"]` or hands back the Fit the base lane's own cell computed in this process: the same reach.
     registry = module_globals.get("LANES")
-    if "LANES" in own and isinstance(registry, dict) and (bare is None or "LANES" in bare):
+    runs_lanes = ("LANES" in own and (bare is None or "LANES" in bare)) or \
+        (BASE_FIT in own and (bare is None or BASE_FIT in bare))
+    if runs_lanes and isinstance(registry, dict):
         keys = _lane_subscripts(fn)
         for key in (registry if keys is None else sorted(keys)):
             base = registry.get(key)
@@ -726,6 +732,10 @@ def _code_names(fn, module_globals, seen=None, funcs=None):
 
 
 _LANE_SUBSCRIPT_CACHE = {}
+
+#: the harness helper a lane runs its base lane through: `_base_fit("<base>", ml, X, yc, yr, Xh)` reads
+#: `LANES["<base>"]` (tools/identity_break.py, lane light-fixtures 2026-12-02)
+BASE_FIT = "_base_fit"
 
 
 def _lane_subscripts(fn):
@@ -745,6 +755,12 @@ def _lane_subscripts(fn):
         else:
             keys, placed = set(), set()
             for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == BASE_FIT:
+                    if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                        keys.add(node.args[0].value)
+                    else:
+                        keys = None             # a computed base: any lane can be the one that runs
+                        break
                 if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and \
                         node.value.id == "LANES":
                     if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant) and \
@@ -758,8 +774,8 @@ def _lane_subscripts(fn):
                         if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Name) and \
                                 right.id == "LANES":
                             placed.add(id(right))
-            unplaced = any(isinstance(node, ast.Name) and node.id == "LANES" and id(node) not in placed
-                           for node in ast.walk(tree))
+            unplaced = keys is None or any(isinstance(node, ast.Name) and node.id == "LANES" and id(node) not in placed
+                                           for node in ast.walk(tree))
             _LANE_SUBSCRIPT_CACHE[key] = None if unplaced else frozenset(keys)
     return _LANE_SUBSCRIPT_CACHE[key]
 

@@ -36,8 +36,9 @@ class KaplanMeierFitter(_DigestMixin):
     ci_transform : {'log-log', 'log', 'plain'}, default 'log-log'
         Scale of the band: 'log-log' is lifelines' exponential Greenwood band, 'log' is symmetric on the log of
         the survival probability, 'plain' is symmetric on the probability itself (clipped to [0, 1]).
-    device : {None, 'cpu'}, default None
-        Where the computation runs. The estimator runs on the CPU; 'gpu' raises ValueError.
+    device : {None, 'gpu', 'cpu'}, default None
+        Where the computation runs: None on this installation's device, 'gpu' on the GPU (it requires a GPU
+        installation), 'cpu' on the CPU. Every device returns the same float64 result.
 
     Attributes
     ----------

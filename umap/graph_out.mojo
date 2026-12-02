@@ -23,6 +23,7 @@ no new edge. A continuous target intersects with its own graph of
 `target_k` neighbors, whose union pattern adds at most 2 n (target_k - 1).
 """
 from std.memory import unsafe_memcpy
+from checks.numerics import identical_sqrt
 from umap.sparse_graph_cells import SparseFuzzySimplicialGraph
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -103,6 +104,21 @@ def umap_publish_init_notice(n_fallback: Int, n_graph_components: Int, dst: Umap
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst.ab + 8)
     p[0] = Int32(n_fallback)
     p[1] = Int32(n_graph_components)
+
+
+@always_inline
+def umap_self_first_row(src_d: MutPointer[Float32, MutAnyOrigin], src_i: MutPointer[Int32, MutAnyOrigin],
+                        dst_d: MutPointer[Float32, MutAnyOrigin], dst_i: MutPointer[UInt32, MutAnyOrigin], r: Int,
+                        kk: Int):
+    """Row r of the n x (kk + 1) self-first graph: self at slot 0 (distance 0), then the kk IVF neighbors' indices
+    and the roots of their squared distances, in their (distance, index) order. The one body of the device's
+    `umap/ivf_neighbors.mojo` kernel thread and the host column's row task."""
+    var k = kk + 1
+    dst_i.unsafe_store(r * k, UInt32(r))
+    dst_d.unsafe_store(r * k, Float32(0.0))
+    for j in range(kk):  # one row's kk slots
+        dst_i.unsafe_store(r * k + 1 + j, UInt32(src_i.unsafe_load(r * kk + j)))
+        dst_d.unsafe_store(r * k + 1 + j, identical_sqrt(src_d.unsafe_load(r * kk + j)))
 
 
 @always_inline

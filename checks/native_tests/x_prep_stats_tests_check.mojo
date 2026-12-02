@@ -34,6 +34,7 @@ from checks.native_tests.testsuite_cases import require
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
 from bindings.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
+from core.padjust_words import PW, PB, pj_set_serial, pj_set_words, mt_sorted_words
 from core.padjust64 import padjust_set, padjust_set_wide, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
 from core.tails64 import student_ppf, student_p
 from bindings.stats_tests_run import (
@@ -359,6 +360,32 @@ def _adj(method: Int, cm: Float64, returnsorted: Bool) -> List[Float64]:
     _ = p^
     _ = s^
     return q^
+
+
+def test_word_bodies_match_the_host_set() raises:
+    """lane gpu-owed: core/padjust_words.mojo `pj_set_serial` (the device's one-set-per-thread body) gives
+    `padjust_set`'s words for every padjust method, and `mt_sorted_words` gives BH's values and step-up rejects."""
+    for method in range(6):  # small-loop: the six padjust methods
+        var cm = 25.0 / 12.0 if method == ADJ_BY else 1.0
+        var host = _adj(method, cm, False)
+        var p = _ps()
+        var dst = List[UInt64](length=4, fill=0)
+        var work = List[UInt64](length=pj_set_words(4), fill=0)
+        pj_set_serial(PW(unsafe_from_address=Int(p.unsafe_ptr())), 1, 4, method, bitcast[DType.uint64](cm),
+                      PW(unsafe_from_address=Int(dst.unsafe_ptr())), 1, PW(unsafe_from_address=Int(work.unsafe_ptr())))
+        for i in range(4):  # small-loop: the four values
+            require(dst[i] == bitcast[DType.uint64](host[i]), "pj_set_serial word " + String(i) + " method " + String(method))
+        _ = p^
+        _ = work^
+    var srt: List[Float64] = [0.01, 0.03, 0.04, 0.2]
+    var q = List[UInt64](length=4, fill=0)
+    var rej = List[UInt8](length=4, fill=0)
+    var st = mt_sorted_words(PW(unsafe_from_address=Int(srt.unsafe_ptr())), 4, ADJ_BH, bitcast[DType.uint64](0.05),
+                             4, bitcast[DType.uint64](1.0), 0, 0, PW(unsafe_from_address=Int(q.unsafe_ptr())),
+                             PB(unsafe_from_address=Int(rej.unsafe_ptr())))
+    require(st == 0, "status")
+    require(bitcast[DType.float64](q[0]) == 0.04 and rej[0] == 1 and rej[3] == 0, "BH at 0.05")
+    _ = srt^
 
 
 def test_corrections() raises:

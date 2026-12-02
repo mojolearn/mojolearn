@@ -98,7 +98,7 @@ from core.host_predict_threads import (
     host_predict_task_count,
 )
 from gaussian_process.gpc_proba64 import gpc_ovr_combine_row
-from gaussian_process.gp_var_seg import GP_IDN_VAR_SEG, gp_var_seg_sumsq_host
+from gaussian_process.gp_var_seg import GP_IDN_VAR_SEG, gp_var_seg_sumsq_host, gp_var_sumsq_part
 from gaussian_process.gpc_items import (
     gpc_weight_item, gpc_rhs_item, gpc_scale_item, gpc_a_item, gpc_residual_item, gpc_lml_part_item, gpc_lml_fin,
     gpc_fold_blocks,
@@ -254,15 +254,14 @@ def gpc_latent_var(
     over `i` ascending. NOT clamped: the reference does not clamp, and a
     non-positive value reaches `gpc_pi_star`'s limit arm instead."""
     var out = List[Float32](capacity=n_star)
+    var vp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(v.unsafe_ptr()))
     for t in range(n_star):
-        var acc = Float32(0.0)
+        var acc: Float32
         comptime if GP_IDN_VAR_SEG:
-            # fix-kg1-kernel B13: `gpc_latent_var_seg_kernel`'s fold
+            # fix-kg1-kernel B13: the device segmented kernel's fold
             acc = gp_var_seg_sumsq_host(v, n_train, n_star, t)
         else:
-            for i in range(n_train):
-                var vv = ftz(v[i * n_star + t])
-                acc = ftz(identical_mul_add(vv, vv, acc))
+            acc = gp_var_sumsq_part(vp, 0, n_train, n_star, t)  # the device serial kernel's body
         out.append(ftz(ftz(kss) - acc))
     return out^
 

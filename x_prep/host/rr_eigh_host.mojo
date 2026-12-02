@@ -146,7 +146,7 @@ def eigh_rr_host_unit(t: Int, f: FP, q: IP):
         f.unsafe_store(W + r, dp.unsafe_load(i))
         for c in range(n):
             f.unsafe_store(E + c * n + r, ftz(vp.unsafe_load(c * n + i)))
-    # A: zeroed, as the device's `rre_clear_kernel`
+    # A: zeroed, as the device's clear kernel does (x_prep/rr_eigh.mojo; a store of zero, no math)
     for c in range(n * n):
         ap.unsafe_store(c, Float32(0.0))
     # the lists live to here (pointers into them above)

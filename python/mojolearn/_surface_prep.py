@@ -236,7 +236,7 @@ TRAINING_LANE_NAMES = {
     "fn-stability-index": "population_stability_index / characteristic_stability_index: quantile, uniform and given bins, the missing row, eps",
     "fn-ks-2samp": "ks_2samp / scorecard_ks: exact and asymptotic two-sided and one-sided p-values, 2-D columns, NaN propagation, the scorecard KS",
     "fn-logistic-inference": "logistic_inference: nonrobust, HC0, HC1 covariance of unpenalized, L2 and no-intercept LogisticRegression fits",
-    "fn-select-features-by-iv": "select_features_by_iv: the IV selection of a fitted binning, unbounded, bounded and top-k (host only)",
+    "fn-select-features-by-iv": "select_features_by_iv: the IV selection of a fitted binning, unbounded, bounded and top-k",
     "fn-rankdata": "rankdata: average, min, max, dense and ordinal ranks, flat, by row and by column, nan_policy propagate, omit and raise",
     "fn-f-classif": "f_classif on host and device-resident inputs",
     "fn-f-regression": "f_regression on host and device-resident inputs",

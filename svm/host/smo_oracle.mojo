@@ -82,6 +82,7 @@ from checks.numerics import (
     identical_tanh,
 )
 from core.host_simd_identical import expf_v, ftz_v
+from kernel_methods.epilogue_cells import poly_epilogue_cell, tanh_epilogue_cell
 from core.host_predict_threads import HostF32Ptr, host_grain_cap, host_predict_chunk, host_predict_task_count
 from svm.impl.grid_fold import FOLD_TPB, fold_blocks
 from svm.impl.smosolver import fold_order_for_host, hash_f32_list
@@ -338,15 +339,20 @@ def _kernel_cell[
     if kp.kernel == KERNEL_LINEAR:
         return dot
     if kp.kernel == KERNEL_POLYNOMIAL:
-        # `polynomial_epilogue_kernel` (kernel_methods, DEVIATION 1663):
-        # t = ftz(fma(gain, ftz(dot), offset)); acc = 1; acc = ftz(acc * t),
-        # `degree` times, ascending.
-        var t = _flush[dt](
-            _mad[dt](Scalar[dt](kp.gamma), _flush[dt](dot), Scalar[dt](kp.coef0))
-        )
+        # the device polynomial epilogue (DEVIATION 1663): float32 calls its body
+        # (`poly_epilogue_cell`); the float64 oracle keeps the same statements
+        # in float64, which the device does not have.
+        # Initialized before the `comptime if` so it is definitely assigned whichever arm is compiled.
         var acc = Scalar[dt](1)
-        for _ in range(kp.degree):
-            acc = _flush[dt](_mul[dt](acc, t))
+        comptime if dt == DType.float32:
+            acc = rebind[Scalar[dt]](poly_epilogue_cell(
+                rebind[Float32](dot), Float32(kp.gamma), Float32(kp.coef0), kp.degree))
+        else:
+            var t = _flush[dt](
+                _mad[dt](Scalar[dt](kp.gamma), _flush[dt](dot), Scalar[dt](kp.coef0))
+            )
+            for _ in range(kp.degree):
+                acc = _flush[dt](_mul[dt](acc, t))
         comptime if SMO_ORACLE_HOST_SABOTAGE:
             # THE POLYNOMIAL SABOTAGE ARM: half a unit added to every kernel
             # cell. Wrong on purpose; the leaf-order arm in _dot cannot move
@@ -355,8 +361,10 @@ def _kernel_cell[
             acc = _flush[dt](acc + Scalar[dt](0.5))
         return acc
     if kp.kernel == KERNEL_TANH:
-        # `tanh_epilogue_kernel` (kernel_methods): ftz(tanh(ftz(fma(gain,
-        # ftz(dot), offset)))), identical_tanh in float32.
+        # the device sigmoid epilogue: float32 calls its body (`tanh_epilogue_cell`).
+        comptime if dt == DType.float32:
+            return rebind[Scalar[dt]](tanh_epilogue_cell(
+                rebind[Float32](dot), Float32(kp.gamma), Float32(kp.coef0)))
         var t = _flush[dt](
             _mad[dt](Scalar[dt](kp.gamma), _flush[dt](dot), Scalar[dt](kp.coef0))
         )
@@ -993,7 +1001,7 @@ def smo_oracle_fit[
     if is_svr:
         # `SvrInit(yr, n_rows, yc, f)`: yc = [1]*n ++ [-1]*n, f[i] = eps - y_i,
         # f[i + n] = -eps - y_i. ONE IEEE subtraction each, no ftz and no fma,
-        # as `svr_init_kernel` spells it and for the same reason.
+        # as the device SvrInit kernel (svm/impl/smosolver.mojo) spells it and for the same reason.
         #
         # `neg_eps` is a UNARY NEGATION of the stored epsilon and not
         # `Scalar[dt](-param.epsilon)`, because the two differ when epsilon is

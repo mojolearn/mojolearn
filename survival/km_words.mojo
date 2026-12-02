@@ -1,0 +1,420 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE KAPLAN-MEIER UNITS over binary64 words, one body for the host cores and every GPU kernel (lane gpu-owed,
+2026-12-02). survival/km.mojo (the host column) and survival/km_device.mojo (the device column) run these units;
+before, the estimator ran on the host only and device='gpu' was refused by name.
+
+The arithmetic is survival/w64.mojo's (the binary64 unit on the host, NVIDIA and AMD with every product pinned and
+exp / log the portable functions; soft binary64 on Apple), each unit the statement-for-statement word form of the
+host loop it replaced (survival/km.mojo before this lane: `mul` = `wmul`, `logd` / `expd` = `wlog` / `wexp`, `sqrtd`
+= `_ksqrt`, `canon_nan` = `_kcanon`), so the host column keeps its words and the device columns equal them.
+
+THE UNITS (module docstring of survival/km.mojo has the estimator; SURV_SCAN_CHUNK rows per scan chunk):
+  km_min_unit / km_base       the common birth time min(0, min durations) (exact: any split gives the word)
+  km_key_unit                 the sort keys: the durations, then the entry times (or the one birth time)
+  km_row_unit                 one table row (unique time): removed, observed, censored, entrance, the time
+  km_sum_unit                 one chunk's ascending sum of a column (removed, entrance)
+  km_base_entrance            the whole weight into the birth row's entrance (no entry; the chunks in order)
+  km_risk_offsets             each chunk's entered / left offsets (chunk order)
+  km_risk_scan_unit           one chunk's at-risk counts
+  km_terms_unit               one chunk's log and Greenwood terms, their sums, its first dead row
+  km_scan_offsets             each chunk's log / Greenwood offsets and the first dead row
+  km_curve_scan_unit          one chunk's survival and Greenwood values on the table rows
+  km_read_unit                one output time: the step read, the band, the cumulative density and its band
+  km_quantile                 a curve's q time (lifelines `qth_survival_time`)
+  km_entry_exhausted_words    lifelines' left-truncation check (serial by nature, one prefix over half the table)
+  km_at_prefix / km_at_unit   a fitted curve read at points (the at-risk prefix, then one point per unit)
+No module state. Nothing here allocates, launches or reads Python.
+"""
+from core.d64_words import dto_int
+from survival.common import SURV_SCAN_CHUNK, SURV_NAN_WORD
+from survival.w64 import (
+    WP64, W_ZERO, W_ONE, W_SIGN, W_INF, wadd, wsub, wmul, wdiv, wexp, wlog, wsqrt, wlt, wle, wgt, weq, wint,
+    w_last_at_or_before,
+)
+
+comptime IP64 = MutPointer[Int64, MutAnyOrigin]
+
+comptime KM_CI_LOGLOG = 0
+comptime KM_CI_LOG = 1
+comptime KM_CI_PLAIN = 2
+
+comptime KM_AT_SURVIVAL = 0
+comptime KM_AT_CDF = 1
+comptime KM_AT_PERCENTILE = 2
+comptime KM_AT_RISK_COUNTS = 3
+
+#: the columns of the published event table (`event_table_`), one row per unique time
+comptime KM_TABLE_COLUMNS = 6
+comptime KM_COL_TIME = 0
+comptime KM_COL_REMOVED = 1
+comptime KM_COL_OBSERVED = 2
+comptime KM_COL_CENSORED = 3
+comptime KM_COL_ENTRANCE = 4
+comptime KM_COL_AT_RISK = 5
+
+comptime _W_NEG_ONE = UInt64(0xBFF0000000000000)
+
+
+@always_inline
+def km_chunks(n: Int) -> Int:
+    return max(1, (n + SURV_SCAN_CHUNK - 1) // SURV_SCAN_CHUNK)
+
+
+@always_inline
+def _kisnan(w: UInt64) -> Bool:
+    return (w & ~W_SIGN) > W_INF
+
+
+@always_inline
+def _kcanon(w: UInt64) -> UInt64:
+    """survival/common.mojo `canon_nan`: the one NaN word."""
+    return SURV_NAN_WORD if _kisnan(w) else w
+
+
+@always_inline
+def _ksqrt(w: UInt64) -> UInt64:
+    """survival/common.mojo `sqrtd`: the IEEE square root, the one NaN word for a negative or NaN operand."""
+    if _kisnan(w) or wlt(w, W_ZERO):
+        return SURV_NAN_WORD
+    return wsqrt(w)
+
+
+@always_inline
+def _ktrunc(w: UInt64) -> UInt64:
+    """Float64(Int(x)): the integer part, toward zero (|x| < 2^53)."""
+    return wint(dto_int(w))
+
+
+# ---------------------------------------------------------------- the event table
+
+
+@always_inline
+def km_min_unit(c: Int, dur: WP64, n: Int, part: WP64):
+    """Chunk c's smallest duration."""
+    var lo = c * SURV_SCAN_CHUNK
+    var hi = min(lo + SURV_SCAN_CHUNK, n)
+    var best = dur[lo]
+    for i in range(lo, hi):  # the chunk's durations
+        if wlt(dur[i], best):
+            best = dur[i]
+    part[c] = best
+
+
+def km_base(nc: Int, part: WP64) -> UInt64:
+    """min(0, every chunk's smallest duration): lifelines' birth time (one unit over the chunks)."""
+    var base = W_ZERO
+    for c in range(nc):  # the chunks
+        if wlt(part[c], base):
+            base = part[c]
+    return base
+
+
+@always_inline
+def km_key_unit(i: Int, n: Int, dur: WP64, entry: WP64, has_entry: Bool, base: UInt64, keys: WP64):
+    """Subject i's keys: its duration at i, its entry time at n + i (without entry, subject 0 writes the one birth
+    time at n)."""
+    keys[i] = dur[i]
+    if has_entry:
+        keys[n + i] = entry[i]
+    elif i == 0:
+        keys[n] = base
+
+
+@always_inline
+def km_row_unit(s: Int, n: Int, ids: IP64, starts: IP64, keys: WP64, wt: WP64, ev: WP64, has_entry: Bool,
+                times: WP64, removed: WP64, observed: WP64, censored: WP64, entrance: WP64, base_seg: IP64):
+    """Table row s (the sorted positions [starts[s], starts[s + 1]), ascending (time, index)): its time, the removed
+    and observed weight, the censored count (the integer part of removed - observed, lifelines utils/__init__.py:526),
+    the entering weight; the row holding the birth key (no entry) writes its index to base_seg[0]."""
+    var rem = W_ZERO
+    var obs = W_ZERO
+    var ent = W_ZERO
+    for j in range(Int(starts[s]), Int(starts[s + 1])):  # the row's subjects, ascending (time, index)
+        var k = Int(ids[j])
+        if k < n:
+            var w = wt[k]
+            rem = wadd(rem, w)
+            # lifelines utils/__init__.py:913 reads the KM flags with `.astype(int)` (0.5 is censored)
+            if wle(W_ONE, ev[k]) or wle(ev[k], _W_NEG_ONE):
+                obs = wadd(obs, w)
+        elif has_entry:
+            ent = wadd(ent, wt[k - n])
+        else:
+            base_seg[0] = Int64(s)
+    times[s] = keys[Int(ids[Int(starts[s])])]
+    removed[s] = rem
+    observed[s] = obs
+    censored[s] = _ktrunc(wsub(rem, obs))
+    entrance[s] = ent
+
+
+@always_inline
+def km_sum_unit(c: Int, count: Int, col: WP64, dst: WP64):
+    """Chunk c's ascending sum of `col` into dst[0]."""
+    var acc = W_ZERO
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, count)):  # the chunk's rows, ascending
+        acc = wadd(acc, col[s])
+    dst[0] = acc
+
+
+def km_base_entrance(nc: Int, tots: WP64, base_seg: IP64, entrance: WP64):
+    """No entry: the whole weight (the chunks' removals, chunk order) enters at the birth row."""
+    var total = W_ZERO
+    for c in range(nc):  # the scan chunks
+        total = wadd(total, tots[2 * c + 1])
+    entrance[Int(base_seg[0])] = total
+
+
+def km_risk_offsets(nc: Int, tots: WP64, offs: WP64):
+    """Each chunk's entered and left offsets (chunk order)."""
+    var e_off = W_ZERO
+    var l_off = W_ZERO
+    for c in range(nc):  # the scan chunks
+        offs[2 * c] = e_off
+        offs[2 * c + 1] = l_off
+        e_off = wadd(e_off, tots[2 * c])
+        l_off = wadd(l_off, tots[2 * c + 1])
+
+
+@always_inline
+def km_risk_scan_unit(c: Int, count: Int, removed: WP64, entrance: WP64, offs: WP64, at_risk: WP64):
+    var entered = offs[2 * c]
+    var left = offs[2 * c + 1]
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, count)):  # the chunk's rows, ascending
+        entered = wadd(entered, entrance[s])
+        at_risk[s] = wsub(entered, left)
+        left = wadd(left, removed[s])
+
+
+# ---------------------------------------------------------------- the curve on the table rows
+
+
+@always_inline
+def km_terms_unit(c: Int, count: Int, observed: WP64, at_risk: WP64, entrance: WP64, lt: WP64, gt: WP64, tots: WP64,
+                  first_dead: IP64):
+    """Chunk c's log terms log(n - d) - log(n) and Greenwood terms d / (floor(n) (floor(n) - d)) (survival/km.mojo
+    THE ESTIMATE), their sums, and its first row whose events take its whole population."""
+    var lsum = W_ZERO
+    var gsum = W_ZERO
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, count)):  # the chunk's rows, ascending
+        var d = observed[s]
+        if wgt(d, W_ZERO):
+            # lifelines 0.30.3 utils/__init__.py:873-881: the population less the subjects entering at that time
+            # (except the first row)
+            var at = wsub(at_risk[s], entrance[s] if s > 0 else W_ZERO)
+            var rest = wsub(at, d)
+            if wgt(at, W_ZERO):
+                if wgt(rest, W_ZERO):
+                    lt[s] = wsub(wlog(rest), wlog(at))
+                    lsum = wadd(lsum, lt[s])
+                elif weq(rest, W_ZERO) and Int(first_dead[c]) == count:
+                    first_dead[c] = Int64(s)
+            # kaplan_meier_fitter.py:537-540: an infinite term read as 0 and an undefined one skipped
+            var whole = _ktrunc(at) if wle(W_ZERO, at) else at
+            var term = wdiv(d, wmul(whole, wsub(whole, d)))
+            if (term & ~W_SIGN) < W_INF:
+                gt[s] = term
+                gsum = wadd(gsum, term)
+    tots[2 * c] = lsum
+    tots[2 * c + 1] = gsum
+
+
+def km_scan_offsets(nc: Int, count: Int, tots: WP64, first_dead: IP64, offs: WP64, dead_at: IP64):
+    """Each chunk's log and Greenwood offsets (chunk order) and the first dead row of the table."""
+    var dead = count
+    var l_off = W_ZERO
+    var g_off = W_ZERO
+    for c in range(nc):  # the scan chunks
+        if Int(first_dead[c]) < dead:
+            dead = Int(first_dead[c])
+        offs[2 * c] = l_off
+        offs[2 * c + 1] = g_off
+        l_off = wadd(l_off, tots[2 * c])
+        g_off = wadd(g_off, tots[2 * c + 1])
+    dead_at[0] = Int64(dead)
+
+
+@always_inline
+def km_curve_scan_unit(c: Int, count: Int, dead_at: Int, observed: WP64, lt: WP64, gt: WP64, offs: WP64, row_s: WP64,
+                       row_v: WP64):
+    var log_s = offs[2 * c]
+    var green = offs[2 * c + 1]
+    for s in range(c * SURV_SCAN_CHUNK, min((c + 1) * SURV_SCAN_CHUNK, count)):  # the chunk's rows, ascending
+        if wgt(observed[s], W_ZERO):
+            log_s = wadd(log_s, lt[s])
+            green = wadd(green, gt[s])
+        row_s[s] = W_ZERO if s >= dead_at else wexp(log_s)
+        row_v[s] = green
+
+
+# ---------------------------------------------------------------- the output timeline
+
+
+@always_inline
+def km_band_lower(sv: UInt64, vv: UInt64, z: UInt64, ci: Int) -> UInt64:
+    """The band's lower word at survival sv, Greenwood variance vv (survival/km.mojo `km_band`)."""
+    if wle(W_ONE, sv):
+        return W_ONE
+    if wle(sv, W_ZERO):
+        return W_ZERO
+    var se = _ksqrt(vv)
+    if ci == KM_CI_LOGLOG:
+        var v = wlog(sv)
+        var a = wlog(wsub(W_ZERO, v))
+        var shift = wdiv(wmul(z, se), v)
+        return _kcanon(wexp(wsub(W_ZERO, wexp(wsub(a, shift)))))
+    if ci == KM_CI_LOG:
+        return _kcanon(wmul(sv, wexp(wsub(W_ZERO, wmul(z, se)))))
+    var lo = wsub(sv, wmul(wmul(z, sv), se))
+    return lo if wgt(lo, W_ZERO) else W_ZERO
+
+
+@always_inline
+def km_band_upper(sv: UInt64, vv: UInt64, z: UInt64, ci: Int) -> UInt64:
+    if wle(W_ONE, sv):
+        return W_ONE
+    if wle(sv, W_ZERO):
+        return W_ZERO
+    var se = _ksqrt(vv)
+    if ci == KM_CI_LOGLOG:
+        var v = wlog(sv)
+        var a = wlog(wsub(W_ZERO, v))
+        var shift = wdiv(wmul(z, se), v)
+        return _kcanon(wexp(wsub(W_ZERO, wexp(wadd(a, shift)))))
+    if ci == KM_CI_LOG:
+        var up = wmul(sv, wexp(wmul(z, se)))
+        return up if wlt(up, W_ONE) else W_ONE
+    var hi = wadd(sv, wmul(wmul(z, sv), se))
+    return hi if wlt(hi, W_ONE) else W_ONE
+
+
+@always_inline
+def km_read_unit(j: Int, given: Bool, timeline: WP64, times: WP64, row_s: WP64, row_v: WP64, count: Int, z: UInt64,
+                 ci: Int, out_t: WP64, out_s: WP64, out_v: WP64, out_band: WP64, out_cdf: WP64, out_cdf_band: WP64):
+    """Output time j: the right-continuous step read (S = 1, V = 0 before the first row), the band as (lower,
+    upper), the cumulative density 1 - S and its band (1 - upper, 1 - lower) (kaplan_meier_fitter.py:392-394)."""
+    var t = timeline[j] if given else times[j]
+    var at = j if not given else w_last_at_or_before(times, count, t)
+    var sv = W_ONE
+    var vv = W_ZERO
+    if at >= 0:
+        sv = row_s[at]
+        vv = row_v[at]
+    var lo = km_band_lower(sv, vv, z, ci)
+    var hi = km_band_upper(sv, vv, z, ci)
+    out_t[j] = t
+    out_s[j] = sv
+    out_v[j] = vv
+    out_band[2 * j] = lo
+    out_band[2 * j + 1] = hi
+    out_cdf[j] = wsub(W_ONE, sv)
+    out_cdf_band[2 * j] = wsub(W_ONE, hi)
+    out_cdf_band[2 * j + 1] = wsub(W_ONE, lo)
+
+
+@always_inline
+def km_first_at_or_below(values: WP64, stride: Int, count: Int, q: UInt64) -> Int:
+    """survival/common.mojo `first_at_or_below` over words values[i * stride]."""
+    var lo = 0
+    var hi = count
+    while lo < hi:  # log2 count: a binary search
+        var mid = (lo + hi) // 2
+        if wgt(values[mid * stride], q):
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+
+@always_inline
+def km_quantile_strided(times: WP64, curve: WP64, stride: Int, count: Int, q: UInt64) -> UInt64:
+    """lifelines `qth_survival_time` of the curve curve[i * stride]: +inf when its last value is above q, else the
+    time of the first value at or below q (survival/km.mojo `km_quantile_time`)."""
+    if count < 1 or wgt(curve[(count - 1) * stride], q):
+        return W_INF
+    var at = km_first_at_or_below(curve, stride, count, q)
+    if at >= count:
+        return W_INF
+    return times[at]
+
+
+@always_inline
+def km_quantile(times: WP64, curve: WP64, count: Int, q: UInt64) -> UInt64:
+    return km_quantile_strided(times, curve, 1, count, q)
+
+
+def km_entry_exhausted_words(count: Int, entrance: WP64, removed: WP64) -> Int:
+    """lifelines' left-truncation check (kaplan_meier_fitter.py:368-379): the first of the first int(rows / 2) table
+    rows where the cumulative entrance less removals is 0, else -1. Serial by nature: one prefix over half the
+    table, once per fit with entry."""
+    var half = count // 2
+    var net = W_ZERO
+    var best = -1
+    var low = W_ZERO
+    for s in range(half):  # serial by nature: the prefix sum of the table's first half
+        net = wadd(net, wsub(entrance[s], removed[s]))
+        if best < 0 or wlt(net, low):
+            low = net
+            best = s
+    if best >= 0 and weq(low, W_ZERO):
+        return best
+    return -1
+
+
+# ---------------------------------------------------------------- a fitted curve read at points
+
+
+def km_at_prefix(table: WP64, table_count: Int, pre: WP64):
+    """The at-risk counts' running sums over the published table (3 words per row: entered, left, seen); serial by
+    nature, one running sum the points share."""
+    var entered = W_ZERO
+    var left = W_ZERO
+    var seen = W_ZERO
+    for s in range(table_count):  # the table rows
+        var row = table + s * KM_TABLE_COLUMNS
+        entered = wadd(entered, row[KM_COL_ENTRANCE])
+        left = wadd(left, row[KM_COL_REMOVED])
+        seen = wadd(seen, row[KM_COL_OBSERVED])
+        pre[3 * s] = entered
+        pre[3 * s + 1] = left
+        pre[3 * s + 2] = seen
+
+
+@always_inline
+def km_at_unit(j: Int, kind: Int, times: WP64, curve: WP64, count: Int, interpolate: Bool, xs: WP64, dst: WP64,
+               table: WP64, table_count: Int, pre: WP64):
+    """Point j of a fitted curve's read (survival/km.mojo `km_at` has the kinds)."""
+    var x = xs[j]
+    if kind == KM_AT_PERCENTILE:
+        dst[j] = km_quantile(times, curve, count, x)
+        return
+    if kind == KM_AT_RISK_COUNTS:
+        var lo = 0
+        var hi = table_count
+        while lo < hi:  # log2 table rows: the first row after x
+            var mid = (lo + hi) // 2
+            if wgt(table[mid * KM_TABLE_COLUMNS + KM_COL_TIME], x):
+                hi = mid
+            else:
+                lo = mid + 1
+        var entered = W_ZERO
+        var left = W_ZERO
+        var seen = W_ZERO
+        if lo > 0:
+            entered = pre[3 * (lo - 1)]
+            left = pre[3 * (lo - 1) + 1]
+            seen = pre[3 * (lo - 1) + 2]
+        dst[3 * j] = wsub(entered, left)
+        dst[3 * j + 1] = wsub(left, seen)
+        dst[3 * j + 2] = seen
+        return
+    var at = w_last_at_or_before(times, count, x)
+    var sv = W_ONE
+    if at >= 0:
+        sv = curve[at]
+        if interpolate and at + 1 < count and wgt(x, times[at]):
+            var span = wsub(times[at + 1], times[at])
+            var frac = wdiv(wsub(x, times[at]), span)
+            sv = wadd(sv, wmul(frac, wsub(curve[at + 1], sv)))
+    dst[j] = sv if kind == KM_AT_SURVIVAL else wsub(W_ONE, sv)

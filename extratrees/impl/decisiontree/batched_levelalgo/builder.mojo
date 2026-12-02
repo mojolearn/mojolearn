@@ -139,8 +139,9 @@ from extratrees.impl.decisiontree.batched_levelalgo.split import (
     split_tie_count_kernel,
     split_tie_salt_for,
 )
+from ensemble.pcg_body import PCGenerator
 from extratrees.checks.pcg_rng import key_for
-from extratrees.checks.pcg_rng import PCGenerator, uniform_int_u32
+from extratrees.checks.pcg_rng import uniform_int_u32
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from max.gpu import WARP_SIZE, block_dim, block_idx, grid_dim, thread_idx
 from std.math import ceildiv, fma
@@ -3256,6 +3257,13 @@ def upload_dataset_labels_quantized(
     return dataset^
 
 
+@always_inline
+def et_weighted_label(w: Float32, y: Float32) -> Float32:
+    """`ftz(w * y)`: one IEEE float32 product (no addend, so nothing to contract), flushed. The one body of
+    `et_weighted_labels_kernel` and the host column."""
+    return ftz(w * y)
+
+
 def et_weighted_labels_kernel(
     out_z: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
@@ -3265,10 +3273,10 @@ def et_weighted_labels_kernel(
     """lane sk-final: `out_z[i] = ftz(w[i] * y[i])`, one thread per row.
     One IEEE float32 product (no addend, so nothing to contract) with the
     IDENTICAL denormal policy applied: the same word on every vendor and on
-    the host column (`host_weighted_labels`)."""
+    the host column (`et_weighted_label`, the one body)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
-        out_z[unsafe_offset=i] = ftz(w[unsafe_offset=i] * y[unsafe_offset=i])
+        out_z[unsafe_offset=i] = et_weighted_label(w[unsafe_offset=i], y[unsafe_offset=i])
 
 
 def weighted_label_scale_ratio(label_scale: Float64, weight_scale: Float64) raises -> Float64:

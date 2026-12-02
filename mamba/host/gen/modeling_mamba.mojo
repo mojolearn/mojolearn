@@ -563,7 +563,7 @@ def mamba_zeros[wait: Bool = True](
 # length; the logical length is what every kernel and download is given,
 # and a read past it turns the lane's hash into a NaN hash cold. The band's
 # own sabotage is a planted read of the first band element in
-# m2_assemble_xbc_kernel (-D MOJOLEARN_MAMBA_POISON_OVERREAD=1) that stores
+# the xBC assembly kernel (-D MOJOLEARN_MAMBA_POISON_OVERREAD=1) that stores
 # NaN only when it reads NaN: with the band the gate must fail, and with
 # -D MOJOLEARN_MAMBA_POISON_NOBAND=1 it must pass, which is the proof that
 # the band, not the fill, is what catches a read past the end.

@@ -174,6 +174,7 @@ from core.classical_host_predict import host_gemm_nt
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32
 from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
+from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
 from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN
 from cluster.impl.sum_scale_plan import (
     SUM_SCALE_CHUNK,
@@ -718,7 +719,9 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
     running total of `a` up to and including `i`, in the device's bits."""
     var chunk = PLUS_PLUS_TPB
     var n_chunks = (n + chunk - 1) // chunk
-    # chunk_sums_kernel
+    # Stage 1, the chunk sums: each lane's chain is the device's body
+    # (cluster/plus_plus_cells.mojo), then the block's halving tree.
+    var ap = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(a.unsafe_ptr()))
     var totals = List[Float32](length=n_chunks, fill=Float32(0.0))
     for c in range(n_chunks):
         var begin = c * chunk
@@ -727,12 +730,7 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
             end = n
         var red = List[Float32](length=PLUS_PLUS_TPB, fill=Float32(0.0))
         for t in range(PLUS_PLUS_TPB):
-            var acc = Float32(0.0)
-            var i = begin + t
-            while i < end:
-                acc += a[i]
-                i += PLUS_PLUS_TPB
-            red[t] = acc
+            red[t] = pp_chunk_lane_sum[PLUS_PLUS_TPB](ap, begin, end, t)
         totals[c] = _halving[PLUS_PLUS_TPB](red)
     # scan_chunk_offsets_kernel: one block, a per-lane slice of the totals,
     # an exclusive block scan of the slice sums, the running write.
@@ -762,8 +760,9 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
         for i in range(begin, end):
             offsets[i] = running
             running += totals[i]
-    # write_inclusive_scan_kernel: one block per chunk, an inclusive block
-    # scan per PLUS_PLUS_TPB step of the chunk, plus base and carry.
+    # Stage 3, the inclusive write: one block per chunk, an inclusive block
+    # scan per PLUS_PLUS_TPB step of the chunk, plus base and carry; each
+    # lane's step is the device's body (cluster/plus_plus_cells.mojo).
     var csum = List[Float32](length=n, fill=Float32(0.0))
     for c in range(n_chunks):
         var begin = c * chunk
@@ -773,14 +772,12 @@ def host_inclusive_scan(a: List[Float32], n: Int) -> List[Float32]:
         while c0 < chunk:
             var vals = List[Float32](length=PLUS_PLUS_TPB, fill=Float32(0.0))
             for t in range(PLUS_PLUS_TPB):
-                var i = begin + c0 + t
-                if i < n and c0 + t < chunk:
-                    vals[t] = a[i]
+                if pp_scan_lane_live(n, begin, c0, t, chunk):
+                    vals[t] = a[begin + c0 + t]
             var inc = host_block_prefix_sum(vals, False)
             for t in range(PLUS_PLUS_TPB):
-                var i = begin + c0 + t
-                if i < n and c0 + t < chunk:
-                    csum[i] = base + carry + inc[t]
+                if pp_scan_lane_live(n, begin, c0, t, chunk):
+                    csum[begin + c0 + t] = pp_scan_value(base, carry, inc[t])
             carry = carry + inc[PLUS_PLUS_TPB - 1]
             c0 += PLUS_PLUS_TPB
     return csum^

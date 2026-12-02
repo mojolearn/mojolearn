@@ -25,16 +25,23 @@ non-negative float64 words), the same words on every host. No module state.
 """
 from std.builtin.sort import sort
 from std.memory import bitcast
-from core.tails64 import log1p64, expm1_64
 from core.host_parallel import host_parallelize
 from core.host_sort64 import host_sort_ids64
+from core.d64_words import dw, dv
+# lane gpu-owed (2026-12-02): the forms, the serial step and the chunked running extremum are core/padjust_words.mojo's
+# word bodies (one body with the device kernels of x_prep/padjust_device.mojo); the method words live there
+from core.padjust_words import (
+    ADJ_BONFERRONI as _PW_BONFERRONI, ADJ_SIDAK as _PW_SIDAK, ADJ_HOLM as _PW_HOLM, ADJ_HOLM_SIDAK as _PW_HOLM_SIDAK,
+    ADJ_BH as _PW_BH, ADJ_BY as _PW_BY, PJ_CHUNK, PW, pj_form, pj_step, pj_extremum_unit, pj_starts, pj_scan_unit,
+    pj_down, pj_positionless,
+)
 
-comptime ADJ_BONFERRONI = 0
-comptime ADJ_SIDAK = 1
-comptime ADJ_HOLM = 2
-comptime ADJ_HOLM_SIDAK = 3
-comptime ADJ_BH = 4
-comptime ADJ_BY = 5
+comptime ADJ_BONFERRONI = _PW_BONFERRONI
+comptime ADJ_SIDAK = _PW_SIDAK
+comptime ADJ_HOLM = _PW_HOLM
+comptime ADJ_HOLM_SIDAK = _PW_HOLM_SIDAK
+comptime ADJ_BH = _PW_BH
+comptime ADJ_BY = _PW_BY
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -55,53 +62,16 @@ def _key(v: Float64) -> Int:
     return Int(bitcast[DType.int64](v))
 
 
-@always_inline
-def _sidak_term(p: Float64, k: Int) -> Float64:
-    """1 - (1 - p)^k as -expm1(k log1p(-p)) (statsmodels' spelling), exact near p = 0."""
-    return -expm1_64(Float64(k) * log1p64(-p))
-
-
 def _step(sorted: List[Float64], method: Int, cm: Float64) -> List[Float64]:
-    """The corrected value at each sorted position (the forms above)."""
+    """The corrected value at each sorted position: core/padjust_words.mojo `pj_step` over the float64 words."""
     var m = len(sorted)
     var q = List[Float64](length=m, fill=0.0)
-    var fm = Float64(m)
-    if method == ADJ_BH or method == ADJ_BY:
-        var running = 1.0
-        var l = m - 1
-        while l >= 0:  # small-loop(the set's sorted positions, from the top)
-            var e = Float64(l + 1) / fm
-            if method == ADJ_BY:
-                e = e / cm
-            var v = sorted[l] / e
-            if v < running:
-                running = v
-            q[l] = running
-            l -= 1
-        return q^
-    if method == ADJ_HOLM or method == ADJ_HOLM_SIDAK:
-        var running = 0.0
-        for l in range(m):  # small-loop(the set's sorted positions, from the bottom)
-            var v: Float64
-            if method == ADJ_HOLM:
-                v = sorted[l] * Float64(m - l)
-            else:
-                v = _sidak_term(sorted[l], m - l)
-            if v > running:
-                running = v
-            q[l] = running if running < 1.0 else 1.0
-        return q^
-    for l in range(m):  # small-loop(the set's positions: the positionless forms)
-        if method == ADJ_BONFERRONI:
-            var v = sorted[l] * fm
-            q[l] = v if v < 1.0 else 1.0
-        else:
-            q[l] = _sidak_term(sorted[l], m)
+    pj_step(PW(unsafe_from_address=Int(sorted.unsafe_ptr())), m, method, dw(cm), PW(unsafe_from_address=Int(q.unsafe_ptr())))
     return q^
 
 
 def padjust_sorted_step(sorted: List[Float64], method: Int, cm: Float64) -> List[Float64]:
-    """The corrected value at each position of the ascending p-values `sorted` (`_step`; core/multitest64.mojo's
+    """The corrected value at each position of the ascending p-values `sorted` (`_step`; core/padjust_words.mojo's
     entry, lane api-gaps-tab: multipletests' decisions are taken there on the same sorted values)."""
     return _step(sorted, method, cm)
 
@@ -171,7 +141,7 @@ def padjust_set(src: F64P, stride: Int, m: Int, method: Int, cm: Float64, dst: F
 # as a blocked scan: each chunk's extremum, one short pass over the chunks for each chunk's start, then each chunk's
 # scan. A minimum and a maximum are exact, so every value is the serial pass's. Below PADJ_WIDE_MIN values the
 # serial body runs (the same words, no task hand-off).
-comptime PADJ_CHUNK = 16384
+comptime PADJ_CHUNK = PJ_CHUNK
 comptime PADJ_WIDE_MIN = 2 * PADJ_CHUNK
 
 
@@ -180,87 +150,35 @@ def _chunks(m: Int) -> Int:
     return max(1, (m + PADJ_CHUNK - 1) // PADJ_CHUNK)
 
 
-@always_inline
-def _form(method: Int, p: Float64, l: Int, m: Int, cm: Float64) -> Float64:
-    """The value at sorted position l before the running extremum (`_step`'s expressions)."""
-    if method == ADJ_BH or method == ADJ_BY:
-        var e = Float64(l + 1) / Float64(m)
-        if method == ADJ_BY:
-            e = e / cm
-        return p / e
-    if method == ADJ_HOLM:
-        return p * Float64(m - l)
-    if method == ADJ_HOLM_SIDAK:
-        return _sidak_term(p, m - l)
-    if method == ADJ_BONFERRONI:
-        var v = p * Float64(m)
-        return v if v < 1.0 else 1.0
-    return _sidak_term(p, m)
-
-
 def _step_wide(srt: F64P, m: Int, method: Int, cm: Float64, q: F64P):
-    """`_step` of the m sorted values into q, across the cores (ONE WIDE SET)."""
+    """`_step` of the m sorted values into q, across the cores (ONE WIDE SET): core/padjust_words.mojo's units, the
+    device kernels' bodies (x_prep/padjust_device.mojo)."""
     var nc = _chunks(m)
+    var sw = PW(unsafe_from_address=Int(srt))
+    var qw = PW(unsafe_from_address=Int(q))
+    var cw = dw(cm)
 
-    def forms(c: Int) {imm srt, imm m, imm method, imm cm, imm q}:
+    def forms(c: Int) {imm sw, imm m, imm method, imm cw, imm qw}:
         for l in range(c * PADJ_CHUNK, min((c + 1) * PADJ_CHUNK, m)):  # the chunk's positions
-            q[l] = _form(method, srt[l], l, m, cm)
+            qw[l] = pj_form(method, sw[l], l, m, cw)
 
     host_parallelize(forms, nc)
-    if method == ADJ_BONFERRONI or method == ADJ_SIDAK:
+    if pj_positionless(method):
         return
-    var ext = List[Float64](length=nc, fill=0.0)
-    var ep = F64P(unsafe_from_address=Int(ext.unsafe_ptr()))
-    var down = method == ADJ_BH or method == ADJ_BY
+    var ext = List[UInt64](length=nc, fill=0)
+    var ep = PW(unsafe_from_address=Int(ext.unsafe_ptr()))
+    var down = pj_down(method)
 
-    def extremum(c: Int) {imm m, imm q, imm ep, imm down}:
-        var lo = c * PADJ_CHUNK
-        var hi = min(lo + PADJ_CHUNK, m)
-        var e = q[lo]
-        for l in range(lo + 1, hi):  # the chunk's positions
-            if down:
-                if q[l] < e:
-                    e = q[l]
-            elif q[l] > e:
-                e = q[l]
-        ep[c] = e
+    def extremum(c: Int) {imm m, imm qw, imm ep, imm down}:
+        pj_extremum_unit(c, m, qw, ep, down)
 
     host_parallelize(extremum, nc)
-    # each chunk's start: the extremum of every chunk on its far side (BH from the top, starting at 1; Holm from
-    # the bottom, starting at 0)
-    var starts = List[Float64](length=nc, fill=0.0)
-    var sp = F64P(unsafe_from_address=Int(starts.unsafe_ptr()))
-    if down:
-        var running = 1.0
-        var c = nc - 1
-        while c >= 0:  # driver-loop: over the chunks (m / PADJ_CHUNK), from the top
-            starts[c] = running
-            if ext[c] < running:
-                running = ext[c]
-            c -= 1
-    else:
-        var running = 0.0
-        for c in range(nc):  # driver-loop: over the chunks (m / PADJ_CHUNK), from the bottom
-            starts[c] = running
-            if ext[c] > running:
-                running = ext[c]
+    var starts = List[UInt64](length=nc, fill=0)
+    var sp = PW(unsafe_from_address=Int(starts.unsafe_ptr()))
+    pj_starts(nc, ep, sp, down)
 
-    def scan(c: Int) {imm m, imm q, imm sp, imm down}:
-        var lo = c * PADJ_CHUNK
-        var hi = min(lo + PADJ_CHUNK, m)
-        var running = sp[c]
-        if down:
-            var l = hi - 1
-            while l >= lo:  # the chunk's positions, from the top
-                if q[l] < running:
-                    running = q[l]
-                q[l] = running
-                l -= 1
-        else:
-            for l in range(lo, hi):  # the chunk's positions, from the bottom
-                if q[l] > running:
-                    running = q[l]
-                q[l] = running if running < 1.0 else 1.0
+    def scan(c: Int) {imm m, imm qw, imm sp, imm down}:
+        pj_scan_unit(c, m, qw, sp, down)
 
     host_parallelize(scan, nc)
     _ = len(ext)

@@ -11,8 +11,11 @@
 #
 # The lanes are device-agnostic (the contract of vd-verify): the harness calls each lane once per side with a
 # device-bound `ml`; a lane never passes `device=` and never reads the vendor. Every lane is an independent
-# unit: it builds its own fixture slice and model and shares nothing mutable with another lane (an extension
-# lane re-runs its base lane in full). Every reference is OWED to the release's one verification.
+# unit: it builds its own fixture slice and model and shares nothing mutable with another lane. An extension
+# lane takes its base lane's Fit through `_base_fit` (tools/identity_break.py _BASE_FITS): the Fit the base
+# lane's own cell computed in this process on exactly the same inputs and side, or a fit of its own when there
+# is none (lane light-fixtures, 2026-12-02; until then it re-ran the base lane in full every time). The
+# estimator is only read. Every reference is OWED to the release's one verification.
 #
 # tools/identity_break.py executes this file in ITS OWN namespace (`_load_lane_fragments`): lane names are
 # literal, helpers carry the `_m_score_` prefix, nothing existing is rebound.
@@ -46,85 +49,85 @@ def _m_score_fit_x(est, X, Xh, cols=slice(None)):
 
 @lane("x-ard-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-ard"](ml, X, yc, yr, Xh), "ARDRegression")
+    est = _m_score_est(_base_fit("x-ard", ml, X, yc, yr, Xh), "ARDRegression")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-bayes-ridge-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-bayes-ridge"](ml, X, yc, yr, Xh), "BayesianRidge")
+    est = _m_score_est(_base_fit("x-bayes-ridge", ml, X, yc, yr, Xh), "BayesianRidge")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-lars-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-lars"](ml, X, yc, yr, Xh), "Lars")
+    est = _m_score_est(_base_fit("x-lars", ml, X, yc, yr, Xh), "Lars")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-lasso-lars-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-lasso-lars"](ml, X, yc, yr, Xh), "LassoLars")
+    est = _m_score_est(_base_fit("x-lasso-lars", ml, X, yc, yr, Xh), "LassoLars")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-quantile-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-quantile"](ml, X, yc, yr, Xh), "QuantileRegressor")
+    est = _m_score_est(_base_fit("x-quantile", ml, X, yc, yr, Xh), "QuantileRegressor")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-pa-reg-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-pa-reg"](ml, X, yc, yr, Xh), "PassiveAggressiveRegressor")
+    est = _m_score_est(_base_fit("x-pa-reg", ml, X, yc, yr, Xh), "PassiveAggressiveRegressor")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-sgd-reg-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-sgd-reg"](ml, X, yc, yr, Xh), "SGDRegressor")
+    est = _m_score_est(_base_fit("x-sgd-reg", ml, X, yc, yr, Xh), "SGDRegressor")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-ridge-cv-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-ridge-cv"](ml, X, yc, yr, Xh), "RidgeCV")
+    est = _m_score_est(_base_fit("x-ridge-cv", ml, X, yc, yr, Xh), "RidgeCV")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-lasso-cv-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-lasso-cv"](ml, X, yc, yr, Xh), "LassoCV")
+    est = _m_score_est(_base_fit("x-lasso-cv", ml, X, yc, yr, Xh), "LassoCV")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("x-enet-cv-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-enet-cv"](ml, X, yc, yr, Xh), "ElasticNetCV")
+    est = _m_score_est(_base_fit("x-enet-cv", ml, X, yc, yr, Xh), "ElasticNetCV")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("lasso-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["lasso"](ml, X, yc, yr, Xh), "Lasso")
+    est = _m_score_est(_base_fit("lasso", ml, X, yc, yr, Xh), "Lasso")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("elasticnet-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["elasticnet"](ml, X, yc, yr, Xh), "ElasticNet")
+    est = _m_score_est(_base_fit("elasticnet", ml, X, yc, yr, Xh), "ElasticNet")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("linear-svr-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["linear-svr"](ml, X, yc, yr, Xh), "LinearSVR")
+    est = _m_score_est(_base_fit("linear-svr", ml, X, yc, yr, Xh), "LinearSVR")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("qn-absolute-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["qn-absolute"](ml, X, yc, yr, Xh), "QNRegressor")
+    est = _m_score_est(_base_fit("qn-absolute", ml, X, yc, yr, Xh), "QNRegressor")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
@@ -132,19 +135,19 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-glm-poisson-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-glm-poisson"](ml, X, yc, yr, Xh), "PoissonRegressor")
+    est = _m_score_est(_base_fit("x-glm-poisson", ml, X, yc, yr, Xh), "PoissonRegressor")
     return _m_score_fit(est, X[:256], _linear_pos_target(X[:2000], yr[:2000])[:256], Xh)
 
 
 @lane("x-glm-gamma-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-glm-gamma"](ml, X, yc, yr, Xh), "GammaRegressor")
+    est = _m_score_est(_base_fit("x-glm-gamma", ml, X, yc, yr, Xh), "GammaRegressor")
     return _m_score_fit(est, X[:256], _linear_pos_target(X[:2000], yr[:2000])[:256], Xh)
 
 
 @lane("x-glm-tweedie-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-glm-tweedie"](ml, X, yc, yr, Xh), "TweedieRegressor")
+    est = _m_score_est(_base_fit("x-glm-tweedie", ml, X, yc, yr, Xh), "TweedieRegressor")
     return _m_score_fit(est, X[:256], _linear_pos_target(X[:2000], yr[:2000])[:256], Xh)
 
 
@@ -152,19 +155,19 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-sgd-clf-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-sgd-clf"](ml, X, yc, yr, Xh), "SGDClassifier")
+    est = _m_score_est(_base_fit("x-sgd-clf", ml, X, yc, yr, Xh), "SGDClassifier")
     return _m_score_fit(est, X[:256], yc[:256], Xh)
 
 
 @lane("x-pa-clf-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-pa-clf"](ml, X, yc, yr, Xh), "PassiveAggressiveClassifier")
+    est = _m_score_est(_base_fit("x-pa-clf", ml, X, yc, yr, Xh), "PassiveAggressiveClassifier")
     return _m_score_fit(est, X[:256], yc[:256], Xh)
 
 
 @lane("linear-svc-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["linear-svc"](ml, X, yc, yr, Xh), "LinearSVC")
+    est = _m_score_est(_base_fit("linear-svc", ml, X, yc, yr, Xh), "LinearSVC")
     return _m_score_fit(est, X[:256], yc[:256], Xh)
 
 
@@ -172,19 +175,19 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-perceptron-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-perceptron"](ml, X, yc, yr, Xh), "Perceptron")
+    est = _m_score_est(_base_fit("x-perceptron", ml, X, yc, yr, Xh), "Perceptron")
     return _m_score_fit(est, X[:256], _linear_y3(X[:2000])[:256], Xh)
 
 
 @lane("x-ridge-clf-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-ridge-clf"](ml, X, yc, yr, Xh), "RidgeClassifier")
+    est = _m_score_est(_base_fit("x-ridge-clf", ml, X, yc, yr, Xh), "RidgeClassifier")
     return _m_score_fit(est, X[:256], _linear_y3(X[:2000])[:256], Xh)
 
 
 @lane("x-logistic-cv-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-logistic-cv"](ml, X, yc, yr, Xh), "LogisticRegressionCV")
+    est = _m_score_est(_base_fit("x-logistic-cv", ml, X, yc, yr, Xh), "LogisticRegressionCV")
     return _m_score_fit(est, X[:256], _linear_y3(X[:1200])[:256], Xh)
 
 
@@ -192,38 +195,38 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("gp-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["gp"](ml, X, yc, yr, Xh), "GaussianProcessRegressor")
+    est = _m_score_est(_base_fit("gp", ml, X, yc, yr, Xh), "GaussianProcessRegressor")
     return _m_score_fit(est, X[256:320, :4], yr[256:320], Xh, cols=slice(0, 4))
 
 
 @lane("kernel-ridge-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["kernel-ridge"](ml, X, yc, yr, Xh), "KernelRidge")
+    est = _m_score_est(_base_fit("kernel-ridge", ml, X, yc, yr, Xh), "KernelRidge")
     return _m_score_fit(est, X[256:320, :4], yr[256:320], Xh, cols=slice(0, 4))
 
 
 @lane("knn-clf-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["knn-clf"](ml, X, yc, yr, Xh), "KNeighborsClassifier")
+    est = _m_score_est(_base_fit("knn-clf", ml, X, yc, yr, Xh), "KNeighborsClassifier")
     return _m_score_fit(est, X[4096:4160], yc[4096:4160], Xh)
 
 
 @lane("x-neighbors-label-propagation-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-neighbors-label-propagation"](ml, X, yc, yr, Xh), "LabelPropagation")
+    est = _m_score_est(_base_fit("x-neighbors-label-propagation", ml, X, yc, yr, Xh), "LabelPropagation")
     return _m_score_fit(est, X[:128], yc[:128], Xh)
 
 
 @lane("x-neighbors-label-spreading-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-neighbors-label-spreading"](ml, X, yc, yr, Xh), "LabelSpreading")
+    est = _m_score_est(_base_fit("x-neighbors-label-spreading", ml, X, yc, yr, Xh), "LabelSpreading")
     return _m_score_fit(est, X[:128], yc[:128], Xh)
 
 
 @lane("x-neighbors-nearest-centroid-score")
 def _(ml, X, yc, yr, Xh=None):
     # the base lane's estimator is its shrunk fit on the three-class labels below
-    est = _m_score_est(LANES["x-neighbors-nearest-centroid"](ml, X, yc, yr, Xh), "NearestCentroid")
+    est = _m_score_est(_base_fit("x-neighbors-nearest-centroid", ml, X, yc, yr, Xh), "NearestCentroid")
     y3 = (yc[:256] + (X[:256, 5] > 0).astype(np.int32)).astype(np.int32)
     return _m_score_fit(est, X[:256], y3, Xh)
 
@@ -231,14 +234,14 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("x-neighbors-svc-multiclass-score")
 def _(ml, X, yc, yr, Xh=None):
     # the base lane's estimator is its 'ovr' SVC over four classes; its own query rows 384:640
-    est = _m_score_est(LANES["x-neighbors-svc-multiclass"](ml, X, yc, yr, Xh), "SVC")
+    est = _m_score_est(_base_fit("x-neighbors-svc-multiclass", ml, X, yc, yr, Xh), "SVC")
     y4 = (yc[384:640] + 2 * (X[384:640, 5] > 0).astype(np.int32)).astype(np.int32)
     return _m_score_fit(est, X[384:640], y4, Xh)
 
 
 @lane("x-neighbors-svgp-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-neighbors-svgp"](ml, X, yc, yr, Xh), "SVGP")
+    est = _m_score_est(_base_fit("x-neighbors-svgp", ml, X, yc, yr, Xh), "SVGP")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
@@ -246,31 +249,31 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("x-decomp-factor-analysis-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-decomp-factor-analysis"](ml, X, yc, yr, Xh), "FactorAnalysis")
+    est = _m_score_est(_base_fit("x-decomp-factor-analysis", ml, X, yc, yr, Xh), "FactorAnalysis")
     return _m_score_fit_x(est, X[:256], Xh)
 
 
 @lane("kde-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["kde"](ml, X, yc, yr, Xh), "KernelDensity")
+    est = _m_score_est(_base_fit("kde", ml, X, yc, yr, Xh), "KernelDensity")
     return _m_score_fit_x(est, X[4096:4352, :4], Xh, cols=slice(0, 4))
 
 
 @lane("x-cluster-bgmm-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-cluster-bgmm"](ml, X, yc, yr, Xh), "BayesianGaussianMixture")
+    est = _m_score_est(_base_fit("x-cluster-bgmm", ml, X, yc, yr, Xh), "BayesianGaussianMixture")
     return _m_score_fit_x(est, X[:256, 1:5], Xh, cols=slice(1, 5))
 
 
 @lane("x-cluster-bisecting-kmeans-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-cluster-bisecting-kmeans"](ml, X, yc, yr, Xh), "BisectingKMeans")
+    est = _m_score_est(_base_fit("x-cluster-bisecting-kmeans", ml, X, yc, yr, Xh), "BisectingKMeans")
     return _m_score_fit_x(est, X[:256, :6], Xh, cols=slice(0, 6))
 
 
 @lane("x-cluster-minibatch-kmeans-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["x-cluster-minibatch-kmeans"](ml, X, yc, yr, Xh), "MiniBatchKMeans")
+    est = _m_score_est(_base_fit("x-cluster-minibatch-kmeans", ml, X, yc, yr, Xh), "MiniBatchKMeans")
     return _m_score_fit_x(est, X[:256, :8], Xh, cols=slice(0, 8))
 
 
@@ -278,37 +281,37 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("trees-adaboost-reg-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["trees-adaboost-reg"](ml, X, yc, yr, Xh), "AdaBoostRegressor")
+    est = _m_score_est(_base_fit("trees-adaboost-reg", ml, X, yc, yr, Xh), "AdaBoostRegressor")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("trees-bagging-clf-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["trees-bagging-clf"](ml, X, yc, yr, Xh), "BaggingClassifier")
+    est = _m_score_est(_base_fit("trees-bagging-clf", ml, X, yc, yr, Xh), "BaggingClassifier")
     return _m_score_fit(est, X[:256], yc[:256], Xh)
 
 
 @lane("trees-bagging-reg-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["trees-bagging-reg"](ml, X, yc, yr, Xh), "BaggingRegressor")
+    est = _m_score_est(_base_fit("trees-bagging-reg", ml, X, yc, yr, Xh), "BaggingRegressor")
     return _m_score_fit(est, X[:256], yr[:256], Xh)
 
 
 @lane("trees-calibrated-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["trees-calibrated"](ml, X, yc, yr, Xh), "CalibratedClassifierCV")
+    est = _m_score_est(_base_fit("trees-calibrated", ml, X, yc, yr, Xh), "CalibratedClassifierCV")
     return _m_score_fit(est, X[:256], yc[:256], Xh)
 
 
 @lane("trees-onevsrest-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["trees-onevsrest"](ml, X, yc, yr, Xh), "OneVsRestClassifier")
+    est = _m_score_est(_base_fit("trees-onevsrest", ml, X, yc, yr, Xh), "OneVsRestClassifier")
     return _m_score_fit(est, X[:256], yc[:256], Xh)
 
 
 @lane("trees-stacking-clf-score")
 def _(ml, X, yc, yr, Xh=None):
-    est = _m_score_est(LANES["trees-stacking-clf"](ml, X, yc, yr, Xh), "StackingClassifier")
+    est = _m_score_est(_base_fit("trees-stacking-clf", ml, X, yc, yr, Xh), "StackingClassifier")
     return _m_score_fit(est, X[:256], yc[:256], Xh)
 
 

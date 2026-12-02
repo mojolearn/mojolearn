@@ -271,7 +271,7 @@ def image_zoom_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var preserve = p[ZW_PRESERVE] != 0
         if preserve:
             _minmax_host(dst1, _addr_i(s1.pi), IW_OUT, gmask, groups, n1, b, 2 * groups)
-        for g in range(groups):  # driver-loop: over the clip groups (img_clip_finalize_kernel's threads)
+        for g in range(groups):  # driver-loop: over the clip groups (the device finalize kernel's threads; img_clip_bounds, the one body)
             var lo = Float32(0)
             var hi = Float32(0)
             img_clip_bounds(b[2 * g], b[2 * g + 1], b[2 * groups + 2 * g], b[2 * groups + 2 * g + 1], cval, preserve,
