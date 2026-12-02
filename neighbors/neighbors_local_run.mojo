@@ -69,10 +69,9 @@ def lof_fit_neighbors(n_neighbors: Int, n: Int) -> Int:
     return min(n_neighbors, n - 1)
 
 
-def lof_plan(rows: Int, reference_rows: Int, features: Int, k: Int, fitting: Bool,
-             unfused: Bool, old_items: Bool) -> LofPlan:
-    """The staged plan. The old-items arm applies only to the fused kNN."""
-    return LofPlan(rows, reference_rows, features, k, fitting, unfused, old_items if not unfused else False)
+def lof_plan(rows: Int, reference_rows: Int, features: Int, k: Int, fitting: Bool, unfused: Bool) -> LofPlan:
+    """The staged plan."""
+    return LofPlan(rows, reference_rows, features, k, fitting, unfused)
 
 
 def lof_refuse_fit_predict_novelty() raises:
@@ -193,9 +192,11 @@ def imp_check_features(d: Int, fit_features: Int) raises:
         raise Error("X has a different number of features than during fit")
 
 
-def imp_cells_operation(old_items: Bool) -> String:
-    """The per-missing-cell imputation entry of the A/B arm."""
-    return "knn_impute_cells" if old_items else "knn_impute_tiled"
+# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+def imp_cells_operation() -> String:
+    """The per-missing-cell imputation entry."""
+    return "knn_impute_tiled"
 
 
 @fieldwise_init

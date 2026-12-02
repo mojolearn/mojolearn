@@ -46,7 +46,6 @@ struct PCSQueryRequest(Copyable, Movable):
     var degree: Int
     var gamma: Float32
     var coef0: Float32
-    var old_items: Bool
 
 
 struct PCSFitPlan(Copyable, Movable):
@@ -77,9 +76,9 @@ struct PCSFitPlan(Copyable, Movable):
             raise Error("ValueError: PolynomialCountSketch hash tables do not match the fitted features")
 
     def query(self, source: Int, indices: Int, signs: Int, dst: Int, rows: Int,
-              gamma: Float64, coef0: Float64, old_items: Bool) -> PCSQueryRequest:
+              gamma: Float64, coef0: Float64) -> PCSQueryRequest:
         return PCSQueryRequest(source, indices, signs, dst, rows, self.features, self.augmented,
-            self.options.components, self.options.degree, Float32(gamma), Float32(coef0), old_items)
+            self.options.components, self.options.degree, Float32(gamma), Float32(coef0))
 
 
 @fieldwise_init
@@ -105,5 +104,6 @@ struct PCSNativeDriver(Copyable, Movable):
         var p: Array[Int, 5] = [request.rows, request.features, request.augmented,
             request.components, request.degree]
         var f: Array[Float64, 2] = [Float64(request.gamma), Float64(request.coef0)]
-        var name = String("pcs") if request.old_items else String("pcs_resident")
-        _ = self.native.run(name, a, p, f)
+        # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+        # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+        _ = self.native.run("pcs_resident", a, p, f)

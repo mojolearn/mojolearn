@@ -112,7 +112,7 @@ def _fit(driver: XnDriver, x_word: Int, codes: List[Int32], rows: Int, unit: Int
     var alpha = xn_f32_word(0.2) if spreading else 0.0
     var request = LpFitRequest(x_word, Int(codes.unsafe_ptr()), Int(fit.dist.unsafe_ptr()),
         Int(fit.codes.unsafe_ptr()), rows, _D, _C, _MARKER, spreading, knn, fit.k, 0 if knn else _RBF,
-        0.0 if knn else 20.0, False, weight, alpha, 0.001, 30 if spreading else 1000, False, False)
+        0.0 if knn else 20.0, False, weight, alpha, 0.001, 30 if spreading else 1000, False)
     var outcome = lp_fit_run(driver, request)
     require(outcome.status == 0, "the fit refused finite rows")
     fit.iterations = outcome.iterations
@@ -128,7 +128,7 @@ def _query(driver: XnDriver, query: Int, fit_x: Int, fit: _Fit, nq: Int, nt: Int
     var predicted = List[Int32](length=nq, fill=0)
     var request = LpQueryRequest(query, fit_x, Int(fit.dist.unsafe_ptr()), 0 if labels else Int(proba.unsafe_ptr()),
         Int(predicted.unsafe_ptr()) if labels else 0, nq, nt, _D, _C, knn, fit.k, 0 if knn else _RBF,
-        0.0 if knn else 20.0, False, labels, False, False)
+        0.0 if knn else 20.0, False, labels, False)
     require(lp_query_run(driver, request) == 0, "the query refused finite rows")
     if not labels:
         return proba^

@@ -5,7 +5,7 @@ core/xneighbors_member.mojo `_rows_fold_op` for the imputer kind; neighbors/knn_
 starting their result from the uploaded X, x_neighbors/nan_cells_device.mojo THE FOLD X WORD).
 
 Claims, per column:
-  device: (case 0, the tiled cell op; case 1, the old-items `knn_impute_cells`; case 2, the missing number 0.5
+  device: (case 0, the tiled cell op; case 1, the same cell op since MOJOLEARN_XN_OLD_ITEMS was deleted 2026-12-02; case 2, the missing number 0.5
           masked, add_indicator) the fit's column masks over the fold word == over the host-gathered rows; the
           transform of the test fold with the query AND the fitted rows as slot words == with both as host rows
           (float32 bits of the whole result, indicator columns included); a test fold with no missing cell
@@ -111,7 +111,7 @@ def _transform(driver: XnDriver, query: Int, fit: _Fit, nq: Int, nt: Int, which:
     var width = _D + len(indicator)
     var out = List[Float32](length=max(nq * width, 1), fill=0.0)
     var request = ImpTransformRequest(query, fit.rows_word, Int(out.unsafe_ptr()), nq, nt, _D, _K, False, which == 2,
-                                      0.5 if which == 2 else nan[DType.float64](), False, which == 1, True)
+                                      0.5 if which == 2 else nan[DType.float64](), False, True)
     imp_transform_run(driver, request, fit.plan, indicator)
     return out^
 

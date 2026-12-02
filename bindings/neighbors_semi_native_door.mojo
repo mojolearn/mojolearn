@@ -12,7 +12,7 @@
 # typed requests on the image's native descriptor entry, no Python object,
 # the GIL released once) and PACK (this file: refusals of deferred status
 # words, publication). Import-time switches the Python module read once
-# (MOJOLEARN_XN_OLD_ITEMS, MOJOLEARN_XN_UNFUSED_KNN) are read from the
+# (MOJOLEARN_XN_UNFUSED_KNN) are read from the
 # context, where the module put them at its import.
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments, xn_module, xn_is_module
 from providers.python.pcs_rng_pyapi_pack import pcs_seed, _pcs_connect
@@ -549,12 +549,9 @@ def _lp_fit(model: PythonObject, args: PythonObject, context: PythonObject) rais
     var gamma = Float64(0.0)
     var raw = False
     var unfused = False
-    var old_items = False
     if knn:
         k = xn_semi_knn_k(_semi_int(family_field(fields, "n_neighbors")), n)
         unfused = _semi_truth(context["family_xn_semi_unfused_knn"])
-        if not unfused:
-            old_items = _semi_truth(context["family_svc_xn_old_items"])
     else:
         if not _semi_eq(kernel, PythonObject("rbf")):
             raise Error("NotImplementedError: " + String(py_type(model).__name__) + ": kernel=" + family_repr(kernel)
@@ -566,15 +563,13 @@ def _lp_fit(model: PythonObject, args: PythonObject, context: PythonObject) rais
         # Laplacian; the raw affinity under the image's classical-normalization switch.
         var flag = family_call(b.getattr, xn_module(binding), PythonObject("x_neighbors_classical_graph_normalization"), PythonObject(None))
         raw = flag is not None and _semi_truth(family_call(flag))
-        if spreading and not raw:
-            old_items = _semi_truth(context["family_svc_xn_old_items"])
     var tol = _semi_float(family_field(fields, "tol"))
     var max_iter = _semi_int(family_field(fields, "max_iter"))
     var alpha = _lp_alpha_f32(fields, spreading)
     var final = _semi_out(Python.tuple(n, nc), "<f4", context)
     var labels = _semi_out(Python.tuple(n), "<i4", context)
     var request = LpFitRequest(_semi_at(x), _semi_at(codes), _semi_at(final), _semi_at(labels), n, d, nc, marker,
-                               spreading, knn, k, kind, gamma, raw, weight, alpha, tol, max_iter, unfused, old_items)
+                               spreading, knn, k, kind, gamma, raw, weight, alpha, tol, max_iter, unfused)
     var connection = LofConnection(binding)
     var outcome = LpFitOutcome()
     # RUN: the label step, the graph and the loop as one resident operation

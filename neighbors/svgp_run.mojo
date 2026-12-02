@@ -80,8 +80,6 @@ struct SvgpQueryRequest(Copyable, Movable):
     # `q` (nq x d): the admitted float32 queries; `z` (m x d), `alpha` (m),
     # `c` (m x m): the fitted arrays. `mean` (nq float32) is always written;
     # `variance` (nq float32) by `kind` (0 with SVGP_VARIANCE_NONE).
-    # `old_items`: the import-time arm MOJOLEARN_XN_OLD_ITEMS (the operation
-    # chain in place of the fused `svgp_predict`).
     var q: Int
     var z: Int
     var alpha: Int
@@ -95,7 +93,6 @@ struct SvgpQueryRequest(Copyable, Movable):
     var kernel_variance: Float64
     var noise_variance: Float64
     var kind: Int
-    var old_items: Bool
 
 
 def svgp_query_run(driver: XnDriver, request: SvgpQueryRequest) raises:
@@ -105,7 +102,9 @@ def svgp_query_run(driver: XnDriver, request: SvgpQueryRequest) raises:
     # the latent variance lands in scratch unless it is the public result
     var latent_scratch = xn_scratch_f32(0 if request.kind == SVGP_VARIANCE_LATENT else nq)
     var latent = request.variance if request.kind == SVGP_VARIANCE_LATENT else _f32_at(latent_scratch)
-    if not request.old_items and nq != 0:
+    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+    if nq != 0:
         # the fused chain: Ksu, the mean and the variance per row tile
         _ = xn_request_run(driver, xn_svgp_predict_request(request.q, request.z, request.alpha, request.c,
                                                            request.mean, latent, nq, m, request.d, request.gamma,

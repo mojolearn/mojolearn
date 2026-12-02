@@ -20,10 +20,6 @@ def xprep_profile_on() -> Bool:
     return env_is_once["MojolearnEnvXprepProfileOnV1"]("MOJOLEARN_XPREP_PROFILE", "1", False)
 
 
-def xn_old_items_on() -> Bool:
-    """MOJOLEARN_XN_OLD_ITEMS == "1": the x_neighbors old item lists."""
-    return env_is_once["MojolearnEnvXnOldItemsOnV1"]("MOJOLEARN_XN_OLD_ITEMS", "1", False)
-
 
 def xprep_r3_off_text() -> String:
     """MOJOLEARN_XPREP_R3_OFF's raw text ("" when unset): the R3 transport names turned off."""

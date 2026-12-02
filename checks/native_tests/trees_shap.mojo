@@ -1988,7 +1988,7 @@ def test_agnostic_label_propagation() raises:
         dist[2 * j] = a
         dist[2 * j + 1] = Float32(1.0) - a
     var request = LpQueryRequest(0, Int(fit.unsafe_ptr()), Int(dist.unsafe_ptr()), 0, 0, 0, _LP_FIT, LR_D, 2, False,
-                                 0, _LP_RBF, _LP_GAMMA, False, False, False, False)
+                                 0, _LP_RBF, _LP_GAMMA, False, False, False)
     var driver = XnDriver(xn_native_v1)
     var x = f.x.copy()
     var bg = f.bg.copy()

@@ -13,7 +13,6 @@ from mojolearn.tests._typed_input import f32_dense as _f32, f32_1d as _f32_1d, i
 
 # Local copies of the product's python/mojolearn/_expansion_neighbors.py A/B flags (import-time values).
 _UNCOMPACT_IMPUTE = os.environ.get("MOJOLEARN_XN_UNCOMPACT_IMPUTE", "") == "1"
-_OLD_ITEMS = os.environ.get("MOJOLEARN_XN_OLD_ITEMS", "") == "1"
 
 
 def _take_cols(self, X, cols):
@@ -396,7 +395,7 @@ class LegacyKNNImputer(KNNImputer):
             cells, _, nc = self._nan_cells(X)        # lane/neural-pass71: no Python walk
             out = X.copy()
             if nc:
-                self._op("knn_impute_cells" if _OLD_ITEMS else "knn_impute_tiled",
+                self._op("knn_impute_tiled",
                          [(cells, 0), (X, 0), (self._fit_X, 0), (out, 1)],
                          (n, m, d, k, 1 if self.weights == "distance" else 0, nc))
         keep = [f for f in range(d) if self._valid[f]]  # glue: column masks over the d features

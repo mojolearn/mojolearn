@@ -25,11 +25,10 @@ struct LofFitRequest(Copyable, Movable):
     var features: Int
     var neighbors: Int
     var unfused: Bool
-    var old_items: Bool
     var auto: Bool
     var contamination: Float64
 
-    def __init__(out self, x: Int, rows: Int, features: Int, neighbors: Int, unfused: Bool, old_items: Bool,
+    def __init__(out self, x: Int, rows: Int, features: Int, neighbors: Int, unfused: Bool,
                  auto: Bool, contamination: Float64):
         self.x = x
         self.distances = 0
@@ -39,7 +38,6 @@ struct LofFitRequest(Copyable, Movable):
         self.features = features
         self.neighbors = neighbors
         self.unfused = unfused
-        self.old_items = old_items
         self.auto = auto
         self.contamination = contamination
 
@@ -60,7 +58,7 @@ def lof_fit_run(driver: XnDriver, request: LofFitRequest) raises -> LofFitOutcom
     non-zero finite word stops after the root distances, as the door did."""
     var outcome = LofFitOutcome()
     var n = request.rows
-    var plan = lof_plan(n, n, request.features, request.neighbors, True, request.unfused, request.old_items)
+    var plan = lof_plan(n, n, request.features, request.neighbors, True, request.unfused)
     outcome.status = plan.select(driver, request.x, request.x)
     plan.roots(driver, request.distances)
     if outcome.status != 0:
@@ -98,13 +96,12 @@ struct LofQueryRequest(Copyable, Movable):
     var neighbors: Int
     var fit_rows: Int
     var unfused: Bool
-    var old_items: Bool
     var kind: Int
     var shift: Float64
 
     def __init__(out self, query: Int, fit_x: Int, fit_distances: Int, fit_densities: Int, rows: Int,
                  reference_rows: Int, features: Int, neighbors: Int, fit_rows: Int, unfused: Bool,
-                 old_items: Bool, kind: Int, shift: Float64):
+                 kind: Int, shift: Float64):
         self.query = query
         self.fit_x = fit_x
         self.fit_distances = fit_distances
@@ -116,7 +113,6 @@ struct LofQueryRequest(Copyable, Movable):
         self.neighbors = neighbors
         self.fit_rows = fit_rows
         self.unfused = unfused
-        self.old_items = old_items
         self.kind = kind
         self.shift = shift
 
@@ -126,7 +122,7 @@ def lof_query_run(driver: XnDriver, request: LofQueryRequest) raises -> Int:
     `request.kind`, into `request.dst`. Returns the deferred finite word of
     the neighbor query; on a non-zero word nothing is written."""
     var plan = lof_plan(request.rows, request.reference_rows, request.features, request.neighbors, False,
-                        request.unfused, request.old_items)
+                        request.unfused)
     var status = plan.query_neighbors(driver, request.query, request.fit_x)
     if status != 0:
         return status

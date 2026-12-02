@@ -996,7 +996,6 @@ def _svgp_query(model: PythonObject, args: PythonObject, kind: Int,
     var m = Int(py=z.shape[0])
     var nq = Int(py=q.shape[0])
     var d = Int(py=q.shape[1])
-    var old_items = _truth(context["family_svc_xn_old_items"])
     var alpha = _attr(model, "_alpha")
     var c = _attr(model, "_C")
     var gamma = _svgp_gamma(model)
@@ -1011,7 +1010,7 @@ def _svgp_query(model: PythonObject, args: PythonObject, kind: Int,
         variance = family_array(Python.tuple(nq), "<f4", context)
         variance_at = _addr(variance)
     var request = SvgpQueryRequest(_addr(q), _addr(z), _addr(alpha), _addr(c), _addr(mean), variance_at, nq, m, d,
-                                   gamma, kernel_variance, noise_variance, kind, old_items)
+                                   gamma, kernel_variance, noise_variance, kind)
     var connection = LofConnection(binding)
     # RUN
     with GILReleased(Python()):

@@ -16,7 +16,7 @@ from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_
 from neighbors.neighbors_semi_run import (
     xn_semi_sqdist_request, xn_semi_knn_select_request, xn_semi_knn_sq_request, xn_lp_knn_graph_request,
     xn_lp_knn_product_request, xn_semi_matmul_request, xn_semi_rbf_request, xn_semi_row_normalize_request,
-    xn_semi_row_argmax_request, xn_lp_laplacian_request, xn_lp_col_degree_request, xn_lp_laplacian_deg_request,
+    xn_semi_row_argmax_request, xn_lp_col_degree_request, xn_lp_laplacian_deg_request,
     xn_lp_labels_request, xn_lp_clamp_request, xn_lp_mode, xn_lp_iterate_knn_request, xn_lp_iterate_request,
     xn_lp_iterations, xn_lp_loop_ns, xn_lp_dense_proba_request,
 )
@@ -35,10 +35,9 @@ def _i32_at(values: List[Int32]) -> Int:
 
 
 def lp_knn_indices_run(driver: XnDriver, q: Int, r: Int, n: Int, m: Int, d: Int, k: Int, unfused: Bool,
-                       old_items: Bool, status: Int, idx: Int) raises:
+                       status: Int, idx: Int) raises:
     """`_XNeighbors._knn_sq(Q, R, k, False)`'s indices into `idx` (n x k
-    int32): the fused `knn_sq_tiled` (`knn_sq` under MOJOLEARN_XN_OLD_ITEMS),
-    or `sqdist` then `knn_select` under MOJOLEARN_XN_UNFUSED_KNN. `status`:
+    int32): the fused `knn_sq_tiled`, or `sqdist` then `knn_select` under MOJOLEARN_XN_UNFUSED_KNN. `status`:
     the address of Q's finite status word, answered by the first operation."""
     var dist = xn_scratch_f32(n * k)
     if unfused:
@@ -47,7 +46,7 @@ def lp_knn_indices_run(driver: XnDriver, q: Int, r: Int, n: Int, m: Int, d: Int,
         _ = xn_request_run(driver, xn_semi_knn_select_request(_f32_at(dmat), _f32_at(dist), idx, n, m, k))
         _ = dmat^
     else:
-        _ = xn_request_run(driver, xn_semi_knn_sq_request(old_items, q, r, _f32_at(dist), idx, n, m, d, k, status))
+        _ = xn_request_run(driver, xn_semi_knn_sq_request(q, r, _f32_at(dist), idx, n, m, d, k, status))
     _ = dist^
 
 
@@ -62,8 +61,9 @@ struct LpFitRequest(Copyable, Movable):
     # `gamma`); `raw`: the image keeps the raw affinity (the
     # classical-normalization switch). `weight`: the clamp weight of the
     # label step; `alpha`: the float32 word of the loop (0.0 for
-    # propagation). `unfused` / `old_items`: the import-time arms
-    # MOJOLEARN_XN_UNFUSED_KNN and MOJOLEARN_XN_OLD_ITEMS.
+    # propagation). `unfused`: the import-time arm MOJOLEARN_XN_UNFUSED_KNN.
+    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
     var x: Int
     var codes: Int
     var final: Int
@@ -83,7 +83,6 @@ struct LpFitRequest(Copyable, Movable):
     var tol: Float64
     var max_iter: Int
     var unfused: Bool
-    var old_items: Bool
 
 
 struct LpFitOutcome(Copyable, Movable):
@@ -124,7 +123,7 @@ def lp_fit_run(driver: XnDriver, request: LpFitRequest) raises -> LpFitOutcome:
     if request.knn:
         var idx = xn_scratch_i32(n * k)
         lp_knn_indices_run(driver, request.x, request.x, n, n, request.features, k, request.unfused,
-                           request.old_items, _i32_at(status), _i32_at(idx))
+                           _i32_at(status), _i32_at(idx))
         outcome.status = Int(status[0])
         if outcome.status == 0:
             _ = xn_request_run(driver, xn_lp_knn_graph_request(_i32_at(idx), _i32_at(cols), _f32_at(vals), n, n, k,
@@ -139,8 +138,6 @@ def lp_fit_run(driver: XnDriver, request: LpFitRequest) raises -> LpFitOutcome:
             dense = _f32_at(graph)
             if not request.spreading:
                 _ = xn_request_run(driver, xn_semi_row_normalize_request(_f32_at(affinity), dense, n, n))
-            elif request.old_items:
-                _ = xn_request_run(driver, xn_lp_laplacian_request(_f32_at(affinity), dense, n))
             else:
                 var deg = xn_scratch_f32(n)
                 _ = xn_request_run(driver, xn_lp_col_degree_request(_f32_at(affinity), _f32_at(deg), n))
@@ -209,7 +206,6 @@ struct LpQueryRequest(Copyable, Movable):
     var fused: Bool
     var want_labels: Bool
     var unfused: Bool
-    var old_items: Bool
 
 
 def lp_query_fused(request: LpQueryRequest) -> Bool:
@@ -249,7 +245,7 @@ def lp_query_run(driver: XnDriver, request: LpQueryRequest) raises -> Int:
         var k = request.neighbors
         var idx = xn_scratch_i32(nq * k)
         lp_knn_indices_run(driver, request.q, request.fit_x, nq, n, request.features, k, request.unfused,
-                           request.old_items, _i32_at(status), _i32_at(idx))
+                           _i32_at(status), _i32_at(idx))
         if status[0] == 0:
             var cols = xn_scratch_i32(nq * k)
             var vals = xn_scratch_f32(nq * k)

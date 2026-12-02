@@ -26,7 +26,6 @@ from bindings.neighbors_ann_native_door import neighbors_ann_operation
 from bindings.fingerprint_native_door import fingerprint_operation
 from bindings.neighbors_spatial_native_door import neighbors_spatial_operation
 from bindings.radius_estimators_door import radius_estimators_operation
-from core.env_switches import xn_old_items_on
 
 
 from bindings.neighbors_native_unpack import (
@@ -48,9 +47,10 @@ def _pcs_transform(settings: PythonObject, binding: PythonObject, x: ArrayMetada
     var bit_hash = _pcs_hash(family_field(settings, "bitHash_"), plan.options.degree, "bitHash_", context, bit_pin)
     plan.admit_hash_widths(index_hash.source.cols, bit_hash.source.cols)
     var dst = pcs_output(plan.output_shape(x.source.rows), context)
-    var old_items = xn_old_items_on()
+    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
     var request = plan.query(x.source.addr, index_hash.source.addr, bit_hash.source.addr,
-        Int(py=classical_address(dst)), x.source.rows, gamma, coef0, old_items)
+        Int(py=classical_address(dst)), x.source.rows, gamma, coef0)
     try:
         pcs_run_query(binding, request)
     finally:

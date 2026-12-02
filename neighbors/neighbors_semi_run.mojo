@@ -85,11 +85,12 @@ def xn_semi_knn_select_request(dmat: Int, dist: Int, idx: Int, n: Int, m: Int, k
     return XnOpRequest("knn_select", [dmat, dist, idx], [n, m, k, 0], List[Float64]())
 
 
-def xn_semi_knn_sq_request(old_items: Bool, q: Int, r: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int,
+# TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+# Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+def xn_semi_knn_sq_request(q: Int, r: Int, dist: Int, idx: Int, n: Int, m: Int, d: Int, k: Int,
                            status: Int) -> XnOpRequest:
-    """The fused `knn_sq_tiled` (`knn_sq` under MOJOLEARN_XN_OLD_ITEMS)."""
-    var name = String("knn_sq") if old_items else String("knn_sq_tiled")
-    return XnOpRequest(name, [q, r, dist, idx], [n, m, d, k, 0, status], List[Float64]())
+    """The fused `knn_sq_tiled`."""
+    return XnOpRequest("knn_sq_tiled", [q, r, dist, idx], [n, m, d, k, 0, status], List[Float64]())
 
 
 def xn_lp_knn_graph_request(idx: Int, cols: Int, vals: Int, n: Int, n_reference: Int, k: Int,
@@ -121,8 +122,6 @@ def xn_semi_row_argmax_request(m: Int, codes: Int, n: Int, c: Int) -> XnOpReques
     return XnOpRequest("row_argmax", [m, codes], [n, c], List[Float64]())
 
 
-def xn_lp_laplacian_request(a: Int, g: Int, n: Int) -> XnOpRequest:
-    return XnOpRequest("ls_laplacian", [a, g], [n], List[Float64]())
 
 
 def xn_lp_col_degree_request(a: Int, deg: Int, n: Int) -> XnOpRequest:

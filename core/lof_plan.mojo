@@ -46,7 +46,6 @@ struct LofPlan(Movable):
     var neighbors: Int
     var exclude_self: Bool
     var unfused: Bool
-    var old_items: Bool
     var squared: List[Float32]
     var indices: List[Int32]
     var distances: List[Float32]
@@ -55,14 +54,13 @@ struct LofPlan(Movable):
     var decisions: List[Float32]
 
     def __init__(out self, rows: Int, reference_rows: Int, features: Int,
-        neighbors: Int, exclude_self: Bool, unfused: Bool = False, old_items: Bool = False):
+        neighbors: Int, exclude_self: Bool, unfused: Bool = False):
         self.rows = rows
         self.reference_rows = reference_rows
         self.features = features
         self.neighbors = neighbors
         self.exclude_self = exclude_self
         self.unfused = unfused
-        self.old_items = old_items
         self.squared = List[Float32]()
         self.indices = List[Int32]()
         self.distances = List[Float32]()
@@ -90,7 +88,9 @@ struct LofPlan(Movable):
             var a: Array[Int, 4] = [query, reference, lof_f32_address(self.squared), lof_i32_address(self.indices)]
             var p: Array[Int, 6] = [self.rows, self.reference_rows, self.features,
                 self.neighbors, Int(self.exclude_self), Int(status.unsafe_ptr())]
-            _ = driver.run("knn_sq" if self.old_items else "knn_sq_tiled", a, p, f)
+            # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+            # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+            _ = driver.run("knn_sq_tiled", a, p, f)
         return Int(status[0])
 
     def roots(mut self, driver: XnDriver, dst: Int) raises:

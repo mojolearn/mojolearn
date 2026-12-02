@@ -23,13 +23,12 @@ def _model():
     return LocalOutlierFactor(n_neighbors=2, novelty=True).fit(_data())
 
 
-@pytest.mark.parametrize("unfused,old_items", [(False, False), (False, True), (True, False)])
-def test_lof_runtime_ignores_replaced_legacy_numerical_entries(monkeypatch, unfused, old_items):
+@pytest.mark.parametrize("unfused", [False, True])
+def test_lof_runtime_ignores_replaced_legacy_numerical_entries(monkeypatch, unfused):
     _model()
     context = shared_context()
     module = context["family_binding_connections"]["_mojolearn_x_neighbors"]["identical"][0]
     monkeypatch.setitem(context["family_xn_loc_flags"], "unfused_knn", unfused)
-    monkeypatch.setitem(context["family_xn_loc_flags"], "old_items", old_items)
     called = []
 
     def old_entry(*args):

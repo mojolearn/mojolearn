@@ -129,16 +129,16 @@ def fixture(unit: Int) raises:
         require(not nc_proba_wide(narrow, False), "float32 probabilities")
     elif unit == 4:
         # LocalOutlierFactor requests
-        var fit = LofFitRequest(21, 9, 4, 3, False, True, True, 0.0)
+        var fit = LofFitRequest(21, 9, 4, 3, False, True, 0.0)
         require(fit.x == 21 and fit.rows == 9 and fit.features == 4 and fit.neighbors == 3 and not fit.unfused
-                and fit.old_items and fit.auto and fit.distances == 0 and fit.densities == 0 and fit.scores == 0,
+                and fit.auto and fit.distances == 0 and fit.densities == 0 and fit.scores == 0,
                 "fit request")
         var outcome = LofFitOutcome()
         require(outcome.status == 0 and outcome.offset == LOF_AUTO_OFFSET, "fit outcome default")
-        var query = LofQueryRequest(1, 2, 3, 4, 5, 9, 4, 3, 9, True, False, LOF_RESULT_LABELS, 1.5)
+        var query = LofQueryRequest(1, 2, 3, 4, 5, 9, 4, 3, 9, True, LOF_RESULT_LABELS, 1.5)
         require(query.query == 1 and query.fit_x == 2 and query.fit_distances == 3 and query.fit_densities == 4
                 and query.rows == 5 and query.reference_rows == 9 and query.features == 4 and query.neighbors == 3
-                and query.fit_rows == 9 and query.unfused and not query.old_items
+                and query.fit_rows == 9 and query.unfused
                 and query.kind == LOF_RESULT_LABELS and query.shift == 1.5 and query.dst == 0, "query request")
     elif unit == 5:
         # RadiusNeighbors request and count

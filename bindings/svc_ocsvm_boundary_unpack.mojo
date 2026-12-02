@@ -28,7 +28,7 @@ from bindings.family_common_pack import (
 from core.admitted_convert import admitted_convert_vector
 from bindings.gp_svm_records_door import ocsvm_coef_reused, ocsvm_coef_remember
 from bindings.gp_svm_gp_state_door import gp_x_known
-from bindings.svc_common_unpack import svc_builtins, svc_field, svc_float, svc_int, svc_truthy
+from bindings.svc_common_unpack import svc_builtins, svc_field, svc_float, svc_int
 from svm.svc_ocsvm_native_run import (
     OcFitRequest, OcQueryRequest, OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR,
     OC_QUERY_FUSED_LABELS, OC_QUERY_KERNEL_PRODUCT, OC_QUERY_GRAM_PRECOMPUTED, OC_QUERY_GRAM_KERNEL,
@@ -274,7 +274,9 @@ def oc_query_unpack(model: PythonObject, binding: PythonObject, source: PythonOb
     var support = OcIndexPin(PythonObject(None), List[Int32](), 0, 0)
     request.rows = nq
     request.supports = n_sv
-    if not precomputed and n_sv > 0 and nq > 0 and not svc_truthy(py_item(context, nk[].k_family_svc_xn_old_items)):
+    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
+    # Restore: git apply experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch
+    if not precomputed and n_sv > 0 and nq > 0:
         request.degree = _oc_int(svc_field(fields, nk[].k_degree, "degree"), context)
         request.gamma = _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context)
         request.coef0 = _oc_float(svc_field(fields, nk[].k_coef0, "coef0"), context)
