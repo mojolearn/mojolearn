@@ -134,10 +134,9 @@ struct MselSplitRoute(ImplicitlyCopyable, Movable):
 
     `store` (lane vdf-scope-split2, 2026-11-24): the program image has a
     resident input store on its range route (bindings/arena_prog_run.mojo
-    `MetricRoute.store`, read once by UNPACK with the range switch), so a
-    program input may be a slot of that store (`MselProgSlot`). False for
-    the host column, a CPU-only install, `MOJOLEARN_ARENA_RANGES=0` and the
-    four-word form.
+    `MetricRoute.store`, read once by UNPACK), so a program input may be a
+    slot of that store (`MselProgSlot`). False for the host column, a
+    CPU-only install and the four-word form.
 
     REMOVED (lane vdf-scope-split2, 2026-11-24): the base helper table entry
     `base`. Its last splitter calls were StratifiedKFold's past-bounds

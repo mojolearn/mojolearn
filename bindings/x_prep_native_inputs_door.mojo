@@ -374,7 +374,7 @@ def _values(source: PythonObject, context: PythonObject, force_host_rows: Bool =
         # caller's own ranges path, bindings/x_prep_native_owner_door.mojo
         # `xprep_values`). The process question this function used to ask for
         # a caller that did not (the context's vendor word, the run-time
-        # switch MOJOLEARN_ARENA_RANGES) and the unretained host gather it
+        # switch MOJOLEARN_ARENA_RANGES, deleted 2026-12-02) and the unretained host gather it
         # selected had no caller left and are removed (lane dw-prep, round 3):
         # a row selection here is the host snapshot, on every device.
         if fold.dtype == "":

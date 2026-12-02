@@ -13,10 +13,6 @@ process it starts (python/mojolearn/tests/_fresh_env.py).
 from core.env_int_once import env_int_once, env_is_once, env_text_once
 
 
-def arena_ranges_on() -> Bool:
-    """MOJOLEARN_ARENA_RANGES: unset or anything but "0" (stripped): the ranges runner."""
-    return not env_is_once["MojolearnEnvArenaRangesOffV1"]("MOJOLEARN_ARENA_RANGES", "0", True)
-
 
 def xprep_blocked_on() -> Bool:
     """MOJOLEARN_XPREP_BLOCKED: unset or anything but "0" (stripped): the blocked folds."""

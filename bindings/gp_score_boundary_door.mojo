@@ -10,7 +10,6 @@ from bindings.family_common_pack import family_array
 from bindings.classical_arrays_door import classical_address
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item
-from core.env_switches import arena_ranges_on
 
 
 struct GPRPredictionRoom(Movable):
@@ -61,12 +60,13 @@ def gpr_score_result(values: GPRScoreValues, target: PythonObject, cpu_metrics: 
         factory = py_item(entries, nk[].k_metrics_program_native_api_v1)
     var provider = neural_descriptor_connect_factory_once(factory, String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
-    var ranges = arena_ranges_on()
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
     var result = Float64(0.0)
     var py = Python()
     try:
         with GILReleased(py):
-            result = gp_r2_value(program.run(entry, ranges))
+            result = gp_r2_value(program.run(entry, True))
     finally:
         _ = provider
         _ = entries

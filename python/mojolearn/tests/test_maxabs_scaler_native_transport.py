@@ -24,14 +24,10 @@ def _ranges():
 
 
 @pytest.mark.parametrize('off', ['', 'work', 'mapped', 'view', 'all'])
-@pytest.mark.parametrize('ranges', ['0', '1'])
-@pytest.mark.parametrize('blocked', ['0', '1'])
-def test_transport_switches_preserve_full_public_result(off, ranges, blocked):
-    # The switches are read once per process: each arm runs in a process that has them.
-    expected = fresh_value(__name__, '_transport_bytes', {
-        'MOJOLEARN_XPREP_BLOCKED': blocked, 'MOJOLEARN_XPREP_R3_OFF': 'all', 'MOJOLEARN_ARENA_RANGES': '0'}, False)
-    actual = fresh_value(__name__, '_transport_bytes', {
-        'MOJOLEARN_XPREP_BLOCKED': blocked, 'MOJOLEARN_XPREP_R3_OFF': off, 'MOJOLEARN_ARENA_RANGES': ranges}, True)
+def test_transport_switches_preserve_full_public_result(off):
+    # The switch is read once per process: each arm runs in a process that has it.
+    expected = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': 'all'}, False)
+    actual = fresh_value(__name__, '_transport_bytes', {'MOJOLEARN_XPREP_R3_OFF': off}, True)
     assert actual == expected
 
 
@@ -45,7 +41,7 @@ def _transport_bytes(audited):
 
 @pytest.mark.parametrize('rows', [False, True])
 def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkeypatch, request):
-    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1', 'MOJOLEARN_XPREP_R3_OFF': None}):
+    if not fresh_node(request, {'MOJOLEARN_XPREP_R3_OFF': None}):
         return
     binding = _ranges()
     base = Array.from_list([[1.,2.],[3.,4.],[5.,6.]], '<f4')
@@ -79,8 +75,6 @@ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkey
 
 @pytest.mark.parametrize('resident', [False, True])
 def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(resident, monkeypatch, request):
-    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
-        return
     binding = _ranges()
     base = Array.from_list([[1.,2.],[3.,4.]], '<f4')
     source = _arena_io.DeviceRows(base, Array.from_list([99], '<i8'), None)
@@ -104,8 +98,6 @@ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(res
 
 @pytest.mark.parametrize('primary_failure', [False, True])
 def test_every_owned_release_is_attempted_and_primary_error_is_retained(primary_failure, monkeypatch, request):
-    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
-        return
     binding = _ranges()
     from mojolearn import _expansion_prep
     entries = _expansion_prep._MAXABS_CONTEXT['scaler_bindings'][_backend._DEFAULT_MODE]
@@ -177,8 +169,6 @@ def test_resident_scope_caches_are_native_and_reach_no_class_hook(hook, monkeypa
     # for them): a hook on the public class is never reached. The old cache
     # class context key and its foreign-class cases are gone (2026-11-21,
     # arena unit E).
-    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
-        return
     binding = _ranges()
     calls = []
     def forbidden(*args):

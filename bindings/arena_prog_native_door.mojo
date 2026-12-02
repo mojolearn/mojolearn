@@ -39,7 +39,7 @@ from bindings.native_loaded_module_door import native_loaded_module, native_name
 from bindings.py_cpython_table import cpython_table
 from bindings.p3_array_arena_records_unpack import P3_DICT_NATIVE_STRING_KEYS, p3_dict_admitted, p3_dict_admit
 from bindings.arena_prog_run import (
-    _add_input, _merge_pairs, _whole_arena_spans, _pad, MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run,
+    _add_input, _merge_pairs, _pad, MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run,
     metric_input_temp, metric_input_source,
 )
 from bindings.x_metrics_resident_door import (
@@ -50,7 +50,7 @@ from core.native_descriptor_call import native_descriptor_call
 from std.python._cpython import GILReleased
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT, MP_CAPABILITIES, MP_HAS_STORE
-from core.env_switches import arena_ranges_on, xprep_profile_on
+from core.env_switches import xprep_profile_on
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime INT32_MAX = 2147483647
@@ -272,14 +272,12 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
     var arena = _store(host_words, "f", True, context)
     var base = Int(py=arena[1])
     var t_alloc = Int(perf_counter_ns()) if profile else 0
-    # `range_entry`: the image has the range runner, the only entry that reads a store slot. The switch
-    # (`ranges`) is a measurement A/B arm: with it off, a device-resident input (a slot the scope keeps, the
-    # fold rows gathered on the device) is still read from its slot, through the range runner's whole-arena
-    # form below, so the arms differ only in what the switch decides (lane vdf-tail-b, as vdf-xm-wire4 did for
-    # x_metrics; was: the off arm copied resident inputs from the host and gathered DeviceRows on the host).
+    # `range_entry`: the image has the range runner, the only entry that reads a store slot; it runs every
+    # program it can take (`ranges`).
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
     var range_entry = (dev_scratch or sc == 0) and py_get(entries, "x_prep_run_ranges") is not None
-    var ranges = range_entry and arena_ranges_on()
-    var any_slot = False
+    var ranges = range_entry
     # TOMBSTONE: MOJOLEARN_XPREP_FAST_DIRECT_OFF (B arm loses: host-arena staging of large inputs; A/B abn9 NVIDIA L40S, 48 cells 0.96-17.38 arm/base, median 1.75, 34 slower) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
     # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_DIRECT_OFF.patch; record in docs/TOMBSTONES.md.
     var direct_ok = py_get(entries, "x_prep_dev_put") is not None and py_get(entries, "x_prep_dev_free") is not None
@@ -349,8 +347,6 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
                 # the copy reads `value` by address (a converted DeviceRows' host values have no other owner):
                 # named again so it outlives the copy (lane lastuse-addr-arg)
                 _ = value
-            if src >= 0:
-                any_slot = True
             _add_input(ins, off, off + size, src)
             if not is_inout:
                 _ = py_call(in_spans.append, Python.tuple(off, off + size))
@@ -369,33 +365,24 @@ def _prep_run_impl(prog: PythonObject, mode: PythonObject, context: PythonObject
         py_setitem(fields, "_out", PythonObject(None))
         py_setitem(fields, "_out_at", obase)
         t_in = Int(perf_counter_ns()) if profile else 0
-        # The off arm with a slot input (`any_slot` without `ranges`): the range runner's whole-arena form, every
-        # host word of the arena up (as the off arm's entries upload it) except the slot spans, which are copied
-        # device to device, and the whole arena back (the off arm's download).
-        var whole_slots = any_slot and not ranges
-        if ranges or whole_slots:
+        if ranges:
             # the shared ranges runner (x_prep/arena_io.mojo): the inputs go up,
             # the rest of the host arena starts zero on the device, and
             # everything but the inputs (and the in-out inputs) comes back
-            var outs: List[Int32]
-            if whole_slots:
-                ins = _whole_arena_spans(ins, ha)
-                outs = [Int32(0), Int32(ha), Int32(-1), Int32(1)]
-            else:
-                var pairs = List[Int]()
-                var at = 0
-                for i in range(len(ins) // 3):  # driver-loop: complement of the input ranges over the host arena
-                    var lo = Int(ins[3 * i])
-                    if lo > at:
-                        pairs.append(at)
-                        pairs.append(lo)
-                    at = max(at, Int(ins[3 * i + 1]))
-                if at < ha:
+            var pairs = List[Int]()
+            var at = 0
+            for i in range(len(ins) // 3):  # driver-loop: complement of the input ranges over the host arena
+                var lo = Int(ins[3 * i])
+                if lo > at:
                     pairs.append(at)
-                    pairs.append(ha)
-                for j in range(len(inout_pairs)):  # driver-loop: the in-out input ranges come back too
-                    pairs.append(inout_pairs[j])
-                outs = _merge_pairs(pairs^)
+                    pairs.append(lo)
+                at = max(at, Int(ins[3 * i + 1]))
+            if at < ha:
+                pairs.append(at)
+                pairs.append(ha)
+            for j in range(len(inout_pairs)):  # driver-loop: the in-out input ranges come back too
+                pairs.append(inout_pairs[j])
+            var outs = _merge_pairs(pairs^)
             var n_in = len(ins) // 3
             var n_out = len(outs) // 4
             var ia = _pad(ins.copy(), [Int32(0), Int32(0), Int32(-1)])
@@ -518,8 +505,7 @@ def metrics_run_plan_slots(plan: MetricProgramPlan, inputs: List[PythonObject], 
     DeviceRows input is gathered on the device out of
     its once-put base, and a host input the active `resident()` scope keeps
     is read from its device copy; both reach the program as store slots,
-    copied device to device, on either arm of `MOJOLEARN_ARENA_RANGES` (lane
-    vdf-xm-wire4). Elsewhere (host column, CPU-only install) a DeviceRows
+    copied device to device (lane vdf-xm-wire4). Elsewhere (host column, CPU-only install) a DeviceRows
     input is its host base's rows, as before. The slots this run put or gathered are freed after it, newest
     first, even on error.
 
@@ -644,19 +630,17 @@ struct MetricRoutePin(Movable):
 def metric_route_of(entries: PythonObject) raises -> MetricRoutePin:
     """UNPACK of the program runner of one connected x_metrics image
     (`entries`): its program entry (connected once per factory) and the two
-    range switches. The one place they are read for every runner."""
+    range routes. The one place they are read for every runner."""
     var provider = neural_descriptor_connect_factory_once(entries["metrics_program_native_api_v1"],
         String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
-    var has_ranges = py_get(entries, "x_metrics_run_ranges") is not None
-    var ranges = arena_ranges_on() and has_ranges
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    var ranges = py_get(entries, "x_metrics_run_ranges") is not None
     var output_ranges = py_get(entries, "x_metrics_run_out") is not None
     # The image's resident input store (lane vdf-xm-transport): read once
-    # here, never per input. Lane vdf-xm-wire4: on either arm of the range
-    # switch (the off arm reads a slot through the whole-arena slot form,
-    # bindings/arena_prog_run.mojo `metrics_plan_execute`); it was gated on
-    # the switch, which refused resident inputs inside resident() on the off arm.
-    var store = has_ranges and (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_STORE) != 0
+    # here, never per input.
+    var store = ranges and (native_descriptor_call(entry, MP_CAPABILITIES, [], [], []) & MP_HAS_STORE) != 0
     return MetricRoutePin(MetricRoute(entry, ranges, output_ranges, store), provider, entries)
 
 

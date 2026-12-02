@@ -16,8 +16,8 @@ published (admit answers False and the caller keeps its door).
     route's held selection, else resolved and kept), that image's transport
     entry in the route's entry slot, its capabilities and mode bits in
     `route.flags`, and the parameter words of core/naive_bayes_member.mojo.
-    The switches the door reads per fit (MOJOLEARN_ARENA_RANGES,
-    MOJOLEARN_XPREP_BLOCKED, the R3 `work` choice) are read once here.
+    The switches the door reads per fit (MOJOLEARN_XPREP_BLOCKED, the R3
+    `work` choice) are read once here.
   * `naive_bayes_member_pack` (PACK): the fitted attributes the estimator's
     own fit writes (bindings/prep_classify_native_door.mojo `_gnb_publish`,
     `_params`),
@@ -47,7 +47,6 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
-from core.env_switches import arena_ranges_on
 from core.naive_bayes_member import (
     NB_KIND_GAUSSIAN, NB_KIND_MULTINOMIAL, NB_KIND_BERNOULLI, NB_KIND_COMPLEMENT, NB_KIND_CATEGORICAL,
     NB_BLOCK_CATEGORIES, NB_GAUSSIAN_PARAM_HEAD,
@@ -74,7 +73,9 @@ def _route(model: PythonObject, mode: PythonObject, is_blocked: Bool, context: P
         flags |= NB_ROUTE_OUT
     if image.has_scratch:
         flags |= NB_ROUTE_SCRATCH
-    if image.has_ranges and arena_ranges_on():
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    if image.has_ranges:
         flags |= NB_ROUTE_RANGES
     if image.dev_store:
         flags |= NB_ROUTE_DEV_STORE

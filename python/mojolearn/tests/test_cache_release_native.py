@@ -183,8 +183,6 @@ def test_arrow_hidden_python_owner_is_refused_before_finalizer():
 
 @pytest.mark.parametrize('prefix', ['x_prep'])
 def test_resident_scope_exit_frees_scope_caches(prefix, request):
-    if not fresh_node(request, {'MOJOLEARN_ARENA_RANGES': '1'}):
-        return
     binding = _real()
     base = int(binding.x_prep_dev_live())
     x = Array.from_list([[1., 2.], [3., 4.], [5., 6.]], '<f4')

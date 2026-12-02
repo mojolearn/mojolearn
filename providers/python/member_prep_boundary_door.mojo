@@ -81,7 +81,7 @@ from bindings.robust_native_unpack import _truth as robust_truth
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
-from core.env_switches import arena_ranges_on, xprep_blocked_on
+from core.env_switches import xprep_blocked_on
 from core.prep_member import (
     PREP_KIND_ROBUST, PREP_ROBUST_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE,
     PREP_KIND_MAXABS, PREP_MAXABS_PARAM_COUNT, PREP_BLOCK_MAX_ABS,
@@ -145,8 +145,7 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
 def _route_admit(model: PythonObject, entries: PythonObject, context: PythonObject, mut owner: MemberOwner,
     held_caps: XprepCaps, scaler_route: Bool) raises:
     # The x_prep transport entry and its capability bits (the route's held
-    # selection, else read by name), the switch MOJOLEARN_ARENA_RANGES (read
-    # once here; the doors per run) and the preprocessing image's words.
+    # selection, else read by name) and the preprocessing image's words.
     # `scaler_route`: the estimator holds a scaler device route (the scalers);
     # the stateless classes read the table from their entries.
     var caps = held_caps
@@ -157,7 +156,9 @@ def _route_admit(model: PythonObject, entries: PythonObject, context: PythonObje
         flags |= PREP_ROUTE_OUT
     if caps.has_scratch:
         flags |= PREP_ROUTE_SCRATCH
-    if caps.has_ranges and arena_ranges_on():
+    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
+    # Restore: git apply experiments/removed/MOJOLEARN_ARENA_RANGES.patch
+    if caps.has_ranges:
         flags |= PREP_ROUTE_RANGES
     if caps.dev_put:
         flags |= PREP_ROUTE_DEV_PUT

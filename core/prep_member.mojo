@@ -44,9 +44,9 @@ same transport, inout ranges and output region.
 
 Route slots read: `second` the x_prep transport entry; `flags`
 PREP_ROUTE_OUT (x_prep_run_out), PREP_ROUTE_SCRATCH (x_prep_run_scratch),
-PREP_ROUTE_RANGES (x_prep_run_ranges and MOJOLEARN_ARENA_RANGES not 0),
+PREP_ROUTE_RANGES (x_prep_run_ranges),
 PREP_ROUTE_DEV_PUT (x_prep_dev_put and x_prep_dev_free). The switches the
-door reads per call (MOJOLEARN_ARENA_RANGES, MOJOLEARN_XPREP_BLOCKED, the R3
+door reads per call (MOJOLEARN_XPREP_BLOCKED, the R3
 `work` choice) are read once at the caller's UNPACK.
 
 MEMBER_OP_NEW parameters, RobustScaler (Float64 words, 9):
