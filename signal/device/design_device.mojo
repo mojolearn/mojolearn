@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The signal designs on the device (lane gpu-owed-2, 2026-12-02): signal/design_words.mojo's units, one per
+thread; the host column is signal/host/design_host.mojo (the same units, the same words).
+
+ONE UPLOAD, ONE DOWNLOAD: the input words (firwin's band edges, the critical frequencies, b and a, the sos table) go
+up once, every stage runs in stream order, the output words and the status word come down once.
+  design_window_kernel        one thread per window point (get_window)
+  design_fir_tap_kernel       one thread per firwin tap; with scale=True then design_fir_gain_kernel (one per tap),
+                              design_fir_sum_kernel (one thread: the ascending sum of the gain terms) and
+                              design_fir_divide_kernel (one per tap)
+  design_iir_kernel           one thread per design (butter / cheby1 / cheby2: serial by nature, zpk2sos pairs one
+                              section at a time), its workspace a device buffer, never the thread's frame
+  design_lzi_kernel           one thread (lfilter_zi's recurrence, serial by nature)
+  design_szi_section_kernel,
+  design_szi_scale_kernel     one thread per section; design_szi_scales_kernel one thread (the running gain product)
+No module state beyond the signal binding's context."""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import ddiv
+from signal.design_words import (
+    DW, DS_OK, win_value_unit, fir_tap_unit, fir_scale_frequency, fir_gain_unit, fir_gain_sum, iir_unit,
+    iir_ws_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
+)
+from signal.sig_plan import SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI
+
+comptime _TPB = 256
+comptime _SP = MutPointer[Int64, MutAnyOrigin]
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(total: Int) -> Int:
+    return max((total + _TPB - 1) // _TPB, 1)
+
+
+def design_window_kernel(code: Int32, p0: UInt64, p1: UInt64, count: Int32, center_none: Int32, length: Int32,
+                         sym: Int32, dst: DW):
+    var i = _tid()
+    if i < Int(length):
+        dst[i] = win_value_unit(i, Int(code), p0, p1, Int(count), center_none != 0, Int(length), sym != 0)
+
+
+def design_fir_tap_kernel(numtaps: Int32, edges: DW, ne: Int32, code: Int32, p0: UInt64, p1: UInt64, count: Int32,
+                          center_none: Int32, dst: DW):
+    var i = _tid()
+    if i < Int(numtaps):
+        dst[i] = fir_tap_unit(i, Int(numtaps), edges, Int(ne), Int(code), p0, p1, Int(count), center_none != 0)
+
+
+def design_fir_gain_kernel(numtaps: Int32, edges: DW, dst: DW, g: DW):
+    var i = _tid()
+    if i < Int(numtaps):
+        g[i] = fir_gain_unit(i, Int(numtaps), dst, fir_scale_frequency(edges))
+
+
+def design_fir_sum_kernel(numtaps: Int32, g: DW, s: DW):
+    """One thread: the ascending sum of the gain terms."""
+    if _tid() == 0:
+        s[0] = fir_gain_sum(g, Int(numtaps))
+
+
+def design_fir_divide_kernel(numtaps: Int32, s: DW, dst: DW):
+    var i = _tid()
+    if i < Int(numtaps):
+        dst[i] = ddiv(dst[i], s[0])
+
+
+def design_iir_kernel(order: Int32, wn: DW, nwn: Int32, rp: UInt64, rs: UInt64, btype: Int32, analog: Int32,
+                      ftype: Int32, form: Int32, dst: DW, ws: DW, status: _SP):
+    """One thread per design (one design per call)."""
+    if _tid() == 0:
+        var n = Int(nwn)
+        iir_unit(Int(order), wn[0], wn[1] if n > 1 else wn[0], n, rp, rs, Int(btype), analog != 0, Int(ftype),
+                 Int(form), dst, ws)
+        status[0] = Int64(dst[0])
+
+
+def design_lzi_kernel(x: DW, lb: Int32, la: Int32, dst: DW, status: _SP):
+    """One thread: lfilter_zi (b then a in x)."""
+    if _tid() == 0:
+        status[0] = Int64(lzi_unit(x, Int(lb), x + Int(lb), Int(la), dst))
+
+
+def design_szi_section_kernel(nsec: Int32, sos: DW, dst: DW, ratio: DW, sstat: DW):
+    var s = _tid()
+    if s < Int(nsec):
+        szi_section_unit(s, sos, dst, ratio, sstat)
+
+
+def design_szi_scales_kernel(nsec: Int32, ratio: DW, sstat: DW, scale: DW, status: _SP):
+    """One thread: the running gain product (a pass over the sections)."""
+    if _tid() == 0:
+        status[0] = Int64(szi_scales(Int(nsec), ratio, sstat, scale))
+
+
+def design_szi_scale_kernel(nsec: Int32, scale: DW, dst: DW, status: _SP):
+    var s = _tid()
+    if s < Int(nsec) and status[0] == Int64(DS_OK):
+        szi_scale_unit(s, scale, dst)
+
+
+def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
+    """RUN of a SIG_OP_DESIGN program on the device (signal/sig_plan.mojo DESIGN): the input up once, the stages in
+    stream order, the output and the status down once."""
+    var n_out = p.n_out
+    var n_in = max(p.n, 1)
+    var x = ctx.enqueue_create_buffer[DType.uint64](n_in)
+    if p.n > 0:
+        ctx.enqueue_copy(dst_buf=x, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=p.x))
+    var y = ctx.enqueue_create_buffer[DType.uint64](n_out)
+    var status = ctx.enqueue_create_buffer[DType.int64](1)
+    var ws_words = 1
+    if p.nc == DS_FIRWIN:
+        ws_words = n_out + 1
+    elif p.nc == DS_IIR:
+        ws_words = iir_ws_words(p.p0)
+    elif p.nc == DS_SOSFILT_ZI:
+        ws_words = 3 * p.p0
+    var ws = ctx.enqueue_create_buffer[DType.uint64](max(ws_words, 1))
+    var has_status = p.nc == DS_IIR or p.nc == DS_LFILTER_ZI or p.nc == DS_SOSFILT_ZI
+    if p.nc == DS_WINDOW:
+        ctx.enqueue_function[design_window_kernel](
+            Int32(p.p0), UInt64(p.w19), UInt64(p.w20), Int32(p.p1), Int32(p.p2), Int32(n_out), Int32(p.p3),
+            y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+        )
+    elif p.nc == DS_FIRWIN:
+        ctx.enqueue_function[design_fir_tap_kernel](
+            Int32(n_out), x.unsafe_ptr(), Int32(p.n), Int32(p.p0), UInt64(p.w19), UInt64(p.w20), Int32(p.p1),
+            Int32(p.p2), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+        )
+        if p.p3 != 0:
+            var g: DW = ws.unsafe_ptr()
+            var s: DW = g + n_out
+            ctx.enqueue_function[design_fir_gain_kernel](
+                Int32(n_out), x.unsafe_ptr(), y.unsafe_ptr(), g, grid_dim=_grid(n_out), block_dim=_TPB,
+            )
+            ctx.enqueue_function[design_fir_sum_kernel](Int32(n_out), g, s, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[design_fir_divide_kernel](
+                Int32(n_out), s, y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+            )
+    elif p.nc == DS_IIR:
+        ctx.enqueue_function[design_iir_kernel](
+            Int32(p.p0), x.unsafe_ptr(), Int32(p.n), UInt64(p.w19), UInt64(p.w20), Int32(p.p1), Int32(p.p3),
+            Int32(p.p2), Int32(p.w21), y.unsafe_ptr(), ws.unsafe_ptr(), status.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+    elif p.nc == DS_LFILTER_ZI:
+        ctx.enqueue_function[design_lzi_kernel](
+            x.unsafe_ptr(), Int32(p.p0), Int32(p.p1), y.unsafe_ptr(), status.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+    else:
+        var nsec = p.p0
+        var ratio: DW = ws.unsafe_ptr()
+        var sstat: DW = ratio + nsec
+        var scale: DW = ratio + 2 * nsec
+        ctx.enqueue_function[design_szi_section_kernel](
+            Int32(nsec), x.unsafe_ptr(), y.unsafe_ptr(), ratio, sstat, grid_dim=_grid(nsec), block_dim=_TPB,
+        )
+        ctx.enqueue_function[design_szi_scales_kernel](
+            Int32(nsec), ratio, sstat, scale, status.unsafe_ptr(), grid_dim=1, block_dim=1,
+        )
+        ctx.enqueue_function[design_szi_scale_kernel](
+            Int32(nsec), scale, y.unsafe_ptr(), status.unsafe_ptr(), grid_dim=_grid(nsec), block_dim=_TPB,
+        )
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=p.y), src_buf=y)
+    var status_out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.zf)
+    if has_status:
+        ctx.enqueue_copy(dst_ptr=status_out, src_buf=status)
+    ctx.synchronize()
+    if not has_status:
+        status_out[0] = Int64(DS_OK)
+    _ = x^
+    _ = y^
+    _ = status^
+    _ = ws^

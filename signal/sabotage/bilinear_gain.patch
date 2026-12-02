@@ -1,13 +1,12 @@
-diff --git a/signal/design.mojo b/signal/design.mojo
-index fb67eb89db..0eba035d3b 100644
---- a/signal/design.mojo
-+++ b/signal/design.mojo
-@@ -307,7 +307,7 @@ def _bilinear(var f: Zpk, fs: Float64) -> Zpk:
-         f.p[i] = c64_div(c64_add(fs2, f.p[i]), c64_sub(fs2, f.p[i]))
-     for _ in range(degree):  # driver-loop: over the added zeros at -1
-         f.z.append(C64(Float64(-1), Float64(0)))
--    f.k = m64(f.k, c64_div(num, den).re)
-+    f.k = m64(f.k, c64_div(den, num).re)  # SABOTAGE signal-bilinear (lane nf-signal): the digital gain inverted, both bindings' door
-     return f^
- 
- 
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -938,7 +938,7 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype:
+         for _ in range(deg):  # the added zeros at -1
+             cw_set(z, nz, CW(_W_NEG_ONE, D64_ZERO))
+             nz += 1
+-        k = dmul(k, cw_div(num, den).re)
++        k = dmul(k, cw_div(den, num).re)  # SABOTAGE signal-bilinear (lane nf-signal; recut on the word units, lane gpu-owed-2): the digital gain inverted, both columns
+     dst[0] = UInt64(DS_OK)
+     if form == IIR_ZPK:
+         dst[1] = UInt64(nz)

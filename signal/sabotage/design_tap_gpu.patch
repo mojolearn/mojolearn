@@ -1,0 +1,13 @@
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -435,6 +435,9 @@ def fir_tap_unit(i: Int, numtaps: Int, edges: DW, ne: Int, code: Int, p0: D64, p
+         var right = edges[2 * b + 1]
+         v = dadd(v, dmul(right, _dsinc(dmul(right, m))))
+         v = dsub(v, dmul(left, _dsinc(dmul(left, m))))
++    from std.sys import is_defined
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE signal-design-gpu (lane gpu-owed-2): firwin's taps skip the window, the GPU binding only
++        return v
+     return dmul(v, win_value_unit(i, code, p0, p1, count, center_none, numtaps, True))
+ 
+ 

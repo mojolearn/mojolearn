@@ -11,11 +11,12 @@ module's literals) and its arguments as given. The entry is `x_signal_prepare` (
 
 UNPACK (this file, the only place a Python object is read): the argument words, the buffers (the signal as float32
 words, converted once natively when it is another dtype; coefficients as float64), the `device` word and from it the
-image that runs the work. The DESIGNS (get_window, firwin, butter, cheby1, cheby2, lfilter_zi, sosfilt_zi, and the
-coefficient tables of the filters: a / a0, the filtfilt initial states, resample_poly's FIR) are float64 host
-computations of a few hundred words at most (signal/windows.mojo, signal/design.mojo): made here, once per call,
-the same words for every device, and rounded ONCE to float32 where a kernel reads them. The filters' program is
-Int64 words (signal/sig_plan.mojo).
+image that runs the work. The DESIGNS (get_window, firwin, butter, cheby1, cheby2, lfilter_zi, sosfilt_zi) are
+SIG_OP_DESIGN programs RUN on the call's column (signal/design_words.mojo's float64 word units: the host cores or the
+device; lane gpu-owed-2, 2026-12-02). The coefficient tables of the filters (a / a0, the filtfilt initial states,
+resample_poly's FIR, the spectral windows) are made here by the host column's same units (signal/design.mojo), the
+same words for every device, and rounded ONCE to float32 where a kernel reads them. The programs are Int64 words
+(signal/sig_plan.mojo).
 RUN is typed Mojo only, the GIL released: in this image when the call's device and numeric mode select it, else
 through the selected image's `x_signal_run(words, count)`.
 PACK returns the new Array, the (y, zf) tuple, or the design.
@@ -47,17 +48,19 @@ from signal.sig_body import (
 from signal.sig_plan import (
     SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_PELT, SIG_OP_BOCPD,
-    SIG_STFT_COMPLEX, SIG_STFT_PSD,
+    SIG_STFT_COMPLEX, SIG_STFT_PSD, SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
 )
 from signal.windows import (
-    WinSpec, window_code, window_params_required, window_params_allowed, window_values, WIN_NOT_BUILT, WIN_KAISER,
+    WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER,
     WIN_EXPONENTIAL, WIN_BOXCAR,
 )
 from signal.design import (
-    Zpk, firwin_design, kaiser_atten, kaiser_beta, iir_design, zpk2tf_b, zpk2tf_a, zpk2sos, normalize_ba,
-    lfilter_zi_design, sosfilt_zi_design, FT_BUTTER, FT_CHEBY1, FT_CHEBY2, BT_LOWPASS, BT_HIGHPASS, BT_BANDPASS,
-    BT_BANDSTOP,
+    window_values, window_check, firwin_design, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
+    lfilter_zi_design, lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2,
+    BT_LOWPASS, BT_HIGHPASS, BT_BANDPASS, BT_BANDSTOP,
 )
+from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
+from core.d64_words import dv
 
 # The operation codes python/mojolearn/signal.py passes (literals there, in this order).
 comptime SIG_DOOR_LFILTER = 1
@@ -271,10 +274,17 @@ struct SigJob(Movable):
     var held: PythonObject
     var tabs: List[List[Float32]]
     #: PACK work after RUN: 0 none, 1 PELT's breakpoint list from the Int64 words at `post_addr`, 2 the result set
-    #: as `data` on each object of `owners` (WaveletPacket.reconstruct with update=True)
+    #: as `data` on each object of `owners` (WaveletPacket.reconstruct with update=True), 3 a design's status word
+    #: (and an IIR design's forms from `design_out`)
     var post: Int
     var post_addr: Int
     var owners: PythonObject
+    #: a design's program (post 3, lane gpu-owed-2): its status word, its float64 input words, an IIR design's output
+    #: words and form (-1: the result is the float64 Array made before RUN)
+    var status: List[Int64]
+    var design_in: List[Float64]
+    var design_out: List[UInt64]
+    var design_form: Int
 
     def __init__(out self):
         self.words = List[Int64]()
@@ -293,6 +303,10 @@ struct SigJob(Movable):
         self.post = 0
         self.post_addr = 0
         self.owners = PythonObject(None)
+        self.status = List[Int64]()
+        self.design_in = List[Float64]()
+        self.design_out = List[UInt64]()
+        self.design_form = -1
 
     def words_addr(self) -> Int:
         return Int(self.words.unsafe_ptr())
@@ -322,13 +336,10 @@ def x_signal_run_elsewhere(job: SigJob) raises:
     _ = py_call(py_attr(job.image, "x_signal_run"), PythonObject(job.words_addr()), PythonObject(len(job.words)))
 
 
-# WHY A DESIGN HAS NO KERNEL (lane cov-nf-a, 2026-12-01; AGENTS.md "CPU and GPU path"): get_window, firwin, butter,
-# cheby1, cheby2, lfilter_zi, sosfilt_zi and the filters' own coefficient normalization make a parameter table of at
-# most a few hundred words from a few scalars, once per call, in float64 (a Metal kernel has no Float64). The ONE host
-# body (signal/design.mojo, signal/windows.mojo) runs in both bindings for every `device=`, so the GPU and the CPU
-# column read the same words; a filter then rounds them once to float32 for its kernel. No second copy exists.
+# A job with no program (lane gpu-owed-2, 2026-12-02: since the designs became SIG_OP_DESIGN programs on the call's
+# column, only the Pelt object's construction, which keeps its samples for `predict`).
 def _design_job(route: _Route, result: PythonObject) -> SigJob:
-    """A design's job: no program, the result made here."""
+    """A job with no program: the result made here."""
     var job = SigJob()
     job.run_here = route.here
     job.image = route.image
@@ -700,6 +711,88 @@ def _resample_poly(args: PythonObject, context: PythonObject) raises -> SigJob:
 
 
 # ---------------------------------------------------------------- the designs
+#
+# THE DESIGNS RUN ON THE CALL'S COLUMN (lane gpu-owed-2, 2026-12-02; was lane cov-nf-a's "a design has no kernel"):
+# get_window, firwin, butter, cheby1, cheby2, lfilter_zi and sosfilt_zi are SIG_OP_DESIGN programs (signal/sig_plan.mojo
+# DESIGN): UNPACK admits the parameters here (signal/design.mojo: the refusals, firwin's band edges, the critical
+# frequencies over fs / 2), RUN is signal/design_words.mojo's units on the host cores (signal/host/design_host.mojo) or
+# the device (signal/device/design_device.mojo), PACK reads the status word and, for an IIR design, its form. The
+# filters' own tables (filtfilt's initial states, resample_poly's FIR, the spectral windows) are made here by the
+# host column's same units (signal/design.mojo) and rounded once to float32 for their kernels.
+
+
+def _design_program(route: _Route, kind: Int, n_out: Int) -> SigJob:
+    """The job of a design: its program words, the status word RUN writes, the output words set by the caller."""
+    var job = SigJob()
+    job.run_here = route.here
+    job.image = route.image
+    job.post = 3
+    job.status = List[Int64](length=1, fill=Int64(0))
+    job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
+    job.words[0] = Int64(SIG_OP_DESIGN)
+    job.words[6] = Int64(Int(job.status.unsafe_ptr()))
+    job.words[7] = Int64(1)
+    job.words[8] = Int64(1)
+    job.words[10] = Int64(n_out)
+    job.words[11] = Int64(kind)
+    return job^
+
+
+def _design_window_words(mut job: SigJob, spec: WinSpec):
+    job.words[12] = Int64(spec.code)
+    job.words[13] = Int64(spec.count)
+    job.words[14] = Int64(1 if spec.center_none else 0)
+    job.words[19] = bitcast[DType.int64](spec.p0)
+    job.words[20] = bitcast[DType.int64](spec.p1)
+
+
+def _design_input(mut job: SigJob, var values: List[Float64]):
+    job.design_in = values^
+    job.words[1] = Int64(Int(job.design_in.unsafe_ptr()))
+    job.words[9] = Int64(len(job.design_in))
+
+
+def _design_array(mut job: SigJob, shape: List[Int], context: PythonObject) raises:
+    """The float64 Array RUN writes (the design's result)."""
+    var y = admitted_unfilled(shape, "<f8", context)
+    job.words[2] = Int64(y.addr)
+    job.result = y.keep
+    _ = y^
+
+
+def _iir_pack(job: SigJob) raises -> PythonObject:
+    """PACK of an IIR design from its output words (signal/design_words.mojo `iir_out_words`)."""
+    var w = job.design_out.copy()
+    var context = job.held
+    if job.design_form == IIR_ZPK:
+        var nz = Int(w[1])
+        var np = Int(w[2])
+        var z = List[C64]()
+        for i in range(nz):  # driver-loop: over the zeros (PACK)
+            z.append(C64(dv(w[4 + 2 * i]), dv(w[5 + 2 * i])))
+        var p = List[C64]()
+        for i in range(np):  # driver-loop: over the poles (PACK)
+            p.append(C64(dv(w[4 + 2 * nz + 2 * i]), dv(w[5 + 2 * nz + 2 * i])))
+        return Python.tuple(_complex_list(z), _complex_list(p), PythonObject(dv(w[3])))
+    if job.design_form == IIR_BA:
+        var lb = Int(w[1])
+        var la = Int(w[2])
+        var bb = List[Float64](capacity=lb)
+        for i in range(lb):  # driver-loop: over b (PACK)
+            bb.append(dv(w[3 + i]))
+        var aa = List[Float64](capacity=la)
+        for i in range(la):  # driver-loop: over a (PACK)
+            aa.append(dv(w[3 + lb + i]))
+        var sb: List[Int] = [lb]
+        var sa: List[Int] = [la]
+        return Python.tuple(_array64(bb, sb, context), _array64(aa, sa, context))
+    var nsec = Int(w[1])
+    var sos = List[Float64](capacity=6 * nsec)
+    for i in range(6 * nsec):  # driver-loop: over the sections' words (PACK)
+        sos.append(dv(w[2 + i]))
+    var shape: List[Int] = [nsec, 6]
+    return _array64(sos, shape, context)
+
 
 
 def _window_spec(value: PythonObject, fname: String, context: PythonObject) raises -> WinSpec:
@@ -761,10 +854,14 @@ def _get_window(args: PythonObject, context: PythonObject) raises -> SigJob:
     var nx = _index(args[1], "Nx", fname)
     if nx < 1:
         raise Error("ValueError: mojolearn.signal.get_window: Nx must be a positive integer, got " + String(nx))
-    var w = window_values(spec, nx, not _truth(args[2]))
-    var shape = List[Int]()
-    shape.append(nx)
-    return _design_job(route, _array64(w, shape, context))
+    var sym = not _truth(args[2])
+    window_check(spec, nx, sym)
+    var job = _design_program(route, DS_WINDOW, nx)
+    _design_window_words(job, spec)
+    job.words[15] = Int64(1 if sym else 0)
+    var shape: List[Int] = [nx]
+    _design_array(job, shape, context)
+    return job^
 
 
 def _firwin(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -815,10 +912,15 @@ def _firwin(args: PythonObject, context: PythonObject) raises -> SigJob:
                         + "\"bandstop\", got " + s)
     else:
         pass_zero = _index(pz, "pass_zero", fname) != 0 if py_type(pz) is not b.bool else Bool(py=pz)
-    var h = firwin_design(numtaps, cut, spec, pass_zero, _truth(args[5]))
-    var shape = List[Int]()
-    shape.append(numtaps)
-    return _design_job(route, _array64(h, shape, context))
+    var edges = firwin_edges(numtaps, cut, pass_zero)
+    window_check(spec, numtaps, True)
+    var job = _design_program(route, DS_FIRWIN, numtaps)
+    _design_window_words(job, spec)
+    job.words[15] = Int64(1 if _truth(args[5]) else 0)
+    _design_input(job, edges^)
+    var shape: List[Int] = [numtaps]
+    _design_array(job, shape, context)
+    return job^
 
 
 def _btype(value: PythonObject, fname: String) raises -> Int:
@@ -866,22 +968,23 @@ def _iirfilter(args: PythonObject, context: PythonObject) raises -> SigJob:
                     + "output='zpk' or output='ba'")
     var has_fs = args[8] is not None
     var fs = Float64(0) if not has_fs else _float(args[8], "fs", fname)
-    var f = iir_design(order, wn, rp, rs, btype, analog, ftype, fs, has_fs)
-    if output == "zpk":
-        return _design_job(route, Python.tuple(_complex_list(f.z), _complex_list(f.p), PythonObject(f.k)))
-    if output == "ba":
-        var bb = zpk2tf_b(f)
-        var aa = zpk2tf_a(f)
-        var sb = List[Int]()
-        sb.append(len(bb))
-        var sa = List[Int]()
-        sa.append(len(aa))
-        return _design_job(route, Python.tuple(_array64(bb, sb, context), _array64(aa, sa, context)))
-    var sos = zpk2sos(f)
-    var shape = List[Int]()
-    shape.append(len(sos) // 6)
-    shape.append(6)
-    return _design_job(route, _array64(sos, shape, context))
+    var wn_admitted = iir_check(order, wn, rp, rs, btype, analog, ftype, fs, has_fs)
+    var form = IIR_ZPK if output == "zpk" else (IIR_BA if output == "ba" else IIR_SOS)
+    var words = iir_out_words(order, form)
+    var job = _design_program(route, DS_IIR, words)
+    job.words[12] = Int64(order)
+    job.words[13] = Int64(btype)
+    job.words[14] = Int64(ftype)
+    job.words[15] = Int64(1 if analog else 0)
+    job.words[19] = bitcast[DType.int64](rp)
+    job.words[20] = bitcast[DType.int64](rs)
+    job.words[21] = Int64(form)
+    _design_input(job, wn_admitted^)
+    job.design_out = List[UInt64](length=words, fill=0)
+    job.words[2] = Int64(Int(job.design_out.unsafe_ptr()))
+    job.design_form = form
+    job.held = context
+    return job^
 
 
 def _lfilter_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -890,13 +993,24 @@ def _lfilter_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
     if len(args) != 3:
         raise Error("TypeError: mojolearn.signal.lfilter_zi takes (b, a, device)")
     var route = _route(args[2], fname, context)
-    var zi = lfilter_zi_design(_floats(args[0], "b", fname, context), _floats(args[1], "a", fname, context))
-    if len(zi) == 0:
+    var b = _floats(args[0], "b", fname, context)
+    var a = _floats(args[1], "a", fname, context)
+    var big_l = lfilter_zi_states(b, a)
+    if big_l == 0:
         raise Error("ValueError: mojolearn.signal.lfilter_zi: a filter whose b and a have one coefficient has no "
                     + "state")
-    var shape = List[Int]()
-    shape.append(len(zi))
-    return _design_job(route, _array64(zi, shape, context))
+    var x = List[Float64](capacity=len(b) + len(a))
+    for i in range(len(b)):  # driver-loop: over b (UNPACK: the program's input words)
+        x.append(b[i])
+    for i in range(len(a)):  # driver-loop: over a
+        x.append(a[i])
+    var job = _design_program(route, DS_LFILTER_ZI, big_l)
+    job.words[12] = Int64(len(b))
+    job.words[13] = Int64(len(a))
+    _design_input(job, x^)
+    var shape: List[Int] = [big_l]
+    _design_array(job, shape, context)
+    return job^
 
 
 def _sosfilt_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -907,11 +1021,14 @@ def _sosfilt_zi(args: PythonObject, context: PythonObject) raises -> SigJob:
     var route = _route(args[1], fname, context)
     var nsec = 0
     var sos = _sos(args[0], fname, context, nsec)
-    var zi = sosfilt_zi_design(sos, nsec)
-    var shape = List[Int]()
-    shape.append(nsec)
-    shape.append(2)
-    return _design_job(route, _array64(zi, shape, context))
+    if nsec < 1:
+        raise Error("ValueError: sos array must be shape (n_sections, 6), got 0 sections")
+    var job = _design_program(route, DS_SOSFILT_ZI, 2 * nsec)
+    job.words[12] = Int64(nsec)
+    _design_input(job, sos^)
+    var shape: List[Int] = [nsec, 2]
+    _design_array(job, shape, context)
+    return job^
 
 
 # ---------------------------------------------------------------- spectral density
@@ -2193,6 +2310,11 @@ def x_signal_finish(var job: SigJob) raises -> PythonObject:
     elif job.post == 2:
         for i in range(len(job.owners)):  # driver-loop: over the tree and its root node (PACK)
             py_setattr(job.owners[i], "data", result)
+    elif job.post == 3:
+        # a design (lane gpu-owed-2): its status word in scipy's words, then an IIR design's form
+        design_error(Int(job.status[0]))
+        if job.design_form >= 0:
+            result = _iir_pack(job)
     _ = job^
     return result
 

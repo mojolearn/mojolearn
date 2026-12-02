@@ -23,6 +23,8 @@ from signal.sig_plan import (
     SIG_OP_BOCPD, SIG_WORDS, welch_centre, welch_sxx, sig_program_read, sig_program_count,
 )
 from signal.changepoint import pelt_run, bocpd_run
+from signal.sig_plan import SIG_OP_DESIGN
+from signal.host.design_host import design_run_host
 from x_fft.fft_plan import FftPass
 from x_fft.host.fft_host import fft_host_pass
 
@@ -55,6 +57,10 @@ def sig_run_host(p: SigProgram) raises:
 
 
 def _run_host(p: SigProgram) raises:
+    if p.op == SIG_OP_DESIGN:
+        # lane gpu-owed-2 (2026-12-02): the designs (signal/host/design_host.mojo, the device kernels' units)
+        design_run_host(p)
+        return
     var lines = p.lines()
     var n = p.n
     var n_out = p.n_out

@@ -1,13 +1,12 @@
-diff --git a/signal/windows.mojo b/signal/windows.mojo
-index 541ff3d3d4..e996ed0ffc 100644
---- a/signal/windows.mojo
-+++ b/signal/windows.mojo
-@@ -128,7 +128,7 @@ def _cos_sum(n: Int, m: Int, coeffs: List[Float64]) -> Float64:
-         var c = fft_cos_sin64((k * n) % d, d)[0]
-         var term = m64(coeffs[k], c)
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -305,7 +305,7 @@ def _cos_sum(n: Int, m: Int, code: Int, p0: D64) -> D64:
+         var c = dcos_sin((k * n) % d, d).re
+         var term = dmul(_cos_coef(code, k, p0), c)
          if k % 2 == 1:
--            w = w - term
-+            w = w + term  # SABOTAGE signal-window (lane nf-signal): the cosine sums' odd terms added, both bindings' door
+-            w = dsub(w, term)
++            w = dadd(w, term)  # SABOTAGE signal-window (lane nf-signal; recut on the word units, lane gpu-owed-2): the cosine sums' odd terms added, both columns
          else:
-             w = w + term
+             w = dadd(w, term)
      return w

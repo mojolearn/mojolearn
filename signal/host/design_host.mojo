@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The signal designs on the host column (lane gpu-owed-2, 2026-12-02): signal/design_words.mojo's units across the
+host cores, the device kernels' bodies (signal/device/design_device.mojo), so every word is the device's.
+
+  window, firwin     the points / taps in chunks of DESIGN_CHUNK across the cores; firwin's scale: the gain terms
+                     across the cores, their ascending sum (one unit), the division across the cores
+  butter, cheby1,
+  cheby2             one unit per design (serial by nature: zpk2sos pairs one section at a time)
+  lfilter_zi         one unit (serial by nature: the closed form's recurrence)
+  sosfilt_zi         the sections across the cores, the running gain product (one unit), the scales across the cores
+The door's filters (filtfilt's initial states, resample_poly's FIR, the spectral windows) call the same functions
+through signal/design.mojo. No accelerator import. No module state."""
+from core.host_parallel import host_parallelize
+from core.d64_words import ddiv
+from signal.design_words import (
+    DW, DS_OK, win_value_unit, fir_tap_unit, fir_scale_frequency, fir_gain_unit, fir_gain_sum, iir_unit,
+    iir_ws_words, lzi_unit, szi_section_unit, szi_scales, szi_scale_unit,
+)
+from signal.sig_plan import SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI
+
+#: points (taps, sections) per host task
+comptime DESIGN_CHUNK = 256
+
+
+@always_inline
+def _tasks(total: Int) -> Int:
+    return max((total + DESIGN_CHUNK - 1) // DESIGN_CHUNK, 1)
+
+
+@always_inline
+def _dw(addr: Int) -> DW:
+    return DW(unsafe_from_address=addr)
+
+
+def design_window_host(code: Int, p0: UInt64, p1: UInt64, count: Int, center_none: Bool, length: Int, sym: Bool,
+                       dst: DW):
+    """The `length` window points into dst."""
+
+    def task(c: Int) {imm code, imm p0, imm p1, imm count, imm center_none, imm length, imm sym, imm dst}:
+        for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, length)):  # the task's points
+            dst[i] = win_value_unit(i, code, p0, p1, count, center_none, length, sym)
+
+    host_parallelize(task, _tasks(length))
+
+
+def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, p1: UInt64, count: Int,
+                       center_none: Bool, scale: Bool, dst: DW):
+    """firwin's numtaps taps into dst (the edges already in band order: signal/design.mojo `firwin_edges`)."""
+
+    def taps(c: Int) {imm numtaps, imm edges, imm ne, imm code, imm p0, imm p1, imm count, imm center_none, imm dst}:
+        for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
+            dst[i] = fir_tap_unit(i, numtaps, edges, ne, code, p0, p1, count, center_none)
+
+    host_parallelize(taps, _tasks(numtaps))
+    if not scale:
+        return
+    var g = List[UInt64](length=numtaps, fill=0)
+    var gp = _dw(Int(g.unsafe_ptr()))
+    var sf = fir_scale_frequency(edges)
+
+    def gains(c: Int) {imm numtaps, imm dst, imm gp, imm sf}:
+        for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
+            gp[i] = fir_gain_unit(i, numtaps, dst, sf)
+
+    host_parallelize(gains, _tasks(numtaps))
+    var s = fir_gain_sum(gp, numtaps)
+
+    def divide(c: Int) {imm numtaps, imm dst, imm s}:
+        for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
+            dst[i] = ddiv(dst[i], s)
+
+    host_parallelize(divide, _tasks(numtaps))
+    _ = len(g)
+
+
+def design_iir_host(order: Int, wn0: UInt64, wn1: UInt64, nwn: Int, rp: UInt64, rs: UInt64, btype: Int,
+                    analog: Bool, ftype: Int, form: Int, dst: DW):
+    """One butter / cheby1 / cheby2 design into dst (signal/design_words.mojo `iir_out_words`)."""
+    var ws = List[UInt64](length=iir_ws_words(order), fill=0)
+    iir_unit(order, wn0, wn1, nwn, rp, rs, btype, analog, ftype, form, dst, _dw(Int(ws.unsafe_ptr())))
+    _ = len(ws)
+
+
+def design_lzi_host(b: DW, lb: Int, a: DW, la: Int, dst: DW) -> Int:
+    """lfilter_zi into dst; the status word."""
+    return lzi_unit(b, lb, a, la, dst)
+
+
+def design_szi_host(sos: DW, nsec: Int, dst: DW) -> Int:
+    """sosfilt_zi of nsec sections into dst (nsec x 2 words); the status word."""
+    var ws = List[UInt64](length=3 * nsec, fill=0)
+    var ratio = _dw(Int(ws.unsafe_ptr()))
+    var status = ratio + nsec
+    var scale = ratio + 2 * nsec
+
+    def sections(c: Int) {imm nsec, imm sos, imm dst, imm ratio, imm status}:
+        for s in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, nsec)):  # the task's sections
+            szi_section_unit(s, sos, dst, ratio, status)
+
+    host_parallelize(sections, _tasks(nsec))
+    var st = szi_scales(nsec, ratio, status, scale)
+    if st == DS_OK:
+
+        def scales(c: Int) {imm nsec, imm scale, imm dst}:
+            for s in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, nsec)):  # the task's sections
+                szi_scale_unit(s, scale, dst)
+
+        host_parallelize(scales, _tasks(nsec))
+    _ = len(ws)
+    return st
+
+
+def design_run_host(p: SigProgram):
+    """RUN of a SIG_OP_DESIGN program on the host column (signal/sig_plan.mojo DESIGN)."""
+    var dst = _dw(p.y)
+    var inp = _dw(p.x if p.x != 0 else p.y)
+    var status = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.zf)
+    status[0] = Int64(DS_OK)
+    if p.nc == DS_WINDOW:
+        design_window_host(p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2 != 0, p.n_out, p.p3 != 0, dst)
+    elif p.nc == DS_FIRWIN:
+        design_firwin_host(p.n_out, inp, p.n, p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2 != 0, p.p3 != 0, dst)
+    elif p.nc == DS_IIR:
+        design_iir_host(p.p0, inp[0], inp[1] if p.n > 1 else inp[0], p.n, UInt64(p.w19), UInt64(p.w20), p.p1,
+                        p.p3 != 0, p.p2, p.w21, dst)
+        status[0] = Int64(dst[0])
+    elif p.nc == DS_LFILTER_ZI:
+        status[0] = Int64(design_lzi_host(inp, p.p0, inp + p.p0, p.p1, dst))
+    else:
+        status[0] = Int64(design_szi_host(inp, p.p0, dst))
