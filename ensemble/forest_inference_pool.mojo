@@ -549,8 +549,14 @@ struct PooledForest(Movable):
         var cells = items * 32
         var totals = self.owners[0].ctx.value().enqueue_create_buffer[DType.float32](cells)
         var grid = (cells + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB
+        # lane loop-calls: one staging buffer on the root owner for every
+        # non-root owner's contribution (each merge drains before the next
+        # transfer writes it); before, one allocation per owner per call.
+        var staged = Optional[DeviceBuffer[DType.float32]]()
         try:
             self.owners[0].ctx.value().enqueue_memset(totals, Float32(0.0))
+            if len(self.owners) > 1:
+                staged = Optional(self.owners[0].ctx.value().enqueue_create_buffer[DType.float32](cells))
             for rank in range(len(self.owners)):  # small-loop(owners: devices, at most 32): one contribution, transfer and merge launch per owner device
                 var local: DeviceBuffer[DType.float32]
                 if src:
@@ -566,23 +572,23 @@ struct PooledForest(Movable):
                         grid_dim=grid, block_dim=FOREST_FINITE_TPB)
                     self.owners[0].ctx.value().synchronize()
                 else:
-                    var staged = self.owners[0].ctx.value().enqueue_create_buffer[DType.float32](cells)
                     self.owners[0].ctx.value().synchronize()
                     transfer_bytes(self.owners[rank].ctx.value(), self.owners[0].ctx.value(),
-                        local, staged, cells, True)
+                        local, staged.value(), cells, True)
                     self.owners[0].ctx.value().enqueue_function[forest_merge_owner_groves_kernel](
-                        totals.unsafe_ptr(), staged.unsafe_ptr(), mask, Int32(cells),
+                        totals.unsafe_ptr(), staged.value().unsafe_ptr(), mask, Int32(cells),
                         grid_dim=grid, block_dim=FOREST_FINITE_TPB)
                     self.owners[0].ctx.value().synchronize()
-                    _ = staged^
                 _ = local^
                 comptime if is_defined["MOJOLEARN_FOREST_POOL_FAULT"]():
                     if Int(getenv("MOJOLEARN_FOREST_FAIL_OWNER", "-1")) == rank:
                         raise Error("injected forest owner failure after contribution")
         except e:
             self.owners[0].ctx.value().synchronize()
+            _ = staged^
             _ = totals^
             raise e
+        _ = staged^  # past the last merge's drain
         return totals^
 
     def _finish_resident[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin],

@@ -2887,6 +2887,9 @@ def fit_ordered(
     # before the first round's first launch; the loop's own drain after its
     # last round ends it (no drain added). One learn loss per round.
     var fit_loop_t0 = fit_loop_start()
+    # lane loop-calls: the 2-word magnitude readback buffer is allocated once per fit
+    # (first use) and reused by every tree's drain; before, a pinned host buffer per tree.
+    var mags_host = Optional[HostBuffer[DType.float32]]()
     for iteration in range(n_estimators):
         var tag = String("ordered.") + String(iteration)
         # 1. the learn permutation the structure is searched on
@@ -3217,14 +3220,14 @@ def fit_ordered(
                 held.append(absv^)
                 held.append(mags^)
             else:
-                var hm = ctx.enqueue_create_host_buffer[DType.float32](2)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=mags)
+                if not mags_host:
+                    mags_host = Optional(ctx.enqueue_create_host_buffer[DType.float32](2))
+                ctx.enqueue_copy(dst_buf=mags_host.value(), src_buf=mags)
                 ctx.synchronize()
-                m0 = Float64(hm[0])
-                m1 = Float64(hm[1])
+                m0 = Float64(mags_host.value()[0])
+                m1 = Float64(mags_host.value()[1])
                 _ = absv^
                 _ = mags^
-                _ = hm^
                 if len(held_h) > 0:
                     # the deferred noise readback (DEVIATION 3111), the
                     # statements of the branch above
