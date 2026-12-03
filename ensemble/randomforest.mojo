@@ -124,8 +124,6 @@ from ensemble.decisiontree.decisiontree import (
 comptime CLASSIFICATION: Int = 0
 comptime REGRESSION: Int = 1
 
-comptime REGRESSION_MODEL: Int = 1
-comptime CLASSIFICATION_MODEL: Int = 2
 
 # `randomforest_common.pyx:481` -- `np.iinfo(np.int32).max`, the value
 # Python sends for `max_depth=None`.

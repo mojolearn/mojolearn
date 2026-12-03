@@ -140,7 +140,7 @@ from gbdt.host.gbdt_oracle import (
     _one_byte_block,
     gbdt_f32_token,
 )
-from gbdt.digest.city import city_hash_64
+from gbdt.digest.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
 from gbdt.models.ctr_value_table import dense_category_code
 
 
@@ -625,38 +625,12 @@ def _ff_widen(v: UInt32) -> UInt64:
     return w & UInt64(0xFFFFFFFF)
 
 
-def _ff_int_hash_u32(key_in: UInt32) -> UInt32:
-    """`int_hash_impl_u32`, Thomas Wang's 32-bit mixer (`numeric.h:39-48`)."""
-    var key = key_in
-    key += ~(key << 15)
-    key ^= key >> 10
-    key += key << 3
-    key ^= key >> 6
-    key += ~(key << 11)
-    key ^= key >> 16
-    return key
-
-
-def _ff_int_hash_u64(key_in: UInt64) -> UInt64:
-    """`int_hash_impl_u64` (`numeric.h:50-62`)."""
-    var key = key_in
-    key += ~(key << 32)
-    key ^= key >> 22
-    key += ~(key << 13)
-    key ^= key >> 8
-    key += key << 3
-    key ^= key >> 15
-    key += ~(key << 27)
-    key ^= key >> 31
-    return key
-
-
 def _ff_split_hash(feature: Int, bin: Int, split_type: Int) -> UInt64:
     """`binary_split_hash`: `MultiHash(FeatureId, BinIdx, SplitType)`, folded
     from the tail, the split type through the 32-bit mixer."""
-    var h = _ff_widen(_ff_int_hash_u32(UInt32(split_type)))
-    h = _ff_int_hash_u64(h) ^ _ff_widen(UInt32(bin))
-    h = _ff_int_hash_u64(h) ^ _ff_widen(UInt32(feature))
+    var h = _ff_widen(int_hash_impl_u32(UInt32(split_type)))
+    h = int_hash_impl_u64(h) ^ _ff_widen(UInt32(bin))
+    h = int_hash_impl_u64(h) ^ _ff_widen(UInt32(feature))
     return h
 
 
@@ -682,7 +656,7 @@ def _ff_tensor_hash(
     var ext = _ff_widen(res)
     if (res & UInt32(0x80000000)) != UInt32(0):
         ext = ext | UInt64(0xFFFFFFFF00000000)
-    return _ff_int_hash_u64(cat) ^ ext
+    return int_hash_impl_u64(cat) ^ ext
 
 
 def _ff_canonical_splits(

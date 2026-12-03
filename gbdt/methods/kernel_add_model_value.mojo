@@ -45,13 +45,6 @@ from std.memory import stack_allocation
 from gbdt.methods.cursor_rescale import rescaled_leaf
 # TOMBSTONE: MOJOLEARN_AFT_G08 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold to False) deleted 2026-11-15 by lane/expdel2-43-trees; code recoverable at acfd453fec.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_G08.expdel2-43-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-from gbdt.gpu_data.apple_fast_trees_experiments import AFT_G08
-
-# G08: four independent row stores share leaf metadata and loop control.
-# The grid-stride tile is complete at every leaf size; no shape targeting.
-# Uncompiled, unverified, unmeasured; arithmetic and learning rate unchanged.
-comptime AFT_LEAF_ROWS = 4 if AFT_G08 else 1
 
 
 def add_model_value_kernel(
@@ -154,13 +147,9 @@ def _add_model_value_body(
     barrier()
     var scaled = shared_scaled[0]
     while i < size:
-        comptime for lane in range(AFT_LEAF_ROWS):
-            var position = i + lane * stride
-            if position < size:
-                var row = plane + Int(row_index.unsafe_load(offset + position))
-                # independent rows share the leaf value and never share writes
-                cursor.unsafe_store(row, cursor.unsafe_load(row) + scaled)
-        i += stride * AFT_LEAF_ROWS
+        var row = plane + Int(row_index.unsafe_load(offset + i))
+        cursor.unsafe_store(row, cursor.unsafe_load(row) + scaled)
+        i += stride
 
 
 comptime ABMV_BLOCK = 256

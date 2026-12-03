@@ -47,34 +47,4 @@ comptime TREE_OP_FOREST_FINISH = 12
 # on the searcher's own partition (EXECUTOR_T1_TREE_OPS.md section 8).
 comptime TREE_OP_GREEDY_SEARCH = 13
 comptime TREE_OP_SEARCHER_APPLY = 14
-comptime TREE_OP_FIRST = TREE_OP_BOOTSTRAP
-comptime TREE_OP_LAST = TREE_OP_SEARCHER_APPLY
-comptime N_TREE_OPS = TREE_OP_LAST - TREE_OP_FIRST + 1
-
-
-struct TreeOpInfo(ImplicitlyCopyable, Movable):
-    """One row of the tree-op table."""
-
-    var code: Int
-    #: the op's name (loop timers, traces, refusals)
-    var name: StaticString
-    #: the enqueue function and its module
-    var entry: StaticString
-    #: True: writes carried state and is behind the gate
-    var gated: Bool
-    #: True: writes a failure word for `step_fail_joins_loop`
-    var status: Bool
-    #: True: the op is the round's criterion (sets the done word itself)
-    var criterion: Bool
-
-    def __init__(
-        out self, code: Int, name: StaticString, entry: StaticString, gated: Bool, status: Bool,
-        criterion: Bool,
-    ):
-        self.code = code
-        self.name = name
-        self.entry = entry
-        self.gated = gated
-        self.status = status
-        self.criterion = criterion
 

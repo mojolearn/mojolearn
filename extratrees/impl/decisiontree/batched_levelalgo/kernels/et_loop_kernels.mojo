@@ -112,7 +112,6 @@ comptime ETL_H_POPS = 8
 comptime ETL_H_STAT_NODES = 9
 comptime ETL_H_STAT_RETRY = 10
 comptime ETL_H_STAT_RESCUED = 11
-comptime ETL_H_STAT_BATCHES = 12
 comptime ETL_H_GCOUNT = 13
 """The group's tree count, a constant count word for per-slot batches."""
 comptime ETL_H_PART_MISMATCH = 14

@@ -96,9 +96,6 @@ def pw_private_doc_slot[
 # `ELoadType` (`:281-285`)
 # ---------------------------------------------------------------------------
 
-comptime LOAD_ONE_ELEMENT = 0
-comptime LOAD_TWO_ELEMENTS = 1
-comptime LOAD_FOUR_ELEMENTS = 2
 
 
 # ---------------------------------------------------------------------------

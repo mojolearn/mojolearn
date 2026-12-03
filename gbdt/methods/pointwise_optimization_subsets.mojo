@@ -6,7 +6,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
 from gbdt.device_units import device_multiprocessor_count
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from gbdt.apple_fast_classical import AFCL_T04
 
 from gbdt.gpu_util.kernel.fill import launch_make_sequence
 from gbdt.gpu_util.kernel.radix_sort import launch_radix_sort_bins
@@ -23,8 +22,7 @@ from gbdt.gpu_util.partitions_reduce import (
 
 # TOMBSTONE: MOJOLEARN_AFCL_T04 (DELETE-EXPERIMENT, never-run Apple FAST classical card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 23de5304ed.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_T04.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime SPLIT_BLOCK_SIZE = 128 if AFCL_T04 else 256
+comptime SPLIT_BLOCK_SIZE = 256
 """`constexpr int blockSize = 256` (`gpu_data/kernel/split.cu:211`)."""
 
 comptime SPLIT_MAX_BLOCKS = 65535
@@ -281,35 +279,6 @@ def zero_partitions_kernel(
     while i < part_count:
         partitions.unsafe_store(i * PARTITION_RECORD + PART_SIZE, UInt32(0))
         partitions.unsafe_store(i * PARTITION_RECORD + PART_OFFSET, UInt32(0))
-        i += stride
-
-
-def pack_partition_stats_kernel(
-    reduced_weight: MutPointer[Float32, MutAnyOrigin],
-    reduced_target: MutPointer[Float32, MutAnyOrigin],
-    partitions: MutPointer[UInt32, MutAnyOrigin],
-    part_stats: MutPointer[Float32, MutAnyOrigin],
-    part_count_in: Int32,
-):
-    """ADAPTER, plus ONE line that IS theirs."""
-    var part_count = Int(part_count_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(block_dim.x) * Int(grid_dim.x)
-    while i < part_count:
-        part_stats.unsafe_store(
-            i * PARTITION_STAT_STRIDE + PART_STAT_WEIGHT,
-            reduced_weight.unsafe_load(i),
-        )
-        part_stats.unsafe_store(
-            i * PARTITION_STAT_STRIDE + PART_STAT_SUM,
-            reduced_target.unsafe_load(i),
-        )
-        part_stats.unsafe_store(
-            i * PARTITION_STAT_STRIDE + PART_STAT_COUNT,
-            Float32(
-                Int(partitions.unsafe_load(i * PARTITION_RECORD + PART_SIZE))
-            ),
-        )
         i += stride
 
 

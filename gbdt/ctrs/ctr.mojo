@@ -66,7 +66,6 @@ comptime CTR_BINARIZED_TARGET_MEAN_VALUE = 2
 comptime CTR_FLOAT_TARGET_MEAN_VALUE = 3
 comptime CTR_COUNTER = 4
 comptime CTR_FEATURE_FREQ = 5
-comptime CTR_TYPES_COUNT = 6
 
 
 def ctr_type_name(t: Int) -> String:

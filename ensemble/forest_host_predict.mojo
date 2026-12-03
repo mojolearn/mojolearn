@@ -64,7 +64,6 @@ comptime FOREST_HOST_SABOTAGE = is_defined["MOJOLEARN_FOREST_HOST_SABOTAGE"]()
 #: not fan out.
 comptime FOREST_HOST_MAX_THREADS = 1024
 comptime FOREST_HOST_MIN_ROWS_PER_TASK = 64
-comptime FOREST_HOST_THREADS_ENV = "MOJOLEARN_CPU_THREADS"
 
 
 def _divisor(n_trees: Int) -> Float32:

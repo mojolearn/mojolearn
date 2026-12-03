@@ -69,7 +69,6 @@ from gbdt.grid_creator.binarization import BORDER_TYPE_MEDIAN, select_borders
 comptime TREE_COL_FLOAT = 0  # its 0/1 side, bin > border
 comptime TREE_COL_ONE_HOT = 1  # its 0/1 side, bin == category
 comptime TREE_COL_SIMPLE_CTR = 2  # its categorical feature
-comptime TREE_COL_TENSOR = 3  # its whole tensor (the caller holds it)
 
 comptime TreeU32Ptr = MutPointer[UInt32, MutUntrackedOrigin]
 comptime TreeU64Ptr = MutPointer[UInt64, MutUntrackedOrigin]

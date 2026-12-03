@@ -37,12 +37,10 @@ otherwise.
 """
 
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from std.memory import bitcast, stack_allocation
+from std.memory import stack_allocation
 from gbdt.exact_compare import exact_f32_gt  # one body: the fit, predict and importance quantizers
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from gbdt.apple_fast_classical import AFCL_T03
-from gbdt.gpu_data.apple_fast_trees_experiments import AFT_G05, AFT_G06
 
 
 #: `binarize.cu:26`.
@@ -85,8 +83,11 @@ def write_compressed_index_kernel(
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_G05.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_AFCL_T03 (DELETE-EXPERIMENT, never-run Apple FAST classical card, rule g; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 10b9a4c50c.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_T03.expdel2-42-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime BINARIZE_BLOCK_SIZE = 512 if AFT_G05 or AFCL_T03 else 1024
+# TOMBSTONE: MOJOLEARN_AFT_G05 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G05.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_AFCL_T03 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T03.purge-trees.patch
+comptime BINARIZE_BLOCK_SIZE = 1024
 comptime BINARIZE_DOCS_PER_THREAD = 8
 
 
@@ -166,136 +167,14 @@ def binarize_float_feature_kernel(
 
 
 # ---------------------------------------------------------------------------
-# lane/apple-fast-sym-feat (2026-10-03): kernels referenced ONLY under the
-# FAST + Apple guards `GBDT_QUANT_DEVICE` / `GBDT_INDEX_PACK_DEVICE`
-# (`gbdt/train.mojo`) and `GBDT_PREDICT_PACKED` (`gbdt/resident_model.mojo`).
-# IDENTICAL never instantiates them.
+# lane/apple-fast-sym-feat (2026-10-03): the kernel referenced ONLY under
+# `GBDT_QUANT_DEVICE` (`gbdt/train.mojo`). IDENTICAL never instantiates it.
 # ---------------------------------------------------------------------------
 
-#: `pack_cindex_words_kernel`'s block and rows per thread (2048 rows a block).
-# G06: retain 2048 rows per block but halve threads and double independent
-# rows per worker, amortizing the shared word/border table over more work
-# per lane. This deliberately trades registers for occupancy; no evidence.
-# TOMBSTONE: MOJOLEARN_AFT_G06 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at eedd37dfb4.
-# Restore: git apply experiments/removed/MOJOLEARN_AFT_G06.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime PACK_BLOCK = 128 if AFT_G06 else 256
-comptime PACK_DOCS = 16 if AFT_G06 else 8
-#: the most features one compressed-index word holds (the binary policy's
-#: `features_per_int`), and the shared slab for the word's border values:
-#: 32 x 1 (binary), 8 x 15 (half-byte) or 4 x 255 (one-byte) at most, so
-#: 1024 floats covers every policy. The host builder checks both bounds
-#: (`pack_word_table`) and takes the per-feature launches when exceeded.
-comptime PACK_MAX_ENTRIES = 32
-comptime PACK_BORDER_CAP = 1024
-
-
-def pack_cindex_words_kernel(
-    x_cols: MutPointer[Float32, MutAnyOrigin],
-    n_rows_in: Int32,
-    word_start: MutPointer[UInt32, MutAnyOrigin],
-    entry_col: MutPointer[UInt32, MutAnyOrigin],
-    entry_shift: MutPointer[UInt32, MutAnyOrigin],
-    entry_mask: MutPointer[UInt32, MutAnyOrigin],
-    entry_slab: MutPointer[UInt32, MutAnyOrigin],
-    entry_sub: MutPointer[Float32, MutAnyOrigin],
-    borders: MutPointer[Float32, MutAnyOrigin],
-    cindex: MutPointer[UInt32, MutAnyOrigin],
-):
-    """Every bordered feature of every compressed-index word in ONE launch.
-
-    `block_idx.y` is the word (the `offset` column of `build_layout`); its
-    features are entries `word_start[w] .. word_start[w + 1])` of the
-    per-entry tables: the column of `x_cols` (column-major, `col * n_rows +
-    row`), the feature's shift and mask, the offset of its border slab in
-    `borders` (`borders[slab]` the count as a float, the values after it,
-    the layout `binarize_float_feature_kernel` reads) and the NaN substitute
-    (`nan_substitution`; a NaN substitute means leave NaN alone, and a NaN
-    then compares false against every border and lands in bin 0, exactly as
-    the per-feature kernel bins an AS_IS column). Per row the word is
-    assembled in a register from `(bin & mask) << shift` over its entries
-    and STORED once: no OR into a zeroed buffer, no atomics, because this
-    kernel owns every bit of the word. The bin is the same count of
-    `value > border` the per-feature kernel takes, over the same borders,
-    so the words are bit for bit the 220-launch build's.
-    """
-    var n = Int(n_rows_in)
-    var w = Int(block_idx.y)
-    var e0 = Int(word_start.unsafe_load(w))
-    var ne = Int(word_start.unsafe_load(w + 1)) - e0
-    var sh_meta = stack_allocation[
-        5 * PACK_MAX_ENTRIES,
-        Scalar[DType.uint32],
-        address_space = AddressSpace.SHARED,
-    ]()
-    var sh_sub = stack_allocation[
-        PACK_MAX_ENTRIES,
-        Scalar[DType.float32],
-        address_space = AddressSpace.SHARED,
-    ]()
-    var sh_vals = stack_allocation[
-        PACK_BORDER_CAP,
-        Scalar[DType.float32],
-        address_space = AddressSpace.SHARED,
-    ]()
-    var tid = Int(thread_idx.x)
-    if tid == 0:
-        var acc = 0
-        for e in range(ne):
-            var slab = Int(entry_slab.unsafe_load(e0 + e))
-            var cnt = Int(borders.unsafe_load(slab))
-            sh_meta[e] = UInt32(cnt)
-            sh_meta[PACK_MAX_ENTRIES + e] = UInt32(acc)
-            sh_meta[2 * PACK_MAX_ENTRIES + e] = entry_col.unsafe_load(e0 + e)
-            sh_meta[3 * PACK_MAX_ENTRIES + e] = entry_shift.unsafe_load(e0 + e)
-            sh_meta[4 * PACK_MAX_ENTRIES + e] = entry_mask.unsafe_load(e0 + e)
-            sh_sub[e] = entry_sub.unsafe_load(e0 + e)
-            acc += cnt
-    barrier()
-    for e in range(ne):
-        var cnt = Int(sh_meta[e])
-        var off = Int(sh_meta[PACK_MAX_ENTRIES + e])
-        var slab = Int(entry_slab.unsafe_load(e0 + e))
-        var j = tid
-        while j < cnt:
-            sh_vals[off + j] = borders.unsafe_load(slab + 1 + j)
-            j += PACK_BLOCK
-    barrier()
-    var i = Int(block_idx.x) * PACK_BLOCK * PACK_DOCS + tid
-    var word = Array[UInt32, PACK_DOCS](fill=0)
-    for e in range(ne):
-        var cnt = Int(sh_meta[e])
-        var off = Int(sh_meta[PACK_MAX_ENTRIES + e])
-        var col = Int(sh_meta[2 * PACK_MAX_ENTRIES + e])
-        var shift = sh_meta[3 * PACK_MAX_ENTRIES + e]
-        var mask = sh_meta[4 * PACK_MAX_ENTRIES + e]
-        var sub = sh_sub[e]
-        var vals = Array[Float32, PACK_DOCS](fill=Float32(0.0))
-        var bins = Array[UInt32, PACK_DOCS](fill=0)
-
-        comptime for j in range(PACK_DOCS):
-            var idx = i + j * PACK_BLOCK
-            if idx < n:
-                var v = x_cols.unsafe_load(col * n + idx)
-                if v != v and sub == sub:
-                    v = sub
-                vals[j] = v
-        for b in range(cnt):
-            var bv = sh_vals[off + b]
-
-            comptime for j in range(PACK_DOCS):
-                # bit-pattern compare, as `binarize_float_feature_kernel`
-                # (`exact_f32_gt`: Metal flushes subnormal compare operands)
-                if exact_f32_gt(vals[j], bv):
-                    bins[j] += 1
-
-        comptime for j in range(PACK_DOCS):
-            word[j] |= (bins[j] & mask) << shift
-
-    comptime for j in range(PACK_DOCS):
-        var idx = i + j * PACK_BLOCK
-        if idx < n:
-            cindex.unsafe_store(w * n + idx, word[j])
+# TOMBSTONE: MOJOLEARN_AFT_G06 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G06.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_INDEX_PACK_DEVICE (EXP:170 NEUTRAL; pack_cindex_words_kernel and PACK_* went with it; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch
 
 
 #: `transpose_rows_to_columns_kernel`: 32 x 32 tiles, 32 x 8 threads.

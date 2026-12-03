@@ -940,33 +940,6 @@ def _ord_abs_planes_kernel(
         dst.unsafe_store(2 * i + 1, abs(sg.unsafe_load(i)))
 
 
-def _ord_stage_in_kernel(
-    y: MutPointer[Float32, MutAnyOrigin],
-    weights: MutPointer[Float32, MutAnyOrigin],
-    permutation: MutPointer[UInt32, MutAnyOrigin],
-    cursor: MutPointer[Float32, MutAnyOrigin],
-    row_index: MutPointer[UInt32, MutAnyOrigin],
-    out_y: MutPointer[Float32, MutAnyOrigin],
-    out_w: MutPointer[Float32, MutAnyOrigin],
-    out_c: MutPointer[Float32, MutAnyOrigin],
-    size_in: Int32,
-):
-    """`_ordered_gather_kernel` into permutation order, then the
-    estimator's three bin-order gathers through `row_index`
-    (`_estimate_and_apply`'s stage-in), in one pass: position `i` of the
-    estimator's arrays is permutation position `j = row_index[i]`, so
-    `out_y[i] = y[perm[j]]`, `out_w[i] = weights[perm[j]]`,
-    `out_c[i] = cursor[j]` -- the same loads and stores of the same values,
-    without the intermediate arrays."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(size_in):
-        var j = Int(row_index.unsafe_load(i))
-        var row = Int(permutation.unsafe_load(j))
-        out_y.unsafe_store(i, y.unsafe_load(row))
-        out_w.unsafe_store(i, weights.unsafe_load(row))
-        out_c.unsafe_store(i, cursor.unsafe_load(j))
-
-
 def _ord_leaf_gather_kernel(
     bins: MutPointer[UInt32, MutAnyOrigin],
     perm: MutPointer[UInt32, MutAnyOrigin],
@@ -1067,26 +1040,6 @@ def _ord_chunk_count_kernel(
             if b < nl:
                 var at = b * nc + t
                 counts.unsafe_store(at, counts.unsafe_load(at) + 1)
-
-
-def _ord_leaf_scan_kernel(
-    counts: MutPointer[UInt32, MutAnyOrigin],
-    prefix: MutPointer[UInt32, MutAnyOrigin],
-    totals: MutPointer[UInt32, MutAnyOrigin],
-    n_chunks_in: Int32,
-    n_leaves_in: Int32,
-):
-    """Per leaf `b` (one thread), the exclusive prefix of its chunk counts
-    in chunk order, and its total. Integer sums: order-free."""
-    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if b < Int(n_leaves_in):
-        var nc = Int(n_chunks_in)
-        var run = UInt32(0)
-        for t in range(nc):
-            prefix.unsafe_store(b * nc + t, run)
-            run += counts.unsafe_load(b * nc + t)
-        totals.unsafe_store(b, run)
-
 
 
 #: Threads of `_ord_leaf_scan_block_kernel`'s block (one block a leaf).
@@ -1870,23 +1823,12 @@ comptime ORDERED_CAT_CURSORS = ORDERED_BATCH_EST
 #: chunks per (task, leaf) run in the batched reduce
 comptime ORDERED_BAT_CHUNKS = 8
 
-from gbdt.gpu_data.apple_fast_trees_experiments import AFT_G11, AFT_G12
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 
 # TOMBSTONE: MOJOLEARN_AFT_G11 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 03c050a585.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_G11.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# G11: four SIMD groups per prefix-task chunk reduce shared/register demand.
-# Keep every prefix, eight chunks, every weight and RNG mapping unchanged.
-# Uncompiled/unverified/unmeasured; only the FAST sum association changes.
-comptime AFT_ORDERED_REDUCE_BLOCK = 128 if AFT_G11 else ORDERED_BLOCK
 # TOMBSTONE: MOJOLEARN_AFT_G12 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner fold) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at bc9ffa877f.
 # Restore: git apply experiments/removed/MOJOLEARN_AFT_G12.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# G12: independent four-row tiles amortize task-bound lookup, retaining the
-# per-row leaf and task. Four bounds-checked coalesced stores need little
-# register state; no dataset/dimension rule. No performance/quality evidence.
-comptime AFT_ORDERED_APPLY_ROWS = 4 if AFT_G12 else 1
 
 
 def _ord_point[objective: Int](
@@ -1977,9 +1919,9 @@ def _ord_bat_reduce_kernel[objective: Int](
         a1 += d[1]
         a2 += weight
         idx += Int(block_dim.x)
-    var s0 = pinned_block_sum[block_size=AFT_ORDERED_REDUCE_BLOCK](a0)
-    var s1 = pinned_block_sum[block_size=AFT_ORDERED_REDUCE_BLOCK](a1)
-    var s2 = pinned_block_sum[block_size=AFT_ORDERED_REDUCE_BLOCK](a2)
+    var s0 = pinned_block_sum[block_size=ORDERED_BLOCK](a0)
+    var s1 = pinned_block_sum[block_size=ORDERED_BLOCK](a1)
+    var s2 = pinned_block_sum[block_size=ORDERED_BLOCK](a2)
     if Int(thread_idx.x) == 0:
         var at = 3 * (
             ((Int(task_base_in) + tl) * Int(leaf_cap_in) + b) * nc + c
@@ -2041,41 +1983,14 @@ def _ord_bat_apply_kernel(
     """`_ordered_apply_kernel` for every task sharing one cursor buffer:
     position `p` belongs to the task `t` with `off[t] <= p`, at that
     task's permutation position `j = p - off[t]`."""
-    comptime if not AFT_G12:
-        var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-        if p < Int(total_in):
-            var t = _ord_fast_segment(off, Int(n_tasks_in), p)
-            var j = p - Int(off.unsafe_load(t))
-            var row = Int(permutation.unsafe_load(j))
-            var leaf = Int(bins.unsafe_load(row))
-            var at = (Int(task_base_in) + t) * Int(leaf_cap_in) + leaf
-            cursor.unsafe_store(p, cursor.unsafe_load(p) + leaves.unsafe_load(at))
-        return
-    var first = (
-        Int(block_idx.x) * Int(block_dim.x) * AFT_ORDERED_APPLY_ROWS
-        + Int(thread_idx.x)
-    )
-    var total = Int(total_in)
-    var nt = Int(n_tasks_in)
-    var t = -1
-    var lower = 0
-    var upper = 0
-    comptime for lane in range(AFT_ORDERED_APPLY_ROWS):
-        var p = first + lane * Int(block_dim.x)
-        if p < total:
-            # Bounds are cached only while this row is in the same task;
-            # a tile crossing any number of short tasks redoes the search.
-            if t < 0 or p >= upper:
-                t = _ord_fast_segment(off, nt, p)
-                lower = Int(off.unsafe_load(t))
-                upper = total
-                if t + 1 < nt:
-                    upper = Int(off.unsafe_load(t + 1))
-            var j = p - lower
-            var row = Int(permutation.unsafe_load(j))
-            var leaf = Int(bins.unsafe_load(row))
-            var at = (Int(task_base_in) + t) * Int(leaf_cap_in) + leaf
-            cursor.unsafe_store(p, cursor.unsafe_load(p) + leaves.unsafe_load(at))
+    var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if p < Int(total_in):
+        var t = _ord_fast_segment(off, Int(n_tasks_in), p)
+        var j = p - Int(off.unsafe_load(t))
+        var row = Int(permutation.unsafe_load(j))
+        var leaf = Int(bins.unsafe_load(row))
+        var at = (Int(task_base_in) + t) * Int(leaf_cap_in) + leaf
+        cursor.unsafe_store(p, cursor.unsafe_load(p) + leaves.unsafe_load(at))
 
 
 def _launch_ord_bat_reduce(
@@ -2108,7 +2023,7 @@ def _launch_ord_bat_reduce(
             Int32(ORDERED_BAT_CHUNKS), Int32(task_base), alpha, border,
             partials.unsafe_ptr(),
             grid_dim=(ORDERED_BAT_CHUNKS, n_tasks * n_leaves, 1),
-            block_dim=(AFT_ORDERED_REDUCE_BLOCK, 1, 1),
+            block_dim=(ORDERED_BLOCK, 1, 1),
         )
 
     if objective == OBJECTIVE_RMSE:
@@ -2325,14 +2240,14 @@ def _ord_fast_estimate_tree(
             fast_leaves[0].unsafe_ptr(), fast_cat[lp].unsafe_ptr(),
             fast_fold_off[0].unsafe_ptr(), Int32(n_folds), Int32(total),
             Int32(lp * n_folds), Int32(leaf_cap),
-            grid_dim=((total + ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS - 1) // (ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
+            grid_dim=(_grid(total), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
         )
     ctx.enqueue_function[_ord_bat_apply_kernel](
         dperms[est_p].unsafe_ptr(), bins.unsafe_ptr(),
         fast_leaves[0].unsafe_ptr(), est_cursor.unsafe_ptr(),
         fast_est_off[0].unsafe_ptr(), Int32(1), Int32(n_rows),
         Int32(est_task), Int32(leaf_cap),
-        grid_dim=((n_rows + ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS - 1) // (ORDERED_BLOCK * AFT_ORDERED_APPLY_ROWS), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
+        grid_dim=(_grid(n_rows), 1, 1), block_dim=(ORDERED_BLOCK, 1, 1),
     )
     ctx.enqueue_copy(dst_buf=fast_h_leaves[0], src_buf=fast_est_view[0])
 

@@ -719,12 +719,6 @@ def gbdt_host_model_dim(text: String) raises -> Int:
     return _parse_model(text).dim
 
 
-def gbdt_host_ctr_input_columns(text: String) raises -> Int:
-    """The raw input columns a CTR model's predict reads."""
-    var a = host_archive_gbdt_text(text)
-    return a.metadata["n_input_features"]
-
-
 def gbdt_host_predict_ctr_into(
     text: String,
     x_address: Int,

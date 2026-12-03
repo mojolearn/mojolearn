@@ -227,7 +227,7 @@ estimator) is not used by that route.
 """
 
 from gbdt.ctrs.ctr_bins_builder import TCtrBinBuilder
-from gbdt.digest.city import city_hash_64
+from gbdt.digest.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
 from gbdt.models.oblivious_model import TBinarySplit
 
 
@@ -259,33 +259,6 @@ def _widen_u32(v: UInt32) -> UInt64:
     """
     var w = UInt64(v)
     return w & UInt64(0xFFFFFFFF)
-
-
-def int_hash_impl_u32(key_in: UInt32) -> UInt32:
-    """`IntHashImpl(ui32)` (`numeric.h:39-48`), Thomas Wang's 32-bit
-    mixer."""
-    var key = key_in
-    key += ~(key << 15)
-    key ^= key >> 10
-    key += key << 3
-    key ^= key >> 6
-    key += ~(key << 11)
-    key ^= key >> 16
-    return key
-
-
-def int_hash_impl_u64(key_in: UInt64) -> UInt64:
-    """`IntHashImpl(ui64)` (`numeric.h:50-62`)."""
-    var key = key_in
-    key += ~(key << 32)
-    key ^= key >> 22
-    key += ~(key << 13)
-    key ^= key >> 8
-    key += key << 3
-    key ^= key >> 15
-    key += ~(key << 27)
-    key ^= key >> 31
-    return key
 
 
 def combine_hashes(l: UInt64, r: UInt64) -> UInt64:

@@ -825,19 +825,6 @@ def device_walk_begin_passes[P: WalkPasses](
     return False
 
 
-def device_walk_enqueue_line_search(
-    ctx: DeviceContext,
-    mut oracle: BinOptimizedOracle,
-    mut w: WalkBuffers,
-    step: Float64,
-) raises:
-    """One line-search evaluation at `cur + step * dir`, ENQUEUED with its
-    accept flag's one-word readback; `device_walk_flag` reads it after the
-    caller's drain."""
-    var plain = PlainWalk()
-    device_walk_enqueue_line_search_passes(ctx, oracle, w, step, plain)
-
-
 def device_walk_enqueue_line_search_passes[P: WalkPasses](
     ctx: DeviceContext,
     mut oracle: BinOptimizedOracle,

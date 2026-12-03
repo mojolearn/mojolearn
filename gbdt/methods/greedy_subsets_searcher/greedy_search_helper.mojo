@@ -187,7 +187,6 @@ from gbdt.methods.greedy_subsets_searcher.kernel.split_points_ridx import (
     launch_reorder_index_only,
 )
 from checks.numerics import PIN_DETERMINISM
-from gbdt.apple_fast_tree_experiments import AFT_N02
 from checks.numerics import NUMERIC_IDENTICAL
 from gbdt.methods.greedy_subsets_searcher.kernel.hist_one_byte import (
     BUILD_MODE as HIST_BUILD_MODE,
@@ -287,10 +286,12 @@ from gbdt.methods.greedy_subsets_searcher.kernel.fused_level import (
 # TOMBSTONE: MOJOLEARN_GBDT_FUSED_LEVEL_OFF (DELETE-OLD-PATH, unfused level schedule, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 413f6bdc16.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_FUSED_LEVEL_OFF.patch; record in docs/TOMBSTONES.md.
 # (Sweep 2026-11-15: the unread always-True SYM_FUSED_LEVEL alias was removed.)
-# per-fusion switches, for bisecting one fused kernel
-comptime SYM_FUSED_SCAN = not is_defined["MOJOLEARN_GBDT_FUSED_SCAN_OFF"]()
-comptime SYM_FUSED_SPLIT = not is_defined["MOJOLEARN_GBDT_FUSED_SPLIT_OFF"]()
-comptime SYM_FUSED_COPY = not is_defined["MOJOLEARN_GBDT_FUSED_COPY_OFF"]()
+# TOMBSTONE: MOJOLEARN_GBDT_FUSED_SCAN_OFF (old unfused-path bisect switch, no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_FUSED_SPLIT_OFF (old unfused-path bisect switch, no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_GBDT_FUSED_COPY_OFF (old unfused-path bisect switch, no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch
 
 #: lane fix-lossguide-fit (2026-11-15): the histogram scratch zero of
 #: `launch_histograms_for_blocks` covers the block's own span
@@ -522,7 +523,7 @@ comptime FAST_REPLICATION_PIN_2040 = is_defined[
 # reorder pass to the consumer.
 #
 # OFF BY DEFAULT: the define is absent from every shipped build. Arm B
-# builds with `-D MOJOLEARN_2031_SYM_RIDX_SPLITS=1` (restored 2026-11-15). UNVERIFIED, RUN
+# builds with `-D MOJOLEARN_2031_SYM_RIDX_SPLITS=1` (define deleted 2026-11-15). UNVERIFIED, RUN
 # OWED -- A/B commands in archive/research/gbdt/UPSTREAM_SURVEY_2026-09.md and the PLAN
 # appendix; the gates that must hold under the define are
 # `check-fit-pointwise` (both searchers, one tree),
@@ -587,12 +588,8 @@ def ridx_schedule_pays(n_features: Int) -> Bool:
 # Restore: git apply experiments/removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_2031_SYM_RIDX_SPLITS_OFF (DELETE-OLD-PATH, Apple permuting reorder, no A/B recorded, rule b) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 931e7ca76a.
 # Restore: git apply experiments/removed/MOJOLEARN_2031_SYM_RIDX_SPLITS_OFF.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_2031_SYM_RIDX_SPLITS opt-in arm back as it was, default off; its _OFF old path stays deleted; default path unchanged.
 comptime SYM_RIDX_SPLITS_2031 = (
-    (
-        is_defined["MOJOLEARN_2031_SYM_RIDX_SPLITS"]()
-        or TARGET_COLUMN == COLUMN_APPLE
-    )
+    TARGET_COLUMN == COLUMN_APPLE
     and ridx_only_splits_for[
         TARGET_COLUMN, HIST_BUILD_MODE == NUMERIC_IDENTICAL
     ]()
@@ -600,7 +597,7 @@ comptime SYM_RIDX_SPLITS_2031 = (
 """DEFAULT ON APPLE since trees-apple2 (2026-09-28), both modes (the
 `ridx_only_splits_for` row admits Apple IDENTICAL since the same lane):
 M4 Pro 1M rows FAST SymmetricTree taxi 919 -> 835 ms (0.909), the SAME
-model digest (steward 1790608403999). Elsewhere the define above opts in."""
+model digest (steward 1790608403999). Off on every other column."""
 
 # ================= DEVIATION BLOCK 2580 =================
 # QUANTIZE THE STATS ONCE PER LEVEL, NOT ONCE PER 4-FEATURE GROUP. Every
@@ -640,8 +637,8 @@ model digest (steward 1790608403999). Elsewhere the define above opts in."""
 #
 # DEFAULT ON UNDER IDENTICAL since 2026-09-11 (MI300X Hot Aisle, tools/
 # flip_verdict.py FLIP geomean=0.995 taxi=1.006 istella=0.985 quality=ok);
-# FAST stays OPT-IN (`-D MOJOLEARN_2581_GROUP_WIDTH=1`; NO FLIP geomean=1.007
-# on the same box; restored 2026-11-15, the _OFF rollback stays deleted). What it reaches today: Istella-S's one-byte block is 32
+# FAST keeps the block-widest ladder (its opt-in arm measured NO FLIP
+# geomean=1.007 on the same box; both switches deleted 2026-11-15). What it reaches today: Istella-S's one-byte block is 32
 # groups, 31 of them 8-bit and one short 7-bit group, so one group leaves the
 # 8-bit route; taxi's two groups are both 8-bit and only change launcher.
 # Named checks, one per side, both instantiated explicitly whatever the
@@ -667,10 +664,7 @@ uses the board-shaped rule; generalize it on every vendor together
 # Restore: git apply experiments/removed/MOJOLEARN_2581_GROUP_WIDTH.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_2581_GROUP_WIDTH_OFF (DELETE-OLD-PATH, IDENTICAL block-widest ladder, no A/B recorded for the old path, rule b) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at a0d1816b17.
 # Restore: git apply experiments/removed/MOJOLEARN_2581_GROUP_WIDTH_OFF.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: MOJOLEARN_2581_GROUP_WIDTH opt-in arm back as it was, default off; its _OFF old path stays deleted; default path unchanged.
-comptime SYM_GROUP_WIDTH_2581 = is_defined["MOJOLEARN_2581_GROUP_WIDTH"]() or (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-)
+comptime SYM_GROUP_WIDTH_2581 = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 #: Threads per block of the level quantize launch; no shared memory.
 comptime LEVEL_QUANT_BLOCK = 512
@@ -3170,7 +3164,6 @@ def launch_histograms_for_blocks[
     qstats: Optional[DeviceBuffer[DType.int32]] = None,
     width_plans: List[OneByteWidthPlan] = List[OneByteWidthPlan](),
     replicas_override: Int = 0,
-    nonsymmetric_work: Bool = False,
     # lane trees-hist-ideas: True only from the SymmetricTree level paths
     # (`run_tree_layout_traced`, `TSynchronizedSymmetricLevelState`); read
     # only by MOJOLEARN_TREES_HIST_SYM_FEATURE_PARALLEL. Default keeps every
@@ -3251,15 +3244,6 @@ def launch_histograms_for_blocks[
         )
         # TOMBSTONE: MOJOLEARN_AFT_N02 (DELETE-EXPERIMENT, never-run Apple FAST programme card, rule g; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at d3416dee9e.
         # Restore: git apply experiments/removed/MOJOLEARN_AFT_N02.expdel2-42-trees.patch; record in docs/TOMBSTONES.md.
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-        # N02 caller is guarded Apple FAST, non-symmetric only. Halve the
-        # occupancy-derived replicas to reduce duplicated partial histograms
-        # and their fold traffic; every replica keeps its complete row stride.
-        # This can lose parallelism on narrow/deep work. No timing/quality
-        # evidence. Scratch needs cannot exceed the baseline allocation.
-        comptime if AFT_N02:
-            if nonsymmetric_work:
-                replicas = max(1, (replicas + 1) // 2)
         if replicas_override > 0:
             replicas = replicas_override
 
@@ -3898,17 +3882,14 @@ def acc_i32_is_live[hist2_smem_mode: Int]() -> Bool:
 # pressure (the lone MOVED `base` cell on the M4). The rule is the
 # baseline's own (`acc_i32_is_live`), delegated rather than restated; the
 # define keeps the literal selectable for the A/B.
-comptime TENSOR_ACC_DEAD_2710 = is_defined["MOJOLEARN_2710_TENSOR_ACC_DEAD"]()
+# TOMBSTONE: MOJOLEARN_2710_TENSOR_ACC_DEAD (the shipped literal False of a fixed defect; no runner builds it) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch
 
 
 def tensor_acc_live_for[hist2_smem_mode: Int]() -> Bool:
     """DEVIATION 2710: the tensor driver's accumulator liveness, the
-    baseline's rule unless `MOJOLEARN_2710_TENSOR_ACC_DEAD` restores the
-    literal `False` the driver shipped with."""
-    comptime if TENSOR_ACC_DEAD_2710:
-        return False
-    else:
-        return acc_i32_is_live[hist2_smem_mode]()
+    baseline's rule."""
+    return acc_i32_is_live[hist2_smem_mode]()
 
 
 struct TTreeWorkspace(Movable):
@@ -5663,97 +5644,6 @@ def run_sequential_two_level_feature_freq_tree[
         stable_folds^, registry^,
     )
 
-def run_bounded_synchronized_tensor_tree[
-    hist2_smem_mode: Int = HIST2_SMEM_MODE
-](
-    device_plan: DevicePlan,
-    ctx: DeviceContext,
-    layout: CompressedIndexLayout,
-    blocks: List[PolicyBlock],
-    level_cindexes: List[DeviceBuffer[DType.uint32]],
-    staged_by_level: List[TStagedTensorCandidate],
-    mut row_index: DeviceBuffer[DType.uint32],
-    mut stats: DeviceBuffer[DType.float32],
-    n_rows: Int,
-    stat_count: Int,
-    weight_magnitude: Float32,
-    gradient_magnitude: Float32,
-    score_function: Int,
-    multiclass_optimization: Bool,
-    l2_leaf_reg: Float32,
-    score_std_dev: Float32,
-    level_seed_base: UInt64,
-    use_subtraction: Bool,
-    first_tensor_model_column: Int,
-    base_borders: List[List[Float32]],
-    base_fold_counts: List[Int],
-    mut trace: IdentityTrace,
-    mut times: StageTimes,
-    tree_tag: String,
-) raises -> TSynchronizedTensorTreeResult:
-    """Run only an explicitly materialized tensor candidate path.
-
-    One cindex and one exact staged candidate are required per level. This
-    API never manufactures a candidate from an ordinary winning feature and
-    therefore cannot silently turn the baseline search into tensor training.
-    """
-    var depth = len(staged_by_level)
-    if depth == 0 or len(level_cindexes) != depth:
-        raise Error("bounded tensor tree needs one cindex per candidate level")
-    if first_tensor_model_column != len(base_borders) or (
-        len(base_borders) != len(base_fold_counts)
-    ):
-        raise Error("bounded tensor tree stable model prefix mismatch")
-    if n_rows < 1 or stat_count < 2:
-        raise Error("bounded tensor tree has invalid row/stat shape")
-    var state = TSynchronizedSymmetricLevelState(
-        ctx, layout.copy(), blocks.copy(), level_cindexes[0].copy(),
-        n_rows, stat_count, depth, tensor_acc_live_for[hist2_smem_mode](),
-    )
-    state.set_device_plan(device_plan)
-    state.initialize_tree(ctx, weight_magnitude, gradient_magnitude)
-    var splits = List[TBinarySplit]()
-    for level in range(depth):
-        if staged_by_level[level].compressed.layout.hist_cells != (
-            layout.hist_cells
-        ):
-            raise Error("bounded tensor candidate changed pinned layout size")
-        if level > 0:
-            state.replace_active_cindex(ctx, level_cindexes[level].copy())
-        if not run_synchronized_symmetric_level[hist2_smem_mode](
-            state, ctx, row_index, stats, splits, score_function,
-            multiclass_optimization, l2_leaf_reg, score_std_dev,
-            level_seed_base + UInt64(level), use_subtraction,
-            trace, times, tree_tag,
-        ):
-            raise Error("bounded synchronized tensor level had no accepted winner")
-    var registry = TTensorCtrRegistry(first_tensor_model_column)
-    var retained = staged_by_level.copy()
-    var tensor_columns = persist_synchronized_mixed_path(
-        splits, retained.copy(), registry
-    )
-    var stable_borders = base_borders.copy()
-    var stable_folds = base_fold_counts.copy()
-    for level in range(depth):  # small-loop(depth: tree levels): model border lists per level
-        if tensor_columns[level] < 0:
-            continue
-        stable_borders.append(retained[level].candidate.borders.copy())
-        stable_folds.append(len(retained[level].candidate.borders))
-    var leaf_offsets = List[Int]()
-    var leaf_sizes = List[Int]()
-    ref workspace = state.workspace[0]
-    ctx.enqueue_copy(dst_ptr=workspace.h_off.unsafe_ptr(), src_buf=workspace.p_off)
-    ctx.enqueue_copy(dst_ptr=workspace.h_sz.unsafe_ptr(), src_buf=workspace.p_sz)
-    ctx.synchronize()
-    for leaf in range(state.live_leaves):  # small-loop(live_leaves: final leaves, at most 2^depth): end-of-tree partition readback, copy only
-        leaf_offsets.append(Int(workspace.h_off.unsafe_ptr().unsafe_load(leaf)))
-        leaf_sizes.append(Int(workspace.h_sz.unsafe_ptr().unsafe_load(leaf)))
-    return TSynchronizedTensorTreeResult(
-        splits^, leaf_offsets^, leaf_sizes^, retained^, stable_borders^,
-        stable_folds^, registry^,
-    )
-
-
 def run_tree_layout_traced[
     hist2_smem_mode: Int = HIST2_SMEM_MODE
 ](
@@ -6449,108 +6339,29 @@ def run_tree_layout_traced[
 
         # TOMBSTONE: MOJOLEARN_TREES_C45_GBDT (DELETE-ARM, IDENTICAL fused symmetric scan+score, no A/B recorded, rule a; non-owner) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at ca88825ff9.
         # Restore: git apply experiments/removed/MOJOLEARN_TREES_C45_GBDT.expdel2-42-trees.patch; record in docs/TOMBSTONES.md.
-        comptime if SYM_FUSED_SCAN:
-            # DEVIATION 3110: scan (+ subtract) and pstats phase 1 in one
-            # launch, then phase 2; the same bytes as the branch below.
-            var fused_launches = enqueue_fused_scan_sub_pstats(
-                ctx, use_ridx, planned and half > 0,
-                rebind[MutPointer[UInt32, MutAnyOrigin]](level_ids), sub_from,
-                flat_first, flat_folds, flat_one_hot,
-                len(active_fold_counts), hist_cells_per_leaf, hist,
-                n_compute, n_live, stat_count, n_rows,
-                dense_ids, p_off, p_sz, stats, row_index,
-                stat_partials, part_stats, sm_count,
-            )
-            for _ in range(fused_launches):
-                mgr.stream_kernel()
-            times.end(ctx, "sym.hist")
-            if trace.enabled:
-                trace.record_device(
-                    ctx,
-                    tree_tag + ".depth" + _sym_dd2(depth) + ".hist",
-                    hist,
-                    count=n_live * stat_count * hist_cells_per_leaf,
-                )
-        else:
-            # their `TScanHistogramsKernel` (`:1262`), over the computed set;
-            # a prefix sum is linear, so the derived sibling needs no scan.
-            ctx.enqueue_function[scan_histograms_kernel](
-                level_ids,
-                flat_first.unsafe_ptr(), flat_folds.unsafe_ptr(),
-                flat_one_hot.unsafe_ptr(),
-                Int32(len(active_fold_counts)), Int32(hist_cells_per_leaf),
-                hist.unsafe_ptr(),
-                grid_dim=(
-                    (len(active_fold_counts) + 255) // 256, n_compute, stat_count
-                ),
-                block_dim=(256, 1, 1),
-            )
+        # TOMBSTONE: MOJOLEARN_GBDT_FUSED_SCAN_OFF (the unfused scan + subtract + pstats branch) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch
+        # DEVIATION 3110: scan (+ subtract) and pstats phase 1 in one
+        # launch, then phase 2; the same bytes as the branch below.
+        var fused_launches = enqueue_fused_scan_sub_pstats(
+            ctx, use_ridx, planned and half > 0,
+            rebind[MutPointer[UInt32, MutAnyOrigin]](level_ids), sub_from,
+            flat_first, flat_folds, flat_one_hot,
+            len(active_fold_counts), hist_cells_per_leaf, hist,
+            n_compute, n_live, stat_count, n_rows,
+            dense_ids, p_off, p_sz, stats, row_index,
+            stat_partials, part_stats, sm_count,
+        )
+        for _ in range(fused_launches):
             mgr.stream_kernel()
-
-            # their `SubstractHistograms(bigLeaves, smallLeaves, subsets)`
-            # (`:1354`). `from - what`, in place, one launch for all pairs:
-            # from = the right children (`dense_ids + half`, whose slots hold
-            # the parent via `copy_histograms`), what = the computed left.
-            if planned and half > 0:
-                if hist_cells_per_leaf % 4 == 0:
-                    ctx.enqueue_function[substract_histograms_vec4_kernel](
-                        sub_from.unsafe_ptr(), sub_what.unsafe_ptr(),
-                        Int32(hist_cells_per_leaf), hist.unsafe_ptr(),
-                        grid_dim=(
-                            cell_grid_blocks(hist_cells_per_leaf // 4, 256),
-                            half, stat_count
-                        ),
-                        block_dim=(256, 1, 1),
-                    )
-                else:
-                    ctx.enqueue_function[substract_histograms_kernel](
-                        sub_from.unsafe_ptr(), sub_what.unsafe_ptr(),
-                        Int32(hist_cells_per_leaf), hist.unsafe_ptr(),
-                        grid_dim=(
-                            cell_grid_blocks(hist_cells_per_leaf, 256),
-                            half, stat_count
-                        ),
-                        block_dim=(256, 1, 1),
-                    )
-                mgr.stream_kernel()
-
-            times.end(ctx, "sym.hist")
-
-            # ---- identity checkpoint: this depth's REDUCED histograms ----
-            # `hist` is `[leaf][stat][binFeature]` leaf-major, and at this
-            # point slots 0..n_live-1 hold the level's SCANNED histograms
-            # (computed or sibling-derived); the tail holds deeper slots'
-            # stale cells, so only the live prefix is hashed (identity_trace
-            # rule 3). Records drain -- a traced run is not a timing (rule 4)
-            # -- and sit OUTSIDE the timed regions.
-            if trace.enabled:
-                trace.record_device(
-                    ctx,
-                    tree_tag + ".depth" + _sym_dd2(depth) + ".hist",
-                    hist,
-                    count=n_live * stat_count * hist_cells_per_leaf,
-                )
-
-            # their `AllReduceThroughMaster(subsets->CurrentPartStats(), ...)`
-            times.begin(ctx)
-            # DEVIATION 2031: with stationary stats, phase 1 gathers through
-            # `row_index`; the walk order over positions is unchanged, so the
-            # value sequence entering every partial is identical.
-            if use_ridx:
-                compute_partition_stats_gather(
-                    ctx, n_live, max_live_rows, stat_count, n_rows,
-                    dense_ids, p_off, p_sz, stats, row_index,
-                    stat_partials, part_stats,
-                    sm_count=sm_count,
-                )
-            else:
-                compute_partition_stats(
-                    ctx, n_live, max_live_rows, stat_count, n_rows,
-                    dense_ids, p_off, p_sz, stats, stat_partials, part_stats,
-                    sm_count=sm_count,
-                )
-            mgr.stream_kernel()
-            times.end(ctx, "sym.pstats")
+        times.end(ctx, "sym.hist")
+        if trace.enabled:
+            trace.record_device(
+                ctx,
+                tree_tag + ".depth" + _sym_dd2(depth) + ".hist",
+                hist,
+                count=n_live * stat_count * hist_cells_per_leaf,
+            )
 
         # ---- identity checkpoint: the level's per-leaf totals ---------
         # `part_stats` is the REDUCED `[leaf][stat]` result the score
@@ -6640,27 +6451,23 @@ def run_tree_layout_traced[
         # to the smaller bin-feature), same descriptors; the gates their
         # host applies BEFORE splitting are applied by ours AFTER the
         # drain, with a one-level rollback on the rare stop.
-        var take_fused_split = False
-        comptime if SYM_FUSED_SPLIT:
-            take_fused_split = fused_split_chain_ok(max_live_rows)
-        if take_fused_split:
-            comptime if SYM_FUSED_SPLIT:
-                # DEVIATION 3110: resolve + pack + flags + partition phase 1 in
-                # one launch, then partition phases 2 and 3.
-                times.begin(ctx)
-                var split_launches = enqueue_fused_resolve_split_partition(
-                    ctx, out_score, out_bin, argmax_blocks,
-                    bfr_off, bfr_mask, bfr_shift, bfr_first, bfr_folds,
-                    bfr_oh, bfr_bin, depth, n_live,
-                    winners_score, winners_bf, sp_feats, sp_bins, ids_c,
-                    active_cindex, row_index, p_off, p_sz, dense_ids,
-                    flags, seq, max_live_rows,
-                    chunk_zeros, chunk_offsets, leaf_zeros, gmap, sflags,
-                    sm_count,
-                )
-                for _ in range(split_launches):
-                    mgr.stream_kernel()
-                times.end(ctx, "sym.split.partition")
+        if fused_split_chain_ok(max_live_rows):
+            # DEVIATION 3110: resolve + pack + flags + partition phase 1 in
+            # one launch, then partition phases 2 and 3.
+            times.begin(ctx)
+            var split_launches = enqueue_fused_resolve_split_partition(
+                ctx, out_score, out_bin, argmax_blocks,
+                bfr_off, bfr_mask, bfr_shift, bfr_first, bfr_folds,
+                bfr_oh, bfr_bin, depth, n_live,
+                winners_score, winners_bf, sp_feats, sp_bins, ids_c,
+                active_cindex, row_index, p_off, p_sz, dense_ids,
+                flags, seq, max_live_rows,
+                chunk_zeros, chunk_offsets, leaf_zeros, gmap, sflags,
+                sm_count,
+            )
+            for _ in range(split_launches):
+                mgr.stream_kernel()
+            times.end(ctx, "sym.split.partition")
         else:
             times.begin(ctx)
             enqueue_symmetric_level_winner(
@@ -6743,54 +6550,16 @@ def run_tree_layout_traced[
         times.end(ctx, "sym.split.reorder")
         times.begin(ctx)
 
-        comptime if SYM_FUSED_COPY:
-            # DEVIATION 3110: the parent copy and the partition update (with
-            # next level's plan) in one launch; disjoint buffers.
-            var cu_launches = enqueue_fused_copy_update(
-                ctx, dense_ids, ids_c, stat_count, hist_cells_per_leaf,
-                n_live, hist, sflags, p_off, p_sz, hp_off, hp_sz,
-                ids_compute, sub_from, sub_what, sm_count,
-            )
-            for _ in range(cu_launches):
-                mgr.stream_kernel()
-        else:
-            # their `CopyHistogram(LeafIdToSplit, RightLeafIdAfterSplit, ...)`
-            # (`split_points.cpp:326`), issued right before the partition update
-            # exactly where they issue it.
-            #
-            # The left child kept the parent's slot so it already holds the parent
-            # histogram; this puts the same histogram in the right child's slot.
-            # Both children are then `PreviousPath`, which is what lets the next
-            # level pair them and derive one by subtraction whichever is smaller.
-            # WIDTH DISPATCH, see `copy_histograms_vec4_kernel`'s deviation
-            # block. MEASURED 11.0 -> 65.2 GB/s at a depth-6 level's shape.
-            enqueue_symmetric_parent_histogram_copy(
-                ctx, dense_ids, ids_c, stat_count, hist_cells_per_leaf,
-                n_live, hist,
-            )
-            mgr.stream_kernel()
-
-            # their `UpdatePartitionsAfterSplit` (`split_points.cu:387`), reached
-            # with NO host arithmetic in front of it because the left child kept
-            # the parent's slot.
-            #
-            # `hp_off` / `hp_size` are their `partsCpu`
-            # (`split_properties_helper.h:49`), which on their side is
-            # `EPtrType::CudaHost` and is READ BY THE HOST with no copy at all
-            # (`split_points.cpp:56-62`, `split_points.cu:667`). Ours are
-            # ordinary device buffers that nothing reads, so the kernel pays
-            # their write and we collect none of their benefit. That is a
-            # deviation forced by the toolchain, not a choice; the search that
-            # established it is the DEVIATION BLOCK in
-            # `gbdt/gpu_util/gpu_data/partitions.mojo`.
-            # their `:397`, the same machine-sized expression. The fused
-            # variant (DEVIATION 210) also writes next level's compute plan
-            # from the border thread's registers, retiring the per-level
-            # `plan_level_kernel` launch above.
-            enqueue_symmetric_partition_update(
-                ctx, dense_ids, ids_c, n_live, sflags, p_off, p_sz,
-                hp_off, hp_sz, ids_compute, sub_from, sub_what, sm_count,
-            )
+        # TOMBSTONE: MOJOLEARN_GBDT_FUSED_COPY_OFF (the unfused parent copy + partition update branch) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch
+        # DEVIATION 3110: the parent copy and the partition update (with
+        # next level's plan) in one launch; disjoint buffers.
+        var cu_launches = enqueue_fused_copy_update(
+            ctx, dense_ids, ids_c, stat_count, hist_cells_per_leaf,
+            n_live, hist, sflags, p_off, p_sz, hp_off, hp_sz,
+            ids_compute, sub_from, sub_what, sm_count,
+        )
+        for _ in range(cu_launches):
             mgr.stream_kernel()
         times.end(ctx, "sym.split")
 
