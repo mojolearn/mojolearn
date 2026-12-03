@@ -150,6 +150,7 @@ def glmm_eval(mut d: GlmmData, family: Int, point: List[Float64]) -> Float64:
     _ = len(work)
     _ = len(lw)
     _ = len(point)
+    _ = len(parts)  # pp is parts' address: keep it alive past the leaves, the tree and the total
     return ev[0]
 
 

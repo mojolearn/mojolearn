@@ -44,8 +44,14 @@ def _sde(model: Int, method: Int, n_paths: Int, n_steps: Int, seed: Int, x0: Flo
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_sde_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+            _ = a^
+            _ = f^
+            _ = p^
             return dst^
     mcrisk_sde_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+    _ = a^
+    _ = f^
+    _ = p^
     return dst^
 
 
@@ -60,8 +66,14 @@ def _price(kind: Int, cp: Float64, s: Float64, k: Float64, t: Float64, r: Float6
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_price_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+            _ = a^
+            _ = f^
+            _ = p^
             return res^
     mcrisk_price_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+    _ = a^
+    _ = f^
+    _ = p^
     return res^
 
 
@@ -74,8 +86,14 @@ def _american(cp: Float64, s: Float64, k: Float64, t: Float64, r: Float64, sigma
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_american_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+            _ = a^
+            _ = f^
+            _ = p^
             return res^
     mcrisk_american_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+    _ = a^
+    _ = f^
+    _ = p^
     return res^
 
 

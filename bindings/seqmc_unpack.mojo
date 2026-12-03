@@ -107,6 +107,7 @@ def seq_f32(source: PythonObject, who: String, name: String, context: PythonObje
     var address = Int(py=classical_address(result))
     var finite = admitted_cast_f32(Int(py=classical_address(view)), s0, s1, rows, cols, item, kind,
                                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address))
+    _ = view^  # the cast reads view's words through its address: keep it alive past the call
     if not finite:
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
     return SeqIn(result, address, rows, cols, nd)

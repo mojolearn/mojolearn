@@ -405,6 +405,7 @@ def chem_descriptors(args: PythonObject, context: PythonObject) raises -> Python
     for i in range(l.m):  # PACK: a column selection copy
         for j in range(k):
             dst[i * k + j] = src[i * DESC_COUNT + cols[j]]
+    _ = full^  # src reads full's words: keep it alive past the copy (its only reference is this local)
     return res
 
 

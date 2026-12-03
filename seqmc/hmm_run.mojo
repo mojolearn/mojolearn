@@ -413,6 +413,7 @@ def column_means_host(x: F32P, n: Int, d: Int) -> List[Float32]:
     var mean = List[Float32](length=d, fill=Float32(0.0))
     for c in range(d):  # small-loop(features)
         hmm_div_body(c, sp, f32p(Int(mean.unsafe_ptr())), Float32(n))
+    _ = slab^  # sp is slab's address: keep slab alive past the fill, the tree and the division
     return mean^
 
 
@@ -437,6 +438,7 @@ def centered_products_host(x: F32P, n: Int, d: Int, mean: List[Float32], full: B
     for c in range(w):  # small-loop(D or D x D words)
         hmm_div_body(c, sp, f32p(Int(cov.unsafe_ptr())), den)
     _ = len(mean)
+    _ = slab^  # sp is slab's address: keep slab alive past the fill, the tree and the division
     return cov^
 
 

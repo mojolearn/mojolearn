@@ -96,6 +96,9 @@ def check_gauss() raises:
     require(v == Float32(-4.625), "gauss: value " + String(v))
     require(g[0] == Float32(-0.5) and g[1] == Float32(-3.0), "gauss: gradient " + String(g[0]) + ", " + String(g[1]))
     var v2 = um_value(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())))
+    _ = plan^
+    _ = scr^
+    _ = x^
     require(bitcast[DType.uint32](v2) == bitcast[DType.uint32](v), "gauss: the value alone gives the same word")
 
 
@@ -126,6 +129,9 @@ def check_broadcast() raises:
     var g = List[Float32](length=3, fill=Float32(0.0))
     var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(x.unsafe_ptr())),
                           ufp(Int(g.unsafe_ptr())))
+    _ = plan^
+    _ = scr^
+    _ = x^
     require(v == Float32(26.5), "broadcast: value " + String(v))
     require(g[0] == Float32(5.0) and g[1] == Float32(7.0) and g[2] == Float32(9.0), "broadcast: gradient")
 
@@ -185,6 +191,9 @@ def check_matmul() raises:
     var g2 = List[Float32](length=2, fill=Float32(0.0))
     var v2 = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(w.unsafe_ptr())),
                            ufp(Int(g2.unsafe_ptr())))
+    _ = plan^
+    _ = scr^
+    _ = w^
     require(bitcast[DType.uint32](v2) == bitcast[DType.uint32](v) and bitcast[DType.uint32](g2[0])
             == bitcast[DType.uint32](g[0]) and bitcast[DType.uint32](g2[1]) == bitcast[DType.uint32](g[1]),
             "logistic: a second evaluation gives the same words")
@@ -213,6 +222,9 @@ def check_mean() raises:
     var g = List[Float32](length=4, fill=Float32(0.0))
     var v = um_value_grad(ufp(Int(plan.unsafe_ptr())), ufp(Int(scr.unsafe_ptr())), ufp(Int(t.unsafe_ptr())),
                           ufp(Int(g.unsafe_ptr())))
+    _ = plan^
+    _ = scr^
+    _ = t^
     require(v == Float32(1.0), "mean: exp(0) averaged is 1, got " + String(v))
     for j in range(4):
         require(g[j] == Float32(0.25), "mean: gradient word " + String(j))

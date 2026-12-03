@@ -265,6 +265,7 @@ def aft_start(y: List[Float64], wt: F64P, n: Int) -> Tuple[Float64, Float64, Flo
     var st = List[Float64](length=3, fill=0.0)
     var stw = wp(Int(st.unsafe_ptr()))
     aft_start_mid_body(wp(Int(sums.unsafe_ptr())), stw)
+    _ = len(sums)  # the body reads sums through its address: keep it alive past the call
 
     def second(unit: Int) {imm chunk, imm n, imm yw, imm ww, imm stw, imm wkw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
@@ -275,6 +276,7 @@ def aft_start(y: List[Float64], wt: F64P, n: Int) -> Tuple[Float64, Float64, Flo
     fixed_column_sums(F64P(unsafe_from_address=Int(work.unsafe_ptr())), n, 1,
                       F64P(unsafe_from_address=Int(spread.unsafe_ptr())))
     aft_start_finish_body(wp(Int(spread.unsafe_ptr())), stw)
+    _ = len(spread)  # the body reads spread through its address: keep it alive past the call
     _ = len(work)
     return (st[0], st[1], st[2])
 

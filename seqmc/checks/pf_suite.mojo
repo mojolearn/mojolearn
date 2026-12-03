@@ -141,6 +141,7 @@ def test_never_resample() raises:
 def test_search() raises:
     var cdf: List[Float32] = [0.1, 0.3, 0.3, 0.6, 1.0]
     var p = f32p(Int(cdf.unsafe_ptr()))
+    _ = cdf^
     require(search_body(p, 5, Float32(0.3)) == 3, "strict > skips equal words")
     require(search_body(p, 5, Float32(0.0)) == 0, "the first index")
     require(search_body(p, 5, Float32(0.299)) == 1, "an inner target")
@@ -199,6 +200,7 @@ def test_cholesky() raises:
     var l = List[Float32](length=16, fill=Float32(0.0))
     var scr = List[Float32](length=4, fill=Float32(0.0))
     chol_body(f32p(Int(a.unsafe_ptr())), f32p(Int(l.unsafe_ptr())), 3, False, f32p(Int(scr.unsafe_ptr())))
+    _ = a^
     for i in range(3):  # small-loop(rows)
         for j in range(3):  # small-loop(columns)
             var s = 0.0
@@ -209,6 +211,8 @@ def test_cholesky() raises:
     semi[0] = 1.0
     semi[2 * SEQ_PF_DIM + 2] = 2.0
     chol_body(f32p(Int(semi.unsafe_ptr())), f32p(Int(l.unsafe_ptr())), 3, True, f32p(Int(scr.unsafe_ptr())))
+    _ = scr^
+    _ = semi^
     require(l[1 * SEQ_PF_DIM + 1] == Float32(0.0) and l[2 * SEQ_PF_DIM + 1] == Float32(0.0),
             "a zero pivot is a zero column")
 

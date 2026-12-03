@@ -78,7 +78,9 @@ def check_predict(n: Int) raises:
     var dev = List[Float64](length=n, fill=0.0)
     var w = Words(DOP_PREDICT)
     w.put(Int(x.unsafe_ptr()))
+    _ = x^
     w.put(Int(coef.unsafe_ptr()))
+    _ = coef^
     w.put(n)
     w.put(d)
     w.put(1)
@@ -103,6 +105,7 @@ def check_trim(n: Int, kind: Int, lower: Float64, upper: Float64) raises:
     var sc = List[Int64](length=3, fill=Int64(0))
     var w = Words(DOP_TRIM)
     w.put(Int(p.unsafe_ptr()))
+    _ = p^
     w.put(n)
     w.put(kind)
     w.put_word(lower)
@@ -125,9 +128,12 @@ def check_overlap(n: Int) raises:
     var res = List[Float64](length=11 + 2 * d, fill=0.0)
     var w = Words(DOP_OVERLAP)
     w.put(Int(x.unsafe_ptr()))
+    _ = x^
     w.put(d)
     w.put(Int(t.unsafe_ptr()))
+    _ = t^
     w.put(Int(p.unsafe_ptr()))
+    _ = p^
     w.put(n)
     w.put(Int(res.unsafe_ptr()))
     run_device(w.address(), w.count())
@@ -169,10 +175,13 @@ def check_ipw(n: Int, att: Bool, weighting: Int, kind: Int, lower: Float64, uppe
     var tr = List[Int64](length=3, fill=Int64(0))
     var w = Words(DOP_IPW)
     w.put(Int(y.unsafe_ptr()))
+    _ = y^
     w.put(Int(t.unsafe_ptr()))
+    _ = t^
     w.put(n)
     w.put(1)
     w.put(Int(p.unsafe_ptr()))
+    _ = p^
     w.put(0)
     w.put(0)
     w.put(0)
@@ -189,6 +198,7 @@ def check_ipw(n: Int, att: Bool, weighting: Int, kind: Int, lower: Float64, uppe
     w.put(Int(dmask.unsafe_ptr()))
     w.put(Int(st.unsafe_ptr()))
     w.put(Int(tr.unsafe_ptr()))
+    _ = tr^
     run_device(w.address(), w.count())
     _same(de, e, n, "ipw propensity")
     _same(dw, host.weights, n, "ipw weights")
@@ -244,6 +254,9 @@ def check_curve(n: Int, kind: Int, negative: Bool) raises:
     run_device(ws.address(), ws.count())
     var want = qini_auc(ptr64(y), ptr64(u), ptr64(t), n, negative) if kind == 1 else uplift_auc(ptr64(y), ptr64(u),
                                                                                                  ptr64(t), n)
+    _ = t^
+    _ = u^
+    _ = y^
     require(_w(score[0]) == _w(want), "score")
 
 
@@ -264,7 +277,9 @@ def check_match(n: Int, replace: Bool, ratio: Int, shuffle: Bool, has_caliper: B
     var sc = List[Int64](length=6, fill=Int64(0))
     var w = Words(DOP_MATCH)
     w.put(Int(s.unsafe_ptr()))
+    _ = s^
     w.put(Int(t.unsafe_ptr()))
+    _ = t^
     w.put(n)
     w.put(n1)
     w.put(1 if has_caliper else 0)
@@ -274,6 +289,7 @@ def check_match(n: Int, replace: Bool, ratio: Int, shuffle: Bool, has_caliper: B
     w.put(1 if shuffle else 0)
     w.put(9)
     w.put(Int(y.unsafe_ptr()))
+    _ = y^
     w.put(Int(pt.unsafe_ptr()))
     w.put(Int(pc.unsafe_ptr()))
     w.put(Int(sc.unsafe_ptr()))
@@ -309,13 +325,18 @@ def check_dr(n: Int) raises:
     var fw = to_i64(folds)
     var w = Words(DOP_DR)
     w.put(Int(x.unsafe_ptr()))
+    _ = x^
     w.put(d)
     w.put(Int(y.unsafe_ptr()))
+    _ = y^
     w.put(Int(t.unsafe_ptr()))
+    _ = t^
     w.put(n)
     w.put(Int(fw.unsafe_ptr()))
+    _ = fw^
     w.put(k)
     w.put(Int(coefs.unsafe_ptr()))
+    _ = coefs^
     w.put(1)
     w.put_word(1.0e-3)
     w.put_word(1.0 - 1.0e-3)
@@ -354,9 +375,11 @@ def check_effects(n: Int) raises:
         w.put(d)
         w.put(n)
         w.put(Int(c.unsafe_ptr()))
+        _ = c^
         w.put(1)
         w.put(Int(dev.unsafe_ptr()))
         w.put(Int(mean.unsafe_ptr()))
+        _ = mean^
         run_device(w.address(), w.count())
         _same(dev, host, n, "effect " + String(kind))
     var c5 = _coefs(5, d + 1)
@@ -365,12 +388,16 @@ def check_effects(n: Int) raises:
     var di = List[Float64](length=n, fill=0.0)
     var wi = Words(DOP_X_IMPUTE)
     wi.put(Int(x.unsafe_ptr()))
+    _ = x^
     wi.put(d)
     wi.put(n)
     wi.put(Int(c5.unsafe_ptr()))
     wi.put(Int(c5.unsafe_ptr()) + 4 * (d + 1))
+    _ = c5^
     wi.put(Int(y.unsafe_ptr()))
+    _ = y^
     wi.put(Int(t.unsafe_ptr()))
+    _ = t^
     wi.put(Int(di.unsafe_ptr()))
     run_device(wi.address(), wi.count())
     _same(di, hi, n, "imputed effects")

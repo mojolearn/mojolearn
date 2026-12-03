@@ -59,6 +59,7 @@ def check_leaf_curves() raises:
         p[2 * s + 1] = Float32(0.25)
     var c = List[Float32](length=10, fill=Float32(-1))
     rsf_leaf_curves(RF32(unsafe_from_address=Int(p.unsafe_ptr())), RF32(unsafe_from_address=Int(c.unsafe_ptr())), 5)
+    _ = p^
     var H: List[Float64] = [0.0, 0.25, 0.5833333333, 1.0833333333, 2.0833333333]
     var S: List[Float64] = [1.0, 0.75, 0.5, 0.25, 0.0]
     for j in range(5):
@@ -73,6 +74,8 @@ def check_grid() raises:
     var g = List[Float32](length=6, fill=Float32(-1))
     var codes = List[Int32](length=6, fill=Int32(-1))
     var T = rsf_grid(Int(t.unsafe_ptr()), Int(e.unsafe_ptr()), 6, Int(g.unsafe_ptr()), Int(codes.unsafe_ptr()))
+    _ = e^
+    _ = t^
     require(T == 2 and g[0] == Float32(1) and g[1] == Float32(3), "grid: T " + String(T))
     var want: List[Int32] = [5, 3, 2, 3, 4, 0]
     assert_same_words[DType.int32](codes, want, "grid codes")
@@ -169,6 +172,9 @@ def check_fit_properties() raises:
     var g = List[Float32](length=n, fill=Float32(0))
     var codes = List[Int32](length=n, fill=Int32(0))
     var T = rsf_grid(Int(t.unsafe_ptr()), Int(e.unsafe_ptr()), n, Int(g.unsafe_ptr()), Int(codes.unsafe_ptr()))
+    _ = e^
+    _ = g^
+    _ = t^
     var slots = T + 1
     var n_trees = 3
     var bound = rsf_node_bound(n, 4, 0, 3, True, 1.0)

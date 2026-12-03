@@ -65,6 +65,7 @@ def check_models() raises:
     var g = List[Float32](length=2, fill=Float32(0.0))
     var mv = _model(MODEL_MVN, loc, eye, 0, 2, False, 1.0, 1.0, 1.0)
     var lp = model_logp_grad(mv, fp(Int(th.unsafe_ptr())), fp(Int(g.unsafe_ptr())))
+    _ = th^
     require(lp == Float32(-2.5) and g[0] == Float32(-1.0) and g[1] == Float32(2.0), "mvn: log p and gradient")
     # linear regression, X = [1, 2, 3], y = [1, 2, 2], no intercept, coef 0.5, log sigma 0, scales 10:
     # residuals 0.5, 1, 0.5; log p = -1.5 / 2 - 0.25 / 200 - 1 / 200 = -0.75625; d coef = 4 - 0.005 = 3.995;
@@ -75,6 +76,7 @@ def check_models() raises:
     var g2 = List[Float32](length=2, fill=Float32(0.0))
     var lr = _model(MODEL_LINREG, x, y, 3, 1, False, 10.0, 10.0, 10.0)
     lp = model_logp_grad(lr, fp(Int(th2.unsafe_ptr())), fp(Int(g2.unsafe_ptr())))
+    _ = th2^
     require(_near(Float64(lp), -0.75625, 1e-6), "linreg: log p " + String(lp))
     require(_near(Float64(g2[0]), 3.995, 1e-6) and _near(Float64(g2[1]), -0.51, 1e-6), "linreg: gradient")
     # logistic, X = [1, -1], y = [1, 0], coef 0: log p = -2 log 2; d coef = 0.5 + 0.5 = 1
@@ -84,6 +86,7 @@ def check_models() raises:
     var g3 = List[Float32](length=1, fill=Float32(0.0))
     var lo = _model(MODEL_LOGREG, xl, yl, 2, 1, False, 2.5, 10.0, 1.0)
     lp = model_logp_grad(lo, fp(Int(th3.unsafe_ptr())), fp(Int(g3.unsafe_ptr())))
+    _ = th3^
     require(_near(Float64(lp), -2.0 * log(2.0), 1e-6) and _near(Float64(g3[0]), 1.0, 1e-6), "logreg")
     # hierarchical, y = [1, -1], sigma = [1, 2], mu 0, log tau 0, eta 0, scales 5: log p = -1.25 / 2 - log(1.04);
     # d mu = 0.75; d log tau = 1 - 0.08 / 1.04; d eta = [1, -0.25]
@@ -93,6 +96,7 @@ def check_models() raises:
     var g4 = List[Float32](length=4, fill=Float32(0.0))
     var hm = _model(MODEL_HIER, yh, sh, 0, 2, False, 1.0, 5.0, 5.0)
     lp = model_logp_grad(hm, fp(Int(th4.unsafe_ptr())), fp(Int(g4.unsafe_ptr())))
+    _ = th4^
     require(_near(Float64(lp), -0.625 - log(1.04), 1e-6), "hier: log p " + String(lp))
     require(_near(Float64(g4[0]), 0.75, 1e-6) and _near(Float64(g4[1]), 1.0 - 0.08 / 1.04, 1e-6), "hier: mu, tau")
     require(g4[2] == Float32(1.0) and g4[3] == Float32(-0.25), "hier: eta")

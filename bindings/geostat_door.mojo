@@ -369,6 +369,7 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
         for g in range(na):
             dirs[g * 2] = identical_cos(ap.unsafe_load(g))
             dirs[g * 2 + 1] = identical_sin(ap.unsafe_load(g))
+        _ = aa^  # keep the admitted angles alive past ap's last read (Mojo frees a local at its last named use)
     elif args[4] is not None:
         var da = admit_family(args[4], -1, "direction", context, finite=True)
         var nd = 1 if da.ndim <= 1 else da.rows
@@ -412,6 +413,7 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = len(rows)
     _ = len(dirs)
     _ = field
+    _ = mean_h^  # the request names mean_h's words; the run writes them, so it lives past _run
     b = mods.module("builtins")
     var centers = List[Float32](length=nb, fill=Float32(0.0))
     for k in range(nb):
@@ -847,6 +849,7 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
             if grid:
                 rest = rest // lens[f]
             tg[t * d + f] = _fp(axes_p[f]).unsafe_load(ix)
+    _ = len(axes)  # the admitted axes own the words axes_p names: keep them alive past the copy
     var cxy = List[Float32](length=2, fill=Float32(0.0))
     if aniso:
         cxy[0] = Float64(py=family_raw_get(obj, "XCENTER")).cast[DType.float32]()
@@ -883,6 +886,12 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
         _run(image, lwords)
         mods.released()
         _ = lwords^
+        # every buffer the request names lives past _run (the local path returns below)
+        _ = posa
+        _ = fma_
+        _ = za
+        _ = len(tg)
+        _ = len(f0)
         for t in range(nt):  # the status words of the targets' systems
             if status[t] != 0:
                 raise Error("ValueError: " + who + ": the local system of point " + String(t) + " is not positive "
@@ -901,6 +910,8 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
             for a in range(m):
                 grp.unsafe_store(i * w1 + a, fp_.unsafe_load(i * max(m, 1) + a))
             grp.unsafe_store(i * w1 + m, zp.unsafe_load(i))
+        _ = fma_  # fp_ and zp read these words: keep them alive past the copy
+        _ = za
         var la = family_array(Python.tuple(max(m * m, 1)), "<f4", context)
         var beta = family_array(Python.tuple(max(m, 1)), "<f4", context)
         var lmat = family_array(Python.tuple(n, n), "<f4", context)
@@ -929,6 +940,8 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
     _ = pwords^
     _ = len(tg)
     _ = len(f0)
+    _ = posa
+    _ = factor
     return Python.tuple(zvals, sig)
 
 

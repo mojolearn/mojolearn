@@ -40,6 +40,8 @@ def _var(x: List[Float32], n: Int, m: Int, k: Int, device: Bool) raises -> List[
             done = True
     if not done:
         mcrisk_var_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
+        _ = a^
+        _ = p^
     for i in range(m):  # small-loop(append ES)
         v.append(e[i])
     return v^
@@ -118,6 +120,9 @@ def _mcvar(n: Int, k: Int, dist: Int, df: Float64, cov01: Float32, device: Bool)
             ans = mcrisk_mcvar_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
     if ans < 0:
         ans = mcrisk_mcvar_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+        _ = a^
+        _ = f^
+        _ = p^
     _ = len(w)
     _ = len(mu)
     _ = len(cov)
@@ -160,6 +165,8 @@ def _stress(device: Bool) raises -> List[Float32]:
             done = True
     if not done:
         mcrisk_stress_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
+        _ = a^
+        _ = p^
     _ = len(pos)
     _ = len(sh)
     return dst^

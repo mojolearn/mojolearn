@@ -153,6 +153,7 @@ def test_self_registration_is_identity() raises:
             assert_same_words[DType.float32](dout, y_out, "register: device vs host column")
             assert_same_words[DType.float32](dvalues, values, "register metric: device vs host column")
         _ = len(tail)
+        _ = init^  # inputs (and a, da) carry init's address: keep it alive past both runs
 
 
 def test_identity_transforms() raises:
@@ -164,6 +165,7 @@ def test_identity_transforms() raises:
     var mo: List[Float32] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
     var ints: List[Int] = [2, 1, h, w, 1, h, w, 1, IMG_MODE_CONSTANT, 1]
     var y = _run(MI_OP_AFFINE, [Int(img.unsafe_ptr()), Int(mo.unsafe_ptr())], h * w, ints, [0.0])
+    _ = mo^
     assert_same_words[DType.float32](y, img, "identity affine_transform")
     var zero = List[Float32](length=2 * h * w, fill=Float32(0))
     y = _run(MI_OP_WARP, [Int(img.unsafe_ptr()), Int(zero.unsafe_ptr())], h * w, ints, [0.0])
@@ -174,6 +176,7 @@ def test_identity_transforms() raises:
     var cints: List[Int] = [2, 1, h, w]
     var c = _run(MI_OP_COMPOSE, [Int(field.unsafe_ptr()), Int(zero.unsafe_ptr())], 2 * h * w, cints,
                  List[Float64]())
+    _ = zero^
     assert_same_words[DType.float32](c, field, "a field composed with a zero field")
 
 
@@ -184,6 +187,7 @@ def test_demons_self() raises:
     var ints: List[Int] = [2, 1, h, w, 3, 0]
     var f = _run(MI_OP_DEMONS, [Int(img.unsafe_ptr()), Int(img.unsafe_ptr()), Int(img.unsafe_ptr())], 2 * h * w,
                  ints, [1.0])
+    _ = img^
     for t in range(2 * h * w):
         require(f[t] == Float32(0), "demons of an image against itself: the zero field")
 

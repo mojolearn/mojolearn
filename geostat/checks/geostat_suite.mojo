@@ -46,6 +46,7 @@ def check_tree_fold() raises:
         expected += Float32(i % 7)  # exact: integers below 2^24
     assert_equal(tree_sum(_p(v), 0, 1, 2000), expected)
     assert_equal(tree_dot(_p(v), 0, 1, _p(v), 0, 1, 3), Float32(5.0))
+    _ = v^
 
 
 def _line(n: Int) -> List[Float32]:
@@ -105,6 +106,7 @@ def check_variogram_directions() raises:
     var q = VarioRequest(n, 2, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), 1, Int(edges.unsafe_ptr()), 2, 0,
                          Int(dirs.unsafe_ptr()), Float32(0.9238795), Float32(0.0), 0, 0, Int(gamma.unsafe_ptr()),
                          Int(mean_h.unsafe_ptr()), Int(counts.unsafe_ptr()))
+    _ = mean_h^
     var w = q.write()
     run_host(w.address(), w.count())
     assert_equal(counts[0], Int64(n - 1))
@@ -289,6 +291,8 @@ def check_local_equals_global() raises:
     var q = LocalRequest(9, 2, Int(pos.unsafe_ptr()), 1, Int(fm.unsafe_ptr()), Int(z.unsafe_ptr()), model.copy(), 1,
                          Float32(0.0), 9, 2, Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(lm.unsafe_ptr()),
                          Int(lv.unsafe_ptr()), Int(st.unsafe_ptr()))
+    _ = f0^
+    _ = tg^
     var w = q.write()
     run_host(w.address(), w.count())
     for t in range(2):

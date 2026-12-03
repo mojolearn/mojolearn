@@ -39,6 +39,8 @@ def main() raises:
     var rh = zeros(n)
     DevExec.dijkstra_rows(ptr(W), ptr(dd), ptr(rr), n)
     HostExec.dijkstra_rows(ptr(W), ptr(dh), ptr(rh), n)
+    _ = W^
+    _ = dh^
     same("5314 dijkstra reached counts host", count_diff_f32(rh, rr))
     # the host's heap spelling (x_decomp/host_graph.mojo) on a larger graph
     # with EXACT distance ties (integer weights, many equal-length paths)
@@ -59,6 +61,7 @@ def main() raises:
     var h2 = zeros(n2 * n2)
     var hr2 = zeros(n2)
     HostExec.dijkstra_rows(ptr(W2), ptr(h2), ptr(hr2), n2)
+    _ = W2^
     same("5314 dijkstra (ties) host", count_diff_f32(h2, want2))
     same("5314 dijkstra (ties) reached counts host", count_diff_f32(hr2, r2))
     tr.record_list_f32("x_decomp.dijkstra", dd)
@@ -85,6 +88,10 @@ def main() raises:
     same("5315 barycenter device", count_diff_f32(bd, wb))
     var bh = zeros(nq * k)
     HostExec.barycenter_rows(ptr(X), ptr(Y), ptr(nbrf), ptr(bh), ptr(fl), nq, ny, d, k, reg)
+    _ = X^
+    _ = Y^
+    _ = fl^
+    _ = nbrf^
     same("5315 barycenter host", count_diff_f32(bh, wb))
     tr.record_list_f32("x_decomp.barycenter", bd)
     print("PASS x_decomp graph_check")

@@ -532,9 +532,9 @@ def _mt_staged(srt: List[Float64], method: Int, maxiter: Int, alpha: Float64, cm
                         Int(bitcast[DType.int64](sidak)), Int(bitcast[DType.int64](bonf))]
     sc_multitest_host(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(a.unsafe_ptr())),
                       MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(p.unsafe_ptr())))
-    var st: List[UInt64] = [UInt64(status[0]), bitcast[DType.uint64](sidak), bitcast[DType.uint64](bonf)]
     _ = len(a)
     _ = len(p)
+    var st: List[UInt64] = [UInt64(status[0]), bitcast[DType.uint64](sidak), bitcast[DType.uint64](bonf)]
     return (q^, rej^, st^)
 
 
