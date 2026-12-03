@@ -89,6 +89,7 @@ from transformer.impl.llama.fused_attention import (
     fused_backward_launch_estash_report,
 )
 from transformer.impl.llama.modeling_llama import (
+    gather_kv_head_kernel,
     ATTN_PATH_AUTO,
     ATTN_PATH_EAGER,
     timing_on,
@@ -1669,27 +1670,8 @@ def bwd_gather_ctx_head_kernel(
     dst.unsafe_store(i, dctx.unsafe_load((bb * l + t) * nh * hd + h * hd + d))
 
 
-def bwd_gather_kv_head_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    cache: MutPointer[Float32, MutAnyOrigin],
-    s_in: Int32,
-    nkv_in: Int32,
-    hd_in: Int32,
-    bb_in: Int32,
-    kvh_in: Int32,
-):
-    """One kv head's `[S, head_dim]` block. `repeat_kv` is the
-    `kvh = h // n_rep` the CALLER passes: an index map, never a materialized
-    expansion (contract DEVIATION 813)."""
-    var s = Int(s_in)
-    var nkv = Int(nkv_in)
-    var hd = Int(hd_in)
-    var bb = Int(bb_in)
-    var kvh = Int(kvh_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= s * hd:
-        return
-    dst.unsafe_store(i, cache.unsafe_load((bb * nkv + kvh) * s * hd + i))
+# One body (lane purge-neural, 2026-12-03): bwd_gather_kv_head_kernel was byte for byte
+# modeling_llama.gather_kv_head_kernel; the backward launches that kernel (same copy, no bit moves).
 
 
 def bwd_scatter_head_ls_kernel(
@@ -2381,7 +2363,7 @@ def bwd_attention_weight_grad(
                 block_dim=(BWD_TPB, 1, 1),
             )
             step_count_launch()
-            ctx.enqueue_function[bwd_gather_kv_head_kernel](
+            ctx.enqueue_function[gather_kv_head_kernel](
                 bst.head_b.unsafe_ptr(),
                 fwd.v_cache.unsafe_ptr(),
                 Int32(s),
@@ -2460,7 +2442,7 @@ def bwd_attention_grads(
                     block_dim=(BWD_TPB, 1, 1),
                 )
                 step_count_launch()
-                ctx.enqueue_function[bwd_gather_kv_head_kernel](
+                ctx.enqueue_function[gather_kv_head_kernel](
                     bst.head_b.unsafe_ptr(),
                     fwd.k_cache.unsafe_ptr(),
                     Int32(s),
