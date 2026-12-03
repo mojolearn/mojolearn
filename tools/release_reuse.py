@@ -97,6 +97,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "packaging" / "linux"))
 import bincache  # noqa: E402
+import fast_only_modules  # noqa: E402
 import stage_libs  # noqa: E402
 from pack_wheel import HOST_NAMES, TIERS, tier_names  # noqa: E402
 from ptx_reuse import normalized_set_identity, rebind_manifest  # noqa: E402
@@ -109,7 +110,11 @@ SCHEMA = "mojolearn.binding-identity.v2"
 SCHEMA_V1 = "mojolearn.binding-identity.v1"
 #: v4 includes the archive Unicode generator and its separate input digest.
 #: Recompute old facts rather than reusing a cached missing-generator result.
-FACTS_SCHEMA = "mojolearn.release-tree-facts.v4"
+#: v5 adds each closure's `identical_digest` (identical_view: proven fast-only modules left out).
+FACTS_SCHEMA = "mojolearn.release-tree-facts.v5"
+#: The tiers whose builds have FAST_BUILD False (checks/mode_policy.mojo): the identical set and the host bindings
+#: (built under identical). Their identity reads the closure's identical view (identical_view).
+IDENTICAL_VIEW_TIERS = frozenset({"identical", "host"})
 #: The builder view of the runtime closure: every list kept whole.
 RUNTIME_VIEW = ""
 PLAN_SCHEMA = "mojolearn.release-reuse-plan.v1"
@@ -692,6 +697,96 @@ def dir_digest(tree, rel):
     return h.hexdigest()
 
 
+#: Per process: {(tree, rel): (view text or None)} and one module reader per tree (identical_view).
+_VIEW_MEMO, _READERS = {}, {}
+
+
+def identical_view(tree, script, rels, digest):
+    """The closure digest an identical build reads (lane tier-sep-classical, 2026-12-03). The build script's Mojo
+    roots are walked again over each file's identical view (tools/fast_only_modules.py identical_view: comptime
+    branches and constants that are False when FAST_BUILD is False, and the imports only they used, are left
+    out); each reached file is keyed by its view, the script's other inputs (shells, pixi) by bytes, as
+    bincache.source_digest keys them. A module the views no longer import must be inert when unused
+    (fast_only_modules.inert_text). FAIL CLOSED to `digest` (the full closure): another include layout, an
+    import the walk cannot resolve, a reached file outside `rels`, or a non-inert module left behind."""
+    tree = Path(tree)
+    plan = bincache.script_plan(tree.resolve(), tree / "bindings" / script, [])
+    if plan is None:
+        return digest
+    roots, incs, _ = plan
+    root = tree.resolve()
+    if [Path(i).resolve() for i in incs] != [root, root / "bindings"]:
+        return digest
+
+    def read(rel):
+        try:
+            return (root / rel).read_text(errors="replace")
+        except OSError:
+            return None
+    reader = _READERS.get(str(root))
+    if reader is None:
+        reader = _READERS[str(root)] = fast_only_modules.dotted_text_reader(read)
+    reached, todo, hiding, edges = {}, [Path(r).resolve() for r in roots], {}, []
+    while todo:
+        f = todo.pop()
+        rel = os.path.relpath(f, root)
+        if rel in reached:
+            continue
+        text = read(rel)
+        if text is None:
+            return digest
+        key = (str(root), rel)
+        if key not in _VIEW_MEMO:
+            v = fast_only_modules.identical_view(text, fast_only_modules.false_names_for(text, reader),
+                                                 drop_imports=not rel.endswith("__init__.mojo")) \
+                if rel.endswith(".mojo") else None
+            _VIEW_MEMO[key] = (v[0], [d[1] for d in v[2] if not d[2]]) if v else (None, [])
+        view_text, hidden = _VIEW_MEMO[key]
+        content = view_text if view_text is not None else text
+        if hidden:
+            hiding[rel] = set(hidden)
+        reached[rel] = bincache.sha256_bytes(content.encode())
+        for module, names in bincache.parse_imports(content):
+            got = bincache.resolve(module, names, f, incs)
+            if got is None:
+                return digest
+            edges.append(({os.path.relpath(g.resolve(), root) for g in got}, set(names), content))
+            todo.extend(g.resolve() for g in got if os.path.relpath(g.resolve(), root) not in reached)
+    rel_set = set(rels)
+    if not set(reached) <= rel_set:
+        return digest
+    # A name a view stopped importing (not proven False) must not be re-exported through that file to another.
+    for targets, names, content in edges:
+        for rel in targets & set(hiding):
+            stem = os.path.basename(rel)[:-len(".mojo")]
+            if "*" in names or names & hiding[rel]:
+                return digest
+            # imported as a module (`import a.b` or `from a import b`): an attribute read of a hidden name
+            if (not names or stem in names) and any(re.search(r"\.%s\b" % re.escape(n), content)
+                                                    for n in hiding[rel]):
+                return digest
+    for rel in rel_set - set(reached):
+        if rel.endswith(".mojo") and not fast_only_modules.inert_text(read(rel) or ""):
+            return digest
+    h = hashlib.sha256()
+    for rel in sorted(rel_set):
+        if rel.endswith(".mojo"):
+            if rel in reached:
+                h.update(b"view\0" + rel.encode() + b"\0" + reached[rel].encode() + b"\n")
+            continue
+        f = root / rel
+        dig = bincache.sha256_bytes(bincache.pixi_toml_build_part(f.read_text(errors="replace")).encode()) \
+            if rel == "pixi.toml" else bincache.sha256_file(f)
+        h.update(rel.encode() + b"\0" + dig.encode() + b"\n")
+    return h.hexdigest()
+
+
+def _script_closure(tree, script):
+    """(source_digest info, its rels, the identical view's digest) of one build script; one pool task."""
+    info, rels = bincache.source_digest(tree, str(Path(tree) / "bindings" / script), [])
+    return info, rels, identical_view(tree, script, rels, info["digest"])
+
+
 def tree_facts(tree):
     """Everything the identities read from one commit's tree."""
     tree = Path(tree)
@@ -704,14 +799,13 @@ def tree_facts(tree):
     closures.update({s: None for s in scripts if s not in present})
     workers = max(1, min(len(present), int(os.environ.get("MOJOLEARN_REUSE_WORKERS") or os.cpu_count() or 1)))
     if workers == 1:
-        results = [bincache.source_digest(tree, str(tree / "bindings" / s), []) for s in present]
+        results = [_script_closure(tree, s) for s in present]
     else:
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(max_workers=workers) as pool:
-            results = list(pool.map(bincache.source_digest, [tree] * len(present),
-                                    [str(tree / "bindings" / s) for s in present], [[]] * len(present)))
-    for script, (info, rels) in zip(present, results):
-        closures[script] = dict(info, sources=sorted(rels))
+            results = list(pool.map(_script_closure, [tree] * len(present), present))
+    for script, (info, rels, identical) in zip(present, results):
+        closures[script] = dict(info, sources=sorted(rels), identical_digest=identical)
     files, views = {}, {}
     names = sorted({b.name for t in (LINUX, MACOS) for b in bindings(t)})
     for rel in LINUX_BUILDERS + MACOS_BUILDERS:
@@ -797,6 +891,12 @@ def identity(b, facts, host_toolchain=None, schema=SCHEMA):
     closure = facts["closures"].get(b.script)
     if closure is None:
         return None
+    closure_id = dict(scope=closure["scope"], digest=closure["digest"])
+    if b.tier in IDENTICAL_VIEW_TIERS and closure.get("identical_digest") \
+            and closure["identical_digest"] != closure["digest"]:
+        # FAST-ONLY MODULES ARE NOT IN AN IDENTICAL BINDING'S IDENTITY (identical_view): a fast-only edit
+        # reuses the published identical bytes. Candidate defines still build it (apply_defines).
+        closure_id = dict(scope=closure["scope"], digest=closure["identical_digest"], view="identical")
     builders = LINUX_BUILDERS if b.target == LINUX else MACOS_BUILDERS
     if schema == SCHEMA_V1:
         builder_ids = {rel: facts["builders"].get(rel) for rel in builders
@@ -804,7 +904,7 @@ def identity(b, facts, host_toolchain=None, schema=SCHEMA):
     else:
         builder_ids = builder_digests(facts, builders, b.name)
     ident = dict(schema=schema, target=b.target, vendor=b.vendor, arch=b.arch, tier=b.tier, name=b.name,
-                 script=b.script, closure=dict(scope=closure["scope"], digest=closure["digest"]),
+                 script=b.script, closure=closure_id,
                  generators=facts["generators"] if any(s.startswith("tokenizer/") for s in closure["sources"]) else None,
                  toolchain=facts["toolchain"][b.target], flags=b.flags(),
                  builders=builder_ids)
