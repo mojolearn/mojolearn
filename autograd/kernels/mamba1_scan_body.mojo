@@ -29,6 +29,8 @@ restatement of `tools/mamba_host_gen.py` alike.
 from std.math import exp2
 from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul
+from core.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
+from core.neural_fast_math import fast_exp
 from mamba.host.gen.gemm_identical_parts import (
     GEMM_FOLD_SLOTS,
     _fold_drain,
@@ -96,6 +98,10 @@ comptime SAB_BWD_DA_ASCENDING = is_defined[
 def m1_decay(dl: Float32, av: Float32) -> Float32:
     """S5 + S6: `deltaA = exp(delta * A)`, one product then the pinned exp."""
     var da_arg = ftz(identical_mul(dl, av))
+    comptime if NF_FAST_EXP:
+        # lane fast-4-neural: the NVIDIA/AMD `fast` set takes the hardware exp2 (core/neural_fast_math.mojo); the
+        # forward and the backward's recomputed decay both come through here, so they stay one function.
+        return ftz(fast_exp(da_arg))
     comptime if SAB_S5_EXP2:
         # SABOTAGE: MAX's and the CUDA kernel's exp2 substitution.
         return ftz(exp2(ftz(identical_mul(da_arg, Float32(1.4426950408889634)))))

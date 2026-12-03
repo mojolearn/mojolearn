@@ -79,6 +79,8 @@ def m2_q_eff() -> Int:
 # ---------------------------------------------------------------- backward fold tiling (moved from
 # autograd/kernels/mamba2_ssd.mojo, 2026-11-22; that file's header documents IDN_M2_BWD_CELL / _FOLD_TILED)
 from core.neural_fast_nvamd import NF_M2_BWD_CELL  # lane fast-3-neural: the NVIDIA/AMD `fast` set takes this route too
+from core.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
+from core.neural_fast_math import fast_exp
 comptime IDN_M2_BWD_CELL = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_BWD_CELL)
 comptime IDN_M2_BWD_FOLD_TILED = IDN_M2_BWD_CELL and not is_defined[
     "MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF"
@@ -130,6 +132,9 @@ def m2_fold2(leaf0: Float32, leaf1: Float32, two_leaves: Bool) -> Float32:
 @always_inline
 def m2_exp_step(x: Float32) -> Float32:
     """One flushed exponential `ftz(exp(x))` (S12's L, S15's decay, S17's scale, S18's exp(dA_cs))."""
+    comptime if NF_FAST_EXP:
+        # lane fast-4-neural: the NVIDIA/AMD `fast` set takes the hardware exp2 (core/neural_fast_math.mojo).
+        return ftz(fast_exp(x))
     return ftz(identical_exp(x))
 
 

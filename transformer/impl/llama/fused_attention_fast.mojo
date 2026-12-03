@@ -33,16 +33,24 @@ keys tc + 16 v of a tile, and output columns tc + 16 w. Only `barrier()` is used
 source is correct for NVIDIA warps of 32 and AMD wavefronts of 64. Every thread reaches every barrier: the key
 tile loop bounds are block-uniform.
 
-Self-contained on purpose: this module imports only leaves (std, max.gpu, core.step_phase), never
+EXP (lane fast-4-neural, 2026-12-03). Both exps (the cell weight and the per-tile rescale) are `fast_exp`
+(core/neural_fast_math.mojo): one ex2.approx (NVIDIA) / v_exp_f32 (AMD) after one multiply by log2 e, in place of
+the stdlib's range-reduced exp. Relative error about 2^-22 per weight; the weights and the denominator take the same
+exp, so the normalisation cancels most of it, and the scores already carry TF32 projections (2^-11). The backward
+rebuilds the weights from `amax` and `denom` with its own exp: they differ by that 2^-22 relative, far under FP32
+accumulation of the gradient folds.
+
+Self-contained on purpose: this module imports only leaves (std, max.gpu, core.step_phase, core.neural_fast_math), never
 fused_attention.mojo, so the dispatch adds no import cycle.
 """
-from std.math import exp, fma
+from std.math import fma
 from std.memory import bitcast, stack_allocation
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from core.step_phase import step_count_launch
+from core.neural_fast_math import fast_exp
 
 comptime FLASH_THREADS = 256
 comptime FLASH_BK = 32
@@ -189,7 +197,7 @@ def flash_attn_forward_fast_kernel[HD: Int](
             if bmax > m_new:
                 m_new = bmax
             stats.unsafe_store(tid, m_new)
-            stats.unsafe_store(TQ + tid, exp(m_run - m_new))
+            stats.unsafe_store(TQ + tid, fast_exp(m_run - m_new))
             m_run = m_new
         # The V tile reuses the staging page: every thread passed the last dot barrier.
         comptime for si in range(V_SLOTS):
@@ -212,7 +220,7 @@ def flash_attn_forward_fast_kernel[HD: Int](
                 var j = kb * BK + jj
                 var pr = Float32(0.0)
                 if t < l and j >= rr[0] and j <= rr[1]:
-                    pr = exp(tile.unsafe_load(r * TS + jj) - m_r)
+                    pr = fast_exp(tile.unsafe_load(r * TS + jj) - m_r)
                 tile.unsafe_store(r * TS + jj, pr)
         barrier()
 
