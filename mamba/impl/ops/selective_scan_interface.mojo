@@ -147,11 +147,8 @@ from core.identity_trace import IdentityTrace
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 from mamba.impl.ops.m1_persistent_scan import m1_persistent_scan
-#: lane afn-mamba (2026-10-03): FAST + Apple + `-D MOJOLEARN_AFN_MAMBA1_CHUNKSCAN`
-#: runs the scan as a chunked parallel scan (afn_selective_scan.mojo); every
-#: other build takes the kernel below unchanged.
-from mamba.impl.modules.afn_defines import AFN_MAMBA1_CHUNKSCAN
-from mamba.impl.ops.afn_selective_scan import afn_selective_scan_chunked
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA1_CHUNKSCAN (with MOJOLEARN_AFN26_MAMBA1_CHUNKS16/64) (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
 # The scan's math is written once (Andrew, 2026-11-22: one body per operation): the seams, the whole
 # thread body and the sabotage arms below live in autograd/kernels/mamba1_scan_body.mojo, which the
 # kernels here, the backward's kernels and the generic SelectiveScan op all call. The arms are imported
@@ -482,10 +479,6 @@ def selective_scan_fn(
         comptime assert not is_defined["MOJOLEARN_IDN_MAMBA1_CHUNKED_SCAN"](), "removed: MOJOLEARN_IDN_MAMBA1_CHUNKED_SCAN REJECTED 2026-10-28 (breaks decode==prefill at 64-token chunk boundaries; never on main, lane/mamba-folds@db803a1337); see docs/TOMBSTONES.md"
         comptime if IDN_M1_PERSISTENT_SCAN:
             m1_persistent_scan[MAX_DSTATE](
-                ctx, output, y, h_state, u, delta, A, B, C, D, batch, seqlen, dim
-            )
-        elif AFN_MAMBA1_CHUNKSCAN:
-            afn_selective_scan_chunked[MAX_DSTATE](
                 ctx, output, y, h_state, u, delta, A, B, C, D, batch, seqlen, dim
             )
         else:

@@ -176,10 +176,7 @@ from mamba.impl.modeling.modeling_mamba import (
     MambaDeviceWeights,
 )
 from mamba.impl.modules.mamba_simple import mamba_step
-#: lane afn-mamba (2026-10-03): under FAST + Apple + `-D MOJOLEARN_AFN_MAMBA_ARENA`
-#: every block call's device buffers are views of ONE arena and the caller's
-#: arrays are copied in with no per-buffer wait (`_mamba{1,2,3}_run_arena`).
-from mamba.impl.modules.afn_defines import AFN_MAMBA_ARENA, IDN_MAMBA_ALLOC_NOWAIT
+from mamba.impl.modules.afn_defines import IDN_MAMBA_ALLOC_NOWAIT
 from mamba.impl.modules.afn_defines import IDN_MAMBA3_REPORTS_ON_REQUEST
 from mamba.impl.modules.afn_defines import IDN_M3_SESSION_STAGE_REUSE
 from mamba.impl.modules.afn_arena import MambaArena

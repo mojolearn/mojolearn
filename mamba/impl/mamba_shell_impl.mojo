@@ -48,11 +48,11 @@ from mamba.impl.modeling.modeling_mamba import (
 from mamba.impl.modules.mamba_simple import mamba_step
 from mamba.impl.mamba_block_program import MambaBlockProgram, mamba_block_call, mamba_block_backward_call_abi
 from autograd.block_step_ops import OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP
-#: lane afn-mamba (2026-10-03): IDN_MAMBA_ARENA (AFN_MAMBA_ARENA is its alias) makes
+#: lane afn-mamba (2026-10-03): IDN_MAMBA_ARENA makes
 #: the block structs views of one arena; the per-call `_mamba{1,2,3}_run_arena`
 #: bodies that used it here are gone with the per-call bodies (lane x5: the
 #: block step op builds its structs over the program's tensors the same way).
-from mamba.impl.modules.afn_defines import AFN_MAMBA_ARENA, IDN_MAMBA_ALLOC_NOWAIT
+from mamba.impl.modules.afn_defines import IDN_MAMBA_ALLOC_NOWAIT
 from mamba.impl.modules.afn_defines import IDN_MAMBA3_REPORTS_ON_REQUEST
 from mamba.impl.modules.afn_defines import IDN_M3_SESSION_STAGE_REUSE
 from mamba.impl.modules.afn_arena import MambaArena
