@@ -80,8 +80,8 @@ def build__mojolearn_x_randstreams_host() -> PythonObject:
         module.def_function[randstreams_host_column_binding]("x_randstreams_host_column")
         module.def_function[randstreams_host_sabotage_binding]("x_randstreams_host_sabotage")
         module.def_function[randstreams_run_binding]("randstreams_run")
-        module.def_function[randstreams_numeric_mode_binding]("randstreams_numeric_mode")
-        module.def_function[randstreams_host_vendor_binding]("randstreams_vendor")
+        module.def_function[randstreams_numeric_mode_binding]("x_randstreams_numeric_mode")
+        module.def_function[randstreams_host_vendor_binding]("x_randstreams_vendor")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_x_randstreams_host: ", error))

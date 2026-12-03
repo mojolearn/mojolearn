@@ -66,9 +66,9 @@ import sys
 spec = importlib.util.spec_from_file_location('_mojolearn_geostat', sys.argv[1])
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
-assert b.x_geostat_numeric_mode() == int(sys.argv[2])
+assert b.geostat_numeric_mode() == int(sys.argv[2])
 assert callable(b.x_geostat_run)
-print('PASS x_geostat native ABI', b.x_geostat_numeric_mode(), b.x_geostat_vendor())
+print('PASS x_geostat native ABI', b.geostat_numeric_mode(), b.geostat_vendor())
 PY
 mkdir -p "$outdir"
 mv "$out" "$outdir/_mojolearn_geostat.so"

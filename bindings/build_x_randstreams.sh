@@ -66,9 +66,9 @@ import sys
 spec = importlib.util.spec_from_file_location('_mojolearn_x_randstreams', sys.argv[1])
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
-assert b.randstreams_numeric_mode() == int(sys.argv[2])
+assert b.x_randstreams_numeric_mode() == int(sys.argv[2])
 assert callable(b.randstreams_run)
-print('PASS randstreams native ABI', b.randstreams_numeric_mode(), b.randstreams_vendor())
+print('PASS randstreams native ABI', b.x_randstreams_numeric_mode(), b.x_randstreams_vendor())
 PY
 mkdir -p "$outdir"
 mv "$out" "$outdir/_mojolearn_x_randstreams.so"

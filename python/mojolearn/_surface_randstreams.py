@@ -37,7 +37,7 @@ FAMILIES = (
             "x_randstreams_host_numeric_mode", "x_randstreams_host_vendor", "x_randstreams_host_column",
             "x_randstreams_host_sabotage",
             # the RUN entry and read-backs of the GPU binding, the host column behind them
-            "randstreams_run", "randstreams_numeric_mode", "randstreams_vendor",
+            "randstreams_run", "x_randstreams_numeric_mode", "x_randstreams_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the random-streams family (host cores, every installation; the CPU route beside the GPU "

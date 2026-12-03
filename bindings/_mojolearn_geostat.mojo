@@ -47,8 +47,8 @@ def build__mojolearn_geostat() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_geostat")
         m.def_function[x_geostat_run_binding]("x_geostat_run")
-        m.def_function[x_geostat_numeric_mode_binding]("x_geostat_numeric_mode")
-        m.def_function[x_geostat_vendor_binding]("x_geostat_vendor")
+        m.def_function[x_geostat_numeric_mode_binding]("geostat_numeric_mode")
+        m.def_function[x_geostat_vendor_binding]("geostat_vendor")
         return m.finalize()
     except e:
         abort(String("failed to create _mojolearn_geostat: ", e))

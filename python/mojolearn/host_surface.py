@@ -4888,7 +4888,7 @@ FAMILIES = (
             "x_geostat_call",
             "geostat_host_numeric_mode", "geostat_host_vendor", "geostat_host_column",
             "geostat_host_sabotage",
-            "x_geostat_run", "x_geostat_numeric_mode", "x_geostat_vendor",
+            "x_geostat_run", "geostat_numeric_mode", "geostat_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the geostat family (host cores, every installation; the CPU route beside the GPU binding).",
