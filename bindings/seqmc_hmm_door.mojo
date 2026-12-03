@@ -439,6 +439,7 @@ def seqmc_hmm_infer(args: PythonObject, context: PythonObject) raises -> PythonO
     _ = len(prm.a)
     _ = len(prm.emit)
     _ = len(prm.var_)
+    _ = len(loglik)  # the run writes loglik through its address: keep it alive past the call
     # PACK
     var logprob = PythonObject(Float64(total[0]))
     if what == HMM_SCORE:

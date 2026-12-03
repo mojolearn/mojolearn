@@ -849,6 +849,7 @@ def _mi_register(args: PythonObject, rigid: Bool, context: PythonObject) raises 
                                        Int(values.unsafe_ptr())], ints, floats)
     _ = fx^
     _ = mv^
+    _ = init^  # the run reads init through its address: keep it alive past the call
     var matrix = _mi_out([rank, rank], context)
     var offset = _mi_out([rank], context)
     var metric_values = _mi_out([levels], context)
@@ -1007,6 +1008,7 @@ def _mi_affine_transform(args: PythonObject, context: PythonObject) raises -> Py
     _mi_run(provider, MI_OP_AFFINE, [x.addr, Int(words.unsafe_ptr()), y_out.addr], ints, [cval])
     _ = x^
     _ = m^
+    _ = words^  # the run reads words through its address: keep it alive past the call
     return y_out.keep
 
 

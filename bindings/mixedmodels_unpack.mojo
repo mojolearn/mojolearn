@@ -92,7 +92,8 @@ def mm_groups(source: PythonObject, n: Int, who: String, context: PythonObject, 
     if labels.n != n:
         raise Error("ValueError: " + who + ": groups has " + String(labels.n) + " labels for " + String(n) + " rows")
     var count = Int(py=py_call(b.len, labels.classes))
-    return MmGroups(labels.classes, labels.codes, Int(py=classical_address(labels.codes)), count)
+    var address = Int(py=classical_address(labels.codes))
+    return MmGroups(labels.classes, labels.codes, address, count)
 
 
 def mm_text(value: PythonObject, b: PythonObject) raises -> String:
