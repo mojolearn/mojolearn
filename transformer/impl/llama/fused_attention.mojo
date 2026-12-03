@@ -1462,32 +1462,9 @@ default before the estash flip (its backward is the shipped
 
 # TOMBSTONE: MOJOLEARN_ATTN_APPLE_ERECOMP (Apple opt-in arm: a denied process recomputes one layer's exp stash; M3 Ultra 3.619 s vs round 3 3.537 s a step, no A/B verdict recorded) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at cd9d87915b.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_APPLE_ERECOMP.patch
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 # (Sweep 2026-11-15: ATTN_APPLE_ESTASH_RECOMPUTE = False, attention_estash_recompute_granted and
 # fused_backward_launch_erecomp_report removed with the dead arm in autograd/kernels/transformer.mojo.)
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-comptime ATTN_APPLE_ESTASH_RECOMPUTE = (
-    ATTN_APPLE_ESTASH_GATED and is_defined["MOJOLEARN_ATTN_APPLE_ERECOMP"]()
-)
-"""lane/neural-apple2 (2026-09-28): an Apple process DENIED the estash word
-(its kept stashes do not fit) recomputes ONE layer's exp stash in the
-backward instead of running the round 3 zdot: the estash forward's own
-instantiation (`fused_forward_launch_estash_ran` under the column default,
-writing `e`, the row maxima and the denominators into per-call scratch) and
-then the estash backward over it, exactly the granted path's two launches
-with the forward repeated. Same kernels, same inputs, so the same `e` bits
-the granted process keeps, and the granted backward's bits, which equal the
-round 3 backward's (every final witness equal across the words). Memory: one
-layer's `[B, n_heads, L, S]` stash on top of the y/dy pair the round 3
-backward already allocates, granted by `attention_estash_memory_grant` under
-the same 35% rule. A recompute forward that raises the corner flag falls
-back to the round 3 backward, unchanged.
-
-OPT-IN ONLY (`-D MOJOLEARN_ATTN_APPLE_ERECOMP`). Measured on the M3 Ultra at the
-T3 shard (B4 L2048 d768 12L V50257, estash forced denied, steward job
-1790603073363, 5 steps each): round 3 backward 3.537 s a step, recompute
-3.619 s, the granted estash word 2.923 s; final witness and loss digests
-equal in all three. The recompute forward costs more than the round 3 zdot
-saves, so a denied process keeps the round 3 backward."""
 
 # TOMBSTONE: MOJOLEARN_ATTN_APPLE_ESTASH_FORCE_DENY (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 9125339d58.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_APPLE_ESTASH_FORCE_DENY.patch
@@ -1498,19 +1475,15 @@ struct _AttnEstashGate(Defaultable, Movable):
     var denied: Bool
     var need: Int
     var free: Int
-    var recompute: Bool
-    var recompute_denied: Bool
 
     def __init__(out self):
         self.granted = False
         self.denied = False
         self.need = 0
         self.free = 0
-        self.recompute = False
-        self.recompute_denied = False
 
 
-comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV2"]
+comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV3"]
 
 
 def attention_estash_granted() -> Bool:
@@ -1561,29 +1534,7 @@ def attention_estash_memory_grant(
         g[].granted = True
     else:
         g[].denied = True
-        # lane/neural-apple2: one layer's recomputed stash beside the y/dy
-        # pair (ATTN_APPLE_ESTASH_RECOMPUTE), under the same rule; a refusal
-        # is sticky like the grant's.
-        comptime if ATTN_APPLE_ESTASH_RECOMPUTE:
-            var need_r = 3 * 4 * b * nh * l * s + step_transient_bytes
-            if need_r * 100 <= free * 35:
-                g[].recompute = True
-            else:
-                g[].recompute_denied = True
     return g[].granted and not g[].denied
-
-
-def attention_estash_recompute_granted() -> Bool:
-    """Whether this process's denied backward recomputes one layer's exp
-    stash (ATTN_APPLE_ESTASH_RECOMPUTE): the estash word was refused, the
-    recompute was granted and never refused. False on every other build."""
-    comptime if not ATTN_APPLE_ESTASH_RECOMPUTE:
-        return False
-    try:
-        var g = _ATTN_ESTASH_GATE.get_or_create_ptr()
-        return g[].denied and g[].recompute and not g[].recompute_denied
-    except:
-        return False
 
 
 # TOMBSTONE: byte_lm_context_keeper_active, byte_lm_attention_estash_gate (dead native entries: diagnostic read-backs, no package or gate reader) deleted 2026-10-26 by 9d5242f68; code recoverable at a88745022.
@@ -5212,6 +5163,7 @@ def fused_bwd_zdot_stash_pf_kernel[HD: Int, TQ: Int, SABN: Bool](
         # readers passed the barrier above. Synchronization only.
         # TOMBSTONE: MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 1a7b79977c.
         # Restore: git apply experiments/removed/MOJOLEARN_ATTN_ZDOT_STASH_FOLD_BARRIER.patch
+        # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
         comptime if TARGET_COLUMN != COLUMN_APPLE:
             barrier()
     if valid and lane == 0:
@@ -5711,6 +5663,7 @@ def fused_bwd_dkdv_tiled_pf_kernel[HD: Int](
 
 # TOMBSTONE: MOJOLEARN_ATTN_DKDV_AMMA (Apple trial arm: dk/dv on the matrix unit, M4 no measurable gain) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at eaa875c1b1.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_AMMA.patch
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 
 
 @always_inline
@@ -5944,6 +5897,7 @@ def fused_bwd_dkdv_r2_kernel[HD: Int, BJ: Int, SAB: Bool, SWZ: Bool = False](
     #: scalar chain reads there.
     # TOMBSTONE: MOJOLEARN_ATTN_DKDV_T4 (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 15a3f2210e.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_T4.patch
+    # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
     # TOMBSTONE: MOJOLEARN_ATTN_DKDV_NO_T4 (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 6ea086845c.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_DKDV_NO_T4.patch
     comptime T4 = TARGET_COLUMN != COLUMN_APPLE
@@ -8070,6 +8024,7 @@ def _launch_bwd_shipped[HD: Int](
 # ===========================================================================
 # TOMBSTONE: MOJOLEARN_ATTN_NO_APPLE_MMA (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 0236b48e2f.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_NO_APPLE_MMA.patch
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 comptime ATTN_FWD_APPLE_MMA = APPLE_MMA
 
 #: Apple's `_step_preflushed` is `ftz(identical_mul_add(a, b, acc))`, and the
@@ -8083,6 +8038,7 @@ comptime ATTN_FWD_APPLE_MMA = APPLE_MMA
 #: why the GEMM keeps its window admission.)
 # TOMBSTONE: MOJOLEARN_ATTN_AMMA_ADMIT (unmeasured check arm: the window admission test inside the Apple matrix-unit kernels) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at fdabb0186d.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_AMMA_ADMIT.patch
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 
 
 def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SABN: Bool, SWZ: Bool = False](
@@ -8234,6 +8190,7 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
         # row-maximum store into `tile` below. Synchronization only.
     # TOMBSTONE: MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at fb85c5f1db.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_FWD_AMMA_P1_BARRIER.patch
+    # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
     barrier()
     comptime for u in range(RPT):
         tile.unsafe_store((tr + u * 16) * 16 + tc, mpart[u])
@@ -8258,6 +8215,7 @@ def fused_attn_forward_r2_amma_kernel[HD: Int, TQ: Int, QRES: Bool, PF: Bool, SA
     # before it reached block kb + 1's barrier. Synchronization only.
     # TOMBSTONE: MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 43593b02ee.
     # Restore: git apply experiments/removed/MOJOLEARN_ATTN_FWD_AMMA_P2_BARRIER.patch
+    # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
     comptime assert BK * WST >= TQ * 33, "amma forward: pass 2's second page must hold TQ x 33"
     for kb in range(kb_lo, kb_hi + 1):
         var pg = tile
@@ -8553,6 +8511,7 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
         # while warp 0 folds. Synchronization only: no operand or order moves.
         # TOMBSTONE: MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER (unmeasured Apple opt-in arm) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 1de034c06f.
         # Restore: git apply experiments/removed/MOJOLEARN_ATTN_ZDOT_AMMA_FOLD_BARRIER.patch
+        # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
     if tid < TQ and t0 + tid < l:
         var t = t0 + tid
         var rr = _row_range(t, pos0, key_lo, window, s)
@@ -8576,6 +8535,7 @@ def fused_bwd_zdot_estash_amma_kernel[HD: Int, SWZ: Bool = False](
 
 # TOMBSTONE: MOJOLEARN_ATTN_STASH_ZDOT_AMMA (Apple trial arm: the stash zdot on the matrix unit, M4 measured slower) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at f5c6ca76e4.
 # Restore: git apply experiments/removed/MOJOLEARN_ATTN_STASH_ZDOT_AMMA.patch
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_AMMA_ADMIT.purge-neural.patch
 
 
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SCRATCH_CACHE_OFF (unmeasured old path) deleted 2026-11-15 by lane/expdel2-34-neural; code recoverable at 5f78ca38ed.
@@ -10459,80 +10419,3 @@ def fused_backward_launch_estash_report(
 # commit's context carried stays deleted). Deleted again 2026-11-24 after its A/B:
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_FOLD_V2 (LOSER: NV L40S median 1.09, lm-train-step 35.06 -> 43.41 ms) deleted 2026-11-24 by lane/ab-outcome-1; code recoverable at d81b6ba708.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_ATTN_FOLD_V2.ab-outcome-1.patch
-def fused_backward_launch_erecomp_report(
-    ctx: DeviceContext,
-    mut zdot: DeviceBuffer[DType.float32],
-    mut dq: DeviceBuffer[DType.float32],
-    mut dk: DeviceBuffer[DType.float32],
-    mut dv: DeviceBuffer[DType.float32],
-    mut q_rope: DeviceBuffer[DType.float32],
-    mut dctx: DeviceBuffer[DType.float32],
-    mut k_cache: DeviceBuffer[DType.float32],
-    mut v_cache: DeviceBuffer[DType.float32],
-    mut amax: DeviceBuffer[DType.float32],
-    mut denom: DeviceBuffer[DType.float32],
-    b: Int,
-    l: Int,
-    nh: Int,
-    nkv: Int,
-    hd: Int,
-    s: Int,
-    pos0: Int,
-    key_lo: Int,
-    window: Int,
-    scale: Float32,
-    mut repaired: Int,
-) raises -> Int:
-    """ATTN_APPLE_ESTASH_RECOMPUTE's backward (lane/neural-apple2): the
-    column default's estash forward into per-call scratch (`e`, row maxima,
-    denominators, context), then the column default's estash backward over
-    that `e` and those denominators. When the default word does not run the
-    estash backward at this head_dim, or the recompute forward does not end
-    FUSED_RAN (a regime refusal or the corner flag), the plain launcher runs,
-    exactly the denied process's old path. `amax` and `denom` (the caller's
-    forward row scalars) are read only by that fallback."""
-    repaired = 0
-    comptime if ATTN_APPLE_ESTASH_RECOMPUTE:
-        var arm = ATTN_ARM_DEFAULT
-        if hd == ATTN_STASH_HD and fused_attention_arm_estash_runs(arm):
-            var cells = b * nh * l * s
-            var rows = b * nh * l
-            step_count_device_alloc()
-            var kept = ctx.enqueue_create_buffer[DType.float32](cells)
-            step_count_device_alloc()
-            var ctx_s = ctx.enqueue_create_buffer[DType.float32](b * l * nh * hd)
-            step_count_device_alloc()
-            var amax_s = ctx.enqueue_create_buffer[DType.float32](rows)
-            step_count_device_alloc()
-            var denom_s = ctx.enqueue_create_buffer[DType.float32](rows)
-            var fran = 0
-            var kept_cells = 0
-            var fs = fused_forward_launch_estash_ran(
-                ctx, ctx_s, amax_s, denom_s, q_rope, k_cache, v_cache, kept,
-                b, l, nh, nkv, hd, s, pos0, key_lo, window, scale, arm, fran,
-                kept_cells,
-            )
-            if fs == FUSED_RAN and kept_cells == cells:
-                var bran = 0
-                var st = fused_backward_launch_estash_report(
-                    ctx, zdot, dq, dk, dv, q_rope, dctx, k_cache, v_cache,
-                    amax_s, denom_s, kept, kept_cells, b, l, nh, nkv, hd, s,
-                    pos0, key_lo, window, scale, arm, bran, repaired,
-                )
-                # The estash backward waits before it returns; the scratch
-                # is released after it.
-                _ = kept^
-                _ = ctx_s^
-                _ = amax_s^
-                _ = denom_s^
-                return st
-            step_count_sync()
-            ctx.synchronize()
-            _ = kept^
-            _ = ctx_s^
-            _ = amax_s^
-            _ = denom_s^
-    return fused_backward_launch(
-        ctx, zdot, dq, dk, dv, q_rope, dctx, k_cache, v_cache, amax, denom,
-        b, l, nh, nkv, hd, s, pos0, key_lo, window, scale,
-    )
