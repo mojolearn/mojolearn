@@ -22,8 +22,10 @@ and every cell) and `BOARD.md` rendered from it.
     interleaved in the same race, for trees, classical AND (since the Apple
     FAST neural pass, 2026-10-03) the neural family's GPU lanes: the wheel
     builds its neural surface FAST on Apple, and the neural FAST arm is
-    `ours-fast`. NVIDIA and AMD run `identical` ONLY, so `--modes fast` with
-    the neural family is refused by name there. The neural CPU lanes (the
+    `ours-fast`. NVIDIA and AMD run `identical` by default; `--modes fast`
+    there (lane fast-measure-prep, 2026-12-03: `fast` is reopened and their
+    wheels carry a fast set) runs the one `ours` arm fast in every family
+    (fast_only_ours), read back per cell. The neural CPU lanes (the
     *-infer lanes and lm-host-train-step) never race in any mode.
   * mojolearn comes from `pip install mojolearn==<V>` into a venv this script
     creates (or `--python-env` an interpreter that already has it). No source
@@ -459,21 +461,6 @@ MORE_PINS = {
 }
 
 
-def check_neural_modes(families, modes, vendor="apple"):
-    """FAST for the neural family is the Apple tier (the Apple FAST neural
-    pass, 2026-10-03: the wheel builds its neural surface FAST on Apple and
-    the board races it as `ours-fast`). On NVIDIA and AMD the neural surface
-    is raced IDENTICAL only, so a neural plan without identical is refused
-    there by name. The neural CPU lanes never race FAST (or anything else)."""
-    if "neural" in families and "identical" not in modes and vendor != "apple":
-        raise SystemExit(
-            "bench_board: REFUSING --modes %s for the neural family on %s: the wheel's neural "
-            "surface (LanguageModelTrainer, linalg.matmul, the transformer and Mamba blocks, "
-            "the MLP) is raced IDENTICAL only on NVIDIA and AMD; its FAST tier is "
-            "the Apple tier (the `ours-fast` arm on an Apple box). Pass --families "
-            "trees,classical for a FAST-only run here, or add identical." % (",".join(modes), vendor))
-
-
 #: Per-round ceilings for the classical racer. A DBSCAN round on Istella-S is
 #: about 337 s on an H100 (bench_all_ours.sh); a CPU opponent on a Mac is
 #: longer, so the defaults here are generous. Long runs are expected.
@@ -868,19 +855,21 @@ def detect_vendor(system=None, which=shutil.which, exists=os.path.exists):
 
 
 def modes_for(vendor, requested=None):
-    """Apple: fast AND identical. NVIDIA and AMD: identical only.
-    `requested` may NARROW that set (e.g. identical only on Apple); it may
-    never add fast to NVIDIA or AMD, which is refused by name."""
-    allowed = ("fast", "identical") if vendor == "apple" else ("identical",)
+    """Apple: fast AND identical by default. NVIDIA and AMD: identical by default.
+    `requested` narrows that set, or names `fast` on NVIDIA and AMD: `fast` is
+    reopened there (AGENTS.md part 2, Andrew 2026-11-22) and their wheels carry
+    a fast set (packaging/linux/build_sets.sh builds the tiers `fast identical`),
+    so a fast measurement (tools/ops/paper_compare_job.sh PC_NUMERIC_MODE=fast,
+    lane fast-measure-prep 2026-12-03) asks for it by name."""
+    default = ("fast", "identical") if vendor == "apple" else ("identical",)
     if not requested:
-        return list(allowed)
+        return list(default)
     want = [m.strip().lower() for m in requested.split(",") if m.strip()]
-    bad = [m for m in want if m not in allowed]
+    bad = [m for m in want if m not in MODES]
     if bad:
         raise SystemExit(
-            "bench_board: REFUSING --modes %s on %s: this box runs %s only. FAST is "
-            "the Apple tier on this board; NVIDIA and AMD are measured IDENTICAL."
-            % (",".join(want), vendor, ",".join(allowed)))
+            "bench_board: REFUSING --modes %s on %s: the modes are %s"
+            % (",".join(want), vendor, ",".join(MODES)))
     # stable order: fast before identical
     return [m for m in MODES if m in want]
 
@@ -899,9 +888,33 @@ def race_id(family, lane, dataset, rows, shape=None):
     return "%s/%s/%s/rows=%s" % (family, lane, dataset, rows_tag(rows))
 
 
-def our_arms(family, modes, lane=None):
+#: the mode of the `ours` arm in a driver's worker (tools/classical_two_datasets.py ours_arm_mode): set by this
+#: board for a race whose `ours` arm is fast (fast_only_ours), read by every driver's _worker_env
+OURS_MODE_ENV = "MOJOLEARN_BENCH_OURS_MODE"
+
+
+def fast_only_ours(modes, vendor):
+    """A fast-only plan off Apple (lane fast-measure-prep, 2026-12-03): the box's one own arm is `ours`, run fast,
+    so a fast measurement keeps the arm names of the identical board and the compare's rows (tools/paper_compare.py,
+    tools/ops/targeted_rows.py) match by arm as before; the cell's mode says fast. Apple keeps `ours-fast`."""
+    return vendor not in (None, "apple") and list(modes) == ["fast"]
+
+
+def ours_mode_env(race):
+    """The driver environment that runs a race's `ours` arm in its planned mode ({} for identical)."""
+    mode = (race.get("our_arms") or {}).get("ours")
+    return {OURS_MODE_ENV: mode} if mode and mode != "identical" else {}
+
+
+def our_arms(family, modes, lane=None, vendor=None):
     """driver arm name -> numeric mode, for our arms in one race. Our GPU
     only: the board never races our CPU (Andrew, Oct 2 2026)."""
+    if fast_only_ours(modes, vendor):
+        out = {"ours": "fast"}
+        if family == "trees":
+            for arm in PAIR.extra_own_arms(lane):
+                out[arm] = "fast"
+        return out
     if family == "neural":
         # identical on every vendor; FAST (`ours-fast`) only where modes_for
         # admits fast, which is the Apple box (the Apple FAST neural tier)
@@ -1020,7 +1033,6 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
     only here) are planned ONLY by the once-per-release composed measurement, and then only those whose stored
     cell is missing or whose modules' source changed (bench_board_seqfit.needs_measure); the routine full board
     and the paper set never plan them."""
-    check_neural_modes(families, modes, vendor)
     races = []
     stored = composed_stored(composed_store) if composed else {}
     for fam in families:
@@ -1039,7 +1051,7 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                     continue                  # an LM-only shape (target): no dimensions for this model
                 # one race per lane: its own data, not taxi/Istella; IDENTICAL
                 # everywhere, plus the FAST arm (`ours-fast`) on Apple
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
                 # FAIRNESS FIX (2026-10-13 audit): the obsolete Apple fast-only
                 # rule silently omitted fit lanes from identical startup checks.
                 # The shared identical plan covers Apple, NVIDIA and AMD.
@@ -1058,7 +1070,7 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                     races[-1]["row_class"] = row_class
                 continue
             if fam == "algos":
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
                 if not ours:
                     continue
                 opp = gpu_opponents_first(ALGOS.opponents(vendor, lane))
@@ -1074,7 +1086,7 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                     })
                 continue
             if fam == "classical2":
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
                 if not ours:
                     continue
                 opp = gpu_opponents_first(MORE.OPPONENTS[vendor][lane])
@@ -1093,7 +1105,7 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
             for ds in (tree_task_datasets(lane, datasets) if fam == "trees" else datasets):
                 opp = gpu_opponents_first(
                     (TREE_OPPONENTS if fam == "trees" else CLASSICAL_OPPONENTS)[vendor][lane])
-                ours = our_arms(fam, modes, lane)
+                ours = our_arms(fam, modes, lane, vendor)
                 if fam == "trees" and lane == "gbdt-categorical":
                     # FAIRNESS FIX (2026-10-13 audit): retain only configurations
                     # paired with an opponent actually selected on this vendor.
@@ -2562,7 +2574,9 @@ def select_own_arms(races, environ=None):
 
 def tree_cmd(ctx, race):
     ours = race["our_arms"]
-    primary = ours.get("ours", "identical")
+    # the mode of the race's own arms: `ours`, else its paired own arms' (gbdt-categorical on NVIDIA keeps only
+    # ours-catboost-gpu; a fast-only board must not fall back to identical there; lane fast-measure-prep, 2026-12-03)
+    primary = ours.get("ours") or next((m for a, m in ours.items() if a != "ours-ab"), "identical")
     cmd = [ctx["python"], "-u", ctx["tree_driver"], "--lane", race["lane"],
            "--dataset", tree_driver_dataset(race["lane"], race["dataset"])]
     if race["rows"]:
@@ -3526,6 +3540,7 @@ def race_settings(ctx, race):
         if race["family"] == "neural":
             s["driver"] = "tools/bench_board_neural.py"
             s["numeric_mode"] = (
+                "fast (`ours`, the box's fast set)" if (race.get("our_arms") or {}).get("ours") == "fast" else
                 "identical (`ours`); fast (`ours-fast`, the Apple FAST neural tier) on Apple"
                 if "fast" in (race.get("modes") or []) else
                 "identical (`ours`; the neural FAST tier is Apple only)")
@@ -3914,7 +3929,7 @@ def params_probe(ctx, race, arms, scorer=None):
         sub = dict(sub, our_arms={a: m for a, m in own.items() if a in arms or a == "ours-ab"},
                    opponents=[a for a in arms if a not in own])
         cmd, extra = tree_cmd(ctx, sub)
-        extra = dict(extra, **loop_env(ctx, race))     # A/B LOOP MODE: the probe reads back the capped params too
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))     # A/B LOOP MODE: the probe reads back the capped params too
         cmd = cmd + ["--params-only"]
         rc, process = probe_run(cmd, child_env(ctx, extra), log, ctx["race_deadline_s"] + 900, nice=ctx["nice"])
         try:
@@ -3953,7 +3968,7 @@ def params_probe(ctx, race, arms, scorer=None):
                     out[arm] = {"probe_rc": rc, "probe_error": last, "probe_process": process}
         return out
     cmd, extra, ceiling = globals()[_PARAMS_ONLY_CMD[race["family"]]](ctx, sub)
-    extra = dict(extra, **loop_env(ctx, race))         # A/B LOOP MODE: the probe reads back the capped params too
+    extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))         # A/B LOOP MODE: the probe reads back the capped params too
     cmd = list(cmd)
     cmd[cmd.index("--out") + 1] = probe_dir
     cmd.append("--params-only")
@@ -4666,7 +4681,7 @@ def _run_race(ctx, race):
     tag = "%s.%s.rows-%s" % (race["lane"], race["dataset"], rows_tag(race["rows"]))
     if race["family"] == "trees":
         cmd, extra = tree_cmd(ctx, race)
-        extra = dict(extra, **loop_env(ctx, race))
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "raw", "trees", tag + ".log")
         if os.path.exists(log):
             os.replace(log, log + ".previous")
@@ -4681,7 +4696,7 @@ def _run_race(ctx, race):
             rec["infer_cells"] = INFER.tree_cells(_bb(), ctx, race, log, cells)
     elif race["family"] == "neural":
         cmd, extra, ceiling = neural_cmd(ctx, race)
-        extra = dict(extra, **loop_env(ctx, race))
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         tag = "%s.%s.shape-%s" % (race["lane"], race["dataset"], race.get("shape") or "full")
         log = os.path.join(ctx["out"], "logs", "neural." + tag + ".log")
         jpath = neural_json_path(ctx, race)
@@ -4699,7 +4714,7 @@ def _run_race(ctx, race):
             cells = classical_cells(ctx, race, r)
     elif race["family"] == "algos":
         cmd, extra, ceiling = algos_cmd(ctx, race)
-        extra = dict(extra, **loop_env(ctx, race))
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "logs", "algos." + tag + ".log")
         jpath = algos_json_path(ctx, race)
         if os.path.exists(jpath):
@@ -4722,7 +4737,7 @@ def _run_race(ctx, race):
                         c["recompiles_in_timed_run"] = n
     elif race["family"] == "classical2":
         cmd, extra, ceiling = more_cmd(ctx, race)
-        extra = dict(extra, **loop_env(ctx, race))
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "logs", "classical2." + tag + ".log")
         jpath = more_json_path(ctx, race)
         if os.path.exists(jpath):
@@ -4739,7 +4754,7 @@ def _run_race(ctx, race):
             cells = classical_cells(ctx, race, r)
     else:
         cmd, extra, ceiling = classical_cmd(ctx, race)
-        extra = dict(extra, **loop_env(ctx, race))
+        extra = dict(extra, **loop_env(ctx, race), **ours_mode_env(race))
         log = os.path.join(ctx["out"], "logs", "classical." + tag + ".log")
         jpath = classical_json_path(ctx, race)
         if os.path.exists(jpath):
@@ -5738,7 +5753,8 @@ def build_parser():
     p.add_argument("--out", default=None, help="the run's result directory (resumable)")
     p.add_argument("--vendor", default="auto", choices=("auto",) + VENDORS)
     p.add_argument("--modes", default=None,
-                   help="narrow the vendor's modes (Apple: fast,identical; others: identical)")
+                   help="the modes our arms run (default Apple: fast,identical; others: identical; `fast` alone off Apple "
+                        "runs the one `ours` arm fast)")
     p.add_argument("--families", default=",".join(FAMILIES))
     # 2026-11-23 (Andrew): the composed-model consistency rows. AD HOC ONLY: nothing runs this on a schedule or at a
     # release; it runs when Andrew asks for it and someone types the flag.
@@ -5989,6 +6005,7 @@ def print_plan(vendor, modes, races, args, rows, data):
     if any(r["family"] == "neural" for r in races):
         print("neural: ours %s; opponents torch %s on the GPU, %s on the CPU for the "
               "*-infer lanes; shape %s (LM %s; GEMM %s)" % (
+                  "FAST (ours, this box's fast set)" if fast_only_ours(modes, vendor) else
                   "IDENTICAL + FAST (ours-fast, the Apple tier)" if "fast" in modes else "IDENTICAL",
                   "/".join(NEURAL.GPU_SETTINGS[vendor]), "/".join(NEURAL.CPU_SETTINGS),
                   args.neural_shape, NEURAL.shape_text("lm-train-step", args.neural_shape),

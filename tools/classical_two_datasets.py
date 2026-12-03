@@ -3032,13 +3032,31 @@ def _numa():
     return _NUMA[0]
 
 
+#: the mode tools/bench_board.py gives the `ours` arm (its OURS_MODE_ENV, ours_mode_env); unset: identical
+OURS_MODE_ENV = "MOJOLEARN_BENCH_OURS_MODE"
+
+
+def ours_arm_mode(arm):
+    """The numeric mode one of our arms' workers starts under: `ours-fast` fast (the Apple board's FAST arm),
+    `ours-base` identical, `ours` the board's OURS_MODE_ENV (lane fast-measure-prep, 2026-12-03: a fast-only board
+    off Apple runs its one `ours` arm fast), identical when unset. Every driver's _worker_env reads it here."""
+    if arm == "ours-fast":
+        return "fast"
+    if arm != "ours":
+        return "identical"
+    mode = os.environ.get(OURS_MODE_ENV, "identical").strip().lower() or "identical"
+    if mode not in ("identical", "fast"):
+        raise SystemExit("%s=%r: the modes are identical and fast" % (OURS_MODE_ENV, mode))
+    return mode
+
+
 def _worker_env(arm, root):
     env = dict(os.environ)
     for k in THREAD_ENV:
         env.pop(k, None)
     apply_cpu_quota(env)
     if arm in ("ours", "ours-base", "ours-fast"):
-        env["MOJOLEARN_NUMERIC_MODE"] = "fast" if arm == "ours-fast" else "identical"
+        env["MOJOLEARN_NUMERIC_MODE"] = ours_arm_mode(arm)
         tree = os.path.join(root, "python")
         if arm == "ours-base":
             tree = os.environ.get("MOJOLEARN_CTD_BASE_PY", "")

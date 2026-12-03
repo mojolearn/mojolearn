@@ -746,7 +746,8 @@ def cmd_select(a):
 def cmd_plan(a):
     rows = read_rows(a.rows)
     planner = PC.load_planner(a.planner)
-    full, smoke, missing, bargs, races = PC.plan_all(planner, a.vendor)
+    # the job's PC_NUMERIC_MODE: board-args.txt carries --modes <mode>, so every arm's board runs it
+    full, smoke, missing, bargs, races = PC.plan_all(planner, a.vendor, a.numeric_mode)
     sid = dict(zip(full, smoke))
     meta = {r["race_id"]: r for r in races}
     want, seen = [], set()
@@ -772,8 +773,8 @@ def cmd_plan(a):
     # tools/measure_owed.py plan's paper doc: no race is left to a paper board, so every owed B unit gets its own base
     w("owed-paper.json", PC.json_text({"recipes": [], "race_ids": [], "bench_board_args": {}}))
     by_id = {r["id"]: r for r in rows}
-    print("TG-PLAN vendor=%s rows=%d planned=%d not_planned=%d paper_recipes=%d" % (
-        a.vendor, len(want), len(ids), len(not_planned), len(rec["recipes"])))
+    print("TG-PLAN vendor=%s mode=%s rows=%d planned=%d not_planned=%d paper_recipes=%d" % (
+        a.vendor, a.numeric_mode, len(want), len(ids), len(not_planned), len(rec["recipes"])))
     print(estimate_line(estimate([by_id[i] for i in ids], a.chunk_s, a.one_arm, a.prior_wheels)))
     return 0
 
@@ -1122,6 +1123,10 @@ def summary(doc, rows, results, ids, units=(), prior_versions=None, loop_noise=N
     pv = doc.get("baseline_version") or doc.get("paper_version") or PC.PAPER_VERSION
     stored = bool(doc.get("baseline_stored"))
     lines = []
+    mode = doc.get("numeric_mode") or "identical"
+    if mode != "identical":
+        # a fast job is never read as identical (lane fast-measure-prep, 2026-12-03): the mode is the first line
+        lines.append("NUMERIC MODE %s: the candidate and every prior ran %s on this box" % (mode.upper(), mode))
     if stored:
         lines += [doc.get("verdict_basis") or "STORED BASELINE"] + list(doc.get("baseline_warnings") or [])
     elif doc.get("screen_stored"):
@@ -1155,6 +1160,13 @@ def summary(doc, rows, results, ids, units=(), prior_versions=None, loop_noise=N
                      sum(counts.values()), counts.get("FASTER", 0), counts.get("SAME", 0),
                      counts.get("REGRESSION", 0), counts.get("BOX-STATE", 0), len(seen),
                      round(100 * PC.BOX_STATE_TOLERANCE)))
+    if mode != "identical":
+        # the fast rule: a route slower OR losing quality against the release it replaces is reverted
+        qbad = sorted((f, r.get("key") or rid, "; ".join((r.get("prior_quality") or {}).get("failures") or []))
+                      for rid, _ratio, r, _kind in compare_rows(doc) if rid in want
+                      for f in r.get("flags") or [] if f in ("QUALITY-DROP-VS-PRIOR", "QUALITY-CHANGE-VS-PRIOR"))
+        lines.append("quality against the prior: %d row(s) flagged" % len(qbad))
+        lines += ["  %s %s %s" % q for q in qbad]
     lines.append("still over %.2f (%d), worst first:" % (PC.SLOWER, len(over)))
     for ratio, key, new, old in sorted(over, key=lambda x: -x[0]):
         lines.append("  %.2fx %s (%s -> %s ms)" % (ratio, key, PC.fmt_ms(old), PC.fmt_ms(new)))
@@ -1338,6 +1350,8 @@ def build_box_parser():
     pl.add_argument("--out-dir", required=True)
     pl.add_argument("--chunk-s", type=int, default=DEFAULT_CHUNK_S)
     pl.add_argument("--one-arm", action="store_true", help="the stored-baseline job: no 0.8.55 arm")
+    pl.add_argument("--numeric-mode", default="identical", choices=("identical", "fast"),
+                    help="the mode every arm's board runs (paper_compare_job.sh PC_NUMERIC_MODE)")
     pl.add_argument("--prior-wheels", type=int, default=0,
                     help="how many of our own earlier built wheels (PC_PRIOR_WHEELS) the job times beside the candidate")
     ch = sub.add_parser("chunks")

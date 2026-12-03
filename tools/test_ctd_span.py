@@ -242,6 +242,31 @@ def test_direction_is_against_us_only():
           any("upload_outside_its_clock" in w for w in warn), warn)
 
 
+
+def test_ours_arm_mode_follows_the_board(monkeypatch=None):
+    """Lane fast-measure-prep (2026-12-03): `ours` runs the board's OURS_MODE_ENV (a fast-only board off Apple),
+    identical when unset; ours-fast is fast and ours-base identical whatever the board says."""
+    env = os.environ
+    old = env.pop(ctd.OURS_MODE_ENV, None)
+    try:
+        assert ctd.ours_arm_mode("ours") == "identical"
+        assert ctd.ours_arm_mode("ours-fast") == "fast"
+        env[ctd.OURS_MODE_ENV] = "fast"
+        assert ctd.ours_arm_mode("ours") == "fast"
+        assert ctd.ours_arm_mode("ours-base") == "identical"
+        assert ctd._worker_env("ours", _HERE)["MOJOLEARN_NUMERIC_MODE"] == "fast"
+        env[ctd.OURS_MODE_ENV] = "bogus"
+        try:
+            ctd.ours_arm_mode("ours")
+            raise AssertionError("a made-up mode was accepted")
+        except SystemExit:
+            pass
+    finally:
+        env.pop(ctd.OURS_MODE_ENV, None)
+        if old is not None:
+            env[ctd.OURS_MODE_ENV] = old
+
+
 def main():
     test_facts()
     test_flag_is_declared_not_inferred()

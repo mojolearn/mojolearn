@@ -1,0 +1,239 @@
+# THE FAST MEASUREMENT LIST (lane fast-measure-prep, 2026-12-03; Andrew: measure `fast` on the NVIDIA L40S only, the
+# 0.9.1 candidate's fast arm against the PUBLISHED 0.9.0 fast arm, same box, same job, our arms only, quality beside
+# every time; a fast route that is slower or loses quality is reverted). The rows whose fast path changed since
+# v0.9.0: every route of the NVIDIA/AMD fast decision modules (core/classical_fast_nvamd.mojo CF_*,
+# core/neural_fast_nvamd.mojo NF_*, gbdt/xtrees/ensemble/extratrees fast_pass_switches.mojo; all new since v0.9.0)
+# and the fast-only files they open. ONE representative race per estimator family where several routes hit one
+# kernel (the routes are this row's reasons, `fast:<route>`); routes with no row are listed below.
+# The job: tools/ops/measure_candidate.py stage nvidia ... --numeric-mode fast --prior-versions 0.9.0 --rows <this
+# file> (PC_NUMERIC_MODE=fast, PC_PARTS=targeted); rows are timed in file order. tools/test_measure_lists.py keeps it
+# a subset of BROAD and checks the reasons.
+# NO ROW (why): NF_SAMBA_DEV_REFUSE (no Samba race on the board since the per-token decode rows left, 2026-11-30);
+# NF_M3_ANGLE_CARRY_CACHE, NF_M3_BWD_SKIP_DEAD, NF_M2_BWD_CELL (Mamba backward: the board races no Mamba backward);
+# CF_IDN_SEG_RADIX8 / CF_SEG_SUMS_BLOCK_SCAN own row (core sort, timed inside the rf row); fast tokenizer (integer
+# work, no fast route changed).
+# race id	reasons	est candidate s	est prior s	input ratio  (each row: its routes; the estimator after #)
+# PCA (covariance eigh)
+classical/pca/taxi/rows=full	fast:CF_EIGH_TRIDIAG,fast:CF_PCA_RR_EIGH	-	-	-
+# eigh
+algos/eigh/synthetic/rows=full	fast:CF_EIGH_TRIDIAG,fast:CF_IDN_EIGH_RESIDENT	-	-	-
+# KernelPCA
+algos/kernel-pca/taxi/rows=full	fast:CF_XN_KPCA_RESIDENT	-	-	-
+# LogisticRegression, LinearSVC, LinearSVR (one QN kernel)
+classical2/logreg/taxi/rows=full	fast:CF_QN_BLOCKS,fast:CF_QN_LSVR,fast:CF_QN_XTDZ	-	-	-
+# Ridge
+classical2/ridge/taxi/rows=full	fast:CF_RIDGE_GRAM	-	-	-
+# RidgeCV k-fold Gram site
+algos/ridge-cv/taxi/rows=full	fast:CF_RIDGE_GRAM	-	-	-
+# RidgeClassifier
+algos/ridge-clf/taxi/rows=full	fast:CF_C1_FAST_APPLE,fast:CF_RIDGE_GRAM	-	-	-
+# HuberRegressor
+algos/huber/taxi/rows=full	fast:CF_HUBER_LBFGS	-	-	-
+# RBFSampler
+classical2/rbf-sampler/taxi/rows=full	fast:CF_RBF_RESIDENT	-	-	-
+# MiniBatchKMeans
+algos/minibatch-kmeans/taxi/rows=full	fast:CF_MINIBATCH_DEV,fast:CF_MBK_IDN_RESIDENT	-	-	-
+# UMAP
+classical2/umap/taxi/rows=full	fast:CF_UMAP_FUSED_EPOCH	-	-	-
+# cholesky
+algos/cholesky/synthetic/rows=full	fast:CF_IDN_CHOL_ONE_WAIT,fast:CF_CHOL_FAST_DEVIO	-	-	-
+# KNeighbors
+classical/knn/taxi/rows=full	fast:CF_KNN_IDN_DIRECT_RELABEL,fast:CF_KNN_IDN_VOTE_CACHE	-	-	-
+# bootstrap
+algos/bootstrap/taxi/rows=full	fast:CF_IDN_BOOT_SELECT	-	-	-
+# TruncatedSVD
+classical2/tsvd/taxi/rows=full	fast:CF_TSVD_ONE_UPLOAD	-	-	-
+# AffinityPropagation
+algos/affinity-prop/taxi/rows=full	fast:CF_IDN_AP_R_TOP2,fast:CF_IDN_AP_DEVICE_CONV	-	-	-
+# BayesianGaussianMixture
+algos/bayesian-gmm/taxi/rows=full	fast:CF_IDN_BGMM_MOMENTS_POOL	-	-	-
+# OPTICS
+algos/optics/taxi/rows=full	fast:CF_IDN_OPTICS_FUSED_STEP	-	-	-
+# SVC (SMO solver)
+classical/svc/taxi/rows=full	fast:CF_SVM_IDN_NAN_SCAN_ONE,fast:CF_SVM_FUSED_UPDATE_F,fast:CF_SVM_RBF_FUSED_TILE,fast:CF_SVC_FUSED_DECISION	-	-	-
+# SVR
+classical2/svr/taxi/rows=full	fast:CF_SVM_FUSED_UPDATE_F,fast:CF_SVM_RBF_FUSED_TILE	-	-	-
+# AgglomerativeClustering
+classical2/agglomerative/taxi/rows=full	fast:CF_IDN_MST_ON,fast:CF_IDN_DENDRO_RADIX_SORT,fast:CF_IDN_DENDRO_UNION	-	-	-
+# HDBSCAN
+classical/hdbscan/taxi/rows=full	fast:CF_IDN_HDB_ON,fast:CF_IDN_SMR_RADIX_RANK	-	-	-
+# BisectingKMeans
+algos/bisecting-kmeans/taxi/rows=full	fast:CF_IDN_BISECT_DEVICE_SCORES,fast:CF_IDN_BISECT_DEVICE_CENTER	-	-	-
+# label preprocessing
+algos/label-binarizer/taxi/rows=full	fast:CF_IDN_LABEL	-	-	-
+# naive Bayes (shared one-pass kernel)
+algos/multinomial-nb/taxi/rows=full	fast:CF_IDN_NB_ONEPASS,fast:CF_IDN_NB_CSR_DENSE,fast:CF_IDN_NB_CSR	-	-	-
+# CategoricalNB
+algos/categorical-nb/taxi/rows=full	fast:CF_IDN_NB_CAT_ATOMIC	-	-	-
+# prep sort_cols stage
+algos/quantile-transformer/taxi/rows=full	fast:CF_IDN_XPREP_RADIX,fast:CF_IDN_DRADIX_RANGE_PASSES	-	-	-
+# LinearDiscriminantAnalysis (prep eigh)
+algos/lda-clf/taxi/rows=full	fast:CF_IDN_RR_EIGH,fast:CF_RR_EIGH	-	-	-
+# QDA class covariance
+algos/qda/taxi/rows=full	fast:CF_CLASS_COV_GRID	-	-	-
+# GaussianProcessRegressor
+classical2/gpr/taxi/rows=full	fast:CF_GP_IDN_PRESCALE,fast:CF_GP_IDN_VAR_SEG	-	-	-
+# IVFIndex
+classical2/ivf/taxi/rows=full	fast:CF_IVF_IDN_DEVICE_FINITE,fast:CF_IVF_IDN_DEVICE_SCALE,fast:CF_IVF_IDN_DEVICE_SQRT,fast:CF_IVF_FAST_DEVICE_VALIDATE	-	-	-
+# DBSCAN
+classical/dbscan/taxi/rows=full	fast:CF_IDN_DBSCAN_COSINE_DEVICE,fast:CF_IDN_DBSCAN_DIRECT_OUT,fast:CF_IDN_DBSCAN_CC_GATED,fast:CF_IDN_DBSCAN_RBC_DEAD_READS,fast:CF_IDN_DBSCAN_DIRECT_CORE_OUT	-	-	-
+# SpectralClustering (Lanczos)
+classical2/spectral/taxi/rows=full	fast:CF_LANCZOS_FAST,fast:CF_LANCZOS_ID_DEV,fast:CF_IDN_SPECTRAL_VECS_DEVICE,fast:CF_IDN_SPECTRAL_LABELS_DEVICE,fast:CF_LABELS_DEVICE_BASE	-	-	-
+# SpectralEmbedding (Lanczos)
+classical2/spectral-embedding/taxi/rows=full	fast:CF_LANCZOS_FAST,fast:CF_LANCZOS_ID_DEV,fast:CF_IDN_SPECTRAL_VECS_DEVICE	-	-	-
+# KMeans
+classical/kmeans/taxi/rows=full	fast:CF_IDN_KMEANS_INIT_PSI_DEVICE	-	-	-
+# t-SNE exact k-NN graph
+algos/tsne/taxi/rows=full	fast:CF_IDN_ANN_KNN_PRUNE	-	-	-
+# SVGP
+algos/svgp/taxi/rows=full	fast:CF_IDN_SVGP_B_FP32_GATED,fast:CF_SVGP_GATE_ON,fast:CF_SVGP_FAST_RBFTILE,fast:CF_SVGP_FAST_BLKCHOL	-	-	-
+# trustworthiness
+algos/metric-trustworthiness/taxi/rows=full	fast:CF_IDN_TRUST_DEV,fast:CF_IDN_TRUST_NO_STAGE	-	-	-
+# silhouette_score
+algos/metric-silhouette-score/taxi/rows=full	fast:CF_IDN_SIL_NO_WAIT	-	-	-
+# LabelPropagation / LabelSpreading
+algos/label-propagation/taxi/rows=full	fast:CF_XN_KNN_IDN,fast:CF_LP_IDN_RESIDENT	-	-	-
+# KNNImputer (nan cells)
+algos/knn-imputer/taxi/rows=full	fast:CF_NC_FIT_LEAN_IDN,fast:CF_NC_COLMISS_ONLY,fast:CF_XN_NC_CHUNKED	-	-	-
+# DictionaryLearning
+algos/dict-learning/taxi/rows=full	fast:CF_IDN_CODE_RESIDENT,fast:CF_IDN_SVD_RESIDENT	-	-	-
+# SparsePCA (Lasso CD codes)
+algos/sparse-pca/taxi/rows=full	fast:CF_DECOMP_FAST_LASSO_GRP	-	-	-
+# NMF
+algos/nmf/taxi/rows=full	fast:CF_IDN_CD_RESIDENT	-	-	-
+# lu_factor
+algos/lu-factor/synthetic/rows=full	fast:CF_IDN_LU_RESIDENT,fast:CF_IDN_LU_RESIDENT_PAIR,fast:CF_LU_FAST_STEP1	-	-	-
+# qr
+algos/qr/taxi/rows=full	fast:CF_IDN_XD_SWEEP,fast:CF_IDN_QR_R_DIRECT	-	-	-
+# randomized_svd (TSQR)
+algos/randomized-svd/taxi/rows=full	fast:CF_TS_WY_PAIR,fast:CF_TS_TREE_PAR,fast:CF_RSVD_IDN_TSQR_ORTHO	-	-	-
+# select_d
+algos/select-d/taxi-hourly/rows=full	fast:CF_SELECT_D_IDN,fast:CF_KPSS_ONE_WAIT	-	-	-
+# kpss
+algos/kpss/taxi-hourly/rows=full	fast:CF_KPSS_SCAN_BLOCKED	-	-	-
+# MinMaxScaler
+algos/minmax-scaler/taxi/rows=full	fast:CF_PREP_FAST_MINMAX	-	-	-
+# MaxAbsScaler
+algos/maxabs-scaler/taxi/rows=full	fast:CF_PREP3_FAST_APPLE	-	-	-
+# TargetEncoder
+algos/target-encoder/taxi/rows=full	fast:CF_PREP2_FAST	-	-	-
+# OneHotEncoder / OrdinalEncoder
+algos/onehot/taxi/rows=full	fast:CF_CAT_CLS2_PACK	-	-	-
+# PowerTransformer
+algos/power-transformer/taxi/rows=full	fast:CF_PT_SCORE_STABLE	-	-	-
+# mutual-info selection (prep device stages)
+algos/select-mutual-info/taxi/rows=full	fast:CF_MI_FA,fast:CF_X_PREP_POOL_ARENA,fast:CF_PAR_STAGES,fast:CF_DEC_TILE	-	-	-
+# univariate feature selection
+algos/select-f-classif/taxi/rows=full	fast:CF_SELECT_FAST_APPLE	-	-	-
+# CalibratedClassifierCV
+algos/calibrated/taxi/rows=full	fast:CF_CALIB_FOLDS	-	-	-
+# KernelRidge
+classical2/kernel-ridge/taxi/rows=full	fast:CF_KM_FAST_PTR_IN	-	-	-
+# chi2 samplers
+algos/skewed-chi2/taxi/rows=full	fast:CF_KFEAT_FAST_APPLE	-	-	-
+# ARIMA
+classical2/arima/synthetic/rows=full	fast:CF_KALMAN_LL_ONLY,fast:CF_KALMAN_FAST_EVAL_WS,fast:CF_X0_FAST_LS	-	-	-
+# AutoARIMA order search
+algos/autoarima/taxi-hourly/rows=full	fast:CF_ARIMA_FAST_SEARCH_REUSE	-	-	-
+# multi-output ridge
+algos/multioutput-reg/taxi/rows=full	fast:CF_MULTIOUT_RIDGE	-	-	-
+# MeanShift
+algos/meanshift/taxi/rows=full	fast:CF_MEANSHIFT_FAST_GRID	-	-	-
+# SGDOneClassSVM
+algos/sgd-ocsvm/taxi/rows=full	fast:CF_SGDOC_FAST_TAIL	-	-	-
+# Lars
+algos/lars/taxi/rows=full	fast:CF_XL_LARS_FAST_GRAM,fast:CF_XLINEAR_GRAM_ROUTES	-	-	-
+# BayesianRidge
+algos/bayesian-ridge/taxi/rows=full	fast:CF_X_LINEAR_GRAM_SSE,fast:CF_XLINEAR_GRAM_ROUTES,fast:CF_C1_FAST_APPLE	-	-	-
+# ARDRegression
+algos/ard/taxi/rows=full	fast:CF_XLINEAR_GRAM_ROUTES,fast:CF_C1_FAST_APPLE	-	-	-
+# ElasticNetCV / LassoCV
+algos/enet-cv/taxi/rows=full	fast:CF_ENETCV_GRID	-	-	-
+# LatentDirichletAllocation
+algos/lda/text/rows=full	fast:CF_LDA_FUSED_SS	-	-	-
+# FactorAnalysis
+algos/factor-analysis/taxi/rows=full	fast:CF_FA_FAST_APPLE	-	-	-
+# resample
+algos/resample/taxi/rows=full	fast:CF_RESAMPLE_FAST_APPLE	-	-	-
+# KernelDensity
+classical/kde/taxi/rows=full	fast:CF_KDE_FAST_DIRECT_PREP	-	-	-
+# MinCovDet
+algos/min-cov-det/taxi/rows=full	fast:CF_MCD_BATCH	-	-	-
+# EllipticEnvelope (same MCD search, its own estimator)
+algos/elliptic-envelope/taxi/rows=full	fast:CF_MCD_BATCH	-	-	-
+# CoxPH (binary64 device words)
+algos/coxph/synthetic/rows=full	fast:CF_D64_DEVICE_NATIVE	-	-	-
+# survival metrics (binary64 device words)
+algos/concordance-index/synthetic/rows=full	fast:CF_D64_DEVICE_NATIVE	-	-	-
+# GBDT ordered boosting
+trees/gbdt-ordered/taxi/rows=full	fast:FAST_ORD_SKIP_UNSEARCHED_PERM,fast:FAST_ORD_STD_GRIDFOLD,fast:FAST_ORD_STD_SCALE_DEVICE	-	-	-
+# GBDT categorical (CTR)
+trees/gbdt-categorical/taxi/rows=full	fast:FAST_ORD_CAT_PLANES,fast:FAST_CTR_PERM_BATCH	-	-	-
+# GBDT lossguide
+trees/gbdt-lossguide/taxi/rows=full	fast:FAST_LG_EXACT_BATCH,fast:FAST_NS_INHERIT,fast:FAST_NS_PREDICT_PACKED,fast:FAST_NS_RESIDENT_PACK	-	-	-
+# GBDT depthwise
+trees/gbdt-depthwise/taxi/rows=full	fast:FAST_NS_INHERIT,fast:FAST_NS_PREDICT_PACKED	-	-	-
+# GBDT multiclass
+trees/gbdt-multiclass/taxi/rows=full	fast:FAST_MC_ONE_STEP_DEVICE,fast:FAST_MC_HESSIAN_BATCH	-	-	-
+# GBDT symmetric
+trees/gbdt-symmetric/taxi/rows=full	fast:FAST_SYM_EST_DEFER_DRAIN,fast:FAST_PREDICT_FOUR	-	-	-
+# GBDT PairLogit
+trees/gbdt-rank-pairlogit/istella/rows=full	fast:FAST_PAIRLOGIT_GROUP	-	-	-
+# GBDT YetiRank
+trees/gbdt-rank-yetirank/istella/rows=full	fast:CF_YETI_FAST_SORT,fast:FAST_YETI_BLOCK_AMD	-	-	-
+# RandomForest (and the binned DT / RandomTreesEmbedding builder)
+trees/rf/taxi/rows=full	fast:FAST_RF_HIST_SIMD_AGG,fast:FAST_RF_HIST_COLUMNS4_AMD,fast:FAST_RF_FBS_WARP,fast:FAST_RF_COLS40,fast:FAST_RF_FUSED_PARTITION,fast:MOJOLEARN_RF_FAST_QUANTILES_FUSED,fast:CF_IDN_SEG_RADIX8,fast:CF_SEG_SUMS_BLOCK_SCAN	-	-	-
+# ExtraTrees
+trees/et/taxi/rows=full	fast:FAST_ET_TILED_SEARCH	-	-	-
+# DART
+algos/dart/taxi/rows=full	fast:FAST_DART_LEAF_ATOMIC	-	-	-
+# TreeSHAP
+algos/tree-shap/taxi/rows=full	fast:FAST_SHAP_TABLE	-	-	-
+# model-agnostic explainers
+algos/kernel-shap/taxi/rows=full	fast:FAST_AGN_SYN_POOL,fast:FAST_AGN_DEVICE_MODEL	-	-	-
+# attention forward (Transformer)
+neural/transformer-forward/gaussian/shape=full	fast:NF_ATTN_FLASH,fast:NF_FAST_EXP,fast:NF_ATTN_CACHE_NOWAIT,fast:NF_ATTN_SCAN_CACHE,fast:NF_ATTN_SCRATCH_CACHE,fast:NF_ATTN_ONE_FLAG_WAIT,fast:NF_LLAMA_REFUSE_BATCH	-	-	-
+# LM train step (attention backward, CE, embedding backward)
+neural/lm-train-step/bytes/shape=full	fast:NF_ATTN_BWD_SCAN_REUSE,fast:NF_BWD_ENTRY_ALIAS,fast:NF_CE_PIPE_UP,fast:NF_EMB_ATOMIC_BWD,fast:NF_EMB_RADIX_SORT,fast:NF_ATTN_FLASH	-	-	-
+# LM forward
+neural/lm-forward/bytes/shape=full	fast:NF_ATTN_FLASH,fast:NF_LLAMA_REFUSE_BATCH	-	-	-
+# LM decode / generation
+neural/causal-lm-generate/mojolearn-162m/shape=full	fast:NF_LLAMA_REFUSE_WATERMARK,fast:NF_ATTN_CACHE_NOWAIT	-	-	-
+# Mamba-1
+neural/mamba1-forward/gaussian/shape=full	fast:NF_M1_PERSISTENT_SCAN,fast:NF_FAST_EXP,fast:NF_MAMBA_DEVICE,fast:NF_MAMBA_GEMM_WS	-	-	-
+# Mamba-2 SSD
+neural/mamba2-forward/gaussian/shape=full	fast:NF_M2_TILE_SWEEP,fast:NF_M2_RETAIN_GL,fast:NF_SSD_OCCUPANCY,fast:NF_M2_CB_LOWER,fast:NF_FAST_EXP,fast:NF_MAMBA_DEVICE	-	-	-
+# Mamba-2 decode
+neural/mamba2-decode-n/gaussian/shape=full	fast:NF_MAMBA_DEVICE,fast:NF_MAMBA_GEMM_WS	-	-	-
+# Mamba-3
+neural/mamba3-forward/gaussian/shape=full	fast:NF_MAMBA_DEVICE,fast:NF_MAMBA_GEMM_WS	-	-	-
+# embedding backward
+algos/train-embedding-backward/synthetic/rows=full	fast:NF_EMB_ATOMIC_BWD,fast:NF_EMB_RADIX_SORT	-	-	-
+# Embedding layer fit
+algos/embedding/synthetic/rows=full	fast:NF_EMB_ATOMIC_BWD	-	-	-
+# CNN fit
+algos/cnn-clf/synthetic/rows=full	fast:NF_ONES_CACHE,fast:NF_BN_FOLD_BLOCK,fast:NF_BN_GRID_STATS,fast:NF_AVGPOOL_BWD_TILE,fast:NF_PAD_BWD_BOUNDED,fast:NF_ADAPT_BWD_BOUNDED	-	-	-
+# BatchNorm
+algos/batchnorm2d/synthetic/rows=full	fast:NF_BN_FOLD_BLOCK,fast:NF_BN_GRID_STATS	-	-	-
+# Dropout2d
+algos/dropout2d/synthetic/rows=full	fast:NF_DROPOUT2D_CH_MASK	-	-	-
+# LayerNorm
+algos/layernorm/synthetic/rows=full	fast:NF_SEQ_COOP	-	-	-
+# Adafactor
+algos/adafactor/synthetic/rows=full	fast:NF_SEQ_COOP,fast:NF_OPT_SCRATCH_POOL	-	-	-
+# optimizers
+algos/adam/synthetic/rows=full	fast:NF_OPT_SCRATCH_POOL	-	-	-
+# Sequential fit
+neural/sequential-fit/synthetic/shape=full	fast:NF_SEQ_PIPE_UP,fast:NF_SEQ_COOP,fast:NF_ROW_COOP	-	-	-
+# MLP fit
+neural/mlp-fit/higgs/shape=full	fast:NF_SEQ_PIPE_UP,fast:NF_ROW_COOP	-	-	-
+# LSTM (fast gate sigmoid)
+neural/lstm-fit/higgs/shape=full	fast:NF_FAST_EXP,fast:sigmoid_fast,fast:NF_SEQ_PIPE_UP	-	-	-
+# GRU
+neural/gru-fit/higgs/shape=full	fast:NF_FAST_EXP,fast:sigmoid_fast,fast:NF_SEQ_PIPE_UP	-	-	-
+# Session / ops
+neural/ops-session-step/gaussian/shape=full	fast:NF_AG_ELEM_VEC4,fast:NF_AG_TRANSPOSE_TILE,fast:NF_ROW_COOP	-	-	-
+# tape user model
+neural/tape-user-model/higgs/shape=full	fast:NF_AG_ELEM_VEC4,fast:NF_AG_TRANSPOSE_TILE,fast:NF_ROW_COOP	-	-	-
+# matmul (TF32 / MFMA matrix units)
+neural/gemm/gaussian/shape=full	fast:ROUTE_GEMM_MATRIX_UNITS	-	-	-

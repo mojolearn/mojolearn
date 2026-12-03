@@ -85,3 +85,63 @@ def test_rows_files_read_as_the_targeted_job_reads_them():
         rows = TR.read_rows(path)
         assert rows and all(TR.is_full(r["id"]) for r in rows), path
         assert all(r["new_s"] is None and r["prior_s"] is None for r in rows), path
+
+
+# ---- the FAST list (tools/ops/measure_fast_rows.tsv; lane fast-measure-prep, 2026-12-03) ------------------------------
+FAST = os.path.join(HERE, "ops", "measure_fast_rows.tsv")
+#: the NVIDIA/AMD fast decision modules: every route constant in them is a row's reason or named under NO ROW
+FAST_MODULES = ("core/classical_fast_nvamd.mojo", "core/neural_fast_nvamd.mojo", "core/d64_words_fast.mojo",
+                "gbdt/fast_pass_switches.mojo", "xtrees/fast_pass_switches.mojo",
+                "ensemble/decisiontree/batched_levelalgo/fast_pass_switches.mojo",
+                "extratrees/impl/decisiontree/batched_levelalgo/fast_pass_switches.mojo")
+#: the master switches (each route constant is one of them), not routes
+FAST_MASTERS = {"CLASSICAL_FAST_NVAMD", "NEURAL_FAST_NVAMD"}
+#: routes a reason names that live outside the decision modules: {name: the file that holds it}
+FAST_EXTRA = {"ROUTE_GEMM_MATRIX_UNITS": "checks/mode_policy.mojo", "sigmoid_fast": "sequence/ops_fast.mojo",
+              "MOJOLEARN_RF_FAST_QUANTILES_FUSED": "ensemble/decisiontree/batched_levelalgo/quantiles_fast.mojo"}
+
+
+def _fast_routes():
+    import re
+    out = set()
+    for m in FAST_MODULES:
+        with open(os.path.join(REPO, m)) as fh:
+            out |= {n for n in re.findall(r"^comptime ([A-Z][A-Z0-9_]*)\b", fh.read(), re.M)
+                    if n not in FAST_MASTERS}
+    return out
+
+
+def test_fast_rows_are_broad_rows_with_route_reasons():
+    rows = TR.read_rows(FAST)
+    got = [r["id"] for r in rows]
+    assert rows and len(got) == len(set(got)), "a race listed twice"
+    assert set(got) <= set(ids(BROAD)), sorted(set(got) - set(ids(BROAD)))
+    assert all(TR.is_full(i) for i in got)
+    assert all(r["new_s"] is None and r["prior_s"] is None for r in rows)
+    for r in rows:
+        assert r["reasons"] and all(x.startswith("fast:") for x in r["reasons"]), r
+
+
+def test_every_fast_route_has_a_row_or_a_reason_why_not():
+    with open(FAST) as fh:
+        text = fh.read()
+    comments = " ".join(ln for ln in text.splitlines() if ln.startswith("#"))
+    reasons = {x[len("fast:"):] for r in TR.read_rows(FAST) for x in r["reasons"]}
+    routes = _fast_routes()
+    assert not sorted(n for n in routes if n not in reasons and n not in comments), "a fast route with no row"
+    for name in reasons - routes:
+        assert name in FAST_EXTRA, "reason %s names no fast route" % name
+        with open(os.path.join(REPO, FAST_EXTRA[name])) as fh:
+            assert name in fh.read(), (name, FAST_EXTRA[name])
+
+
+def test_fast_rows_are_planned_by_the_fast_board():
+    planner = plan()["planner"]
+    full, _smoke, _missing, bargs, races = PC.plan_all(planner, "nvidia", "fast")
+    assert bargs[bargs.index("--modes") + 1] == "fast"
+    missing = [r["id"] for r in TR.read_rows(FAST) if r["id"] not in set(full)]
+    assert not missing, missing
+    plan_fast = {r["id"]: r for r in planner.plan_races("nvidia", ["fast"], planner.FAMILIES, None, planner.DATASETS)}
+    for r in TR.read_rows(FAST):
+        arms = plan_fast[r["id"]]["our_arms"]
+        assert arms and set(arms.values()) == {"fast"}, (r["id"], arms)

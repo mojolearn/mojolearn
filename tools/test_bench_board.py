@@ -345,10 +345,11 @@ def test_modes_apple_both_others_identical_only():
     assert bb.modes_for("apple", "identical") == ["identical"]
     assert bb.modes_for("apple", "identical,fast") == ["fast", "identical"]
     for v in ("nvidia", "amd"):
+        # fast is reopened there and asked for by name (lane fast-measure-prep, 2026-12-03); a made-up mode refuses
+        assert bb.modes_for(v, "fast") == ["fast"]
+        assert bb.modes_for(v, "fast,identical") == ["fast", "identical"]
         with pytest.raises(SystemExit):
-            bb.modes_for(v, "fast")
-        with pytest.raises(SystemExit):
-            bb.modes_for(v, "fast,identical")
+            bb.modes_for(v, "fastest")
 
 
 # --- planning ---------------------------------------------------------------
@@ -939,14 +940,22 @@ def test_fast_for_neural_is_the_apple_tier(env):
     # FAST is still the Apple tier for trees and classical
     races = bb.plan_races("apple", ["fast"], ["trees", "classical"])
     assert races and all(set(r["our_arms"].values()) == {"fast"} for r in races)
-    # NVIDIA and AMD: the neural family is IDENTICAL only, refused by name without identical
+    # NVIDIA and AMD (lane fast-measure-prep, 2026-12-03: `fast` reopened, their wheels carry a fast set): a
+    # fast-only plan runs the one `ours` arm fast in every family, and the driver is told so (ours_mode_env)
     for v in ("nvidia", "amd"):
-        with pytest.raises(SystemExit, match="neural family"):
-            bb.plan_races(v, ["fast"], ["neural"])
-        with pytest.raises(SystemExit, match="neural family"):
-            bb.check_neural_modes(["neural"], ["fast"], v)
-        with pytest.raises(SystemExit):
-            bb.main(["--dry-run", "--vendor", v, "--modes", "fast", "--families", "neural"])
+        races = bb.plan_races(v, ["fast"], ["neural", "trees", "classical", "classical2", "algos"])
+        assert races and all(r["our_arms"] and set(r["our_arms"].values()) == {"fast"}
+                             and "ours-fast" not in r["our_arms"] for r in races)
+        assert all(bb.ours_mode_env(r) == {bb.OURS_MODE_ENV: "fast"} for r in races if "ours" in r["our_arms"])
+        # a tree race whose only own arm is a paired one (gbdt-categorical: ours-catboost-gpu) still runs fast
+        ctx = {"python": "py", "tree_driver": "drv", "vendor": v, "rounds": 1, "arm_budget_s": 1,
+               "race_deadline_s": 1}
+        for r in races:
+            if r["family"] == "trees":
+                assert bb.tree_cmd(ctx, r)[1]["MOJOLEARN_NUMERIC_MODE"] == "fast", r["id"]
+        assert bb.main(["--dry-run", "--vendor", v, "--modes", "fast", "--families", "neural"]) == 0
+        ident = bb.plan_races(v, ["identical"], ["neural"])
+        assert all(bb.ours_mode_env(r) == {} for r in ident)
     assert _calls(env) == []
 
 

@@ -704,6 +704,22 @@ def cmd_stage(a):
     if runs_targeted(parts) != bool(a.rows):
         raise SystemExit("measure-candidate: --rows and --parts targeted (or a tg-* part) go together")
     stored = bool(a.rows) and a.baseline_board != "none"
+    if a.numeric_mode == "fast":
+        # THE FAST MEASUREMENT (lane fast-measure-prep; Andrew, 2026-12-03): every arm runs fast on the box
+        # (paper_compare_job.sh PC_NUMERIC_MODE), the candidate against the last release timed in the same job. The
+        # stored 0.8.55 board is identical, so it is never the baseline here; the owed A/B arms are identical defines.
+        if not a.rows:
+            raise SystemExit("measure-candidate: --numeric-mode fast is the targeted job (--rows, e.g. "
+                             "tools/ops/measure_fast_rows.tsv)")
+        if a.baseline_board != str(STORED_BASELINE) and a.baseline_board != "none":
+            raise SystemExit("measure-candidate: --numeric-mode fast takes no --baseline-board (a stored identical "
+                             "board); the prior is timed on the box")
+        stored = False
+        if specs:
+            raise SystemExit("measure-candidate: --numeric-mode fast stages no --b-arm (the owed A/Bs are identical)")
+        if not pw_specs and prior_versions == [PC.PAPER_VERSION]:
+            raise SystemExit("measure-candidate: --numeric-mode fast compares against the last release's fast arm: "
+                             "give it, --prior-versions <last release> (or --prior-wheel)")
     if stored and not Path(a.baseline_board).expanduser().is_file():
         raise SystemExit(f"measure-candidate: --baseline-board {a.baseline_board}: no such file")
     if a.rows:
@@ -803,6 +819,8 @@ def cmd_stage(a):
            "PC_PRIOR_VERSIONS": ",".join(prior_versions), "PC_PRIOR_VERSION": prior_versions[-1]}
     if parts:
         env["PC_PARTS"] = ",".join(parts)     # the job runs the parts whose datasets were staged above
+    if a.numeric_mode != "identical":
+        env["PC_NUMERIC_MODE"] = a.numeric_mode   # every arm of the job runs it (paper_compare_job.sh numeric-mode)
     # A/B LOOP MODE (tools/ab_loop.py; lane ab-loop-mode, 2026-11-24): the owed units' loop cap, and the arms whose one
     # full run (loop mode off, both arms) the previous job's verdicts asked for
     if a.loop_cap not in (None, "table"):
@@ -857,7 +875,7 @@ def cmd_stage(a):
               f"{sum(Path(x).stat().st_size for x, _, _ in uploads) / 2 ** 30:.2f} GB staged)")
         if a.min_free_gb is not None:
             print(f"  --min-free-gb {a.min_free_gb:g} given: it is the need instead")
-    tag = a.tag or f"pc-{commit[:12]}-{vendor}"
+    tag = a.tag or f"pc-{commit[:12]}-{vendor}" + ("" if a.numeric_mode == "identical" else f"-{a.numeric_mode}")
     line = submit_line(vendor, a.lane, tag, env)
     stage_ds = ["sh", "tools/dataset_store.sh", "stage", "<" + " ".join(plan.ssh_target()) + ">"] + keys
     if a.dry_run:
@@ -1038,6 +1056,10 @@ def main(argv=None):
     s.add_argument("--parts", default="",
                    help="the job's PC_PARTS (default: the job's own, the paper parts); board-all (or any all-* part) "
                         "stages the full board's datasets instead of the paper's, and the submit line carries PC_PARTS")
+    s.add_argument("--numeric-mode", default="identical", choices=("identical", "fast"),
+                   help="the mode every arm of the job runs (PC_NUMERIC_MODE on the submit line). fast: the targeted "
+                        "job (--rows), the prior timed on the box (--prior-versions <last release>), no stored "
+                        "baseline, no --b-arm; the default tag ends in -fast")
     s.add_argument("--rows", default=None,
                    help="a targeted rows file (tools/ops/targeted_rows.py): the job times only those rows "
                         "(PC_PARTS=targeted, PC_ROWS); refused over --cap-min, naming the split")

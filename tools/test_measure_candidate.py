@@ -421,3 +421,54 @@ class AbEstimate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FastMode(unittest.TestCase):
+    """Lane fast-measure-prep (2026-12-03): --numeric-mode fast stages the targeted job with PC_NUMERIC_MODE=fast on
+    the submit line, the last release as the on-box prior, no stored baseline, no B arm."""
+
+    def stage(self, d, *extra):
+        import contextlib
+        import io
+        from unittest import mock
+        cver = "0.9.1.dev0+aaaaaaaaaaaa"
+        wd = os.path.join(d, "cand")
+        os.makedirs(wd)
+        for dist in ("core", "nvidia"):
+            Path(wd, "mojolearn_%s-%s-py3-none-any.whl" % (dist, cver)).write_text("w")
+        tree = os.path.join(d, "tree")
+        os.makedirs(os.path.join(tree, "bench", "results", "paper_compare"))
+        os.makedirs(os.path.join(tree, "bench", "results", "dataset_store"))
+        Path(tree, "bench", "results", "paper_compare", "recipes-nvidia.json").write_text("{}")
+        Path(tree, "bench", "results", "paper_compare", "owed-pre0867.json").write_text(json.dumps({"b_arms": {}}))
+        Path(tree, "bench", "results", "dataset_store", "manifest.tsv").write_text("")
+        rows = os.path.join(HERE, "ops", "measure_fast_rows.tsv")
+        argv = ["stage", "nvidia", "--version", cver, "--source-commit", "a" * 40, "--wheel-dir", wd, "--dry-run",
+                "--state-dir", d, "--tree", tree, "--rows", rows, "--numeric-mode", "fast"] + list(extra)
+        manifest = lambda version, vendor, wheels, commit: {  # noqa: E731
+            "files": [{"file": Path(w).name, "sha256": "0" * 64, "candidate": {"defines": ""}} for w in wheels]}
+        buf = io.StringIO()
+        with mock.patch.object(MC.C, "build_manifest", manifest), \
+                mock.patch.object(MC, "dataset_keys", lambda *a, **k: ["k1"]), \
+                mock.patch.object(MC, "owed_units", lambda *a, **k: {}), \
+                contextlib.redirect_stdout(buf):
+            rc = MC.main(argv)
+        return rc, buf.getvalue()
+
+    def test_submit_line_carries_the_mode_and_the_last_release(self):
+        with tempfile.TemporaryDirectory() as d:
+            rc, out = self.stage(d, "--prior-versions", "0.9.0")
+        self.assertEqual(rc, 0)
+        self.assertIn("--env PC_NUMERIC_MODE=fast", out)
+        self.assertIn("--env PC_PRIOR_VERSION=0.9.0", out)
+        self.assertIn("--env PC_PARTS=targeted", out)
+        self.assertNotIn("PC_BASELINE_BOARD", out)
+        self.assertIn("--results box-out/pc-aaaaaaaaaaaa-nvidia-fast", out)
+
+    def test_refusals(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                self.stage(d)                                       # the default prior is the identical paper one
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                self.stage(d, "--prior-versions", "0.9.0", "--baseline-board", os.path.join(d, "x.json"))

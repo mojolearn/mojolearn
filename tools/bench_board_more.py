@@ -2258,7 +2258,7 @@ def _worker_env(arm):
         env.pop(k, None)
     ctd.apply_cpu_quota(env)
     if arm in ("ours", "ours-fast"):
-        env["MOJOLEARN_NUMERIC_MODE"] = "fast" if arm == "ours-fast" else "identical"
+        env["MOJOLEARN_NUMERIC_MODE"] = ctd.ours_arm_mode(arm)   # ours: the board's mode (fast-only board)
         if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
             tree = os.path.join(REPO, "python")
             env["PYTHONPATH"] = tree + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")

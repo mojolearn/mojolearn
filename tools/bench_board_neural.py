@@ -452,9 +452,9 @@ MAMBA_SSM_VENDORS = tuple(MAMBA_SSM_VENDOR_ARMS)
 #: every lane a mamba-ssm arm races
 MAMBA_SSM_ARM_LANES = MAMBA_SSM_LANES
 
-#: Our arms: `ours` IDENTICAL, `ours-fast` the Apple FAST neural tier.
+#: Our arms: `ours` IDENTICAL (fast on a fast-only board off Apple), `ours-fast` the Apple FAST neural tier; each
+#: arm's mode is tools/classical_two_datasets.py ours_arm_mode.
 OUR_ARMS = ("ours", "ours-fast")
-OUR_MODE = {"ours": "identical", "ours-fast": "fast"}
 #: 2026-10-19 (lane ag-bench): MLX on Apple, the fit lanes' second Apple opponent (MlxFitArm)
 MLX_ARMS = ("mlx-fp32",)
 ARMS = OUR_ARMS + tuple("torch-" + s for s in TORCH_SETTINGS) \
@@ -5024,9 +5024,10 @@ def build_runner(lane, arm, shape, data, ab_config=None):
     if operation not in supported:
         raise RuntimeError("REFUSED: no actual public workload implementation for neural A/B operation " + str(operation))
     if arm in OUR_ARMS:
-        if os.environ.get("MOJOLEARN_NUMERIC_MODE", "identical").strip().lower() != OUR_MODE[arm]:
+        want = _load("classical_two_datasets").ours_arm_mode(arm)
+        if os.environ.get("MOJOLEARN_NUMERIC_MODE", "identical").strip().lower() != want:
             raise RuntimeError("REFUSED: arm %s runs under MOJOLEARN_NUMERIC_MODE=%s, not %r"
-                               % (arm, OUR_MODE[arm], os.environ.get("MOJOLEARN_NUMERIC_MODE")))
+                               % (arm, want, os.environ.get("MOJOLEARN_NUMERIC_MODE")))
         model = MODEL_OF[lane]
         runtime = (ab_config or {}).get("runtime", {})
         if lane in GEN_LANES or lane in PREDICT_LANES:   # 2026-10-19 (lane ag-inference-board)
@@ -5868,7 +5869,8 @@ def _worker_env(arm):
         env.pop(k, None)
     ctd.apply_cpu_quota(env)
     if arm in OUR_ARMS:
-        env["MOJOLEARN_NUMERIC_MODE"] = OUR_MODE[arm]     # ours identical, ours-fast fast
+        # ours-fast fast; ours the board's mode (identical, or fast on a fast-only board off Apple)
+        env["MOJOLEARN_NUMERIC_MODE"] = ctd.ours_arm_mode(arm)
         if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
             tree = os.path.join(REPO, "python")
             env["PYTHONPATH"] = tree + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")

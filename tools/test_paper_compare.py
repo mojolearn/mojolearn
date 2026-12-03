@@ -412,6 +412,33 @@ class JobScript(unittest.TestCase):
     def test_syntax(self):
         self.assertEqual(subprocess.run(["bash", "-n", self.JOB]).returncode, 0)
 
+    def test_numeric_mode_block(self):
+        # lane fast-measure-prep (2026-12-03): PC_NUMERIC_MODE is every arm's mode; fast is the targeted job only,
+        # with no stored baseline and no owed A/B arm; the mode reaches MOJOLEARN_NUMERIC_MODE, the plan, the compare
+        # and status.json
+        with open(self.JOB) as fh:
+            job = fh.read()
+        block = job[job.index("# >>> numeric-mode"):job.index("# <<< numeric-mode")]
+
+        def run(parts, **env):
+            script = 'PARTS=",%s,"\n%s\necho "MODE=$NUMERIC_MODE"\n' % (parts, block)
+            e = {k: v for k, v in os.environ.items() if not k.startswith("PC_")}
+            e.update(env)
+            return subprocess.run(["bash", "-c", script], env=e, capture_output=True, text=True, timeout=60)
+        self.assertIn("MODE=identical", run("plan,board").stdout)
+        self.assertIn("MODE=fast", run("targeted", PC_NUMERIC_MODE="fast").stdout)
+        for parts, env in (("plan,board", {"PC_NUMERIC_MODE": "fast"}),
+                           ("targeted", {"PC_NUMERIC_MODE": "fastest"}),
+                           ("targeted", {"PC_NUMERIC_MODE": "fast", "PC_BASELINE_BOARD": "/x"}),
+                           ("targeted", {"PC_NUMERIC_MODE": "fast", "PC_B_ARMS": "/x"})):
+            p = run(parts, **env)
+            self.assertEqual(p.returncode, 2, (parts, env, p.stdout, p.stderr))
+        self.assertIn('export MOJOLEARN_NUMERIC_MODE="$NUMERIC_MODE"', job)
+        self.assertIn('--numeric-mode "$NUMERIC_MODE" --chunk-s', job)
+        self.assertIn('--numeric-mode "$NUMERIC_MODE" \\', job)
+        self.assertIn('"numeric_mode":"%s"', job)
+        self.assertIn("tools/ops/fast_set_probe.py --arm", job)
+
     def test_refusals_before_any_work(self):
         self.assertEqual(self.run_job().returncode, 2)
         self.assertEqual(self.run_job("apple").returncode, 2)
@@ -715,6 +742,64 @@ class InternalCallOverhead(unittest.TestCase):
             summary = PC.render_summary(res)
             self.assertIn("internal checks (call overhead, internal check; not a race", summary)
             self.assertIn(INTERNAL + " fit ours new 150", summary)
+
+
+def fast_board(board):
+    """BOARD as a fast job writes it: every one of our cells ran fast (bench_board --modes fast off Apple)."""
+    b = copy.deepcopy(board)
+    for race in b["races"].values():
+        for c in race.get("cells", []) + race.get("infer_cells", []):
+            c["mode"] = "fast"
+    return b
+
+
+class FastCompare(unittest.TestCase):
+    """Lane fast-measure-prep (2026-12-03): a fast job compares the candidate's fast arm against the last release's
+    fast arm timed on the same box (--verdict-prior), reads our FAST cells (the rows outside the recipes too, with no
+    best-ever column), judges quality against that prior, and says the mode first."""
+
+    def run_compare(self):
+        doc = PC.extract_recipes(paper_board(), "nvidia")
+        new = fast_board(be_new_board())
+        prior = copy.deepcopy(new)
+        km = prior["races"]["classical/kmeans/taxi/rows=full"]["cells"][0]
+        km["median_ms"] = 100.0                                   # new 130 ms: 1.3x slower than the prior
+        gb = prior["races"]["trees/gbdt-depthwise/taxi/rows=full"]["cells"][0]
+        gb["quality"] = {"auc": 0.632, "logloss": 0.528}         # new auc 0.60: a quality drop against the prior
+        prior["races"][PCA]["cells"][0]["median_ms"] = 40.0       # new 20 ms: twice as fast
+        return PC.compare(doc, [new], {}, prior_boards=[("0.9.0", prior)], verdict_prior="0.9.0",
+                          numeric_mode="fast")
+
+    def test_fast_rows_verdicts_and_quality_against_the_prior(self):
+        res = self.run_compare()
+        self.assertEqual(res["numeric_mode"], "fast")
+        self.assertEqual(res["baseline_version"], "0.9.0")
+        rows = {r["key"]: r for r in res["rows"]}
+        km = rows["classical/kmeans/taxi/rows=full fit ours"]
+        self.assertIn("REGRESSION", km["flags"])
+        gb = rows["trees/gbdt-depthwise/taxi/rows=full fit ours"]
+        self.assertIn("QUALITY-DROP-VS-PRIOR", gb["flags"])
+        self.assertEqual(gb["prior_quality"]["version"], "0.9.0")
+        self.assertTrue(any(f.startswith("auc") for f in gb["prior_quality"]["failures"]))
+        extra = {r["key"]: r for r in res["extra_rows"]}
+        self.assertEqual(sorted(extra), [PCA + " fit ours", SVC + " fit ours"])   # no best-ever needed
+        self.assertIn("FASTER", extra[PCA + " fit ours"]["flags"])
+        self.assertNotIn("best_ever_ms", extra[PCA + " fit ours"])
+        summary = PC.render_summary(res).splitlines()
+        self.assertTrue(summary[1].startswith("NUMERIC MODE FAST"), summary[:2])
+        self.assertIn("numeric mode fast", PC.render_md(res).splitlines()[0])
+
+    def test_fast_reads_only_fast_cells_and_refuses_best_ever(self):
+        doc = PC.extract_recipes(paper_board(), "nvidia")
+        ident = be_new_board()                                      # identical cells only
+        res = PC.compare(doc, [ident], {}, prior_boards=[("0.9.0", ident)], verdict_prior="0.9.0",
+                         numeric_mode="fast")
+        self.assertEqual(res["extra_rows"], [])
+        with self.assertRaises(SystemExit):
+            PC.compare(doc, [ident], {}, best_ever=be_doc(), numeric_mode="fast")
+        with self.assertRaises(SystemExit):
+            PC.compare(doc, [ident], {}, numeric_mode="fastest")
+        self.assertEqual(PC.compare(doc, [ident], {})["numeric_mode"], "identical")
 
 
 class OpticsHasNoInferCell(unittest.TestCase):

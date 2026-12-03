@@ -23,6 +23,10 @@
 #              of its B wheel sets is listed in PC_B_ARMS (a file on the box, lines `<name> <wheel dir> <source
 #              commit>`, names from the owed file's b_arms), a board row (candidate against the last release) only
 #              when the job times a last release, a driver row when two of its arms run here.
+#   fast       (PC_NUMERIC_MODE=fast, the targeted job only; lane fast-measure-prep, 2026-12-03) every arm, the
+#              candidate and each prior, runs `fast` from its own fast set (tools/ops/fast_set_probe.py before any
+#              timing; the board's one `ours` arm run fast, read back per cell); the compare's verdict baseline is
+#              the prior timed here, quality judged against it too; see the numeric-mode block.
 # SAME BOX ONLY (AGENTS.md "Times are compared only on the same box", Andrew, 2026-11-14: two L40S hosts differed
 # 1.2-2.2x on unchanged code and raised 56 false REGRESSION flags). In both modes the job installs OUR prior wheels
 # from PyPI into their own ours-only venvs and TIMES every paper row for each, on this box in this job, serial on the
@@ -153,6 +157,13 @@ pc_preflight() {   # vendor: PREFLIGHT lines; 0 when the job would start, 4 othe
         else pf_fail "PC_WHEEL_DIR $PC_WHEEL_DIR holds $n of the 2 wheels (one mojolearn_core, one mojolearn_$v)"; fi
         [[ "${PC_SOURCE_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || pf_fail "PC_SOURCE_COMMIT is not a 40-hex commit"
     fi
+    case "${PC_NUMERIC_MODE:-identical}" in
+        identical) ;;
+        fast) [[ ",${PC_PARTS:-}," == *",targeted,"* || ",${PC_PARTS:-}," == *",tg-"* ]] \
+                  && echo "PREFLIGHT ok numeric mode fast (every arm)" \
+                  || pf_fail "PC_NUMERIC_MODE=fast is for the targeted job (PC_PARTS=targeted)" ;;
+        *) pf_fail "PC_NUMERIC_MODE=${PC_NUMERIC_MODE}: the modes are identical and fast" ;;
+    esac
     if [[ ",${PC_PARTS:-}," == *",targeted,"* || ",${PC_PARTS:-}," == *",tg-"* ]]; then
         { [ -n "${PC_ROWS:-}" ] && [ -s "$PC_ROWS" ]; } && echo "PREFLIGHT ok rows file $PC_ROWS" \
             || pf_fail "PC_ROWS (the rows file on the box) is missing or empty: ${PC_ROWS:-unset}"
@@ -261,6 +272,30 @@ REF_COMPARE=${PC_REFERENCE_COMPARE:-$PCDIR/compare-$V.json}
 OWED=${PC_OWED:-$([ "$MODE" = candidate ] && echo 1 || echo 0)}
 PARTS=",${PC_PARTS:-plan,install,smoke,board,prior,owed,drivers,compare},"
 part() { [[ "$PARTS" == *",$1,"* ]]; }
+# >>> numeric-mode (tools/test_paper_compare.py runs this block)
+# THE NUMERIC MODE (lane fast-measure-prep; Andrew, 2026-12-03: measure `fast` on the L40S, the candidate's fast arm
+# against the last release's fast arm, same box, same job, our arms only). PC_NUMERIC_MODE (default identical) is the
+# mode EVERY arm runs, the candidate and each prior alike: MOJOLEARN_NUMERIC_MODE of the job, and the board's --modes
+# (targeted_rows.py plan --numeric-mode -> board-args.txt; tools/bench_board.py fast_only_ours: the one `ours` arm,
+# read back per cell, MODE-MISMATCH otherwise). It is in status.json, the compare JSON and the first lines of both
+# summaries, so a fast job is never read as identical. `fast` is the targeted job only (PC_PARTS=targeted, a rows file
+# such as tools/ops/measure_fast_rows.tsv): no stored baseline (it is an identical board), no owed A/B arms (their
+# defines are identical experiments); before any timing each arm's venv must hold a fast set that answers `fast`
+# itself (tools/ops/fast_set_probe.py), and the compare's verdict baseline is the prior timed here (--verdict-prior).
+NUMERIC_MODE=${PC_NUMERIC_MODE:-identical}
+case "$NUMERIC_MODE" in
+    identical|fast) ;;
+    *) echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE: the modes are identical and fast" >&2; exit 2 ;;
+esac
+if [ "$NUMERIC_MODE" != identical ]; then
+    [[ "$PARTS" == *",targeted,"* || "$PARTS" == *",tg-"* ]] || {
+        echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE is for the targeted job (PC_PARTS=targeted, PC_ROWS)" >&2; exit 2; }
+    [ -z "${PC_BASELINE_BOARD:-}" ] || {
+        echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE takes no stored baseline (an identical board); time the prior here" >&2; exit 2; }
+    [ -z "${PC_B_ARMS:-}" ] || {
+        echo "paper-compare-job: PC_NUMERIC_MODE=$NUMERIC_MODE runs no owed A/B arm (PC_B_ARMS)" >&2; exit 2; }
+fi
+# <<< numeric-mode
 DATA_ROOT=${PC_DATA_ROOT:-/root/datasets/gbm-bench}
 CACHE_ROOT=${PC_CACHE_ROOT:-/root/pc-cache}
 case "$V" in nvidia) TOKEN=${PC_GPU_TOKEN:-L40S} ;; amd) TOKEN=${PC_GPU_TOKEN:-MI300X} ;; esac
@@ -270,7 +305,7 @@ exec >> "$J/job.log" 2>&1
 export PATH="/root/.pixi/bin:/usr/local/cuda/bin:/opt/rocm/bin:$PATH"
 # the drivers use every core: no inherited thread caps (AGENTS.md "Full-machine CPU race resources")
 unset OMP_NUM_THREADS MKL_NUM_THREADS OPENBLAS_NUM_THREADS NUMEXPR_NUM_THREADS VECLIB_MAXIMUM_THREADS
-export MOJOLEARN_NUMERIC_MODE=identical
+export MOJOLEARN_NUMERIC_MODE="$NUMERIC_MODE"     # the numeric-mode block above; every arm alike
 PY=${PC_PYTHON:-python3}
 cd "$TREE" || exit 2
 say() { echo "[$(date -u +%H:%M:%S) paper-compare-job] $*"; }
@@ -328,8 +363,8 @@ finish() {
     [ -n "${CAP_GUARD:-}" ] && { pkill -P "$CAP_GUARD" 2> /dev/null; kill "$CAP_GUARD" 2> /dev/null; }
     [ "$WORST" -gt "$code" ] && code=$WORST
     phase_partial "$code"     # a phase the cap or a crash cut: its `partial` line in phases.tsv (box_job_lib.sh)
-    printf '{"vendor":"%s","mode":"%s","version":"%s","source_commit":"%s","prior":"%s","prior_versions":"%s","host_id":"%s","tree_head":"%s","phase":"%s","exit":%d,"job_script_sha256":"%s","recipes_sha256":"%s","faults":"%s"}\n' \
-        "$V" "$MODE" "${CVER:-$VER}" "${PC_SOURCE_COMMIT:-}" "$PRIOR" "$PRIOR_VERSIONS" "${HOST_ID:-}" "$(git -C "$TREE" rev-parse HEAD 2>/dev/null)" "$PHASE" \
+    printf '{"vendor":"%s","mode":"%s","numeric_mode":"%s","version":"%s","source_commit":"%s","prior":"%s","prior_versions":"%s","host_id":"%s","tree_head":"%s","phase":"%s","exit":%d,"job_script_sha256":"%s","recipes_sha256":"%s","faults":"%s"}\n' \
+        "$V" "$MODE" "$NUMERIC_MODE" "${CVER:-$VER}" "${PC_SOURCE_COMMIT:-}" "$PRIOR" "$PRIOR_VERSIONS" "${HOST_ID:-}" "$(git -C "$TREE" rev-parse HEAD 2>/dev/null)" "$PHASE" \
         "$code" "$(sha256sum "$TREE/tools/ops/paper_compare_job.sh" | cut -d' ' -f1)" "$(sha256sum "$RECIPES" | cut -d' ' -f1)" \
         "$(printf '%s' "${FAULTS_LINE:-not run}" | tr -d '"\\')" \
         > "$J/status.json"
@@ -339,7 +374,7 @@ finish() {
 trap finish EXIT
 trap 'exit 124' TERM INT
 
-say "paper compare $V $MODE ${PC_SOURCE_COMMIT:-$VER} at $(git rev-parse HEAD 2>/dev/null) results $RES parts $PARTS owed $OWED"
+say "paper compare $V $MODE ${PC_SOURCE_COMMIT:-$VER} at $(git rev-parse HEAD 2>/dev/null) results $RES parts $PARTS owed $OWED numeric-mode $NUMERIC_MODE"
 BOX_V=$(detect_vendor) || { say "neither nvidia-smi nor rocm-smi found"; exit 2; }
 [ "$BOX_V" = "$V" ] || { say "asked for $V; this box is $BOX_V"; exit 3; }
 { uname -a; echo "nproc $(nproc)"; free -g 2> /dev/null || true; df -h /root 2> /dev/null || true; } > "$J/box.txt" 2>&1
@@ -821,7 +856,7 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
     cp "$PC_ROWS" "$TG/rows.tsv"
     phase tg-plan
     $PY tools/ops/targeted_rows.py plan --rows "$TG/rows.tsv" --vendor "$V" --planner tools/bench_board.py \
-        --recipes "$RECIPES" --out-dir "$TG" --chunk-s "${PC_TG_CHUNK_S:-600}" --prior-wheels "${#PRIOR_WHEEL_NAMES[@]}" ${BASELINE_BOARD:+--one-arm} \
+        --recipes "$RECIPES" --out-dir "$TG" --numeric-mode "$NUMERIC_MODE" --chunk-s "${PC_TG_CHUNK_S:-600}" --prior-wheels "${#PRIOR_WHEEL_NAMES[@]}" ${BASELINE_BOARD:+--one-arm} \
         > "$RES/logs/tg-plan.log" 2>&1
     rc=$?; tail -n 2 "$RES/logs/tg-plan.log"
     if [ $rc -eq 0 ] && [ -n "$B_CSV" ]; then
@@ -941,6 +976,15 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
         phase_end $rc
     fi
     [ -f "${ARM_MAN[candidate]}" ] || { say "the candidate arm has no wheel manifest (logs/install-tg-candidate.log)"; exit 6; }
+    if [ "$NUMERIC_MODE" = fast ]; then
+        # every arm runs fast from its OWN fast set, or nothing is timed (a Linux wheel without one answers `fast`
+        # with its identical set: the job would time identical and label it fast)
+        for arm in candidate ${PRIOR_ARMS[@]+"${PRIOR_ARMS[@]}"}; do
+            "${ARM_PY[$arm]}" tools/ops/fast_set_probe.py --arm "$arm" > "$RES/logs/fast-set-$arm.log" 2>&1
+            r=$?; say "$(tail -n 1 "$RES/logs/fast-set-$arm.log")"
+            [ $r -eq 0 ] || { say "arm $arm does not run fast from a fast set (logs/fast-set-$arm.log); STOP before timing"; exit 6; }
+        done
+    fi
     fault_gate "${ARM_PY[candidate]}"   # box_job_lib.sh: verify --tamper-test and the cheap sabotage arms on this GPU, once per job
     { [ "$LISTED_IDS" = "$TG/race-ids-full.txt" ] && cat "$TG/race-ids-smoke.txt"; cat "$TGO/smoke-ids.txt"; } 2> /dev/null \
         | sort -u > "$TG/smoke-ids-all.txt"
@@ -1172,10 +1216,15 @@ if part tg-install || part tg-prep || part tg-smoke || part tg-board || part tg-
         [ -n "$BASELINE_BOARD" ] && PB+=(--stored-baseline-board "$BASELINE_BOARD")
         # a prior wheel timed in this job is the verdict baseline; the stored board is then a screen column (no flag)
         [ ${#PRIOR_WHEEL_NAMES[@]} -gt 0 ] && PB+=(--verdict-prior "${PRIOR_WHEEL_NAMES[0]}")
+        # fast: the verdict baseline is the release timed here (PC_PRIOR_VERSION, fast too), and no best-ever column
+        # (the best-ever table is identical only)
+        [ "$NUMERIC_MODE" = fast ] && [ ${#PRIOR_WHEEL_NAMES[@]} -eq 0 ] && PB+=(--verdict-prior "$PRIOR")
+        BE=(--best-ever "${PC_BEST_EVER:-$TREE/bench/results/board_best_ever/$V.json}")
+        [ "$NUMERIC_MODE" = fast ] && BE=()
         RF=()
-        [ -f "$REF_COMPARE" ] && RF=(--reference-compare "$REF_COMPARE")
+        [ -f "$REF_COMPARE" ] && [ "$NUMERIC_MODE" = identical ] && RF=(--reference-compare "$REF_COMPARE")
         $PY tools/paper_compare.py compare --recipes "$TG/recipes.json" --board "$RES/board-tg/board.json" "${NR[@]}" \
-            "${PB[@]}" "${RF[@]}" --best-ever "${PC_BEST_EVER:-$TREE/bench/results/board_best_ever/$V.json}" \
+            "${PB[@]}" ${RF[@]+"${RF[@]}"} ${BE[@]+"${BE[@]}"} --numeric-mode "$NUMERIC_MODE" \
             --out-md "$RES/COMPARE-TG-$V.md" --out-json "$RES/compare-tg-$V.json" \
             --summary "$RES/SUMMARY-TG-COMPARE-$V.txt" > "$RES/logs/compare-tg.log" 2>&1
         rc=$?; head -n 3 "$RES/logs/compare-tg.log"
