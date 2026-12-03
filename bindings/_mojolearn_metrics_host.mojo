@@ -637,7 +637,7 @@ def _publish_cluster_ops(module: PythonObject) raises:
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_metrics_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_metrics_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 # lane binding-split-3 (2026-11-28): `spectral_native_api_v1` (its imports, the SPECTRAL_API slot) moved

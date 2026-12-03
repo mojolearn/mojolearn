@@ -44,7 +44,7 @@ Public names (module `mojolearn.mixedmodels`, file `python/mojolearn/mixedmodels
 
 ## 4. The per-binding entry
 
-`python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_mixedmodels_host.mojo` (the
+the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_mixedmodels_host.mojo` (the
 module body is `build__mojolearn_x_mixedmodels_host()` in `bindings/_mojolearn_x_mixedmodels_host.mojo`; the build
 shim `bindings/build_x_mixedmodels_host.sh` execs `build_host_family.sh x_mixedmodels`).
 
@@ -235,7 +235,7 @@ glmm.mojo, nm.mojo), and the result reads conf_int / predict / cov_params, which
 routes and its exports). Then the generated files:
 
 ```
-python3 tools/merged_bindings.py entries          # rewrites bindings/entry/entry__mojolearn_x_mixedmodels.mojo
+the per-binding build (tools/merged_bindings.py entry)          # rewrites build/entry/entry__mojolearn_x_mixedmodels.mojo
                                                   # (the lane wrote it by hand, identical to the generator's form)
 python3 tools/host_routes_table.py --write        # _host_routes.py gains _mojolearn_x_mixedmodels -> _host
 python3 tools/release_families.py derive --write

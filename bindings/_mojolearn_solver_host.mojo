@@ -237,7 +237,7 @@ def _publish_solver_ops() raises:
     cd_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(api[].entries.unsafe_ptr()))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_solver_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_solver_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_solver_host() -> PythonObject:

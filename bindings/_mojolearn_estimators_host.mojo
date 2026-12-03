@@ -503,7 +503,7 @@ def qn_sigmoid_binding(
 # connect those. Code recoverable at 73409886c4.
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_estimators_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_estimators_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 

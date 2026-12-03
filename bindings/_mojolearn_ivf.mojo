@@ -233,7 +233,7 @@ def ivf_flat_extend_binding(
     return PythonObject(0)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_ivf.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_ivf.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_ivf() -> PythonObject:

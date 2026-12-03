@@ -70,8 +70,8 @@ def x_seqmc_numeric_mode_binding() raises -> PythonObject:
     return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_seqmc_host.mojo (written by
-# tools/merged_bindings.py entries) and in the merged root tools/merged_bindings.py writes from
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_seqmc_host.mojo (written by
+# tools/merged_bindings.py entry, at build time) and in the merged root tools/merged_bindings.py writes from
 # bindings/merged_groups.json.
 def build__mojolearn_x_seqmc_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"

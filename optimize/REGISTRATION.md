@@ -17,7 +17,7 @@ make; each is exact. Release family name: `optimize`. Bindings: `_mojolearn_x_op
 
 (The binding files carry `_door` names in the lane only because the push hook `tools/python_free_dirs.sh` refuses a
 non-boundary file under `bindings/` that imports Python.) After the renames:
-`python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_optimize.mojo` and
+the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_optimize.mojo` and
 `entry__mojolearn_x_optimize_host.mojo`.
 
 ## 2. bindings/merged_groups.json

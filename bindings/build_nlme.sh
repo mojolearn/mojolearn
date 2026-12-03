@@ -40,10 +40,11 @@ fi
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/mojolearn-nlme.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT INT TERM
 out=$tmpdir/_mojolearn_nlme.so
-# compiles the entry bindings/entry/entry__mojolearn_nlme.mojo, which imports the module body bindings/_mojolearn_nlme.mojo
+# compiles the entry build/entry/entry__mojolearn_nlme.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_nlme.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_nlme" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $target_flags $link_flags $mode_flags $column_flags ${MOJOLEARN_EXTRA_DEFINES:-} -I . -I bindings \
-    bindings/entry/entry__mojolearn_nlme.mojo -o "$out"
+    build/entry/entry__mojolearn_nlme.mojo -o "$out"
 mkdir -p "$outdir"
 mv "$out" "$outdir/_mojolearn_nlme.so"
 echo "built $outdir/_mojolearn_nlme.so"

@@ -16,8 +16,8 @@ All are new files no other lane can own.
 
 ## 1. Generated entries (run, do not hand-write)
 
-    python3 tools/merged_bindings.py entries     # writes bindings/entry/entry__mojolearn_x_randstreams.mojo and
-                                                 # bindings/entry/entry__mojolearn_x_randstreams_host.mojo
+    the per-binding build (tools/merged_bindings.py entry)     # writes build/entry/entry__mojolearn_x_randstreams.mojo and
+                                                 # build/entry/entry__mojolearn_x_randstreams_host.mojo
     python3 tools/host_routes_table.py --write   # after step 2: python/mojolearn/_host_routes.py gains
                                                  # '_mojolearn_x_randstreams' in both route tuples and
                                                  # '_mojolearn_x_randstreams': '_mojolearn_x_randstreams_host' twice

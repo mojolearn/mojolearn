@@ -120,12 +120,13 @@ out="$tmpdir/_mojolearn_trees.so"
 
 # MOJOLEARN_EXTRA_DEFINES carries diagnostic score-policy overrides; empty by default.
 # shellcheck disable=SC2086  # flag strings are deliberately word-split
-# compiles the entry bindings/entry/entry__mojolearn_trees.mojo, which imports the module body bindings/_mojolearn_trees.mojo
+# compiles the entry build/entry/entry__mojolearn_trees.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_trees.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_trees" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $TARGET_FLAGS $COLUMN_DEFINE $MODE_DEFINE ${MOJOLEARN_EXTRA_DEFINES:-} \
     $LINK_FLAGS \
     -I . -I bindings \
-    bindings/entry/entry__mojolearn_trees.mojo \
+    build/entry/entry__mojolearn_trees.mojo \
     -o "$out"
 
 air_blobs() {

@@ -634,7 +634,7 @@ def sha256_hex_binding(value: PythonObject) raises -> PythonObject:
     return sha256_hexdigest(value)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_neural_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_neural_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_neural_host() -> PythonObject:

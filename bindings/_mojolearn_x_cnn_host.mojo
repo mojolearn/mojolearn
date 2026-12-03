@@ -554,7 +554,7 @@ def res_download_binding(h: PythonObject, dst_addr: PythonObject, n: PythonObjec
     return _py_run(XC_RES_DOWNLOAD, [Int(py=h), _w(dst_addr)], [Int(py=n)])
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_cnn_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_cnn_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_x_cnn_host() -> PythonObject:

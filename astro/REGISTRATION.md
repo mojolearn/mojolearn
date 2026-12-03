@@ -24,8 +24,8 @@ the "REGISTRATION: the integrator copies ..." sentence of the moved native check
 ## 2. Generated files
 
 ```
-python3 tools/merged_bindings.py entries          # writes bindings/entry/entry__mojolearn_x_astro.mojo and
-                                                  # bindings/entry/entry__mojolearn_x_astro_host.mojo
+the per-binding build (tools/merged_bindings.py entry)          # writes build/entry/entry__mojolearn_x_astro.mojo and
+                                                  # build/entry/entry__mojolearn_x_astro_host.mojo
 python3 tools/host_routes_table.py --write        # after step 3: _host_routes.py gains _mojolearn_x_astro
 python3 tools/release_families.py derive --write  # after step 4 (the four lanes are declared: bindings/lane_tests/astro.json)
 python3 tools/docs_facts.py ...                   # SUPPORT_MATRIX.md facts (the x_astro row), as for x_image

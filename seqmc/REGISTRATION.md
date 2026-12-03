@@ -13,8 +13,8 @@ lazy names `_expansion_<lane>.py`. So these are new family-owned files (no exist
 
 ## 1. Bindings and groups
 
-- Generate the entries: `python3 tools/merged_bindings.py entries` writes
-  `bindings/entry/entry__mojolearn_x_seqmc.mojo` and `bindings/entry/entry__mojolearn_x_seqmc_host.mojo`.
+- Generate the entries: the per-binding build (`tools/merged_bindings.py entry`) writes
+  `build/entry/entry__mojolearn_x_seqmc.mojo` and `build/entry/entry__mojolearn_x_seqmc_host.mojo`.
 - `bindings/merged_groups.json`, in BOTH GPU-tier sections (beside `"_mojolearn_native_survival"`):
   `"_mojolearn_native_seqmc": ["_mojolearn_x_seqmc"],`
 - `bindings/merged_groups.json`, host section (beside `"_mojolearn_native_x_survival_host"`):

@@ -154,13 +154,14 @@ if [ -n "${MOJOLEARN_TARGET_COLUMN:-}" ]; then
     COLUMN_DEFINE="-D MOJOLEARN_COLUMN_$(printf %s "$MOJOLEARN_TARGET_COLUMN" | tr '[:lower:]' '[:upper:]')"
 fi
 # shellcheck disable=SC2086
-# compiles the entry bindings/entry/entry__mojolearn_density.mojo, which imports the module body bindings/_mojolearn_density.mojo
+# compiles the entry build/entry/entry__mojolearn_density.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_density.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_density" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $TARGET_FLAGS $COLUMN_DEFINE $MODE_DEFINE \
     ${MOJOLEARN_BUILD_EXTRA_DEFINES:-} \
     $LINK_FLAGS \
     -I . -I bindings \
-    bindings/entry/entry__mojolearn_density.mojo \
+    build/entry/entry__mojolearn_density.mojo \
     -o "$out"
 
 air_blobs() {

@@ -84,9 +84,10 @@ trap 'rm -rf "$byte_lm_tmpdir"' EXIT HUP INT TERM
 # Linux and 2 elsewhere (bindings/compile_jobs.sh); the laptop gets 1 from
 # tools/compile_slot.sh. `mojo build` refuses a repeated -j, so the value
 # has to be substituted here rather than appended.
-# compiles the entry bindings/entry/entry__mojolearn_byte_lm.mojo, which imports the module body bindings/_mojolearn_byte_lm.mojo
+# compiles the entry build/entry/entry__mojolearn_byte_lm.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_byte_lm.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_byte_lm" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} "$@" ${MOJOLEARN_BUILD_EXTRA_DEFINES:-} \
     $byte_lm_mode_define -I . -I bindings \
-    bindings/entry/entry__mojolearn_byte_lm.mojo -o "$byte_lm_tmpdir/_mojolearn_byte_lm.so"
+    build/entry/entry__mojolearn_byte_lm.mojo -o "$byte_lm_tmpdir/_mojolearn_byte_lm.so"
 ln "$byte_lm_tmpdir/_mojolearn_byte_lm.so" "$byte_lm_destination"
 echo "built $byte_lm_destination; numeric_mode=${MOJOLEARN_NUMERIC_MODE:-identical}; attention_memory_profile=${MOJOLEARN_ATTENTION_MEMORY_PROFILE:-estash}; root must read byte_lm_numeric_mode/vendor/profile and retain guard exit evidence"

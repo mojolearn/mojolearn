@@ -51,10 +51,11 @@ tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/mojolearn-x-optimize.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT INT TERM
 out=$tmpdir/_mojolearn_x_optimize.so
 # Intentionally split compiler option lists, consistent with existing builders.
-# compiles the entry bindings/entry/entry__mojolearn_x_optimize.mojo, which imports the module body bindings/_mojolearn_x_optimize.mojo
+# compiles the entry build/entry/entry__mojolearn_x_optimize.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_x_optimize.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_x_optimize" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $target_flags $link_flags $mode_flags $column_flags -I . -I bindings \
-    bindings/entry/entry__mojolearn_x_optimize.mojo -o "$out"
+    build/entry/entry__mojolearn_x_optimize.mojo -o "$out"
 # The gate below needs NumPy in the gating interpreter; the caller that sets MOJOLEARN_SKIP_BUILD_GATE
 # (build_sets.sh, build_release_wheel.sh) owns end-to-end verification, as build_x_tokenizer.sh.
 if [ -n "${MOJOLEARN_SKIP_BUILD_GATE:-}" ] || [ "$(uname)" != "Darwin" ]; then

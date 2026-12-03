@@ -638,7 +638,7 @@ def metrics_vendor_binding() raises -> PythonObject:
     return PythonObject(String(COMPILED_VENDOR))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_metrics.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_metrics.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 # lane binding-split-3 (2026-11-28): `spectral_native_api_v1` (its imports, the SPECTRAL_API slot) and the

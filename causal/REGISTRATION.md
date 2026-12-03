@@ -9,7 +9,7 @@ The lane created only its own files (`causal/`, `bindings/causal_*`, `bindings/_
 
 ## 1. Generated entry (run, do not hand-write)
 
-`python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_causal_host.mojo` (the same three
+the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_causal_host.mojo` (the same three
 lines as `entry__mojolearn_x_survival_host.mojo`, names changed).
 
 ## 2. bindings/release_families.json
@@ -296,7 +296,7 @@ estimator hub's pass: it needs the linear model family's members and the hub's p
 - `python/mojolearn/_host_routes.py`: regenerate (`python3 tools/host_routes_table.py --write`).
 
 ### Generated entry
-`python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_causal.mojo` (module body
+the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_causal.mojo` (module body
 `build__mojolearn_x_causal`).
 
 ### Packaging, smoke and `_backend` lists

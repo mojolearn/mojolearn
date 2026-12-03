@@ -542,7 +542,7 @@ def pca_whiten_inverse_transform_binding(
         scores_addr, mean_addr, components_addr, singular_addr, out_addr, params, True)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_decomp_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_decomp_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 

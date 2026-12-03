@@ -160,8 +160,12 @@ def release_host_members():
 
 def test_release_host_groups_hold_each_member_once_and_include_the_new_logical_entry():
     assert release_host_members().count('_mojolearn_runtime_model_selection_host') == 1
-    entry = ROOT/'bindings/entry/entry__mojolearn_runtime_model_selection_host.mojo'
-    assert 'PyInit__mojolearn_runtime_model_selection_host' in entry.read_text()
+    import sys
+    sys.path.insert(0, str(ROOT/'tools'))
+    import merged_bindings  # the entry is written at build time from this template (2026-12-03)
+    assert (ROOT/'bindings/_mojolearn_runtime_model_selection_host.mojo').is_file()
+    assert 'PyInit__mojolearn_runtime_model_selection_host' in merged_bindings.entry_text(
+        '_mojolearn_runtime_model_selection_host')
 
 
 def test_manifold_implementation_edits_invalidate_only_the_manifold_and_meta_owners():

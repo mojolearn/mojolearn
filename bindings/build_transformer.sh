@@ -154,12 +154,13 @@ out="$tmpdir/_mojolearn_transformer.so"
 # suffix or the import fails with "dynamic module does not define module
 # export function".
 # shellcheck disable=SC2086  # the flag strings are deliberately word-split
-# compiles the entry bindings/entry/entry__mojolearn_transformer.mojo, which imports the module body bindings/_mojolearn_transformer.mojo
+# compiles the entry build/entry/entry__mojolearn_transformer.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_transformer.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_transformer" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $TARGET_FLAGS $COLUMN_DEFINE $MODE_DEFINE \
     $LINK_FLAGS \
     -I . -I bindings \
-    bindings/entry/entry__mojolearn_transformer.mojo \
+    build/entry/entry__mojolearn_transformer.mojo \
     -o "$out"
 
 air_blobs() {

@@ -68,8 +68,8 @@ def x_pde_vendor_binding() raises -> PythonObject:
     return PythonObject(String(COMPILED_VENDOR))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_pde.mojo (the per-binding build,
-# `python3 tools/merged_bindings.py entries`) and in the merged roots tools/merged_bindings.py writes from
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_pde.mojo (the per-binding build,
+# the per-binding build (`tools/merged_bindings.py entry`)) and in the merged roots tools/merged_bindings.py writes from
 # bindings/merged_groups.json.
 def build__mojolearn_x_pde() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"

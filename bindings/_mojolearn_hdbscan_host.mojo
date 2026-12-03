@@ -211,7 +211,7 @@ def hdbscan_generate_prediction_data_binding(
 # Restore: git apply experiments/removed/dead_entries_host_aliases.patch
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_hdbscan_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_hdbscan_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_hdbscan_host() -> PythonObject:

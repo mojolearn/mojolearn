@@ -1031,7 +1031,7 @@ def _vocab_public_c[operation: Int](py_self: PyObjectPtr, args_ptr: PyObjectPtr)
         return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_tokenizer_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_tokenizer_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def register_optimizer_owner(mut module: PythonModuleBuilder) raises:

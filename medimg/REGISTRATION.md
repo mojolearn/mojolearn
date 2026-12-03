@@ -13,7 +13,7 @@ lane's literal path rule kept, they move as they are; nothing else names them.
 
 ## Generated files
 
-    python3 tools/merged_bindings.py entries     # writes bindings/entry/entry__mojolearn_x_medimg.mojo and
+    the per-binding build (tools/merged_bindings.py entry)     # writes build/entry/entry__mojolearn_x_medimg.mojo and
                                                  # entry__mojolearn_x_medimg_host.mojo (the @export PyInit)
 
 ## bindings/merged_groups.json (one family per group, as image)

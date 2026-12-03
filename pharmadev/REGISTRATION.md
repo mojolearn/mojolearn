@@ -13,9 +13,9 @@ entry on the pkpd family's (the neighbour this family imports) unless the line s
 
 ## 1. Generated entries
 
-    python3 tools/merged_bindings.py entries
+    the per-binding build (tools/merged_bindings.py entry)
 
-writes `bindings/entry/entry__mojolearn_pharmadev.mojo` and `bindings/entry/entry__mojolearn_pharmadev_host.mojo`
+writes `build/entry/entry__mojolearn_pharmadev.mojo` and `build/entry/entry__mojolearn_pharmadev_host.mojo`
 (the `@export PyInit_*` of `build__mojolearn_pharmadev` / `build__mojolearn_pharmadev_host`).
 
 ## 2. Native check

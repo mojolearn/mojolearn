@@ -388,7 +388,7 @@ def publish_neural_embedding_device() raises:
     neural_table_publish[NEURAL_TABLE_EMBEDDING](NeuralEntryKey(Int(GLOBAL_NUMERIC_MODE), vendor), Int(api), api[].entries[0])
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_embedding.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_embedding.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_embedding() -> PythonObject:

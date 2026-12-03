@@ -984,7 +984,7 @@ def transformer_arithmetic_profile_binding() raises -> PythonObject:
 # (`transformer_session_forward_tape`, `transformer_session_backward_tape`.)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_transformer.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_transformer.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_transformer() -> PythonObject:

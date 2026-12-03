@@ -87,8 +87,8 @@ __all__ = ()
 
 ### Generated entries (run, do not hand-write)
 
-`python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_bayes.mojo` and
-`bindings/entry/entry__mojolearn_x_bayes_host.mojo` (the per-binding PyInit; the module bodies are
+the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_bayes.mojo` and
+`build/entry/entry__mojolearn_x_bayes_host.mojo` (the per-binding PyInit; the module bodies are
 `build__mojolearn_x_bayes` / `build__mojolearn_x_bayes_host`).
 
 ### The native check entry

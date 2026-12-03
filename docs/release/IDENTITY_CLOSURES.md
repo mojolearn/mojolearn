@@ -99,7 +99,7 @@ The version bump, citation, packaging metadata, changelog, docs and tooling alre
 so the release commit never re-records anything. The two cascade points are:
 
 - `bindings/_mojolearn.mojo` is in every lane's file set because it is the core extension every
-  `import mojolearn` loads (the merged entry point is `bindings/entry/entry__mojolearn.mojo`, which
+  `import mojolearn` loads (the merged entry point is `build/entry/entry__mojolearn.mojo`, which
   `bindings/merged_groups.json` places per group). Even a comment edit re-records the 425 lanes that
   call one of its exports, because the selector has no Mojo comment parser by design; a body edit of
   one export re-records the lanes its definition graph reaches (482 for `knn_search_binding`, through

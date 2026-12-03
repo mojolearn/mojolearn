@@ -55,7 +55,7 @@
 # MOJOLEARN_ALLOW_NO_GPU) are refused: one compile cannot scope them to one
 # member. Run that A/B with the per-binding scripts.
 #
-# The per-binding scripts stay: they compile bindings/entry/entry_<name>.mojo,
+# The per-binding scripts stay: they compile build/entry/entry_<name>.mojo (written at build time),
 # the same module body under its own PyInit. A member's own .so in the output
 # directory shadows the merged file for that member (the loader prefers it), so
 # this script removes the members' own files there before it installs the

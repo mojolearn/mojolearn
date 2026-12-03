@@ -13,7 +13,7 @@ in this order. Nothing here was compiled or run (RECORD OWED for every lane).
 | `python/mojolearn/_conformal_expansion.py` | `python/mojolearn/_expansion_conformal.py` |
 | `conformal/checks/conformal_native_check.mojo` | `checks/native_tests/conformal.mojo` (`# native-check: cpu`) |
 
-Then `python3 tools/merged_bindings.py entries` (writes `bindings/entry/entry__mojolearn_x_conformal_host.mojo`).
+Then the per-binding build (`tools/merged_bindings.py entry`) (writes `build/entry/entry__mojolearn_x_conformal_host.mojo`).
 
 ## 2. Binding registries
 
@@ -191,7 +191,7 @@ compiled. The shared-file lines below are plain additions or amendments; generat
 
 - NEW GPU binding `_mojolearn_x_conformal`: module body `bindings/_mojolearn_x_conformal.mojo`, build script
   `bindings/build_x_conformal.sh` (identical and fast; NVIDIA, AMD, Metal: `--target-accelerator metal:1` on macOS).
-  Generated entry: `python3 tools/merged_bindings.py entries` (writes `bindings/entry/entry__mojolearn_x_conformal.mojo`).
+  Generated entry: the per-binding build (`tools/merged_bindings.py entry`) (writes `build/entry/entry__mojolearn_x_conformal.mojo`).
 - REBUILD the host binding `_mojolearn_x_conformal_host` (bindings/build_x_conformal_host.sh): new exports
   `x_conformal_run`, `x_conformal_numeric_mode`, `x_conformal_vendor` (the host column behind the GPU names).
 

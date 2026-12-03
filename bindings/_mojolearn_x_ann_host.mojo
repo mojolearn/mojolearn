@@ -251,7 +251,7 @@ def _publish_ann_ops(module: PythonObject) raises:
     py_setattr(module, "x_ann_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_ann_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_ann_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_x_ann_host() -> PythonObject:

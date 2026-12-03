@@ -22,7 +22,7 @@ from bindings.geostat_gpu_door import build__mojolearn_geostat
 
 (If a re-export is refused by the merged-root generator, move the body instead:
 `git mv bindings/geostat_host_door.mojo bindings/_mojolearn_geostat_host.mojo`, the same for the GPU body.)
-Then `python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_geostat.mojo` and
+Then the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_geostat.mojo` and
 `entry__mojolearn_geostat_host.mojo`.
 
 ## 2. Bindings and groups
