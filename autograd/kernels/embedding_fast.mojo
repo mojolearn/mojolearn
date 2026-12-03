@@ -5,7 +5,7 @@ Andrew 2026-12-02: no A/B, what is known faster is THE fast path).
 
 Reached only from `_emb_backward_launch` (autograd/kernels/embedding.mojo) through ONE comptime dispatch on
 `NF_EMB_ATOMIC_BWD` (core/neural_fast_nvamd.mojo: the NVIDIA and AMD columns of every `fast` build; never an
-identical build, never Apple, which has its own opt-in form in embedding/checks/embedding_fast_apple.mojo, never the
+identical build, never Apple, never the
 host column). Every identical build compiles `_emb_backward_launch` exactly as before.
 
 WHAT THE IDENTICAL BACKWARD DOES (and `fast` ran until now). dW[v, :] is the fold of dY over the positions whose id
