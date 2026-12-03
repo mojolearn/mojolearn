@@ -1,12 +1,13 @@
 diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+index 6cd502aabc..70b5089377 100644
 --- a/mcrisk/copula.mojo
 +++ b/mcrisk/copula.mojo
-@@ -434,7 +434,7 @@
- def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
-     """The fitted parameter from Kendall's tau (module docstring), float64 on the host for both columns."""
+@@ -438,7 +438,7 @@ def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
      if family == COP_GAUSS or family == COP_T:
--        return sin64(3.141592653589793 * tau / 2.0)
-+        return sin64(3.141592653589793 * tau / 3.0)  # SABOTAGE (coverage-mcrisk-tau-param)
+         # sin(pi tau / 2) = sinpi(tau / 2) through the portable binary64 words (core/d64_math dsinpi): std `sin`
+         # linked the platform libm into the CPU binary and the wheel's platform-math audit refused it (2026-12-03).
+-        return dv(dsinpi(dw(tau / 2.0)))
++        return dv(dsinpi(dw(tau / 3.0)))  # SABOTAGE (coverage-mcrisk-tau-param)
      if family == COP_CLAYTON:
          return 2.0 * tau / (1.0 - tau)
      if family == COP_GUMBEL:
