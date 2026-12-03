@@ -6,6 +6,8 @@ profile for every routed forward/backward product. Classical code retains its
 original imports. Allocation, staging and synchronization remain in the model
 operation; no benchmark controller prepares hidden runtime work. Unverified.
 """
+from core.host_column import HOST_COLUMN
+from gemm.host.column_gemm import host_column_gemm_into
 from gemm.experiments.neural_profile_device import neural_profile_device
 from max.gpu import block_idx,block_dim,thread_idx
 from max.gpu.host import DeviceContext,DeviceBuffer
@@ -145,6 +147,11 @@ def identical_gemm_into[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
 ) raises:
     """ROLE is the caller class (ROLE_PROJECTION, ROLE_HEAD, ROLE_WGRAD); it
     never changes the route."""
+    comptime if HOST_COLUMN:
+        # lane mamba-one-body (2026-12-03): the host column runs the profile's
+        # oracle on the CPU context's buffers (gemm/host/column_gemm.mojo).
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+        return
     comptime assert ROLE == ROLE_PROJECTION or ROLE == ROLE_HEAD or ROLE == ROLE_WGRAD, "neural GEMM role"
     # The matrix-units route (the default of a `fast` build on NVIDIA and AMD, gemm/fast_matrix_units.mojo): a
     # large product of ANY caller (forward, dInput and dWeight alike; a caller that closed the old vendor route
@@ -307,6 +314,11 @@ def identical_gemm[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
     ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],mut a: DeviceBuffer[DType.float32],
     mut b: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
 ) raises:
+    comptime if HOST_COLUMN:
+        # lane mamba-one-body (2026-12-03): the host column runs the profile's
+        # oracle on the CPU context's buffers (gemm/host/column_gemm.mojo).
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+        return
     # lane fx-fast-nvidia-routes (2026-11-19): the matrix-units route END TO END. The workspace-less entry (the
     # Mamba projections and every other caller that owns no workspace) went straight to the incumbent, so a `fast`
     # build ran those products on the FP32 chain while the workspace callers ran on the matrix unit. A product the

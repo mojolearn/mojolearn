@@ -29,6 +29,7 @@ run on the same retained workspace, grown to the route's need, and keep
 their wait (lane fx-percall-copies, 2026-11-20). Same route, same kernels,
 same result.
 """
+from core.host_column import HOST_COLUMN
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -121,6 +122,10 @@ def mamba_proj_gemm(
     IDN_MAMBA_GEMM_WS asynchronous on the retained workspace (the caller's
     final wait covers it); a product the `fast` matrix-units route takes
     runs on the same retained workspace and waits, as that entry does."""
+    comptime if HOST_COLUMN:
+        # the host column: the profile's oracle (gemm/host/column_gemm.mojo)
+        identical_gemm[False](ctx, c, a, b, m, n, k, op)
+        return
     comptime if IDN_MAMBA_GEMM_WS:
         _mamba_ws_gemm(ctx, c, a, b, m, n, k, op, identical_gemm_workspace_max_floats(m, n, k))
     else:

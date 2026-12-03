@@ -6,7 +6,7 @@ B6's remaining serial folds).
 
 `-D MOJOLEARN_IDN_MAMBA_BWD_FOLDS=1`, IDENTICAL only, default OFF. A BITS
 CHANGE across versions, the same on every column (NVIDIA, AMD, Apple, and the
-host column that `tools/mamba_host_gen.py` restates from this source).
+host column, which compiles this same source).
 
 WHAT WAS SERIAL. The RMSNorm backwards of the Mamba-2 gated norm
 (`mamba2_gnorm_backward_kernel`, width d_inner; it also serves the Mamba-2

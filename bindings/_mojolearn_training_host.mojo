@@ -43,11 +43,10 @@ lane/cpu-training-samba (2026-09-15) adds the neural RNG the Samba stack's
 initializers and dropout draw from:
 
   `neural_rng`    `core/philox_neural.mojo::neural_rng_host`, the device
-                  kernel over its launch grid as `tools/mamba_host_gen.py`
-                  writes it out for the host (`mamba/host/gen/philox_neural.
-                  mojo` over `mamba/host/gen/philox.mojo`): the same Philox
+                  kernel's own cell over its launch grid on the host column
+                  (`core/host_column.mojo`, a CPU context): the same Philox
                   block, layout, integer-to-float mapping and `identical_*`
-                  seams, one serial loop.
+                  seams.
 
 Every other entry of the GPU training binding (the multi-GPU availability
 probes) is deliberately ABSENT, so those surfaces refuse BY NAME through
@@ -136,8 +135,6 @@ from training.checks.chunked_lm_head_oracle import (
     chunked_lm_head_v2_oracle,
     chunked_lm_head_v2_oracle_forward,
 )
-from mamba.host.device_shim import DeviceContext as HostDeviceContext
-from mamba.host.gen.philox_neural import neural_rng_host
 from training.host.mlp_oracle import MLP_ORACLE_HOST_SABOTAGE
 
 
@@ -520,8 +517,8 @@ def neural_rng_binding(
     addresses = [out (n f32, written), inp (n f32 for the dropout kinds,
     else a one-float placeholder)]; params = [n, offset, seed_lo, seed_hi,
     stream_id, kind, a, b]. The draws are `core/philox_neural.mojo`'s
-    kernel over its launch grid, as tools/mamba_host_gen.py writes it out for
-    the host (lane/cpu-training-samba, 2026-09-15)."""
+    kernel over its launch grid on the host column (core/host_column.mojo;
+    lane/cpu-training-samba, 2026-09-15)."""
     var a = _addrs(addresses, 2, "neural_rng")
     _params(params, 8, "neural_rng")
     var n = Int(py=params[0])

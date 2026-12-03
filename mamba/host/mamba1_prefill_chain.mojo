@@ -1,23 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 """The CPU column's Mamba-1 zero-state prefill VJP: the hand-chained launch
-walk (B1-B17), kept ONLY as the input `tools/mamba_host_gen.py` restates for
-the host (`mamba/host/gen/mamba1_prefill_chain.mojo`, served by
-`bindings/_mojolearn_mamba_host.mojo`). The device never runs it: the GPU
+walk (B1-B17), compiled for the host column only (served by
+`bindings/_mojolearn_mamba_host.mojo`; its launches are host loops under
+`core/host_column.mojo`, no generated copy since 2026-12-03). The device never runs it: the GPU
 binding assembles the same VJP on the tape (autograd/rules_mamba.mojo), whose
 rules launch these same kernels in this same order. No device module imports
 this file (lane del-mamba, 2026-10-19: the device copy of this walk is
 tombstoned in autograd/kernels/mamba1_prefill.mojo).
 """
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
+from core.host_column import HOST_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-comptime _DEVCTX_SLOT = "MojolearnNeuralMambaContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnNeuralMambaContextFastV3"
+comptime _DEVCTX_SLOT = "MojolearnNeuralMambaContextHostV1" if HOST_COLUMN else ("MojolearnNeuralMambaContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnNeuralMambaContextFastV3")
 
 
 from core.identity_trace import IdentityTrace
@@ -79,7 +81,7 @@ from autograd.kernels.mamba1_scan import (
 
 from autograd.kernels.mamba1_prefill import (
     Mamba1PrefillGradients,
-    m1_conv_w_interleave_kernel,
+    m1_conv_w_interleave_kernel, m1_conv_w_interleave_kernel_cell,
 )
 
 
@@ -318,20 +320,36 @@ def mamba1_prefill_backward(
     # D_CONV] layout on the device, then ONE download (was four downloads
     # and a host interleave loop). Same values in the same cells.
     var dconv_w_dev = mamba_zeros(ctx, dims.d_inner * D_CONV)
-    ctx.enqueue_function[m1_conv_w_interleave_kernel](
-        dconv_w_dev.unsafe_ptr(),
-        tap_grad0.unsafe_ptr(),
-        tap_grad1.unsafe_ptr(),
-        tap_grad2.unsafe_ptr(),
-        tap_grad3.unsafe_ptr(),
-        Int32(mamba_reduction_tap(RED_CONV_W_TAP0)),
-        Int32(mamba_reduction_tap(RED_CONV_W_TAP1)),
-        Int32(mamba_reduction_tap(RED_CONV_W_TAP2)),
-        Int32(mamba_reduction_tap(RED_CONV_W_TAP3)),
-        Int32(dims.d_inner),
-        grid_dim=((dims.d_inner + 127) // 128, 1, 1),
-        block_dim=(128, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l1_a0 = dconv_w_dev.unsafe_ptr()
+        var _l1_a1 = tap_grad0.unsafe_ptr()
+        var _l1_a2 = tap_grad1.unsafe_ptr()
+        var _l1_a3 = tap_grad2.unsafe_ptr()
+        var _l1_a4 = tap_grad3.unsafe_ptr()
+        var _l1_a5 = Int32(mamba_reduction_tap(RED_CONV_W_TAP0))
+        var _l1_a6 = Int32(mamba_reduction_tap(RED_CONV_W_TAP1))
+        var _l1_a7 = Int32(mamba_reduction_tap(RED_CONV_W_TAP2))
+        var _l1_a8 = Int32(mamba_reduction_tap(RED_CONV_W_TAP3))
+        var _l1_a9 = Int32(dims.d_inner)
+        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9}:
+            m1_conv_w_interleave_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9)
+        host_launch(_launch_1, launch_count(((dims.d_inner + 127) // 128, 1, 1), (128, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[m1_conv_w_interleave_kernel](
+            dconv_w_dev.unsafe_ptr(),
+            tap_grad0.unsafe_ptr(),
+            tap_grad1.unsafe_ptr(),
+            tap_grad2.unsafe_ptr(),
+            tap_grad3.unsafe_ptr(),
+            Int32(mamba_reduction_tap(RED_CONV_W_TAP0)),
+            Int32(mamba_reduction_tap(RED_CONV_W_TAP1)),
+            Int32(mamba_reduction_tap(RED_CONV_W_TAP2)),
+            Int32(mamba_reduction_tap(RED_CONV_W_TAP3)),
+            Int32(dims.d_inner),
+            grid_dim=((dims.d_inner + 127) // 128, 1, 1),
+            block_dim=(128, 1, 1),
+        )
     var dconv_weight = mamba_download(ctx, dconv_w_dev, dims.d_inner * D_CONV)
 
     var result = Mamba1PrefillGradients()

@@ -137,6 +137,7 @@ per-token), and the 4-D grouped `B`/`C` arms with their `repeat` fan-out
 the caller keeps it alive past `ctx.synchronize()`.
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import exp2
 from std.sys.compile import is_defined
@@ -306,6 +307,26 @@ def selective_scan_fwd_kernel[
     seqlen_in: Int32,
     dim_in: Int32,
 ):
+    selective_scan_fwd_kernel_cell[DSTATE](Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x), out_ptr, y_ptr, h_ptr, u_ptr, delta_ptr, a_ptr, b_ptr, c_ptr, d_ptr, batch_in, seqlen_in, dim_in)
+
+
+@always_inline
+def selective_scan_fwd_kernel_cell[
+    DSTATE: Int
+](gid_: Int,
+    out_ptr: MutPointer[Float32, MutAnyOrigin],
+    y_ptr: MutPointer[Float32, MutAnyOrigin],
+    h_ptr: MutPointer[Float32, MutAnyOrigin],
+    u_ptr: MutPointer[Float32, MutAnyOrigin],
+    delta_ptr: MutPointer[Float32, MutAnyOrigin],
+    a_ptr: MutPointer[Float32, MutAnyOrigin],
+    b_ptr: MutPointer[Float32, MutAnyOrigin],
+    c_ptr: MutPointer[Float32, MutAnyOrigin],
+    d_ptr: MutPointer[Float32, MutAnyOrigin],
+    batch_in: Int32,
+    seqlen_in: Int32,
+    dim_in: Int32,
+):
     """One `(batch, dim)` pair per thread, the whole sequence in order.
 
     THE SHAPE IS MAX'S (`selective_scan_fwd_gpu:174-179`): `thread_id =
@@ -342,7 +363,7 @@ def selective_scan_fwd_kernel[
     var batch = Int(batch_in)
     var seqlen = Int(seqlen_in)
     var dim = Int(dim_in)
-    var thread_id = Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x)
+    var thread_id = gid_
     m1_scan_cell[DSTATE](
         thread_id, out_ptr, y_ptr, h_ptr, u_ptr, delta_ptr, a_ptr, b_ptr, c_ptr, d_ptr,
         batch, seqlen, dim,
@@ -484,22 +505,40 @@ def selective_scan_fn(
         else:
             comptime kern = selective_scan_fwd_kernel[MAX_DSTATE]
             var grid = (total + block_size - 1) // block_size
-            ctx.enqueue_function[kern](
-                output.unsafe_ptr(),
-                y.unsafe_ptr(),
-                h_state.unsafe_ptr(),
-                u.unsafe_ptr(),
-                delta.unsafe_ptr(),
-                A.unsafe_ptr(),
-                B.unsafe_ptr(),
-                C.unsafe_ptr(),
-                D.unsafe_ptr(),
-                Int32(batch),
-                Int32(seqlen),
-                Int32(dim),
-                grid_dim=(grid, 1, 1),
-                block_dim=(block_size, 1, 1),
-            )
+            comptime if HOST_COLUMN:
+                ctx.synchronize()
+                var _l1_a0 = output.unsafe_ptr()
+                var _l1_a1 = y.unsafe_ptr()
+                var _l1_a2 = h_state.unsafe_ptr()
+                var _l1_a3 = u.unsafe_ptr()
+                var _l1_a4 = delta.unsafe_ptr()
+                var _l1_a5 = A.unsafe_ptr()
+                var _l1_a6 = B.unsafe_ptr()
+                var _l1_a7 = C.unsafe_ptr()
+                var _l1_a8 = D.unsafe_ptr()
+                var _l1_a9 = Int32(batch)
+                var _l1_a10 = Int32(seqlen)
+                var _l1_a11 = Int32(dim)
+                def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9, imm _l1_a10, imm _l1_a11}:
+                    selective_scan_fwd_kernel_cell[MAX_DSTATE](gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9, _l1_a10, _l1_a11)
+                host_launch(_launch_1, launch_count((grid, 1, 1), (block_size, 1, 1)), 0)
+            else:
+                ctx.enqueue_function[kern](
+                    output.unsafe_ptr(),
+                    y.unsafe_ptr(),
+                    h_state.unsafe_ptr(),
+                    u.unsafe_ptr(),
+                    delta.unsafe_ptr(),
+                    A.unsafe_ptr(),
+                    B.unsafe_ptr(),
+                    C.unsafe_ptr(),
+                    D.unsafe_ptr(),
+                    Int32(batch),
+                    Int32(seqlen),
+                    Int32(dim),
+                    grid_dim=(grid, 1, 1),
+                    block_dim=(block_size, 1, 1),
+                )
         ctx.synchronize()
 
     # CONTRACT SECTION 7's card order, exactly: scan.y, scan.h, skip.output.

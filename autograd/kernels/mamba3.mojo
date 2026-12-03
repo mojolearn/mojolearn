@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Implemented output-gate and D-skip tail of Mamba-3 backward."""
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
+from mamba.host.mamba3_s16_host import mamba3_s16_qkv_backward_host, mamba3_s17_reverse_state_host
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
@@ -18,7 +20,7 @@ from std.sys.compile import is_defined
 comptime M3_BWD_TPB = 128
 # TOMBSTONE: MOJOLEARN_IDN_MAMBA_BWD_FOLDS (unmeasured opt-in arm, EXP:2271 PENDING) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 786965c6c8.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA_BWD_FOLDS.patch; record in docs/TOMBSTONES.md.
-comptime M3_S16_V_SHARED = True
+comptime M3_S16_V_SHARED = not HOST_COLUMN
 """lane/neural-apple2 (2026-09-28): the S16 d_v half runs one block per
 (row, head) with the q . k dot of each later row computed ONCE into shared
 memory (`mamba3_s16_v_shared_kernel`) instead of once per value column p (64
@@ -28,7 +30,7 @@ operands and its i-ascending order: the naive kernel's bits.
 The host restatement runs the naive kernel."""
 # TOMBSTONE: MOJOLEARN_MAMBA3_S16_V_NAIVE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at b720d9dbfb.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_S16_V_NAIVE.patch; record in docs/TOMBSTONES.md.
-comptime M3_S17_TAIL_SHARED = True
+comptime M3_S17_TAIL_SHARED = not HOST_COLUMN
 """lane/neural-apple2 (2026-09-28): the S17 operands kernel's chunk-end
 `add` chain (qs x 64 x 128 + 64 x 128 serial steps on ONE thread per chunk
 and head, every operand a global load) runs in `mamba3_s17_tail_shared_kernel`:
@@ -62,13 +64,34 @@ def mamba3_gate_skip_backward_kernel(
     z_col_in: Int32,
     x_col_in: Int32,
 ):
+    mamba3_gate_skip_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_skip, d_z, d_v, d_qkdot, d_d_product, d_gate, skip, qkdot, in_proj, d_weight, m_in, nh_in, dip_in, z_col_in, x_col_in)
+
+
+@always_inline
+def mamba3_gate_skip_backward_kernel_cell(gid_: Int,
+    d_skip: MutPointer[Float32, MutAnyOrigin],
+    d_z: MutPointer[Float32, MutAnyOrigin],
+    d_v: MutPointer[Float32, MutAnyOrigin],
+    d_qkdot: MutPointer[Float32, MutAnyOrigin],
+    d_d_product: MutPointer[Float32, MutAnyOrigin],
+    d_gate: MutPointer[Float32, MutAnyOrigin],
+    skip: MutPointer[Float32, MutAnyOrigin],
+    qkdot: MutPointer[Float32, MutAnyOrigin],
+    in_proj: MutPointer[Float32, MutAnyOrigin],
+    d_weight: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    nh_in: Int32,
+    dip_in: Int32,
+    z_col_in: Int32,
+    x_col_in: Int32,
+):
     """Backward S19 then S18; one thread owns a token/head and folds P."""
     var m = Int(m_in)
     var nh = Int(nh_in)
     var dip = Int(dip_in)
     var z_col = Int(z_col_in)
     var x_col = Int(x_col_in)
-    var th = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var th = gid_
     if th >= m * nh:
         return
     var token = th // nh
@@ -114,14 +137,35 @@ def mamba3_backward_gate_skip_into(
     m: Int,
 ) raises:
     var cells = m * dims.nheads
-    ctx.enqueue_function[mamba3_gate_skip_backward_kernel](
-        d_skip.unsafe_ptr(), d_z.unsafe_ptr(), d_v.unsafe_ptr(),
-        d_qkdot.unsafe_ptr(), d_d_product.unsafe_ptr(), d_gate.unsafe_ptr(),
-        skip.unsafe_ptr(), qkdot.unsafe_ptr(), in_proj.unsafe_ptr(),
-        d_weight.unsafe_ptr(), Int32(m), Int32(dims.nheads),
-        Int32(dims.d_in_proj()), Int32(0), Int32(dims.d_inner),
-        grid_dim=(_grid(cells), 1, 1), block_dim=(M3_BWD_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l1_a0 = d_skip.unsafe_ptr()
+        var _l1_a1 = d_z.unsafe_ptr()
+        var _l1_a2 = d_v.unsafe_ptr()
+        var _l1_a3 = d_qkdot.unsafe_ptr()
+        var _l1_a4 = d_d_product.unsafe_ptr()
+        var _l1_a5 = d_gate.unsafe_ptr()
+        var _l1_a6 = skip.unsafe_ptr()
+        var _l1_a7 = qkdot.unsafe_ptr()
+        var _l1_a8 = in_proj.unsafe_ptr()
+        var _l1_a9 = d_weight.unsafe_ptr()
+        var _l1_a10 = Int32(m)
+        var _l1_a11 = Int32(dims.nheads)
+        var _l1_a12 = Int32(dims.d_in_proj())
+        var _l1_a13 = Int32(0)
+        var _l1_a14 = Int32(dims.d_inner)
+        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9, imm _l1_a10, imm _l1_a11, imm _l1_a12, imm _l1_a13, imm _l1_a14}:
+            mamba3_gate_skip_backward_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9, _l1_a10, _l1_a11, _l1_a12, _l1_a13, _l1_a14)
+        host_launch(_launch_1, launch_count((_grid(cells), 1, 1), (M3_BWD_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_gate_skip_backward_kernel](
+            d_skip.unsafe_ptr(), d_z.unsafe_ptr(), d_v.unsafe_ptr(),
+            d_qkdot.unsafe_ptr(), d_d_product.unsafe_ptr(), d_gate.unsafe_ptr(),
+            skip.unsafe_ptr(), qkdot.unsafe_ptr(), in_proj.unsafe_ptr(),
+            d_weight.unsafe_ptr(), Int32(m), Int32(dims.nheads),
+            Int32(dims.d_in_proj()), Int32(0), Int32(dims.d_inner),
+            grid_dim=(_grid(cells), 1, 1), block_dim=(M3_BWD_TPB, 1, 1),
+        )
 
 
 def mamba3_qkdot_backward_kernel(
@@ -143,10 +187,33 @@ def mamba3_qkdot_backward_kernel(
     m_in: Int32,
     nh_in: Int32,
 ):
+    mamba3_qkdot_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_b, d_c, d_b_bias, d_c_bias, d_gamma, d_dt, d_trap, d_qkdot, bcb, bcc, b_bias, c_bias, gamma, dt, sigma, m_in, nh_in)
+
+
+@always_inline
+def mamba3_qkdot_backward_kernel_cell(gid_: Int,
+    d_b: MutPointer[Float32, MutAnyOrigin],
+    d_c: MutPointer[Float32, MutAnyOrigin],
+    d_b_bias: MutPointer[Float32, MutAnyOrigin],
+    d_c_bias: MutPointer[Float32, MutAnyOrigin],
+    d_gamma: MutPointer[Float32, MutAnyOrigin],
+    d_dt: MutPointer[Float32, MutAnyOrigin],
+    d_trap: MutPointer[Float32, MutAnyOrigin],
+    d_qkdot: MutPointer[Float32, MutAnyOrigin],
+    bcb: MutPointer[Float32, MutAnyOrigin],
+    bcc: MutPointer[Float32, MutAnyOrigin],
+    b_bias: MutPointer[Float32, MutAnyOrigin],
+    c_bias: MutPointer[Float32, MutAnyOrigin],
+    gamma: MutPointer[Float32, MutAnyOrigin],
+    dt: MutPointer[Float32, MutAnyOrigin],
+    sigma: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    nh_in: Int32,
+):
     """Backward S14's pre-rotation dot; outputs head-private B/C partials."""
     var m = Int(m_in)
     var nh = Int(nh_in)
-    var th = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var th = gid_
     if th >= m * nh:
         return
     var token = th // nh
@@ -198,15 +265,38 @@ def mamba3_backward_qkdot_into(
     m: Int,
 ) raises:
     var cells = m * dims.nheads
-    ctx.enqueue_function[mamba3_qkdot_backward_kernel](
-        d_b.unsafe_ptr(), d_c.unsafe_ptr(), d_b_bias.unsafe_ptr(),
-        d_c_bias.unsafe_ptr(), d_gamma.unsafe_ptr(), d_dt.unsafe_ptr(),
-        d_trap.unsafe_ptr(), d_qkdot.unsafe_ptr(),
-        bcb.unsafe_ptr(), bcc.unsafe_ptr(), b_bias.unsafe_ptr(),
-        c_bias.unsafe_ptr(), gamma.unsafe_ptr(), dt.unsafe_ptr(),
-        sigma.unsafe_ptr(), Int32(m), Int32(dims.nheads),
-        grid_dim=(_grid(cells), 1, 1), block_dim=(M3_BWD_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l2_a0 = d_b.unsafe_ptr()
+        var _l2_a1 = d_c.unsafe_ptr()
+        var _l2_a2 = d_b_bias.unsafe_ptr()
+        var _l2_a3 = d_c_bias.unsafe_ptr()
+        var _l2_a4 = d_gamma.unsafe_ptr()
+        var _l2_a5 = d_dt.unsafe_ptr()
+        var _l2_a6 = d_trap.unsafe_ptr()
+        var _l2_a7 = d_qkdot.unsafe_ptr()
+        var _l2_a8 = bcb.unsafe_ptr()
+        var _l2_a9 = bcc.unsafe_ptr()
+        var _l2_a10 = b_bias.unsafe_ptr()
+        var _l2_a11 = c_bias.unsafe_ptr()
+        var _l2_a12 = gamma.unsafe_ptr()
+        var _l2_a13 = dt.unsafe_ptr()
+        var _l2_a14 = sigma.unsafe_ptr()
+        var _l2_a15 = Int32(m)
+        var _l2_a16 = Int32(dims.nheads)
+        def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7, imm _l2_a8, imm _l2_a9, imm _l2_a10, imm _l2_a11, imm _l2_a12, imm _l2_a13, imm _l2_a14, imm _l2_a15, imm _l2_a16}:
+            mamba3_qkdot_backward_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9, _l2_a10, _l2_a11, _l2_a12, _l2_a13, _l2_a14, _l2_a15, _l2_a16)
+        host_launch(_launch_2, launch_count((_grid(cells), 1, 1), (M3_BWD_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_qkdot_backward_kernel](
+            d_b.unsafe_ptr(), d_c.unsafe_ptr(), d_b_bias.unsafe_ptr(),
+            d_c_bias.unsafe_ptr(), d_gamma.unsafe_ptr(), d_dt.unsafe_ptr(),
+            d_trap.unsafe_ptr(), d_qkdot.unsafe_ptr(),
+            bcb.unsafe_ptr(), bcc.unsafe_ptr(), b_bias.unsafe_ptr(),
+            c_bias.unsafe_ptr(), gamma.unsafe_ptr(), dt.unsafe_ptr(),
+            sigma.unsafe_ptr(), Int32(m), Int32(dims.nheads),
+            grid_dim=(_grid(cells), 1, 1), block_dim=(M3_BWD_TPB, 1, 1),
+        )
 
 
 def mamba3_s16_qkv_backward_kernel(
@@ -220,9 +310,24 @@ def mamba3_s16_qkv_backward_kernel(
     seg_l: MutPointer[Float32, MutAnyOrigin],
     b_in: Int32, l_in: Int32, nh_in: Int32, qsize_in: Int32,
 ):
+    mamba3_s16_qkv_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_q, d_k, d_v, d_y, q, k, v, seg_l, b_in, l_in, nh_in, qsize_in)
+
+
+@always_inline
+def mamba3_s16_qkv_backward_kernel_cell(gid_: Int,
+    d_q: MutPointer[Float32, MutAnyOrigin],
+    d_k: MutPointer[Float32, MutAnyOrigin],
+    d_v: MutPointer[Float32, MutAnyOrigin],
+    d_y: MutPointer[Float32, MutAnyOrigin],
+    q: MutPointer[Float32, MutAnyOrigin],
+    k: MutPointer[Float32, MutAnyOrigin],
+    v: MutPointer[Float32, MutAnyOrigin],
+    seg_l: MutPointer[Float32, MutAnyOrigin],
+    b_in: Int32, l_in: Int32, nh_in: Int32, qsize_in: Int32,
+):
     """Naive, ownership-safe S16 backward over real rows within each chunk."""
     var b = Int(b_in); var l = Int(l_in); var nh = Int(nh_in); var qs = Int(qsize_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     var q_cells = b * l * nh * M3_D_STATE
     var v_cells = b * l * nh * M3_HEADDIM
     if cell < q_cells:
@@ -282,7 +387,7 @@ def mamba3_s16_qkv_backward_kernel(
 #: operands in the same order. The host restatement runs the naive kernel.
 # TOMBSTONE: MOJOLEARN_MAMBA3_S16_QK_NAIVE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 388a1c5306.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_S16_QK_NAIVE.patch; record in docs/TOMBSTONES.md.
-comptime M3_S16_QK_SHARED = True
+comptime M3_S16_QK_SHARED = not HOST_COLUMN
 comptime M3_S16_QK_MAXQ = 64
 
 
@@ -388,7 +493,7 @@ def mamba3_s16_qk_shared_kernel(
 #: picks the launch at run time, one build for the whole sweep; under
 #: MOJOLEARN_MAMBA_TIMING the S16 driver prints a wall per kernel.
 comptime M3_S16_SMEM48_BYTES = (M3_S16_QK_MAXQ * M3_D_STATE + M3_S16_QK_MAXQ * M3_HEADDIM) * 4
-comptime M3_S16_SMEM48_FITS = lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_SMEM48_BYTES]()
+comptime M3_S16_SMEM48_FITS = (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_SMEM48_BYTES]())
 
 
 # The S16 q/k arm and the Mamba timing ticks (lane envgate-train-seq-mamba,
@@ -438,14 +543,14 @@ def m3_s16_qk_arm() -> Int:
 #: memory a block, over the Apple column's 32 KB; where the page does not
 #: fit the driver runs the naive kernel whatever the arm asks.
 comptime M3_S16_QK_PAGE_BYTES = (2 * M3_S16_QK_MAXQ * M3_HEADDIM + 2 * M3_S16_QK_MAXQ + 2 * M3_HEADDIM) * 4
-comptime M3_S16_QK_PAGE_FITS = lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_PAGE_BYTES]()
+comptime M3_S16_QK_PAGE_FITS = (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_PAGE_BYTES]())
 #: regs2's transposed pages: row p of v (and of d_y) is M3_S16_QK_STRIDE
 #: words, 64 of them used, 4 of padding so a row starts 16-byte aligned
 #: (a 4-wide shared load a step) and consecutive p rows spread over the
 #: banks at the fill.
 comptime M3_S16_QK_STRIDE = M3_S16_QK_MAXQ + 4
 comptime M3_S16_QK_REGS2_BYTES = (2 * M3_HEADDIM * M3_S16_QK_STRIDE + 2 * M3_S16_QK_MAXQ + 2 * M3_HEADDIM) * 4
-comptime M3_S16_QK_REGS2_FITS = lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_REGS2_BYTES]()
+comptime M3_S16_QK_REGS2_FITS = (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_REGS2_BYTES]())
 
 
 def mamba3_s16_qk_regs2_kernel(
@@ -635,9 +740,9 @@ def mamba3_s16_qk_regs_kernel(
 #: Both compile on every column for the A/B (opt-in off Apple).
 comptime M3_S16_QK_PH = M3_HEADDIM // 2
 comptime M3_S16_QK_REGS2H_BYTES = (2 * M3_S16_QK_PH * M3_S16_QK_STRIDE + 2 * M3_S16_QK_MAXQ + 2 * M3_HEADDIM) * 4
-comptime M3_S16_QK_REGS2H_FITS = lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_REGS2H_BYTES]()
+comptime M3_S16_QK_REGS2H_FITS = (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_REGS2H_BYTES]())
 comptime M3_S16_QK_REGSH_BYTES = (2 * M3_S16_QK_MAXQ * M3_S16_QK_PH + 2 * M3_S16_QK_MAXQ + 2 * M3_HEADDIM) * 4
-comptime M3_S16_QK_REGSH_FITS = lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_REGSH_BYTES]()
+comptime M3_S16_QK_REGSH_FITS = (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S16_QK_REGSH_BYTES]())
 
 
 def mamba3_s16_qk_regs2h_kernel(
@@ -915,10 +1020,25 @@ def mamba3_s16_qk_backward_kernel(
     seg_l: MutPointer[Float32, MutAnyOrigin],
     b_in: Int32, l_in: Int32, nh_in: Int32, qsize_in: Int32,
 ):
+    mamba3_s16_qk_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_q, d_k, d_v, d_y, q, k, v, seg_l, b_in, l_in, nh_in, qsize_in)
+
+
+@always_inline
+def mamba3_s16_qk_backward_kernel_cell(gid_: Int,
+    d_q: MutPointer[Float32, MutAnyOrigin],
+    d_k: MutPointer[Float32, MutAnyOrigin],
+    d_v: MutPointer[Float32, MutAnyOrigin],
+    d_y: MutPointer[Float32, MutAnyOrigin],
+    q: MutPointer[Float32, MutAnyOrigin],
+    k: MutPointer[Float32, MutAnyOrigin],
+    v: MutPointer[Float32, MutAnyOrigin],
+    seg_l: MutPointer[Float32, MutAnyOrigin],
+    b_in: Int32, l_in: Int32, nh_in: Int32, qsize_in: Int32,
+):
     """`mamba3_s16_qkv_backward_kernel`'s d_q / d_k half, line for line
     (M3_S16_V_SHARED; `d_v` is unused)."""
     var b = Int(b_in); var l = Int(l_in); var nh = Int(nh_in); var qs = Int(qsize_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     var q_cells = b * l * nh * M3_D_STATE
     if cell < q_cells:
         var n = cell % M3_D_STATE
@@ -994,7 +1114,16 @@ def mamba3_s15_backward_kernel(
     d_kscaled: MutPointer[Float32, MutAnyOrigin], krot: MutPointer[Float32, MutAnyOrigin],
     scale: MutPointer[Float32, MutAnyOrigin], rows_in: Int32,
 ):
-    var rows = Int(rows_in); var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    mamba3_s15_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_krot, d_scale, d_kscaled, krot, scale, rows_in)
+
+
+@always_inline
+def mamba3_s15_backward_kernel_cell(gid_: Int,
+    d_krot: MutPointer[Float32, MutAnyOrigin], d_scale: MutPointer[Float32, MutAnyOrigin],
+    d_kscaled: MutPointer[Float32, MutAnyOrigin], krot: MutPointer[Float32, MutAnyOrigin],
+    scale: MutPointer[Float32, MutAnyOrigin], rows_in: Int32,
+):
+    var rows = Int(rows_in); var row = gid_
     if row >= rows: return
     var acc = Float32(0.0); var sc = ftz(scale.unsafe_load(row))
     for n in range(M3_D_STATE):
@@ -1021,7 +1150,25 @@ def mamba3_backward_s16_s15_into(
             var tk = Int(perf_counter_ns())
             var arm = m3_s16_qk_arm()
             if arm == 0:
-                ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
+                comptime if HOST_COLUMN:
+                    ctx.synchronize()
+                    var _l3_a0 = d_q.unsafe_ptr()
+                    var _l3_a1 = d_ks.unsafe_ptr()
+                    var _l3_a2 = d_v.unsafe_ptr()
+                    var _l3_a3 = d_y.unsafe_ptr()
+                    var _l3_a4 = q.unsafe_ptr()
+                    var _l3_a5 = ks.unsafe_ptr()
+                    var _l3_a6 = v.unsafe_ptr()
+                    var _l3_a7 = seg_l.unsafe_ptr()
+                    var _l3_a8 = Int32(b)
+                    var _l3_a9 = Int32(l)
+                    var _l3_a10 = Int32(dims.nheads)
+                    var _l3_a11 = Int32(qsize)
+                    def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8, imm _l3_a9, imm _l3_a10, imm _l3_a11}:
+                        mamba3_s16_qk_backward_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8, _l3_a9, _l3_a10, _l3_a11)
+                    host_launch(_launch_3, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+                else:
+                    ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
                 _s16_tick(ctx, ton, tk, "qk_naive")
             else:
                 if qsize > M3_S16_QK_MAXQ:
@@ -1029,45 +1176,118 @@ def mamba3_backward_s16_s15_into(
                 var took = False
                 comptime if M3_S16_SMEM48_FITS:
                     if arm == 3:
-                        ctx.enqueue_function[mamba3_s16_qk_smem48_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
+                        comptime if HOST_COLUMN:
+                            raise Error("mamba host column: mamba3_s16_qk_smem48_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+                        else:
+                            ctx.enqueue_function[mamba3_s16_qk_smem48_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
                         _s16_tick(ctx, ton, tk, "qk_smem48")
                         took = True
                 comptime if M3_S16_QK_REGS2_FITS:
                     if not took and arm == 4:
-                        ctx.enqueue_function[mamba3_s16_qk_regs2_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
+                        comptime if HOST_COLUMN:
+                            raise Error("mamba host column: mamba3_s16_qk_regs2_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+                        else:
+                            ctx.enqueue_function[mamba3_s16_qk_regs2_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
                         _s16_tick(ctx, ton, tk, "qk_regs2")
                         took = True
                 comptime if M3_S16_QK_REGS2H_FITS:
                     if not took and arm == 5:
-                        ctx.enqueue_function[mamba3_s16_qk_regs2h_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
+                        comptime if HOST_COLUMN:
+                            raise Error("mamba host column: mamba3_s16_qk_regs2h_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+                        else:
+                            ctx.enqueue_function[mamba3_s16_qk_regs2h_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
                         _s16_tick(ctx, ton, tk, "qk_regs2h")
                         took = True
                 comptime if M3_S16_QK_REGSH_FITS:
                     if not took and arm == 6:
-                        ctx.enqueue_function[mamba3_s16_qk_regsh_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
+                        comptime if HOST_COLUMN:
+                            raise Error("mamba host column: mamba3_s16_qk_regsh_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+                        else:
+                            ctx.enqueue_function[mamba3_s16_qk_regsh_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
                         _s16_tick(ctx, ton, tk, "qk_regsh")
                         took = True
                 comptime if M3_S16_QK_PAGE_FITS:
                     if not took:
                         if arm == 1:
-                            ctx.enqueue_function[mamba3_s16_qk_shared_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
+                            comptime if HOST_COLUMN:
+                                raise Error("mamba host column: mamba3_s16_qk_shared_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+                            else:
+                                ctx.enqueue_function[mamba3_s16_qk_shared_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
                             _s16_tick(ctx, ton, tk, "qk_shared")
                         else:
-                            ctx.enqueue_function[mamba3_s16_qk_regs_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
+                            comptime if HOST_COLUMN:
+                                raise Error("mamba host column: mamba3_s16_qk_regs_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+                            else:
+                                ctx.enqueue_function[mamba3_s16_qk_regs_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_D_STATE,1,1))
                             _s16_tick(ctx, ton, tk, "qk_regs")
                         took = True
                 if not took:
-                    ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
+                    comptime if HOST_COLUMN:
+                        ctx.synchronize()
+                        var _l10_a0 = d_q.unsafe_ptr()
+                        var _l10_a1 = d_ks.unsafe_ptr()
+                        var _l10_a2 = d_v.unsafe_ptr()
+                        var _l10_a3 = d_y.unsafe_ptr()
+                        var _l10_a4 = q.unsafe_ptr()
+                        var _l10_a5 = ks.unsafe_ptr()
+                        var _l10_a6 = v.unsafe_ptr()
+                        var _l10_a7 = seg_l.unsafe_ptr()
+                        var _l10_a8 = Int32(b)
+                        var _l10_a9 = Int32(l)
+                        var _l10_a10 = Int32(dims.nheads)
+                        var _l10_a11 = Int32(qsize)
+                        def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8, imm _l10_a9, imm _l10_a10, imm _l10_a11}:
+                            mamba3_s16_qk_backward_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8, _l10_a9, _l10_a10, _l10_a11)
+                        host_launch(_launch_10, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+                    else:
+                        ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
                     _s16_tick(ctx, ton, tk, "qk_naive_nofit")
         else:
-            ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(qcells),1,1), block_dim=(M3_BWD_TPB,1,1))
-        ctx.enqueue_function[mamba3_s16_v_shared_kernel](d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_HEADDIM,1,1))
+            comptime if HOST_COLUMN:
+                ctx.synchronize()
+                var _l11_a0 = d_q.unsafe_ptr()
+                var _l11_a1 = d_ks.unsafe_ptr()
+                var _l11_a2 = d_v.unsafe_ptr()
+                var _l11_a3 = d_y.unsafe_ptr()
+                var _l11_a4 = q.unsafe_ptr()
+                var _l11_a5 = ks.unsafe_ptr()
+                var _l11_a6 = v.unsafe_ptr()
+                var _l11_a7 = seg_l.unsafe_ptr()
+                var _l11_a8 = Int32(b)
+                var _l11_a9 = Int32(l)
+                var _l11_a10 = Int32(dims.nheads)
+                var _l11_a11 = Int32(qsize)
+                def _launch_11(gid_: Int) {imm _l11_a0, imm _l11_a1, imm _l11_a2, imm _l11_a3, imm _l11_a4, imm _l11_a5, imm _l11_a6, imm _l11_a7, imm _l11_a8, imm _l11_a9, imm _l11_a10, imm _l11_a11}:
+                    mamba3_s16_qk_backward_kernel_cell(gid_, _l11_a0, _l11_a1, _l11_a2, _l11_a3, _l11_a4, _l11_a5, _l11_a6, _l11_a7, _l11_a8, _l11_a9, _l11_a10, _l11_a11)
+                host_launch(_launch_11, launch_count((_grid(qcells),1,1), (M3_BWD_TPB,1,1)), 0)
+            else:
+                ctx.enqueue_function[mamba3_s16_qk_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(qcells),1,1), block_dim=(M3_BWD_TPB,1,1))
+        comptime if HOST_COLUMN:
+            raise Error("mamba host column: mamba3_s16_v_shared_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+        else:
+            ctx.enqueue_function[mamba3_s16_v_shared_kernel](d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(b*l*dims.nheads,1,1), block_dim=(M3_HEADDIM,1,1))
         comptime if M3_S16_QK_SHARED:
             var tv = Int(perf_counter_ns())
             _s16_tick(ctx, MAMBA_TIMING, tv, "v_shared")
     else:
-        ctx.enqueue_function[mamba3_s16_qkv_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
-    ctx.enqueue_function[mamba3_s15_backward_kernel](d_krot.unsafe_ptr(), d_scale.unsafe_ptr(), d_ks.unsafe_ptr(), krot.unsafe_ptr(), scale.unsafe_ptr(), Int32(b*l*dims.nheads), grid_dim=(_grid(b*l*dims.nheads),1,1), block_dim=(M3_BWD_TPB,1,1))
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            mamba3_s16_qkv_backward_host(d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
+        else:
+            ctx.enqueue_function[mamba3_s16_qkv_backward_kernel](d_q.unsafe_ptr(), d_ks.unsafe_ptr(), d_v.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), ks.unsafe_ptr(), v.unsafe_ptr(), seg_l.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qsize), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l14_a0 = d_krot.unsafe_ptr()
+        var _l14_a1 = d_scale.unsafe_ptr()
+        var _l14_a2 = d_ks.unsafe_ptr()
+        var _l14_a3 = krot.unsafe_ptr()
+        var _l14_a4 = scale.unsafe_ptr()
+        var _l14_a5 = Int32(b*l*dims.nheads)
+        def _launch_14(gid_: Int) {imm _l14_a0, imm _l14_a1, imm _l14_a2, imm _l14_a3, imm _l14_a4, imm _l14_a5}:
+            mamba3_s15_backward_kernel_cell(gid_, _l14_a0, _l14_a1, _l14_a2, _l14_a3, _l14_a4, _l14_a5)
+        host_launch(_launch_14, launch_count((_grid(b*l*dims.nheads),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_s15_backward_kernel](d_krot.unsafe_ptr(), d_scale.unsafe_ptr(), d_ks.unsafe_ptr(), krot.unsafe_ptr(), scale.unsafe_ptr(), Int32(b*l*dims.nheads), grid_dim=(_grid(b*l*dims.nheads),1,1), block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_join_value_scale_kernel(
@@ -1080,7 +1300,21 @@ def mamba3_join_value_scale_kernel(
     value_cells_in: Int32,
     scale_cells_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    mamba3_join_value_scale_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_value, d_gamma, d_beta, d_value_skip, d_value_s16, d_scale, value_cells_in, scale_cells_in)
+
+
+@always_inline
+def mamba3_join_value_scale_kernel_cell(gid_: Int,
+    d_value: MutPointer[Float32, MutAnyOrigin],
+    d_gamma: MutPointer[Float32, MutAnyOrigin],
+    d_beta: MutPointer[Float32, MutAnyOrigin],
+    d_value_skip: MutPointer[Float32, MutAnyOrigin],
+    d_value_s16: MutPointer[Float32, MutAnyOrigin],
+    d_scale: MutPointer[Float32, MutAnyOrigin],
+    value_cells_in: Int32,
+    scale_cells_in: Int32,
+):
+    var cell = gid_
     if cell < Int(value_cells_in):
         d_value.unsafe_store(cell, ftz(ftz(d_value_skip.unsafe_load(cell)) + ftz(d_value_s16.unsafe_load(cell))))
     if cell < Int(scale_cells_in):
@@ -1097,8 +1331,20 @@ def mamba3_rotary_backward_kernel(
     c_bias: MutPointer[Float32, MutAnyOrigin], theta: MutPointer[Float32, MutAnyOrigin],
     pairs_in: Int32, nh_in: Int32,
 ):
+    mamba3_rotary_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), d_qraw, d_kraw, d_theta, d_qrot, d_krot, bcb, bcc, b_bias, c_bias, theta, pairs_in, nh_in)
+
+
+@always_inline
+def mamba3_rotary_backward_kernel_cell(gid_: Int,
+    d_qraw: MutPointer[Float32, MutAnyOrigin], d_kraw: MutPointer[Float32, MutAnyOrigin],
+    d_theta: MutPointer[Float32, MutAnyOrigin], d_qrot: MutPointer[Float32, MutAnyOrigin],
+    d_krot: MutPointer[Float32, MutAnyOrigin], bcb: MutPointer[Float32, MutAnyOrigin],
+    bcc: MutPointer[Float32, MutAnyOrigin], b_bias: MutPointer[Float32, MutAnyOrigin],
+    c_bias: MutPointer[Float32, MutAnyOrigin], theta: MutPointer[Float32, MutAnyOrigin],
+    pairs_in: Int32, nh_in: Int32,
+):
     var pairs = Int(pairs_in); var nh = Int(nh_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= pairs: return
     var pair = cell % (M3_D_STATE // 2); var rowh = cell // (M3_D_STATE // 2)
     var h = rowh % nh; var token = rowh // nh; var e0 = 2*pair; var e1 = e0+1
@@ -1134,9 +1380,41 @@ def mamba3_backward_join_rotary_into(
     mut b_bias: DeviceBuffer[DType.float32], mut c_bias: DeviceBuffer[DType.float32], mut theta: DeviceBuffer[DType.float32], m: Int, dims: Mamba3Dims,
 ) raises:
     var vc=m*dims.d_inner; var sc=m*dims.nheads; var cells=vc if vc>sc else sc
-    ctx.enqueue_function[mamba3_join_value_scale_kernel](d_value.unsafe_ptr(),d_gamma.unsafe_ptr(),d_beta.unsafe_ptr(),d_value_skip.unsafe_ptr(),d_value_s16.unsafe_ptr(),d_scale.unsafe_ptr(),Int32(vc),Int32(sc),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l15_a0 = d_value.unsafe_ptr()
+        var _l15_a1 = d_gamma.unsafe_ptr()
+        var _l15_a2 = d_beta.unsafe_ptr()
+        var _l15_a3 = d_value_skip.unsafe_ptr()
+        var _l15_a4 = d_value_s16.unsafe_ptr()
+        var _l15_a5 = d_scale.unsafe_ptr()
+        var _l15_a6 = Int32(vc)
+        var _l15_a7 = Int32(sc)
+        def _launch_15(gid_: Int) {imm _l15_a0, imm _l15_a1, imm _l15_a2, imm _l15_a3, imm _l15_a4, imm _l15_a5, imm _l15_a6, imm _l15_a7}:
+            mamba3_join_value_scale_kernel_cell(gid_, _l15_a0, _l15_a1, _l15_a2, _l15_a3, _l15_a4, _l15_a5, _l15_a6, _l15_a7)
+        host_launch(_launch_15, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 15)
+    else:
+        ctx.enqueue_function[mamba3_join_value_scale_kernel](d_value.unsafe_ptr(),d_gamma.unsafe_ptr(),d_beta.unsafe_ptr(),d_value_skip.unsafe_ptr(),d_value_s16.unsafe_ptr(),d_scale.unsafe_ptr(),Int32(vc),Int32(sc),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
     var pairs=m*dims.nheads*(M3_D_STATE//2)
-    ctx.enqueue_function[mamba3_rotary_backward_kernel](d_qraw.unsafe_ptr(),d_kraw.unsafe_ptr(),d_theta.unsafe_ptr(),d_qrot.unsafe_ptr(),d_krot.unsafe_ptr(),bcb.unsafe_ptr(),bcc.unsafe_ptr(),b_bias.unsafe_ptr(),c_bias.unsafe_ptr(),theta.unsafe_ptr(),Int32(pairs),Int32(dims.nheads),grid_dim=(_grid(pairs),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l16_a0 = d_qraw.unsafe_ptr()
+        var _l16_a1 = d_kraw.unsafe_ptr()
+        var _l16_a2 = d_theta.unsafe_ptr()
+        var _l16_a3 = d_qrot.unsafe_ptr()
+        var _l16_a4 = d_krot.unsafe_ptr()
+        var _l16_a5 = bcb.unsafe_ptr()
+        var _l16_a6 = bcc.unsafe_ptr()
+        var _l16_a7 = b_bias.unsafe_ptr()
+        var _l16_a8 = c_bias.unsafe_ptr()
+        var _l16_a9 = theta.unsafe_ptr()
+        var _l16_a10 = Int32(pairs)
+        var _l16_a11 = Int32(dims.nheads)
+        def _launch_16(gid_: Int) {imm _l16_a0, imm _l16_a1, imm _l16_a2, imm _l16_a3, imm _l16_a4, imm _l16_a5, imm _l16_a6, imm _l16_a7, imm _l16_a8, imm _l16_a9, imm _l16_a10, imm _l16_a11}:
+            mamba3_rotary_backward_kernel_cell(gid_, _l16_a0, _l16_a1, _l16_a2, _l16_a3, _l16_a4, _l16_a5, _l16_a6, _l16_a7, _l16_a8, _l16_a9, _l16_a10, _l16_a11)
+        host_launch(_launch_16, launch_count((_grid(pairs),1,1), (M3_BWD_TPB,1,1)), 225)
+    else:
+        ctx.enqueue_function[mamba3_rotary_backward_kernel](d_qraw.unsafe_ptr(),d_kraw.unsafe_ptr(),d_theta.unsafe_ptr(),d_qrot.unsafe_ptr(),d_krot.unsafe_ptr(),bcb.unsafe_ptr(),bcc.unsafe_ptr(),b_bias.unsafe_ptr(),c_bias.unsafe_ptr(),theta.unsafe_ptr(),Int32(pairs),Int32(dims.nheads),grid_dim=(_grid(pairs),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_join_bc_kernel(
@@ -1144,7 +1422,16 @@ def mamba3_join_bc_kernel(
     qk_b: MutPointer[Float32, MutAnyOrigin], qk_c: MutPointer[Float32, MutAnyOrigin],
     rot_b: MutPointer[Float32, MutAnyOrigin], rot_c: MutPointer[Float32, MutAnyOrigin], n_in: Int32,
 ):
-    var i=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    mamba3_join_bc_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), out_b, out_c, qk_b, qk_c, rot_b, rot_c, n_in)
+
+
+@always_inline
+def mamba3_join_bc_kernel_cell(gid_: Int,
+    out_b: MutPointer[Float32, MutAnyOrigin], out_c: MutPointer[Float32, MutAnyOrigin],
+    qk_b: MutPointer[Float32, MutAnyOrigin], qk_c: MutPointer[Float32, MutAnyOrigin],
+    rot_b: MutPointer[Float32, MutAnyOrigin], rot_c: MutPointer[Float32, MutAnyOrigin], n_in: Int32,
+):
+    var i = gid_
     if i>=Int(n_in): return
     out_b.unsafe_store(i,ftz(ftz(qk_b.unsafe_load(i))+ftz(rot_b.unsafe_load(i))))
     out_c.unsafe_store(i,ftz(ftz(qk_c.unsafe_load(i))+ftz(rot_c.unsafe_load(i))))
@@ -1158,8 +1445,20 @@ def mamba3_beta_join_kernel(
     dt: MutPointer[Float32, MutAnyOrigin], sigma: MutPointer[Float32, MutAnyOrigin],
     b_in:Int32,l_in:Int32,nh_in:Int32,
 ):
+    mamba3_beta_join_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), out_gamma, out_dt, out_trap, qk_gamma, scale_gamma, qk_dt, qk_trap, d_beta, dt, sigma, b_in, l_in, nh_in)
+
+
+@always_inline
+def mamba3_beta_join_kernel_cell(gid_: Int,
+    out_gamma: MutPointer[Float32, MutAnyOrigin], out_dt: MutPointer[Float32, MutAnyOrigin],
+    out_trap: MutPointer[Float32, MutAnyOrigin], qk_gamma: MutPointer[Float32, MutAnyOrigin],
+    scale_gamma: MutPointer[Float32, MutAnyOrigin], qk_dt: MutPointer[Float32, MutAnyOrigin],
+    qk_trap: MutPointer[Float32, MutAnyOrigin], d_beta: MutPointer[Float32, MutAnyOrigin],
+    dt: MutPointer[Float32, MutAnyOrigin], sigma: MutPointer[Float32, MutAnyOrigin],
+    b_in:Int32,l_in:Int32,nh_in:Int32,
+):
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in)
-    var i=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var i = gid_
     if i>=b*l*nh:return
     var li=(i//nh)%l
     # scale = gamma + beta, gamma = dt * sigma. Both the diagonal qk
@@ -1186,8 +1485,40 @@ def mamba3_backward_join_current_into(
     mut d_beta:DeviceBuffer[DType.float32],mut dt:DeviceBuffer[DType.float32],mut sigma:DeviceBuffer[DType.float32],b:Int,l:Int,dims:Mamba3Dims,
 ) raises:
     var bc=b*l*dims.nheads*M3_D_STATE;var hs=b*l*dims.nheads
-    ctx.enqueue_function[mamba3_join_bc_kernel](out_b.unsafe_ptr(),out_c.unsafe_ptr(),qk_b.unsafe_ptr(),qk_c.unsafe_ptr(),rot_b.unsafe_ptr(),rot_c.unsafe_ptr(),Int32(bc),grid_dim=(_grid(bc),1,1),block_dim=(M3_BWD_TPB,1,1))
-    ctx.enqueue_function[mamba3_beta_join_kernel](out_gamma.unsafe_ptr(),out_dt.unsafe_ptr(),out_trap.unsafe_ptr(),qk_gamma.unsafe_ptr(),scale_gamma.unsafe_ptr(),qk_dt.unsafe_ptr(),qk_trap.unsafe_ptr(),d_beta.unsafe_ptr(),dt.unsafe_ptr(),sigma.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(hs),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l17_a0 = out_b.unsafe_ptr()
+        var _l17_a1 = out_c.unsafe_ptr()
+        var _l17_a2 = qk_b.unsafe_ptr()
+        var _l17_a3 = qk_c.unsafe_ptr()
+        var _l17_a4 = rot_b.unsafe_ptr()
+        var _l17_a5 = rot_c.unsafe_ptr()
+        var _l17_a6 = Int32(bc)
+        def _launch_17(gid_: Int) {imm _l17_a0, imm _l17_a1, imm _l17_a2, imm _l17_a3, imm _l17_a4, imm _l17_a5, imm _l17_a6}:
+            mamba3_join_bc_kernel_cell(gid_, _l17_a0, _l17_a1, _l17_a2, _l17_a3, _l17_a4, _l17_a5, _l17_a6)
+        host_launch(_launch_17, launch_count((_grid(bc),1,1), (M3_BWD_TPB,1,1)), 16)
+    else:
+        ctx.enqueue_function[mamba3_join_bc_kernel](out_b.unsafe_ptr(),out_c.unsafe_ptr(),qk_b.unsafe_ptr(),qk_c.unsafe_ptr(),rot_b.unsafe_ptr(),rot_c.unsafe_ptr(),Int32(bc),grid_dim=(_grid(bc),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l18_a0 = out_gamma.unsafe_ptr()
+        var _l18_a1 = out_dt.unsafe_ptr()
+        var _l18_a2 = out_trap.unsafe_ptr()
+        var _l18_a3 = qk_gamma.unsafe_ptr()
+        var _l18_a4 = scale_gamma.unsafe_ptr()
+        var _l18_a5 = qk_dt.unsafe_ptr()
+        var _l18_a6 = qk_trap.unsafe_ptr()
+        var _l18_a7 = d_beta.unsafe_ptr()
+        var _l18_a8 = dt.unsafe_ptr()
+        var _l18_a9 = sigma.unsafe_ptr()
+        var _l18_a10 = Int32(b)
+        var _l18_a11 = Int32(l)
+        var _l18_a12 = Int32(dims.nheads)
+        def _launch_18(gid_: Int) {imm _l18_a0, imm _l18_a1, imm _l18_a2, imm _l18_a3, imm _l18_a4, imm _l18_a5, imm _l18_a6, imm _l18_a7, imm _l18_a8, imm _l18_a9, imm _l18_a10, imm _l18_a11, imm _l18_a12}:
+            mamba3_beta_join_kernel_cell(gid_, _l18_a0, _l18_a1, _l18_a2, _l18_a3, _l18_a4, _l18_a5, _l18_a6, _l18_a7, _l18_a8, _l18_a9, _l18_a10, _l18_a11, _l18_a12)
+        host_launch(_launch_18, launch_count((_grid(hs),1,1), (M3_BWD_TPB,1,1)), 82)
+    else:
+        ctx.enqueue_function[mamba3_beta_join_kernel](out_gamma.unsafe_ptr(),out_dt.unsafe_ptr(),out_trap.unsafe_ptr(),qk_gamma.unsafe_ptr(),scale_gamma.unsafe_ptr(),qk_dt.unsafe_ptr(),qk_trap.unsafe_ptr(),d_beta.unsafe_ptr(),dt.unsafe_ptr(),sigma.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(hs),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 # TOMBSTONE: MOJOLEARN_IDN_M3_ANGLE_DT_SUFFIX_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 0b1aca903d.
@@ -1204,8 +1535,18 @@ def mamba3_angle_reduce_kernel(
     angle_raw: MutPointer[Float32, MutAnyOrigin], dt: MutPointer[Float32, MutAnyOrigin],
     b_in:Int32,l_in:Int32,nh_in:Int32,dip_in:Int32,col_angle_in:Int32,do_dt_in:Int32,
 ):
+    mamba3_angle_reduce_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_angle, d_dt, d_rate, d_theta, angle_raw, dt, b_in, l_in, nh_in, dip_in, col_angle_in, do_dt_in)
+
+
+@always_inline
+def mamba3_angle_reduce_kernel_cell(gid_: Int,
+    d_angle: MutPointer[Float32, MutAnyOrigin], d_dt: MutPointer[Float32, MutAnyOrigin],
+    d_rate: MutPointer[Float32, MutAnyOrigin], d_theta: MutPointer[Float32, MutAnyOrigin],
+    angle_raw: MutPointer[Float32, MutAnyOrigin], dt: MutPointer[Float32, MutAnyOrigin],
+    b_in:Int32,l_in:Int32,nh_in:Int32,dip_in:Int32,col_angle_in:Int32,do_dt_in:Int32,
+):
     var b=Int(b_in);var l=Int(l_in);var m=b*l;var nh=Int(nh_in);var dip=Int(dip_in);var ca=Int(col_angle_in)
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell<m*M3_NUM_ROPE_ANGLES:
         var r=cell%M3_NUM_ROPE_ANGLES;var token=cell//M3_NUM_ROPE_ANGLES;var acc=Float32(0.0)
         for h in range(nh):
@@ -1246,7 +1587,7 @@ def mamba3_angle_reduce_kernel(
 # BITS CHANGE: d_rate and d_dt, so d_angle, d_dt_bias, d_dt_raw, the in_proj
 # dt and angle columns, d_W_in and through d_x every upstream gradient and
 # the optimizer state. One source serves the device columns (NVIDIA, AMD,
-# Metal; IDENTICAL and FAST on NVIDIA/AMD), the generated host column and the
+# Metal; IDENTICAL and FAST on NVIDIA/AMD), the host column and the
 # backward checks generated from it; both prefill-backward call sites and the
 # tail dump pass the chunk-sum scratch.
 # ---------------------------------------------------------------------------
@@ -1281,11 +1622,19 @@ def mamba3_angle_chunk_sum_kernel(
     sums: MutPointer[Float32, MutAnyOrigin], d_theta: MutPointer[Float32, MutAnyOrigin],
     b_in:Int32,l_in:Int32,nh_in:Int32,
 ):
+    mamba3_angle_chunk_sum_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), sums, d_theta, b_in, l_in, nh_in)
+
+
+@always_inline
+def mamba3_angle_chunk_sum_kernel_cell(gid_: Int,
+    sums: MutPointer[Float32, MutAnyOrigin], d_theta: MutPointer[Float32, MutAnyOrigin],
+    b_in:Int32,l_in:Int32,nh_in:Int32,
+):
     """One thread per (chain, chunk): the chunk's d_theta total, descending
     from +0.0. sums[chain * K + k], chain = (b * nh + h) * R + r."""
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in)
     var nk=(l+M3_ANGLE_SUFFIX_CHUNK-1)//M3_ANGLE_SUFFIX_CHUNK
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=b*nh*M3_NUM_ROPE_ANGLES*nk:return
     var k=cell%nk;var chain=cell//nk
     var r=chain%M3_NUM_ROPE_ANGLES;var bh=chain//M3_NUM_ROPE_ANGLES
@@ -1306,10 +1655,15 @@ def mamba3_angle_chunk_sum_kernel(
 
 
 def nn38_angle_chunk_seeds_kernel(sums: MutPointer[Float32, MutAnyOrigin], chains_in: Int32, nk_in: Int32):
+    nn38_angle_chunk_seeds_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), sums, chains_in, nk_in)
+
+
+@always_inline
+def nn38_angle_chunk_seeds_kernel_cell(gid_: Int, sums: MutPointer[Float32, MutAnyOrigin], chains_in: Int32, nk_in: Int32):
     """One owner per chain replaces each chunk total by its exclusive
     descending suffix. Read original total before overwriting its cell.
     The accumulator visits nk-1..k+1 exactly as each incumbent task did."""
-    var chain = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var chain = gid_
     if chain >= Int(chains_in):
         return
     var nk = Int(nk_in)
@@ -1326,12 +1680,20 @@ def mamba3_angle_suffix_kernel(
     carry_out: MutPointer[Float32, MutAnyOrigin], d_theta: MutPointer[Float32, MutAnyOrigin],
     sums: MutPointer[Float32, MutAnyOrigin], b_in:Int32,l_in:Int32,nh_in:Int32,
 ):
+    mamba3_angle_suffix_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), carry_out, d_theta, sums, b_in, l_in, nh_in)
+
+
+@always_inline
+def mamba3_angle_suffix_kernel_cell(gid_: Int,
+    carry_out: MutPointer[Float32, MutAnyOrigin], d_theta: MutPointer[Float32, MutAnyOrigin],
+    sums: MutPointer[Float32, MutAnyOrigin], b_in:Int32,l_in:Int32,nh_in:Int32,
+):
     """One thread per (chain, chunk): seed = the later chunks' totals
     folded descending from +0.0, then the chunk walked descending; each
     token's carry lands in carry_out (the d_rate buffer, [B, L, H, R])."""
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in)
     var nk=(l+M3_ANGLE_SUFFIX_CHUNK-1)//M3_ANGLE_SUFFIX_CHUNK
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=b*nh*M3_NUM_ROPE_ANGLES*nk:return
     var k=cell%nk;var chain=cell//nk
     var r=chain%M3_NUM_ROPE_ANGLES;var bh=chain//M3_NUM_ROPE_ANGLES
@@ -1359,11 +1721,20 @@ def mamba3_angle_suffix_dt_kernel(
     angle_raw: MutPointer[Float32, MutAnyOrigin], dt: MutPointer[Float32, MutAnyOrigin],
     m_in:Int32,nh_in:Int32,dip_in:Int32,col_angle_in:Int32,
 ):
+    mamba3_angle_suffix_dt_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_dt, d_rate, angle_raw, dt, m_in, nh_in, dip_in, col_angle_in)
+
+
+@always_inline
+def mamba3_angle_suffix_dt_kernel_cell(gid_: Int,
+    d_dt: MutPointer[Float32, MutAnyOrigin], d_rate: MutPointer[Float32, MutAnyOrigin],
+    angle_raw: MutPointer[Float32, MutAnyOrigin], dt: MutPointer[Float32, MutAnyOrigin],
+    m_in:Int32,nh_in:Int32,dip_in:Int32,col_angle_in:Int32,
+):
     """One thread per (token, head): d_dt = fold over r ascending of
     fma(carry, rate, acc) from +0.0, then the row's carries become
     d_rate = carry * dt in place (this thread alone reads and writes them)."""
     var m=Int(m_in);var nh=Int(nh_in);var dip=Int(dip_in);var ca=Int(col_angle_in)
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=m*nh:return
     var token=cell//nh
     var dtv=ftz(dt.unsafe_load(cell))
@@ -1384,15 +1755,79 @@ def mamba3_backward_angle_into(
     """`sums` holds `mamba3_angle_suffix_sums_cells(b, l, nh)` floats."""
     var nk=(l+M3_ANGLE_SUFFIX_CHUNK-1)//M3_ANGLE_SUFFIX_CHUNK
     var work=b*dims.nheads*M3_NUM_ROPE_ANGLES*nk
-    ctx.enqueue_function[mamba3_angle_chunk_sum_kernel](sums.unsafe_ptr(),d_theta.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(work),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l19_a0 = sums.unsafe_ptr()
+        var _l19_a1 = d_theta.unsafe_ptr()
+        var _l19_a2 = Int32(b)
+        var _l19_a3 = Int32(l)
+        var _l19_a4 = Int32(dims.nheads)
+        def _launch_19(gid_: Int) {imm _l19_a0, imm _l19_a1, imm _l19_a2, imm _l19_a3, imm _l19_a4}:
+            mamba3_angle_chunk_sum_kernel_cell(gid_, _l19_a0, _l19_a1, _l19_a2, _l19_a3, _l19_a4)
+        host_launch(_launch_19, launch_count((_grid(work),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_angle_chunk_sum_kernel](sums.unsafe_ptr(),d_theta.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(work),1,1),block_dim=(M3_BWD_TPB,1,1))
     comptime if IDN_M3_ANGLE_CARRY_CACHE:
         var chains=b*dims.nheads*M3_NUM_ROPE_ANGLES
-        ctx.enqueue_function[nn38_angle_chunk_seeds_kernel](sums.unsafe_ptr(),Int32(chains),Int32(nk),grid_dim=(_grid(chains),1,1),block_dim=(M3_BWD_TPB,1,1))
-    ctx.enqueue_function[mamba3_angle_suffix_kernel](d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),sums.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(work),1,1),block_dim=(M3_BWD_TPB,1,1))
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l20_a0 = sums.unsafe_ptr()
+            var _l20_a1 = Int32(chains)
+            var _l20_a2 = Int32(nk)
+            def _launch_20(gid_: Int) {imm _l20_a0, imm _l20_a1, imm _l20_a2}:
+                nn38_angle_chunk_seeds_kernel_cell(gid_, _l20_a0, _l20_a1, _l20_a2)
+            host_launch(_launch_20, launch_count((_grid(chains),1,1), (M3_BWD_TPB,1,1)), 0)
+        else:
+            ctx.enqueue_function[nn38_angle_chunk_seeds_kernel](sums.unsafe_ptr(),Int32(chains),Int32(nk),grid_dim=(_grid(chains),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l21_a0 = d_rate.unsafe_ptr()
+        var _l21_a1 = d_theta.unsafe_ptr()
+        var _l21_a2 = sums.unsafe_ptr()
+        var _l21_a3 = Int32(b)
+        var _l21_a4 = Int32(l)
+        var _l21_a5 = Int32(dims.nheads)
+        def _launch_21(gid_: Int) {imm _l21_a0, imm _l21_a1, imm _l21_a2, imm _l21_a3, imm _l21_a4, imm _l21_a5}:
+            mamba3_angle_suffix_kernel_cell(gid_, _l21_a0, _l21_a1, _l21_a2, _l21_a3, _l21_a4, _l21_a5)
+        host_launch(_launch_21, launch_count((_grid(work),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_angle_suffix_kernel](d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),sums.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),grid_dim=(_grid(work),1,1),block_dim=(M3_BWD_TPB,1,1))
     var m=b*l
-    ctx.enqueue_function[mamba3_angle_suffix_dt_kernel](d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(m),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),grid_dim=(_grid(m*dims.nheads),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l22_a0 = d_dt.unsafe_ptr()
+        var _l22_a1 = d_rate.unsafe_ptr()
+        var _l22_a2 = in_proj.unsafe_ptr()
+        var _l22_a3 = dt.unsafe_ptr()
+        var _l22_a4 = Int32(m)
+        var _l22_a5 = Int32(dims.nheads)
+        var _l22_a6 = Int32(dims.d_in_proj())
+        var _l22_a7 = Int32(dims.col_angle())
+        def _launch_22(gid_: Int) {imm _l22_a0, imm _l22_a1, imm _l22_a2, imm _l22_a3, imm _l22_a4, imm _l22_a5, imm _l22_a6, imm _l22_a7}:
+            mamba3_angle_suffix_dt_kernel_cell(gid_, _l22_a0, _l22_a1, _l22_a2, _l22_a3, _l22_a4, _l22_a5, _l22_a6, _l22_a7)
+        host_launch(_launch_22, launch_count((_grid(m*dims.nheads),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_angle_suffix_dt_kernel](d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(m),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),grid_dim=(_grid(m*dims.nheads),1,1),block_dim=(M3_BWD_TPB,1,1))
     # d_angle half only (do_dt = 0): it reads the finished d_rate.
-    ctx.enqueue_function[mamba3_angle_reduce_kernel](d_angle.unsafe_ptr(),d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),Int32(0),grid_dim=(_grid(m*M3_NUM_ROPE_ANGLES),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l23_a0 = d_angle.unsafe_ptr()
+        var _l23_a1 = d_dt.unsafe_ptr()
+        var _l23_a2 = d_rate.unsafe_ptr()
+        var _l23_a3 = d_theta.unsafe_ptr()
+        var _l23_a4 = in_proj.unsafe_ptr()
+        var _l23_a5 = dt.unsafe_ptr()
+        var _l23_a6 = Int32(b)
+        var _l23_a7 = Int32(l)
+        var _l23_a8 = Int32(dims.nheads)
+        var _l23_a9 = Int32(dims.d_in_proj())
+        var _l23_a10 = Int32(dims.col_angle())
+        var _l23_a11 = Int32(0)
+        def _launch_23(gid_: Int) {imm _l23_a0, imm _l23_a1, imm _l23_a2, imm _l23_a3, imm _l23_a4, imm _l23_a5, imm _l23_a6, imm _l23_a7, imm _l23_a8, imm _l23_a9, imm _l23_a10, imm _l23_a11}:
+            mamba3_angle_reduce_kernel_cell(gid_, _l23_a0, _l23_a1, _l23_a2, _l23_a3, _l23_a4, _l23_a5, _l23_a6, _l23_a7, _l23_a8, _l23_a9, _l23_a10, _l23_a11)
+        host_launch(_launch_23, launch_count((_grid(m*M3_NUM_ROPE_ANGLES),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_angle_reduce_kernel](d_angle.unsafe_ptr(),d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),Int32(0),grid_dim=(_grid(m*M3_NUM_ROPE_ANGLES),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 4f8466c7ca.
@@ -1416,9 +1851,26 @@ def mamba3_dt_softplus_partial_kernel(
     dip_in: Int32,
     col_dt_in: Int32,
 ):
+    mamba3_dt_softplus_partial_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_dt_total, d_dt_raw, d_dt_bias_rows, d_dt_current, d_dt_angle, in_proj, dt_bias, cells_in, nh_in, dip_in, col_dt_in)
+
+
+@always_inline
+def mamba3_dt_softplus_partial_kernel_cell(gid_: Int,
+    d_dt_total: MutPointer[Float32, MutAnyOrigin],
+    d_dt_raw: MutPointer[Float32, MutAnyOrigin],
+    d_dt_bias_rows: MutPointer[Float32, MutAnyOrigin],
+    d_dt_current: MutPointer[Float32, MutAnyOrigin],
+    d_dt_angle: MutPointer[Float32, MutAnyOrigin],
+    in_proj: MutPointer[Float32, MutAnyOrigin],
+    dt_bias: MutPointer[Float32, MutAnyOrigin],
+    cells_in: Int32,
+    nh_in: Int32,
+    dip_in: Int32,
+    col_dt_in: Int32,
+):
     """Join available dt legs and apply S6 softplus' derivative."""
     var cells=Int(cells_in);var nh=Int(nh_in);var dip=Int(dip_in);var col=Int(col_dt_in)
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=cells:return
     var token=cell//nh;var h=cell%nh
     var total=ftz(ftz(d_dt_current.unsafe_load(cell))+ftz(d_dt_angle.unsafe_load(cell)))
@@ -1439,7 +1891,24 @@ def mamba3_backward_dt_partial_into(
     m:Int,dims:Mamba3Dims,
 ) raises:
     var cells=m*dims.nheads
-    ctx.enqueue_function[mamba3_dt_softplus_partial_kernel](d_dt_total.unsafe_ptr(),d_dt_raw.unsafe_ptr(),d_dt_bias_rows.unsafe_ptr(),d_dt_current.unsafe_ptr(),d_dt_angle.unsafe_ptr(),in_proj.unsafe_ptr(),dt_bias.unsafe_ptr(),Int32(cells),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_dt()),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l24_a0 = d_dt_total.unsafe_ptr()
+        var _l24_a1 = d_dt_raw.unsafe_ptr()
+        var _l24_a2 = d_dt_bias_rows.unsafe_ptr()
+        var _l24_a3 = d_dt_current.unsafe_ptr()
+        var _l24_a4 = d_dt_angle.unsafe_ptr()
+        var _l24_a5 = in_proj.unsafe_ptr()
+        var _l24_a6 = dt_bias.unsafe_ptr()
+        var _l24_a7 = Int32(cells)
+        var _l24_a8 = Int32(dims.nheads)
+        var _l24_a9 = Int32(dims.d_in_proj())
+        var _l24_a10 = Int32(dims.col_dt())
+        def _launch_24(gid_: Int) {imm _l24_a0, imm _l24_a1, imm _l24_a2, imm _l24_a3, imm _l24_a4, imm _l24_a5, imm _l24_a6, imm _l24_a7, imm _l24_a8, imm _l24_a9, imm _l24_a10}:
+            mamba3_dt_softplus_partial_kernel_cell(gid_, _l24_a0, _l24_a1, _l24_a2, _l24_a3, _l24_a4, _l24_a5, _l24_a6, _l24_a7, _l24_a8, _l24_a9, _l24_a10)
+        host_launch(_launch_24, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 55)
+    else:
+        ctx.enqueue_function[mamba3_dt_softplus_partial_kernel](d_dt_total.unsafe_ptr(),d_dt_raw.unsafe_ptr(),d_dt_bias_rows.unsafe_ptr(),d_dt_current.unsafe_ptr(),d_dt_angle.unsafe_ptr(),in_proj.unsafe_ptr(),dt_bias.unsafe_ptr(),Int32(cells),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_dt()),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_s16_dseg_kernel(
@@ -1447,8 +1916,17 @@ def mamba3_s16_dseg_kernel(
     q:MutPointer[Float32,MutAnyOrigin],k:MutPointer[Float32,MutAnyOrigin],v:MutPointer[Float32,MutAnyOrigin],
     b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
 ):
+    mamba3_s16_dseg_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_seg, d_y, q, k, v, b_in, l_in, nh_in, qs_in)
+
+
+@always_inline
+def mamba3_s16_dseg_kernel_cell(gid_: Int,
+    d_seg:MutPointer[Float32,MutAnyOrigin],d_y:MutPointer[Float32,MutAnyOrigin],
+    q:MutPointer[Float32,MutAnyOrigin],k:MutPointer[Float32,MutAnyOrigin],v:MutPointer[Float32,MutAnyOrigin],
+    b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
+):
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in);var qs=Int(qs_in);var nc=(l+qs-1)//qs
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=b*nc*nh*qs*qs:return
     var j=cell%qs;var z=cell//qs;var i=z%qs;z=z//qs;var h=z%nh;z=z//nh;var c=z%nc;var bb=z//nc
     var ti=c*qs+i;var tj=c*qs+j
@@ -1468,8 +1946,16 @@ def mamba3_seg_to_adt_kernel(
     d_adt:MutPointer[Float32,MutAnyOrigin],d_seg:MutPointer[Float32,MutAnyOrigin],seg:MutPointer[Float32,MutAnyOrigin],
     b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
 ):
+    mamba3_seg_to_adt_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_adt, d_seg, seg, b_in, l_in, nh_in, qs_in)
+
+
+@always_inline
+def mamba3_seg_to_adt_kernel_cell(gid_: Int,
+    d_adt:MutPointer[Float32,MutAnyOrigin],d_seg:MutPointer[Float32,MutAnyOrigin],seg:MutPointer[Float32,MutAnyOrigin],
+    b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
+):
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in);var qs=Int(qs_in);var nc=(l+qs-1)//qs
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=b*l*nh:return
     var h=cell%nh;var token=(cell//nh)%l;var bb=cell//(nh*l);var c=token//qs;var s=token%qs;var acc=Float32(0.0)
     for i in range(s,qs):
@@ -1486,8 +1972,36 @@ def mamba3_backward_seg_adt_into(
     b:Int,l:Int,dims:Mamba3Dims,qs:Int,
 ) raises:
     var nc=(l+qs-1)//qs;var segcells=b*nc*dims.nheads*qs*qs;var hcells=b*l*dims.nheads
-    ctx.enqueue_function[mamba3_s16_dseg_kernel](d_seg.unsafe_ptr(),d_y.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(segcells),1,1),block_dim=(M3_BWD_TPB,1,1))
-    ctx.enqueue_function[mamba3_seg_to_adt_kernel](d_adt.unsafe_ptr(),d_seg.unsafe_ptr(),seg.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(hcells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l25_a0 = d_seg.unsafe_ptr()
+        var _l25_a1 = d_y.unsafe_ptr()
+        var _l25_a2 = q.unsafe_ptr()
+        var _l25_a3 = k.unsafe_ptr()
+        var _l25_a4 = v.unsafe_ptr()
+        var _l25_a5 = Int32(b)
+        var _l25_a6 = Int32(l)
+        var _l25_a7 = Int32(dims.nheads)
+        var _l25_a8 = Int32(qs)
+        def _launch_25(gid_: Int) {imm _l25_a0, imm _l25_a1, imm _l25_a2, imm _l25_a3, imm _l25_a4, imm _l25_a5, imm _l25_a6, imm _l25_a7, imm _l25_a8}:
+            mamba3_s16_dseg_kernel_cell(gid_, _l25_a0, _l25_a1, _l25_a2, _l25_a3, _l25_a4, _l25_a5, _l25_a6, _l25_a7, _l25_a8)
+        host_launch(_launch_25, launch_count((_grid(segcells),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_s16_dseg_kernel](d_seg.unsafe_ptr(),d_y.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(segcells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l26_a0 = d_adt.unsafe_ptr()
+        var _l26_a1 = d_seg.unsafe_ptr()
+        var _l26_a2 = seg.unsafe_ptr()
+        var _l26_a3 = Int32(b)
+        var _l26_a4 = Int32(l)
+        var _l26_a5 = Int32(dims.nheads)
+        var _l26_a6 = Int32(qs)
+        def _launch_26(gid_: Int) {imm _l26_a0, imm _l26_a1, imm _l26_a2, imm _l26_a3, imm _l26_a4, imm _l26_a5, imm _l26_a6}:
+            mamba3_seg_to_adt_kernel_cell(gid_, _l26_a0, _l26_a1, _l26_a2, _l26_a3, _l26_a4, _l26_a5, _l26_a6)
+        host_launch(_launch_26, launch_count((_grid(hcells),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_seg_to_adt_kernel](d_adt.unsafe_ptr(),d_seg.unsafe_ptr(),seg.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(hcells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_adt_product_backward_kernel(
@@ -1496,7 +2010,17 @@ def mamba3_adt_product_backward_kernel(
     a:MutPointer[Float32,MutAnyOrigin],dt:MutPointer[Float32,MutAnyOrigin],
     d_dt_available:MutPointer[Float32,MutAnyOrigin],cells_in:Int32,
 ):
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    mamba3_adt_product_backward_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_a, d_dt_from_adt, d_dt_with_seg, d_adt, a, dt, d_dt_available, cells_in)
+
+
+@always_inline
+def mamba3_adt_product_backward_kernel_cell(gid_: Int,
+    d_a:MutPointer[Float32,MutAnyOrigin],d_dt_from_adt:MutPointer[Float32,MutAnyOrigin],
+    d_dt_with_seg:MutPointer[Float32,MutAnyOrigin],d_adt:MutPointer[Float32,MutAnyOrigin],
+    a:MutPointer[Float32,MutAnyOrigin],dt:MutPointer[Float32,MutAnyOrigin],
+    d_dt_available:MutPointer[Float32,MutAnyOrigin],cells_in:Int32,
+):
+    var cell = gid_
     if cell>=Int(cells_in):return
     var da_dt=ftz(d_adt.unsafe_load(cell));var av=ftz(a.unsafe_load(cell));var dtv=ftz(dt.unsafe_load(cell))
     var da=ftz(identical_mul(da_dt,dtv));var ddt=ftz(identical_mul(da_dt,av))
@@ -1508,12 +2032,31 @@ def mamba3_backward_adt_product_into(
     ctx:DeviceContext,mut d_a:DeviceBuffer[DType.float32],mut d_dt_from_adt:DeviceBuffer[DType.float32],mut d_dt_with_seg:DeviceBuffer[DType.float32],
     mut d_adt:DeviceBuffer[DType.float32],mut a:DeviceBuffer[DType.float32],mut dt:DeviceBuffer[DType.float32],mut d_dt_available:DeviceBuffer[DType.float32],cells:Int,
 ) raises:
-    ctx.enqueue_function[mamba3_adt_product_backward_kernel](d_a.unsafe_ptr(),d_dt_from_adt.unsafe_ptr(),d_dt_with_seg.unsafe_ptr(),d_adt.unsafe_ptr(),a.unsafe_ptr(),dt.unsafe_ptr(),d_dt_available.unsafe_ptr(),Int32(cells),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l27_a0 = d_a.unsafe_ptr()
+        var _l27_a1 = d_dt_from_adt.unsafe_ptr()
+        var _l27_a2 = d_dt_with_seg.unsafe_ptr()
+        var _l27_a3 = d_adt.unsafe_ptr()
+        var _l27_a4 = a.unsafe_ptr()
+        var _l27_a5 = dt.unsafe_ptr()
+        var _l27_a6 = d_dt_available.unsafe_ptr()
+        var _l27_a7 = Int32(cells)
+        def _launch_27(gid_: Int) {imm _l27_a0, imm _l27_a1, imm _l27_a2, imm _l27_a3, imm _l27_a4, imm _l27_a5, imm _l27_a6, imm _l27_a7}:
+            mamba3_adt_product_backward_kernel_cell(gid_, _l27_a0, _l27_a1, _l27_a2, _l27_a3, _l27_a4, _l27_a5, _l27_a6, _l27_a7)
+        host_launch(_launch_27, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 24)
+    else:
+        ctx.enqueue_function[mamba3_adt_product_backward_kernel](d_a.unsafe_ptr(),d_dt_from_adt.unsafe_ptr(),d_dt_with_seg.unsafe_ptr(),d_adt.unsafe_ptr(),a.unsafe_ptr(),dt.unsafe_ptr(),d_dt_available.unsafe_ptr(),Int32(cells),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_a_heavy_tail_backward_kernel(d_raw:MutPointer[Float32,MutAnyOrigin],d_a:MutPointer[Float32,MutAnyOrigin],in_proj:MutPointer[Float32,MutAnyOrigin],cells_in:Int32,nh_in:Int32,dip_in:Int32,col_a_in:Int32):
+    mamba3_a_heavy_tail_backward_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_raw, d_a, in_proj, cells_in, nh_in, dip_in, col_a_in)
+
+
+@always_inline
+def mamba3_a_heavy_tail_backward_kernel_cell(gid_: Int, d_raw:MutPointer[Float32,MutAnyOrigin],d_a:MutPointer[Float32,MutAnyOrigin],in_proj:MutPointer[Float32,MutAnyOrigin],cells_in:Int32,nh_in:Int32,dip_in:Int32,col_a_in:Int32):
     """Reverse S5 heavy-tail and its upper clamp; one owner per packed A cell."""
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=Int(cells_in):return
     var nh=Int(nh_in);var token=cell//nh;var h=cell%nh;var raw=ftz(in_proj.unsafe_load(token*Int(dip_in)+Int(col_a_in)+h));var prime=Float32(1.0);var ht:Float32
     if raw>=Float32(0.0):
@@ -1528,11 +2071,29 @@ def mamba3_a_heavy_tail_backward_kernel(d_raw:MutPointer[Float32,MutAnyOrigin],d
 
 def mamba3_backward_a_heavy_tail_into(ctx:DeviceContext,mut d_raw:DeviceBuffer[DType.float32],mut d_a:DeviceBuffer[DType.float32],mut in_proj:DeviceBuffer[DType.float32],m:Int,dims:Mamba3Dims) raises:
     var cells=m*dims.nheads
-    ctx.enqueue_function[mamba3_a_heavy_tail_backward_kernel](d_raw.unsafe_ptr(),d_a.unsafe_ptr(),in_proj.unsafe_ptr(),Int32(cells),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_a()),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l28_a0 = d_raw.unsafe_ptr()
+        var _l28_a1 = d_a.unsafe_ptr()
+        var _l28_a2 = in_proj.unsafe_ptr()
+        var _l28_a3 = Int32(cells)
+        var _l28_a4 = Int32(dims.nheads)
+        var _l28_a5 = Int32(dims.d_in_proj())
+        var _l28_a6 = Int32(dims.col_a())
+        def _launch_28(gid_: Int) {imm _l28_a0, imm _l28_a1, imm _l28_a2, imm _l28_a3, imm _l28_a4, imm _l28_a5, imm _l28_a6}:
+            mamba3_a_heavy_tail_backward_kernel_cell(gid_, _l28_a0, _l28_a1, _l28_a2, _l28_a3, _l28_a4, _l28_a5, _l28_a6)
+        host_launch(_launch_28, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 35)
+    else:
+        ctx.enqueue_function[mamba3_a_heavy_tail_backward_kernel](d_raw.unsafe_ptr(),d_a.unsafe_ptr(),in_proj.unsafe_ptr(),Int32(cells),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_a()),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_bcnorm_backward_kernel(dx:MutPointer[Float32,MutAnyOrigin],dwrow:MutPointer[Float32,MutAnyOrigin],dy:MutPointer[Float32,MutAnyOrigin],raw:MutPointer[Float32,MutAnyOrigin],weight:MutPointer[Float32,MutAnyOrigin],m_in:Int32,nh_in:Int32,dip_in:Int32,col_in:Int32):
-    var t=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    mamba3_bcnorm_backward_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), dx, dwrow, dy, raw, weight, m_in, nh_in, dip_in, col_in)
+
+
+@always_inline
+def mamba3_bcnorm_backward_kernel_cell(gid_: Int, dx:MutPointer[Float32,MutAnyOrigin],dwrow:MutPointer[Float32,MutAnyOrigin],dy:MutPointer[Float32,MutAnyOrigin],raw:MutPointer[Float32,MutAnyOrigin],weight:MutPointer[Float32,MutAnyOrigin],m_in:Int32,nh_in:Int32,dip_in:Int32,col_in:Int32):
+    var t = gid_
     if t>=Int(m_in):return
     var ss=Float32(0.0)
     for n in range(M3_D_STATE):
@@ -1552,7 +2113,22 @@ def mamba3_bcnorm_backward_kernel(dx:MutPointer[Float32,MutAnyOrigin],dwrow:MutP
 
 
 def mamba3_backward_bcnorm_into(ctx:DeviceContext,mut dx:DeviceBuffer[DType.float32],mut dwrow:DeviceBuffer[DType.float32],mut dy:DeviceBuffer[DType.float32],mut raw:DeviceBuffer[DType.float32],mut weight:DeviceBuffer[DType.float32],m:Int,dims:Mamba3Dims,col:Int) raises:
-    ctx.enqueue_function[mamba3_bcnorm_backward_kernel](dx.unsafe_ptr(),dwrow.unsafe_ptr(),dy.unsafe_ptr(),raw.unsafe_ptr(),weight.unsafe_ptr(),Int32(m),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(col),grid_dim=(_grid(m),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l29_a0 = dx.unsafe_ptr()
+        var _l29_a1 = dwrow.unsafe_ptr()
+        var _l29_a2 = dy.unsafe_ptr()
+        var _l29_a3 = raw.unsafe_ptr()
+        var _l29_a4 = weight.unsafe_ptr()
+        var _l29_a5 = Int32(m)
+        var _l29_a6 = Int32(dims.nheads)
+        var _l29_a7 = Int32(dims.d_in_proj())
+        var _l29_a8 = Int32(col)
+        def _launch_29(gid_: Int) {imm _l29_a0, imm _l29_a1, imm _l29_a2, imm _l29_a3, imm _l29_a4, imm _l29_a5, imm _l29_a6, imm _l29_a7, imm _l29_a8}:
+            mamba3_bcnorm_backward_kernel_cell(gid_, _l29_a0, _l29_a1, _l29_a2, _l29_a3, _l29_a4, _l29_a5, _l29_a6, _l29_a7, _l29_a8)
+        host_launch(_launch_29, launch_count((_grid(m),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_bcnorm_backward_kernel](dx.unsafe_ptr(),dwrow.unsafe_ptr(),dy.unsafe_ptr(),raw.unsafe_ptr(),weight.unsafe_ptr(),Int32(m),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(col),grid_dim=(_grid(m),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_pack_in_proj_backward_kernel(
@@ -1570,8 +2146,27 @@ def mamba3_pack_in_proj_backward_kernel(
     nh_in: Int32,
     dip_in: Int32,
 ):
+    mamba3_pack_in_proj_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), packed, dz, dx, db, dc, ddt, da, dtrap, dangle, cells_in, di_in, nh_in, dip_in)
+
+
+@always_inline
+def mamba3_pack_in_proj_backward_kernel_cell(gid_: Int,
+    packed: MutPointer[Float32, MutAnyOrigin],
+    dz: MutPointer[Float32, MutAnyOrigin],
+    dx: MutPointer[Float32, MutAnyOrigin],
+    db: MutPointer[Float32, MutAnyOrigin],
+    dc: MutPointer[Float32, MutAnyOrigin],
+    ddt: MutPointer[Float32, MutAnyOrigin],
+    da: MutPointer[Float32, MutAnyOrigin],
+    dtrap: MutPointer[Float32, MutAnyOrigin],
+    dangle: MutPointer[Float32, MutAnyOrigin],
+    cells_in: Int32,
+    di_in: Int32,
+    nh_in: Int32,
+    dip_in: Int32,
+):
     """Pack the eight split adjoints in the normative projection order."""
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= Int(cells_in):
         return
     var dip = Int(dip_in)
@@ -1617,13 +2212,32 @@ def mamba3_backward_pack_in_proj_into(
     dims: Mamba3Dims,
 ) raises:
     var cells = m * dims.d_in_proj()
-    ctx.enqueue_function[mamba3_pack_in_proj_backward_kernel](
-        packed.unsafe_ptr(), dz.unsafe_ptr(), dx.unsafe_ptr(), db.unsafe_ptr(),
-        dc.unsafe_ptr(), ddt.unsafe_ptr(), da.unsafe_ptr(), dtrap.unsafe_ptr(),
-        dangle.unsafe_ptr(), Int32(cells), Int32(dims.d_inner),
-        Int32(dims.nheads), Int32(dims.d_in_proj()),
-        grid_dim=(_grid(cells), 1, 1), block_dim=(M3_BWD_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l30_a0 = packed.unsafe_ptr()
+        var _l30_a1 = dz.unsafe_ptr()
+        var _l30_a2 = dx.unsafe_ptr()
+        var _l30_a3 = db.unsafe_ptr()
+        var _l30_a4 = dc.unsafe_ptr()
+        var _l30_a5 = ddt.unsafe_ptr()
+        var _l30_a6 = da.unsafe_ptr()
+        var _l30_a7 = dtrap.unsafe_ptr()
+        var _l30_a8 = dangle.unsafe_ptr()
+        var _l30_a9 = Int32(cells)
+        var _l30_a10 = Int32(dims.d_inner)
+        var _l30_a11 = Int32(dims.nheads)
+        var _l30_a12 = Int32(dims.d_in_proj())
+        def _launch_30(gid_: Int) {imm _l30_a0, imm _l30_a1, imm _l30_a2, imm _l30_a3, imm _l30_a4, imm _l30_a5, imm _l30_a6, imm _l30_a7, imm _l30_a8, imm _l30_a9, imm _l30_a10, imm _l30_a11, imm _l30_a12}:
+            mamba3_pack_in_proj_backward_kernel_cell(gid_, _l30_a0, _l30_a1, _l30_a2, _l30_a3, _l30_a4, _l30_a5, _l30_a6, _l30_a7, _l30_a8, _l30_a9, _l30_a10, _l30_a11, _l30_a12)
+        host_launch(_launch_30, launch_count((_grid(cells), 1, 1), (M3_BWD_TPB, 1, 1)), 31)
+    else:
+        ctx.enqueue_function[mamba3_pack_in_proj_backward_kernel](
+            packed.unsafe_ptr(), dz.unsafe_ptr(), dx.unsafe_ptr(), db.unsafe_ptr(),
+            dc.unsafe_ptr(), ddt.unsafe_ptr(), da.unsafe_ptr(), dtrap.unsafe_ptr(),
+            dangle.unsafe_ptr(), Int32(cells), Int32(dims.d_inner),
+            Int32(dims.nheads), Int32(dims.d_in_proj()),
+            grid_dim=(_grid(cells), 1, 1), block_dim=(M3_BWD_TPB, 1, 1),
+        )
 
 
 def mamba3_block_norm_backward_kernel(
@@ -1636,8 +2250,22 @@ def mamba3_block_norm_backward_kernel(
     m_in: Int32,
     width_in: Int32,
 ):
+    mamba3_block_norm_backward_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dx, dw_rows, dy, x, sumsq, weight, m_in, width_in)
+
+
+@always_inline
+def mamba3_block_norm_backward_kernel_cell(gid_: Int,
+    dx: MutPointer[Float32, MutAnyOrigin],
+    dw_rows: MutPointer[Float32, MutAnyOrigin],
+    dy: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    sumsq: MutPointer[Float32, MutAnyOrigin],
+    weight: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    width_in: Int32,
+):
     """Reverse the block RMSNorm; one owner serially folds each row."""
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var row = gid_
     var m = Int(m_in)
     var width = Int(width_in)
     if row >= m:
@@ -1677,7 +2305,16 @@ def mamba3_residual_join_kernel(
     residual_cotangent: MutPointer[Float32, MutAnyOrigin],
     cells_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    mamba3_residual_join_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dx, residual_cotangent, cells_in)
+
+
+@always_inline
+def mamba3_residual_join_kernel_cell(gid_: Int,
+    dx: MutPointer[Float32, MutAnyOrigin],
+    residual_cotangent: MutPointer[Float32, MutAnyOrigin],
+    cells_in: Int32,
+):
+    var cell = gid_
     if cell < Int(cells_in):
         dx.unsafe_store(cell, ftz(
             ftz(dx.unsafe_load(cell))
@@ -1697,18 +2334,41 @@ def mamba3_backward_block_norm_into(
     m: Int,
     dims: Mamba3Dims,
 ) raises:
-    ctx.enqueue_function[mamba3_block_norm_backward_kernel](
-        dx.unsafe_ptr(), dw_rows.unsafe_ptr(), dy.unsafe_ptr(), x.unsafe_ptr(),
-        sumsq.unsafe_ptr(), weight.unsafe_ptr(), Int32(m),
-        Int32(dims.d_model), grid_dim=(_grid(m), 1, 1),
-        block_dim=(M3_BWD_TPB, 1, 1),
-    )
-    ctx.enqueue_function[mamba3_residual_join_kernel](
-        dx.unsafe_ptr(), residual_cotangent.unsafe_ptr(),
-        Int32(m * dims.d_model),
-        grid_dim=(_grid(m * dims.d_model), 1, 1),
-        block_dim=(M3_BWD_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l31_a0 = dx.unsafe_ptr()
+        var _l31_a1 = dw_rows.unsafe_ptr()
+        var _l31_a2 = dy.unsafe_ptr()
+        var _l31_a3 = x.unsafe_ptr()
+        var _l31_a4 = sumsq.unsafe_ptr()
+        var _l31_a5 = weight.unsafe_ptr()
+        var _l31_a6 = Int32(m)
+        var _l31_a7 = Int32(dims.d_model)
+        def _launch_31(gid_: Int) {imm _l31_a0, imm _l31_a1, imm _l31_a2, imm _l31_a3, imm _l31_a4, imm _l31_a5, imm _l31_a6, imm _l31_a7}:
+            mamba3_block_norm_backward_kernel_cell(gid_, _l31_a0, _l31_a1, _l31_a2, _l31_a3, _l31_a4, _l31_a5, _l31_a6, _l31_a7)
+        host_launch(_launch_31, launch_count((_grid(m), 1, 1), (M3_BWD_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_block_norm_backward_kernel](
+            dx.unsafe_ptr(), dw_rows.unsafe_ptr(), dy.unsafe_ptr(), x.unsafe_ptr(),
+            sumsq.unsafe_ptr(), weight.unsafe_ptr(), Int32(m),
+            Int32(dims.d_model), grid_dim=(_grid(m), 1, 1),
+            block_dim=(M3_BWD_TPB, 1, 1),
+        )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l32_a0 = dx.unsafe_ptr()
+        var _l32_a1 = residual_cotangent.unsafe_ptr()
+        var _l32_a2 = Int32(m * dims.d_model)
+        def _launch_32(gid_: Int) {imm _l32_a0, imm _l32_a1, imm _l32_a2}:
+            mamba3_residual_join_kernel_cell(gid_, _l32_a0, _l32_a1, _l32_a2)
+        host_launch(_launch_32, launch_count((_grid(m * dims.d_model), 1, 1), (M3_BWD_TPB, 1, 1)), 12)
+    else:
+        ctx.enqueue_function[mamba3_residual_join_kernel](
+            dx.unsafe_ptr(), residual_cotangent.unsafe_ptr(),
+            Int32(m * dims.d_model),
+            grid_dim=(_grid(m * dims.d_model), 1, 1),
+            block_dim=(M3_BWD_TPB, 1, 1),
+        )
 
 
 def mamba3_s17_reverse_state_kernel(
@@ -1716,9 +2376,18 @@ def mamba3_s17_reverse_state_kernel(
     d_y:MutPointer[Float32,MutAnyOrigin],q:MutPointer[Float32,MutAnyOrigin],dacs:MutPointer[Float32,MutAnyOrigin],
     b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
 ):
+    mamba3_s17_reverse_state_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_state_direct, d_state_total, d_initial, d_y, q, dacs, b_in, l_in, nh_in, qs_in)
+
+
+@always_inline
+def mamba3_s17_reverse_state_kernel_cell(gid_: Int,
+    d_state_direct:MutPointer[Float32,MutAnyOrigin],d_state_total:MutPointer[Float32,MutAnyOrigin],d_initial:MutPointer[Float32,MutAnyOrigin],
+    d_y:MutPointer[Float32,MutAnyOrigin],q:MutPointer[Float32,MutAnyOrigin],dacs:MutPointer[Float32,MutAnyOrigin],
+    b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
+):
     """Direct S17 readout adjoint plus descending chunk-state carry."""
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in);var qs=Int(qs_in);var nc=(l+qs-1)//qs
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=b*nh*M3_HEADDIM*M3_D_STATE:return
     var n=cell%M3_D_STATE;var z=cell//M3_D_STATE;var p=z%M3_HEADDIM;z=z//M3_HEADDIM;var h=z%nh;var bb=z//nh
     var carry=Float32(0.0)
@@ -1744,7 +2413,11 @@ def mamba3_backward_s17_state_into(
     mut d_y:DeviceBuffer[DType.float32],mut q:DeviceBuffer[DType.float32],mut dacs:DeviceBuffer[DType.float32],b:Int,l:Int,dims:Mamba3Dims,qs:Int,
 ) raises:
     var cells=b*dims.nheads*M3_HEADDIM*M3_D_STATE
-    ctx.enqueue_function[mamba3_s17_reverse_state_kernel](d_direct.unsafe_ptr(),d_total.unsafe_ptr(),d_initial.unsafe_ptr(),d_y.unsafe_ptr(),q.unsafe_ptr(),dacs.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        mamba3_s17_reverse_state_host(d_direct.unsafe_ptr(), d_total.unsafe_ptr(), d_initial.unsafe_ptr(), d_y.unsafe_ptr(), q.unsafe_ptr(), dacs.unsafe_ptr(), Int32(b), Int32(l), Int32(dims.nheads), Int32(qs), grid_dim=(_grid(cells),1,1), block_dim=(M3_BWD_TPB,1,1))
+    else:
+        ctx.enqueue_function[mamba3_s17_reverse_state_kernel](d_direct.unsafe_ptr(),d_total.unsafe_ptr(),d_initial.unsafe_ptr(),d_y.unsafe_ptr(),q.unsafe_ptr(),dacs.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 #: lane/fx-mamba3-s17-fold (2026-11-18): MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE,
@@ -1854,8 +2527,19 @@ def mamba3_s17_operands_kernel(
     dacs:MutPointer[Float32,MutAnyOrigin],states:MutPointer[Float32,MutAnyOrigin],d_states:MutPointer[Float32,MutAnyOrigin],
     b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
 ):
+    mamba3_s17_operands_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_q_read, d_dacs_read, d_k_rec, d_v_rec, d_dacs_rec, d_y, q, k, v, dacs, states, d_states, b_in, l_in, nh_in, qs_in)
+
+
+@always_inline
+def mamba3_s17_operands_kernel_cell(gid_: Int,
+    d_q_read:MutPointer[Float32,MutAnyOrigin],d_dacs_read:MutPointer[Float32,MutAnyOrigin],
+    d_k_rec:MutPointer[Float32,MutAnyOrigin],d_v_rec:MutPointer[Float32,MutAnyOrigin],d_dacs_rec:MutPointer[Float32,MutAnyOrigin],
+    d_y:MutPointer[Float32,MutAnyOrigin],q:MutPointer[Float32,MutAnyOrigin],k:MutPointer[Float32,MutAnyOrigin],v:MutPointer[Float32,MutAnyOrigin],
+    dacs:MutPointer[Float32,MutAnyOrigin],states:MutPointer[Float32,MutAnyOrigin],d_states:MutPointer[Float32,MutAnyOrigin],
+    b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
+):
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in);var qs=Int(qs_in);var nc=(l+qs-1)//qs
-    var th=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var th = gid_
     if th>=b*l*nh:return
     var h=th%nh;var token=(th//nh)%l;var bb=th//(nh*l);var c=token//qs;var inner=token%qs
     var dcidx=((bb*nh+h)*nc+c)*qs+inner;var ev=ftz(identical_exp(ftz(dacs.unsafe_load(dcidx))))
@@ -1926,7 +2610,7 @@ comptime M3_S17_OPERANDS_BYTES = (
 ) * 4
 comptime M3_S17_OPERANDS_SHARED = (
     M3_S17_TAIL_SHARED
-    and lib_smem_page_fits_for[TARGET_COLUMN, M3_S17_OPERANDS_BYTES]()
+    and (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S17_OPERANDS_BYTES]())
 )
 
 
@@ -2016,7 +2700,7 @@ comptime M3_S17_OPERANDS_HALF_BYTES = (
 comptime M3_S17_OPERANDS_HALF = (
     M3_S17_TAIL_SHARED
     and not M3_S17_OPERANDS_SHARED
-    and lib_smem_page_fits_for[TARGET_COLUMN, M3_S17_OPERANDS_HALF_BYTES]()
+    and (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S17_OPERANDS_HALF_BYTES]())
 )
 
 
@@ -2100,7 +2784,7 @@ def mamba3_s17_operands_half_kernel(
 #: barriers), 16 (16 KB, 256 barriers) on a 32 KB column such as Apple
 #: (lane/neural-apple3). The chain thread 0 walks is the same chain in the
 #: same order; only the staging cadence moves.
-comptime M3_S17_TP = 32 if lib_smem_page_fits_for[TARGET_COLUMN, 49152]() else (16 if lib_smem_page_fits_for[TARGET_COLUMN, 24576]() else 8)
+comptime M3_S17_TP = 32 if (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, 49152]()) else (16 if (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, 24576]()) else 8)
 
 
 def mamba3_s17_tail_shared_kernel(
@@ -2179,7 +2863,7 @@ def mamba3_s17_tail_shared_kernel(
 #: then the shared kernel runs. The page is the shared kernel's (two
 #: M3_S17_TP x M3_D_STATE float tiles) on both arms.
 comptime M3_S17_TAIL_PAGE_BYTES = 2 * M3_S17_TP * M3_D_STATE * 4
-comptime M3_S17_TAIL_ALT_FITS = lib_smem_page_fits_for[TARGET_COLUMN, M3_S17_TAIL_PAGE_BYTES]()
+comptime M3_S17_TAIL_ALT_FITS = (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S17_TAIL_PAGE_BYTES]())
 # TOMBSTONE: MOJOLEARN_IDN_M3_S17_TAIL_DBUF (double-buffered S17 tail; LOSER: samba-train-step bytes NV 42.36 -> 39.60 ms (0.935), AMD 69.04 -> 119.20 ms (1.726), avg 1.33, vendor split, hash 16f6e13b both) deleted 2026-10-11 by b9e2282b2; code recoverable at b9e2282b2^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_S17_TAIL_DBUF.patch (device and host twin together); record in docs/TOMBSTONES.md.
 comptime M3_S17_TAIL_PIPE = (
@@ -2315,29 +2999,70 @@ def mamba3_s17_tail_tree_kernel(
 def mamba3_backward_s17_operands_into(ctx:DeviceContext,mut dq:DeviceBuffer[DType.float32],mut ddr:DeviceBuffer[DType.float32],mut dk:DeviceBuffer[DType.float32],mut dv:DeviceBuffer[DType.float32],mut ddc:DeviceBuffer[DType.float32],mut dy:DeviceBuffer[DType.float32],mut q:DeviceBuffer[DType.float32],mut k:DeviceBuffer[DType.float32],mut v:DeviceBuffer[DType.float32],mut dacs:DeviceBuffer[DType.float32],mut states:DeviceBuffer[DType.float32],mut dstates:DeviceBuffer[DType.float32],b:Int,l:Int,dims:Mamba3Dims,qs:Int) raises:
     var cells=b*l*dims.nheads
     comptime if M3_S17_OPERANDS_SHARED:
-        ctx.enqueue_function[mamba3_s17_operands_shared_kernel](dq.unsafe_ptr(),ddr.unsafe_ptr(),dk.unsafe_ptr(),dv.unsafe_ptr(),ddc.unsafe_ptr(),dy.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(cells,1,1),block_dim=(M3_D_STATE,1,1))
+        comptime if HOST_COLUMN:
+            raise Error("mamba host column: mamba3_s17_operands_shared_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+        else:
+            ctx.enqueue_function[mamba3_s17_operands_shared_kernel](dq.unsafe_ptr(),ddr.unsafe_ptr(),dk.unsafe_ptr(),dv.unsafe_ptr(),ddc.unsafe_ptr(),dy.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(cells,1,1),block_dim=(M3_D_STATE,1,1))
     else:
         comptime if M3_S17_OPERANDS_HALF:
-            ctx.enqueue_function[mamba3_s17_operands_half_kernel](dq.unsafe_ptr(),ddr.unsafe_ptr(),dk.unsafe_ptr(),dv.unsafe_ptr(),ddc.unsafe_ptr(),dy.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(cells,1,1),block_dim=(M3_D_STATE,1,1))
+            comptime if HOST_COLUMN:
+                raise Error("mamba host column: mamba3_s17_operands_half_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+            else:
+                ctx.enqueue_function[mamba3_s17_operands_half_kernel](dq.unsafe_ptr(),ddr.unsafe_ptr(),dk.unsafe_ptr(),dv.unsafe_ptr(),ddc.unsafe_ptr(),dy.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(cells,1,1),block_dim=(M3_D_STATE,1,1))
         else:
-            ctx.enqueue_function[mamba3_s17_operands_kernel](dq.unsafe_ptr(),ddr.unsafe_ptr(),dk.unsafe_ptr(),dv.unsafe_ptr(),ddc.unsafe_ptr(),dy.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+            comptime if HOST_COLUMN:
+                ctx.synchronize()
+                var _l36_a0 = dq.unsafe_ptr()
+                var _l36_a1 = ddr.unsafe_ptr()
+                var _l36_a2 = dk.unsafe_ptr()
+                var _l36_a3 = dv.unsafe_ptr()
+                var _l36_a4 = ddc.unsafe_ptr()
+                var _l36_a5 = dy.unsafe_ptr()
+                var _l36_a6 = q.unsafe_ptr()
+                var _l36_a7 = k.unsafe_ptr()
+                var _l36_a8 = v.unsafe_ptr()
+                var _l36_a9 = dacs.unsafe_ptr()
+                var _l36_a10 = states.unsafe_ptr()
+                var _l36_a11 = dstates.unsafe_ptr()
+                var _l36_a12 = Int32(b)
+                var _l36_a13 = Int32(l)
+                var _l36_a14 = Int32(dims.nheads)
+                var _l36_a15 = Int32(qs)
+                def _launch_36(gid_: Int) {imm _l36_a0, imm _l36_a1, imm _l36_a2, imm _l36_a3, imm _l36_a4, imm _l36_a5, imm _l36_a6, imm _l36_a7, imm _l36_a8, imm _l36_a9, imm _l36_a10, imm _l36_a11, imm _l36_a12, imm _l36_a13, imm _l36_a14, imm _l36_a15}:
+                    mamba3_s17_operands_kernel_cell(gid_, _l36_a0, _l36_a1, _l36_a2, _l36_a3, _l36_a4, _l36_a5, _l36_a6, _l36_a7, _l36_a8, _l36_a9, _l36_a10, _l36_a11, _l36_a12, _l36_a13, _l36_a14, _l36_a15)
+                host_launch(_launch_36, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+            else:
+                ctx.enqueue_function[mamba3_s17_operands_kernel](dq.unsafe_ptr(),ddr.unsafe_ptr(),dk.unsafe_ptr(),dv.unsafe_ptr(),ddc.unsafe_ptr(),dy.unsafe_ptr(),q.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
     comptime if M3_S17_TAIL_SHARED:
         var nc=(l+qs-1)//qs
         # TOMBSTONE: MOJOLEARN_IDN_M3_S17_TAIL_DBUF launch (LOSER avg 1.33x) deleted 2026-10-11 by b9e2282b2; code recoverable at b9e2282b2^.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_S17_TAIL_DBUF.patch
         # the default since 2026-11-19 (MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE promoted, confirmed 2026-11-20): per-lane folds and the 7.2 tree, every column together
-        ctx.enqueue_function[mamba3_s17_tail_tree_kernel](ddc.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(b*nc*dims.nheads,1,1),block_dim=(M3_D_STATE,1,1))
+        comptime if HOST_COLUMN:
+            raise Error("mamba host column: mamba3_s17_tail_tree_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+        else:
+            ctx.enqueue_function[mamba3_s17_tail_tree_kernel](ddc.unsafe_ptr(),k.unsafe_ptr(),v.unsafe_ptr(),dacs.unsafe_ptr(),states.unsafe_ptr(),dstates.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(qs),grid_dim=(b*nc*dims.nheads,1,1),block_dim=(M3_D_STATE,1,1))
 
 
 def mamba3_join_two_kernel(dst:MutPointer[Float32,MutAnyOrigin],a:MutPointer[Float32,MutAnyOrigin],b:MutPointer[Float32,MutAnyOrigin],n_in:Int32):
-    var i=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    mamba3_join_two_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), dst, a, b, n_in)
+
+
+@always_inline
+def mamba3_join_two_kernel_cell(gid_: Int, dst:MutPointer[Float32,MutAnyOrigin],a:MutPointer[Float32,MutAnyOrigin],b:MutPointer[Float32,MutAnyOrigin],n_in:Int32):
+    var i = gid_
     if i<Int(n_in):dst.unsafe_store(i,ftz(ftz(a.unsafe_load(i))+ftz(b.unsafe_load(i))))
 
 
 def mamba3_dacs_reverse_kernel(d_adt:MutPointer[Float32,MutAnyOrigin],d_dacs:MutPointer[Float32,MutAnyOrigin],b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32):
+    mamba3_dacs_reverse_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), d_adt, d_dacs, b_in, l_in, nh_in, qs_in)
+
+
+@always_inline
+def mamba3_dacs_reverse_kernel_cell(gid_: Int, d_adt:MutPointer[Float32,MutAnyOrigin],d_dacs:MutPointer[Float32,MutAnyOrigin],b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32):
     """Transpose of the chunk-local inclusive cumsum that forms dACS."""
     var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in);var qs=Int(qs_in);var nc=(l+qs-1)//qs
-    var cell=Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    var cell = gid_
     if cell>=b*nc*nh:return
     var h=cell%nh;var c=(cell//nh)%nc;var bb=cell//(nh*nc);var carry=Float32(0.0)
     for rev in range(qs):
@@ -2349,23 +3074,115 @@ def mamba3_dacs_reverse_kernel(d_adt:MutPointer[Float32,MutAnyOrigin],d_dacs:Mut
 
 def mamba3_backward_dacs_to_adt_into(ctx:DeviceContext,mut d_adt:DeviceBuffer[DType.float32],mut d_dacs:DeviceBuffer[DType.float32],b:Int,l:Int,nh:Int,qs:Int) raises:
     var cells=b*((l+qs-1)//qs)*nh
-    ctx.enqueue_function[mamba3_dacs_reverse_kernel](d_adt.unsafe_ptr(),d_dacs.unsafe_ptr(),Int32(b),Int32(l),Int32(nh),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l38_a0 = d_adt.unsafe_ptr()
+        var _l38_a1 = d_dacs.unsafe_ptr()
+        var _l38_a2 = Int32(b)
+        var _l38_a3 = Int32(l)
+        var _l38_a4 = Int32(nh)
+        var _l38_a5 = Int32(qs)
+        def _launch_38(gid_: Int) {imm _l38_a0, imm _l38_a1, imm _l38_a2, imm _l38_a3, imm _l38_a4, imm _l38_a5}:
+            mamba3_dacs_reverse_kernel_cell(gid_, _l38_a0, _l38_a1, _l38_a2, _l38_a3, _l38_a4, _l38_a5)
+        host_launch(_launch_38, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_dacs_reverse_kernel](d_adt.unsafe_ptr(),d_dacs.unsafe_ptr(),Int32(b),Int32(l),Int32(nh),Int32(qs),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_backward_join_two_into(ctx:DeviceContext,mut dst:DeviceBuffer[DType.float32],mut a:DeviceBuffer[DType.float32],mut b:DeviceBuffer[DType.float32],cells:Int) raises:
-    ctx.enqueue_function[mamba3_join_two_kernel](dst.unsafe_ptr(),a.unsafe_ptr(),b.unsafe_ptr(),Int32(cells),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l39_a0 = dst.unsafe_ptr()
+        var _l39_a1 = a.unsafe_ptr()
+        var _l39_a2 = b.unsafe_ptr()
+        var _l39_a3 = Int32(cells)
+        def _launch_39(gid_: Int) {imm _l39_a0, imm _l39_a1, imm _l39_a2, imm _l39_a3}:
+            mamba3_join_two_kernel_cell(gid_, _l39_a0, _l39_a1, _l39_a2, _l39_a3)
+        host_launch(_launch_39, launch_count((_grid(cells),1,1), (M3_BWD_TPB,1,1)), 8)
+    else:
+        ctx.enqueue_function[mamba3_join_two_kernel](dst.unsafe_ptr(),a.unsafe_ptr(),b.unsafe_ptr(),Int32(cells),grid_dim=(_grid(cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_backward_join_s16_s17_into(ctx:DeviceContext,mut qout:DeviceBuffer[DType.float32],mut kout:DeviceBuffer[DType.float32],mut vout:DeviceBuffer[DType.float32],mut dout:DeviceBuffer[DType.float32],mut q16:DeviceBuffer[DType.float32],mut q17:DeviceBuffer[DType.float32],mut k16:DeviceBuffer[DType.float32],mut k17:DeviceBuffer[DType.float32],mut vold:DeviceBuffer[DType.float32],mut v17:DeviceBuffer[DType.float32],mut dr:DeviceBuffer[DType.float32],mut dc:DeviceBuffer[DType.float32],state_cells:Int,value_cells:Int,head_cells:Int) raises:
-    ctx.enqueue_function[mamba3_join_two_kernel](qout.unsafe_ptr(),q16.unsafe_ptr(),q17.unsafe_ptr(),Int32(state_cells),grid_dim=(_grid(state_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
-    ctx.enqueue_function[mamba3_join_two_kernel](kout.unsafe_ptr(),k16.unsafe_ptr(),k17.unsafe_ptr(),Int32(state_cells),grid_dim=(_grid(state_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
-    ctx.enqueue_function[mamba3_join_two_kernel](vout.unsafe_ptr(),vold.unsafe_ptr(),v17.unsafe_ptr(),Int32(value_cells),grid_dim=(_grid(value_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
-    ctx.enqueue_function[mamba3_join_two_kernel](dout.unsafe_ptr(),dr.unsafe_ptr(),dc.unsafe_ptr(),Int32(head_cells),grid_dim=(_grid(head_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l40_a0 = qout.unsafe_ptr()
+        var _l40_a1 = q16.unsafe_ptr()
+        var _l40_a2 = q17.unsafe_ptr()
+        var _l40_a3 = Int32(state_cells)
+        def _launch_40(gid_: Int) {imm _l40_a0, imm _l40_a1, imm _l40_a2, imm _l40_a3}:
+            mamba3_join_two_kernel_cell(gid_, _l40_a0, _l40_a1, _l40_a2, _l40_a3)
+        host_launch(_launch_40, launch_count((_grid(state_cells),1,1), (M3_BWD_TPB,1,1)), 8)
+    else:
+        ctx.enqueue_function[mamba3_join_two_kernel](qout.unsafe_ptr(),q16.unsafe_ptr(),q17.unsafe_ptr(),Int32(state_cells),grid_dim=(_grid(state_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l41_a0 = kout.unsafe_ptr()
+        var _l41_a1 = k16.unsafe_ptr()
+        var _l41_a2 = k17.unsafe_ptr()
+        var _l41_a3 = Int32(state_cells)
+        def _launch_41(gid_: Int) {imm _l41_a0, imm _l41_a1, imm _l41_a2, imm _l41_a3}:
+            mamba3_join_two_kernel_cell(gid_, _l41_a0, _l41_a1, _l41_a2, _l41_a3)
+        host_launch(_launch_41, launch_count((_grid(state_cells),1,1), (M3_BWD_TPB,1,1)), 8)
+    else:
+        ctx.enqueue_function[mamba3_join_two_kernel](kout.unsafe_ptr(),k16.unsafe_ptr(),k17.unsafe_ptr(),Int32(state_cells),grid_dim=(_grid(state_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l42_a0 = vout.unsafe_ptr()
+        var _l42_a1 = vold.unsafe_ptr()
+        var _l42_a2 = v17.unsafe_ptr()
+        var _l42_a3 = Int32(value_cells)
+        def _launch_42(gid_: Int) {imm _l42_a0, imm _l42_a1, imm _l42_a2, imm _l42_a3}:
+            mamba3_join_two_kernel_cell(gid_, _l42_a0, _l42_a1, _l42_a2, _l42_a3)
+        host_launch(_launch_42, launch_count((_grid(value_cells),1,1), (M3_BWD_TPB,1,1)), 8)
+    else:
+        ctx.enqueue_function[mamba3_join_two_kernel](vout.unsafe_ptr(),vold.unsafe_ptr(),v17.unsafe_ptr(),Int32(value_cells),grid_dim=(_grid(value_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l43_a0 = dout.unsafe_ptr()
+        var _l43_a1 = dr.unsafe_ptr()
+        var _l43_a2 = dc.unsafe_ptr()
+        var _l43_a3 = Int32(head_cells)
+        def _launch_43(gid_: Int) {imm _l43_a0, imm _l43_a1, imm _l43_a2, imm _l43_a3}:
+            mamba3_join_two_kernel_cell(gid_, _l43_a0, _l43_a1, _l43_a2, _l43_a3)
+        host_launch(_launch_43, launch_count((_grid(head_cells),1,1), (M3_BWD_TPB,1,1)), 8)
+    else:
+        ctx.enqueue_function[mamba3_join_two_kernel](dout.unsafe_ptr(),dr.unsafe_ptr(),dc.unsafe_ptr(),Int32(head_cells),grid_dim=(_grid(head_cells),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_backward_s15_only_into(ctx:DeviceContext,mut d_krot:DeviceBuffer[DType.float32],mut d_scale:DeviceBuffer[DType.float32],mut d_kscaled:DeviceBuffer[DType.float32],mut krot:DeviceBuffer[DType.float32],mut scale:DeviceBuffer[DType.float32],rows:Int) raises:
-    ctx.enqueue_function[mamba3_s15_backward_kernel](d_krot.unsafe_ptr(),d_scale.unsafe_ptr(),d_kscaled.unsafe_ptr(),krot.unsafe_ptr(),scale.unsafe_ptr(),Int32(rows),grid_dim=(_grid(rows),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l44_a0 = d_krot.unsafe_ptr()
+        var _l44_a1 = d_scale.unsafe_ptr()
+        var _l44_a2 = d_kscaled.unsafe_ptr()
+        var _l44_a3 = krot.unsafe_ptr()
+        var _l44_a4 = scale.unsafe_ptr()
+        var _l44_a5 = Int32(rows)
+        def _launch_44(gid_: Int) {imm _l44_a0, imm _l44_a1, imm _l44_a2, imm _l44_a3, imm _l44_a4, imm _l44_a5}:
+            mamba3_s15_backward_kernel_cell(gid_, _l44_a0, _l44_a1, _l44_a2, _l44_a3, _l44_a4, _l44_a5)
+        host_launch(_launch_44, launch_count((_grid(rows),1,1), (M3_BWD_TPB,1,1)), 0)
+    else:
+        ctx.enqueue_function[mamba3_s15_backward_kernel](d_krot.unsafe_ptr(),d_scale.unsafe_ptr(),d_kscaled.unsafe_ptr(),krot.unsafe_ptr(),scale.unsafe_ptr(),Int32(rows),grid_dim=(_grid(rows),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
 def mamba3_backward_rotary_only_into(ctx:DeviceContext,mut dqraw:DeviceBuffer[DType.float32],mut dkraw:DeviceBuffer[DType.float32],mut dtheta:DeviceBuffer[DType.float32],mut dqrot:DeviceBuffer[DType.float32],mut dkrot:DeviceBuffer[DType.float32],mut bcb:DeviceBuffer[DType.float32],mut bcc:DeviceBuffer[DType.float32],mut bbias:DeviceBuffer[DType.float32],mut cbias:DeviceBuffer[DType.float32],mut theta:DeviceBuffer[DType.float32],pairs:Int,nh:Int) raises:
-    ctx.enqueue_function[mamba3_rotary_backward_kernel](dqraw.unsafe_ptr(),dkraw.unsafe_ptr(),dtheta.unsafe_ptr(),dqrot.unsafe_ptr(),dkrot.unsafe_ptr(),bcb.unsafe_ptr(),bcc.unsafe_ptr(),bbias.unsafe_ptr(),cbias.unsafe_ptr(),theta.unsafe_ptr(),Int32(pairs),Int32(nh),grid_dim=(_grid(pairs),1,1),block_dim=(M3_BWD_TPB,1,1))
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l45_a0 = dqraw.unsafe_ptr()
+        var _l45_a1 = dkraw.unsafe_ptr()
+        var _l45_a2 = dtheta.unsafe_ptr()
+        var _l45_a3 = dqrot.unsafe_ptr()
+        var _l45_a4 = dkrot.unsafe_ptr()
+        var _l45_a5 = bcb.unsafe_ptr()
+        var _l45_a6 = bcc.unsafe_ptr()
+        var _l45_a7 = bbias.unsafe_ptr()
+        var _l45_a8 = cbias.unsafe_ptr()
+        var _l45_a9 = theta.unsafe_ptr()
+        var _l45_a10 = Int32(pairs)
+        var _l45_a11 = Int32(nh)
+        def _launch_45(gid_: Int) {imm _l45_a0, imm _l45_a1, imm _l45_a2, imm _l45_a3, imm _l45_a4, imm _l45_a5, imm _l45_a6, imm _l45_a7, imm _l45_a8, imm _l45_a9, imm _l45_a10, imm _l45_a11}:
+            mamba3_rotary_backward_kernel_cell(gid_, _l45_a0, _l45_a1, _l45_a2, _l45_a3, _l45_a4, _l45_a5, _l45_a6, _l45_a7, _l45_a8, _l45_a9, _l45_a10, _l45_a11)
+        host_launch(_launch_45, launch_count((_grid(pairs),1,1), (M3_BWD_TPB,1,1)), 225)
+    else:
+        ctx.enqueue_function[mamba3_rotary_backward_kernel](dqraw.unsafe_ptr(),dkraw.unsafe_ptr(),dtheta.unsafe_ptr(),dqrot.unsafe_ptr(),dkrot.unsafe_ptr(),bcb.unsafe_ptr(),bcc.unsafe_ptr(),bbias.unsafe_ptr(),cbias.unsafe_ptr(),theta.unsafe_ptr(),Int32(pairs),Int32(nh),grid_dim=(_grid(pairs),1,1),block_dim=(M3_BWD_TPB,1,1))

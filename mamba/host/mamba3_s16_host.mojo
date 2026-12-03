@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-# SHIPS: compiled into the Mamba host binding through mamba/host/gen/mamba3_backward.mojo; product code.
+# SHIPS: compiled into the Mamba host binding through autograd/kernels/mamba3.mojo (its HOST_COLUMN launch); product code.
 """The Mamba-3 S16 q/k/v backward on the host, at CPU speed (lane neural-cpu,
 2026-09-28).
 
@@ -8,8 +8,8 @@
 one GPU thread per output cell: a `d_q`/`d_k` cell (row, n) walks p over
 HEADDIM and, inside, the chunk's earlier (for dq) or later (for dk) tokens; a
 `d_v` cell (row, p) walks the later tokens, each through a serial dot product
-over D_STATE. `tools/mamba_host_gen.py` substitutes this function for that
-launch in the generated host file. For EVERY output cell it performs the
+over D_STATE. On the host column (`core/host_column.mojo`) that launch calls
+this function. For EVERY output cell it performs the
 kernel's operations, on the same operands, in the same order:
 
   dq[n] = ftz(identical_mul_add(dy_i, ftz(identical_mul(ftz(identical_mul(k[tj,n], lv)), v[tj,p])), dq))

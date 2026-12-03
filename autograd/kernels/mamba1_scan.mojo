@@ -120,6 +120,7 @@ DEVIATIONS 1070-1074 (T1-T5, declared in `autograd/kernels/mamba1_proj.mojo`),
 1081-1084 (spent here).
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import exp2
@@ -375,6 +376,23 @@ def selective_scan_checkpoint_kernel[
     seqlen_in: Int32,
     dim_in: Int32,
 ):
+    selective_scan_checkpoint_kernel_cell[DSTATE](Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x), hck_ptr, h_in_ptr, u_ptr, delta_ptr, a_ptr, b_ptr, batch_in, seqlen_in, dim_in)
+
+
+@always_inline
+def selective_scan_checkpoint_kernel_cell[
+    DSTATE: Int
+](gid_: Int,
+    hck_ptr: MutPointer[Float32, MutAnyOrigin],
+    h_in_ptr: MutPointer[Float32, MutAnyOrigin],
+    u_ptr: MutPointer[Float32, MutAnyOrigin],
+    delta_ptr: MutPointer[Float32, MutAnyOrigin],
+    a_ptr: MutPointer[Float32, MutAnyOrigin],
+    b_ptr: MutPointer[Float32, MutAnyOrigin],
+    batch_in: Int32,
+    seqlen_in: Int32,
+    dim_in: Int32,
+):
     """Every `h[t,d,n]` for `t` in `[-1, L)`, into `hck_ptr`.
 
     **THE BODY IS `selective_scan_fwd_kernel`'s S5-S9 CHAIN, TRANSCRIBED,
@@ -419,7 +437,7 @@ def selective_scan_checkpoint_kernel[
     """
     # The body is m1_checkpoint_cell (autograd/kernels/mamba1_scan_body.mojo), the S5-S9 chain's own
     # bodies, so the transcription risk named above is gone: there is one text.
-    var thread_id = Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x)
+    var thread_id = gid_
     m1_checkpoint_cell[DSTATE](
         thread_id, hck_ptr, h_in_ptr, u_ptr, delta_ptr, a_ptr, b_ptr,
         Int(batch_in), Int(seqlen_in), Int(dim_in),
@@ -484,19 +502,34 @@ def selective_scan_checkpoint_fn(
         # TOMBSTONE: MOJOLEARN_IDN_MAMBA1_CHUNKED_SCAN (REJECTED: breaks decode==prefill at 64-token chunk boundaries) deleted 2026-10-28 by lane/mamba-folds; code recoverable at lane/mamba-folds@db803a1337 (never reached main).
         # Restore: no patch (code never reached main); git show db803a1337 for m1_chunked_scan.mojo and its wiring; see docs/TOMBSTONES.md.
         comptime kern = selective_scan_checkpoint_kernel[MAX_DSTATE]
-        ctx.enqueue_function[kern](
-            h_ckpt.unsafe_ptr(),
-            h_in.unsafe_ptr(),
-            u.unsafe_ptr(),
-            delta.unsafe_ptr(),
-            A.unsafe_ptr(),
-            B.unsafe_ptr(),
-            Int32(batch),
-            Int32(seqlen),
-            Int32(dim),
-            grid_dim=(_grid(total, block_size), 1, 1),
-            block_dim=(block_size, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l1_a0 = h_ckpt.unsafe_ptr()
+            var _l1_a1 = h_in.unsafe_ptr()
+            var _l1_a2 = u.unsafe_ptr()
+            var _l1_a3 = delta.unsafe_ptr()
+            var _l1_a4 = A.unsafe_ptr()
+            var _l1_a5 = B.unsafe_ptr()
+            var _l1_a6 = Int32(batch)
+            var _l1_a7 = Int32(seqlen)
+            var _l1_a8 = Int32(dim)
+            def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8}:
+                selective_scan_checkpoint_kernel_cell[MAX_DSTATE](gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8)
+            host_launch(_launch_1, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[kern](
+                h_ckpt.unsafe_ptr(),
+                h_in.unsafe_ptr(),
+                u.unsafe_ptr(),
+                delta.unsafe_ptr(),
+                A.unsafe_ptr(),
+                B.unsafe_ptr(),
+                Int32(batch),
+                Int32(seqlen),
+                Int32(dim),
+                grid_dim=(_grid(total, block_size), 1, 1),
+                block_dim=(block_size, 1, 1),
+            )
 
 
 # ===========================================================================
@@ -508,6 +541,28 @@ def selective_scan_checkpoint_fn(
 def selective_scan_bwd_scan_kernel[
     DSTATE: Int
 ](
+    dh_ptr: MutPointer[Float32, MutAnyOrigin],
+    du_s_ptr: MutPointer[Float32, MutAnyOrigin],
+    ddelta_ptr: MutPointer[Float32, MutAnyOrigin],
+    w_ptr: MutPointer[Float32, MutAnyOrigin],
+    dy_ptr: MutPointer[Float32, MutAnyOrigin],
+    c_ptr: MutPointer[Float32, MutAnyOrigin],
+    b_ptr: MutPointer[Float32, MutAnyOrigin],
+    delta_ptr: MutPointer[Float32, MutAnyOrigin],
+    a_ptr: MutPointer[Float32, MutAnyOrigin],
+    u_ptr: MutPointer[Float32, MutAnyOrigin],
+    hck_ptr: MutPointer[Float32, MutAnyOrigin],
+    batch_in: Int32,
+    seqlen_in: Int32,
+    dim_in: Int32,
+):
+    selective_scan_bwd_scan_kernel_cell[DSTATE](Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x), dh_ptr, du_s_ptr, ddelta_ptr, w_ptr, dy_ptr, c_ptr, b_ptr, delta_ptr, a_ptr, u_ptr, hck_ptr, batch_in, seqlen_in, dim_in)
+
+
+@always_inline
+def selective_scan_bwd_scan_kernel_cell[
+    DSTATE: Int
+](gid_: Int,
     dh_ptr: MutPointer[Float32, MutAnyOrigin],
     du_s_ptr: MutPointer[Float32, MutAnyOrigin],
     ddelta_ptr: MutPointer[Float32, MutAnyOrigin],
@@ -558,7 +613,7 @@ def selective_scan_bwd_scan_kernel[
     """
     # The body is m1_bwd_scan_cell (autograd/kernels/mamba1_scan_body.mojo), line for line the text that
     # stood here.
-    var thread_id = Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x)
+    var thread_id = gid_
     m1_bwd_scan_cell[DSTATE](
         thread_id, dh_ptr, du_s_ptr, ddelta_ptr, w_ptr, dy_ptr, c_ptr, b_ptr, delta_ptr, a_ptr, u_ptr,
         hck_ptr, Int(batch_in), Int(seqlen_in), Int(dim_in),
@@ -622,24 +677,44 @@ def selective_scan_bwd_scan_into(
     var total = batch * dim
     if total > 0:
         comptime kern = selective_scan_bwd_scan_kernel[MAX_DSTATE]
-        ctx.enqueue_function[kern](
-            dh.unsafe_ptr(),
-            du_s.unsafe_ptr(),
-            ddelta.unsafe_ptr(),
-            w.unsafe_ptr(),
-            dy.unsafe_ptr(),
-            C.unsafe_ptr(),
-            B.unsafe_ptr(),
-            delta.unsafe_ptr(),
-            A.unsafe_ptr(),
-            u.unsafe_ptr(),
-            h_ckpt.unsafe_ptr(),
-            Int32(batch),
-            Int32(seqlen),
-            Int32(dim),
-            grid_dim=(_grid(total, block_size), 1, 1),
-            block_dim=(block_size, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l2_a0 = dh.unsafe_ptr()
+            var _l2_a1 = du_s.unsafe_ptr()
+            var _l2_a2 = ddelta.unsafe_ptr()
+            var _l2_a3 = w.unsafe_ptr()
+            var _l2_a4 = dy.unsafe_ptr()
+            var _l2_a5 = C.unsafe_ptr()
+            var _l2_a6 = B.unsafe_ptr()
+            var _l2_a7 = delta.unsafe_ptr()
+            var _l2_a8 = A.unsafe_ptr()
+            var _l2_a9 = u.unsafe_ptr()
+            var _l2_a10 = h_ckpt.unsafe_ptr()
+            var _l2_a11 = Int32(batch)
+            var _l2_a12 = Int32(seqlen)
+            var _l2_a13 = Int32(dim)
+            def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7, imm _l2_a8, imm _l2_a9, imm _l2_a10, imm _l2_a11, imm _l2_a12, imm _l2_a13}:
+                selective_scan_bwd_scan_kernel_cell[MAX_DSTATE](gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9, _l2_a10, _l2_a11, _l2_a12, _l2_a13)
+            host_launch(_launch_2, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[kern](
+                dh.unsafe_ptr(),
+                du_s.unsafe_ptr(),
+                ddelta.unsafe_ptr(),
+                w.unsafe_ptr(),
+                dy.unsafe_ptr(),
+                C.unsafe_ptr(),
+                B.unsafe_ptr(),
+                delta.unsafe_ptr(),
+                A.unsafe_ptr(),
+                u.unsafe_ptr(),
+                h_ckpt.unsafe_ptr(),
+                Int32(batch),
+                Int32(seqlen),
+                Int32(dim),
+                grid_dim=(_grid(total, block_size), 1, 1),
+                block_dim=(block_size, 1, 1),
+            )
 
 
 # ===========================================================================
@@ -686,6 +761,25 @@ def mamba_bwd_dbc_kernel[
     leaf_in: Int32,
     p_in: Int32,
 ):
+    mamba_bwd_dbc_kernel_cell[DSTATE](Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dcm_ptr, dbm_ptr, dy_ptr, hck_ptr, w_ptr, dh_ptr, m_in, l_in, di_in, leaf_in, p_in)
+
+
+@always_inline
+def mamba_bwd_dbc_kernel_cell[
+    DSTATE: Int
+](gid_: Int,
+    dcm_ptr: MutPointer[Float32, MutAnyOrigin],
+    dbm_ptr: MutPointer[Float32, MutAnyOrigin],
+    dy_ptr: MutPointer[Float32, MutAnyOrigin],
+    hck_ptr: MutPointer[Float32, MutAnyOrigin],
+    w_ptr: MutPointer[Float32, MutAnyOrigin],
+    dh_ptr: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+    leaf_in: Int32,
+    p_in: Int32,
+):
     """One `(token, state index)` cell per thread, contracting `d` ASCENDING.
 
         dCm[t,n] = fold over d of fma(dy[t,d],  h[t,d,n],  acc)
@@ -708,7 +802,7 @@ def mamba_bwd_dbc_kernel[
     """
     # The body is m1_dbc_cell (autograd/kernels/mamba1_scan_body.mojo), line for line the text that stood
     # here.
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     m1_dbc_cell[DSTATE](
         cell, dcm_ptr, dbm_ptr, dy_ptr, hck_ptr, w_ptr, dh_ptr,
         Int(m_in), Int(l_in), Int(di_in), Int(leaf_in), Int(p_in),
@@ -718,6 +812,23 @@ def mamba_bwd_dbc_kernel[
 def mamba_bwd_dbc_atomic_kernel[
     DSTATE: Int
 ](
+    dcm_ptr: MutPointer[Float32, MutAnyOrigin],
+    dbm_ptr: MutPointer[Float32, MutAnyOrigin],
+    dy_ptr: MutPointer[Float32, MutAnyOrigin],
+    hck_ptr: MutPointer[Float32, MutAnyOrigin],
+    w_ptr: MutPointer[Float32, MutAnyOrigin],
+    dh_ptr: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+):
+    mamba_bwd_dbc_atomic_kernel_cell[DSTATE](Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dcm_ptr, dbm_ptr, dy_ptr, hck_ptr, w_ptr, dh_ptr, m_in, l_in, di_in)
+
+
+@always_inline
+def mamba_bwd_dbc_atomic_kernel_cell[
+    DSTATE: Int
+](gid_: Int,
     dcm_ptr: MutPointer[Float32, MutAnyOrigin],
     dbm_ptr: MutPointer[Float32, MutAnyOrigin],
     dy_ptr: MutPointer[Float32, MutAnyOrigin],
@@ -740,7 +851,7 @@ def mamba_bwd_dbc_atomic_kernel[
     var m = Int(m_in)
     var l = Int(l_in)
     var di = Int(di_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= m * di:
         return
     var t = cell // di
@@ -831,7 +942,56 @@ def mamba_bwd_dbc_into(
         dBm.enqueue_fill(Float32(0.0))
         ctx.synchronize()
         comptime akern = mamba_bwd_dbc_atomic_kernel[MAX_DSTATE]
-        ctx.enqueue_function[akern](
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l3_a0 = dCm.unsafe_ptr()
+            var _l3_a1 = dBm.unsafe_ptr()
+            var _l3_a2 = dy.unsafe_ptr()
+            var _l3_a3 = h_ckpt.unsafe_ptr()
+            var _l3_a4 = w.unsafe_ptr()
+            var _l3_a5 = dh.unsafe_ptr()
+            var _l3_a6 = Int32(m)
+            var _l3_a7 = Int32(seqlen)
+            var _l3_a8 = Int32(dim)
+            def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6, imm _l3_a7, imm _l3_a8}:
+                mamba_bwd_dbc_atomic_kernel_cell[MAX_DSTATE](gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8)
+            host_launch(_launch_3, launch_count((_grid(m * dim, block_size), 1, 1), (block_size, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[akern](
+                dCm.unsafe_ptr(),
+                dBm.unsafe_ptr(),
+                dy.unsafe_ptr(),
+                h_ckpt.unsafe_ptr(),
+                w.unsafe_ptr(),
+                dh.unsafe_ptr(),
+                Int32(m),
+                Int32(seqlen),
+                Int32(dim),
+                grid_dim=(_grid(m * dim, block_size), 1, 1),
+                block_dim=(block_size, 1, 1),
+            )
+        return
+
+    var part = neural_partition[NEURAL_LEAF](dim) if NEURAL_PROFILE_CHANGED else contract_partition(dim)
+    comptime kern = mamba_bwd_dbc_kernel[MAX_DSTATE]
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l4_a0 = dCm.unsafe_ptr()
+        var _l4_a1 = dBm.unsafe_ptr()
+        var _l4_a2 = dy.unsafe_ptr()
+        var _l4_a3 = h_ckpt.unsafe_ptr()
+        var _l4_a4 = w.unsafe_ptr()
+        var _l4_a5 = dh.unsafe_ptr()
+        var _l4_a6 = Int32(m)
+        var _l4_a7 = Int32(seqlen)
+        var _l4_a8 = Int32(dim)
+        var _l4_a9 = Int32(part[0])
+        var _l4_a10 = Int32(part[1])
+        def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5, imm _l4_a6, imm _l4_a7, imm _l4_a8, imm _l4_a9, imm _l4_a10}:
+            mamba_bwd_dbc_kernel_cell[MAX_DSTATE](gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6, _l4_a7, _l4_a8, _l4_a9, _l4_a10)
+        host_launch(_launch_4, launch_count((_grid(m * MAX_DSTATE, block_size), 1, 1), (block_size, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[kern](
             dCm.unsafe_ptr(),
             dBm.unsafe_ptr(),
             dy.unsafe_ptr(),
@@ -841,28 +1001,11 @@ def mamba_bwd_dbc_into(
             Int32(m),
             Int32(seqlen),
             Int32(dim),
-            grid_dim=(_grid(m * dim, block_size), 1, 1),
+            Int32(part[0]),
+            Int32(part[1]),
+            grid_dim=(_grid(m * MAX_DSTATE, block_size), 1, 1),
             block_dim=(block_size, 1, 1),
         )
-        return
-
-    var part = neural_partition[NEURAL_LEAF](dim) if NEURAL_PROFILE_CHANGED else contract_partition(dim)
-    comptime kern = mamba_bwd_dbc_kernel[MAX_DSTATE]
-    ctx.enqueue_function[kern](
-        dCm.unsafe_ptr(),
-        dBm.unsafe_ptr(),
-        dy.unsafe_ptr(),
-        h_ckpt.unsafe_ptr(),
-        w.unsafe_ptr(),
-        dh.unsafe_ptr(),
-        Int32(m),
-        Int32(seqlen),
-        Int32(dim),
-        Int32(part[0]),
-        Int32(part[1]),
-        grid_dim=(_grid(m * MAX_DSTATE, block_size), 1, 1),
-        block_dim=(block_size, 1, 1),
-    )
 
 
 # ===========================================================================
@@ -874,6 +1017,24 @@ def mamba_bwd_dbc_into(
 def mamba_bwd_da_partial_kernel[
     DSTATE: Int
 ](
+    dap_ptr: MutPointer[Float32, MutAnyOrigin],
+    dh_ptr: MutPointer[Float32, MutAnyOrigin],
+    delta_ptr: MutPointer[Float32, MutAnyOrigin],
+    a_ptr: MutPointer[Float32, MutAnyOrigin],
+    u_ptr: MutPointer[Float32, MutAnyOrigin],
+    b_ptr: MutPointer[Float32, MutAnyOrigin],
+    hck_ptr: MutPointer[Float32, MutAnyOrigin],
+    batch_in: Int32,
+    seqlen_in: Int32,
+    dim_in: Int32,
+):
+    mamba_bwd_da_partial_kernel_cell[DSTATE](Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x), dap_ptr, dh_ptr, delta_ptr, a_ptr, u_ptr, b_ptr, hck_ptr, batch_in, seqlen_in, dim_in)
+
+
+@always_inline
+def mamba_bwd_da_partial_kernel_cell[
+    DSTATE: Int
+](gid_: Int,
     dap_ptr: MutPointer[Float32, MutAnyOrigin],
     dh_ptr: MutPointer[Float32, MutAnyOrigin],
     delta_ptr: MutPointer[Float32, MutAnyOrigin],
@@ -925,7 +1086,7 @@ def mamba_bwd_da_partial_kernel[
     var seqlen = Int(seqlen_in)
     var dim = Int(dim_in)
 
-    var thread_id = Int(block_dim.x) * Int(block_idx.x) + Int(thread_idx.x)
+    var thread_id = gid_
     if thread_id >= batch * dim:
         return
     var bb = thread_id // dim
@@ -947,6 +1108,16 @@ def mamba_bwd_da_partial_kernel[
 
 
 def mamba_bwd_param_fold_kernel(
+    out_ptr: MutPointer[Float32, MutAnyOrigin],
+    partial_ptr: MutPointer[Float32, MutAnyOrigin],
+    batch_in: Int32,
+    w_in: Int32,
+):
+    mamba_bwd_param_fold_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), out_ptr, partial_ptr, batch_in, w_in)
+
+
+@always_inline
+def mamba_bwd_param_fold_kernel_cell(gid_: Int,
     out_ptr: MutPointer[Float32, MutAnyOrigin],
     partial_ptr: MutPointer[Float32, MutAnyOrigin],
     batch_in: Int32,
@@ -979,7 +1150,7 @@ def mamba_bwd_param_fold_kernel(
     corrected in the same commit as this file.
     """
     # The body is m1_param_fold_cell (autograd/kernels/mamba1_scan_body.mojo).
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     m1_param_fold_cell(i, out_ptr, partial_ptr, Int(batch_in), Int(w_in))
 
 
@@ -1042,8 +1213,63 @@ def mamba_bwd_da_into(
         dA.enqueue_fill(Float32(0.0))
         ctx.synchronize()
         comptime akern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
-        ctx.enqueue_function[akern](
-            dA.unsafe_ptr(),
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l5_a0 = dA.unsafe_ptr()
+            var _l5_a1 = dh.unsafe_ptr()
+            var _l5_a2 = delta.unsafe_ptr()
+            var _l5_a3 = A.unsafe_ptr()
+            var _l5_a4 = u.unsafe_ptr()
+            var _l5_a5 = B.unsafe_ptr()
+            var _l5_a6 = h_ckpt.unsafe_ptr()
+            var _l5_a7 = Int32(batch)
+            var _l5_a8 = Int32(seqlen)
+            var _l5_a9 = Int32(dim)
+            def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6, imm _l5_a7, imm _l5_a8, imm _l5_a9}:
+                mamba_bwd_da_partial_kernel_cell[MAX_DSTATE](gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6, _l5_a7, _l5_a8, _l5_a9)
+            host_launch(_launch_5, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[akern](
+                dA.unsafe_ptr(),
+                dh.unsafe_ptr(),
+                delta.unsafe_ptr(),
+                A.unsafe_ptr(),
+                u.unsafe_ptr(),
+                B.unsafe_ptr(),
+                h_ckpt.unsafe_ptr(),
+                Int32(batch),
+                Int32(seqlen),
+                Int32(dim),
+                grid_dim=(_grid(total, block_size), 1, 1),
+                block_dim=(block_size, 1, 1),
+            )
+        return
+
+    _require(
+        len(dA_partial),
+        batch * dim * MAX_DSTATE,
+        "dA_partial",
+        "[B, dim, 16]",
+    )
+    comptime kern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l6_a0 = dA_partial.unsafe_ptr()
+        var _l6_a1 = dh.unsafe_ptr()
+        var _l6_a2 = delta.unsafe_ptr()
+        var _l6_a3 = A.unsafe_ptr()
+        var _l6_a4 = u.unsafe_ptr()
+        var _l6_a5 = B.unsafe_ptr()
+        var _l6_a6 = h_ckpt.unsafe_ptr()
+        var _l6_a7 = Int32(batch)
+        var _l6_a8 = Int32(seqlen)
+        var _l6_a9 = Int32(dim)
+        def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8, imm _l6_a9}:
+            mamba_bwd_da_partial_kernel_cell[MAX_DSTATE](gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8, _l6_a9)
+        host_launch(_launch_6, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[kern](
+            dA_partial.unsafe_ptr(),
             dh.unsafe_ptr(),
             delta.unsafe_ptr(),
             A.unsafe_ptr(),
@@ -1056,38 +1282,25 @@ def mamba_bwd_da_into(
             grid_dim=(_grid(total, block_size), 1, 1),
             block_dim=(block_size, 1, 1),
         )
-        return
-
-    _require(
-        len(dA_partial),
-        batch * dim * MAX_DSTATE,
-        "dA_partial",
-        "[B, dim, 16]",
-    )
-    comptime kern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
-    ctx.enqueue_function[kern](
-        dA_partial.unsafe_ptr(),
-        dh.unsafe_ptr(),
-        delta.unsafe_ptr(),
-        A.unsafe_ptr(),
-        u.unsafe_ptr(),
-        B.unsafe_ptr(),
-        h_ckpt.unsafe_ptr(),
-        Int32(batch),
-        Int32(seqlen),
-        Int32(dim),
-        grid_dim=(_grid(total, block_size), 1, 1),
-        block_dim=(block_size, 1, 1),
-    )
     var width = dim * MAX_DSTATE
-    ctx.enqueue_function[mamba_bwd_param_fold_kernel](
-        dA.unsafe_ptr(),
-        dA_partial.unsafe_ptr(),
-        Int32(batch),
-        Int32(width),
-        grid_dim=(_grid(width, BWD_CELL_TPB), 1, 1),
-        block_dim=(BWD_CELL_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l7_a0 = dA.unsafe_ptr()
+        var _l7_a1 = dA_partial.unsafe_ptr()
+        var _l7_a2 = Int32(batch)
+        var _l7_a3 = Int32(width)
+        def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3}:
+            mamba_bwd_param_fold_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3)
+        host_launch(_launch_7, launch_count((_grid(width, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_bwd_param_fold_kernel](
+            dA.unsafe_ptr(),
+            dA_partial.unsafe_ptr(),
+            Int32(batch),
+            Int32(width),
+            grid_dim=(_grid(width, BWD_CELL_TPB), 1, 1),
+            block_dim=(BWD_CELL_TPB, 1, 1),
+        )
 
 
 def mamba_bwd_param_fold_into(
@@ -1108,14 +1321,24 @@ def mamba_bwd_param_fold_into(
     _require(len(partial), batch * width, "partial", "[B, W]")
     if width < 1:
         return
-    ctx.enqueue_function[mamba_bwd_param_fold_kernel](
-        output.unsafe_ptr(),
-        partial.unsafe_ptr(),
-        Int32(batch),
-        Int32(width),
-        grid_dim=(_grid(width, BWD_CELL_TPB), 1, 1),
-        block_dim=(BWD_CELL_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l8_a0 = output.unsafe_ptr()
+        var _l8_a1 = partial.unsafe_ptr()
+        var _l8_a2 = Int32(batch)
+        var _l8_a3 = Int32(width)
+        def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3}:
+            mamba_bwd_param_fold_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3)
+        host_launch(_launch_8, launch_count((_grid(width, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_bwd_param_fold_kernel](
+            output.unsafe_ptr(),
+            partial.unsafe_ptr(),
+            Int32(batch),
+            Int32(width),
+            grid_dim=(_grid(width, BWD_CELL_TPB), 1, 1),
+            block_dim=(BWD_CELL_TPB, 1, 1),
+        )
 
 
 # ===========================================================================
@@ -1124,6 +1347,16 @@ def mamba_bwd_param_fold_into(
 
 
 def mamba_bwd_da_log_kernel(
+    dalog_ptr: MutPointer[Float32, MutAnyOrigin],
+    da_ptr: MutPointer[Float32, MutAnyOrigin],
+    a_ptr: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
+    mamba_bwd_da_log_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dalog_ptr, da_ptr, a_ptr, n_in)
+
+
+@always_inline
+def mamba_bwd_da_log_kernel_cell(gid_: Int,
     dalog_ptr: MutPointer[Float32, MutAnyOrigin],
     da_ptr: MutPointer[Float32, MutAnyOrigin],
     a_ptr: MutPointer[Float32, MutAnyOrigin],
@@ -1139,7 +1372,7 @@ def mamba_bwd_da_log_kernel(
     as the alternative and calls it "bit equal but a second call".
     """
     var n = Int(n_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     if i >= n:
         return
     # the seam is m1_da_log (autograd/kernels/mamba1_scan_body.mojo)
@@ -1160,14 +1393,24 @@ def mamba_bwd_da_log_into(
     _require(len(A), n, "A", "[dim, 16]")
     if n < 1:
         return
-    ctx.enqueue_function[mamba_bwd_da_log_kernel](
-        dA_log.unsafe_ptr(),
-        dA.unsafe_ptr(),
-        A.unsafe_ptr(),
-        Int32(n),
-        grid_dim=(_grid(n, BWD_CELL_TPB), 1, 1),
-        block_dim=(BWD_CELL_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l9_a0 = dA_log.unsafe_ptr()
+        var _l9_a1 = dA.unsafe_ptr()
+        var _l9_a2 = A.unsafe_ptr()
+        var _l9_a3 = Int32(n)
+        def _launch_9(gid_: Int) {imm _l9_a0, imm _l9_a1, imm _l9_a2, imm _l9_a3}:
+            mamba_bwd_da_log_kernel_cell(gid_, _l9_a0, _l9_a1, _l9_a2, _l9_a3)
+        host_launch(_launch_9, launch_count((_grid(n, BWD_CELL_TPB), 1, 1), (BWD_CELL_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_bwd_da_log_kernel](
+            dA_log.unsafe_ptr(),
+            dA.unsafe_ptr(),
+            A.unsafe_ptr(),
+            Int32(n),
+            grid_dim=(_grid(n, BWD_CELL_TPB), 1, 1),
+            block_dim=(BWD_CELL_TPB, 1, 1),
+        )
 
 
 # ===========================================================================

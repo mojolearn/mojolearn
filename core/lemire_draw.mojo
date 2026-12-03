@@ -2,8 +2,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RAFT's uint32 bounded draw (Lemire's multiply-shift with the rejection loop), one body for every generator.
 
-Integer arithmetic only and no GPU import, so the device kernels (core/philox.mojo, its generated host copy
-mamba/host/gen/philox.mojo), the random-forest host column (ensemble/host/rf_oracle.mojo) and ExtraTrees' keyed
+Integer arithmetic only and no GPU import, so the device kernels (core/philox.mojo, on every column
+including the host), the random-forest host column (ensemble/host/rf_oracle.mojo) and ExtraTrees' keyed
 draws (extratrees/checks/pcg_rng.mojo over ensemble/pcg_body.mojo's PCGenerator) all import it. Lane cleanup-e
 (2026-12-02): those three held their own copies of the same statements; moved here unchanged, so every column draws
 the same integers as before."""

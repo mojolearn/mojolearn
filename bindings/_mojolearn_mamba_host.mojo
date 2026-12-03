@@ -25,10 +25,10 @@ CPU-only install through `_backend._HOST_MODULES`:
         `mamba/host/mamba2_prefill_chain.mojo`,
         `mamba/host/mamba3_prefill_chain.mojo`: the launch walks the
         device's tape rules run), forward stages
-        included, as `tools/mamba_host_gen.py` writes them out for the host
-        under `mamba/host/gen/`: every kernel a serial loop over its launch
-        grid, every buffer a host allocation and the device GEMM
-        `gemm_oracle` (`mamba/host/device_shim.mojo`). The Mamba-1 host
+        included, compiled for the host column: every launch a loop over
+        its launch grid split over host tasks (`core/host_column.mojo`),
+        every buffer on a CPU `DeviceContext` and the device GEMM
+        `gemm_oracle` (`gemm/host/column_gemm.mojo`). The Mamba-1 host
         backward oracle is NOT used: on the M4 it differs from the device
         VJP in the low bits of eight of eleven gradients.
 
@@ -74,14 +74,11 @@ from mamba.checks.mamba3_fixture import (
     Mamba3Weights,
 )
 from mamba.checks.mamba3_oracle import Mamba3State, mamba3_block_oracle
-from mamba.host.gen.mamba2_prefill_chain import mamba2_prefill_backward
-from mamba.host.gen.mamba3_prefill_chain import mamba3_prefill_backward
-from mamba.host.gen.mamba1_prefill_chain import mamba1_prefill_backward
+from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
+from mamba.host.mamba3_prefill_chain import mamba3_prefill_backward
+from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
 # TOMBSTONE: MOJOLEARN_IDN_M1_SCAN=1 (NN34 affine_prefix: profile/state/branches in this file; LOSER avg 2.30x mamba1-forward) deleted 2026-10-11 by 291629888; code recoverable at 291629888^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M1_SCAN_1.patch
-from mamba.host.device_shim import DeviceContext as M1HostContext
-from mamba.host.gen.identity_trace import IdentityTrace as M1HostTrace
-from mamba.host.gen.modeling_mamba import MambaDeviceState as M1HostState, MambaDeviceWeights as M1HostWeights, MambaDeviceStages as M1HostStages, mamba_upload as m1_host_upload, mamba_download as m1_host_download, mamba_block_forward as m1_host_forward
 
 
 from mamba.host.mamba_host_shell_impl import (

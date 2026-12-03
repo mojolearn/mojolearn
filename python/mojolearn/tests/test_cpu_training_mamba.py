@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""CPU training for the Mamba block lanes: the generated host passes are
-current, plus runtime checks that run only where the host bindings are built
-and the package took the CPU-only path.
+"""CPU training for the Mamba block lanes: runtime checks that run only where
+the host bindings are built and the package took the CPU-only path.
 
-The generated host passes under mamba/host/gen/ are exactly what
-tools/mamba_host_gen.py writes from the device source today (a device edit
-that is not regenerated fails here and in the CPU identity gate's manifest
-step).
+The host column compiles the device source itself (core/host_column.mojo,
+lane mamba-one-body, 2026-12-03), so there is no generated copy to keep
+current.
 
 The runtime checks (skipped, and SAID to be skipped, when a binding is
 absent or a GPU set loaded): a Mamba-2 prefill carried by state and a decode
@@ -20,20 +18,10 @@ The bit claim against the GPU columns is the CPU identity gate's.
 
 # Gate-runner scope: host runtime checks require the CPU-only route.
 GATE_BACKENDS = ("cpu",)
-import subprocess
 import sys
-from pathlib import Path
 
 import mojolearn
 from mojolearn import _backend
-
-ROOT = Path(__file__).resolve().parents[3]
-
-
-def test_generated_passes_are_current():
-    run = subprocess.run([sys.executable, str(ROOT / "tools" / "mamba_host_gen.py"), "--check"],
-                         capture_output=True, text=True)
-    assert run.returncode == 0, run.stdout + run.stderr
 
 
 def _cpu_only_with(basename):
