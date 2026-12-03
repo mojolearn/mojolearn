@@ -217,7 +217,6 @@ from transformer.impl.llama.modeling_llama import llama_rms_norm
 from std.math import isfinite
 # TOMBSTONE: MOJOLEARN_AFN_ATTN_ARENA (removed: dead; no caller built TransformerWorkspace after lanes x45c and x6) with TransformerWorkspace and _workspace_key deleted 2026-11-09 by lane/m2-neural-leftovers; code recoverable at 0ce88411d3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_ATTN_ARENA.patch
-from transformer.impl.llama.afn_apple_fast import afn_flash_call_count
 
 from transformer.experiments.profile import transformer_arithmetic_profile, transformer_arithmetic_profile_changed
 

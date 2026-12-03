@@ -117,10 +117,6 @@ training/afn_optim.mojo:_afn_adam_apply:sqrt  # SAFE-FAST: same AFN_APPLE_FAST g
 training/afn_optim.mojo:afn_ce_row_kernel:exp  # SAFE-FAST: same AFN_APPLE_FAST gate (AFN_LOSS_FUSED, afn_optim.mojo:166)
 training/afn_optim.mojo:afn_ce_row_kernel:log  # SAFE-FAST: same AFN_LOSS_FUSED gate
 training/afn_optim.mojo:afn_clip_fold_kernel:sqrt  # SAFE-FAST: file reached only under AFN_APPLE_FAST = NUMERIC_FAST and Apple GPU (afn_optim.mojo:101) via AFN_* comptime guards
-transformer/impl/llama/afn_apple_fast.mojo:afn_flash_forward_kernel:exp  # SAFE-FAST: afn_flash_forward called only under comptime if AFN_ATTN_FLASH (modeling_llama.mojo:5757), FAST+Apple (afn_apple_fast.mojo:77,103)
-transformer/impl/llama/afn_apple_fast.mojo:afn_gemm_nt_kernel:exp  # SAFE-FAST: same kernel and gate as :1050
-transformer/impl/llama/afn_apple_fast.mojo:afn_gemm_nt_kernel:sqrt  # SAFE-FAST: afn_gemm_nt_kernel via _afn_gemm_launch (afn_apple_fast.mojo:1198-1299), reached only from AFN_ATTN_* gated block code (modeling_llama.mojo:6324 AFN_ATTN_ANY); FAST+Apple (afn_apple_fast.mojo:77)
-transformer/impl/llama/afn_apple_fast.mojo:afn_rms_norm_sg_kernel:sqrt  # SAFE-FAST: AFN_ATTN_ON = FAST and Apple and not COLUMN_CPU (afn_apple_fast.mojo:77); afn_rms_norm_sg called only under comptime AFN_ATTN_NORM_SG/FUSE_PRE (modeling_llama.mojo:5593,5815,5916)
 x_ann/tsne_init.mojo:tsne_init_y0:sqrt  # SAFE-EXACT: host Float64 std of the PCA init column (fsum + identical_mul64); IEEE correctly rounded
 x_cluster/common.mojo:greedy_kmeans_pp_indices_slot:log  # SAFE-EXACT: host Int(log(Float64(k))) n_trials: ln k is 0 exactly at k=1 and irrational for k>1, far more than 1 ulp from an integer at any feasible k, so the floor cannot change
 x_cluster/minibatch.mojo:_mb_kpp_indices_slot:log  # SAFE-EXACT: same host Int(log(k)) n_trials pattern as x_cluster/common.mojo:78
