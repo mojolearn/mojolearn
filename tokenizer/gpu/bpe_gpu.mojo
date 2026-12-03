@@ -917,7 +917,8 @@ def gpu_train_apply_kernel(
 ):
     """One thread per group: the host's left-to-right non-overlapping rewrite of this pass's merge,
     in place, with the exact count deltas (each changed old pair subtracted once, each new pair
-    added once), as tokenizer/fast/bpe_device.mojo `bpe_apply_kernel` with one selected pair."""
+    added once), as the deleted FAST arm's `bpe_apply_kernel` (recoverable at c5085ac112) with one
+    selected pair."""
     var g = _gtid()
     if g >= Int(ngroups):
         return
