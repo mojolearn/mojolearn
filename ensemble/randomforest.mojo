@@ -45,6 +45,8 @@ from ensemble.decisiontree.batched_levelalgo.quantiles import (
     QuantileResult,
     Quantiles,
 )
+# lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file).
+from ensemble.decisiontree.batched_levelalgo.quantiles_fast import compute_quantiles_fast
 from ensemble.decisiontree.batched_levelalgo.random_utils import (
     fnv1a32_hash_seed_tree,
 )
@@ -2889,18 +2891,33 @@ def fit_forest_prepared[
         prep_kept = True
     else:
         prep.clear()
-        var qr_new = compute_quantiles(
-            ctx,
-            x,
-            Int(rf_params.tree_params.max_n_bins),
-            n_rows,
-            n_cols,
-            # TOMBSTONE: MOJOLEARN_RF_FAST_QSAMPLE (DROPPED-slower) deleted 2026-10-15 by 1a76955b5; code recoverable at 1a76955b5^.
-            # Restore: git apply experiments/removed/MOJOLEARN_RF_FAST_QSAMPLE.patch
-            4,
-            rf_params.seed,
-            row_major,
-        )
+        var qr_new: QuantileResult
+        # lane fast-4-trees (2026-12-03): `fast` takes `compute_quantiles_fast` (one fused launch: sample, shared-memory
+        # sort, exact bin index, parallel unique); `identical` compiles only the call below, unchanged.
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            qr_new = compute_quantiles(
+                ctx,
+                x,
+                Int(rf_params.tree_params.max_n_bins),
+                n_rows,
+                n_cols,
+                # TOMBSTONE: MOJOLEARN_RF_FAST_QSAMPLE (DROPPED-slower) deleted 2026-10-15 by 1a76955b5; code recoverable at 1a76955b5^.
+                # Restore: git apply experiments/removed/MOJOLEARN_RF_FAST_QSAMPLE.patch
+                4,
+                rf_params.seed,
+                row_major,
+            )
+        else:
+            qr_new = compute_quantiles_fast(
+                ctx,
+                x,
+                Int(rf_params.tree_params.max_n_bins),
+                n_rows,
+                n_cols,
+                4,
+                rf_params.seed,
+                row_major,
+            )
         var bin_bytes = n_rows*n_cols
         var d_bins_new = ctx.enqueue_create_buffer[DType.uint8](bin_bytes if use_bins else 1)
         prep.append(
