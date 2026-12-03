@@ -16,8 +16,8 @@ bit for bit, not merely within a numerical tolerance.
   models, Mamba-1/2/3 state-space models and hybrids of attention and
   state-space blocks train and serve under the same contract, alongside recurrent
   networks.
-- **100+ machine-learning algorithms and model components across 18 families**,
-  from neural networks to tree ensembles and classical models.
+- **Over 100 machine-learning algorithms in over a dozen families**, from neural
+  networks to tree ensembles and classical models.
 - **Serve models trained elsewhere.** Neural models trained in other
   frameworks can be served with identical outputs across vendors.
 - **Move training between vendors.** A training run can be handed off from
@@ -29,8 +29,8 @@ bit for bit, not merely within a numerical tolerance.
   arithmetic. Transformer inference uses a 15-bit integer profile with exact
   sums by default, and full FP32 is one setting away
   ([numeric profiles](https://docs.mojolearn.org/user_guide/numeric_modes.html#numeric-profiles)).
-- **Every algorithm runs on the Mac's own GPU**, where XGBoost, LightGBM,
-  CatBoost and cuML have no supported GPU path.
+- **Every algorithm runs on the Mac's own GPU**, where other libraries do not run
+  decision trees and classical machine learning.
 
 To the author's knowledge, Mojolearn is the first system to enable these
 capabilities.
