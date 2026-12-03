@@ -200,7 +200,6 @@ comptime TF_DX_TMP2_ADD3 = 4
 # hand walk's `_rec` calls, transformer_backward.mojo backward_stage_tag
 # order 0..36). The rule set records only when it holds a trace
 # (trace_addr != 0); the multi-layer drivers never pass one.
-comptime TF_CARD_SLOT = 9
 comptime TF_CARD_NONE = 0
 comptime TF_CARD_DOWN = 1    # 2 d_mlp_gated, 3 dw_down
 comptime TF_CARD_UP = 2      # none: the gate member records 7, 8, 9

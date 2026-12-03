@@ -39,8 +39,6 @@ from autograd.rankn_fold_ops import (
     OP_RN_MAX_PART, OP_RN_MAX_LEVEL, OP_RN_MAX_FOLD, OP_RN_MAX_VJP,
 )
 
-comptime RNF_TAG_FIRST = 136
-comptime RNF_TAG_LAST = 151
 comptime RN_TAG_BINARY = 136
 comptime RN_TAG_SUM = 141
 comptime RN_TAG_MEAN = 142
@@ -374,11 +372,6 @@ def rankn_sum[E: Exec](
             _push_rec(w, sx.d[k], 0 if red[k] else orm[k], 0, 0)
         saved.p11 = tape.descriptor(ex, w)
     return tape.custom_nd(ex, [x], output, so, RN_TAG_MEAN if mean else RN_TAG_SUM, saved)
-
-
-def rankn_mean[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, axes: List[Int]) raises -> Tensor:
-    """The mean of x over `axes` (rankn_sum with mean)."""
-    return rankn_sum(tape, ex, x, axes, True)
 
 
 def rankn_max_argmax[E: Exec](

@@ -79,16 +79,6 @@ comptime OP_RNV_FIRST = 4500
 comptime OP_RNV_LAST = 4529
 
 # The plan's names for the same codes (section 6, lane 5).
-comptime OP_RN_IM2COL = OP_RNV_IM2COL
-comptime OP_RN_CONV_OUT = OP_RNV_CONV_OUT
-comptime OP_RN_CONV_GROWS = OP_RNV_CONV_GROWS
-comptime OP_RN_COL2IM = OP_RNV_COL2IM
-comptime OP_RN_MAXPOOL_FWD = OP_RNV_MAXPOOL_FWD
-comptime OP_RN_MAXPOOL_VJP = OP_RNV_MAXPOOL_VJP
-comptime OP_RN_AVGPOOL_FWD = OP_RNV_AVGPOOL_FWD
-comptime OP_RN_AVGPOOL_VJP = OP_RNV_AVGPOOL_VJP
-
-
 @always_inline
 def _ud(a: Int, b: Int) -> Int:
     return Int(UInt32(a) // UInt32(b))

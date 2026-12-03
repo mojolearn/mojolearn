@@ -606,7 +606,6 @@ comptime IO_QUERY = 0          # open a device slot if possible; report whether 
 comptime IO_PARAMS_UP = 1
 comptime IO_PARAMS_DOWN = 2
 comptime IO_GRADS_UP = 3
-comptime IO_GRADS_DOWN = 4
 comptime IO_PARAM_DEVICE = 5   # tensor j of the slot's parameters into a new device array
 
 

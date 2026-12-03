@@ -427,10 +427,3 @@ def cbw_from_words(ints: List[Int], fs: List[Float32]) raises -> CbwOp:
         raise Error("ValueError: custom: a damaged custom operation record (its key does not match its words)")
     return op^
 
-
-def cbw_program_holds(p: OpsProgram) -> Bool:
-    """Whether a captured program holds a custom operation node."""
-    for k in range(p.n_nodes()):  # driver-loop: over program nodes
-        if p.code[k] == OPS_CUSTOM_VJP:
-            return True
-    return False

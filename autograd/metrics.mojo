@@ -56,47 +56,6 @@ def _terms_fold[E: Exec](
     ex.free(partials)
 
 
-struct MetricScratch(Movable):
-    """Reusable executor storage for the metrics' terms and fold partials,
-    so a caller that scores every step allocates once. Grows on demand;
-    `release` returns the storage to the executor that `reserve`d it."""
-
-    var terms: FP
-    var terms_n: Int
-    var partials: FP
-    var partials_n: Int
-
-    def __init__(out self):
-        self.terms = dummy_ptr()
-        self.terms_n = 0
-        self.partials = dummy_ptr()
-        self.partials_n = 0
-
-    def reserve[E: Exec](mut self, mut ex: E, n: Int) raises:
-        """Storage for a metric over n rows."""
-        if n > self.terms_n:
-            if self.terms_n > 0:
-                ex.free(self.terms)
-            self.terms = ex.alloc(n)
-            self.terms_n = n
-        var need = fold_partials_bound(n)
-        if need > self.partials_n:
-            if self.partials_n > 0:
-                ex.free(self.partials)
-            self.partials = ex.alloc(need)
-            self.partials_n = need
-
-    def release[E: Exec](mut self, mut ex: E) raises:
-        if self.terms_n > 0:
-            ex.free(self.terms)
-        if self.partials_n > 0:
-            ex.free(self.partials)
-        self.terms = dummy_ptr()
-        self.partials = dummy_ptr()
-        self.terms_n = 0
-        self.partials_n = 0
-
-
 def _sort_blocks[E: Exec](mut ex: E, keys: FP, labels: FP, k_first: Int, k_last: Int, block: Int, blocks: Int) raises:
     var s = Args()
     s.p0 = keys

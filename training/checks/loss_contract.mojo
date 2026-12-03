@@ -23,10 +23,6 @@ from checks.numerics import (
 comptime CE_NUMERICAL_PROFILE = "mojolearn.identical.loss.ce.fp32.v1"
 
 
-def ce_numerical_profile() -> String:
-    return String(CE_NUMERICAL_PROFILE)
-
-
 comptime REDUCTION_NONE = 0
 comptime REDUCTION_SUM = 1
 comptime REDUCTION_MEAN = 2

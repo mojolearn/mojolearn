@@ -38,7 +38,6 @@ comptime CROSTON_REG = (
     and TARGET_HAS_APPLE_GPU
 )
 
-comptime CROSTON_CLASSIC = 0
 comptime CROSTON_OPTIMIZED = 1
 comptime CROSTON_SBA = 2
 

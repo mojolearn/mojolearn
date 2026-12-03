@@ -3786,51 +3786,6 @@ def silu_kernel(
         silu_out.unsafe_store(i, ftz(identical_silu(z)))
 
 
-def swiglu_fused_kernel(
-    gated: MutPointer[Float32, MutAnyOrigin],
-    gate: MutPointer[Float32, MutAnyOrigin],
-    up: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """lane/neural-net-experiment (2026-09-30): S20 and S21 in one launch,
-    FORWARD-ONLY. Per element exactly `mlp_gated_kernel(silu_kernel(gate),
-    up)`: `z = ftz(gate)`, `sil = ftz(identical_silu(z))`, `gated =
-    ftz(identical_mul(ftz(sil), ftz(up)))`, the same operations in the same
-    order (and `ftz(ftz(v)) == ftz(v)`), so the same bits, one launch and
-    one `[M, intermediate]` write plus read fewer. `silu_out` is NOT
-    written: the backward reads it (`transformer_backward.mojo`, dup =
-    av * silu_out) and the trace records it, so the launcher takes this
-    kernel only when the caller says no backward follows and the trace is
-    off. Never under the S20 sabotage spelling."""
-    var n = Int(n_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= n:
-        return
-    var z = ftz(gate.unsafe_load(i))
-    var sil = ftz(identical_silu(z))
-    gated.unsafe_store(i, ftz(identical_mul(ftz(sil), ftz(up.unsafe_load(i)))))
-
-
-def swiglu_training_fused_kernel(
-    silu_out: MutPointer[Float32, MutAnyOrigin],
-    gated: MutPointer[Float32, MutAnyOrigin],
-    gate: MutPointer[Float32, MutAnyOrigin],
-    up: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """NI26: S20/S21 in one pass with BOTH original tape outputs saved.
-
-    This retains the quotient SiLU, every FTZ and the separately rounded
-    gate product. The backward and trace see the same saved stages.
-    """
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(n_in):
-        return
-    var sil = ftz(identical_silu(ftz(gate.unsafe_load(i))))
-    silu_out.unsafe_store(i, sil)
-    gated.unsafe_store(i, ftz(identical_mul(ftz(sil), ftz(up.unsafe_load(i)))))
-
-
 # TOMBSTONE: MOJOLEARN_SWIGLU_FUSED (opt-in arm, no A/B recorded in four weeks: the run-time switch since 2026-09-30, a build define since 2026-11-15) deleted 2026-11-19 by lane/fx-old-arms-triage; code recoverable at a7c89e7558. `swiglu_fused_kernel` stays: the Apple AFN block launches it.
 # Restore: git apply experiments/removed/MOJOLEARN_SWIGLU_FUSED.patch; record in docs/TOMBSTONES.md.
 

@@ -47,7 +47,6 @@ from autograd.rankn import rn_word
 
 comptime OP_RN_BMM = 4300
 # reserved: the phase-2 tiled batched dispatch (seq_gemm_route per slice)
-comptime OP_RN_BMM_TILED = 4301
 comptime OP_RNB_FIRST = OP_RN_BMM
 comptime OP_RNB_LAST = 4309
 

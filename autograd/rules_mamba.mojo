@@ -261,9 +261,6 @@ comptime M2_PROJ_OUT = 60
 # x_{k+1} = x_k + O recorded as a launch-free node (see the header)
 comptime M1_RESID = 61
 comptime M2_RESID = 62
-comptime MAMBA_TAG_FIRST = M1_NORM
-comptime MAMBA_TAG_LAST = 63
-
 comptime _TPB = 128
 
 

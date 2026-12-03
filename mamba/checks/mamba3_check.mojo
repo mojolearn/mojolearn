@@ -201,11 +201,7 @@ comptime KIND_BATCH = 2
 comptime KIND_CHUNK = 3
 
 comptime N_STAGES = 30
-comptime STAGE_A = 3
-comptime STAGE_ADT = 5
-comptime STAGE_SIGMA = 6
 comptime STAGE_SCALE = 7
-comptime STAGE_THETA = 10
 comptime STAGE_KSCALE = 14
 comptime STAGE_DACS = 15
 comptime STAGE_SEG = 16

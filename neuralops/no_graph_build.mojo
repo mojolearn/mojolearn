@@ -31,9 +31,6 @@ comptime G_VIEW_SOURCE = 1
 #: The self-loop rules (the plan's NO_LOOPS_*).
 comptime G_LOOPS_KEEP = 0
 comptime G_LOOPS_REMAINING = 1
-comptime G_LOOPS_REPLACE = 2
-
-
 @always_inline
 def g_prep_point(k: Int, ei: GIPtr, edges: GIPtr, drop: GIPtr, e_in: Int, cap: Int, loops: Int):
     """Slot k of the edge list (module docstring)."""

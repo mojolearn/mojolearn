@@ -37,10 +37,6 @@ comptime GRADS_HOST = 0        # the caller's host tensors
 comptime GRADS_DEVICE = 1      # device arrays (handles), the device-parameter step only
 comptime GRADS_RESIDENT = 2    # already in the handle (`grads_to_device`, the previous step)
 
-#: `PublicStepOut` as the float64 words the Python glue reads, in this order
-comptime STEP_OUT_WORDS = 10
-
-
 @fieldwise_init
 struct OptHyper(Copyable, ImplicitlyCopyable, Movable):
     """One step's configuration, as the Python optimizer holds it (float64

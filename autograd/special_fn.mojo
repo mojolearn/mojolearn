@@ -73,8 +73,6 @@ from core.philox_neural import neural_block, neural_unit, neural_unit_open, neur
 # Kinds of the unary special functions (Args.i1 of OP_SPF_UNARY / OP_SPF_UNARY_VJP).
 comptime SPF_LGAMMA = 1
 comptime SPF_DIGAMMA = 2
-comptime SPF_TRIGAMMA = 3
-
 # Kinds of the count log-likelihoods (Args.i1 of OP_SPF_COUNT_FWD / OP_SPF_COUNT_VJP).
 comptime SPF_NB = 1
 comptime SPF_ZINB = 2

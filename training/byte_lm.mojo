@@ -128,11 +128,6 @@ from transformer.impl.llama.modeling_llama import (
     timing_on, timing_tick,
 )
 
-comptime BYTE_B = 2
-comptime BYTE_L = 32
-comptime BYTE_DM = 32
-comptime BYTE_V = 256
-comptime BYTE_J = 20
 comptime BYTE_N_TOTAL = 34944
 comptime BYTE_PROFILE = "mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1"
 

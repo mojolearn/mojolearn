@@ -180,61 +180,7 @@ def _refusals[E: Exec](mut ex: E) raises:
     print("PASS infer_refusals refusals=4")
 
 
-def _mlp_case[E: Exec](mut ex: E, name: String, var sizes: List[Int], act: Int, out_act: Int) raises:
-    var net = MLPNet(sizes^, act, out_act)
-    var L = net.n_layers()
-    var N = 7
-    var D = net.sizes[0]
-    var O = net.sizes[L]
-    var x = _data(N * D, 15)
-    var params = List[Float32](length=net.n_params(), fill=0)
-    for i in range(len(params)):
-        params[i] = Float32((i * 3) % 17 - 8) / Float32(32)
-    var P = ex.alloc(net.n_params())
-    ex.upload(P, _ptr(params), net.n_params())
-    var Gr = ex.alloc(net.n_params())
-    var acts = List[FP]()
-    for i in range(L + 1):
-        acts.append(ex.alloc(N * net.sizes[i]))
-    var tape = Tape()
-    var recorded = List[Float32](length=N * O, fill=0)
-    var inferred = List[Float32](length=N * O, fill=0)
-    ex.upload(acts[0], _ptr(x), N * D)
-    _ = mlp_forward_autograd(tape, ex, net, P, Gr, acts, N)
-    ex.sync()
-    ex.download(_ptr(recorded), acts[L], N * O)
-    var recorded_slots = tape._cursor
-    tape.no_grad()
-    _ = mlp_forward_autograd(tape, ex, net, P, Gr, acts, N)
-    ex.sync()
-    ex.download(_ptr(inferred), acts[L], N * O)
-    if tape._cursor >= recorded_slots or len(tape._parents) != 0:
-        raise Error(name + ": inference MLP forward kept a graph or gradient storage")
-    _same_bits(name, recorded, inferred)
-    tape.record()
-    tape.release(ex)
-    # mlp_predict (the tape forward in inference mode) in chunks of 3 rows
-    # (3, 3, 1): each row's value depends on its row only, so it must equal
-    # the full-batch forward.
-    # TOMBSTONE: MOJOLEARN_AUTOGRAD_PREDICT (folded in: the tape forward is the one predict path) deleted 2026-11-08 by c3b7dc42e6; code recoverable at c3b7dc42e6^.
-    # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_PREDICT.patch
-    # The hand mlp_predict it was compared with is deleted; proba2 is checked against [1 - p, p] of the prediction.
-    var predicted = List[Float32](length=N * O, fill=0)
-    mlp_predict(ex, net, _ptr(x), N, _ptr(params), _ptr(predicted), 3)
-    _same_bits(name + "_predict", recorded, predicted)
-    # RESTORED 2026-11-17 (lane fb-neural): mlp_predict is the hand predict again (one OP_GEMM_EPI a layer); it
-    # must give the tape forward's bits (checked above).
-    # TOMBSTONE: MOJOLEARN_AUTOGRAD_PREDICT (DROPPED-slower: tape predict 1.04-1.06x on the four MLP infer cells, NV L40S 2026-11-18) deleted 2026-11-18 by lane/fb15-ab-verdicts; code recoverable at c989eb9222.
-    # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_PREDICT-2026-11-18.patch; record in docs/TOMBSTONES.md.
-    # The "_predict_tape" case checked the deleted mlp_predict_autograd against the same bits.
-    if O == 1:
-        var two = List[Float32](length=N * 2, fill=0)
-        var two_want = List[Float32](length=N * 2, fill=0)
-        for r in range(N):  # check-side reference, not runtime
-            two_want[2 * r] = Float32(1.0) - predicted[r]
-            two_want[2 * r + 1] = predicted[r]
-        mlp_predict(ex, net, _ptr(x), N, _ptr(params), _ptr(two), 3, True)
-        check_values(name + "_proba2", two, two_want)
-    _ = x^
-    _ = params^
-
+# TOMBSTONE: MOJOLEARN_AUTOGRAD_PREDICT (folded in: the tape forward is the one predict path) deleted 2026-11-08 by c3b7dc42e6; code recoverable at c3b7dc42e6^.
+# Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_PREDICT.patch
+# TOMBSTONE: MOJOLEARN_AUTOGRAD_PREDICT (DROPPED-slower: tape predict 1.04-1.06x on the four MLP infer cells, NV L40S 2026-11-18) deleted 2026-11-18 by lane/fb15-ab-verdicts; code recoverable at c989eb9222.
+# Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_PREDICT-2026-11-18.patch; record in docs/TOMBSTONES.md.

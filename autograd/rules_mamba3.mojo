@@ -161,8 +161,6 @@ comptime M3_GATE = 76
 comptime M3_PROJ_OUT = 77
 #: y = x + O recorded as a launch-free node (see the header)
 comptime M3_RESID = 78
-comptime M3_TAG_FIRST = M3_NORM
-comptime M3_TAG_LAST = 87
 #: the nine weights in Mamba3DeviceWeights / registry order
 comptime M3_BLOCK_WEIGHTS = 9
 

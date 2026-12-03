@@ -66,9 +66,6 @@ from autograd.nn_attention_ops import (
 
 comptime LAYER_NN_MHA = 67
 comptime LAYER_NN_POS_ENC = 72
-comptime NN_ATTN_FIRST = 67
-comptime NN_ATTN_LAST = 72
-
 #: multihead_attention a1 flags
 comptime NN_MHA_BIAS = 1
 comptime NN_MHA_CAUSAL = 2

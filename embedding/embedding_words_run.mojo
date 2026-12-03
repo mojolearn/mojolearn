@@ -60,8 +60,6 @@ comptime _STAGE_POOL = "MojolearnDownloadStagesEmbeddingIdenticalV1" if GLOBAL_N
 # host-pointer copy (1.6-2.4 ms per 64 MB here); a download is one DMA into
 # pinned memory and a read out over host tasks (one thread reads pinned
 # memory at ~3 GB/s, four or more at 10 GB/s and more). Copies: no bit moves.
-comptime EMB_COPY_TASKS_MAX = 16
-
 # ---- per-call overhead (lane neural-pass138, 2026-10-02) ---------------------------------
 # The board's embedding cell (V = 32,768, d = 1,024, T = 32,768; one forward
 # and one dense backward) read 208 ms on the L40S against torch eager's

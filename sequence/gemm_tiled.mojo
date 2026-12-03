@@ -771,7 +771,6 @@ def seq_gemm_split_kernel[EK: Int](
 #: launch (sequence/coop.mojo), the pass-3 V1 tiles, and the two stages of
 #: OP_GEMM_SPLITK (the recurrent blocked weight gradients)
 comptime GR_PROF_COOP = 8
-comptime GR_PROF_V1_TILE = 9
 comptime GR_PROF_SPLITK_PART = 10
 comptime GR_PROF_SPLITK_FOLD = 11
 #: lane ag-pass6-gemm: the split-K order (seq_gemm_split_kernel, OP_GK_SPLIT)

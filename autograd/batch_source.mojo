@@ -1004,9 +1004,6 @@ def batch_source_capacity(src: BatchSource, field: Int) -> Int:
 # training state saves (`batch_source_fit_saved`, the same words unless a sabotage arm moves them) with the source's
 # binding words (`ProgramTrainingSource`) into the model's state, so a fresh process resumes on the same next batch.
 
-#: words a streamed fit writes back: the consumed (epoch, batch) the handle takes
-comptime BATCH_SOURCE_FIT_OUT_WORDS = 2
-
 # The recurrent estimators' streamed fit (sequence/recurrent.mojo rnn_fit_stream; lane stream-fits-2), here so the
 # door (bindings/xseq_neural_native_door.mojo), the run entry (sequence/ops_impl.mojo) and the loop read one set:
 #: the streamed form's flags word: class_weight='balanced', counted from the source's targets in the run image's one

@@ -1953,11 +1953,6 @@ def epoch_lr(lr: Float32, sched: Int, sched_step: Int, gamma: Float32, epoch: In
     return Float32(Float64(lr) * identical_pow64(Float64(gamma), Float64(k)))
 
 
-def model_lr(cfg: FitConfig, epoch: Int) -> Float32:
-    """The epoch's learning rate (a per-epoch scalar, computed in Mojo)."""
-    return epoch_lr(cfg.lr, cfg.sched, cfg.sched_step, cfg.sched_gamma, epoch)
-
-
 def model_epoch_lr(cfg: FitConfig, base: Float32, epoch: Int) raises -> Float32:
     """The rate of zero-based epoch `epoch` of cfg's per-epoch schedule from the base rate `base` (cfg.lr, or a
     parameter group's own rate: one schedule scales every group, as a torch scheduler scales each group's

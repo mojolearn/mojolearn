@@ -28,9 +28,6 @@ comptime RN_CONCAT = 160
 comptime RN_NARROW = 161
 # lane nn-3d-infer (2026-11-29): flip (torch.flip), the slab copy with the flipped axes' source strides negated
 comptime RN_FLIP = 162
-comptime RN_LAYOUT_TAG_FIRST = 160
-comptime RN_LAYOUT_TAG_LAST = 175
-
 # One slab-copy record in a descriptor buffer (int32 bit patterns, read
 # with rn_word, never ld): word
 #   0                 source base offset (words)
