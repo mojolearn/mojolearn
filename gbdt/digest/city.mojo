@@ -221,3 +221,33 @@ def city_hash_64(s: Span[UInt8, _]) -> UInt64:
         _hash_len_16(v[0], w[0]) + _shift_mix(y) * K1 + z,
         _hash_len_16(v[1], w[1]) + x,
     )
+
+
+# The integer mixers `IntHashImpl` (one body: the device tensor builder
+# `gbdt/methods/batch_feature_tensor_builder.mojo` and the host oracle
+# `gbdt/host/gbdt_oracle_feature_freq.mojo` both import them from this leaf).
+def int_hash_impl_u32(key_in: UInt32) -> UInt32:
+    """`IntHashImpl(ui32)` (`numeric.h:39-48`), Thomas Wang's 32-bit
+    mixer."""
+    var key = key_in
+    key += ~(key << 15)
+    key ^= key >> 10
+    key += key << 3
+    key ^= key >> 6
+    key += ~(key << 11)
+    key ^= key >> 16
+    return key
+
+
+def int_hash_impl_u64(key_in: UInt64) -> UInt64:
+    """`IntHashImpl(ui64)` (`numeric.h:50-62`)."""
+    var key = key_in
+    key += ~(key << 32)
+    key ^= key >> 22
+    key += ~(key << 13)
+    key ^= key >> 8
+    key += key << 3
+    key ^= key >> 15
+    key += ~(key << 27)
+    key ^= key >> 31
+    return key

@@ -18,7 +18,7 @@ from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
 from xtrees.tree_import import ImportedForest
-from xtrees.tree_import_host import _IMPORT_HOST
+from xtrees.tree_import_host import _IMPORT_HOST, _tasks_over
 from xtrees.tree_import_units import U32P
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS, shap_depth_unit, shap_slot_unit,
@@ -34,19 +34,6 @@ from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_
 from xtrees.tree_import_host import import_release
 
 comptime _BUF_FLOATS = 32 * 1024 * 1024
-
-
-def _tasks_over[FuncType: def(Int) -> None](ref func: FuncType, units: Int, work: Int):
-    """func(u) for u in [0, units), split over host tasks."""
-    var tasks = host_row_tasks(units, work)
-    var chunk = (units + tasks - 1) // max(tasks, 1)
-    def _run(task: Int) {imm func, imm chunk, imm units}:
-        for u in range(task * chunk, min(units, (task + 1) * chunk)):
-            func(u)
-    if tasks <= 1:
-        _run(0)
-    else:
-        host_parallelize(_run, tasks)
 
 
 struct _ImpShap(Movable):
