@@ -292,26 +292,4 @@ def launch_radix_sort_bins(
 # 1.02 / 1.01, symmetric 1.03 / 1.02; its rule needed every row at least as fast) deleted 2026-11-19 by
 # lane/fx-verdicts4; code recoverable at 8f3f639b13.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_FAST_RADIX8.patch; record in docs/TOMBSTONES.md.
-def float_sort_key_kernel(
-    keys: MutPointer[UInt32, MutAnyOrigin], n_in: Int32, forward: Int32
-):
-    """`DeviceFloatSorter`'s order-preserving float key map, one thread per
-    element: forward flips every bit of a negative and sets the sign of a
-    non-negative; the inverse undoes it."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= Int(n_in):
-        return
-    var w = keys.unsafe_load(i)
-    var out: UInt32
-    if forward != 0:
-        if w & UInt32(0x80000000) != UInt32(0):
-            out = ~w
-        else:
-            out = w | UInt32(0x80000000)
-    else:
-        if w & UInt32(0x80000000) != UInt32(0):
-            out = w ^ UInt32(0x80000000)
-        else:
-            out = ~w
-    keys.unsafe_store(i, out)
 
