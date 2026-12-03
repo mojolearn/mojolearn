@@ -4,9 +4,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.1 (published 2026-12-03)
 
-- **New modules.** `mojolearn.astro`, `bayes`, `causal`, `chem`, `conformal`, `geostat`, `mcrisk`, `medimg`,
-  `mixedmodels`, `neuralops`, `optimize`, `pde`, `pharmadev`, `portfolio`, `randstreams`, `seqmc`, `statespace` and
-  `survx`, compiled like the rest of the library and run on the CPU and on Apple, NVIDIA and AMD GPUs.
+- **New modules.** `mojolearn.geostat` (variograms and kriging) and `mojolearn.randstreams`, compiled like the rest of
+  the library and run on the CPU and on Apple, NVIDIA and AMD GPUs.
 - **`fast` takes its own kernels on NVIDIA and AMD.** One-pass attention, the Mamba-2 scan and its backward, the
   embedding gradient, robust covariance, Lanczos, the SVM solvers, ranking, multiclass boosting, DART, forest binning
   and the small statistical solvers run their own `fast` forms. `identical` is unchanged by them.
