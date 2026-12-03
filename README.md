@@ -73,7 +73,9 @@ model bits, including reduction order, rounding and elementary functions,
 and leaves tiling, thread layout, memory placement and kernel scheduling
 free, so each backend can be tuned for its own hardware without changing a
 bit. The kernels are Mojolearn's own, written in Mojo, and replace vendor
-math routines wherever their results would depend on the backend.
+math routines wherever their results would depend on the backend. The Python
+package is the public API and the PyPI distribution; every numerical kernel
+runs in Mojo.
 
 ## Algorithms
 
@@ -81,28 +83,33 @@ The table shows representative methods, with related estimator variants grouped 
 
 | family | algorithms and components |
 |---|---|
-| neural blocks and optimizers | transformers, Mamba-1/2/3, MLPs, RNNs, LSTMs, GRUs, mixture of experts, Adam, AdamW, SGD, RMSprop, Adagrad, Lion, Adafactor, LAMB |
-| convolutional and graph networks | 1-D, 2-D and 3-D and transposed convolutions, upsampling, pooling, residual blocks, CNN classifiers, U-Net (2-D and 3-D) with Dice losses, AFNO, GCN and GraphSAGE convolutions |
-| language models and tokenization | decoder language models, byte-level BPE tokenization |
+| neural blocks and optimizers | transformers, cross-attention, grouped-query attention, Mamba-1/2/3, MLPs, RNNs, LSTMs, GRUs, custom recurrent cells, mixture of experts, layer normalization, embeddings, sequential model builder, Adam, AdamW, SGD, RMSprop, Adagrad, Adamax, NAdam, Lion, Adafactor, LAMB, step, exponential and one-cycle learning-rate schedules, gradient clipping |
+| convolutional and graph networks | 1-D, 2-D and 3-D convolutions, 1-D, 2-D and 3-D transposed convolutions, pixel shuffle, max, average and adaptive pooling, dropout, batch normalization, upsampling, residual blocks, CNN classifiers, U-Net, adaptive Fourier neural operators, GCN, GraphSAGE, GAT, GIN and message-passing convolutions, spectral convolutions, DeepONet |
+| language models and tokenization | decoder language models, byte-level language models, byte-level BPE tokenization |
 | boosting | symmetric-tree, depth-wise, loss-guided and ordered boosting; AdaBoost, DART |
-| trees and ensembles | decision trees, random forests, Extra Trees, isolation forests, bagging, voting, stacking, SHAP explanations, imported XGBoost and LightGBM models |
-| clustering | k-means, mini-batch and bisecting k-means, DBSCAN, HDBSCAN, agglomerative, spectral, mean shift, OPTICS, affinity propagation, Gaussian and Bayesian Gaussian mixtures |
-| neighbors, density and search | nearest neighbors, k-NN, radius neighbors, kernel density, local outlier factor, label propagation, IVF-Flat, IVF-PQ, CAGRA |
-| linear models | least squares, ridge, lasso, elastic net, logistic regression, SGD, Huber, Poisson, Gamma, Tweedie, Bayesian ridge, ARD, Lars, quantile and isotonic regression |
-| kernel methods and Gaussian processes | SVMs, kernel ridge, Gaussian process regression and classification, sparse variational GP, Nystroem, random Fourier and chi-square features |
-| decomposition and manifold | PCA, incremental and kernel PCA, truncated SVD, NMF, ICA, factor analysis, PLS, CCA, dictionary learning, sparse PCA, LDA, UMAP, t-SNE, Isomap, MDS, LLE |
+| trees and ensembles | decision trees, random forests, extremely randomized trees, isolation forests, bagging, voting, stacking, random trees embedding, one-vs-rest and multi-output wrappers, probability calibration, tree, kernel and permutation SHAP explainers, imported XGBoost and LightGBM models |
+| clustering | k-means, mini-batch and bisecting k-means, DBSCAN, HDBSCAN, agglomerative, spectral, mean shift, OPTICS, affinity propagation, Gaussian and Bayesian Gaussian mixtures, self-organizing maps, Louvain |
+| neighbors, density and search | nearest neighbors, k-NN, radius neighbors, random ball cover, nearest centroid, kernel density, local outlier factor, label propagation and spreading, IVF-Flat, IVF-PQ, IVF-SQ, IVF-RaBitQ, CAGRA, Tanimoto and MinMax fingerprint similarity search, PageRank, connected components |
+| linear models | least squares, ridge, lasso, elastic net, logistic regression, SGD, Huber, Poisson, Gamma, Tweedie, Bayesian ridge, ARD, Lars, quantile and isotonic regression, perceptron, passive-aggressive |
+| kernel methods and Gaussian processes | SVMs, one-class SVM, kernel ridge, Gaussian process regression and classification, sparse variational GP, Nyström, random Fourier and chi-square features, polynomial count sketch |
+| decomposition and manifold | PCA, incremental and kernel PCA, truncated SVD, NMF, ICA, factor analysis, PLS, CCA, dictionary learning, sparse PCA, latent Dirichlet allocation, UMAP, t-SNE, Isomap, MDS, LLE, spectral embedding, alternating least squares, Gaussian and sparse random projections |
 | time series | ARIMA, AutoARIMA, Holt-Winters, ETS, STL, VAR, Theta, Croston, GARCH, Prophet-style forecasting, KPSS |
-| statistics and survival | Mann-Whitney, Wilcoxon, t and Kolmogorov-Smirnov tests with permutation and Monte Carlo p-values, multiple-testing corrections, logistic-regression inference, Kaplan-Meier, log-rank tests, Cox proportional hazards, concordance, time-dependent AUC and Brier scores |
-| pharmacometrics | population nonlinear mixed-effects models (FO, FOCE, FOCEI, Laplace, SAEM), NONMEM control streams, compartment and ODE dosing simulation, visual predictive checks, NPDE |
-| single-cell and spatial omics | Scrublet, Harmony, scVI, Leiden, Louvain, PhenoGraph, PAGA, diffusion pseudotime, FlowSOM, marker genes, spatial neighbors and statistics |
-| chemistry and credit risk | Tanimoto and MinMax fingerprint similarity and kernels, weight-of-evidence binning, scorecards, stability indices |
-| signals and images | FFT (the numpy.fft names), spherical harmonic transforms, image and volume resizing, spline interpolation, resampling to a voxel spacing |
-| preprocessing, probabilistic models and resampling | scalers, encoders, imputers, discretization, feature selection, naive Bayes, discriminant analysis, bootstrap, permutation tests, Monte Carlo integration |
-| linear algebra | matrix products, Cholesky, QR, LU, eigendecomposition, SVD, least squares |
+| preprocessing, probabilistic models and resampling | scalers, encoders, imputers, discretization, quantile and power transforms, polynomial and spline features, feature selection, naive Bayes, discriminant analysis, robust covariance estimation (minimum covariance determinant), elliptic-envelope outlier detection, bootstrap, permutation tests, Monte Carlo integration |
+| statistics and survival | Mann-Whitney, Wilcoxon, t and Kolmogorov-Smirnov tests with permutation and Monte Carlo p-values, multiple-testing corrections, logistic-regression inference, Kaplan-Meier, log-rank tests, Cox proportional hazards, concordance, time-dependent AUC and Brier scores, weight-of-evidence binning, scorecards, stability indices, Aalen-Johansen and Fine-Gray competing risks, cause-specific Cox, Weibull, exponential, log-normal and log-logistic accelerated failure time models, random survival forests |
+| pharmacometrics | population nonlinear mixed-effects models (FO, FOCE, FOCEI, Laplace, SAEM), NONMEM control streams, compartment and ODE dosing simulation, visual predictive checks, NPDE, noncompartmental analysis, bioequivalence, dose-response models, PBPK simulation |
+| single-cell and spatial omics | normalization, highly variable genes, Scrublet, Harmony, scVI, Leiden, PhenoGraph, PAGA, diffusion pseudotime, FlowSOM, marker genes, spatial neighbors and statistics |
+| mixed models and causal inference | linear mixed models, mixed GLMs, GEE, propensity scores, inverse probability weighting, doubly robust learner, S-, T- and X-learners, nearest-neighbor matching, uplift and Qini curves |
+| conformal prediction and Bayesian inference | split, cross, conformalized-quantile and adaptive conformal prediction, random-walk Metropolis, Hamiltonian Monte Carlo, NUTS, R-hat and effective sample size |
+| state space and sequential Monte Carlo | Kalman, extended and unscented Kalman filters, unobserved components, categorical and Gaussian hidden Markov models, particle filters |
+| geostatistics and random streams | empirical variograms, variogram models, simple, ordinary, universal and 3-D ordinary kriging, random streams, Sobol and Halton sequences |
+| optimization and PDE solvers | linear and quadratic programming, nonlinear minimization, heat, advection, wave and shallow-water solvers, spectral Poisson, heat and Burgers solvers |
+| chemistry | SMILES parsing, Morgan and path fingerprints, molecular descriptors, Butina clustering, MaxMin picking |
+| medical imaging | Dice, IoU, Hausdorff and surface-distance metrics, connected components, binary morphology, rigid and affine registration |
+| quantitative finance | Black-Scholes prices and Greeks, implied volatility, GBM, Ornstein-Uhlenbeck and Heston paths, Monte Carlo European, Asian, barrier and American options, value at risk and expected shortfall, Gaussian, Student-t, Clayton, Gumbel and Frank copulas, minimum-variance, mean-variance, maximum-Sharpe and risk-parity portfolios |
+| astrodynamics and geodesy | quaternion algebra and interpolation, geodetic, ECEF, ENU, NED and ECI frame transforms, haversine and Vincenty distances |
+| linear algebra and transforms | matrix products, Cholesky, QR, LU, eigendecomposition, SVD, least squares, fast Fourier and spherical harmonic transforms |
 
-Also provided are evaluation metrics, cross-validation, CPU training and
-inference, Hugging Face checkpoint loading and decoding, BF16 and INT8
-weight storage, tokenized corpora and a built-in verifier.
+Also provided: user-defined models and backward rules; activation checkpointing; evaluation metrics; cross-validation; CPU inference for saved models; stepwise decoding with explicit state; checkpoint-loaded causal language models; BF16 and INT8 weight storage; tokenized corpora; image and volume resampling; multi-GPU execution plans; the verifier.
 
 ## Numeric modes
 
@@ -214,11 +221,12 @@ ranker.fit(X_train, relevance, group_id=query_ids,
 
 ## Build your own model
 
-The autograd engine behind Mojolearn's neural trainers is public. `mojolearn.Sequential` builds and
-trains a feed-forward model layer by layer, and `mojolearn.ops.Session` gives you the operations,
-losses, metrics and data steps themselves, with gradients, so you can compose your own algorithm on
-the GPU. What you build keeps the same bits on Apple M-series, NVIDIA and AMD GPUs in `identical` mode. See
-[Build your own model](https://docs.mojolearn.org/user_guide/autograd.html).
+`mojolearn.Sequential` builds and trains a model layer by layer, and `mojolearn.ops.Session` gives you
+the operations, losses, metrics and data steps themselves, with gradients, so you can compose your own
+algorithm on the GPU. What you build keeps the same bits on Apple M-series, NVIDIA and AMD GPUs and on
+Arm and x86-64 CPUs in `identical` mode. See
+[Compose your own models](https://docs.mojolearn.org/user_guide/custom_models.html) and the
+[autograd reference](https://docs.mojolearn.org/user_guide/autograd.html).
 
 ## Check it yourself
 
@@ -258,19 +266,9 @@ testing builds the kernels with each fault and records that the check fails.
 **See the two paths.** `python -m mojolearn verify --show-paths [LANE]` shows what
 the CPU and the GPU each did to reach the same bits, from the saved record.
 
-Your own composed model: `verify --recipe r.json` fits it from scratch on the
-CPU and the GPU and compares the results the recipe selects (fitted
-parameters, `digest_`, predictions, score); `--against other.record.json`
-compares with a record from another machine. A saved program carries its
-report (`Program.save` writes `<file>.verify.json`), and
-`python -m mojolearn verify-model <file>` checks each output against it on
-another device.
-
-The advanced `--cross-check quick|default|all` option runs only direct GPU/CPU
-comparisons. Its `default` scope retains the 24-lane diagnostic sample;
-`all` has no lane cap and runs every eligible lane on every fixture using
-sequential child processes. Bare `verify` uses all eligible cross-check lanes
-on the base fixture, without that diagnostic sample cap.
+**Your own model.** A saved program carries its report (`Program.save` writes
+`<file>.verify.json`), and `python -m mojolearn verify-model <file>` checks each output
+against it on another device.
 
 Each check reports its comparison with the recorded references; a missing
 reference reads OWED and an inapplicable property is named. The base install
@@ -286,20 +284,6 @@ verification record covers. Weights trained in
 another framework reproduce under Mojolearn's arithmetic, not that
 framework's. [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) lists the verified
 devices and configurations.
-
-## Runtime rule
-
-Mojolearn's numerical kernels are implemented in Mojo, with GPU execution on GPU paths. The Python package provides the public API and PyPI distribution.
-
-## Benchmark boards
-
-These are the canonical pages. Update them in place; don't start new ones.
-
-- [Full-dataset A/B experiment board](experiments/six_lane_integration/measurements/20261006/BOARD.md): NVIDIA/AMD IDENTICAL and Apple FAST attempts, recorded toggles, A/B times, quality metrics and decisions. Failed attempts and unrun experiments remain visible; combined measurements do not qualify individual switches.
-- [Apple M3 Ultra board](bench/results/bench_board/m3ultra-0834/BOARD.md): every lane, with our FAST and IDENTICAL arms next to the opponents. The IDENTICAL cells come from the 2026-10-04 sweep (`tools/af_board_ident_update.py`); FAST and opponent cells come from the 0.8.34 board.
-- [Apple FAST refresh](docs/apple-fast/BOARD_M3_FAST.md): FAST before and after for each lane against the best opponent (`tools/af_board_merge.py`).
-- [Apple IDENTICAL refresh](docs/apple-fast/BOARD_M3_IDENTICAL.md): the same view for IDENTICAL (`tools/af_board_merge.py --mode identical`).
-- [Board protocol](docs/BENCH_BOARD.md) and [older boards](bench/results/board-archive/README.md).
 
 ## Documentation
 
