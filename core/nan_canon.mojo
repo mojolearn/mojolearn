@@ -68,7 +68,7 @@ comptime NAN_CANON_BITS: UInt32 = 0x7FC00000
 # TOMBSTONE: MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF (old path beside the 2026-11-20 default, EXP:4733 KEPT; kept until
 # the release's one verification recorded the columns, which 0.9.1 did) deleted 2026-12-03 by lane/purge-classical;
 # code recoverable at c5085ac112.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.patch; record in docs/TOMBSTONES.md.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
 # OWED, doors that still return the vendor's NaN word (lane fx-nan-canon's list, each needs its buffer confirmed to
 # hold floats): the dequantize and widening doors gemm/host/linalg_native.mojo (a passed-through input NaN); qr /
 # svdvals / eigen (decomposition/linalg_door_impl.mojo); estimator outputs that leave through a raw

@@ -126,7 +126,7 @@ comptime ORDER_TPB = 128
 # (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 # TOMBSTONE: MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF (old path beside the measured FAST + Apple default, A/B
 # rab16-arimareuse KEEP) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.patch; record in docs/TOMBSTONES.md.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
 comptime ARIMA_FAST_SEARCH_REUSE = (
     ARIMA_ORDER_BATCH and GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 ) or CF_ARIMA_FAST_SEARCH_REUSE

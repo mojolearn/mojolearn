@@ -90,6 +90,99 @@ in the tables after the sections.
 | [`MOJOLEARN_X_LINEAR_GRAM_SSE`](#mojolearn_x_linear_gram_sse-owed-deletions) | Linear (BayesianRidge / ARD sse from the normal equations, FAST + Apple) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_X_LINEAR_GRAM_SSE.patch](../experiments/removed/MOJOLEARN_X_LINEAR_GRAM_SSE.patch) |
 | [`MOJOLEARN_X_LINEAR_ENETCV_FAST`](#mojolearn_x_linear_enetcv_fast-owed-deletions) | Linear (LassoCV / ElasticNetCV grid route, FAST + Apple) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_X_LINEAR_ENETCV_FAST.patch](../experiments/removed/MOJOLEARN_X_LINEAR_ENETCV_FAST.patch) |
 | [`MOJOLEARN_XN_OLD_ITEMS`](#mojolearn_xn_old_items-owed-deletions) | Neighbors (LOF, KNNImputer, label propagation / spreading, SVGP, OneClassSVM, KernelPCA, PolynomialCountSketch) | removed (unmeasured run-time arm: no A/B recorded four weeks after it merged; default kept) | 2026-12-02 | [MOJOLEARN_XN_OLD_ITEMS.patch](../experiments/removed/MOJOLEARN_XN_OLD_ITEMS.patch) |
+| [`MOJOLEARN_AFCL_G01`](#mojolearn_afcl_g01-purge-classical) | neighbors/impl/detail/fast_mma_knn.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G01.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G01.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G02`](#mojolearn_afcl_g02-purge-classical) | neighbors/impl/detail/fast_topk_knn.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G02.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G02.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G03`](#mojolearn_afcl_g03-purge-classical) | dbscan/impl/neighbors/fast_mma_eps.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G03.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G03.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G05`](#mojolearn_afcl_g05-purge-classical) | cluster/impl/distance/fused_distance_nn/simt_kernel.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G05.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G05.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G07`](#mojolearn_afcl_g07-purge-classical) | x_cluster/minibatch_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G07.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G07.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G09`](#mojolearn_afcl_g09-purge-classical) | ivf/impl/neighbors/ivf_flat/fast_ivf_scan.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G09.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G09.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G10`](#mojolearn_afcl_g10-purge-classical) | umap/optimizer_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G10.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G10.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G11`](#mojolearn_afcl_g11-purge-classical) | spectral/impl/sparse/solver/detail/lanczos.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G11.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G11.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G12`](#mojolearn_afcl_g12-purge-classical) | x_cluster/meanshift_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G12.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G12.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G13`](#mojolearn_afcl_g13-purge-classical) | kde/impl/neighbors/kernel_density.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G13.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G13.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_G14`](#mojolearn_afcl_g14-purge-classical) | hierarchy/impl/cluster/detail/fast_mma_boruvka.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_G14.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_G14.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L01`](#mojolearn_afcl_l01-purge-classical) | x_linear/fast_gram.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L01.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L01.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L02`](#mojolearn_afcl_l02-purge-classical) | x_linear/fast_gram.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L02.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L02.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L03`](#mojolearn_afcl_l03-purge-classical) | x_linear/enetcv_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L03.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L03.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L04`](#mojolearn_afcl_l04-purge-classical) | x_linear/huber_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L04.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L04.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L05`](#mojolearn_afcl_l05-purge-classical) | glm/impl/qn/fast_xtdz.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L05.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L05.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L06`](#mojolearn_afcl_l06-purge-classical) | svm/impl/fast_update_f.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L06.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L06.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L10`](#mojolearn_afcl_l10-purge-classical) | x_decomp/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L10.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L10.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L11`](#mojolearn_afcl_l11-purge-classical) | gaussian_process/afcl_prediction.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L11.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L11.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L13`](#mojolearn_afcl_l13-purge-classical) | x_decomp/mcd_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L13.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L13.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_L14`](#mojolearn_afcl_l14-purge-classical) | x_linear/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_L14.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_L14.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P01`](#mojolearn_afcl_p01-purge-classical) | x_prep/fastpt.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P01.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P01.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P02`](#mojolearn_afcl_p02-purge-classical) | x_prep/fastmaxabs.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P02.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P02.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P03`](#mojolearn_afcl_p03-purge-classical) | x_prep/fastnb.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P03.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P03.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P04`](#mojolearn_afcl_p04-purge-classical) | x_prep/fastnb_csr.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P04.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P04.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P05`](#mojolearn_afcl_p05-purge-classical) | x_prep/fastprep2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P05.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P05.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P06`](#mojolearn_afcl_p06-purge-classical) | x_prep/fastprep2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P06.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P06.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P07`](#mojolearn_afcl_p07-purge-classical) | x_prep/select_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P07.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P07.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P08`](#mojolearn_afcl_p08-purge-classical) | x_metrics/reg_epi.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P08.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P08.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P09`](#mojolearn_afcl_p09-purge-classical) | x_metrics/plan.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P09.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P09.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P10`](#mojolearn_afcl_p10-purge-classical) | resample/gather_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P10.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P10.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P11`](#mojolearn_afcl_p11-purge-classical) | tsa/impl/timeSeries/stationarity.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P11.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P11.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P12`](#mojolearn_afcl_p12-purge-classical) | arima/impl/batched_kalman.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P12.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P12.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P13`](#mojolearn_afcl_p13-purge-classical) | x_prep/fastred.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P13.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P13.purge-classical.patch) |
+| [`MOJOLEARN_AFCL_P14`](#mojolearn_afcl_p14-purge-classical) | holtwinters/impl/internal/hw_utils.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFCL_P14.purge-classical.patch](../experiments/removed/MOJOLEARN_AFCL_P14.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_ALL`](#mojolearn_afn_gemm2_all-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_BIGTILE`](#mojolearn_afn_gemm2_bigtile-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_DBUF`](#mojolearn_afn_gemm2_dbuf-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_DIRECT_B`](#mojolearn_afn_gemm2_direct_b-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_SWIZZLE`](#mojolearn_afn_gemm2_swizzle-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM2_SWZ_G`](#mojolearn_afn_gemm2_swz_g-purge-classical) | gemm/afn_apple_fast2.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_ALL`](#mojolearn_afn_gemm_all-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_BF16_MMA`](#mojolearn_afn_gemm_bf16_mma-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_CORES`](#mojolearn_afn_gemm_cores-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_EPILOGUE`](#mojolearn_afn_gemm_epilogue-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_INT8_MMA`](#mojolearn_afn_gemm_int8_mma-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_KB`](#mojolearn_afn_gemm_kb-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_KB.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_KB.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_SIMDGROUP`](#mojolearn_afn_gemm_simdgroup-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_SPLITK`](#mojolearn_afn_gemm_splitk-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch) |
+| [`MOJOLEARN_AFN_GEMM_TILESHAPE`](#mojolearn_afn_gemm_tileshape-purge-classical) | gemm/afn_apple_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch](../experiments/removed/MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_CAGRA_TEAM`](#mojolearn_ann3_cagra_team-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_PQ_SEED`](#mojolearn_ann3_pq_seed-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_ROW_THREADS`](#mojolearn_ann3_row_threads-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_SCAN_SELECT`](#mojolearn_ann3_scan_select-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TRAINSET_COPY`](#mojolearn_ann3_trainset_copy-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TSNE_RB32`](#mojolearn_ann3_tsne_rb32-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TSNE_RB64`](#mojolearn_ann3_tsne_rb64-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch) |
+| [`MOJOLEARN_ANN3_TSNE_STEP_ROWS`](#mojolearn_ann3_tsne_step_rows-purge-classical) | x_ann/switches.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch](../experiments/removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch) |
+| [`MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF`](#mojolearn_arima_fast_search_reuse_off-purge-classical) | arima/impl/fast_order_search.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch) |
+| [`MOJOLEARN_BPE_ALL`](#mojolearn_bpe_all-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_ALL.purge-classical.patch) |
+| [`MOJOLEARN_BPE_ENCODE_DEVICE`](#mojolearn_bpe_encode_device-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch) |
+| [`MOJOLEARN_BPE_GROUP_FILTER`](#mojolearn_bpe_group_filter-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch) |
+| [`MOJOLEARN_BPE_LIVEBUF`](#mojolearn_bpe_livebuf-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_LIVEBUF.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_LIVEBUF.purge-classical.patch) |
+| [`MOJOLEARN_BPE_MERGE_BATCH`](#mojolearn_bpe_merge_batch-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch) |
+| [`MOJOLEARN_BPE_TRAIN_DEVICE`](#mojolearn_bpe_train_device-purge-classical) | tokenizer/fast/bpe_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch](../experiments/removed/MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch) |
+| [`MOJOLEARN_CD_GRAM_BLOCKS`](#mojolearn_cd_gram_blocks-purge-classical) | solver/impl/cd.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch](../experiments/removed/MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch) |
+| [`MOJOLEARN_DECOMP_FAST_OMP_BLOCK`](#mojolearn_decomp_fast_omp_block-purge-classical) | x_decomp/omp_block.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch) |
+| [`MOJOLEARN_DECOMP_FAST_TSQR_GRID`](#mojolearn_decomp_fast_tsqr_grid-purge-classical) | x_decomp/tsqr_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch) |
+| [`MOJOLEARN_DECOMP_FAST_TSQR_NORM`](#mojolearn_decomp_fast_tsqr_norm-purge-classical) | x_decomp/tsqr_device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch](../experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch) |
+| [`MOJOLEARN_GEMM_ONE_PAGE`](#mojolearn_gemm_one_page-purge-classical) | gemm/checks/gemm_identical.mojo | removed (loser; default kept) | 2026-12-03 | [MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch](../experiments/removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch) |
+| [`MOJOLEARN_GP_BULK_DOWNLOAD`](#mojolearn_gp_bulk_download-purge-classical) | gaussian_process/estimator.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch](../experiments/removed/MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch) |
+| [`MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF`](#mojolearn_identity_fast_nan_canon_off-purge-classical) | core/nan_canon.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch) |
+| [`MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF`](#mojolearn_idn_gmm_fused_chol_off-purge-classical) | mixture/chol_order.mojo | removed (loser; default kept) | 2026-12-03 | [MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch) |
+| [`MOJOLEARN_KDE_DIMTILE`](#mojolearn_kde_dimtile-purge-classical) | kde/impl/neighbors/kernel_density.mojo | removed (no-op; default kept) | 2026-12-03 | [MOJOLEARN_KDE_DIMTILE.purge-classical.patch](../experiments/removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch) |
+| [`MOJOLEARN_KDE_FAST_IMMUTABLE_FIT`](#mojolearn_kde_fast_immutable_fit-purge-classical) | kde/resident_fit.mojo | removed (dead; default kept) | 2026-12-03 | [MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch](../experiments/removed/MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch) |
+| [`MOJOLEARN_MEANSHIFT_BLOCK`](#mojolearn_meanshift_block-purge-classical) | x_cluster/device_ops.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch](../experiments/removed/MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch) |
+| [`MOJOLEARN_MI_CLF_RANKMAJOR`](#mojolearn_mi_clf_rankmajor-purge-classical) | x_prep/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch](../experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch) |
+| [`MOJOLEARN_MI_REG_SORTCOUNT`](#mojolearn_mi_reg_sortcount-purge-classical) | x_prep/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch](../experiments/removed/MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch) |
+| [`MOJOLEARN_MOMENTS_ROWS`](#mojolearn_moments_rows-purge-classical) | x_cluster/device_ops.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_MOMENTS_ROWS.purge-classical.patch](../experiments/removed/MOJOLEARN_MOMENTS_ROWS.purge-classical.patch) |
+| [`MOJOLEARN_NB_CAT_ATOMIC`](#mojolearn_nb_cat_atomic-purge-classical) | x_prep/fastnb.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch](../experiments/removed/MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch) |
+| [`MOJOLEARN_OLS_FAST_SMALL_NT`](#mojolearn_ols_fast_small_nt-purge-classical) | glm/impl/linalg/detail/lstsq.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch](../experiments/removed/MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch) |
+| [`MOJOLEARN_RBF_FUSED`](#mojolearn_rbf_fused-purge-classical) | kernel_methods/estimator.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_RBF_FUSED.purge-classical.patch](../experiments/removed/MOJOLEARN_RBF_FUSED.purge-classical.patch) |
+| [`MOJOLEARN_RSVD_FAST_DEVSCAN_OFF`](#mojolearn_rsvd_fast_devscan_off-purge-classical) | x_decomp/s_linalg_fast.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch) |
+| [`MOJOLEARN_SGD_FAST_EPOCH_RESIDENT`](#mojolearn_sgd_fast_epoch_resident-purge-classical) | x_linear/device.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch](../experiments/removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch) |
+| [`MOJOLEARN_SGD_FAST_PS_SIMD_OFF`](#mojolearn_sgd_fast_ps_simd_off-purge-classical) | x_linear/device.mojo | removed (decided; default kept) | 2026-12-03 | [MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch](../experiments/removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch) |
+| [`MOJOLEARN_SI_ONEPASS`](#mojolearn_si_onepass-purge-classical) | x_prep/fastpt.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_SI_ONEPASS.purge-classical.patch](../experiments/removed/MOJOLEARN_SI_ONEPASS.purge-classical.patch) |
+| [`MOJOLEARN_SVM_WS1024`](#mojolearn_svm_ws1024-purge-classical) | svm/impl/workingset.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_SVM_WS1024.purge-classical.patch](../experiments/removed/MOJOLEARN_SVM_WS1024.purge-classical.patch) |
+| [`MOJOLEARN_UMAP_INIT_TOL`](#mojolearn_umap_init_tol-purge-classical) | umap/spectral_init.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch](../experiments/removed/MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch) |
+| [`MOJOLEARN_VSEARCH_ALL`](#mojolearn_vsearch_all-purge-classical) | x_ann/vsearch_fast.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_VSEARCH_ALL.purge-classical.patch](../experiments/removed/MOJOLEARN_VSEARCH_ALL.purge-classical.patch) |
+| [`MOJOLEARN_WARD_ROUNDS`](#mojolearn_ward_rounds-purge-classical) | x_cluster/agglo.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_WARD_ROUNDS.purge-classical.patch](../experiments/removed/MOJOLEARN_WARD_ROUNDS.purge-classical.patch) |
+| [`MOJOLEARN_XD_FAST_CLS2_GRP_LAZY`](#mojolearn_xd_fast_cls2_grp_lazy-purge-classical) | x_decomp/resident.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch](../experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch) |
+| [`MOJOLEARN_X_LINEAR_FAST_FMA`](#mojolearn_x_linear_fast_fma-purge-classical) | x_linear/ops.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch](../experiments/removed/MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch) |
+| [`MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED`](#mojolearn_x_prep_fast_fit_transform_fused-purge-classical) | preprocessing/estimator.mojo | removed again (never measured Apple fast opt-in arm, restored 2026-11-15; `fast` is active, no paused exemption) | 2026-12-03 | [MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch](../experiments/removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch) |
 | [MAX training operations](#max-training-operations-mojolearn_train-mojolearn_train_resume) (`mojolearn_train`, `mojolearn_train_resume`, `mojolearn.adapters.max`, `libmojolearn_adapter.so`, `mojolearn_ops.mojoc`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [max_ops_mojolearn_train.patch](../experiments/removed/max_ops_mojolearn_train.patch) |
 | [Registered PyTorch training operator](#registered-pytorch-training-operator-torchopsmojolearntrain) (`torch.ops.mojolearn.train`, `mojolearn.adapters.torch` ops / library_path / native_library_path, `mojolearn_torch.so`) | Framework adapters | removed (API: nothing beyond `Sequential.fit`; Andrew 2026-11-30) | 2026-11-30 | [torch_ops_mojolearn_train.patch](../experiments/removed/torch_ops_mojolearn_train.patch) |
 | [Framework adapter per-operation surfaces](#framework-adapter-per-operation-surfaces) (`torch.ops.mojolearn.operation`, MAX `mojolearn_matmul` / `mojolearn_relu` / `mojolearn_operation0..3`, native `mojolearn_adapter_operation*`) | Framework adapters | removed (API: whole-model only) | 2026-10-24 | none (recoverable at `b022e2ea5`) |
@@ -24658,3 +24751,840 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
 - Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
 - Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch`, then delete the `MOJOLEARN_XN_OLD_ITEMS` refusal in its `core/experiment_guards_*.mojo`.
 - Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_cluster.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## MOJOLEARN_AFCL_G01 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G01` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G01.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G01.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G01` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G02 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G02` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G02.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G02.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G02` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G03 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G03` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G03.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G03.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G03` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G05 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G05` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G05.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G05.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G05` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G07 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G07` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G07.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G07.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G07` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G09 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G09` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G09.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G09.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G09` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G10 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G10` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G10.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G10.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G10` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G11 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G11` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G11.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G11.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G11` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G12 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G12` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G12.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G12.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G12` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G13 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G13` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G13.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G13.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G13` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_G14 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_G14` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G14.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_G14.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_G14` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L01 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L01` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L01.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L01.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L01` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L02 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L02` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L02.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L02.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L02` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L03 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L03` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L03.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L03.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L03` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L04 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L04` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L04.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L04.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L04` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L05 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L05` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L05.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L05.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L05` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L06 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L06` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L06.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L06.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L06` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L10 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L10` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L10.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L10.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L10` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L11 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L11` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L11.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L11.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L11` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L13 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L13` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L13.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L13.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L13` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_L14 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_L14` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `cbc2b866db`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L14.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L14.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_L14` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P01 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P01` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P01.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P01.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P01` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P02 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P02` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P02.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P02.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P02` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P03 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P03` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P03.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P03.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P03` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P04 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P04` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P04.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P04.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P04` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P05 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P05` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P05.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P05.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P05` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P06 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P06` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P06.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P06.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P06` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P07 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P07` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P07.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P07.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P07` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P08 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P08` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P08.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P08.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P08` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P09 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P09` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P09.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P09.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P09` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P10 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P10` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P10.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P10.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P10` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P11 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P11` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P11.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P11.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P11` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P12 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P12` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P12.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P12.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P12` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P13 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P13` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P13.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P13.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P13` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFCL_P14 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFCL_P14` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P14.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P14.purge-classical.patch`, then delete the `MOJOLEARN_AFCL_P14` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_BIGTILE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_BIGTILE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_BIGTILE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_DBUF (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_DBUF` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_DBUF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_DIRECT_B (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_DIRECT_B` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_DIRECT_B` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_SWIZZLE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_SWIZZLE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_SWIZZLE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM2_SWZ_G (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM2_SWZ_G` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM2_SWZ_G` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_BF16_MMA (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_BF16_MMA` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_BF16_MMA` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_CORES (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_CORES` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_CORES` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_EPILOGUE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_EPILOGUE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_EPILOGUE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_INT8_MMA (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_INT8_MMA` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_INT8_MMA` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_KB (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_KB` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_KB.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_KB.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_KB` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_SIMDGROUP (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_SIMDGROUP` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_SIMDGROUP` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_SPLITK (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_SPLITK` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_SPLITK` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_AFN_GEMM_TILESHAPE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_AFN_GEMM_TILESHAPE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `97afe34b46`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch`, then delete the `MOJOLEARN_AFN_GEMM_TILESHAPE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_CAGRA_TEAM (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_CAGRA_TEAM` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_CAGRA_TEAM.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_CAGRA_TEAM` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_PQ_SEED (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_PQ_SEED` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_PQ_SEED.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_PQ_SEED` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_ROW_THREADS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_ROW_THREADS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_ROW_THREADS.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_ROW_THREADS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_SCAN_SELECT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_SCAN_SELECT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_SCAN_SELECT.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_SCAN_SELECT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TRAINSET_COPY (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TRAINSET_COPY` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TRAINSET_COPY.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TRAINSET_COPY` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TSNE_RB32 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TSNE_RB32` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB32.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TSNE_RB32` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TSNE_RB64 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TSNE_RB64` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_RB64.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TSNE_RB64` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ANN3_TSNE_STEP_ROWS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_ANN3_TSNE_STEP_ROWS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ANN3_TSNE_STEP_ROWS.purge-classical.patch`, then delete the `MOJOLEARN_ANN3_TSNE_STEP_ROWS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF`: old path beside the measured FAST + Apple default (A/B rab16-arimareuse: autoarima synthetic 0.751x, taxi-hourly 0.602x, forecast_rmse identical; KEEP).
+- Verdict: old path beside the measured FAST + Apple default (A/B rab16-arimareuse: autoarima synthetic 0.751x, taxi-hourly 0.602x, forecast_rmse identical; KEEP). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch`, then delete the `MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.purge-classical.patch`, then delete the `MOJOLEARN_BPE_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_ENCODE_DEVICE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_ENCODE_DEVICE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch`, then delete the `MOJOLEARN_BPE_ENCODE_DEVICE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_GROUP_FILTER (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_GROUP_FILTER` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch`, then delete the `MOJOLEARN_BPE_GROUP_FILTER` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_LIVEBUF (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_LIVEBUF` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_LIVEBUF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_LIVEBUF.purge-classical.patch`, then delete the `MOJOLEARN_BPE_LIVEBUF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_MERGE_BATCH (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_MERGE_BATCH` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch`, then delete the `MOJOLEARN_BPE_MERGE_BATCH` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_BPE_TRAIN_DEVICE (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_BPE_TRAIN_DEVICE` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `372c7952e0`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch`, then delete the `MOJOLEARN_BPE_TRAIN_DEVICE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_CD_GRAM_BLOCKS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_CD_GRAM_BLOCKS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CD_GRAM_BLOCKS.purge-classical.patch`, then delete the `MOJOLEARN_CD_GRAM_BLOCKS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_DECOMP_FAST_OMP_BLOCK (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_DECOMP_FAST_OMP_BLOCK` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch`, then delete the `MOJOLEARN_DECOMP_FAST_OMP_BLOCK` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_DECOMP_FAST_TSQR_GRID (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_DECOMP_FAST_TSQR_GRID` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch`, then delete the `MOJOLEARN_DECOMP_FAST_TSQR_GRID` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_DECOMP_FAST_TSQR_NORM (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_DECOMP_FAST_TSQR_NORM` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch`, then delete the `MOJOLEARN_DECOMP_FAST_TSQR_NORM` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_GEMM_ONE_PAGE (purge-classical)
+
+- What it was: `MOJOLEARN_GEMM_ONE_PAGE`: loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 (slower), AMD 0.9913 (noise); never on.
+- Verdict: loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 (slower), AMD 0.9913 (noise); never on. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch`, then delete the `MOJOLEARN_GEMM_ONE_PAGE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_GP_BULK_DOWNLOAD (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_GP_BULK_DOWNLOAD` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GP_BULK_DOWNLOAD.purge-classical.patch`, then delete the `MOJOLEARN_GP_BULK_DOWNLOAD` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF`: old path beside the identity default (EXP:4733 CLOSED 2026-11-23: KEPT); held only until the release verification recorded the columns, which 0.9.1 did.
+- Verdict: old path beside the identity default (EXP:4733 CLOSED 2026-11-23: KEPT); held only until the release verification recorded the columns, which 0.9.1 did. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch`, then delete the `MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF`: old path: its rollback A/B I21 (2026-10-06) LOST on both vendors, OFF/ON AMD 2.011/1.925/1.338, NVIDIA L40S 2.243/2.179/1.792.
+- Verdict: old path: its rollback A/B I21 (2026-10-06) LOST on both vendors, OFF/ON AMD 2.011/1.925/1.338, NVIDIA L40S 2.243/2.179/1.792. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch`, then delete the `MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_KDE_DIMTILE (purge-classical)
+
+- What it was: `MOJOLEARN_KDE_DIMTILE`: force-on define (EXP:344 DROP), a no-op since the tile pass became the FAST + Apple default at every d (2026-10-04).
+- Verdict: force-on define (EXP:344 DROP), a no-op since the tile pass became the FAST + Apple default at every d (2026-10-04). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch`, then delete the `MOJOLEARN_KDE_DIMTILE` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_KDE_FAST_IMMUTABLE_FIT (purge-classical)
+
+- What it was: `MOJOLEARN_KDE_FAST_IMMUTABLE_FIT`: a comptime nothing read: its one reader was deleted 2026-11-15 (kde/kde_native_device.mojo).
+- Verdict: a comptime nothing read: its one reader was deleted 2026-11-15 (kde/kde_native_device.mojo). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_FAST_IMMUTABLE_FIT.purge-classical.patch`, then delete the `MOJOLEARN_KDE_FAST_IMMUTABLE_FIT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MEANSHIFT_BLOCK (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MEANSHIFT_BLOCK` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MEANSHIFT_BLOCK.purge-classical.patch`, then delete the `MOJOLEARN_MEANSHIFT_BLOCK` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MI_CLF_RANKMAJOR (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MI_CLF_RANKMAJOR` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_CLF_RANKMAJOR.purge-classical.patch`, then delete the `MOJOLEARN_MI_CLF_RANKMAJOR` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MI_REG_SORTCOUNT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MI_REG_SORTCOUNT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MI_REG_SORTCOUNT.purge-classical.patch`, then delete the `MOJOLEARN_MI_REG_SORTCOUNT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_MOMENTS_ROWS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_MOMENTS_ROWS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_MOMENTS_ROWS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MOMENTS_ROWS.purge-classical.patch`, then delete the `MOJOLEARN_MOMENTS_ROWS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_NB_CAT_ATOMIC (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_NB_CAT_ATOMIC` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_NB_CAT_ATOMIC.purge-classical.patch`, then delete the `MOJOLEARN_NB_CAT_ATOMIC` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_OLS_FAST_SMALL_NT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_OLS_FAST_SMALL_NT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OLS_FAST_SMALL_NT.purge-classical.patch`, then delete the `MOJOLEARN_OLS_FAST_SMALL_NT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_RBF_FUSED (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_RBF_FUSED` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RBF_FUSED.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RBF_FUSED.purge-classical.patch`, then delete the `MOJOLEARN_RBF_FUSED` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_RSVD_FAST_DEVSCAN_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_RSVD_FAST_DEVSCAN_OFF`: old path beside the EXP:2377 KEPT FAST + Apple default; the owed B arm (restored 2026-11-09/15) was never run in four weeks.
+- Verdict: old path beside the EXP:2377 KEPT FAST + Apple default; the owed B arm (restored 2026-11-09/15) was never run in four weeks. The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch`, then delete the `MOJOLEARN_RSVD_FAST_DEVSCAN_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SGD_FAST_EPOCH_RESIDENT (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_SGD_FAST_EPOCH_RESIDENT` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.purge-classical.patch`, then delete the `MOJOLEARN_SGD_FAST_EPOCH_RESIDENT` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SGD_FAST_PS_SIMD_OFF (purge-classical)
+
+- What it was: `MOJOLEARN_SGD_FAST_PS_SIMD_OFF`: old path beside the EXP:236 KEPT FAST + Apple default (d <= 256).
+- Verdict: old path beside the EXP:236 KEPT FAST + Apple default (d <= 256). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `0b01a9809f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch`, then delete the `MOJOLEARN_SGD_FAST_PS_SIMD_OFF` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SI_ONEPASS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_SI_ONEPASS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SI_ONEPASS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SI_ONEPASS.purge-classical.patch`, then delete the `MOJOLEARN_SI_ONEPASS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_SVM_WS1024 (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_SVM_WS1024` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SVM_WS1024.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SVM_WS1024.purge-classical.patch`, then delete the `MOJOLEARN_SVM_WS1024` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_UMAP_INIT_TOL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_UMAP_INIT_TOL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_UMAP_INIT_TOL.purge-classical.patch`, then delete the `MOJOLEARN_UMAP_INIT_TOL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_VSEARCH_ALL (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_VSEARCH_ALL` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_VSEARCH_ALL.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_VSEARCH_ALL.purge-classical.patch`, then delete the `MOJOLEARN_VSEARCH_ALL` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_WARD_ROUNDS (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_WARD_ROUNDS` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `38ef09c03f`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_WARD_ROUNDS.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_WARD_ROUNDS.purge-classical.patch`, then delete the `MOJOLEARN_WARD_ROUNDS` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_XD_FAST_CLS2_GRP_LAZY (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_XD_FAST_CLS2_GRP_LAZY` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `841222c072`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch`, then delete the `MOJOLEARN_XD_FAST_CLS2_GRP_LAZY` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_X_LINEAR_FAST_FMA (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_X_LINEAR_FAST_FMA` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `07023a7e74`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_LINEAR_FAST_FMA.purge-classical.patch`, then delete the `MOJOLEARN_X_LINEAR_FAST_FMA` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).
+
+## MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (purge-classical)
+
+- What it was: the Apple fast opt-in arm `MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED` (default off), first deleted 2026-11-15 by an expdel2 lane and restored the same day by lane/restore-apple-fast-* because Apple fast was paused. Its earlier section and patch keep the first deletion.
+- Verdict: no record: never measured (EXPERIMENTS.md RESTORED row says "not run"; no later row); merged 2026-09/10, more than four weeks ago (AGENTS.md "An unmeasured arm is deleted"; Andrew 2026-12-03 "lets get rid of all that code"). The default path is unchanged: no bits change on any vendor or the host column.
+- Deleted by: lane/purge-classical, commit `7c82394ed7`; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch` (the reverse of the group's deletion commit, `.mojo`, `.py` and `pixi.toml`; restores the other defines of that commit with it; listed in `experiments/tombstones/removed_patches.tsv`).
+- Restore: `git apply -3 ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch`, then delete the `MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED` refusal in its `core/experiment_guards_*.mojo` (or `core/six_lane_experiment_guards.mojo`).
+- Records: refusal in the family guard module; grid_controls entry moved to `removed` where one existed; `docs/apple-fast/EXPERIMENTS.md` row (purge-classical section).

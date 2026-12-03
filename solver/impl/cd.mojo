@@ -211,7 +211,7 @@ comptime CD_GRAM_MAX_COLS = 256 if is_defined[
 
 # TOMBSTONE: MOJOLEARN_CD_GRAM_BLOCKS (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear (cd_gram_blocks_kernel, CD_GB_ROWS, CD_GB_TPB, CD_GRAM_CELLS and its branch in cd_fit_traced); code recoverable at 6e1b6c3514.
 # Restore: git apply experiments/removed/MOJOLEARN_CD_GRAM_BLOCKS.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_CD_GRAM_BLOCKS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_CD_GRAM_BLOCKS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 

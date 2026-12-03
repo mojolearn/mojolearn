@@ -481,20 +481,50 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_NN35_CONV_PAIR"](), "removed 2026-11-15 (lane/expdel2-26-neural): NN35_CONV_PAIR (unmeasured opt-in arm) is gone; the default is kept; code at 5fc464dce4; restore: experiments/removed/MOJOLEARN_NN35_CONV_PAIR.patch"
     # Lane expdel2-25-neural (2026-11-15): unmeasured arms and superseded old paths deleted, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) (docs/TOMBSTONES.md).
     # MOJOLEARN_AFN_GEMM2_ALL: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_ALL.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM2_ALL"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM2_ALL (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM2_BIGTILE: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_BIGTILE.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM2_BIGTILE"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM2_BIGTILE (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM2_DBUF: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DBUF.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM2_DBUF"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM2_DBUF (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM2_DIRECT_B: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_DIRECT_B.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM2_DIRECT_B"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM2_DIRECT_B (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM2_SWIZZLE: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWIZZLE.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM2_SWIZZLE"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM2_SWIZZLE (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM2_SWZ_G: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM2_SWZ_G.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM2_SWZ_G"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM2_SWZ_G (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_ALL: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_ALL.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_ALL"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_ALL (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_BF16_MMA: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_BF16_MMA.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_BF16_MMA"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_BF16_MMA (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_CORES: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_CORES.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_CORES"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_CORES (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_EPILOGUE: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_EPILOGUE.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_EPILOGUE"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_EPILOGUE (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_INT8_MMA: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_INT8_MMA.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_INT8_MMA"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_INT8_MMA (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_KB: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_KB.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_KB"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_KB (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_SIMDGROUP: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SIMDGROUP.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_SIMDGROUP"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_SIMDGROUP (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_SPLITK: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_SPLITK.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_SPLITK"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_SPLITK (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFN_GEMM_TILESHAPE: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_GEMM_TILESHAPE.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFN_GEMM_TILESHAPE"](), "removed 2026-12-03 (lane/purge-classical): AFN_GEMM_TILESHAPE (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_EMBEDDING_OFF.patch
     comptime assert not is_defined["MOJOLEARN_AUTOGRAD_EMBEDDING_OFF"](), "removed 2026-11-15 (lane/expdel2-25-neural): AUTOGRAD_EMBEDDING_OFF (old path beside the default) is gone; the default is kept; code at 5ee3d0ca88; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_EMB_DEVICE_SCRATCH_OFF.patch
@@ -586,11 +616,23 @@ def _check_configuration() -> Bool:
     # MOJOLEARN_AFN_OPT_CLIP_FUSE: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
     # MOJOLEARN_AFN_OPT_MULTITENSOR: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
     # MOJOLEARN_BPE_ALL: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_BPE_ALL"](), "removed 2026-12-03 (lane/purge-classical): BPE_ALL (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_BPE_ENCODE_DEVICE: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ENCODE_DEVICE.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_BPE_ENCODE_DEVICE"](), "removed 2026-12-03 (lane/purge-classical): BPE_ENCODE_DEVICE (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_BPE_GROUP_FILTER: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_GROUP_FILTER.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_BPE_GROUP_FILTER"](), "removed 2026-12-03 (lane/purge-classical): BPE_GROUP_FILTER (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_BPE_LIVEBUF: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_LIVEBUF.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_BPE_LIVEBUF"](), "removed 2026-12-03 (lane/purge-classical): BPE_LIVEBUF (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_BPE_MERGE_BATCH: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_MERGE_BATCH.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_BPE_MERGE_BATCH"](), "removed 2026-12-03 (lane/purge-classical): BPE_MERGE_BATCH (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_BPE_TRAIN_DEVICE: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_TRAIN_DEVICE.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_BPE_TRAIN_DEVICE"](), "removed 2026-12-03 (lane/purge-classical): BPE_TRAIN_DEVICE (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_AF_RESIDENT_OFF.patch
     comptime assert not is_defined["MOJOLEARN_IDN_AF_RESIDENT_OFF"](), "removed 2026-11-15 (lane/expdel2-30-neural): IDN_AF_RESIDENT_OFF (unmeasured old path) is gone; the default is kept; code at e39daf79ad; restore: experiments/removed/MOJOLEARN_IDN_AF_RESIDENT_OFF.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_OPT_PIPE_DOWN_OFF.patch

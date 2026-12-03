@@ -13,7 +13,7 @@ from umap.optimizer_identical_device import umap_dense_graph_to_device
 
 # TOMBSTONE: MOJOLEARN_AFCL_G10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at ceeb99c2a0.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G10.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G10: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G10: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime FAST_OPT_TPB = 128
 
 

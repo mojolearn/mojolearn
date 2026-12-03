@@ -625,7 +625,7 @@ def select_merge_kernel(
 comptime SEL_KM = 16
 # TOMBSTONE: MOJOLEARN_ANN3_SCAN_SELECT (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-14-cluster); code recoverable at f7c28fb531.
 # Restore: git apply experiments/removed/MOJOLEARN_ANN3_SCAN_SELECT.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_SCAN_SELECT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_SCAN_SELECT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 #: slots per thread per window of the fused scan (lane af-vsearch): SEL_T x
@@ -984,7 +984,7 @@ def ivf_scan_search[KIND: Int](
     # Restore: git apply experiments/removed/MOJOLEARN_ANN_SERIAL_SCAN.patch; record in docs/TOMBSTONES.md.
     # TOMBSTONE: MOJOLEARN_ANN3_SCAN_SELECT (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-14-cluster); code recoverable at f7c28fb531.
     # Restore: git apply experiments/removed/MOJOLEARN_ANN3_SCAN_SELECT.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
-    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_SCAN_SELECT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_SCAN_SELECT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
     var no_parts = fused
     var dpd = ctx.enqueue_create_buffer[DType.float32](1 if no_parts else mc * SEL_T * k)
     var dpi = ctx.enqueue_create_buffer[DType.int32](1 if no_parts else mc * SEL_T * k)

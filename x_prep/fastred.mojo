@@ -22,11 +22,11 @@ from x_prep.prims import logf
 
 # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 # TOMBSTONE: MOJOLEARN_AFCL_P13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 16da6ce3e2.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P13.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 comptime TGR = 256
 
@@ -57,7 +57,7 @@ def col_stats_fast_kernel(f: FP, X: Int32, n: Int32, d: Int32, O: Int32):
         cnt += 1
         # TOMBSTONE: MOJOLEARN_AFCL_P01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 9995c7281f.
         # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P01.patch
-        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
         s = add(s, v)
         lo = min(lo, v)
         hi = max(hi, v)
@@ -211,7 +211,7 @@ def class_stats_fast_kernel(f: FP, q: IP):
             continue
         # TOMBSTONE: MOJOLEARN_AFCL_P13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 16da6ce3e2.
         # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P13.patch
-        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
         s = add(s, f[X + i * dd + c])
         cnt += 1
     sh_s[tid] = s

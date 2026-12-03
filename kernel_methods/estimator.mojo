@@ -172,7 +172,7 @@ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
 
 # TOMBSTONE: MOJOLEARN_RBF_FUSED (unmeasured Apple FAST opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at eb41bfa927.
 # Restore: git apply experiments/removed/MOJOLEARN_RBF_FUSED.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_RBF_FUSED: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_RBF_FUSED: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 #: fam-kernel-gp (2026-10-04), IDENTICAL, ON by default (FAST keeps the GEMM;

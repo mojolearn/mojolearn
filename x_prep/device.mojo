@@ -36,7 +36,7 @@ from x_prep.fastred import (
 from x_prep.dmi import mi_cd_device, mi_w_words, mi_scratch_words
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 from x_prep.fastnb import NB_CAT_ATOMIC, cat_hist_atomic_kernel, cat_hist_convert_kernel
 from x_prep.label_fast import LABEL_SCATTER, label_scatter_kernel
 from x_prep.select_fast import (
@@ -236,7 +236,7 @@ comptime MI_REG_TIES = _MI_FA
 # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_RANKMAJOR.patch
 # TOMBSTONE: MOJOLEARN_MI_REG_SORTCOUNT (force-on knob; the sorted search is the FAST+Apple default through MI_REG_TIES, EXP:379) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 699627ef7b.
 # Restore: git apply experiments/removed/MOJOLEARN_MI_REG_SORTCOUNT.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MI_REG_SORTCOUNT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MI_REG_SORTCOUNT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime MI_REG_SORTED = _MI_FA
 # TOMBSTONE: MOJOLEARN_MI_FAST_FOLDS (DROP speed + quality: mi-reg-folds-istella-x -0.2%; M2 tie-heavy fixture scores
 # move up to 3.2% of scale, selected-set symmetric difference 2) deleted 2026-10-09 on lane/owed-deletions-D2: ops 66 / 70
@@ -246,7 +246,7 @@ comptime MI_REG_SORTED = _MI_FA
 #: scores bit-identical (tools/miv_quality.sh, M2).
 # TOMBSTONE: MOJOLEARN_MI_CLF_RANKMAJOR (force-on knob; the arm is the FAST+Apple default through its _OFF switch, EXP:374) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 8b76065907.
 # Restore: git apply experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MI_CLF_RANKMAJOR: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_MI_CLF_RANKMAJOR: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 # TOMBSTONE: MOJOLEARN_MI_CLF_RANKMAJOR_OFF (old path; promoted on FAST+Apple only (EXP:374, M3); the other vendors' A/B is owed and moot (FAST is Apple only)) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 31dc3269c3.
 # Restore: git apply experiments/removed/MOJOLEARN_MI_CLF_RANKMAJOR_OFF.patch
 comptime MI_CLF_RANKMAJOR = _MI_FA
@@ -865,7 +865,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                     ctx.enqueue_memset(df.create_sub_buffer[DType.float32](Int(hq[8]), words), Float32(0))
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
                     ctx.enqueue_function[cat_hist_atomic_kernel](
                         df.unsafe_ptr(), qp, Int32(cells),
                         grid_dim=(cells + BLOCK - 1) // BLOCK, block_dim=BLOCK,

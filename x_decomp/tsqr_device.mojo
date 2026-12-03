@@ -131,7 +131,7 @@ from checks.mode_policy import KERNEL_FORM_IDENTICAL as _TS_IDN
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_GRID_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_TSQR_GRID (Apple FAST opt-in arm, never promoted) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 23f8f5063b.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_TSQR_GRID: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_TSQR_GRID: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime TS_GRID_UPDATE = _TS_IDN
 # Scored FAST quality: 9/9 metrics within the existing bands; PASS.
 # F11/default M3 2026-10-06: 6 retained public-caller timings;
@@ -148,7 +148,7 @@ comptime TS_GRID_UPDATE = _TS_IDN
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TSQR_NORM_OFF.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_TSQR_NORM (Apple FAST opt-in arm, never promoted) deleted 2026-11-15 by lane/expdel2-18-decomposition; code recoverable at 735e11f676.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_TSQR_NORM: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_TSQR_NORM: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime TS_NORM_FUSED = _TS_IDN
 # I22 STRIP-only LOSS/neutral, same freeze/cases/protocol: candidate/incumbent
 # AMD 1.100/1.097/1.001, NVIDIA L40S 1.082/1.075/1.000. The explicit

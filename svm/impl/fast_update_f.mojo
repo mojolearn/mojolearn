@@ -25,7 +25,7 @@ from max.gpu.sync import barrier
 comptime FUF_TPB = 256
 # TOMBSTONE: MOJOLEARN_AFCL_L06 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-20-linear (the 16 KiB staged page); code recoverable at 1701048c43.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L06.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L06: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L06: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime FUF_TILE_FLOATS = 3072
 comptime FUF_MAX_K = 64
 

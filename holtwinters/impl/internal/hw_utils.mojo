@@ -153,7 +153,7 @@ comptime MAX_BLOCKS_PER_DIM = 65535
 # The seasonal fit path's fixed optimizer launch width (`hw_optim.cuh:862-863`).
 # TOMBSTONE: MOJOLEARN_AFCL_P14 (never-run Apple FAST programme card: 64-wide optimizer blocks) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 82df561cdb.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P14.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P14: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P14: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime HW_OPTIM_TPB = 128
 
 

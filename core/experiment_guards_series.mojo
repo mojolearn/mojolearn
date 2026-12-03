@@ -80,6 +80,8 @@ def _check_configuration() -> Bool:
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF.patch
     comptime assert not is_defined["MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF"](), "removed 2026-11-15 (lane/expdel2-36-neural-series-linear): IDN_KPSS_ONE_WAIT_OFF (old path, no A/B recorded, Series (KPSS one-wait binding call)) is gone; the default path is the only one; code recoverable at 145be10898; restore: experiments/removed/MOJOLEARN_IDN_KPSS_ONE_WAIT_OFF.patch"
     # MOJOLEARN_AFCL_P11: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P11.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P11"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P11 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_KPSS_SCAN_OFF.patch
     comptime assert not is_defined["MOJOLEARN_IDN_KPSS_SCAN_OFF"](), "removed 2026-11-15 (lane/expdel2-36-neural-series-linear): IDN_KPSS_SCAN_OFF (old path, no A/B recorded, Series (KPSS blocked scan)) is gone; the default path is the only one; code recoverable at 145be10898; restore: experiments/removed/MOJOLEARN_IDN_KPSS_SCAN_OFF.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_TSA_FAST_KPSS_PACK_OFF.patch
@@ -87,8 +89,14 @@ def _check_configuration() -> Bool:
     # ---- end lane expdel2-36-neural-series-linear
     # Lane expdel2-37-series (2026-11-15): unmeasured arms and old paths deleted under "An unmeasured arm is deleted" (plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history), docs/TOMBSTONES.md).
     # MOJOLEARN_AFCL_P10: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P10.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P10"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P10 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFCL_P12: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P12.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P12"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P12 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFCL_P14: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P14.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P14"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P14 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_ASYNC_ALL.fb12-loser-arms.patch
     comptime assert not is_defined["MOJOLEARN_ARIMA_ASYNC_ALL"](), "removed 2026-11-17 (lane/fb12-loser-arms): ARIMA_ASYNC_ALL (decided B arm, per-series L-BFGS on every route; L40S ba08dac006 B 1.04x, no gain) is gone; the default path is the only one; code recoverable at 2203db7094; restore: experiments/removed/MOJOLEARN_ARIMA_ASYNC_ALL.fb12-loser-arms.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_BATCH_GRAD_OFF.patch
@@ -165,6 +173,10 @@ def _check_configuration() -> Bool:
     # Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_PERM_SELECT_EARLY.patch; record in docs/TOMBSTONES.md.
     comptime assert not is_defined["MOJOLEARN_RESAMPLE_FAST_PERM_SELECT_EARLY"](), "removed 2026-11-20 (lane/fx-verdicts5, A/B round 3 NVIDIA L40S, wheel 28a780604c, job nvc-ab-20261120T063324Z-c630ad, one run per arm; LOSS: permutation-test istella 1.075, taxi 1.101, digests equal): the early stop of perm_select_stat_kernel's key passes; see docs/TOMBSTONES.md"
     # ---- end lane fx-verdicts5
+    # ---- lane purge-classical (2026-12-03): decided old paths, a loser, a no-op and a dead comptime
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_ARIMA_FAST_SEARCH_REUSE_OFF"](), "removed 2026-12-03 (lane/purge-classical): ARIMA_FAST_SEARCH_REUSE_OFF (old path beside the measured FAST + Apple default (rab16 KEEP)) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
+    # ---- end lane purge-classical
     return True
 
 

@@ -61,7 +61,7 @@ from x_decomp.resident import pool_buffer, _ptr
 # TOMBSTONE: MOJOLEARN_RSVD_FAST_DEVSCAN_OFF (old path beside the EXP:2377 KEPT FAST + Apple default; the owed B arm
 # was never run in the four weeks since 2026-11-09) deleted again 2026-12-03 by lane/purge-classical; code recoverable
 # at c5085ac112.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.patch; record in docs/TOMBSTONES.md.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
 comptime RSVD_FAST_DEVSCAN = XD_FAST_APPLE
 
 #: What: `Kit.orth` on a device matrix (`x_decomp_dev_orth`, resident.mojo

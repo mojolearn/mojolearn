@@ -589,7 +589,7 @@ def _download(
     ctx.synchronize()
     # TOMBSTONE: MOJOLEARN_GP_BULK_DOWNLOAD (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 476e96f77a.
     # Restore: git apply experiments/removed/MOJOLEARN_GP_BULK_DOWNLOAD.patch; record in docs/TOMBSTONES.md.
-    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_GP_BULK_DOWNLOAD: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_GP_BULK_DOWNLOAD: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
     var out = List[Float32]()
     for i in range(n):
         out.append(h.unsafe_ptr().unsafe_load(i))

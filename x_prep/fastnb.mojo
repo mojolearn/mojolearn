@@ -26,7 +26,7 @@ from x_prep.common import FP, IP, p, ld, st
 
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 #: lane idn-int-prep (2026-10-04): IDENTICAL on every vendor, ON by default.
 #: The table is an integer count: the atomic adds give the units' words at any
@@ -41,7 +41,7 @@ from x_prep.common import FP, IP, p, ld, st
 comptime IDN_NB_CAT_ATOMIC = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CAT_ATOMIC
 # TOMBSTONE: MOJOLEARN_NB_CAT_ATOMIC (FAST+Apple opt-in arm, EXP:289 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 4a5487a7a7.
 # Restore: git apply experiments/removed/MOJOLEARN_NB_CAT_ATOMIC.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_NB_CAT_ATOMIC: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_NB_CAT_ATOMIC: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 #: The switch: IDENTICAL (above); the FAST + Apple opt-in arm is deleted.
 comptime NB_CAT_ATOMIC = IDN_NB_CAT_ATOMIC
 

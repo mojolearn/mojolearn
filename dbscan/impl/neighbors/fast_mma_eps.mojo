@@ -60,7 +60,7 @@ comptime FAST_MMA_EPS_ENABLED = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_H
 # AFCL-G03 (four SIMD groups per block, never run).
 # TOMBSTONE: MOJOLEARN_AFCL_G03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at b9deefa446.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G03.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime ME_SG = 8
 comptime ME_TPB = ME_SG * 32
 comptime ME_T = 128

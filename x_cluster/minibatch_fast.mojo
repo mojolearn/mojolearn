@@ -59,7 +59,7 @@ from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
 comptime MINIBATCH_FAST_DEV = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MINIBATCH_DEV
 # TOMBSTONE: MOJOLEARN_AFCL_G07 (never-run Apple FAST programme card: four SIMD groups per block, MBF_TPB 128) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 01c1811429.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G07.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G07: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G07: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime MBF_TPB = 256
 comptime MBF_CH = MBF_TPB
 """Batch rows per chunk of `_mbf_sum_cmp_kernel`."""

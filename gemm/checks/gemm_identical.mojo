@@ -3197,7 +3197,7 @@ def _mfma_run(
     # 0.991303 (single-sample near-neutral); not a combined timing win.
     # Exact cases retained in experiments/identical_speed/results/20261005/.
     # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
     comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     var part = contract_partition(k)
     var leaf = part[0]
@@ -3324,7 +3324,7 @@ def _mfma_run_ws(
     comptime SSTRIDE = KS + TUNED_VECLEN
     comptime PAGE_BYTES = (128 + 128) * SSTRIDE * 4
     # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
     comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     var part = contract_partition(k)
     if group_leaves > 0 and part[1] > 1:
@@ -5603,7 +5603,7 @@ def _launch_tuned[
     # lane/amd-step-time trial arm: one page (half the LDS, so more blocks can
     # be resident per CU); scheduling only.
     # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
     comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     comptime kern = identical_gemm_tuned_kernel[RPT, CPT, TC, KS, FS, PAGES]
     var g = _tile_grid(m, n, BM, BN, two_d)
@@ -9214,7 +9214,7 @@ def _kpack_launch[
     # words and `TC` B line groups of `KS CPT + PAD` (PAD 0 is 2599's page).
     comptime PAGE_BYTES = (BM * KS + TR * PAD + BN * KS + TC * PAD) * 4
     # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.patch; record in docs/TOMBSTONES.md.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
     comptime PAGES = 1 if NI06_ONE_PAGE else lib_smem_pages_for[
         TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
     ]()

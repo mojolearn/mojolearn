@@ -765,7 +765,7 @@ def _ridge_fast_gram() -> Bool:
 # batches without a sync and reads two stop words.
 # TOMBSTONE: MOJOLEARN_AFCL_L14 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 190fb2a092.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L14.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L14: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L14: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime SGD_ROW_TPB = XG_TPB
 
 
@@ -1066,7 +1066,7 @@ def sgd_mb_steprows_kernel(
 
 # TOMBSTONE: MOJOLEARN_SGD_FAST_EPOCH_RESIDENT (unmeasured Apple FAST opt-in arm, EXP:1596 OPEN) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 639da56218.
 # Restore: git apply experiments/removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_SGD_FAST_EPOCH_RESIDENT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_SGD_FAST_EPOCH_RESIDENT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 # lane/idn-sgd-multiblock: the fit's finiteness check on the device
@@ -2595,7 +2595,7 @@ def sgdoc_tail_k(d: Int) -> Int:
 
 # TOMBSTONE: MOJOLEARN_SGD_FAST_PS_SIMD_OFF (old path beside the EXP:236 KEPT FAST + Apple default) deleted 2026-12-03 by
 # lane/purge-classical; code recoverable at c5085ac112.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.patch; record in docs/TOMBSTONES.md.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
 comptime SGD_FAST_PS_SIMD = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 comptime SPS_W = 32
 comptime SPS_MAXC = 8

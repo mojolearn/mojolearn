@@ -102,7 +102,7 @@ def xmad(a: Float32, b: Float32, c: Float32) -> Float32:
     """`identical_mul_add`."""
     # TOMBSTONE: MOJOLEARN_X_LINEAR_FAST_FMA (unmeasured Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at f19d6bd79f.
     # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_FAST_FMA.patch; record in docs/TOMBSTONES.md.
-    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_X_LINEAR_FAST_FMA: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_X_LINEAR_FAST_FMA: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
     return identical_mul_add(a, b, c)
 
 

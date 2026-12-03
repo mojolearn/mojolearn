@@ -187,7 +187,7 @@ comptime FUSED_CLAMP_PRECISION = Float32(1.0e-6)
 # AFCL-G05 (half row ownership per threadgroup, never run).
 # TOMBSTONE: MOJOLEARN_AFCL_G05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 52d759e739.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G05.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G05: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G05: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime FUSED_NORMAL_KBLK = 32
 comptime FUSED_NORMAL_TR = 16
 comptime FUSED_NORMAL_TC = 16
@@ -198,7 +198,7 @@ comptime FUSED_NORMAL_TC = 16
 comptime FUSED_SKINNY_KBLK = 8
 # TOMBSTONE: MOJOLEARN_AFCL_G05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 52d759e739.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G05.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G05: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G05: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime FUSED_SKINNY_TR = 8
 comptime FUSED_SKINNY_TC = 8
 

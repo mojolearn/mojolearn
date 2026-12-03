@@ -25,7 +25,7 @@ from std.sys.compile import is_defined
 
 # TOMBSTONE: MOJOLEARN_AFCL_G09 (never-run Apple FAST card) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 06b0e453ba.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G09.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G09: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G09: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime FIVF_QPB = 4
 """Queries (SIMD groups) per block."""
 comptime FIVF_DIM_TILE = 256

@@ -196,7 +196,7 @@ def standard_transform_direct_binding(
 
 # TOMBSTONE: MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (unmeasured opt-in arm, EXP:1597 OPEN: the FAST + Apple standard_fit_transform_direct export) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 7fbbccf216.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.expdel2-01-base.patch
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 def standard_fit_transform_binding(

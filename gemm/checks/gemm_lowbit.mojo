@@ -568,7 +568,7 @@ def identical_gemm_int8_into(
     otherwise. Both are the profile (contract L-9)."""
     # TOMBSTONE: MOJOLEARN_AFN_GEMM_INT8_MMA (never measured, FAST Apple chunked int8 matrix-unit route) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 02da0a0217.
     # Restore: git apply experiments/removed/MOJOLEARN_AFN_GEMM_ALL.patch; record in docs/TOMBSTONES.md.
-    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_INT8_MMA: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_INT8_MMA: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
     comptime if INT8_MMA_ENABLED:
         if int8_mma_admits(m, n, k):
             identical_gemm_int8_mma_into(ctx, c, qa, ea, qb, eb, m, n, k)

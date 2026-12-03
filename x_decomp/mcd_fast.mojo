@@ -222,7 +222,7 @@ comptime MF_FLT_MIN = Float32(1.1754943508222875e-38)
 comptime MF_ERR = 4
 # TOMBSTONE: MOJOLEARN_AFCL_L13 (never-run Apple FAST programme card: the support selection on four SIMD groups) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at e11cb757b8.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L13.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime MF_SELECT_TPB = MF_TPB
 comptime MF_SH_INT = MF_SELECT_TPB * 16 + 32 + MF_SELECT_TPB
 

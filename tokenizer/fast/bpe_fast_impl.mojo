@@ -19,7 +19,7 @@ from tokenizer.fast.bpe_device import BpeMerges
 # MOJOLEARN_BPE_GROUP_FILTER, MOJOLEARN_BPE_LIVEBUF (never measured Apple fast opt-in arms, restored 2026-11-15) deleted
 # again 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112. The device trainer and encoder of this
 # shell went with them (the GPU tokenizer is tokenizer/gpu, binding _mojolearn_x_tokenizer); train and encode refuse.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.patch; record in docs/TOMBSTONES.md.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.purge-classical.patch; record in docs/TOMBSTONES.md.
 
 
 struct FastBpeHandle(Movable, Writable):

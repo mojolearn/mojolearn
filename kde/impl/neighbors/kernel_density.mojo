@@ -2721,7 +2721,7 @@ comptime _KDE2_FAST_APPLE = (
 # Restore: git apply experiments/removed/MOJOLEARN_KDE_SAMPLE_FUSED.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_KDE_DIMTILE (force-on define, EXP:344 DROP; a no-op since the tile pass became the FAST + Apple
 # default at every d, 2026-10-04) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
-# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.patch; record in docs/TOMBSTONES.md.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_KDE_DIMTILE.purge-classical.patch; record in docs/TOMBSTONES.md.
 #: FAST + Apple DEFAULT since lane/apple-fast-batchv (2026-10-03) for
 #: every n_features since 2026-10-04: M3 A/B vs main batchv-kde-dimtile-istella3
 #: kde istella (d = 220) 137.2 -> 69.2 ms, mean_log_likelihood -222.27058 both;
@@ -2741,7 +2741,7 @@ comptime KDE2_TT = 8
 #: (stride KDE2_TT), so a simdgroup's loads of one feature are consecutive.
 # TOMBSTONE: MOJOLEARN_AFCL_G13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at ab962d7d76.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G13.patch; record in docs/TOMBSTONES.md.
-# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime KDE2_QM = 4
 comptime KDE2_TM = 8
 comptime KDE2_QT = KDE2_TQ * KDE2_QM
