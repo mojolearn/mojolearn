@@ -350,19 +350,6 @@ def objective_name(objective: Int) -> String:
     return String("<unknown>")
 
 
-def objective_is_cross_entropy(objective: Int) -> Bool:
-    """Which of their TWO kernels this objective reaches.
-
-    `pointwise_target_impl.h:333-345` sends Logloss and CrossEntropy to
-    `ApproximateCrossEntropy` and everything else to `ApproximatePointwise`
-    (`:346-357`). That fork is the only reason this file holds two kernels.
-    """
-    return (
-        objective == OBJECTIVE_LOGLOSS
-        or objective == OBJECTIVE_CROSSENTROPY
-    )
-
-
 # =========================================================================
 # THE OBJECTIVES: `Score`, `Der`, `Der2`, one comptime arm each.
 #

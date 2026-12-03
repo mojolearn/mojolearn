@@ -79,53 +79,6 @@ def column_has_64bit_int_atomics(column: Int) -> Bool:
     return False
 
 
-def bin_counter_bits(column: Int) -> Int:
-    """The width `ensemble/` actually accumulates histogram counts in.
-
-    Deliberately 32 on EVERY column, including the ones that have the
-    64-bit atomic. This is not a lowest-common-denominator compromise; it
-    is what the identity claim requires. A histogram accumulated in 32 bits
-    on Apple and 64 bits on NVIDIA would produce the same numbers today and
-    would stop being ONE algorithm the moment either width mattered, and
-    the whole point of this directory's classification path is that the
-    same source produces the same bits everywhere.
-
-    It costs nothing, and `bin_counter_is_exact_at_32_bits` is the
-    argument.
-    """
-    _ = column
-    return 32
-
-
-def bin_counter_is_exact_at_32_bits() -> Bool:
-    """Why narrowing their 64-bit counter is EXACT and not a truncation.
-
-    Not a capability row -- a proof obligation, written down where the
-    width is chosen so that nobody re-derives it or, worse, doubts it and
-    "fixes" it back.
-
-    A histogram cell counts sampled instances, so every cell is bounded by
-    `n_sampled_rows`. In cuML's RF, `IdxT` is instantiated as `int`
-    throughout: `Dataset::n_sampled_rows` is `IdxT` (`dataset.h:32`), the
-    row ids are `rmm::device_uvector<int>` (`randomforest.cuh`'s
-    `RowSampler`), and `Builder` is built on that same `IdxT`. So
-    `n_sampled_rows <= 2^31 - 1` in any forest cuML itself can index, and
-    the sum of all cells in one histogram column equals `n_sampled_rows`.
-    A single cell therefore cannot overflow an unsigned 32-bit counter.
-
-    Their 64-bit width buys headroom their own index type never lets them
-    reach. Narrowing it changes no value, only the number of bits the value
-    is stored in -- which is why this is a spelling deviation and not an
-    accuracy one.
-
-    The one place this argument does NOT extend to is a weighted or
-    regression bin, whose `label_sum` / `weight` are genuine float64
-    accumulators with no integer bound. Those are a different problem and
-    are priced separately.
-    """
-    return True
-
-
 def column_has_float32_atomics(column: Int) -> Bool:
     """Whether `atomicAdd` on a `Float32` exists, in global memory.
 

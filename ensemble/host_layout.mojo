@@ -45,50 +45,6 @@ comptime HOST_COPY_CHUNK = 1 << 22
 """Elements per task of the flat threaded copy (16 MB of float32)."""
 
 
-def copy_ftz_f32_threaded(
-    src: MutPointer[Float32, MutUntrackedOrigin],
-    dst: MutPointer[Float32, MutUntrackedOrigin],
-    n: Int,
-) -> Bool:
-    """`dst[i] = ftz(src[i])` for `i` in `[0, n)` in chunks across the pool,
-    and True when every source cell is finite (DEVIATION 2638, the isolation
-    forest's row-major query upload: DEVIATION 680's scan and DEVIATION 1942
-    row 10's flush in one threaded pass, the same scalar `ftz` per element).
-    On False the caller re-runs its serial named scan for the message."""
-    if n <= 0:
-        return True
-    var n_chunks = (n + HOST_COPY_CHUNK - 1) // HOST_COPY_CHUNK
-    var flags = List[UInt8](length=n_chunks, fill=UInt8(0))
-    var fp = flags.unsafe_ptr()
-    var sp = src
-    var dp = dst
-
-    def _chunk(k: Int) {imm sp, imm dp, imm fp, imm n}:
-        var i0 = k * HOST_COPY_CHUNK
-        var i1 = min(i0 + HOST_COPY_CHUNK, n)
-        var bad = False
-        for i in range(i0, i1):
-            var v = sp.unsafe_load(i)
-            var bits = bitcast[DType.uint32](v)
-            if (bits & UInt32(0x7F800000)) == UInt32(0x7F800000):
-                bad = True
-            dp.unsafe_store(i, ftz(v))
-        if bad:
-            fp.unsafe_store(k, UInt8(1))
-
-    if n < HOST_LAYOUT_SERIAL_CELLS or n_chunks == 1:
-        for k in range(n_chunks):
-            _chunk(k)
-    else:
-        host_parallelize(_chunk, n_chunks)
-    var all_finite = True
-    for k in range(n_chunks):
-        if flags[k] != 0:
-            all_finite = False
-    _ = flags^
-    return all_finite
-
-
 def has_nan_f32_threaded(
     src: MutPointer[Float32, MutUntrackedOrigin], n: Int
 ) -> Bool:

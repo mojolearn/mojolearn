@@ -2180,42 +2180,6 @@ def score_to_candidate_weighted_reg_kernel(
 # under the folded T05, removed.)
 
 
-def row_ids_sequence_kernel(
-    row_ids: MutPointer[Int32, MutAnyOrigin],
-    n_rows_in: Int32,
-):
-    """`thrust::sequence(..., selected_rows->begin(), selected_rows->end())`,
-    `randomforest.cuh:69` -- the `bootstrap == false` arm of `get_row_sample`.
-
-    ==================================================================
-    DEVIATION BLOCK 200 -- NOT a deviation any more, and the entry
-    exists to record what it replaced.
-
-    cuML fills the row list ON THE DEVICE: `get_row_sample`
-    (`randomforest.cuh:50-72`) writes into a `rmm::device_uvector` and
-    `fit` hands that straight to the builder (`:169`, `:186`). The host
-    never materialises the permutation.
-
-    THIS LANE BUILT IT AS A HOST `List` AND UPLOADED IT, once per tree.
-    It could not be a wrong answer -- with `bootstrap=False` the value is
-    the identity permutation and nothing is being decided -- but it is
-    one `n_rows` H2D copy per tree the reference does not have, and rule 2
-    is about the SHAPE and not only about decisions. A reference audit of
-    `doSplit` and `fit` found exactly three such drifts: the gain
-    computed host-side (deviation 183, fixed), the feature sampler
-    running host-side (deviation 195), and this one.
-
-    A grid-stride write-only map, which is what `thrust::sequence` is.
-    ==================================================================
-    """
-    var n_rows = Int(n_rows_in)
-    var idx = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    while idx < n_rows:
-        row_ids[unsafe_offset=idx] = Int32(idx)
-        idx += stride
-
-
 def row_ids_tiled_sequence_kernel(
     row_ids: MutPointer[Int32, MutAnyOrigin],
     total_in: Int32,

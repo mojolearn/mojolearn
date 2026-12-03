@@ -940,33 +940,6 @@ def _ord_abs_planes_kernel(
         dst.unsafe_store(2 * i + 1, abs(sg.unsafe_load(i)))
 
 
-def _ord_stage_in_kernel(
-    y: MutPointer[Float32, MutAnyOrigin],
-    weights: MutPointer[Float32, MutAnyOrigin],
-    permutation: MutPointer[UInt32, MutAnyOrigin],
-    cursor: MutPointer[Float32, MutAnyOrigin],
-    row_index: MutPointer[UInt32, MutAnyOrigin],
-    out_y: MutPointer[Float32, MutAnyOrigin],
-    out_w: MutPointer[Float32, MutAnyOrigin],
-    out_c: MutPointer[Float32, MutAnyOrigin],
-    size_in: Int32,
-):
-    """`_ordered_gather_kernel` into permutation order, then the
-    estimator's three bin-order gathers through `row_index`
-    (`_estimate_and_apply`'s stage-in), in one pass: position `i` of the
-    estimator's arrays is permutation position `j = row_index[i]`, so
-    `out_y[i] = y[perm[j]]`, `out_w[i] = weights[perm[j]]`,
-    `out_c[i] = cursor[j]` -- the same loads and stores of the same values,
-    without the intermediate arrays."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(size_in):
-        var j = Int(row_index.unsafe_load(i))
-        var row = Int(permutation.unsafe_load(j))
-        out_y.unsafe_store(i, y.unsafe_load(row))
-        out_w.unsafe_store(i, weights.unsafe_load(row))
-        out_c.unsafe_store(i, cursor.unsafe_load(j))
-
-
 def _ord_leaf_gather_kernel(
     bins: MutPointer[UInt32, MutAnyOrigin],
     perm: MutPointer[UInt32, MutAnyOrigin],
@@ -1067,26 +1040,6 @@ def _ord_chunk_count_kernel(
             if b < nl:
                 var at = b * nc + t
                 counts.unsafe_store(at, counts.unsafe_load(at) + 1)
-
-
-def _ord_leaf_scan_kernel(
-    counts: MutPointer[UInt32, MutAnyOrigin],
-    prefix: MutPointer[UInt32, MutAnyOrigin],
-    totals: MutPointer[UInt32, MutAnyOrigin],
-    n_chunks_in: Int32,
-    n_leaves_in: Int32,
-):
-    """Per leaf `b` (one thread), the exclusive prefix of its chunk counts
-    in chunk order, and its total. Integer sums: order-free."""
-    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if b < Int(n_leaves_in):
-        var nc = Int(n_chunks_in)
-        var run = UInt32(0)
-        for t in range(nc):
-            prefix.unsafe_store(b * nc + t, run)
-            run += counts.unsafe_load(b * nc + t)
-        totals.unsafe_store(b, run)
-
 
 
 #: Threads of `_ord_leaf_scan_block_kernel`'s block (one block a leaf).

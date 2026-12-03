@@ -302,24 +302,6 @@ def sample_bounded(mut rng_state: curandStateXORWOW, bound: UInt64) -> UInt64:
     return value % bound
 
 
-def contains_sample(
-    samples: MutPointer[Int64, MutAnyOrigin], n_samples: Int, candidate: Int64
-) -> Bool:
-    for i in range(n_samples):
-        if samples.unsafe_load(i) == candidate:
-            return True
-    return False
-
-
-def contains_int_sample(
-    samples: MutPointer[Int32, MutAnyOrigin], n_samples: Int, candidate: Int32
-) -> Bool:
-    for i in range(n_samples):
-        if samples.unsafe_load(i) == candidate:
-            return True
-    return False
-
-
 # ---------------------------------------------------------------------------
 # `:125-243`: build_tree_iterative_global. Shared by the device kernel
 # (thread 0) and called by no one else; the host oracle is an independent

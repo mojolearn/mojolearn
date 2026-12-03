@@ -282,35 +282,6 @@ def zero_partitions_kernel(
         i += stride
 
 
-def pack_partition_stats_kernel(
-    reduced_weight: MutPointer[Float32, MutAnyOrigin],
-    reduced_target: MutPointer[Float32, MutAnyOrigin],
-    partitions: MutPointer[UInt32, MutAnyOrigin],
-    part_stats: MutPointer[Float32, MutAnyOrigin],
-    part_count_in: Int32,
-):
-    """ADAPTER, plus ONE line that IS theirs."""
-    var part_count = Int(part_count_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var stride = Int(block_dim.x) * Int(grid_dim.x)
-    while i < part_count:
-        part_stats.unsafe_store(
-            i * PARTITION_STAT_STRIDE + PART_STAT_WEIGHT,
-            reduced_weight.unsafe_load(i),
-        )
-        part_stats.unsafe_store(
-            i * PARTITION_STAT_STRIDE + PART_STAT_SUM,
-            reduced_target.unsafe_load(i),
-        )
-        part_stats.unsafe_store(
-            i * PARTITION_STAT_STRIDE + PART_STAT_COUNT,
-            Float32(
-                Int(partitions.unsafe_load(i * PARTITION_RECORD + PART_SIZE))
-            ),
-        )
-        i += stride
-
-
 # TOMBSTONE: MOJOLEARN_SYM_GATHER_FUSED (DROPPED-noise: symhist-gather istella/taxi noise, old base) deleted 2026-10-09 on
 # lane/owed-deletions-D1 (sizes + both gathers in one launch); code recoverable at b639a2bd2.
 # Restore: git apply experiments/removed/MOJOLEARN_SYM_GATHER_FUSED.patch; record in docs/TOMBSTONES.md.

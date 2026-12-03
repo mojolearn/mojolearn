@@ -47,6 +47,4 @@ comptime TREE_OP_FOREST_FINISH = 12
 # on the searcher's own partition (EXECUTOR_T1_TREE_OPS.md section 8).
 comptime TREE_OP_GREEDY_SEARCH = 13
 comptime TREE_OP_SEARCHER_APPLY = 14
-comptime TREE_OP_FIRST = TREE_OP_BOOTSTRAP
-comptime TREE_OP_LAST = TREE_OP_SEARCHER_APPLY
 
