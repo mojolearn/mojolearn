@@ -46,7 +46,7 @@ def matmul_fused(a, b, *, bias=None, residual=None, activation=None,
 
 # All BF16 argument handling, packing, allocations, launches, synchronization
 # and consumed-output construction run in Mojo. Apple FAST BF16 is the default
-# (`-D MOJOLEARN_AFN_GEMM_BF16_MMA=0`, restored 2026-11-15, turns it off). No
+# (its `=0` opt-out was deleted again 2026-12-03, lane purge-classical). No
 # identical fallback is used. A missing native export is an installation
 # error; never fall back to the Python wrapper.
 #
