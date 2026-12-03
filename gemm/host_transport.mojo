@@ -220,7 +220,7 @@ def gemm_up_u16(ctx: DeviceContext, lease: GemmHostLease, mut dst: DeviceBuffer[
 def _down_canon(dst: F32P, n: Int):
     """The NaN words of a downloaded GEMM result `dst[0, n)` made the one
     canonical word (core/nan_canon.mojo), across the host's cores. Compiles
-    to nothing under -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF."""
+    to nothing outside `identical`."""
     comptime if NAN_CANON_ON:
         _ = nan_canon_f32(dst, n)
 

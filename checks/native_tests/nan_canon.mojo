@@ -34,8 +34,8 @@ compares inside each case run across the cores.
 
     pixi run check-native-cpu nan_canon
     pixi run check-native-gpu nan_canon
-and both again from a build with -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF
-(the arm-off clauses; `pixi run check-nan-canon-off-cpu` / `-gpu`).
+and both again from a `fast` build (the arm-off clauses: NAN_CANON_ON is
+`identical` only since its _OFF define was deleted 2026-12-03).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require

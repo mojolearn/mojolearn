@@ -39,11 +39,10 @@ canonicalize: a door whose buffer holds float32 results asks for it
 (`download_f32_into_canon`, or `nan_canon_f32` after its own copy), and a
 door that moves words keeps the plain copy.
 
-Under `-D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF` every entry here compiles to
-nothing at its call sites (`comptime if NAN_CANON_ON`).
+Outside `identical` every entry here compiles to nothing at its call sites
+(`comptime if NAN_CANON_ON`).
 """
 from std.memory import bitcast
-from std.sys import is_defined
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.host_parallel import host_parallelize
@@ -66,17 +65,17 @@ comptime NAN_CANON_BITS: UInt32 = 0x7FC00000
 # passes (lane fx-nan-canon read the decode rows as returning tokens through no canon door) and drop the pass there
 # if its buffer cannot hold a computed NaN. BITS CHANGE on every column together, only in results that hold a NaN:
 # NVIDIA 0x7fffffff, AMD and x86 host 0xffc00000 -> 0x7fc00000.
-# -D MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF returns the vendor's word (kept until the release's one verification
-# has recorded the columns; then an owed deletion).
+# TOMBSTONE: MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF (old path beside the 2026-11-20 default, EXP:4733 KEPT; kept until
+# the release's one verification recorded the columns, which 0.9.1 did) deleted 2026-12-03 by lane/purge-classical;
+# code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.patch; record in docs/TOMBSTONES.md.
 # OWED, doors that still return the vendor's NaN word (lane fx-nan-canon's list, each needs its buffer confirmed to
 # hold floats): the dequantize and widening doors gemm/host/linalg_native.mojo (a passed-through input NaN); qr /
 # svdvals / eigen (decomposition/linalg_door_impl.mojo); estimator outputs that leave through a raw
 # `enqueue_copy(dst_ptr=...)` or a private `download_f32` (kernel_methods, mixture, gaussian_process, cholesky,
 # x_cnn, x_ann distances, resample statistics, embedding); the cross-entropy gradient training/estimator.mojo;
 # state exports through plain `download_f32_into` (byte-LM state and gradients).
-comptime NAN_CANON_ON = (
-    not is_defined["MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF"]() and GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-)
+comptime NAN_CANON_ON = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
 
 @always_inline

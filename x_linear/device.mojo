@@ -21,7 +21,6 @@ from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
 from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
-from std.sys.compile import is_defined
 from std.math import isfinite
 from core.hostptr import copy_f32
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -2544,8 +2543,7 @@ def _sgd_ps_kernel_body(
 
 
 # lane/apple-fast-gap-clus3 (2026-10-03): SGD_FAST_PS_SIMD, FAST + Apple default
-# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound (off:
-# -D MOJOLEARN_SGD_FAST_PS_SIMD_OFF). M3 A/Bs (n=1):
+# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound. M3 A/Bs (n=1):
 # sgd-ocsvm taxi (d 11) 58,334 -> 42,252 ms (-27.6%), fraction_flagged .05557
 # identical (clus3-sgdoc-simd-taxi); sgd-ocsvm istella (d 220) 75,506 ->
 # 106,443 ms (+41%, clus3-sgdoc-simd-istella), hence the old small-d gate. Cause: the per-sample fit above runs a
@@ -2593,10 +2591,10 @@ def sgdoc_tail_k(d: Int) -> Int:
     return max(SGDOC_TAIL_K, SGDOC_TAIL_K_PER_D * d)
 
 
-comptime SGD_FAST_PS_SIMD = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and not is_defined["MOJOLEARN_SGD_FAST_PS_SIMD_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_SGD_FAST_PS_SIMD_OFF (old path beside the EXP:236 KEPT FAST + Apple default) deleted 2026-12-03 by
+# lane/purge-classical; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.patch; record in docs/TOMBSTONES.md.
+comptime SGD_FAST_PS_SIMD = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 comptime SPS_W = 32
 comptime SPS_MAXC = 8
 #: Kernel limit (register footprint): each of the SPS_W lanes holds SPS_MAXC
