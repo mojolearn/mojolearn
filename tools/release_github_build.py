@@ -775,7 +775,10 @@ def split(builds, shards, weights=None):
 #: Lane nf-integrate-1 (2026-12-01) adds the seventeen new families: 13 identical, 13 fast and 17 host compiles
 #: (bindings/merged_groups.json now 34 identical + 32 fast + 60 host + the adapters + the assemble job = 128); 131,
 #: three to spare.
-MERGED_JOBS_PER_SET = 131
+#: post090-next (2026-12-03, measurement build of 2fe1260545): the post-0.9.0 waves (x_conformal's merged group, the
+#: new-family and fast-pass groups) brought a "fast identical" set to 141 merged compiles + the assemble job = 142, and
+#: 131 refused the plan before any compile. 145: three to spare (one set's matrix stays under GITHUB_MATRIX_MAX).
+MERGED_JOBS_PER_SET = 145
 #: GitHub Actions' limit on the jobs one matrix generates per workflow run (build_plan refuses a plan above it).
 GITHUB_MATRIX_MAX = 256
 
