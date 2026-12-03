@@ -18,8 +18,13 @@ __all__ = ["SplitConformalRegressor", "SplitConformalClassifier", "CrossConforma
 
 
 def _connect():
-    # glue: once, at this module's import: the native estimator entry, its plan table and MAPIE's defaults
-    # (prototypes the door clones natively; never fitted themselves)
+    # glue: the native estimator entry, its plan table and MAPIE's defaults (prototypes the door clones natively;
+    # never fitted themselves), once, in the estimator hub's pass after every constructor is connected
+    # (`_families.after_constructors`, as the trees' and causal defaults are). Built at this module's import, the
+    # defaults ran before the linear family's owner was connected (LogisticRegression() raised
+    # ValueError 'lr_constructor_parameters', so `mojolearn.conformal` and `python -m mojolearn` failed, 0.9.1 build).
+    if "conformal_default_classifier" in _CONTEXT:
+        return
     from .model_selection import _NATIVE, _NATIVE_CONTEXT
     from . import LinearRegression, LogisticRegression, QuantileRegressor
     _CONTEXT.update(native_estimator_entry=_NATIVE, native_estimator_context=_NATIVE_CONTEXT,
@@ -28,7 +33,10 @@ def _connect():
                     conformal_default_quantile=QuantileRegressor(alpha=0.0))
 
 
-_connect()
+from ._families import after_constructors as _after_constructors  # noqa: E402
+from . import model_selection as _model_selection, linear_model as _linear_model  # noqa: E402,F401  (load the hub's families)
+_after_constructors(_connect)
+del _after_constructors
 
 from ._mode import CheckMixin as _CheckMixin  # noqa: E402
 from . import _digest_fields  # noqa: E402
