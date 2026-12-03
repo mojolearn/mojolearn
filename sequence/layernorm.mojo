@@ -61,6 +61,7 @@ comptime LN_RW_LANES = FOLD_L
 # varies within recorded contract. Existing IDENTICAL decision separate. ab-20261006/repairs-54c1f35a5/F20.
 # TOMBSTONE: MOJOLEARN_LN_FAST_BLOCK_FOLD (Apple FAST opt-in arm, F20 mixed/regression, never promoted) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at 52392b3b15.
 # Restore: git apply experiments/removed/MOJOLEARN_LN_FAST_BLOCK_FOLD.patch
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_LN_FOLD_BLOCK_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at 8e9b1a9eb5.
 # Restore: git apply experiments/removed/MOJOLEARN_LN_FOLD_BLOCK_OFF.patch
 comptime LN_FOLD_BLOCK = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL

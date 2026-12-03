@@ -18,10 +18,12 @@ from core.device_arena import ArenaPtr, arena_buffer
 # lane afn-lm (2026-10-03): Apple FAST experiments, each False unless the
 # build is FAST, on Apple, and carries its own -D MOJOLEARN_AFN_LM_* define.
 # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_FUSE / MOJOLEARN_AFN26_LM_BWD_FUSE (Apple FAST opt-in, never promoted) folded to False
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 # here 2026-11-15 by lane/expdel2-24-neural; code recoverable at c15b52cbb4.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_BWD_FUSE.expdel2-24-neural.patch
 from training.byte_lm_afn import AFN_LM_BWD_NOSYNC
 # TOMBSTONE: MOJOLEARN_AFN_LMGRAD_ALL, MOJOLEARN_AFN_LM_WGRAD_SPLIT, MOJOLEARN_AFN_LM_BWD_EPILOGUE and
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 # MOJOLEARN_AFN_LM_BWD_NORM1_RESID (Apple FAST block-backward arms, never measured) deleted 2026-11-15 by
 # lane/expdel2-24-neural with autograd/kernels/transformer_afn.mojo; code recoverable at d2c4643c6b.
 # TOMBSTONE: MOJOLEARN_AFN26_LM_WGRAD_SPLIT, MOJOLEARN_AFN26_LM_BWD_EPILOGUE, MOJOLEARN_AFN26_LM_BWD_NORM1_RESID,
