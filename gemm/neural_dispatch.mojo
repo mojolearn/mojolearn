@@ -35,7 +35,6 @@ from gemm.fast_matrix_units import (
 # lane/fx-verdicts6; code recoverable at 06d1e8ff34.
 # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch
 # lane fx-gemm-seq-packed (2026-11-18): the names `identical_gemm_leaf_ptr_into` below reads; nothing else uses them here.
-from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL
 from checks.kernel_matrix import COLUMN_AMD,lib_smem_pages_for,lib_smem_page_fits_for
 from gemm.checks.gemm_identical import (
