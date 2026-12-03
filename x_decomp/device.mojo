@@ -5,7 +5,6 @@ cell of `x_decomp/cells.mojo` verbatim; the serial routines run on ONE
 device thread. Host in, host dst: upload, launch, download."""
 from core.classical_fast_nvamd import CF_IDN_XD_SWEEP, CF_IDN_QR_R_DIRECT
 from std.atomic import Atomic
-from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
@@ -107,7 +106,6 @@ from x_decomp.cells import (
     OP_EXP,
     OP_LOGS,
     OP_MAX,
-    OP_MUZ,
     lu_diag,
     lu_l_elem,
     lu_swap_elem,
@@ -534,29 +532,6 @@ def absmax_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, by_col: Int32):
 
 # TOMBSTONE: MOJOLEARN_AFCL_L10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6837570bd9.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L10.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# AFCL-L10: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
-# NMF's OP_MUZ already fuses multiply/divide and the zero-denominator guard.
-# This candidate specializes that operation and groups four independent
-# coalesced output stripes per thread; it does not claim a new fusion.
-# Runtime cost selection is by operation, never by a benchmark shape.
-comptime AFCL_L10 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-                    and is_defined["MOJOLEARN_AFCL_L10"]())
-
-
-def nmf_muz_striped_kernel(
-    a: F32Ptr, b: F32Ptr, bm: Int32, c: F32Ptr, cm: Int32, dst: F32Ptr,
-    count: Int32, d: Int32, s: Float32,
-):
-    var base = Int(block_idx.x) * 4 * Int(block_dim.x) + Int(thread_idx.x)
-    comptime for stripe in range(4):
-        var i = base + stripe * Int(block_dim.x)
-        if i < Int(count):
-            dst.unsafe_store(
-                i, ew_cell(OP_MUZ, a.unsafe_load(i),
-                           b.unsafe_load(bidx(Int(bm), i, Int(d))),
-                           c.unsafe_load(bidx(Int(cm), i, Int(d))), s),
-            )
 
 
 def ew_kernel(
@@ -1909,13 +1884,6 @@ def launch_ew(
     ctx: DeviceContext, op: Int, a: F32Ptr, b: F32Ptr, bm: Int, c: F32Ptr, cm: Int, dst: F32Ptr,
     count: Int, d: Int, s: Float32,
 ) raises:
-    comptime if AFCL_L10:
-        if op == OP_MUZ:
-            ctx.enqueue_function[nmf_muz_striped_kernel](
-                a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
-                grid_dim=max((count + 4 * TPB - 1) // (4 * TPB), 1), block_dim=TPB,
-            )
-            return
     ctx.enqueue_function[ew_kernel](
         Int32(op), a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
         grid_dim=_blocks(count), block_dim=TPB,
