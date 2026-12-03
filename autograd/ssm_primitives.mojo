@@ -30,7 +30,7 @@ from autograd.ssm_ops import (
     OP_SSM_M1_DU,
     ssm_m1_states_supported,
 )
-from mamba.host.gen.gemm_identical_parts import contract_partition
+from gemm.checks.gemm_fold import contract_partition
 # Mamba-2 (lane neural-blocks-3)
 from autograd.ssm_m2_primitives import GRAPH_SSD_SCAN, ssd_scan_backward
 # Mamba-3 (lane neural-blocks-3-m3): the trapezoid core, tag 242

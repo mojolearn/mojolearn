@@ -1466,7 +1466,7 @@ def m3_siso_forward(
 
     comptime if AFN_MAMBA3_SISO_FUSED:
         # The block's fused prep launch already wrote the new rows' dt,
-        # ADT, sigma and v (the pre and new-v assembly kernels); S9 and
+        # ADT, sigma and v (m3_pre_kernel + m3_assemble_vnew_kernel); S9 and
         # the S10 increments are ONE launch here.
         afn_m3_scale_angle(
             ctx, gamma_work, betap_work, scale_work, theta_out, dt_work,

@@ -31,7 +31,7 @@ from gemm.experiments.neural_switches import ROLE_PROJECTION
 from gemm.host.neural_gemm import gemm_oracle
 from gemm.host.neural_gemm import gemm_host_rows
 # the device GEMM file's host-safe fold helpers, lifted verbatim
-from mamba.host.gen.gemm_identical_parts import (
+from gemm.checks.gemm_fold import (
     GEMM_FOLD_LEVELS,
     GEMM_FOLD_SLOTS,
     _fold_drain,

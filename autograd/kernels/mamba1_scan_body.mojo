@@ -31,7 +31,7 @@ from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_exp, identical_mul_add, identical_mul
 from core.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
 from core.neural_fast_math import fast_exp
-from mamba.host.gen.gemm_identical_parts import (
+from gemm.checks.gemm_fold import (
     GEMM_FOLD_SLOTS,
     _fold_drain,
     _fold_push,

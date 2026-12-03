@@ -223,20 +223,10 @@ SUBSTITUTIONS += tuple((src, pattern, replacement)
                        for src in _CONTEXT_SOURCES
                        for pattern, replacement in _CONTEXT_RULES)
 
-#: Verbatim top-level blocks lifted out of a device file whose other
-#: definitions are device-only: (source, output basename, names, header
-#: imports, substitutions inside the lifted text).
-EXTRACTS = (
-    ("gemm/checks/gemm_identical.mojo", "gemm_identical_parts",
-     ("GEMM_FOLD_LEVELS", "GEMM_FOLD_SLOTS", "SAB_FOLD_STRIDE", "SAB_LEAF_ROTATE",
-      "contract_partition", "_fold_push", "_fold_drain", "_leaf_bounds", "_leaf_at"),
-     ("from std.sys.compile import is_defined",
-      "from gemm.checks.gemm_oracle import contract_leaf_count, contract_leaf_size",
-      "from checks.numerics import ftz"),
-     # the sabotage arm of `_leaf_at` rotates by the launch block; a serial
-     # host loop has one block, index 0
-     ((r"Int\(block_idx\.x\)", "0"),)),
-)
+#: The host-safe fold helpers of gemm/checks/gemm_identical.mojo are no longer
+#: lifted out: they live in gemm/checks/gemm_fold.mojo, which the device file,
+#: the shim and the scan bodies all import (one body, 2026-12-03).
+EXTRACTS = ()
 
 SHARED_MEMORY = re.compile(r"\bbarrier\(\)|stack_allocation\[[^]]*address_space\s*=\s*AddressSpace\.SHARED", re.S)
 for _src, _base in SOURCES.items():

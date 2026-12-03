@@ -993,7 +993,8 @@ comptime M3_ANGLE_SUFFIX_CHUNK = 64
 # IDENTICAL; FAST keeps the per-chunk suffix re-walk.
 # TOMBSTONE: MOJOLEARN_IDN_M3_ANGLE_CARRY_CACHE_OFF (old path; EXP:1755 PROMOTED) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 41312ea653.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_ANGLE_CARRY_CACHE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime IDN_M3_ANGLE_CARRY_CACHE = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_M3_ANGLE_CARRY_CACHE  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime IDN_M3_ANGLE_CARRY_CACHE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M3_ANGLE_CARRY_CACHE)
 
 
 def mamba3_angle_suffix_sums_cells(b: Int, l: Int, nh: Int) -> Int:
