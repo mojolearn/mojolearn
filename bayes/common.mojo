@@ -50,12 +50,6 @@ def i64p(addr: Int) -> I64P:
 
 
 @always_inline
-def f64p(addr: Int) -> F64P:
-    """A float64 pointer at a host address (the diagnostics, host only)."""
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
-
-
-@always_inline
 def u64p(addr: Int) -> U64P:
     """A float64-word pointer at a host or device address."""
     return MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
@@ -195,12 +189,6 @@ def dot4s(a: F32P, sa: Int, b: F32P, n: Int) -> Float32:
     if i + 2 < n:
         p2 = add(p2, mul(a[(i + 2) * sa], b[i + 2]))
     return fold4(p0, p1, p2, p3)
-
-
-@always_inline
-def sumsq4(a: F32P, n: Int) -> Float32:
-    """sum_i a[i]^2 in the stated fold order."""
-    return dot4(a, a, n)
 
 
 @always_inline

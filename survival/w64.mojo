@@ -15,8 +15,27 @@ and search helpers that are its own. Bits do not change in `identical`; NaN oper
 false (core/d64_words.mojo's rule; the family's words are never NaN where it compares).
 """
 from core.d64_words import (
-    D64_ZERO, D64_HALF, D64_ONE, D64_TWO, D64_INF, D64_SIGN, dw, dv, dadd, dsub, dmul, ddiv, dneg, dexp, dlog, dpow,
-    dsqrt, dlt, dle, deq, dabs, dfrom_int,
+    D64_ZERO,
+    D64_HALF,
+    D64_ONE,
+    D64_TWO,
+    D64_INF,
+    D64_SIGN,
+    dw,
+    dv,
+    dadd,
+    dsub,
+    dmul,
+    ddiv,
+    dneg,
+    dexp,
+    dlog,
+    dpow,
+    dsqrt,
+    dlt,
+    dle,
+    deq,
+    dfrom_int,
 )
 
 comptime WP64 = MutPointer[UInt64, MutAnyOrigin]
@@ -127,11 +146,6 @@ def wgt(a: UInt64, b: UInt64) -> Bool:
 def weq(a: UInt64, b: UInt64) -> Bool:
     """a == b (+0 == -0; false for a NaN)."""
     return deq(a, b)
-
-
-@always_inline
-def wabs(a: UInt64) -> UInt64:
-    return dabs(a)
 
 
 @always_inline

@@ -19,7 +19,7 @@ from checks.numerics import (
     ftz, identical_ndtri, identical_ndtr, identical_log, identical_exp, identical_sqrt,
     _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf,
 )
-from core.segmented_sort import float_to_sortable, sortable_to_float
+from core.segmented_sort import float_to_sortable
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
@@ -46,7 +46,6 @@ comptime PMX_ERR_STRATUM = 5
 @always_inline
 def pmx_is_finite(x: Float32) -> Bool:
     return (bitcast[DType.uint32](x) & UInt32(0x7F800000)) != UInt32(0x7F800000)
-
 
 
 # THE ELEMENT BODIES (lane devices-gaps-a, 2026-11-29). Each loop of the decorrelation below whose iterations are
@@ -222,11 +221,6 @@ def pmx_inverse_sqrt(a: PF, p: PF, lam: PF, n: Int, ld: Int) -> Bool:
 def pmx_order_key(x: Float32) -> UInt32:
     """The ascending sort key of a float32 (CUB's twiddle; -inf first, +inf last, NaN after +inf)."""
     return float_to_sortable(bitcast[DType.uint32](x))
-
-
-@always_inline
-def pmx_key_value(key: UInt32) -> Float32:
-    return bitcast[DType.float32](sortable_to_float(key))
 
 
 @always_inline

@@ -37,11 +37,6 @@ comptime FFT_S52 = Float32(0.58778525229247312917)    # sin(4 pi / 5)
 
 
 @always_inline
-def c_make(re: Float32, im: Float32) -> C32:
-    return C32(re, im)
-
-
-@always_inline
 def c_zero() -> C32:
     return C32(Float32(0), Float32(0))
 

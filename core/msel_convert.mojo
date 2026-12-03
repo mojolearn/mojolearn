@@ -16,7 +16,7 @@ The dtype codes are those of `bindings/hotpath_helpers.mojo` (HP_F32 ...).
 
 from std.memory import bitcast
 
-from core.soft_f64 import sf64_from_f32, sf64_to_f32
+from core.soft_f64 import sf64_to_f32
 
 comptime MSEL_F32 = 0
 comptime MSEL_F64 = 1
@@ -123,18 +123,6 @@ def msel_load_i64(src: MutPointer[UInt8, MutAnyOrigin], code: Int, e: Int) -> In
     if code == MSEL_U32:
         return Int64(src.bitcast[UInt32]().unsafe_load(e))
     return Int64(src.unsafe_load(e))
-
-
-@always_inline
-def msel_load_f64_bits(src: MutPointer[UInt8, MutAnyOrigin], code: Int, e: Int) -> UInt64:
-    """Element `e` of a buffer of dtype `code` as a float64 word: float64 as
-    is, float32 widened exactly (`sf64_from_f32`), integers rounded to
-    nearest even (`msel_i64_to_f64_bits`)."""
-    if code == MSEL_F64:
-        return src.bitcast[UInt64]().unsafe_load(e)
-    if code == MSEL_F32:
-        return sf64_from_f32(src.bitcast[Float32]().unsafe_load(e))
-    return msel_i64_to_f64_bits(msel_load_i64(src, code, e))
 
 
 @always_inline

@@ -850,7 +850,6 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
         a.unsafe_store(i * nn + j, acc)
 
 
-
 # lane/neural-pass114 (2026-10-02): the trailing update with 4 x 4 cells a
 # thread. `lu_trail_tiled_kernel` gives each thread ONE cell of a 16 x 16
 # tile, so every staged operand feeds one multiply-add per thread (M4,
@@ -1201,14 +1200,6 @@ def barycenter_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
         flags.unsafe_store(i, barycenter_row(x, y, nbr, wt, s, i, Int(d), Int(k), reg))
-
-
-def als_kernel(
-    c: F32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, flags: F32Ptr, n: Int32, m: Int32, f: Int32, reg: Float32
-):
-    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if u < Int(n):
-        flags.unsafe_store(u, als_row(c, y, yty, x, s, u, Int(m), Int(f), reg))
 
 
 def als_cg_kernel(

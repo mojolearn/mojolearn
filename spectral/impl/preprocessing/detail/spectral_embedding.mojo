@@ -687,26 +687,6 @@ def transform_graph_keep(
     return n_out
 
 
-def transform_graph_device(
-    ctx: DeviceContext,
-    params: SpectralEmbeddingParams,
-    connectivity_graph: CooGraph,
-    mut d_embedding: DeviceBuffer[DType.float32],
-    mut trace: IdentityTrace,
-    laplacian_tpb: Int = LAPLACIAN_TPB,
-    lanczos_tpb: Int = LANCZOS_TPB,
-) raises -> Int:
-    """`transform_graph` leaving the embedding ON THE DEVICE (lane
-    cpu4-umap, 2026-10-04): `d_embedding` receives the `n x n_out`
-    row-major words `transform_graph` would download; nothing is read back
-    and the embedding is not traced. Returns `n_out`."""
-    var state = SpectralPredictionState()
-    return transform_graph_keep_device(
-        ctx, params, connectivity_graph, d_embedding, state, False, trace,
-        laplacian_tpb, lanczos_tpb,
-    )
-
-
 def transform_graph_keep_device(
     ctx: DeviceContext,
     params: SpectralEmbeddingParams,

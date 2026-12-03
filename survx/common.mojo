@@ -72,21 +72,6 @@ def indicator_eq(p: F64P, n: Int, target: Float64) -> List[Float64]:
     return out^
 
 
-def indicator_nonzero(p: F64P, n: Int) -> List[Float64]:
-    """1.0 where p[i] != 0 (an event of any cause), else 0.0."""
-    var out = List[Float64](length=max(n, 1), fill=0.0)
-    var op = F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var units = tasks_for(n, n)
-    var chunk = host_predict_chunk(n, units)
-
-    def fill(unit: Int) {imm chunk, imm n, imm p, imm op}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
-            op[i] = 1.0 if p[i] != 0.0 else 0.0
-
-    host_parallelize(fill, units)
-    return out^
-
-
 def prefix_columns(a: F64P, rows: Int, width: Int):
     """Inclusive prefix sums of every column of the row-major rows x width matrix `a`, in place, in the fixed order of
     survival/scan.mojo `seg_scan` (one segment: the only start is row 0)."""

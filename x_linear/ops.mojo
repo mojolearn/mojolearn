@@ -501,36 +501,6 @@ def chol_solve(l: FP, loff: Int, m: Int, b: FP, boff: Int):
         i -= 1
 
 
-
-def chol_solve_group(l: FP, loff: Int, m: Int, b: FP, first: Int, count: Int):
-    """C14: up to four column-major RHS share factor loads, same scalar chains.
-    NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
-    """
-    var values = Array[Float32, 4](fill=Float32(0))
-    for i in range(m):
-        for t in range(count):
-            values[t] = ld(b, (first + t) * m + i)
-        for k in range(i):
-            var lik = ld(l, loff + i * m + k)
-            for t in range(count):
-                values[t] = fs(values[t], fm(lik, ld(b, (first + t) * m + k)))
-        var lii = ld(l, loff + i * m + i)
-        for t in range(count):
-            st(b, (first + t) * m + i, fd(values[t], lii))
-    var i = m - 1
-    while i >= 0:
-        for t in range(count):
-            values[t] = ld(b, (first + t) * m + i)
-        for k in range(i + 1, m):
-            var lki = ld(l, loff + k * m + i)
-            for t in range(count):
-                values[t] = fs(values[t], fm(lki, ld(b, (first + t) * m + k)))
-        var lii = ld(l, loff + i * m + i)
-        for t in range(count):
-            st(b, (first + t) * m + i, fd(values[t], lii))
-        i -= 1
-
-
 # TOMBSTONE: x_linear ops.jacobi_eig + seam check 5003 (no product caller since lane n9b-device-svd-qr moved BayesianRidge onto the eigh op) deleted 2026-11-09 by lane m3-linalg-and-housekeeping; code recoverable at 0ce88411d3.
 # Restore: git apply experiments/removed/X_LINEAR_JACOBI_EIG_SEAM_5003.patch
 

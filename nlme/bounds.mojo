@@ -139,6 +139,3 @@ def nlme_free_chain(fr: NlmeFree, x: List[Float64], g_phi: List[Float64], mut g:
             g[j] = identical_mul64(g_phi[i], d)
 
 
-def nlme_free_is_fixed(fr: NlmeFree, i: Int) -> Bool:
-    """Whether phi entry i is held (False for every entry of an unmapped fit)."""
-    return fr.mapped and fr.code[i] == FREE_FIXED

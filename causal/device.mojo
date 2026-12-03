@@ -140,10 +140,6 @@ def zero64(ctx: DeviceContext, mut buf: DeviceBuffer[DType.uint64], n: Int) rais
     ctx.enqueue_function[k_zero64](buf.unsafe_ptr(), Int32(n), grid_dim=cf_grid(n), block_dim=CF_TPB)
 
 
-def zeroi(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int64], n: Int) raises:
-    ctx.enqueue_function[k_zeroi](buf.unsafe_ptr(), Int32(n), grid_dim=cf_grid(n), block_dim=CF_TPB)
-
-
 def k_proba(scores: WPF, n: Int32, par: WP64, dst: WP64):
     """The clipped propensity of row i from its float32 decision (par: [lo, hi])."""
     var i = _tid()

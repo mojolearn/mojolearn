@@ -128,20 +128,6 @@ def pk_ode_layout(method: Int, n: Int, wb: Int, pivb: Int, rtol: Float32, atol: 
                  ntol, 0, 0, 0, 0, max_steps, Float32(0))
 
 
-# ---------------------------------------------------------------- Dormand-Prince 5(4) coefficients (SciPy RK45)
-@always_inline
-def _dp_c(s: Int) -> Float32:
-    if s == 1:
-        return Float32(1.0 / 5.0)
-    if s == 2:
-        return Float32(3.0 / 10.0)
-    if s == 3:
-        return Float32(4.0 / 5.0)
-    if s == 4:
-        return Float32(8.0 / 9.0)
-    return Float32(1.0)
-
-
 @always_inline
 def _dp_a(s: Int, j: Int) -> Float32:
     if s == 1:

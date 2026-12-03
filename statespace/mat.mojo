@@ -147,13 +147,6 @@ def sym_mul_bt_add[W: Int](a: SP, b: SP, c: SP, dst: SP, n: Int, inner: Int):
 
 
 @always_inline
-def mat_vec[W: Int](a: SP, x: SP, dst: SP, rows: Int, cols: Int):
-    """dst = A x for A (rows x cols)."""
-    for i in range(rows):
-        dst[i] = tdot[W](a + i * cols, 1, x, 1, cols)
-
-
-@always_inline
 def tria[WT: Int](a: SP, k: Int, c: Int, v: SP):
     """The triangularization of the square-root forms: for the k x c matrix A' at `a` (row-major, k >= c, the
     TRANSPOSE of the c x k compound A), IN PLACE: rows 0 .. c - 1 of `a` become L (c x c, lower, row stride c)
