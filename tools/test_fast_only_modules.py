@@ -118,27 +118,163 @@ def test_lane_select_selects_no_lane_for_a_fast_only_edit():
     assert "fast-only decision module" in out["reasons"][path]
 
 
-def test_release_reuse_identical_view_leaves_out_only_proven_modules(tmp_path):
+FASTMOD = textwrap.dedent('''\
+    from checks.mode_policy import FAST_BUILD
+    from core.accelerator_target import TARGET_HAS_APPLE_GPU
+    comptime CF_DEV = FAST_BUILD and not TARGET_HAS_APPLE_GPU
+
+
+    def fast_mul(a: Int, b: Int) -> Int:
+        return a * b
+    ''')
+
+SHARED_OLD = textwrap.dedent('''\
+    from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+    from core.accelerator_target import TARGET_HAS_APPLE_GPU
+    from core.helpers import slow_mul, re_exported
+
+    comptime GATE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+
+
+    def mul(a: Int, b: Int) -> Int:
+        """Product."""
+        comptime if TARGET_HAS_APPLE_GPU:
+            return a + b
+        elif is_gpu():
+            return slow_mul(a, b)
+        else:
+            return a * b
+
+
+    def sq(a: Int) -> Int:
+        return slow_mul(a, a)
+
+
+    def gated() -> Int:
+        comptime if GATE:
+            return 1
+        return 0
+    ''')
+
+# the fast-4-classical shape: an import, a new head branch, an inserted elif, an `or` term on a gate, comments
+SHARED_NEW = textwrap.dedent('''\
+    from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+    from core.accelerator_target import TARGET_HAS_APPLE_GPU
+    from core.helpers import slow_mul, re_exported
+    from core.fastmod import CF_DEV, fast_mul
+
+    # lane fast-x: NV/AMD fast too
+    comptime GATE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_DEV
+
+
+    def mul(a: Int, b: Int) -> Int:
+        """Product."""
+        comptime if TARGET_HAS_APPLE_GPU:
+            return a + b
+        elif CF_DEV and is_gpu():
+            return fast_mul(a, b)
+        elif is_gpu():
+            return slow_mul(a, b)
+        else:
+            return a * b
+
+
+    def sq(a: Int) -> Int:
+        comptime if CF_DEV:
+            return fast_mul(a, a)
+        else:
+            return slow_mul(a, a)
+
+
+    def gated() -> Int:
+        comptime if GATE:
+            return 1
+        return 0
+    ''')
+
+
+def _reader(files):
+    return fom.dotted_text_reader(lambda rel: files.get(rel))
+
+
+def _view(text, files):
+    return fom.identical_view(text, fom.false_names_for(text, _reader(files)))
+
+
+def test_the_identical_view_of_a_dispatch_only_edit_is_unchanged():
+    files = {"core/fastmod.mojo": FASTMOD}
+    old, new = _view(SHARED_OLD, files), _view(SHARED_NEW, files)
+    assert old and new and old[0] == new[0]
+    assert ("core.fastmod", "fast_mul", False) in new[2] and ("core.fastmod", "CF_DEV", True) in new[2]
+    # the gate folds to False in identical (numeric facts + the CF term), so its branch goes in both views
+    assert "return 1" not in new[0]
+    # a pure re-export (imported, never used) is kept
+    assert "re_exported" in new[0]
+
+
+def test_a_real_identical_change_moves_the_view():
+    files = {"core/fastmod.mojo": FASTMOD}
+    base = _view(SHARED_NEW, files)[0]
+    for edit in (("return a * b", "return b * a"), ("elif is_gpu():", "elif is_gpu() or True:"),
+                 ("comptime if CF_DEV:\n        return fast_mul(a, a)", "comptime if not CF_DEV:\n        return fast_mul(a, a)")):
+        changed = SHARED_NEW.replace(*edit)
+        assert changed != SHARED_NEW, edit
+        v = _view(changed, files)
+        assert v is None or v[0] != base, edit
+    # a fast term that is not proven False (the module is not FAST_BUILD-keyed) keeps the branch
+    loose = {"core/fastmod.mojo": FASTMOD.replace("FAST_BUILD and not", "not")}
+    assert _view(SHARED_NEW, loose)[0] != _view(SHARED_OLD, loose)[0]
+    # a false name the file binds again is not taken as False
+    rebound = SHARED_NEW.replace("def sq(a: Int) -> Int:", "def sq(a: Int, CF_DEV: Bool = True) -> Int:")
+    assert _view(rebound, files)[0] != _view(SHARED_OLD.replace("def sq(a: Int) -> Int:",
+                                                                "def sq(a: Int, CF_DEV: Bool = True) -> Int:"), files)[0]
+
+
+def test_inertness():
+    assert fom.inert_text(FASTMOD)
+    assert not fom.inert_text(FASTMOD + "\nvar counter = 0\n")
+    assert not fom.inert_text(FASTMOD + "\n@export\ndef f() -> Int:\n    return 1\n")
+    assert not fom.inert_text(FASTMOD + "\ncomptime assert CF_DEV\n")
+
+
+def _tree(root, shared, extra=None):
+    files = {"bindings/build_x.sh": "mojo build -I . -I bindings bindings/entry_x.mojo -o x.so\n",
+             "bindings/entry_x.mojo": "from core.shared import mul, sq, gated\n",
+             "core/helpers.mojo": "def slow_mul(a: Int, b: Int) -> Int:\n    return a * b\n\n\ncomptime re_exported = 1\n",
+             "core/fastmod.mojo": FASTMOD, "core/shared.mojo": shared,
+             "checks/numerics.mojo": "comptime GLOBAL_NUMERIC_MODE = 1\ncomptime NUMERIC_FAST = 0\ncomptime NUMERIC_IDENTICAL = 1\n",
+             "checks/mode_policy.mojo": "comptime FAST_BUILD = False\n",
+             "core/accelerator_target.mojo": "comptime TARGET_HAS_APPLE_GPU = False\n"}
+    files.update(extra or {})
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+
+
+def test_release_reuse_identical_view_follows_the_identical_build(tmp_path):
     import bincache
     import release_reuse as rr
-    (tmp_path / "core").mkdir()
-    (tmp_path / "core" / "fast.mojo").write_text(DECISION)
-    (tmp_path / "core" / "shared.mojo").write_text("from core.fast import XF_ONE\ncomptime G = XF_ONE\n")
-    rels = ["core/fast.mojo", "core/shared.mojo"]
-    full = "f" * 64
-    view = rr.identical_view(tmp_path, rels, full)
-    assert view != full
-    # a fast-only edit leaves the identical view alone
-    (tmp_path / "core" / "fast.mojo").write_text(DECISION.replace("comptime XF_ONE = XF_NVAMD",
-                                                                  "comptime XF_ONE = FAST_BUILD"))
-    assert rr.identical_view(tmp_path, rels, "e" * 64) == view
-    # a shared edit moves it
-    (tmp_path / "core" / "shared.mojo").write_text("from core.fast import XF_ONE\ncomptime G = not XF_ONE\n")
-    assert rr.identical_view(tmp_path, rels, full) != view
-    # nothing proven: the closure's own digest, unchanged (fail closed)
-    (tmp_path / "core" / "fast.mojo").write_text(DECISION + "\ndef f() -> Int:\n    return 1\n")
-    assert rr.identical_view(tmp_path, rels, full) == full
-    assert bincache.sha256_file(tmp_path / "core" / "fast.mojo")
+
+    def view_digest(root):
+        rr._VIEW_MEMO.clear()
+        rr._READERS.clear()
+        info, rels = bincache.source_digest(root, str(root / "bindings/build_x.sh"), [])
+        return info["digest"], rr.identical_view(root, "build_x.sh", rels, info["digest"])
+    a, b, c, d = (tmp_path / n for n in "abcd")
+    _tree(a, SHARED_OLD)
+    _tree(b, SHARED_NEW)
+    _tree(c, SHARED_NEW.replace("return a * b", "return b * a"))
+    _tree(d, SHARED_NEW, {"bindings/entry_x.mojo": "from core.shared import mul, sq, gated, fast_mul\n"})
+    full_a, view_a = view_digest(a)
+    full_b, view_b = view_digest(b)
+    assert full_a != full_b and view_a == view_b != full_b      # dispatch-only edit + new fast file: same view
+    assert view_digest(c)[1] != view_b                          # an identical body changed
+    full_d, view_d = view_digest(d)
+    assert view_d == full_d                                     # fast_mul re-exported through core.shared: fail closed
+    # a module left behind that is not inert: fail closed
+    (b / "core" / "fastmod.mojo").write_text(FASTMOD + "\nvar counter = 0\n")
+    full_b2, view_b2 = view_digest(b)
+    assert view_b2 == full_b2
 
 
 def test_only_identical_and_host_bindings_read_the_identical_view():

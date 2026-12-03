@@ -99,6 +99,7 @@ import bincache  # noqa: E402  the build's own Mojo import resolver
 from boundary_keys_plain import plain as _keys_plain  # noqa: E402  held-key doors read in their by-name form
 import door_routes as _door_routes  # noqa: E402  the classical doors' integer branches by operation name
 import fast_only_modules as _fast_only_modules  # noqa: E402  modules no identical build can feel
+from pathlib import Path  # noqa: E402
 from mojo_registrations import registered_functions as _registered_functions_uncached, sole_registration
 from import_metadata_effects import metadata_only_call
 PKG = os.path.join("python", "mojolearn")
@@ -12537,6 +12538,153 @@ def merged_group_lanes(ref, path, rev):
         return None
 
 
+# ---------------------------------------------- the identical view (lane tier-sep-classical, 2026-12-03)
+def _read_or_none(rel):
+    try:
+        return _read(rel)
+    except OSError:
+        return None
+
+
+_IDN_READERS = {}
+
+
+def _idn_reader(ref):
+    """A dotted-module reader of the tree at `ref` (None: the working tree), for fast_only_modules."""
+    if ref not in _IDN_READERS:
+        _IDN_READERS[ref] = _fast_only_modules.dotted_text_reader(
+            _read_or_none if ref is None else (lambda rel: _git_show(ref, rel)))
+    return _IDN_READERS[ref]
+
+
+def _idn_view(text, ref, rel=""):
+    return _fast_only_modules.identical_view(text, _fast_only_modules.false_names_for(text, _idn_reader(ref)),
+                                             drop_imports=not rel.endswith("__init__.mojo"))
+
+
+def _imports_from(rel, names, incs):
+    """True when some tracked Mojo file imports one of `names` from `rel`'s module, the module itself, or
+    everything in it (`*`): a re-export a dropped import would hide."""
+    stem = os.path.basename(rel)[:-len(".mojo")]
+    target = os.path.normpath(os.path.join(ROOT, rel))
+    words = sorted(set(names) | {stem})
+    res = subprocess.run(["git", "-C", ROOT, "grep", "-l", "-w"] + sum((["-e", w] for w in words), [])
+                         + ["--", "*.mojo"], capture_output=True, text=True)
+    if res.returncode not in (0, 1):
+        return True
+    for other in res.stdout.split():
+        if other == rel:
+            continue
+        text = _read_or_none(other)
+        if text is None:
+            return True
+        for module, got_names in bincache.parse_imports(text):
+            got = bincache.resolve(module, got_names, Path(ROOT) / other, incs)
+            if got is None:
+                return True
+            if not any(os.path.normpath(str(g)) == target for g in got):
+                continue
+            if "*" in got_names or set(got_names) & set(names):
+                return True
+            if (not got_names or stem in got_names) and any(re.search(r"\.%s\b" % re.escape(n), text)
+                                                            for n in names):
+                return True
+    return False
+
+
+def _raw_import_closure(starts, read, limit=6000):
+    """{rel} of the Mojo files reachable from `starts` ([(module, names, importer rel)]) by raw imports, or None
+    when an import cannot be resolved or the walk passes `limit`."""
+    incs = [Path(ROOT), Path(ROOT) / "bindings"]
+    seen, todo = set(), list(starts)
+    while todo:
+        module, names, importer = todo.pop()
+        got = bincache.resolve(module, names, Path(ROOT) / importer, incs)
+        if got is None:
+            return None
+        for g in got:
+            rel = os.path.relpath(g, ROOT)
+            if rel in seen:
+                continue
+            seen.add(rel)
+            if len(seen) > limit:
+                return None
+            text = read(rel)
+            if text is None:
+                return None
+            todo.extend((m, n, rel) for m, n in bincache.parse_imports(text))
+    return seen
+
+
+def _left_behind_inert(path, view, ref):
+    """True when every module `view` stopped importing, and everything only it brought, is inert when unused."""
+    read = _read_or_none if ref is None else (lambda rel: _git_show(ref, rel))
+    kept_mods = {m for m, _ in view[1]}
+    dropped = sorted({d[0] for d in view[2]} - kept_mods)
+    if not dropped:
+        return True
+    behind = _raw_import_closure([(m, [], path) for m in dropped], read)
+    kept = _raw_import_closure([(m, n, path) for m, n in bincache.parse_imports(view[0])], read)
+    if behind is None or kept is None:
+        return False
+    return all(_fast_only_modules.inert_text(read(rel) or "") for rel in behind - kept)
+
+
+def identical_view_unchanged(ref, path, new_text):
+    """Why a Mojo edit cannot move an identical build, or None: the file's identical view
+    (tools/fast_only_modules.py: comptime branches and constants False when FAST_BUILD is False, and the imports
+    only they used, left out) is the same before and after, and what each side stopped importing is inert."""
+    old_text = _git_show(ref, path)
+    if old_text is None or new_text is None:
+        return None
+    old, new = _idn_view(old_text, ref, path), _idn_view(new_text, None, path)
+    if old is None or new is None or old[0] != new[0]:
+        return None
+    if not (_left_behind_inert(path, old, ref) and _left_behind_inert(path, new, None)):
+        return None
+    return ("its identical view is unchanged (tools/fast_only_modules.py identical_view: the edit is confined to "
+            "comptime branches and terms that are False when FAST_BUILD is False, and the imports only they use), "
+            "so no identity lane can move")
+
+
+def identical_unreached(path):
+    """Why no identical build reaches a Mojo file now, or None: no file that names its module imports it in its
+    identical view (a fast-only file imported only under comptime branches that are False in identical)."""
+    if path.startswith("bindings/") and path.count("/") == 1:
+        return None                                   # a build root
+    if not path.endswith(".mojo"):
+        return None
+    stem = os.path.basename(path)[:-len(".mojo")]
+    if stem == "__init__":
+        return None
+    res = subprocess.run(["git", "-C", ROOT, "grep", "-l", "-F", "-w", stem, "--", "*.mojo"],
+                         capture_output=True, text=True)
+    if res.returncode not in (0, 1):
+        return None
+    incs = [Path(ROOT), Path(ROOT) / "bindings"]
+    target = os.path.normpath(os.path.join(ROOT, path))
+    for rel in res.stdout.split():
+        if rel == path:
+            continue
+        text = _read_or_none(rel)
+        if text is None:
+            return None
+        view = _idn_view(text, None, rel)
+        for module, names in bincache.parse_imports(view[0] if view else text):
+            if stem not in module.split(".") and stem not in names:
+                continue
+            got = bincache.resolve(module, names, Path(ROOT) / rel, incs)
+            if got is None or any(os.path.normpath(str(g)) == target for g in got):
+                return None
+        # what this file stopped importing from it must not be re-exported to a third file through it
+        hidden = sorted({d[1] for d in (view[2] if view else []) if not d[2]
+                         and (stem in d[0].split(".") or d[1] == stem)})
+        if hidden and _imports_from(rel, hidden, incs):
+            return None
+    return ("no identical build reaches it: every file that names its module imports it only under comptime "
+            "branches that are False when FAST_BUILD is False (tools/fast_only_modules.py identical_view)")
+
+
 def select(paths, ref=None, sources=None, backend=None, stop_when=None):
     """The lanes `paths` can affect.
 
@@ -12668,7 +12816,9 @@ def select(paths, ref=None, sources=None, backend=None, stop_when=None):
                 new_text = _read(path)
             except OSError:
                 new_text = None
-            why_fast = _fast_only_modules.fast_only_change(_git_show(ref, path), new_text)
+            why_fast = (_fast_only_modules.fast_only_change(_git_show(ref, path), new_text)
+                        or identical_view_unchanged(ref, path, new_text)
+                        or identical_unreached(path))
             if why_fast:
                 inert.append(path)
                 reasons[path] = why_fast

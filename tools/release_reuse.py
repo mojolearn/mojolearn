@@ -697,27 +697,84 @@ def dir_digest(tree, rel):
     return h.hexdigest()
 
 
-def identical_view(tree, rels, digest):
-    """The closure digest an identical build reads: bincache.source_digest's formula over `rels` with every
-    module tools/fast_only_modules.py proves fast-only left out (each constant is False when FAST_BUILD is
-    False, so its text cannot reach an identical binary). `digest` itself when none is: fail closed, a module
-    the proof cannot read stays in."""
+#: Per process: {(tree, rel): (view text or None)} and one module reader per tree (identical_view).
+_VIEW_MEMO, _READERS = {}, {}
+
+
+def identical_view(tree, script, rels, digest):
+    """The closure digest an identical build reads (lane tier-sep-classical, 2026-12-03). The build script's Mojo
+    roots are walked again over each file's identical view (tools/fast_only_modules.py identical_view: comptime
+    branches and constants that are False when FAST_BUILD is False, and the imports only they used, are left
+    out); each reached file is keyed by its view, the script's other inputs (shells, pixi) by bytes, as
+    bincache.source_digest keys them. A module the views no longer import must be inert when unused
+    (fast_only_modules.inert_text). FAIL CLOSED to `digest` (the full closure): another include layout, an
+    import the walk cannot resolve, a reached file outside `rels`, or a non-inert module left behind."""
     tree = Path(tree)
-    out = []
-    for rel in rels:
-        if rel.endswith(".mojo"):
-            try:
-                text = (tree / rel).read_text(errors="replace")
-            except OSError:
-                text = None
-            if text is not None and "FAST_BUILD" in text and fast_only_modules.is_fast_only(text):
-                continue
-        out.append(rel)
-    if len(out) == len(rels):
+    plan = bincache.script_plan(tree.resolve(), tree / "bindings" / script, [])
+    if plan is None:
         return digest
+    roots, incs, _ = plan
+    root = tree.resolve()
+    if [Path(i).resolve() for i in incs] != [root, root / "bindings"]:
+        return digest
+
+    def read(rel):
+        try:
+            return (root / rel).read_text(errors="replace")
+        except OSError:
+            return None
+    reader = _READERS.get(str(root))
+    if reader is None:
+        reader = _READERS[str(root)] = fast_only_modules.dotted_text_reader(read)
+    reached, todo, hiding, edges = {}, [Path(r).resolve() for r in roots], {}, []
+    while todo:
+        f = todo.pop()
+        rel = os.path.relpath(f, root)
+        if rel in reached:
+            continue
+        text = read(rel)
+        if text is None:
+            return digest
+        key = (str(root), rel)
+        if key not in _VIEW_MEMO:
+            v = fast_only_modules.identical_view(text, fast_only_modules.false_names_for(text, reader),
+                                                 drop_imports=not rel.endswith("__init__.mojo")) \
+                if rel.endswith(".mojo") else None
+            _VIEW_MEMO[key] = (v[0], [d[1] for d in v[2] if not d[2]]) if v else (None, [])
+        view_text, hidden = _VIEW_MEMO[key]
+        content = view_text if view_text is not None else text
+        if hidden:
+            hiding[rel] = set(hidden)
+        reached[rel] = bincache.sha256_bytes(content.encode())
+        for module, names in bincache.parse_imports(content):
+            got = bincache.resolve(module, names, f, incs)
+            if got is None:
+                return digest
+            edges.append(({os.path.relpath(g.resolve(), root) for g in got}, set(names), content))
+            todo.extend(g.resolve() for g in got if os.path.relpath(g.resolve(), root) not in reached)
+    rel_set = set(rels)
+    if not set(reached) <= rel_set:
+        return digest
+    # A name a view stopped importing (not proven False) must not be re-exported through that file to another.
+    for targets, names, content in edges:
+        for rel in targets & set(hiding):
+            stem = os.path.basename(rel)[:-len(".mojo")]
+            if "*" in names or names & hiding[rel]:
+                return digest
+            # imported as a module (`import a.b` or `from a import b`): an attribute read of a hidden name
+            if (not names or stem in names) and any(re.search(r"\.%s\b" % re.escape(n), content)
+                                                    for n in hiding[rel]):
+                return digest
+    for rel in rel_set - set(reached):
+        if rel.endswith(".mojo") and not fast_only_modules.inert_text(read(rel) or ""):
+            return digest
     h = hashlib.sha256()
-    for rel in sorted(out):
-        f = tree / rel
+    for rel in sorted(rel_set):
+        if rel.endswith(".mojo"):
+            if rel in reached:
+                h.update(b"view\0" + rel.encode() + b"\0" + reached[rel].encode() + b"\n")
+            continue
+        f = root / rel
         dig = bincache.sha256_bytes(bincache.pixi_toml_build_part(f.read_text(errors="replace")).encode()) \
             if rel == "pixi.toml" else bincache.sha256_file(f)
         h.update(rel.encode() + b"\0" + dig.encode() + b"\n")
@@ -727,7 +784,7 @@ def identical_view(tree, rels, digest):
 def _script_closure(tree, script):
     """(source_digest info, its rels, the identical view's digest) of one build script; one pool task."""
     info, rels = bincache.source_digest(tree, str(Path(tree) / "bindings" / script), [])
-    return info, rels, identical_view(tree, rels, info["digest"])
+    return info, rels, identical_view(tree, script, rels, info["digest"])
 
 
 def tree_facts(tree):
