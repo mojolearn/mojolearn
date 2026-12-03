@@ -5793,6 +5793,9 @@ def llama_mlp_forward(
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_ATTN_ALL.patch
 # TOMBSTONE: MOJOLEARN_AFN_ATTN_ALL / NORM_SG / ROPE_CACHE / GQA_TILE / FLASH / FUSE_PRE / FUSE_MLP (DELETE-ARM: restored opt-in, never measured in four weeks; `fast` active, no paused-programme exemption) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN_ATTN_NORM_SG, MOJOLEARN_AFN_ATTN_ROPE_CACHE, MOJOLEARN_AFN_ATTN_GQA_TILE, MOJOLEARN_AFN_ATTN_FLASH, MOJOLEARN_AFN_ATTN_FUSE_PRE, MOJOLEARN_AFN_ATTN_FUSE_MLP, MOJOLEARN_AFN_FLASH_HD_GENERIC_OFF, MOJOLEARN_AFN26_ATTN_NORM_TPB128, MOJOLEARN_AFN26_ATTN_NORM_TPB512, MOJOLEARN_AFN26_ATTN_FLASH_BK16, MOJOLEARN_AFN26_ATTN_FLASH_TQ16, MOJOLEARN_AFN26_ATTN_PROJ_KB16, MOJOLEARN_AFN26_ATTN_PROJ_BM32 (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with transformer/impl/llama/afn_apple_fast.mojo; code recoverable at c5085ac112.
+# TOMBSTONE: MOJOLEARN_AFN_ATTN_AUDIT (the FLASH call counter of the deleted forward arms; restored 2026-11-15, never measured) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_ATTN_ALL.purge-neural.patch
 
 # ===========================================================================
 # `LlamaDecoderLayer.forward` (:295-324). THE ENTRY POINT.

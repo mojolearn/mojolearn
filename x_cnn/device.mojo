@@ -43,6 +43,8 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_CNN_DIRECT.expdel2-35-neural.patch
 # TOMBSTONE: MOJOLEARN_AFN_CNN_DIRECT, MOJOLEARN_AFN26_CNN_ROWS32, MOJOLEARN_AFN26_CNN_CHANNELS16, MOJOLEARN_AFN26_CNN_K16, MOJOLEARN_AFN26_CNN_COLS_ONCE (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with x_cnn/afn_direct.mojo; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN26_CNN_ROWS32 (with MOJOLEARN_AFN26_CNN_CHANNELS16, MOJOLEARN_AFN26_CNN_K16, MOJOLEARN_AFN26_CNN_COLS_ONCE: the tile knobs of the deleted direct convolution) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_CNN_DIRECT.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (DELETE-ARM, EXP:1943 record read, rule e) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_NN14_BOUNDED_IM2COL.expdel2-35-neural.patch
 # TOMBSTONE: MOJOLEARN_IDN_CNN_CONV_RELU (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.

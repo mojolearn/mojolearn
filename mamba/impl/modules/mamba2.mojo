@@ -114,6 +114,9 @@ from mamba.impl.modules.afn_refusal import AfnRefusalBatch
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE.patch
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE, MOJOLEARN_AFN_MAMBA_PROJ_SPLITK, MOJOLEARN_AFN_EPI_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with mamba/impl/modules/afn_proj_gemm.mojo; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA_PROJ_SPLITK (the split-K arm of the deleted matrix-unit in_proj/out_proj route) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# TOMBSTONE: MOJOLEARN_AFN_EPI_ALL (the umbrella of the deleted epilogue arms: Mamba PROJ_EPILOGUE/SPLITK and the Samba head GEMM) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
 from mamba.impl.modeling.modeling_mamba import (
     mamba_a_from_a_log_kernel,
     mamba_download,

@@ -82,57 +82,6 @@
         "multi_gpu"
       ],
       "note": "bits_change not re-assessed by L11 (unchanged switch)"
-    },
-    "ni52_mlp_epoch_order": {
-      "define": "MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER",
-      "kind": "switch",
-      "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER=1"
-        ]
-      },
-      "default": "off",
-      "source": [
-        "sequence/mlp.mojo:54"
-      ],
-      "binding": "_mojolearn_x_sequence",
-      "bits_change": false,
-      "status": "kept",
-      "entries": [
-        "NI52"
-      ],
-      "board": "off-board (x_sequence)",
-      "tags": [
-        "off_board"
-      ],
-      "note": "bits_change not re-assessed by L11 (unchanged switch)"
-    },
-    "train_live_status": {
-      "define": "MOJOLEARN_TRAIN_LIVE_STATUS",
-      "kind": "switch",
-      "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_TRAIN_LIVE_STATUS=1"
-        ]
-      },
-      "default": "off",
-      "source": [
-        "training/byte_lm.mojo:2172"
-      ],
-      "binding": "_mojolearn_byte_lm",
-      "bits_change": false,
-      "status": "kept",
-      "entries": [
-        "NN61",
-        "NI29"
-      ],
-      "board": "lm-train-step",
-      "tags": [
-        "peripheral"
-      ],
-      "note": "NN61 and NI29 were the same define pair. MOJOLEARN_STEP_GLUE_TRIAL=1 is a runtime-arm trial build (env), not a grid dimension."
     }
   },
   "algorithms": {
@@ -551,6 +500,14 @@
       "define": "MOJOLEARN_NI12_IMPLICIT_CONV_OFF",
       "control": "ni12_implicit_conv",
       "reason": "DELETED 2026-11-24 (lane ab-outcome-2, sub-lane ab2-nseq): old path; A/B nvc-ab-20261124T095727Z-92fd9f (NVIDIA L40S, wheel 4519097d380a, job nvc1-0002, one run per arm): the materialized cols on every layer were 1.40..1.70 slower over 6 cells (median 1.51); the per-layer fill rule (x_cnn/device.mojo ni12_implicit_layer) with implicit conv in IDENTICAL is the one form; the materialized path stays for narrow layers and fast. Refused in core/experiment_guards_neural.mojo; docs/TOMBSTONES.md; code recoverable at ba83d4655f (~/mojolearn-evidence/experiments-removed/MOJOLEARN_NI12_IMPLICIT_CONV_OFF.ab-outcome-2.patch)."
+    },
+    {
+      "define": "MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER",
+      "reason": "deleted 2026-12-03 by lane/purge-neural: opt-in subarm, no A/B recorded in four weeks; code at c5085ac112; docs/TOMBSTONES.md"
+    },
+    {
+      "define": "MOJOLEARN_TRAIN_LIVE_STATUS",
+      "reason": "deleted 2026-12-03 by lane/purge-neural: I10 never promoted (L40S 0.960, MI325X 0.993 on one synthetic step); code at c5085ac112; docs/TOMBSTONES.md"
     }
   ],
   "notes": {
