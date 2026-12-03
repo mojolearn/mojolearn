@@ -501,7 +501,6 @@ def selective_scan_checkpoint_fn(
     if total > 0:
         # TOMBSTONE: MOJOLEARN_IDN_MAMBA1_CHUNKED_SCAN (REJECTED: breaks decode==prefill at 64-token chunk boundaries) deleted 2026-10-28 by lane/mamba-folds; code recoverable at lane/mamba-folds@db803a1337 (never reached main).
         # Restore: no patch (code never reached main); git show db803a1337 for m1_chunked_scan.mojo and its wiring; see docs/TOMBSTONES.md.
-        comptime kern = selective_scan_checkpoint_kernel[MAX_DSTATE]
         comptime if HOST_COLUMN:
             ctx.synchronize()
             var _l1_a0 = h_ckpt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -517,6 +516,7 @@ def selective_scan_checkpoint_fn(
                 selective_scan_checkpoint_kernel_cell[MAX_DSTATE](gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8)
             host_launch(_launch_1, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
         else:
+            comptime kern = selective_scan_checkpoint_kernel[MAX_DSTATE]
             ctx.enqueue_function[kern](
                 h_ckpt.unsafe_ptr(),
                 h_in.unsafe_ptr(),
@@ -676,7 +676,6 @@ def selective_scan_bwd_scan_into(
 
     var total = batch * dim
     if total > 0:
-        comptime kern = selective_scan_bwd_scan_kernel[MAX_DSTATE]
         comptime if HOST_COLUMN:
             ctx.synchronize()
             var _l2_a0 = dh.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -697,6 +696,7 @@ def selective_scan_bwd_scan_into(
                 selective_scan_bwd_scan_kernel_cell[MAX_DSTATE](gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7, _l2_a8, _l2_a9, _l2_a10, _l2_a11, _l2_a12, _l2_a13)
             host_launch(_launch_2, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
         else:
+            comptime kern = selective_scan_bwd_scan_kernel[MAX_DSTATE]
             ctx.enqueue_function[kern](
                 dh.unsafe_ptr(),
                 du_s.unsafe_ptr(),
@@ -941,7 +941,6 @@ def mamba_bwd_dbc_into(
         dCm.enqueue_fill(Float32(0.0))
         dBm.enqueue_fill(Float32(0.0))
         ctx.synchronize()
-        comptime akern = mamba_bwd_dbc_atomic_kernel[MAX_DSTATE]
         comptime if HOST_COLUMN:
             ctx.synchronize()
             var _l3_a0 = dCm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -957,6 +956,7 @@ def mamba_bwd_dbc_into(
                 mamba_bwd_dbc_atomic_kernel_cell[MAX_DSTATE](gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6, _l3_a7, _l3_a8)
             host_launch(_launch_3, launch_count((_grid(m * dim, block_size), 1, 1), (block_size, 1, 1)), 0)
         else:
+            comptime akern = mamba_bwd_dbc_atomic_kernel[MAX_DSTATE]
             ctx.enqueue_function[akern](
                 dCm.unsafe_ptr(),
                 dBm.unsafe_ptr(),
@@ -973,7 +973,6 @@ def mamba_bwd_dbc_into(
         return
 
     var part = neural_partition[NEURAL_LEAF](dim) if NEURAL_PROFILE_CHANGED else contract_partition(dim)
-    comptime kern = mamba_bwd_dbc_kernel[MAX_DSTATE]
     comptime if HOST_COLUMN:
         ctx.synchronize()
         var _l4_a0 = dCm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -991,6 +990,7 @@ def mamba_bwd_dbc_into(
             mamba_bwd_dbc_kernel_cell[MAX_DSTATE](gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6, _l4_a7, _l4_a8, _l4_a9, _l4_a10)
         host_launch(_launch_4, launch_count((_grid(m * MAX_DSTATE, block_size), 1, 1), (block_size, 1, 1)), 0)
     else:
+        comptime kern = mamba_bwd_dbc_kernel[MAX_DSTATE]
         ctx.enqueue_function[kern](
             dCm.unsafe_ptr(),
             dBm.unsafe_ptr(),
@@ -1212,7 +1212,6 @@ def mamba_bwd_da_into(
             )
         dA.enqueue_fill(Float32(0.0))
         ctx.synchronize()
-        comptime akern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
         comptime if HOST_COLUMN:
             ctx.synchronize()
             var _l5_a0 = dA.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -1229,6 +1228,7 @@ def mamba_bwd_da_into(
                 mamba_bwd_da_partial_kernel_cell[MAX_DSTATE](gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6, _l5_a7, _l5_a8, _l5_a9)
             host_launch(_launch_5, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
         else:
+            comptime akern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
             ctx.enqueue_function[akern](
                 dA.unsafe_ptr(),
                 dh.unsafe_ptr(),
@@ -1251,7 +1251,6 @@ def mamba_bwd_da_into(
         "dA_partial",
         "[B, dim, 16]",
     )
-    comptime kern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
     comptime if HOST_COLUMN:
         ctx.synchronize()
         var _l6_a0 = dA_partial.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -1268,6 +1267,7 @@ def mamba_bwd_da_into(
             mamba_bwd_da_partial_kernel_cell[MAX_DSTATE](gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8, _l6_a9)
         host_launch(_launch_6, launch_count((_grid(total, block_size), 1, 1), (block_size, 1, 1)), 0)
     else:
+        comptime kern = mamba_bwd_da_partial_kernel[MAX_DSTATE]
         ctx.enqueue_function[kern](
             dA_partial.unsafe_ptr(),
             dh.unsafe_ptr(),

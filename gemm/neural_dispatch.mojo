@@ -147,11 +147,22 @@ def identical_gemm_into[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
 ) raises:
     """ROLE is the caller class (ROLE_PROJECTION, ROLE_HEAD, ROLE_WGRAD); it
     never changes the route."""
+    # lane mamba-one-body (2026-12-03): the host column runs the profile's oracle on the CPU
+    # context's buffers (gemm/host/column_gemm.mojo); the device body is a separate function so
+    # that a host build never instantiates a GPU kernel (a `return` inside `comptime if` does not
+    # stop the code after it from being compiled).
     comptime if HOST_COLUMN:
-        # lane mamba-one-body (2026-12-03): the host column runs the profile's
-        # oracle on the CPU context's buffers (gemm/host/column_gemm.mojo).
         host_column_gemm_into(ctx, c, a, b, m, n, k, op)
-        return
+    else:
+        _identical_gemm_into_device[allow_vendor, ROLE](ctx, c, a, b, ws, m, n, k, op)
+
+
+def _identical_gemm_into_device[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
+    ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],
+    mut a: DeviceBuffer[DType.float32],mut b: DeviceBuffer[DType.float32],
+    mut ws: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
+) raises:
+    """`identical_gemm_into`'s device body (every column but the host column)."""
     comptime assert ROLE == ROLE_PROJECTION or ROLE == ROLE_HEAD or ROLE == ROLE_WGRAD, "neural GEMM role"
     # The matrix-units route (the default of a `fast` build on NVIDIA and AMD, gemm/fast_matrix_units.mojo): a
     # large product of ANY caller (forward, dInput and dWeight alike; a caller that closed the old vendor route
@@ -314,11 +325,20 @@ def identical_gemm[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
     ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],mut a: DeviceBuffer[DType.float32],
     mut b: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
 ) raises:
+    # lane mamba-one-body (2026-12-03): the host column runs the profile's oracle on the CPU
+    # context's buffers (gemm/host/column_gemm.mojo); the device body is a separate function so
+    # that a host build never instantiates a GPU kernel (a `return` inside `comptime if` does not
+    # stop the code after it from being compiled).
     comptime if HOST_COLUMN:
-        # lane mamba-one-body (2026-12-03): the host column runs the profile's
-        # oracle on the CPU context's buffers (gemm/host/column_gemm.mojo).
         host_column_gemm_into(ctx, c, a, b, m, n, k, op)
-        return
+    else:
+        _identical_gemm_device[allow_vendor, ROLE](ctx, c, a, b, m, n, k, op)
+
+
+def _identical_gemm_device[allow_vendor: Bool = True,ROLE: Int = ROLE_PROJECTION](
+    ctx: DeviceContext,mut c: DeviceBuffer[DType.float32],mut a: DeviceBuffer[DType.float32],
+    mut b: DeviceBuffer[DType.float32],m: Int,n: Int,k: Int,op: Int,
+) raises:
     # lane fx-fast-nvidia-routes (2026-11-19): the matrix-units route END TO END. The workspace-less entry (the
     # Mamba projections and every other caller that owns no workspace) went straight to the incumbent, so a `fast`
     # build ran those products on the FP32 chain while the workspace callers ran on the matrix unit. A product the

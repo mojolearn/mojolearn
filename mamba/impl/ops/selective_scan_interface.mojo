@@ -503,7 +503,6 @@ def selective_scan_fn(
                 ctx, output, y, h_state, u, delta, A, B, C, D, batch, seqlen, dim
             )
         else:
-            comptime kern = selective_scan_fwd_kernel[MAX_DSTATE]
             var grid = (total + block_size - 1) // block_size
             comptime if HOST_COLUMN:
                 ctx.synchronize()
@@ -523,6 +522,7 @@ def selective_scan_fn(
                     selective_scan_fwd_kernel_cell[MAX_DSTATE](gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9, _l1_a10, _l1_a11)
                 host_launch(_launch_1, launch_count((grid, 1, 1), (block_size, 1, 1)), 0)
             else:
+                comptime kern = selective_scan_fwd_kernel[MAX_DSTATE]
                 ctx.enqueue_function[kern](
                     output.unsafe_ptr(),
                     y.unsafe_ptr(),

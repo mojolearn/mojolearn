@@ -123,22 +123,23 @@ def mamba_proj_gemm(
     final wait covers it); a product the `fast` matrix-units route takes
     runs on the same retained workspace and waits, as that entry does."""
     comptime if HOST_COLUMN:
-        # the host column: the profile's oracle (gemm/host/column_gemm.mojo)
+        # the host column: the profile's oracle (gemm/host/column_gemm.mojo); an
+        # if/else, so a host build never compiles the workspace route's kernels
         identical_gemm[False](ctx, c, a, b, m, n, k, op)
-        return
-    comptime if IDN_MAMBA_GEMM_WS:
-        _mamba_ws_gemm(ctx, c, a, b, m, n, k, op, identical_gemm_workspace_max_floats(m, n, k))
     else:
-        comptime if GEMM_FAST_MATRIX_UNITS:
-            if matrix_units_takes(m, n, k):
-                neural_validate(m, n, k, op)
-                _mamba_ws_gemm(ctx, c, a, b, m, n, k, op,
-                               max(identical_gemm_workspace_max_floats(m, n, k),
-                                   matrix_units_workspace_floats(m, n, k, op)))
-                # The wait `identical_gemm` makes after every product stays: the `fast` forwards carry no
-                # final wait of their own (the IDENTICAL ones do, under IDN_MAMBA_GEMM_WS), so the product is
-                # complete when this returns, as before. What goes is the allocation and free per product.
-                step_count_sync()
-                ctx.synchronize()
-                return
-        identical_gemm[False](ctx, c, a, b, m, n, k, op)
+        comptime if IDN_MAMBA_GEMM_WS:
+            _mamba_ws_gemm(ctx, c, a, b, m, n, k, op, identical_gemm_workspace_max_floats(m, n, k))
+        else:
+            comptime if GEMM_FAST_MATRIX_UNITS:
+                if matrix_units_takes(m, n, k):
+                    neural_validate(m, n, k, op)
+                    _mamba_ws_gemm(ctx, c, a, b, m, n, k, op,
+                                   max(identical_gemm_workspace_max_floats(m, n, k),
+                                       matrix_units_workspace_floats(m, n, k, op)))
+                    # The wait `identical_gemm` makes after every product stays: the `fast` forwards carry no
+                    # final wait of their own (the IDENTICAL ones do, under IDN_MAMBA_GEMM_WS), so the product is
+                    # complete when this returns, as before. What goes is the allocation and free per product.
+                    step_count_sync()
+                    ctx.synchronize()
+                    return
+            identical_gemm[False](ctx, c, a, b, m, n, k, op)
