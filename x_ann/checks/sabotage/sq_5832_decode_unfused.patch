@@ -18,15 +18,14 @@ diff --git a/x_ann/ivf_scan_device.mojo b/x_ann/ivf_scan_device.mojo
 index a1baa6fa8c..0b61d90e77 100644
 --- a/x_ann/ivf_scan_device.mojo
 +++ b/x_ann/ivf_scan_device.mojo
-@@ -30,7 +30,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
+@@ -30,6 +30,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
  from max.gpu.memory import AddressSpace
  from max.gpu.sync import barrier
  
--from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
-+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul, identical_mul_add
- from core.accelerator_target import TARGET_HAS_APPLE_GPU
- from x_ann.switches import ANN3_SCAN_SELECT
+-from checks.numerics import ftz, identical_mul_add
++from checks.numerics import ftz, identical_mul, identical_mul_add
  from x_ann.vsearch_fast import IDN_PQ_LUT_TILED, PQ_LUT_TILED, PQ_SCAN_FUSED
+ from x_ann.ivf_pq_core import (
 @@ -389,7 +389,7 @@ def sq_score_kernel(
          if staged:
              var acc = Float32(0.0)

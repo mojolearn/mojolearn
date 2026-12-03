@@ -18,7 +18,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.mixedmodels_gee_door import mm_gee_fit
 from bindings.mixedmodels_lmm_door import mm_lmm_fit, mm_glmm_fit
 from bindings.mixedmodels_results_door import mm_conf_int, mm_predict
-from bindings.family_python_error import family_python_error as mixedmodels_python_error  # the one body
+from bindings.family_python_error_pack import family_python_error as mixedmodels_python_error  # the one body
 
 #: The operation words of `x_mixedmodels_call(op, args, context)`; python/mojolearn/_mixedmodels_door.py spells the
 #: same numbers.

@@ -2,10 +2,9 @@ diff --git a/x_decomp/resident.mojo b/x_decomp/resident.mojo
 index 9bebbea265..e65e3b25e9 100644
 --- a/x_decomp/resident.mojo
 +++ b/x_decomp/resident.mojo
-@@ -17,6 +17,7 @@ is written only after every earlier launch that read it. Free capacity past
+@@ -17,5 +17,6 @@ is written only after every earlier launch that read it. Free capacity past
  POOL_KEEP_BYTES is released after a sync."""
  from core.classical_fast_nvamd import CF_IDN_CD_RESIDENT, CF_IDN_SVD_RESIDENT, CF_IDN_LU_RESIDENT, CF_IDN_CODE_RESIDENT, CF_IDN_EIGH_RESIDENT
- from std.sys.compile import is_defined
 +from std.memory import bitcast
  from max.gpu.host import DeviceBuffer, DeviceContext
  from core.device_zero import enqueue_fill
