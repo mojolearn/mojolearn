@@ -655,7 +655,7 @@ def _dev_cross(ctx: DeviceContext, q: ConfReq) raises:
     var y = _up(ctx, q.in0, n)
     var oof = _up(ctx, q.in1, n)
     var resid = _new(ctx, n)
-    ctx.enqueue_function[k_scores](y.unsafe_ptr(), oof.unsafe_ptr(), oof.unsafe_ptr(), Int32(n), Int32(0),
+    ctx.enqueue_function[k_scores](y.unsafe_ptr(), oof.unsafe_ptr(), oof.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(0),
                                    resid.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
     if q.kind == _PLUS:
         var none = _new(ctx, 1)
@@ -762,7 +762,7 @@ def _dev_aci(ctx: DeviceContext, q: ConfReq) raises:
     var y = _up(ctx, q.in0, n)
     var yhat = _up(ctx, q.in1, n)
     var scores = _new(ctx, n)
-    ctx.enqueue_function[k_scores](y.unsafe_ptr(), yhat.unsafe_ptr(), yhat.unsafe_ptr(), Int32(n), Int32(0),
+    ctx.enqueue_function[k_scores](y.unsafe_ptr(), yhat.unsafe_ptr(), yhat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n), Int32(0),
                                    scores.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
     var ids = ctx.enqueue_create_buffer[DType.uint32](n)
     device_sort_ids64(ctx, scores, n, ids)

@@ -46,7 +46,7 @@ comptime _RSF_POOL = ("MojolearnSurvxRsfTransferStagesIdenticalV1" if TRANSFER_T
                       else "MojolearnSurvxRsfTransferStagesFastV1")
 #: The forest builder's criterion word for the classification objective (ensemble/decisiontree CRITERION GINI = 0):
 #: `RsfObjective` never reads it; it keeps the parameter checks of `DecisionTreeParams` satisfied.
-comptime _RSF_BUILDER_CRITERION = Int32(0)
+comptime _RSF_BUILDER_CRITERION = 0
 
 
 @always_inline
