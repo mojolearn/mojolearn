@@ -73,6 +73,15 @@ the last are new fast-only bodies in their own files; the middle two open identi
                                     over dY in place of counts / sort / perm / run fold) at the top of   (LM, Samba,
                                     _emb_backward_launch's fold                                         byte LM trainers)
 
+Lane fast-4-neural (2026-12-03, Andrew: "separate fast from identical ... something else identical can't use") adds
+one numeric constant, the first here that is not an identical route:
+    NF_FAST_EXP                     core/neural_fast_math fast_exp (ex2.approx / v_exp_f32 after x log2 e) Mamba-1 decay
+                                    in place of the stdlib exp at the Mamba-1 decay seam (m1_decay,        (fwd + bwd),
+                                    autograd/kernels/mamba1_scan_body) and the Mamba-2 SSD exp seam         Mamba-2 SSD
+                                    (m2_exp_step, autograd/kernels/mamba2_ssd_body); relative error about
+                                    2^-22, FP32 state. The flash attention forward and the recurrent
+                                    sigmoid take the same functions directly (fast-only files).
+
 Quality: the same estimator, the same stopping rule, FP32 accumulation; most routes move no bit at all (they
 are plumbing), the fold-shape ones (BN, the cooperative folds) are the identical set's own folds.
 """
@@ -125,3 +134,4 @@ comptime NF_ATTN_FLASH = NEURAL_FAST_NVAMD
 comptime NF_M2_CB_LOWER = NEURAL_FAST_NVAMD
 comptime NF_M2_BWD_CELL = NEURAL_FAST_NVAMD
 comptime NF_EMB_ATOMIC_BWD = NEURAL_FAST_NVAMD
+comptime NF_FAST_EXP = NEURAL_FAST_NVAMD

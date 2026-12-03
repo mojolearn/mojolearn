@@ -19,18 +19,21 @@ identical build compiles. THE fast path, by reasoning (Andrew, 2026-12-02: no A/
                   move, the precision class does not (each partial is a K/4-term FP32 sum, as accurate or better).
                   The FMA is the hardware fused form (one rounding), no ftz pin on the accumulators beyond the
                   identical body's flushed loads.
-  sigmoid_fast    1 / (1 + exp(-x)) through the stdlib exp, in place of the portable software sigmoid.
+  sigmoid_fast    1 / (1 + exp(-x)), in place of the portable software sigmoid: on NVIDIA and AMD the hardware exp2
+                  and reciprocal (core/neural_fast_math.mojo, fast-4-neural), elsewhere the stdlib exp.
   tanh_fast       std.math.tanh, in place of the portable software tanh. Both are the narrowing of the mode policy's
                   VENDOR_MATH row to the recurrent cells' five transcendentals a step (LSTM; GRU three; RNN one).
 
 Same algorithm, same stopping rule, FP32 throughout. Quality to watch on the board (no gate): accuracy / log loss and
 r2 of lstm, gru and rnn rows.
 
-Self-contained on purpose: this module imports only leaves (checks.numerics, core.f32_pointer, std), never
+Self-contained on purpose: this module imports only leaves (checks.numerics, core.f32_pointer, core.neural_fast_math,
+std), never
 sequence/ops.mojo, so the dispatch adds no import cycle.
 """
-from std.math import exp as _std_exp, fma as _std_fma, tanh as _std_tanh
+from std.math import fma as _std_fma, tanh as _std_tanh
 from checks.numerics import ftz
+from core.neural_fast_math import fast_sigmoid
 from core.f32_pointer import FP
 
 #: The staging width of the identical body (sequence/ops.mojo GEMM_STAGE); kept equal so the fast body has the same
@@ -85,9 +88,11 @@ def gemm_dot_fast(
 
 @always_inline
 def sigmoid_fast(x: Float32) -> Float32:
-    """The logistic through the stdlib exp. exp(-x) overflows to +inf for x < -88.7 and the quotient is +0.0, the
-    limit; no NaN for a finite x."""
-    return ftz(Float32(1.0) / (Float32(1.0) + _std_exp(-x)))
+    """The logistic, 1 / (1 + e^-x). On NVIDIA and AMD one exp2 and one reciprocal instruction (`fast_sigmoid`,
+    core/neural_fast_math.mojo, lane fast-4-neural 2026-12-03: relative error about 2^-22, gates feed FP32 cell
+    states); on Apple and the host the stdlib exp and an IEEE division, as before. e^-x overflows to +inf for
+    x < -88.7 and the result is +0.0, the limit; no NaN for a finite x."""
+    return ftz(fast_sigmoid(x))
 
 
 @always_inline
