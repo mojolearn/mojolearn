@@ -2,6 +2,26 @@
 
 All notable changes to mojolearn are recorded here, newest first, in the style of Keep a Changelog.
 
+## 0.9.1 (published 2026-12-03)
+
+- **New modules.** `mojolearn.astro`, `bayes`, `causal`, `chem`, `conformal`, `geostat`, `mcrisk`, `medimg`,
+  `mixedmodels`, `neuralops`, `optimize`, `pde`, `pharmadev`, `portfolio`, `randstreams`, `seqmc`, `statespace` and
+  `survx`, compiled like the rest of the library and run on the CPU and on Apple, NVIDIA and AMD GPUs.
+- **`fast` takes its own kernels on NVIDIA and AMD.** One-pass attention, the Mamba-2 scan and its backward, the
+  embedding gradient, robust covariance, Lanczos, the SVM solvers, ranking, multiclass boosting, DART, forest binning
+  and the small statistical solvers run their own `fast` forms. `identical` is unchanged by them.
+- **GradientBoosting fits one column.** A fit on an X with exactly one column raised on the CPU package; it fits again.
+- **Saved models in any memory layout.** IsolationForest, KernelDensity, SVR, SVC, PCA and TruncatedSVD score the same
+  rows when a fitted array is in Fortran order or strided (they misread such arrays before); CategoricalNB reads
+  `n_categories_` of any integer type; forest and gradient-boosting models restored from saved state check their array
+  sizes and types and refuse a mismatch by name.
+- **MinCovDet and EllipticEnvelope** answer every query after a fit on one feature.
+- **GRU, LSTM and RNN** refuse a target whose length differs from the number of sequences, and an X with no samples or
+  no time steps, in every call.
+- **`verify` ships one copy of each reference** and a ledger of the release's identity records, and refuses a
+  reference that does not match it.
+- **Bits change.** Results differ in bits from 0.9.0 for many methods; they are the same across vendors within 0.9.1.
+
 ## 0.9.0 (published 2026-11-28)
 
 0.9.0 is a large release: the public calls run in compiled Mojo from argument checks to results, `fast` has its own kernels on every GPU vendor, `verify` is rebuilt, and new families cover statistics, survival analysis, pharmacometrics, single-cell and spatial omics, chemistry, credit scorecards, signals and images.
