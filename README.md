@@ -18,8 +18,9 @@ bit for bit, not merely within a numerical tolerance.
   networks.
 - **Over 100 machine-learning algorithms in over a dozen families**, from neural
   networks to tree ensembles and classical models.
-- **Compose your own algorithms.** Models you build from Mojolearn's operations
-  inherit the same bitwise identity across GPU and CPU vendors.
+- **[Compose your own algorithms](https://docs.mojolearn.org/user_guide/custom_models.html).**
+  Models you build from Mojolearn's operations inherit the same bitwise
+  identity across GPU and CPU vendors.
 - **Serve models trained elsewhere.** Neural models trained in other
   frameworks can be served with identical outputs across vendors.
 - **Move training between vendors.** A training run can be handed off from

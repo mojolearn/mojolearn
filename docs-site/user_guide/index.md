@@ -30,6 +30,7 @@ saving_models
 neural_networks
 medical_images
 autograd
+custom_models
 model_import
 verified_models*
 language_models
