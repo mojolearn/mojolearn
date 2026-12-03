@@ -457,13 +457,12 @@ def scaler_fit_transform(model: PythonObject, source: PythonObject, options: Pyt
         # One upload of X for the whole operation: the combined fit +
         # transform export (every tier; `standard_fit_direct` then
         # `standard_transform_direct` on the resident X, the same kernels on
-        # the same words), else the FAST Apple experiment's fused export.
-        # Without either (the host column) the
-        # two-step route below runs.
+        # the same words). Without it (the host column) the two-step route
+        # below runs. (The FAST Apple fused export `standard_fit_transform_direct`
+        # this fell back to was deleted with MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED
+        # by lane/purge-classical; review-091 removed its dead lookup.)
         var entries = scaler_entries(model, mode, context)
         var entry = _direct(entries, "standard_fit_transform")
-        if entry is None and String(mode) == "fast":
-            entry = _direct(entries, "standard_fit_transform_direct")
         if entry is not None:
             # scaler_fit's refit invalidation comes before X is read.
             var stale = py_call(b.list, fields)
