@@ -1781,7 +1781,6 @@ def mamba3_block_forward(
                 )
             ctx.synchronize()
             comptime if HOST_COLUMN:
-                ctx.synchronize()
                 var _l6_a0 = stages.skip_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 var _l6_a1 = stages.gate_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 var _l6_a2 = state.h.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -1832,7 +1831,6 @@ def mamba3_block_forward(
                 )
             ctx.synchronize()
             comptime if HOST_COLUMN:
-                ctx.synchronize()
                 var _l7_a0 = state.pend_k.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 var _l7_a1 = state.pend_v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
                 var _l7_a2 = state.theta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
