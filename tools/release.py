@@ -7014,9 +7014,12 @@ class Release(release_identity_wheels.IdentityOnWheels):
         prev = (self.plan().get("previous") or {})
         previous = prev.get("source_commit")
         facts = dict(version=self.version, commit=self.commit, previous=previous, notes=[])
-        facts["changes"] = rp.changed_paths(previous, self.commit, repo=self.src) if previous else []
+        # --plan creates no source checkout (nothing runs): read the history from this tree then (0.9.1 --plan raised
+        # CalledProcessError on the missing <version>/source/<commit12>)
+        repo = self.src if Path(self.src).is_dir() else ROOT
+        facts["changes"] = rp.changed_paths(previous, self.commit, repo=repo) if previous else []
         try:
-            facts["groups"] = rp.group_facts(self.src, previous, self.commit)
+            facts["groups"] = rp.group_facts(repo, previous, self.commit)
         except Exception as exc:  # the plan says so; a group with no facts is never a hit
             facts["groups"] = {}
             facts["notes"].append(f"compile groups: no closure facts ({type(exc).__name__}: {exc})")
