@@ -531,6 +531,8 @@ build default; its forests move run to run and its build gate refuses).
 
 # TOMBSTONE: MOJOLEARN_RF_SMALL_NODE_1024 (DROPPED-noise) deleted 2026-10-03 by baa477878; code recoverable at baa477878^.
 # Restore: git apply experiments/removed/MOJOLEARN_RF_SMALL_NODE_1024.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: MOJOLEARN_RF_SMALL_NODE_256 (inert: its SMALL_NODE_ROWS was read by nothing) deleted 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch
 
 comptime IDN_RF_HIST_ZERO = (
     BUILD_MODE == NUMERIC_IDENTICAL

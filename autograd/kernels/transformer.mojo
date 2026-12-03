@@ -31,6 +31,8 @@ from training.byte_lm_afn import AFN_LM_BWD_NOSYNC
 # with them; code recoverable at d2c4643c6b.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
 # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
+# TOMBSTONE: MOJOLEARN_AFN_LM_WGRAD_BLOCKS (the split-K block-count knob autograd/kernels/transformer_afn.mojo alone read; restored 2026-11-15, never measured) deleted 2026-12-03 by lane/purge-neural with that file; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 from core.step_phase import (
     StepPhaseClock,
     step_count_d2h,
