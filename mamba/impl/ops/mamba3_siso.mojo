@@ -1171,25 +1171,10 @@ def m3_state_increment_shared_v_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    m3_state_increment_shared_v_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), increments, kscale_work, v_work, decay, b_in, t_in, nh_in, nc_in, q_in)
-
-
-@always_inline
-def m3_state_increment_shared_v_kernel_cell(gid_: Int,
-    increments: MutPointer[Float32, MutAnyOrigin],
-    kscale_work: MutPointer[Float32, MutAnyOrigin],
-    v_work: MutPointer[Float32, MutAnyOrigin],
-    decay: MutPointer[Float32, MutAnyOrigin],
-    b_in: Int32,
-    t_in: Int32,
-    nh_in: Int32,
-    nc_in: Int32,
-    q_in: Int32,
-):
     comptime n_state = M3_D_STATE
     comptime p_dim = M3_HEADDIM
     comptime pn = p_dim * n_state
-    var cell = gid_
+    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var nh = Int(nh_in)
     var nc = Int(nc_in)
     var qv = Int(q_in)
@@ -2296,19 +2281,7 @@ def m3_siso_forward(
     # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_INCREMENT_V.expdel2-28-neural.patch; record in docs/TOMBSTONES.md.
     elif (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, 512]()):
         comptime if HOST_COLUMN:
-            ctx.synchronize()
-            var _l13_a0 = pass_states.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l13_a1 = kscale_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l13_a2 = v_work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l13_a3 = qk_s.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            var _l13_a4 = Int32(b)
-            var _l13_a5 = Int32(t_work)
-            var _l13_a6 = Int32(nh)
-            var _l13_a7 = Int32(nc)
-            var _l13_a8 = Int32(qv)
-            def _launch_13(gid_: Int) {imm _l13_a0, imm _l13_a1, imm _l13_a2, imm _l13_a3, imm _l13_a4, imm _l13_a5, imm _l13_a6, imm _l13_a7, imm _l13_a8}:
-                m3_state_increment_shared_v_kernel_cell(gid_, _l13_a0, _l13_a1, _l13_a2, _l13_a3, _l13_a4, _l13_a5, _l13_a6, _l13_a7, _l13_a8)
-            host_launch(_launch_13, launch_count(((b * nc * nh * p_dim * n_state + 255) // 256, 1, 1), (256, 1, 1)), 0)
+            raise Error("mamba host column: m3_state_increment_shared_v_kernel uses threadgroup shared memory; the host column takes the unshared arm")
         else:
             ctx.enqueue_function[m3_state_increment_shared_v_kernel](
                 pass_states.unsafe_ptr(), kscale_work.unsafe_ptr(),
