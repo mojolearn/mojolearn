@@ -946,9 +946,10 @@ them for you.
 - Docstrings of public names are user documentation (docs.mojolearn.org): what it does, parameters, returns, a
   short example. No status notes, internal file paths, dates, lane or run names, or all-caps asides. Engineering
   notes belong in `#` comments next to the code.
-- Public docs state the contract in one sentence, verbatim: "In `identical` mode, Mojolearn returns the same bits on Apple,
-  NVIDIA and AMD GPUs." Describe `fast` availability from current supported implementations; do not carry forward
-  stale mode restrictions. Outreach does not need an added "within a release" qualifier (Andrew, 2026-11-22).
+- Public docs state the contract plainly: in `identical` mode Mojolearn returns the same bits on Apple M-series, NVIDIA
+  and AMD GPUs and on Arm and x86-64 CPUs. The wording is free (Andrew, 2026-12-03: relaxed, no fixed sentence); keep it
+  true and consistent with the paper. Describe `fast` availability from current supported implementations; do not
+  carry forward stale mode restrictions. Outreach does not need an added "within a release" qualifier (Andrew, 2026-11-22).
   This wording preference does not change the engineering identity contract or promise cross-version bit compatibility.
 - Omit, never caveat. Something broken, unverified or unfinished is not documented: leave it out of docs-site and
   list it in `docs-site/api_exclude.txt` (name and reason). No "Known defect", "NOT IMPLEMENTED" or status notes;

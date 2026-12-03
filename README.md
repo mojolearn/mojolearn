@@ -8,7 +8,7 @@
 The same machine-learning workload can produce different bits on different
 GPUs, changing predictions, learned models and subsequent training updates.
 Mojolearn is a machine-learning library whose default mode is **identical**.
-In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs.
 Its x86-64 Linux and Apple silicon CPU bindings give the same bits too. Results agree
 bit for bit, not merely within a numerical tolerance.
 
@@ -106,7 +106,7 @@ GPUs for every family whose wheel carries fast kernels; the
 
 | mode | contract |
 |---|---|
-| `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
+| `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs. |
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
 The `identical` contract is across hardware within one release. Mojolearn is
@@ -258,7 +258,7 @@ ranker.fit(X_train, relevance, group_id=query_ids,
 The autograd engine behind Mojolearn's neural trainers is public. `mojolearn.Sequential` builds and
 trains a feed-forward model layer by layer, and `mojolearn.ops.Session` gives you the operations,
 losses, metrics and data steps themselves, with gradients, so you can compose your own algorithm on
-the GPU. What you build keeps the same bits on Apple, NVIDIA and AMD in `identical` mode. See
+the GPU. What you build keeps the same bits on Apple M-series, NVIDIA and AMD GPUs in `identical` mode. See
 [Build your own model](https://docs.mojolearn.org/user_guide/autograd.html).
 
 ## Check it yourself
