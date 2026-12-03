@@ -18,6 +18,9 @@ bit for bit, not merely within a numerical tolerance.
   networks.
 - **Over 100 machine-learning algorithms in over a dozen families**, from neural
   networks to tree ensembles and classical models.
+- **Check the claim yourself.** `python -m mojolearn verify` runs the library's
+  identity checks on your own machine against the recorded reference, and every
+  fitted model has a `digest_`: print it on two machines and compare.
 - **[Compose your own algorithms](https://docs.mojolearn.org/user_guide/custom_models.html).**
   Models you build from Mojolearn's operations inherit the same bitwise
   identity across GPU and CPU vendors.
