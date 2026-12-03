@@ -35,7 +35,7 @@ from gemm.contract import OP_NN, OP_TN
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-35-neural.patch
 # (Sweep 2026-11-15: NI14_TILED_COL2IM, NI14_BOUNDED_COL2IM, NI15_BIAS_NO_ONES, NI16_CONV_RELU_FUSED (False) and
 # TILED_LAYOUT (True) folded here; neural_col2im_tiled with x_cnn/neural_col2im.mojo, bias_leaf_no_ones_kernel,
-# x_cnn/ops.mojo col2im_bounded_at and relu_rows_bwd_at removed. TILED_ROWS stays for tools/apple_speed_cnn.)
+# x_cnn/ops.mojo col2im_bounded_at and relu_rows_bwd_at removed.)
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural (non-owner); code recoverable at f839bce651.
 # Restore: git apply experiments/removed/MOJOLEARN_NN14_BOUNDED_IM2COL.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
 from x_cnn.ops import (
@@ -81,7 +81,6 @@ from x_cnn.device import (
     NI12_TNP,
     ONES_CACHE,
     ONES_WS_SLOT,
-    TILED_ROWS,  # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_XCNN_TILED_ROWS opt-in arm
     XCNN_BIAS_FOLD,
     _LR,
     _LT,
@@ -111,30 +110,6 @@ from x_cnn.device import (
     view,
     ws,
 )
-
-
-def rows_bwd_tiled_kernel(dpool: FP, yconv: FP, grow: FP, idx: IP, p: IP, S: Int32, OC: Int32):
-    """grow[n*S + s, oc] = pool_relu_row_val(NCHW (n, oc, s)); block (32, 8),
-    grid (ceil(S/32), ceil(OC/32), N)."""
-    var t = stack_allocation[_LT * (_LT + 1), Scalar[DType.float32], address_space = AddressSpace.SHARED]()
-    var tx = Int(thread_idx.x)
-    var ty = Int(thread_idx.y)
-    var s0 = Int(block_idx.x) * _LT
-    var c0 = Int(block_idx.y) * _LT
-    var n = Int(block_idx.z)
-    var ss = Int(S)
-    var cc = Int(OC)
-    comptime for j in range(_LT // _LR):
-        var oc = c0 + ty + j * _LR
-        var s = s0 + tx
-        if s < ss and oc < cc:
-            t[(ty + j * _LR) * (_LT + 1) + tx] = pool_relu_row_val((n * cc + oc) * ss + s, dpool, yconv, idx, p)
-    barrier()
-    comptime for j in range(_LT // _LR):
-        var s = s0 + ty + j * _LR
-        var oc = c0 + tx
-        if s < ss and oc < cc:
-            grow.unsafe_store((n * ss + s) * cc + oc, t[tx * (_LT + 1) + ty + j * _LR])
 
 
 def dout_rows_tiled_kernel(dout: FP, g: FP, S: Int32, OC: Int32):
@@ -548,16 +523,9 @@ def conv_block_backward_into[resident: Bool = False](
         # layout in one launch (the same values)
         var di = put_i[resident](ctx, 4, idx, no)
         var dpb = put_prm(ctx, 6, both)
-        # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_XCNN_TILED_ROWS opt-in arm back, default off.
-        comptime if TILED_ROWS:
-            var S = rows // N
-            var g = _tiled_grid(N, S, OC)
-            ctx.enqueue_function[rows_bwd_tiled_kernel](
-                fp(dgo), fp(yconv), fp(grow), ip(di), ip(dpb), Int32(S), Int32(OC),
-                grid_dim=(g[0], g[1], g[2]), block_dim=(_LT, _LR, 1),
-            )
-        else:
-            launch[pool_relu_rows_bwd_at](ctx, fp(dgo), fp(yconv), fp(grow), fp(grow), ip(di), ip(dpb), ny)
+        # TOMBSTONE: MOJOLEARN_XCNN_TILED_ROWS (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+        # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XCNN_TILED_ROWS.purge-neural.patch
+        launch[pool_relu_rows_bwd_at](ctx, fp(dgo), fp(yconv), fp(grow), fp(grow), ip(di), ip(dpb), ny)
         _ = di^
         _ = dpb^
     else:

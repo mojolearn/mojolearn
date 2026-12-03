@@ -55,8 +55,6 @@ comptime RN_MAXPOOL2D = 177
 comptime RN_AVGPOOL2D = 178
 # Sequential's batch norm (lane seq-blocks-3; autograd/rankn_conv.mojo rankn_batch_norm)
 comptime RN_BATCH_NORM = 179
-comptime RN_CONV_TAG_FIRST = 176
-comptime RN_CONV_TAG_LAST = 191
 # lane conv3d-direct-1: the direct (column-free) 3-D convolution and transposed convolution
 # (autograd/rankn_conv_direct.mojo; their VJPs below)
 comptime RN_CONV_DIRECT = 180

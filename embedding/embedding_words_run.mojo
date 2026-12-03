@@ -29,16 +29,8 @@ from autograd.kernels.embedding import (
     identical_embedding_backward_into,
     identical_embedding_backward_prerefused_into,
 )
-#: lane afn-mlp (2026-10-03): the Apple FAST atomic backward, compiled only
-#: under FAST + Apple + `-D MOJOLEARN_AFN_EMB_ATOMIC_BWD`; every other build
-#: runs the paths below unchanged (embedding/checks/embedding_fast_apple.mojo).
-from embedding.checks.embedding_fast_apple import (
-    EMB_ATOMIC_BWD,
-    AFN26_EMB_RESIDENT,
-    AFN26_EMB_SCRATCH,
-    fast_embedding_backward_into,
-    fast_embedding_forward_into,
-)
+# TOMBSTONE: MOJOLEARN_AFN_EMB_ATOMIC_BWD, MOJOLEARN_AFN26_EMB_GATHER8, MOJOLEARN_AFN26_EMB_THREADS64, MOJOLEARN_AFN26_EMB_THREADS128, MOJOLEARN_AFN26_EMB_RESIDENT, MOJOLEARN_AFN26_EMB_SCRATCH (DELETE-ARM: Apple fast opt-in, never measured in four weeks) deleted 2026-12-03 by lane/purge-neural with embedding/checks/embedding_fast_apple.mojo; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_EMB_ATOMIC_BWD.purge-neural.patch
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from autograd.embedding_ops import AG_EMB_PLAN_SORT, embedding_backward_into, embedding_perm_words
@@ -68,8 +60,6 @@ comptime _STAGE_POOL = "MojolearnDownloadStagesEmbeddingIdenticalV1" if GLOBAL_N
 # host-pointer copy (1.6-2.4 ms per 64 MB here); a download is one DMA into
 # pinned memory and a read out over host tasks (one thread reads pinned
 # memory at ~3 GB/s, four or more at 10 GB/s and more). Copies: no bit moves.
-comptime EMB_COPY_TASKS_MAX = 16
-
 # ---- per-call overhead (lane neural-pass138, 2026-10-02) ---------------------------------
 # The board's embedding cell (V = 32,768, d = 1,024, T = 32,768; one forward
 # and one dense backward) read 208 ms on the L40S against torch eager's
@@ -119,14 +109,12 @@ comptime EMB_COPY_TASKS_MAX = 16
 #     The same kernels on the same values: no bit moves.
 #   PLAN_AUTO (embedding_identical.mojo; off: -D MOJOLEARN_EMB_AUTO_SORT_OFF).
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as _EMB_IDENTICAL
-# E09-E10: not tested. FAST opts into token-owned tables and fully written
-# scratch separately; the IDENTICAL controls retain their existing policy.
 # TOMBSTONE: MOJOLEARN_EMB_RESIDENT_OFF (old path in IDENTICAL: the per-call table upload and scan; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 63a7445f96.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
-comptime EMB_RESIDENT = AFN26_EMB_RESIDENT or _EMB_IDENTICAL
+comptime EMB_RESIDENT = _EMB_IDENTICAL
 # TOMBSTONE: MOJOLEARN_EMB_DEVICE_SCRATCH_OFF (old path in IDENTICAL: host-filled per-call scratch; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 9b6b13052d.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_DEVICE_SCRATCH_OFF.patch; record in docs/TOMBSTONES.md.
-comptime EMB_DEVICE_SCRATCH = AFN26_EMB_SCRATCH or _EMB_IDENTICAL
+comptime EMB_DEVICE_SCRATCH = _EMB_IDENTICAL
 #: buffers kept per element type (the oldest is retired past these)
 comptime EMB_POOL_F32_KEEP = 3
 comptime EMB_POOL_I32_KEEP = 6
@@ -474,44 +462,6 @@ def _forward_run(
     if cells <= 0:
         return
     var ctx = neural_ctx[_NEURAL_CTX]()
-    comptime if EMB_ATOMIC_BWD:
-        # lane afn-mlp: the uploads do not wait (the caller's arrays outlive
-        # the call on the one in-order queue); the W scan keeps its wait;
-        # the gather; the download with the final wait. Two waits, not four.
-        # E09: not tested; token/address/extent own the cached table. A
-        # refused upload is never returned to the pool as valid state.
-        var a_w: DeviceBuffer[DType.float32]
-        comptime if AFN26_EMB_RESIDENT:
-            a_w = _table_take(ctx, token, w_addr, wp, cfg.vocab * cfg.width)
-        else:
-            a_w = ctx.enqueue_create_buffer[DType.float32](cfg.vocab * cfg.width)
-            ctx.enqueue_copy(dst_buf=a_w, src_ptr=wp)
-            _refuse_nonfinite_device(ctx, String("W"), a_w, wp, cfg.vocab * cfg.width)
-        # E10: not tested; all output/ID cells are overwritten before use.
-        var a_ids: DeviceBuffer[DType.int32]
-        var a_y: DeviceBuffer[DType.float32]
-        comptime if AFN26_EMB_SCRATCH:
-            a_ids = _pool_i32(ctx, n_positions)
-            a_y = _pool_f32(ctx, cells)
-        else:
-            a_ids = ctx.enqueue_create_buffer[DType.int32](n_positions)
-            a_y = ctx.enqueue_create_buffer[DType.float32](cells)
-        ctx.enqueue_copy(dst_buf=a_ids, src_ptr=idsp)
-        fast_embedding_forward_into(ctx, a_y, a_w, a_ids, n_positions, cfg)
-        ctx.enqueue_copy(dst_ptr=yp, src_buf=a_y)
-        ctx.synchronize()
-        comptime if AFN26_EMB_RESIDENT:
-            _table_give(a_w^, token, w_addr, cfg.vocab * cfg.width)
-        else:
-            _ = a_w^
-        comptime if AFN26_EMB_SCRATCH:
-            _give_i32(a_ids^, n_positions)
-            _give_f32(a_y^, cells)
-        else:
-            _ = a_ids^
-            _ = a_y^
-        _ = ctx^
-        return
     comptime if EMB_DEVICE_SCRATCH:
         # the table (resident by token, else uploaded and scanned), the ids
         # up without a wait, the gather into a pooled Y, the download (it
@@ -645,53 +595,6 @@ def _backward_run(
     if cells <= 0:
         return
     var ctx = neural_ctx[_NEURAL_CTX]()
-    comptime if EMB_ATOMIC_BWD:
-        # lane afn-mlp: dY up (no wait), its scan (one wait), the carried dW
-        # up when accumulating (no wait; else the device seed), the ids up,
-        # the scatter-add, the padding row, the download, the final wait.
-        # E10: not tested. Fresh gradients still execute the full device
-        # seed, and accumulated gradients still upload the caller's dW.
-        var a_dw: DeviceBuffer[DType.float32]
-        var a_dy: DeviceBuffer[DType.float32]
-        var a_ids: DeviceBuffer[DType.int32]
-        comptime if AFN26_EMB_SCRATCH:
-            a_dw = _pool_f32(ctx, cells)
-            a_dy = _pool_f32(ctx, n_positions * cfg.width)
-            a_ids = _pool_i32(ctx, n_positions)
-        else:
-            a_dw = ctx.enqueue_create_buffer[DType.float32](cells)
-            a_dy = ctx.enqueue_create_buffer[DType.float32](n_positions * cfg.width)
-            a_ids = ctx.enqueue_create_buffer[DType.int32](n_positions if n_positions > 0 else 1)
-        if cfg.accumulate:
-            ctx.enqueue_copy(dst_buf=a_dw, src_ptr=dwp)
-        comptime if AFN26_EMB_SCRATCH:
-            # A zero-position call owns one dummy cell but reads no dY.
-            if n_positions > 0:
-                ctx.enqueue_copy(dst_buf=a_dy, src_ptr=dyp)
-        else:
-            ctx.enqueue_copy(dst_buf=a_dy, src_ptr=dyp)
-        _refuse_nonfinite_device(ctx, String("dY"), a_dy, dyp, n_positions * cfg.width)
-        if cfg.accumulate:
-            _refuse_nonfinite_device(ctx, String("the carried dW"), a_dw, dwp, cells)
-        if n_positions > 0:
-            ctx.enqueue_copy(
-                dst_buf=a_ids.create_sub_buffer[DType.int32](0, n_positions),
-                src_ptr=idsp,
-            )
-        fast_embedding_backward_into(ctx, a_dw, a_dy, a_ids, n_positions, cfg)
-        ctx.enqueue_copy(dst_ptr=dwp, src_buf=a_dw)
-        ctx.synchronize()
-        comptime if AFN26_EMB_SCRATCH:
-            # Pool only after the consumed output's completion boundary.
-            _give_f32(a_dw^, cells)
-            _give_f32(a_dy^, n_positions * cfg.width)
-            _give_i32(a_ids^, n_positions)
-        else:
-            _ = a_dw^
-            _ = a_dy^
-            _ = a_ids^
-        _ = ctx^
-        return
     comptime if EMB_DEVICE_SCRATCH:
         # the carried dW up when accumulating (else the seed kernel writes
         # every cell +0.0), dY up, their scans (dY first: the refusals'
@@ -1004,10 +907,7 @@ def _forward_dev_run(
     var r_ids = _pool_i32(ctx, n_positions)
     ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
     var r_y = _tensor_view(y_h, cells, "y")
-    comptime if EMB_ATOMIC_BWD:
-        fast_embedding_forward_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
-    else:
-        identical_embedding_forward_prerefused_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
+    identical_embedding_forward_prerefused_into(ctx, r_y, r_w, r_ids, n_positions, cfg)
     # the ids list is the caller's: the wait keeps it alive past its copy
     ctx.synchronize()
     _table_give(r_w^, token, w_addr, w_cells)
@@ -1049,25 +949,21 @@ def _backward_dev_run(
     var r_ids = _pool_i32(ctx, n_positions)
     if n_positions > 0:
         ctx.enqueue_copy(dst_buf=r_ids, src_ptr=idsp)
-    comptime if EMB_ATOMIC_BWD:
-        fast_embedding_backward_into(ctx, r_dw, r_dy, r_ids, n_positions, cfg)
-        ctx.synchronize()
+    var tape_route = n_positions > 0
+    if tape_route:
+        # Row N161: pooled begin / perm / keys, no counts buffer.
+        _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
     else:
-        var tape_route = n_positions > 0
-        if tape_route:
-            # Row N161: pooled begin / perm / keys, no counts buffer.
-            _tape_backward_pooled(ctx, r_dw, r_dy, r_ids, n_positions, cfg, plan)
-        else:
-            var r_counts = _pool_i32(ctx, cfg.vocab)
-            var r_begin = _pool_i32(ctx, cfg.vocab + 1)
-            var r_perm = _pool_i32(ctx, n_positions)
-            identical_embedding_backward_prerefused_into(
-                ctx, r_dw, r_dy, r_ids, r_counts, r_begin, r_perm, n_positions, cfg, plan, unique_rows=True
-            )
-            ctx.synchronize()
-            _give_i32(r_counts^, cfg.vocab)
-            _give_i32(r_begin^, cfg.vocab + 1)
-            _give_i32(r_perm^, n_positions)
+        var r_counts = _pool_i32(ctx, cfg.vocab)
+        var r_begin = _pool_i32(ctx, cfg.vocab + 1)
+        var r_perm = _pool_i32(ctx, n_positions)
+        identical_embedding_backward_prerefused_into(
+            ctx, r_dw, r_dy, r_ids, r_counts, r_begin, r_perm, n_positions, cfg, plan, unique_rows=True
+        )
+        ctx.synchronize()
+        _give_i32(r_counts^, cfg.vocab)
+        _give_i32(r_begin^, cfg.vocab + 1)
+        _give_i32(r_perm^, n_positions)
     _give_i32(r_ids^, n_positions)
     _ = r_dy^
     _ = r_dw^

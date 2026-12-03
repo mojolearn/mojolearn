@@ -60,66 +60,6 @@ comptime IDN_MAMBA_BWD_FOLDS = False
 comptime MAMBA_BWD_FOLD_TPB = 128
 
 
-def mamba_bwd_fold_grid(n: Int) -> Int:
-    var g = (n + MAMBA_BWD_FOLD_TPB - 1) // MAMBA_BWD_FOLD_TPB
-    if g < 1:
-        return 1
-    return g
-
-
-def mamba_bwd_fold_floats(m: Int) -> Int:
-    """Scratch for one row-dot fold over `m` rows: `[m, LANES]` lane partials
-    then `[m]` dots, at offset `mamba_bwd_fold_dot_offset(m)`. 1 when off."""
-    return 1
-
-
 def mamba_bwd_fold_dot_offset(m: Int) -> Int:
     return m * MAMBA_RMS_LANES
 
-
-def mamba_bwd_rowdot_lane_kernel(
-    fold: MutPointer[Float32, MutAnyOrigin],
-    dy: MutPointer[Float32, MutAnyOrigin],
-    weight: MutPointer[Float32, MutAnyOrigin],
-    x: MutPointer[Float32, MutAnyOrigin],
-    m_in: Int32,
-    width_in: Int32,
-):
-    """One `(row, lane)` per thread: lane k's chain over j = k, k + LANES, ...
-    ascending from +0.0, the v1 term spelling. Writes `fold[row * LANES + k]`."""
-    var m = Int(m_in)
-    var width = Int(width_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if cell >= m * MAMBA_RMS_LANES:
-        return
-    var row = cell // MAMBA_RMS_LANES
-    var lane = cell - row * MAMBA_RMS_LANES
-    var acc = Float32(0.0)
-    var j = lane
-    while j < width:
-        var weighted = ftz(
-            identical_mul(
-                ftz(dy.unsafe_load(row * width + j)), ftz(weight.unsafe_load(j))
-            )
-        )
-        acc = ftz(identical_mul_add(weighted, ftz(x.unsafe_load(row * width + j)), acc))
-        j += MAMBA_RMS_LANES
-    fold.unsafe_store(cell, acc)
-
-
-def mamba_bwd_rowdot_tree_kernel(
-    fold: MutPointer[Float32, MutAnyOrigin],
-    m_in: Int32,
-    dot_off_in: Int32,
-):
-    """One row per thread: the fixed pairwise tree over its lane partials,
-    lane order, into `fold[dot_off + row]`."""
-    var m = Int(m_in)
-    var dot_off = Int(dot_off_in)
-    var row = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if row >= m:
-        return
-    var v = SIMD[DType.float32, MAMBA_RMS_LANES](0.0)
-    comptime for lane in range(MAMBA_RMS_LANES):
-        v[lane] = fold.unsafe_load(row * MAMBA_RMS_LANES + lane)
-    fold.unsafe_store(dot_off + row, mamba_rms_tree(v))

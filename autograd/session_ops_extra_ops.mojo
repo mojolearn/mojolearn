@@ -149,17 +149,6 @@ def sox_lse_total(p: FP, base: Int, cols: Int, m: Float32) -> Float32:
 
 
 @always_inline
-def sox_lse_row(p: FP, base: Int, cols: Int, settle: Bool = True) -> Float32:
-    """log(sum_j exp(x_j)) of the row at p[base .. base + cols): the log-softmax's maximum and log of the shifted
-    exponential sum (its fold, its words), then ftz(m + log_total); an infinite maximum is settled (see the file
-    header)."""
-    var m = sox_lse_max(p, base, cols)
-    if settle and _sox_infinite(m):
-        return sox_lse_settled(p, base, cols, m)
-    return add(m, ftz(identical_log(sox_lse_total(p, base, cols, m))))
-
-
-@always_inline
 def op_sox_lse(t: Int, a: Args):
     """Row t: out[t] = logsumexp of x's row t. p0 x (rows, cols), p1 out (rows); i0 cols, i1 1 (0 only in a
     sabotage build: an infinite maximum not settled). i2 1 when the row's backward is wanted: p2[t] takes the row

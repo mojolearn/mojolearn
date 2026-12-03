@@ -32,7 +32,6 @@
 # autograd/autograd_ops_frontend_run.mojo) are 1000 + its session codes; its kernel opcodes, when it needs any
 # (prefer the existing bodies), are its own range in sequence/dispatch.mojo.
 comptime OPS_LAYER_FIRST = 130
-comptime OPS_LAYER_CONV_FIRST = 130    # session-ops-conv: 130..139, kernels 6900..6919
 comptime OPS_LAYER_POOL_FIRST = 140    # session-ops-pool: 140..149, kernels 6920..6939
 comptime OPS_LAYER_RESIZE_FIRST = 150  # session-ops-resize: 150..159, kernels 6940..6959
 comptime OPS_LAYER_REST_FIRST = 160    # session-ops-rest: 160..179, kernels 6960..6979
@@ -52,12 +51,6 @@ from autograd.session_ops_extra_rules import SessionOpsExtraRules
 # session-ops-rest begin: the raw state-space scans' tags (Session.selective_scan, ssd_scan, trapezoid_scan)
 from autograd.ssm_primitives import SsmRules, SSM_TAG_FIRST, SSM_TAG_LAST
 # session-ops-rest end
-
-
-def layer_rule(tag: Int) -> Bool:
-    """True when `tag` is a Sequential layer tag LayerRules answers itself."""
-    return (NnConvRules.owns(tag) or nn_attention_rule(tag) or NnCtcRules.owns(tag) or SessionOpsExtraRules.owns(tag)
-            or (tag >= SSM_TAG_FIRST and tag <= SSM_TAG_LAST))  # session-ops-rest: SsmRules
 
 
 @fieldwise_init

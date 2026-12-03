@@ -29,8 +29,6 @@ from sequence.ops import FP
 
 comptime RN_MAX_RANK = 8
 comptime RN_DESC_SHAPE_WORDS = 1 + RN_MAX_RANK
-comptime RN_DESC_STRIDE_WORDS = RN_MAX_RANK
-comptime RN_DESC_VIEW_WORDS = RN_DESC_SHAPE_WORDS + RN_DESC_STRIDE_WORDS
 # Element-count bound of one tensor: Tape._shape's (addressable float32 storage).
 comptime RN_MAX_COUNT = (1 << 60) // 4
 

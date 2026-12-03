@@ -20,8 +20,6 @@ def _act_mul(a: Float32, b: Float32) -> Float32:
     return ftz(identical_mul(a, b))
 
 
-#: PyTorch's SELU constants (torch/nn/functional.py selu): alpha, scale and their product, each rounded once
-comptime SELU_ALPHA = Float32(1.6732632423543772)
 comptime SELU_SCALE = Float32(1.0507009873554805)
 comptime SELU_NEGATIVE = Float32(1.7580993408473766)
 

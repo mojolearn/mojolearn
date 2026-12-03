@@ -36,12 +36,6 @@ struct _OptimizerDeviceSetting(Defaultable, Movable):
 comptime _OPTIMIZER_DEVICE_SETTING = SharedSlot[_OptimizerDeviceSetting, "MojolearnOptimizerDeviceSettingV1"]
 
 
-def optimizer_device_setting() raises -> String:
-    """The raw MOJOLEARN_OPTIMIZER_DEVICE_COUNT of this process (default
-    "1"), read once."""
-    return _OPTIMIZER_DEVICE_SETTING.get_or_create_ptr()[].setting.copy()
-
-
 def optimizer_device_plan() raises -> DevicePlan:
     """The optimizer device plan of one native entry. `setting` is the raw
     MOJOLEARN_OPTIMIZER_DEVICE_COUNT (default "1"); `count` is that setting

@@ -146,21 +146,13 @@ from mamba.impl.modeling.modeling_mamba import (
 #: launches, arena views, the one-readback refusal); every use is a
 #: `comptime if` whose other arm is main's spelling unchanged.
 from mamba.impl.modules.afn_defines import (
-    AFN_MAMBA3_SISO_FUSED,
-    AFN_MAMBA_ARENA,
-    AFN_MAMBA_DEVICE_REFUSAL,
+    MAMBA_DEVICE_REFUSAL,
     IDN_MAMBA_ARENA,
 )
 from mamba.impl.modules.afn_arena import MambaArena
 from mamba.impl.modules.afn_refusal import AfnRefusalBatch
-from mamba.impl.ops.afn_mamba3_fused import afn_m3_prep
-#: lane w2-epi (2026-10-03): in_proj/out_proj on the FAST matrix-unit kernel,
-#: the residual folded into out_proj; other arm = main's spelling unchanged.
-from mamba.impl.modules.afn_proj_gemm import (
-    AFN_MAMBA_PROJ_ROUTE,
-    afn_proj_gemm_into,
-    afn_proj_gemm_resid_into,
-)
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE, MOJOLEARN_AFN_MAMBA_PROJ_SPLITK, MOJOLEARN_AFN_EPI_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with mamba/impl/modules/afn_proj_gemm.mojo; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
 
 
 def _grid(n: Int) -> Int:
@@ -239,7 +231,7 @@ struct Mamba3DeviceWeights(Movable):
     def __init__(
         out self, ctx: DeviceContext, dims: Mamba3Dims, mut arena: MambaArena
     ) raises:
-        """lane afn-mamba (MOJOLEARN_AFN_MAMBA_ARENA): the nine weights as
+        """lane afn-mamba (the arena, IDN_MAMBA_ARENA): the nine weights as
         views of the caller's arena, `_m3_weight_sizes` order; the caller
         copies the values in (no upload wait per weight)."""
         self.dims = dims.copy()
@@ -347,7 +339,7 @@ struct Mamba3DeviceState(Movable):
     def __init__(
         out self, ctx: DeviceContext, b: Int, dims: Mamba3Dims, mut arena: MambaArena
     ) raises:
-        """lane afn-mamba (MOJOLEARN_AFN_MAMBA_ARENA): zero views of the
+        """lane afn-mamba (the arena, IDN_MAMBA_ARENA): zero views of the
         caller's arena (its one fill is the zeros)."""
         self.b = b
         self.dims = dims.copy()
@@ -593,7 +585,7 @@ struct Mamba3DeviceStages(Movable):
         dims: Mamba3Dims,
         mut arena: MambaArena,
     ) raises:
-        """lane afn-mamba (MOJOLEARN_AFN_MAMBA_ARENA): the thirty-three stages
+        """lane afn-mamba (the arena, IDN_MAMBA_ARENA): the thirty-three stages
         as zero views of the caller's arena, `_m3_stage_sizes` order, no
         allocation and no wait per stage."""
         self.b = b
@@ -706,11 +698,10 @@ def mamba3_arena_floats(b: Int, l: Int, q0: Int, dims: Mamba3Dims) -> Int:
 
 
 def _m3_stage_sync(ctx: DeviceContext, trace: IdentityTrace) raises:
-    """Main's per-stage wait; under MOJOLEARN_AFN_MAMBA3_SISO_FUSED or
-    MOJOLEARN_AFN_MAMBA_ARENA (FAST + Apple) only a traced run keeps it:
+    """Main's per-stage wait; under IDN_MAMBA_ARENA only a traced run keeps it:
     production launches share one in-order queue and the binding waits
     once at its end."""
-    comptime if AFN_MAMBA3_SISO_FUSED or AFN_MAMBA_ARENA:
+    comptime if IDN_MAMBA_ARENA:
         if trace.enabled:
             ctx.synchronize()
     else:
@@ -1288,7 +1279,7 @@ def mamba3_refuse_bad_inputs(
     var di = dims.d_inner
     var dip = dims.d_in_proj()
     var nh = dims.nheads
-    comptime if AFN_MAMBA_DEVICE_REFUSAL:
+    comptime if MAMBA_DEVICE_REFUSAL:
         # lane afn-mamba: the same names in the same order, reduced on the
         # device, ONE readback for all of them (afn_refusal.mojo).
         var batch = AfnRefusalBatch(ctx, 20)
@@ -1455,66 +1446,27 @@ def mamba3_block_forward(
 
     m3_phase_tick(ctx, phase_tick, String("block.norm"))
     # ---- S4: in_proj (mamba3.py:176), gemm v1 OP_NT, k = d_model.
-    #      lane w2-epi (MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE / _SPLITK): the
-    #      FAST matrix-unit kernel, main's GEMM if it declines.
-    comptime if AFN_MAMBA_PROJ_ROUTE:
-        if not afn_proj_gemm_into(
-            ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
-        ):
-            mamba_proj_gemm(
-                ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
-            )
-    else:
-        mamba_proj_gemm(
-            ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
-        )
+    mamba_proj_gemm(
+        ctx, stages.in_proj, stages.norm_out, w.w_in, m, dip, dm, OP_NT
+    )
 
     m3_phase_tick(ctx, phase_tick, String("block.in_proj"))
     # ---- S5 + S6.
-    #      lane afn-mamba (MOJOLEARN_AFN_MAMBA3_SISO_FUSED): computed by the
-    #      core's fused prep launch (afn_mamba3_fused.mojo), with the new
-    #      rows' v copy; same arithmetic.
-    comptime if not AFN_MAMBA3_SISO_FUSED:
-        ctx.enqueue_function[m3_a_dt_kernel](
-            stages.a_out.unsafe_ptr(),
-            stages.dt_out.unsafe_ptr(),
-            stages.in_proj.unsafe_ptr(),
-            w.dt_bias.unsafe_ptr(),
-            Int32(m * nh),
-            Int32(nh),
-            Int32(dip),
-            Int32(dims.col_dt()),
-            Int32(dims.col_a()),
-            m3_neg_inf(),
-            -M3_A_FLOOR,
-            grid_dim=(_grid(m * nh), 1, 1),
-            block_dim=(MAMBA3_TPB, 1, 1),
-        )
-    else:
-        # ONE launch: S5 + S6 + the working-row copies (dt, ADT, sigma) +
-        # the new rows' raw v. The core then skips its m3_pre_kernel.
-        afn_m3_prep(
-            ctx,
-            stages.a_out,
-            stages.dt_out,
-            stages.dt_work,
-            stages.adt_work,
-            stages.sig_work,
-            stages.v_work,
-            stages.in_proj,
-            w.dt_bias,
-            b,
-            l,
-            q0,
-            nh,
-            dip,
-            dims.col_dt(),
-            dims.col_a(),
-            dims.col_trap(),
-            dims.col_x(),
-            m3_neg_inf(),
-            -M3_A_FLOOR,
-        )
+    ctx.enqueue_function[m3_a_dt_kernel](
+        stages.a_out.unsafe_ptr(),
+        stages.dt_out.unsafe_ptr(),
+        stages.in_proj.unsafe_ptr(),
+        w.dt_bias.unsafe_ptr(),
+        Int32(m * nh),
+        Int32(nh),
+        Int32(dip),
+        Int32(dims.col_dt()),
+        Int32(dims.col_a()),
+        m3_neg_inf(),
+        -M3_A_FLOOR,
+        grid_dim=(_grid(m * nh), 1, 1),
+        block_dim=(MAMBA3_TPB, 1, 1),
+    )
 
     # ---- S21: the B/C norms.
     ctx.enqueue_function[m3_bcnorm_kernel](
@@ -1559,19 +1511,18 @@ def mamba3_block_forward(
             ),
             block_dim=(MAMBA3_TPB, 1, 1),
         )
-    comptime if not AFN_MAMBA3_SISO_FUSED:
-        ctx.enqueue_function[m3_assemble_vnew_kernel](
-            stages.v_work.unsafe_ptr(),
-            stages.in_proj.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(q0),
-            Int32(nh),
-            Int32(dip),
-            Int32(dims.col_x()),
-            grid_dim=(_grid(b * l * nh * p_dim), 1, 1),
-            block_dim=(MAMBA3_TPB, 1, 1),
-        )
+    ctx.enqueue_function[m3_assemble_vnew_kernel](
+        stages.v_work.unsafe_ptr(),
+        stages.in_proj.unsafe_ptr(),
+        Int32(b),
+        Int32(l),
+        Int32(q0),
+        Int32(nh),
+        Int32(dip),
+        Int32(dims.col_x()),
+        grid_dim=(_grid(b * l * nh * p_dim), 1, 1),
+        block_dim=(MAMBA3_TPB, 1, 1),
+    )
     _m3_stage_sync(ctx, trace)
 
     m3_phase_tick(ctx, phase_tick, String("block.assembly"))
@@ -1734,43 +1685,19 @@ def mamba3_block_forward(
     # ---- S4: out_proj (mamba3.py:277), gemm v1 OP_NT, k = d_inner. The
     #      gate output IS the [M, d_inner] row (d = h*P + p, a copy).
     # ---- S23: residual (block.py:52/:67), the REUSED Mamba-1 kernel.
-    #      lane w2-epi (MOJOLEARN_AFN_MAMBA_PROJ_EPILOGUE / _SPLITK): an
-    #      untraced call runs out_proj and the residual as ONE matrix-unit
-    #      launch seeded with `x` (`residual_out = x + gate_out . w_out^T`;
-    #      the out_proj stage is not written); a traced call, or a declined
-    #      shape, runs main's two (the card records `out_proj.out`).
-    comptime if AFN_MAMBA_PROJ_ROUTE:
-        if trace.enabled or not afn_proj_gemm_resid_into(
-            ctx, stages.residual_out, x, stages.gate_out, w.w_out, m, dm, di, OP_NT
-        ):
-            mamba_proj_gemm(
-                ctx, stages.out_proj, stages.gate_out, w.w_out, m, dm, di, OP_NT
-            )
-            m3_phase_tick(ctx, phase_tick, String("block.out_proj"))
-            ctx.enqueue_function[residual_add_kernel](
-                stages.residual_out.unsafe_ptr(),
-                x.unsafe_ptr(),
-                stages.out_proj.unsafe_ptr(),
-                Int32(m * dm),
-                grid_dim=(_grid(m * dm), 1, 1),
-                block_dim=(MAMBA3_TPB, 1, 1),
-            )
-        else:
-            m3_phase_tick(ctx, phase_tick, String("block.out_proj"))
-    else:
-        mamba_proj_gemm(
-            ctx, stages.out_proj, stages.gate_out, w.w_out, m, dm, di, OP_NT
-        )
+    mamba_proj_gemm(
+        ctx, stages.out_proj, stages.gate_out, w.w_out, m, dm, di, OP_NT
+    )
 
-        m3_phase_tick(ctx, phase_tick, String("block.out_proj"))
-        ctx.enqueue_function[residual_add_kernel](
-            stages.residual_out.unsafe_ptr(),
-            x.unsafe_ptr(),
-            stages.out_proj.unsafe_ptr(),
-            Int32(m * dm),
-            grid_dim=(_grid(m * dm), 1, 1),
-            block_dim=(MAMBA3_TPB, 1, 1),
-        )
+    m3_phase_tick(ctx, phase_tick, String("block.out_proj"))
+    ctx.enqueue_function[residual_add_kernel](
+        stages.residual_out.unsafe_ptr(),
+        x.unsafe_ptr(),
+        stages.out_proj.unsafe_ptr(),
+        Int32(m * dm),
+        grid_dim=(_grid(m * dm), 1, 1),
+        block_dim=(MAMBA3_TPB, 1, 1),
+    )
     _m3_final_sync(ctx, trace)
 
     # ---- the card, contract section 7's order (input.x recorded above).

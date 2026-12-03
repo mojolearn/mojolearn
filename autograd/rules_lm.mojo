@@ -17,8 +17,6 @@
 # "fwd[k]" layer k's LlamaBackwardStages / LlamaDeviceStages.
 #
 #   loss    v1 head: identical_ce_backward_into (L14-L16) -> tb.ce_dlogits
-#           (skipped under AFN_LM_HEAD_FUSE: the forward's fused row kernel
-#           already wrote dlogits)
 #           chunked v2 head: chunked_lm_head_v2_gemm_backward_into, per vocab
 #           chunk a GEMM and the dhidden / dweight kernels -> tb.d_h, tb.dw_lm
 #           (loss, head dA and head dB in one fused kernel set)
@@ -67,8 +65,7 @@
 # the layers is ONE contribution, written in place by its rule (no fill, no
 # scratch, no OP_AG_ACCUMULATE). The two consumers of a layer input (norm1
 # and the residual1 add) are joined inside the layer as the hand path does:
-# d_x = norm1_dx + d_residual1 (S36's bwd_add2_kernel, or the
-# _AFN_NORM1_RESID fusion), by the norm1 rule (writes_total); the residual
+# d_x = norm1_dx + d_residual1 (S36's bwd_add2_kernel), by the norm1 rule (writes_total); the residual
 # rule writes nothing. Inside a layer the order is the transformer lane's:
 # d(norm2.out) = gate + up (S9), d(norm1.out) = (q + k) + v (S32),
 # d_residual1 = norm2_dx + d(residual2) (S10-13). The embedding gradient is
@@ -100,7 +97,6 @@ from gemm.experiments.neural_switches import ROLE_HEAD
 from gemm.neural_backward import identical_gemm_backward_a_into, identical_gemm_backward_b_into
 from autograd.kernels.embedding import (
     identical_embedding_backward_into,
-    identical_embedding_backward_prerefused_into,
 )
 from embedding.checks.embedding_oracle import EmbConfig
 # TOMBSTONE: MOJOLEARN_NN50_OWNED_RUNS (owned embedding runs, opt-in arm, no A/B recorded) folded to False here
@@ -219,8 +215,6 @@ struct LmRules(BackwardRules):
     var vocab: Int
     var seed: FP
     var chunked: Bool
-    var dlogits_ready: Bool
-    var emb_prerefused: Bool
     var emb_plan: Int
     var x: _F32Ref
     var emb_w: _F32Ref
@@ -250,7 +244,7 @@ struct LmRules(BackwardRules):
     def __init__(
         out self, ctx: DeviceContext, var bsts: List[_BstRef], var fwds: List[_FwdRef], var eps: List[Float32],
         cos_tab: FP, sin_tab: FP, b: Int, l: Int, dm: Int, vocab: Int, seed: FP,
-        chunked: Bool, dlogits_ready: Bool, emb_prerefused: Bool, emb_plan: Int,
+        chunked: Bool, emb_plan: Int,
         x: _F32Ref, emb_w: _F32Ref, dw_emb: _F32Ref, lm_w: _F32Ref, dw_lm: _F32Ref, d_h: _F32Ref,
         logits: _F32Ref, ce_dlogits: _F32Ref, ce_weights: _F32Ref, ce_expo: _F32Ref, ce_denom: _F32Ref,
         ce_logp: _F32Ref, ce_max: _F32Ref, head_ws: _F32Ref, head_bwd_ws: _F32Ref,
@@ -269,8 +263,6 @@ struct LmRules(BackwardRules):
         self.vocab = vocab
         self.seed = seed
         self.chunked = chunked
-        self.dlogits_ready = dlogits_ready
-        self.emb_prerefused = emb_prerefused
         self.emb_plan = emb_plan
         self.x = x
         self.emb_w = emb_w
@@ -359,16 +351,10 @@ struct LmRules(BackwardRules):
         _same(gradients[0], self.dw_emb[], "the embedding weight gradient")
         var m = self.b * self.l
         var emb = EmbConfig.llama(self.vocab, self.dm)
-        if self.emb_prerefused:
-            identical_embedding_backward_prerefused_into(
-                self.ctx, self.dw_emb[], bst0.d_x, self.ids[], self.emb_counts[],
-                self.emb_run_begin[], self.emb_perm[], m, emb, self.emb_plan,
-            )
-        else:
-            identical_embedding_backward_into(
-                self.ctx, self.dw_emb[], bst0.d_x, self.ids[], self.emb_counts[],
-                self.emb_run_begin[], self.emb_perm[], m, emb, self.emb_plan,
-            )
+        identical_embedding_backward_into(
+            self.ctx, self.dw_emb[], bst0.d_x, self.ids[], self.emb_counts[],
+            self.emb_run_begin[], self.emb_perm[], m, emb, self.emb_plan,
+        )
 
     def _head(self, upstream: FP, gradients: List[FP]) raises:
         # forward logits [M, V] = h [M, DM] . lm_w [V, DM]^T (OP_NT): the hand
@@ -391,8 +377,6 @@ struct LmRules(BackwardRules):
         if Int(upstream) != Int(self.seed):
             raise Error("byte LM backward (autograd): the loss rule takes only the unit seed")
         _same(gradients[0], self.ce_dlogits[], "the logits gradient")
-        if self.dlogits_ready:
-            return  # AFN_LM_HEAD_FUSE: the forward's row kernel wrote dlogits
         var m = self.b * self.l
         identical_ce_backward_into(
             self.ctx, self.ce_weights[], self.ce_dlogits[], self.ce_expo[], self.ce_denom[],
@@ -456,8 +440,6 @@ def byte_backward_autograd(
     l: Int,
     vocab: Int,
     chunked: Bool,
-    dlogits_ready: Bool,
-    emb_prerefused: Bool,
     emb_plan: Int,
 ) raises:
     """The byte LM's whole backward on one tape: embedding gather, every
@@ -527,7 +509,7 @@ def byte_backward_autograd(
         eps.append(ws[k].eps)
     var rules = LmRules(
         ctx, bst_refs^, fwd_refs^, eps^, _fp(cos_tab), _fp(sin_tab), b, l, dm, vocab, one,
-        chunked, dlogits_ready, emb_prerefused, emb_plan,
+        chunked, emb_plan,
         _f32(x), _f32(emb_w), _f32(dw_emb), _f32(lm_w), _f32(dw_lm), _f32(d_h),
         _f32(logits), _f32(ce_dlogits), _f32(ce_weights), _f32(ce_expo), _f32(ce_denom),
         _f32(ce_logp), _f32(ce_max), _f32(head_ws), _f32(head_bwd_ws),

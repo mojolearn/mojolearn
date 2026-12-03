@@ -55,7 +55,7 @@ comptime THETA_SPEC_FAST = THETA_REG_FAST
 #: Here the series' 32-lane cell evaluates the four candidates (and the
 #: k + 1 initial / shrunk vertices) at once and every lane replays
 #: nelder_mead's decision on the broadcast values. Each accepted value is
-#: the serial objective on the same words (`_theta_sse_idn` below is
+#: the serial objective on the same words (`theta_sse_hoisted` is
 #: `theta_run_reg`'s error chain, add(mul) form), the decision is
 #: nm_steps' (no stall rule, no snapshot on IDENTICAL), so NO bit moves on
 #: NVIDIA, AMD or the host column (the host keeps the serial op_theta).
@@ -71,48 +71,8 @@ comptime THETA_SPEC_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 comptime THETA_SPEC = THETA_SPEC_FAST or THETA_SPEC_IDN
 
 
-@always_inline
-def _theta_sse_idn[DYN: Bool](
-    y: FP, n: Int, level0: Float32, alpha: Float32, theta: Float32, A0: Float32, B0: Float32, mean_y: Float32,
-) -> Float32:
-    """`theta_run_reg`'s return value (MOJOLEARN_IDN_NM_SPEC): its error
-    chain op for op (the add(mul) spellings, since SEQ_FMA was deleted 2026-10-11; which
-    `theta_sse_hoisted` writes as mul + add), nothing stored; A0, B0 and
-    mean_y are `theta_invariants`' words, the same chains theta_run_reg
-    runs."""
-    var y0 = ld(y, 0)
-    var k = sub(Float32(1.0), div(Float32(1.0), theta))
-    var An: Float32
-    var Bn: Float32
-    comptime if DYN:
-        An = y0
-        Bn = Float32(0.0)
-    else:
-        An = A0
-        Bn = B0
-    var oma = sub(Float32(1.0), alpha)
-    var lev = fma3(alpha, y0, mul(oma, level0))
-    var my = y0
-    var sse = Float32(0.0)
-    var pw = oma
-    for i in range(1, n):
-        var pw1 = mul(pw, oma)
-        var m = fma3(k, add(mul(An, pw), div(mul(Bn, sub(Float32(1.0), pw1)), alpha)), lev)
-        var yi = ld(y, i)
-        var ei = sub(yi, m)
-        if i >= 3:
-            sse = fma3(ei, ei, sse)
-        var lev2 = fma3(alpha, yi, mul(oma, lev))
-        comptime if DYN:
-            var my2 = div(fma3(Float32(i), my, yi), Float32(i + 1))
-            var b2 = div(add(mul(Float32(i - 1), Bn), div(mul(Float32(6.0), sub(yi, my)), Float32(i + 1))),
-                         Float32(i + 2))
-            Bn = b2
-            An = sub(my2, div(mul(b2, Float32(i + 2)), Float32(2.0)))
-            my = my2
-        lev = lev2
-        pw = pw1
-    return div(sse, mean_y)
+# One body (lane purge-neural, 2026-12-03): `_theta_sse_idn` was byte for byte `sequence/theta.mojo::theta_sse_hoisted`;
+# every column calls that one body, so no bit moves.
 
 
 @fieldwise_init
@@ -151,12 +111,6 @@ struct ThetaEv(ImplicitlyCopyable, Movable):
     def ev(self, x0: Float32, x1: Float32, x2: Float32) -> Float32:
         var p = self.params(x0, x1, x2)
         var mse: Float32
-        comptime if THETA_SPEC_IDN:
-            if self.dyn:
-                mse = _theta_sse_idn[True](self.y, self.n, p[0], p[1], p[2], self.hA, self.hB, self.hmean)
-            else:
-                mse = _theta_sse_idn[False](self.y, self.n, p[0], p[1], p[2], self.hA, self.hB, self.hmean)
-            return mse if mse > Float32(-1e10) else Float32(-1e10)
         if self.dyn:
             mse = theta_sse_hoisted[True](self.y, self.n, p[0], p[1], p[2], self.hA, self.hB, self.hmean)
         else:

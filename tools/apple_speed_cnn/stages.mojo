@@ -23,12 +23,10 @@ from x_cnn.device import (
     _conv_out,
     _im2col,
     _conv_relu_on_device,
-    TILED_ROWS,
     _tiled_grid,
     _LT,
     _LR,
 )
-from autograd.kernels.cnn import rows_bwd_tiled_kernel
 
 
 def fill_kernel(p: FP, n: Int32, salt: UInt32):
@@ -111,14 +109,7 @@ def block(ctx: DeviceContext, name: String, N: Int, C: Int, H: Int, OC: Int) rai
                 elif s == 3:
                     launch[relu_maxpool_fwd_at](ctx, fp(yconv), fp(pout), fp(pout), fp(pout), ip(di), ip(dpp), no)
                 elif s == 4:
-                    comptime if TILED_ROWS:
-                        var tg = _tiled_grid(N, OH * OH, OC)
-                        ctx.enqueue_function[rows_bwd_tiled_kernel](
-                            fp(g), fp(yconv), fp(grow), ip(di), ip(dpb), Int32(OH * OH), Int32(OC),
-                            grid_dim=(tg[0], tg[1], tg[2]), block_dim=(_LT, _LR, 1),
-                        )
-                    else:
-                        launch[pool_relu_rows_bwd_at](ctx, fp(g), fp(yconv), fp(grow), fp(grow), ip(di), ip(dpb), ny)
+                    launch[pool_relu_rows_bwd_at](ctx, fp(g), fp(yconv), fp(grow), fp(grow), ip(di), ip(dpb), ny)
                 elif s == 5:
                     launch[fill_one_at](ctx, fp(ones), fp(ones), fp(ones), fp(ones), ip(dp), ip(dp), rows)
                 elif s == 6:

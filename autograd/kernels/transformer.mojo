@@ -18,26 +18,19 @@ from core.device_arena import ArenaPtr, arena_buffer
 # lane afn-lm (2026-10-03): Apple FAST experiments, each False unless the
 # build is FAST, on Apple, and carries its own -D MOJOLEARN_AFN_LM_* define.
 # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_FUSE / MOJOLEARN_AFN26_LM_BWD_FUSE (Apple FAST opt-in, never promoted) folded to False
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 # here 2026-11-15 by lane/expdel2-24-neural; code recoverable at c15b52cbb4.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_BWD_FUSE.expdel2-24-neural.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-from training.byte_lm_afn import AFN_LM_BWD_FUSE, AFN_LM_BWD_NOSYNC
+from training.byte_lm_afn import AFN_LM_BWD_NOSYNC
 # TOMBSTONE: MOJOLEARN_AFN_LMGRAD_ALL, MOJOLEARN_AFN_LM_WGRAD_SPLIT, MOJOLEARN_AFN_LM_BWD_EPILOGUE and
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 # MOJOLEARN_AFN_LM_BWD_NORM1_RESID (Apple FAST block-backward arms, never measured) deleted 2026-11-15 by
 # lane/expdel2-24-neural with autograd/kernels/transformer_afn.mojo; code recoverable at d2c4643c6b.
 # TOMBSTONE: MOJOLEARN_AFN26_LM_WGRAD_SPLIT, MOJOLEARN_AFN26_LM_BWD_EPILOGUE, MOJOLEARN_AFN26_LM_BWD_NORM1_RESID,
 # MOJOLEARN_AFN26_LM_WGRAD_CAP8 and MOJOLEARN_AFN26_LM_WGRAD_MIN128 (their AFN26 aliases and split-K knobs) deleted
 # with them; code recoverable at d2c4643c6b.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# lane w2-lmgrad (2026-10-03): the block backward on the merged Apple FAST
-# GEMM; each False unless FAST, Apple, and its own -D MOJOLEARN_AFN_LM_* define
-# (or MOJOLEARN_AFN_LMGRAD_ALL). IDENTICAL compiles none of their arms.
-from autograd.kernels.transformer_afn import (
-    AFN_LM_BWD_NORM1_RESID,
-    AFN_LM_WGRAD_SPLIT,
-    afn_lm_wgrad_split_into,
-)
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 from core.step_phase import (
     StepPhaseClock,
     step_count_d2h,
@@ -94,12 +87,9 @@ from transformer.impl.llama.fused_attention import (
     fused_backward_launch,
     fused_backward_launch_estash_ran,
     fused_backward_launch_estash_report,
-    # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_ATTN_APPLE_ERECOMP opt-in arm
-    ATTN_APPLE_ESTASH_RECOMPUTE,
-    attention_estash_recompute_granted,
-    fused_backward_launch_erecomp_report,
 )
 from transformer.impl.llama.modeling_llama import (
+    gather_kv_head_kernel,
     ATTN_PATH_AUTO,
     ATTN_PATH_EAGER,
     timing_on,
@@ -414,67 +404,44 @@ comptime BWD_ANY_SABOTAGE = (
     or SAB_B_FANIN_ORDER_QKV_REVERSED
 )
 
-# lane w2-lmgrad (2026-10-03): the FAST Apple arms, never in a sabotage build.
-comptime _AFN_WGRAD = AFN_LM_WGRAD_SPLIT and not BWD_ANY_SABOTAGE
 # TOMBSTONE: MOJOLEARN_AFN_LM_BWD_EPILOGUE (arm of the deleted hand decoder-layer backward walk) deleted 2026-10-19 by 7b6862e3d; code recoverable at 7b6862e3d^.
 # Restore: git apply experiments/removed/LLAMA_DECODER_LAYER_BACKWARD_HAND_WALK.patch
 # TOMBSTONE: _AFN_WGRAD / _AFN_NORM1_RESID (MOJOLEARN_AFN_LM_WGRAD_SPLIT, MOJOLEARN_AFN_LM_BWD_NORM1_RESID) deleted
 # 2026-11-15 by lane/expdel2-24-neural; code recoverable at d2c4643c6b.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-comptime _AFN_NORM1_RESID = AFN_LM_BWD_NORM1_RESID and not BWD_ANY_SABOTAGE
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 
-#: Evidence-only control for pricing the pre-fusion RMSNorm backward. A
-#: normal build never defines it. Sabotage builds also retain the split
-#: spelling so each altered seam remains independently localized.
-comptime BWD_NORM_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM_SPLIT_TRIAL"
-]()
-comptime BWD_NORM_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM_FUSED_TRIAL"
-]()
+# TOMBSTONE: MOJOLEARN_BWD_NORM_SPLIT_TRIAL, MOJOLEARN_BWD_NORM_FUSED_TRIAL, MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL,
+# MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL, MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL, MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL (trial arms
+# forcing the split or the fused block-backward forms; no A/B recorded in four weeks) deleted 2026-12-03 by
+# lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_BWD_NORM_LEGACY_SHAPE_RULE (old exact-size dispatch B arm, no A/B recorded) deleted 2026-11-15
 # by lane/expdel2-24-neural; code recoverable at e7e660e1bc.
 # Restore: git apply experiments/removed/MOJOLEARN_BWD_NORM_LEGACY_SHAPE_RULE.patch
 
-comptime BWD_NORM2_RESIDUAL_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL"
-]()
-comptime BWD_NORM2_RESIDUAL_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL"
-]()
-comptime BWD_GATED_SILU_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL"
-]()
-comptime BWD_GATED_SILU_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL"
-]()
 #: lane ag-transformer: whether stages 4-6 run fused, read by the autograd
 #: SwiGLU rule (`autograd/rules_transformer.mojo`); the hand walk that once
 #: spelled it inline is deleted (docs/TOMBSTONES.md).
 comptime BWD_FUSE_GATED_SILU = (
-    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or AFN_LM_BWD_FUSE)
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and (
         TARGET_COLUMN == COLUMN_APPLE
         or TARGET_COLUMN == COLUMN_NVIDIA
         or TARGET_COLUMN == COLUMN_AMD
-        or BWD_GATED_SILU_FUSED_TRIAL
     )
     and not BWD_ANY_SABOTAGE
-    and not BWD_GATED_SILU_SPLIT_TRIAL
 )
 #: lane ag-pass1-launches: whether stages 10-13 run the fused residual, read
 #: by the autograd RMSNorm rule (`autograd/rules_transformer.mojo`); the hand
 #: walk that once spelled it inline is deleted (docs/TOMBSTONES.md).
 comptime BWD_FUSE_NORM2_RESIDUAL = (
-    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or AFN_LM_BWD_FUSE)
+    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     and (
         TARGET_COLUMN == COLUMN_APPLE
         or TARGET_COLUMN == COLUMN_NVIDIA
         or TARGET_COLUMN == COLUMN_AMD
-        or BWD_NORM2_RESIDUAL_FUSED_TRIAL
     )
-    and not BWD_NORM2_RESIDUAL_SPLIT_TRIAL
 )
 
 
@@ -1703,27 +1670,8 @@ def bwd_gather_ctx_head_kernel(
     dst.unsafe_store(i, dctx.unsafe_load((bb * l + t) * nh * hd + h * hd + d))
 
 
-def bwd_gather_kv_head_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    cache: MutPointer[Float32, MutAnyOrigin],
-    s_in: Int32,
-    nkv_in: Int32,
-    hd_in: Int32,
-    bb_in: Int32,
-    kvh_in: Int32,
-):
-    """One kv head's `[S, head_dim]` block. `repeat_kv` is the
-    `kvh = h // n_rep` the CALLER passes: an index map, never a materialized
-    expansion (contract DEVIATION 813)."""
-    var s = Int(s_in)
-    var nkv = Int(nkv_in)
-    var hd = Int(hd_in)
-    var bb = Int(bb_in)
-    var kvh = Int(kvh_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= s * hd:
-        return
-    dst.unsafe_store(i, cache.unsafe_load((bb * nkv + kvh) * s * hd + i))
+# One body (lane purge-neural, 2026-12-03): bwd_gather_kv_head_kernel was byte for byte
+# modeling_llama.gather_kv_head_kernel; the backward launches that kernel (same copy, no bit moves).
 
 
 def bwd_scatter_head_ls_kernel(
@@ -1975,9 +1923,6 @@ def _route_b(
     # lane w2-lmgrad WGRAD_SPLIT (FAST + Apple + define only): the weight
     # gradient, whose `k'` is the token count and whose output is small,
     # on the split-K simdgroup route; falls through when it does not split.
-    comptime if _AFN_WGRAD:
-        if _afn_wgrad(ctx, out_buf, dc, other, call):
-            return
     if call[4] == BWD_DC_LEFT:
         workspace.run(
             ctx, out_buf, dc, other, call[1], call[2], call[3], call[0]
@@ -1985,34 +1930,6 @@ def _route_b(
         return
     workspace.run(
         ctx, out_buf, other, dc, call[1], call[2], call[3], call[0]
-    )
-
-
-# lane w2-lmgrad (2026-10-03): FAST + Apple helpers, reached only from
-# `comptime if _AFN_*` arms; IDENTICAL never instantiates them.
-
-
-def _afn_ptr(mut buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutAnyOrigin]:
-    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-
-def _afn_wgrad(
-    ctx: DeviceContext,
-    mut out_buf: DeviceBuffer[DType.float32],
-    mut dc: DeviceBuffer[DType.float32],
-    mut other: DeviceBuffer[DType.float32],
-    call: Tuple[Int, Int, Int, Int, Int],
-) raises -> Bool:
-    """`_route_b`'s product (`call` from `gemm_backward_b_call`) on the
-    split-K route (WGRAD_SPLIT). False when it does not serve it."""
-    if call[4] == BWD_DC_LEFT:
-        return afn_lm_wgrad_split_into(
-            ctx, _afn_ptr(out_buf), _afn_ptr(dc), _afn_ptr(other),
-            call[1], call[2], call[3], call[0],
-        )
-    return afn_lm_wgrad_split_into(
-        ctx, _afn_ptr(out_buf), _afn_ptr(other), _afn_ptr(dc),
-        call[1], call[2], call[3], call[0],
     )
 
 
@@ -2446,7 +2363,7 @@ def bwd_attention_weight_grad(
                 block_dim=(BWD_TPB, 1, 1),
             )
             step_count_launch()
-            ctx.enqueue_function[bwd_gather_kv_head_kernel](
+            ctx.enqueue_function[gather_kv_head_kernel](
                 bst.head_b.unsafe_ptr(),
                 fwd.v_cache.unsafe_ptr(),
                 Int32(s),
@@ -2525,7 +2442,7 @@ def bwd_attention_grads(
                     block_dim=(BWD_TPB, 1, 1),
                 )
                 step_count_launch()
-                ctx.enqueue_function[bwd_gather_kv_head_kernel](
+                ctx.enqueue_function[gather_kv_head_kernel](
                     bst.head_b.unsafe_ptr(),
                     fwd.k_cache.unsafe_ptr(),
                     Int32(s),
@@ -2955,19 +2872,6 @@ def bwd_attention_dispatch(
                 )
                 estash_done = True
         # (Sweep 2026-11-15: the ATTN_APPLE_ESTASH_RECOMPUTE arm (False on every build) removed.)
-        # RESTORED 2026-11-15 (lane/restore-apple-fast-neural): MOJOLEARN_ATTN_APPLE_ERECOMP opt-in arm back, default off.
-        comptime if ATTN_APPLE_ESTASH_RECOMPUTE:
-            # lane/neural-apple2: a process denied the kept stashes
-            # recomputes this layer's (fused_attention.mojo,
-            # ATTN_APPLE_ESTASH_RECOMPUTE); same bits, one extra forward.
-            if not estash_done and attention_estash_recompute_granted():
-                status = fused_backward_launch_erecomp_report(
-                    ctx, bst.attn_zdot, bst.d_q_rope, bst.d_k_cache, bst.d_v_cache,
-                    fwd.q_rope, bst.d_attn_ctx, fwd.k_cache, fwd.v_cache, fwd.amax,
-                    fwd.denom, b, l, nh, nkv, hd, s, pos0, key_lo, window, scale,
-                    bst.attn_repaired,
-                )
-                estash_done = True
         if not estash_done:
             status = fused_backward_launch(
                 ctx, bst.attn_zdot, bst.d_q_rope, bst.d_k_cache, bst.d_v_cache,
@@ -3029,9 +2933,6 @@ def _bwd_rms_norm_kernels[which: Int](
     (DEVIATION 851 becoming DEVIATION 1410). Its `k'` is `M`, THE TOKEN
     COUNT, so this output is not batch-composition invariant and the gate
     asserts that it MOVES."""
-    comptime assert not (BWD_NORM_SPLIT_TRIAL and BWD_NORM_FUSED_TRIAL), (
-        "RMSNorm backward trial cannot force both split and fused paths"
-    )
     # DEVIATION 2630: `which` picks this call site's timer names at
     # compile time (1 the input norm, 2 the post-attention norm, 0 any
     # other caller) and nothing else; the ticks exist only under
@@ -3059,8 +2960,7 @@ def _bwd_rms_norm_kernels[which: Int](
     step_count_launch()
     comptime if (
         BWD_ANY_SABOTAGE
-        or BWD_NORM_SPLIT_TRIAL
-        or (GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not AFN_LM_BWD_FUSE)
+        or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
     ):
         ctx.enqueue_function[bwd_norm_dh_kernel](
             dh.unsafe_ptr(), dy.unsafe_ptr(), weight.unsafe_ptr(), Int32(m),
@@ -3086,12 +2986,9 @@ def _bwd_rms_norm_kernels[which: Int](
         # shape or feature threshold. Unknown hardware conservatively splits.
         # No timing qualification is implied by removing the old size rule.
         var use_fused = False
-        comptime if BWD_NORM_FUSED_TRIAL:
-            use_fused = True  # explicit experiment really forces the row owner
-        else:
-            # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
-            var units = attn_device_units(ctx)
-            use_fused = units > 0 and dot_blocks >= 2 * units
+        # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
+        var units = attn_device_units(ctx)
+        use_fused = units > 0 and dot_blocks >= 2 * units
         if use_fused:
             ctx.enqueue_function[bwd_norm_dh_dot_kernel](
                 dh.unsafe_ptr(), dot_out.unsafe_ptr(), rstd.unsafe_ptr(),
@@ -3226,15 +3123,6 @@ def bwd_rms_norm_routed[which: Int](
         residual_out, residual_branch, fuse_residual, m, dm, eps,
     )
     var pc = StepPhaseClock(ctx)
-    # lane w2-lmgrad WGRAD_SPLIT (FAST + Apple + define only): `ones . dprod`
-    # at (1, dm, M) is a weight gradient over the tokens too; split-K, no
-    # env read, no workspace.
-    comptime if _AFN_WGRAD:
-        if afn_lm_wgrad_split_into(
-            ctx, _afn_ptr(dw_out), _afn_ptr(ones), _afn_ptr(dprod), 1, dm, m, OP_NN
-        ):
-            _bwd_rms_norm_dw_tick[which](ctx, pc)
-            return
     workspace.run(ctx, dw_out, ones, dprod, 1, dm, m, OP_NN)
     _bwd_rms_norm_dw_tick[which](ctx, pc)
 

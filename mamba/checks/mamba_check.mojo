@@ -1624,9 +1624,6 @@ def clause_e(
 # case that can, and it is the one that certifies the permutation.
 
 
-comptime CORPUS_DIR = "checks/native_tests/fixtures/mamba"
-
-
 def write_f32(path: String, values: List[Float32]) raises:
     """Raw little-endian float32, the format `tools/mamba_corpus_check.py`
     reads with `np.fromfile(dtype="<f4")`."""

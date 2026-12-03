@@ -15,7 +15,6 @@ from autograd.spectral_api import spx_transform, spx_name, SPX_FFT, SPX_IRFFT, S
 from autograd.spectral_afno import afno2d_forward
 
 comptime OPS_SPX_FFT = 260
-comptime OPS_SPX_IFFT = 261
 comptime OPS_SPX_RFFT = 262
 comptime OPS_SPX_IRFFT = 263
 comptime OPS_SPX_AFNO2D = 264

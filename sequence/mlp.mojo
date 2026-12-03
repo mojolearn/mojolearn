@@ -76,13 +76,9 @@ comptime MLP_LOSSBLOCK = MLP_BLOCKED_FOLDS
 # The pass-3 row-block body stays as mlp_loss_block[False] (sequence/mlp_fit.mojo), which
 # autograd/checks/lossblock_cases.mojo runs beside the default as its same-words reference.
 comptime MLP_LB_ROWS = MLP_LOSSBLOCK
-# NI52 scheduling-only subarm: leave the exact epoch Feistel mapping intact,
-# but construct even the no-shuffle identity order on the selected executor.
-# Avoid the otherwise unused host N-row permutation initialization. Default
-# OFF, includes host executor; no convergence/identity/performance evidence yet.
-comptime MLP_DEVICE_EPOCH_ORDER = MLP_EPOCH_DEV and is_defined[
-    "MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER"
-]()
+# TOMBSTONE: MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER (NI52 scheduling-only opt-in subarm, no A/B recorded in four weeks) deleted
+# 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER.purge-neural.patch
 comptime MLP_L2_BLOCK = AF_NORM_BLOCK
 comptime MLP_ROW_BLOCK = 256
 
@@ -504,10 +500,6 @@ def op_mlp_perm(t: Int, a: Args):
     on the two i1-bit halves of t, cycle-walked into [0, i0) (x_cnn/ops.mojo
     `epoch_rows_at`, the same function); i2..i5 the 64-bit key as 16-bit
     words, low first. Integers only: the same row on every column."""
-    comptime if MLP_DEVICE_EPOCH_ORDER:
-        if a.i6 != 0:
-            st(a.p0, t, Float32(t))
-            return
     var n = UInt32(a.i0)
     var h = UInt32(a.i1)
     var mask = (UInt32(1) << UInt32(h)) - UInt32(1)

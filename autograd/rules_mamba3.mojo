@@ -101,9 +101,6 @@ from mamba.impl.modules.mamba3 import (
     mamba3_block_forward,
 )
 from autograd.kernels.mamba3 import (
-    AFN_M3_BWD_CHUNK,
-    afn_m3_theta_chunks,
-    mamba3_afn_backward_angle_into,
     mamba3_backward_gate_skip_into,
     mamba3_backward_qkdot_into,
     mamba3_backward_s16_s15_into,
@@ -127,13 +124,11 @@ from autograd.kernels.mamba3 import (
     mamba3_backward_block_norm_into,
 )
 from mamba.impl.modeling.modeling_mamba import mamba_download, mamba_upload, mamba_zeros
-from core.device_arena import DeviceArena
 from autograd.kernels.mamba3_prefill import (
     IDN_M3_BWD_SKIP_DEAD,
     Mamba3DeviceGradients,
     Mamba3PrefillGradients,
-    _AfnM3Arena,
-    _m3_scratch,
+    M3KeepAlive,
     _mtick,
 )
 # `-D MOJOLEARN_MAMBA_TIMING`: the Mamba timing ticks (DIAGNOSTIC). Was an
@@ -166,8 +161,6 @@ comptime M3_GATE = 76
 comptime M3_PROJ_OUT = 77
 #: y = x + O recorded as a launch-free node (see the header)
 comptime M3_RESID = 78
-comptime M3_TAG_FIRST = M3_NORM
-comptime M3_TAG_LAST = 87
 #: the nine weights in Mamba3DeviceWeights / registry order
 comptime M3_BLOCK_WEIGHTS = 9
 
@@ -218,9 +211,8 @@ struct Mamba3TapeScratch(Movable):
     """Every intermediate the hand walk allocates for one block backward
     (other than the four node gradients of Mamba3TapeBlock and the ten
     gradients the tape hands over), allocated as the walk allocates them:
-    zeroed, views of the pass's own arena under
-    MOJOLEARN_AFN_MAMBA3_BWD_ARENA. Field names are the walk's locals."""
-    var arena: _AfnM3Arena
+    zeroed. Field names are the walk's locals."""
+    var arena: M3KeepAlive
     var workspace: DeviceBuffer[DType.float32]
     var ones: DeviceBuffer[DType.float32]
     # D2
@@ -310,10 +302,8 @@ struct Mamba3TapeScratch(Movable):
 
     def __init__(
         out self, ctx: DeviceContext, b: Int, l: Int, dims: Mamba3Dims, nc: Int,
-        owner: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]] = None,
     ) raises:
-        var arena = _AfnM3Arena(owner)
-        var own = arena.own()
+        var arena = M3KeepAlive()
         var m = b * l
         var nh = dims.nheads
         var tail_cells = m * dims.d_inner
@@ -324,90 +314,90 @@ struct Mamba3TapeScratch(Movable):
         var chunk_state_cells = b * nc * nh * M3_HEADDIM * M3_D_STATE
         var initial_state_cells = b * nh * M3_HEADDIM * M3_D_STATE
         self.workspace = mamba_zeros(ctx, mamba3_backward_workspace_max_floats(dims, m))
-        var ones = _m3_scratch(own, ctx, mamba3_backward_ones_floats(m))
+        var ones = mamba_zeros[False](ctx, mamba3_backward_ones_floats(m))
         ones.enqueue_fill(Float32(1.0))
         self.ones = ones^
-        self.d_z = _m3_scratch(own, ctx, tail_cells)
-        self.d_v = _m3_scratch(own, ctx, tail_cells)
-        self.d_qkdot = _m3_scratch(own, ctx, head_cells)
-        self.d_d_product = _m3_scratch(own, ctx, head_cells)
-        self.d_b_qk = _m3_scratch(own, ctx, state_cells)
-        self.d_c_qk = _m3_scratch(own, ctx, state_cells)
-        self.d_b_bias_qk = _m3_scratch(own, ctx, state_cells)
-        self.d_c_bias_qk = _m3_scratch(own, ctx, state_cells)
-        self.d_gamma_qk = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_qk = _m3_scratch(own, ctx, head_cells)
-        self.d_trap_qk = _m3_scratch(own, ctx, head_cells)
-        self.d_q_s16 = _m3_scratch(own, ctx, state_cells)
-        self.d_ks_s16 = _m3_scratch(own, ctx, state_cells)
-        self.d_v_s16 = _m3_scratch(own, ctx, tail_cells)
-        self.d_krot_s15 = _m3_scratch(own, ctx, state_cells)
-        self.d_scale_s15 = _m3_scratch(own, ctx, head_cells)
-        self.d_value_total = _m3_scratch(own, ctx, tail_cells)
-        self.d_gamma_scale = _m3_scratch(own, ctx, head_cells)
-        self.d_beta_scale = _m3_scratch(own, ctx, head_cells)
-        self.d_qraw_rot = _m3_scratch(own, ctx, state_cells)
-        self.d_kraw_rot = _m3_scratch(own, ctx, state_cells)
-        self.d_theta_rot = _m3_scratch(own, ctx, theta_cells)
-        self.d_b_total = _m3_scratch(own, ctx, state_cells)
-        self.d_c_total = _m3_scratch(own, ctx, state_cells)
-        self.d_gamma_total = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_total = _m3_scratch(own, ctx, head_cells)
-        self.d_trap_total = _m3_scratch(own, ctx, head_cells)
-        self.d_angle_rate = _m3_scratch(own, ctx, theta_cells)
-        self.d_angle_raw = _m3_scratch(own, ctx, m * M3_NUM_ROPE_ANGLES)
-        self.d_dt_angle = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_available = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_raw = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_bias_rows = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_bias = _m3_scratch(own, ctx, nh)
-        self.d_seg = _m3_scratch(own, ctx, seg_cells)
-        self.d_adt_seg = _m3_scratch(own, ctx, head_cells)
-        self.d_a_seg = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_seg = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_with_seg = _m3_scratch(own, ctx, head_cells)
-        self.d_state_direct = _m3_scratch(own, ctx, chunk_state_cells)
-        self.d_state_total = _m3_scratch(own, ctx, chunk_state_cells)
-        self.d_initial_state = _m3_scratch(own, ctx, initial_state_cells)
-        self.d_q17 = _m3_scratch(own, ctx, state_cells)
-        self.d_dacs_read17 = _m3_scratch(own, ctx, head_cells)
-        self.d_k17 = _m3_scratch(own, ctx, state_cells)
-        self.d_v17 = _m3_scratch(own, ctx, tail_cells)
-        self.d_dacs_rec17 = _m3_scratch(own, ctx, head_cells)
-        self.d_q_join = _m3_scratch(own, ctx, state_cells)
-        self.d_k_join = _m3_scratch(own, ctx, state_cells)
-        self.d_v_join = _m3_scratch(own, ctx, tail_cells)
-        self.d_dacs_join = _m3_scratch(own, ctx, head_cells)
-        self.d_krot_join = _m3_scratch(own, ctx, state_cells)
-        self.d_scale_join = _m3_scratch(own, ctx, head_cells)
-        self.d_qraw_join = _m3_scratch(own, ctx, state_cells)
-        self.d_kraw_join = _m3_scratch(own, ctx, state_cells)
-        self.d_theta_join = _m3_scratch(own, ctx, theta_cells)
-        self.d_adt_from_dacs = _m3_scratch(own, ctx, head_cells)
-        self.d_adt_join = _m3_scratch(own, ctx, head_cells)
-        self.d_a_join = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_join_adt = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_join_scratch = _m3_scratch(own, ctx, head_cells)
-        self.zero_dt = _m3_scratch(own, ctx, head_cells)
-        self.d_a_raw_join = _m3_scratch(own, ctx, head_cells)
-        self.d_b_join = _m3_scratch(own, ctx, state_cells)
-        self.d_c_join = _m3_scratch(own, ctx, state_cells)
-        self.d_gamma_join = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_join_current = _m3_scratch(own, ctx, head_cells)
-        self.d_trap_join = _m3_scratch(own, ctx, head_cells)
-        self.d_beta_join = _m3_scratch(own, ctx, head_cells)
-        self.d_angle_rate_join = _m3_scratch(own, ctx, theta_cells)
-        self.d_angle_raw_join = _m3_scratch(own, ctx, m * M3_NUM_ROPE_ANGLES)
-        self.d_dt_angle_join = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_join_base = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_join_available = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_raw_join = _m3_scratch(own, ctx, head_cells)
-        self.d_dt_bias_rows_join = _m3_scratch(own, ctx, head_cells)
-        self.d_b_raw = _m3_scratch(own, ctx, m * M3_D_STATE)
-        self.d_c_raw = _m3_scratch(own, ctx, m * M3_D_STATE)
-        self.d_bw_rows = _m3_scratch(own, ctx, m * M3_D_STATE)
-        self.d_cw_rows = _m3_scratch(own, ctx, m * M3_D_STATE)
-        self.d_norm_w_rows = _m3_scratch(own, ctx, m * dims.d_model)
+        self.d_z = mamba_zeros[False](ctx, tail_cells)
+        self.d_v = mamba_zeros[False](ctx, tail_cells)
+        self.d_qkdot = mamba_zeros[False](ctx, head_cells)
+        self.d_d_product = mamba_zeros[False](ctx, head_cells)
+        self.d_b_qk = mamba_zeros[False](ctx, state_cells)
+        self.d_c_qk = mamba_zeros[False](ctx, state_cells)
+        self.d_b_bias_qk = mamba_zeros[False](ctx, state_cells)
+        self.d_c_bias_qk = mamba_zeros[False](ctx, state_cells)
+        self.d_gamma_qk = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_qk = mamba_zeros[False](ctx, head_cells)
+        self.d_trap_qk = mamba_zeros[False](ctx, head_cells)
+        self.d_q_s16 = mamba_zeros[False](ctx, state_cells)
+        self.d_ks_s16 = mamba_zeros[False](ctx, state_cells)
+        self.d_v_s16 = mamba_zeros[False](ctx, tail_cells)
+        self.d_krot_s15 = mamba_zeros[False](ctx, state_cells)
+        self.d_scale_s15 = mamba_zeros[False](ctx, head_cells)
+        self.d_value_total = mamba_zeros[False](ctx, tail_cells)
+        self.d_gamma_scale = mamba_zeros[False](ctx, head_cells)
+        self.d_beta_scale = mamba_zeros[False](ctx, head_cells)
+        self.d_qraw_rot = mamba_zeros[False](ctx, state_cells)
+        self.d_kraw_rot = mamba_zeros[False](ctx, state_cells)
+        self.d_theta_rot = mamba_zeros[False](ctx, theta_cells)
+        self.d_b_total = mamba_zeros[False](ctx, state_cells)
+        self.d_c_total = mamba_zeros[False](ctx, state_cells)
+        self.d_gamma_total = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_total = mamba_zeros[False](ctx, head_cells)
+        self.d_trap_total = mamba_zeros[False](ctx, head_cells)
+        self.d_angle_rate = mamba_zeros[False](ctx, theta_cells)
+        self.d_angle_raw = mamba_zeros[False](ctx, m * M3_NUM_ROPE_ANGLES)
+        self.d_dt_angle = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_available = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_raw = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_bias_rows = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_bias = mamba_zeros[False](ctx, nh)
+        self.d_seg = mamba_zeros[False](ctx, seg_cells)
+        self.d_adt_seg = mamba_zeros[False](ctx, head_cells)
+        self.d_a_seg = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_seg = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_with_seg = mamba_zeros[False](ctx, head_cells)
+        self.d_state_direct = mamba_zeros[False](ctx, chunk_state_cells)
+        self.d_state_total = mamba_zeros[False](ctx, chunk_state_cells)
+        self.d_initial_state = mamba_zeros[False](ctx, initial_state_cells)
+        self.d_q17 = mamba_zeros[False](ctx, state_cells)
+        self.d_dacs_read17 = mamba_zeros[False](ctx, head_cells)
+        self.d_k17 = mamba_zeros[False](ctx, state_cells)
+        self.d_v17 = mamba_zeros[False](ctx, tail_cells)
+        self.d_dacs_rec17 = mamba_zeros[False](ctx, head_cells)
+        self.d_q_join = mamba_zeros[False](ctx, state_cells)
+        self.d_k_join = mamba_zeros[False](ctx, state_cells)
+        self.d_v_join = mamba_zeros[False](ctx, tail_cells)
+        self.d_dacs_join = mamba_zeros[False](ctx, head_cells)
+        self.d_krot_join = mamba_zeros[False](ctx, state_cells)
+        self.d_scale_join = mamba_zeros[False](ctx, head_cells)
+        self.d_qraw_join = mamba_zeros[False](ctx, state_cells)
+        self.d_kraw_join = mamba_zeros[False](ctx, state_cells)
+        self.d_theta_join = mamba_zeros[False](ctx, theta_cells)
+        self.d_adt_from_dacs = mamba_zeros[False](ctx, head_cells)
+        self.d_adt_join = mamba_zeros[False](ctx, head_cells)
+        self.d_a_join = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_join_adt = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_join_scratch = mamba_zeros[False](ctx, head_cells)
+        self.zero_dt = mamba_zeros[False](ctx, head_cells)
+        self.d_a_raw_join = mamba_zeros[False](ctx, head_cells)
+        self.d_b_join = mamba_zeros[False](ctx, state_cells)
+        self.d_c_join = mamba_zeros[False](ctx, state_cells)
+        self.d_gamma_join = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_join_current = mamba_zeros[False](ctx, head_cells)
+        self.d_trap_join = mamba_zeros[False](ctx, head_cells)
+        self.d_beta_join = mamba_zeros[False](ctx, head_cells)
+        self.d_angle_rate_join = mamba_zeros[False](ctx, theta_cells)
+        self.d_angle_raw_join = mamba_zeros[False](ctx, m * M3_NUM_ROPE_ANGLES)
+        self.d_dt_angle_join = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_join_base = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_join_available = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_raw_join = mamba_zeros[False](ctx, head_cells)
+        self.d_dt_bias_rows_join = mamba_zeros[False](ctx, head_cells)
+        self.d_b_raw = mamba_zeros[False](ctx, m * M3_D_STATE)
+        self.d_c_raw = mamba_zeros[False](ctx, m * M3_D_STATE)
+        self.d_bw_rows = mamba_zeros[False](ctx, m * M3_D_STATE)
+        self.d_cw_rows = mamba_zeros[False](ctx, m * M3_D_STATE)
+        self.d_norm_w_rows = mamba_zeros[False](ctx, m * dims.d_model)
         self.arena = arena^
 
 
@@ -423,13 +413,9 @@ struct Mamba3TapeBlock(Movable):
     var d_gate: DeviceBuffer[DType.float32]
     var scratch: Optional[Mamba3TapeScratch]
     var tk: Int
-    #: the owner's arena for the scratch (the Samba session's `m3_arena`,
-    #: resolved once where the session builds its blocks; None without one)
-    var arena: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]]
 
     def __init__(
         out self, ctx: DeviceContext, b: Int, l: Int, dims: Mamba3Dims,
-        arena: Optional[UnsafePointer[DeviceArena, MutUntrackedOrigin]] = None,
     ) raises:
         var m = b * l
         self.d_norm = mamba_zeros[False](ctx, m * dims.d_model)
@@ -438,7 +424,6 @@ struct Mamba3TapeBlock(Movable):
         self.d_gate = mamba_zeros[False](ctx, m * dims.d_inner)
         self.scratch = None
         self.tk = 0
-        self.arena = arena
 
 
 comptime M3WeightsRef = MutPointer[Mamba3DeviceWeights, MutUntrackedOrigin]
@@ -576,7 +561,7 @@ struct Mamba3Rules(BackwardRules):
         if blk.scratch:
             raise Error("mamba3 backward (autograd): the block's scratch is still held")
         blk.tk = Int(perf_counter_ns())
-        blk.scratch = Mamba3TapeScratch(ctx, self.b, self.l, dims, st.nc, blk.arena)
+        blk.scratch = Mamba3TapeScratch(ctx, self.b, self.l, dims, st.nc)
         ref S = blk.scratch.value()
         var d_output = _m3_view(ctx, upstream, m * dims.d_model)
         var d_weight = _m3_view(ctx, gradients[1], rows[1] * cols[1])
@@ -626,7 +611,6 @@ struct Mamba3Rules(BackwardRules):
         _m3_same(upstream, blk.d_skip, "the skip output gradient")
         _m3_same(gradients[0], blk.d_in_proj, "the in_proj output gradient")
         ref S = blk.scratch.value()
-        var own = S.arena.own()
         var d_dt_bias_join = _m3_view(ctx, gradients[1], rows[1] * cols[1])
         var d_bw = _m3_view(ctx, gradients[2], rows[2] * cols[2])
         var d_cw = _m3_view(ctx, gradients[3], rows[3] * cols[3])
@@ -664,20 +648,12 @@ struct Mamba3Rules(BackwardRules):
                 S.d_dt_qk, S.d_trap_qk, S.d_beta_scale, st.dt_work, st.sig_work, b, l, dims,
             )
             _mtick(ctx, self.ton, blk.tk, "join_current")
-            comptime if AFN_M3_BWD_CHUNK:
-                var afn_sums = _m3_scratch(own, ctx, b * nh * M3_NUM_ROPE_ANGLES * afn_m3_theta_chunks(l))
-                mamba3_afn_backward_angle_into(
-                    ctx, S.d_angle_rate, S.d_angle_raw, S.d_dt_angle, S.d_theta_rot,
-                    st.dt_work, st.in_proj, afn_sums, b, l, dims,
-                )
-                S.arena.keep.append(afn_sums^)
-            else:
-                var sums_rot = _m3_scratch(own, ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
-                mamba3_backward_angle_into(
-                    ctx, S.d_angle_rate, S.d_angle_raw, S.d_dt_angle, S.d_theta_rot,
-                    st.dt_work, st.in_proj, b, l, dims, sums_rot,
-                )
-                S.arena.keep.append(sums_rot^)
+            var sums_rot = mamba_zeros[False](ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
+            mamba3_backward_angle_into(
+                ctx, S.d_angle_rate, S.d_angle_raw, S.d_dt_angle, S.d_theta_rot,
+                st.dt_work, st.in_proj, b, l, dims, sums_rot,
+            )
+            S.arena.keep.append(sums_rot^)
             _mtick(ctx, self.ton, blk.tk, "angle")
             mamba3_backward_dt_partial_into(
                 ctx, S.d_dt_available, S.d_dt_raw, S.d_dt_bias_rows, S.d_dt_total, S.d_dt_angle,
@@ -742,20 +718,12 @@ struct Mamba3Rules(BackwardRules):
             S.d_dt_qk, S.d_trap_qk, S.d_beta_join, st.dt_work, st.sig_work, b, l, dims,
         )
         _mtick(ctx, self.ton, blk.tk, "join_current")
-        comptime if AFN_M3_BWD_CHUNK:
-            var afn_sums = _m3_scratch(own, ctx, b * nh * M3_NUM_ROPE_ANGLES * afn_m3_theta_chunks(l))
-            mamba3_afn_backward_angle_into(
-                ctx, S.d_angle_rate_join, S.d_angle_raw_join, S.d_dt_angle_join, S.d_theta_join,
-                st.dt_work, st.in_proj, afn_sums, b, l, dims,
-            )
-            S.arena.keep.append(afn_sums^)
-        else:
-            var sums_join = _m3_scratch(own, ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
-            mamba3_backward_angle_into(
-                ctx, S.d_angle_rate_join, S.d_angle_raw_join, S.d_dt_angle_join, S.d_theta_join,
-                st.dt_work, st.in_proj, b, l, dims, sums_join,
-            )
-            S.arena.keep.append(sums_join^)
+        var sums_join = mamba_zeros[False](ctx, mamba3_angle_suffix_sums_cells(b, l, nh))
+        mamba3_backward_angle_into(
+            ctx, S.d_angle_rate_join, S.d_angle_raw_join, S.d_dt_angle_join, S.d_theta_join,
+            st.dt_work, st.in_proj, b, l, dims, sums_join,
+        )
+        S.arena.keep.append(sums_join^)
         _mtick(ctx, self.ton, blk.tk, "angle")
         mamba3_backward_join_two_into(ctx, S.d_dt_join_base, S.d_dt_join_current, S.d_dt_join_adt, head_cells)
         _mtick(ctx, self.ton, blk.tk, "join_two")
@@ -830,7 +798,6 @@ struct Mamba3Rules(BackwardRules):
         _mtick(ctx, self.ton, blk.tk, "reduce")
         # the walk's closing synchronize: every launch above read the scratch
         ctx.synchronize()
-        S.arena.close()
         blk.scratch = None
 
 

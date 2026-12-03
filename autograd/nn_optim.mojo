@@ -125,8 +125,6 @@ comptime NN_SAB_SCHED = is_defined["MOJOLEARN_NN_OPTIM_SABOTAGE_SCHED"]()
 #: argument words of a schedule (compile's sched_args, the fit's float tail, the checkpoint record)
 comptime NN_SCHED_ARGS = 8
 
-#: LAMB flag bits (sequence/ops_impl.mojo lamb_step_impl)
-comptime NN_LAMB_TRUST_CLIP = 1
 comptime NN_LAMB_ALWAYS_ADAPT = 2
 comptime NN_LAMB_GRAD_AVERAGING = 4
 comptime NN_LAMB_BIAS_CORRECTION = 8

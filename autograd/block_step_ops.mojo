@@ -1331,8 +1331,7 @@ def _m1_held_take(ctx: DeviceContext, mut sc: BlockStepScratch, e: Int, b: Int, 
                 # ONE fill: every stage view's zeros (the arena's own
                 # constructor fill), in stream order, no wait
                 sc.m1[e].held_arena.value().base.enqueue_fill(Float32(0.0))
-            else:
-                prev.rezero()
+            # (no arena: every route writes every stage whole; nothing to refill)
             return prev^
         sc.make_room(ctx)
         sc.parked_m1.append(prev^)

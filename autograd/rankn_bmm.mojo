@@ -42,9 +42,6 @@ from autograd.rankn_bmm_ops import OP_RN_BMM, RNB_HEAD, RNB_REC
 
 # custom tags of this lane: 152..159 (plan section 7)
 comptime RN_BMM = 152
-comptime RNB_TAG_FIRST = 152
-comptime RNB_TAG_LAST = 159
-
 comptime _I32_MAX = 2147483647
 
 

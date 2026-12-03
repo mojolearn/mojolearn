@@ -77,7 +77,6 @@ comptime GNN_READ_NORM = 2
 #: mesh_block's operand layout: 11 graph tensors, then per MLP six weights (W1, b1, W2, b2, ln_weight, ln_bias):
 #: five embedders, three grid-to-mesh MLPs, two per processor step, two mesh-to-grid MLPs, then the output MLP's four.
 comptime GNN_MESH_DATA = 11
-comptime GNN_MLP_WORDS = 6
 comptime GNN_MESH_FIXED = 64
 
 # torch.nn.SELU's constants
@@ -85,17 +84,6 @@ comptime _SELU_ALPHA = Float32(1.6732632423543772)
 comptime _SELU_SCALE = Float32(1.0507009873554805)
 # a dropout site's seed: the caller's seed plus site * this odd constant (wrapping), so the sites' masks differ
 comptime _GNN_SITE_STEP = UInt64(0x5851F42D4C957F2D)
-
-
-def gnn_session_name(code: Int) -> String:
-    """The public name of session code `code` (300..302), for the program tools and refusals."""
-    if code == OPS_GNN_NN_CONV:
-        return "nn_conv"
-    if code == OPS_GNN_DMPNN:
-        return "dmpnn"
-    if code == OPS_GNN_MESH_BLOCK:
-        return "mesh_block"
-    return "op_" + String(code)
 
 
 # ---------------------------------------------------------------- argument checks (metadata only)
