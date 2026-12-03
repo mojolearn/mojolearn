@@ -11,12 +11,13 @@ x86-64 CPUs. Results agree bit for bit, not merely within a numerical tolerance.
 It supports training and inference for over 100 machine-learning algorithms in
 over a dozen families, from decision trees to neural networks.
 
-- **Training and inference for transformers and hybrids.** Decoder language
-  models, Mamba-1/2/3 state-space models and hybrids of attention and
-  state-space blocks train and serve under the same contract, alongside recurrent
-  networks.
-- **Over 100 machine-learning algorithms in over a dozen families**, from neural
-  networks to tree ensembles and classical models.
+- **Over 100 machine-learning algorithms in over a dozen families.** Neural
+  networks from MLPs, CNNs and recurrent networks to transformers, Mamba,
+  attention/state-space hybrids and decoder language models; gradient boosting,
+  random forests and other tree ensembles; linear models, kernel methods and
+  Gaussian processes; clustering, nearest neighbors and vector search;
+  decomposition and manifold learning; time series; statistics, survival analysis
+  and causal inference; pharmacometrics and single-cell omics.
 - **Check the claim yourself.** `python -m mojolearn verify` runs the library's
   identity checks on your own machine against the recorded reference, and every
   fitted model has a `digest_`: print it on two machines and compare.
@@ -25,11 +26,16 @@ over a dozen families, from decision trees to neural networks.
   identity across GPU and CPU vendors.
 - **Serve models trained elsewhere.** Neural models trained in other
   frameworks can be served with identical outputs across vendors.
-- **Move training between vendors.** A training run can be handed off from
-  one GPU vendor to another mid-run, and the training state after every step
-  is bitwise identical to an uninterrupted run's.
-- **A language model trained twice, the same bits.** The
-  [training experiment](https://mojolearn.org/#experiment) on mojolearn.org.
+- **Move training between vendors, or share it across them.** A training run can
+  be handed off from one GPU vendor to another mid-run, or shared by GPUs of
+  different vendors at once, and the training state after every step is bitwise
+  identical to a single-device run's.
+- **A language model trained twice, the same bits.** Two instances of a
+  162-million-parameter GPT-3 Small-shaped model were trained along different
+  hardware routes across Apple, NVIDIA and AMD GPUs, including a segment trained
+  jointly by an NVIDIA H100 and an AMD MI325X in separate machines, and agreed bit
+  for bit at all 5,000 optimizer steps
+  ([training experiment](https://mojolearn.org/#experiment)).
 - **Full FP32 training.** Neural training runs in full FP32 floating-point
   arithmetic. Transformer inference uses a 15-bit integer profile with exact
   sums by default, and full FP32 is one setting away
@@ -159,53 +165,6 @@ mojolearn doctor
 
 reports what the installed wheel supports on this machine.
 
-Verification has two profiles, classic (classical training and inference,
-saved-model inference) and neural (neural training, backward and optimizer
-checks), and `--all` runs both:
-
-```sh
-python -m mojolearn verify             # classic lanes on the base fixture
-python -m mojolearn verify --quick     # one representative classic lane per family
-python -m mojolearn verify --classic   # every classic lane, all nine fixtures
-python -m mojolearn verify --neural    # every neural training lane, all nine fixtures
-python -m mojolearn verify --all       # both profiles in one run and one report
-```
-
-Classic checks include bundled reference hashes, saved-model inference, and,
-on a GPU installation, direct GPU/CPU inference comparisons. Reports name the
-selected profile and every lane it leaves out. `--all` also runs the
-single-device commands, each with its own verdict: captured-program training
-and partitioned execution on one device, captured graphs, generation, loaded
-language models, one composed-model recipe and one saved program checked with
-`verify-model`. These checks run on a CPU-only installation or use one GPU for the GPU checks.
-
-The run ends with a short sample of lanes where the CPU and the GPU took
-different paths (kernel launches and copies on one side, host thread splits on
-the other) to the same bits. `python -m mojolearn verify --show-paths [LANE]`
-shows what each side did for every lane, or one lane in full, from the saved
-record, running nothing. `python -m mojolearn verify --tamper-test` moves one
-input by one ULP and shows that verify catches it.
-
-The endpoint checks automatically change selected model settings or state and
-check that the output changes and returns to its original value on each applicable
-device. Run `python -m mojolearn verify --coverage` to see which APIs the
-fixtures exercise and which native faults are assigned to each lane. Release
-testing rebuilds Mojo kernels with those faults and records which fixtures detect them.
-
-Your own composed model: `verify --recipe r.json` fits it from scratch on the
-CPU and the GPU and compares the results the recipe selects (fitted
-parameters, `digest_`, predictions, score); `--against other.record.json`
-compares with a record from another machine. A saved program carries its
-report (`Program.save` writes `<file>.verify.json`), and
-`python -m mojolearn verify-model <file>` checks each output against it on
-another device.
-
-The advanced `--cross-check quick|default|all` option runs only direct GPU/CPU
-comparisons. Its `default` scope retains the 24-lane diagnostic sample;
-`all` has no lane cap and runs every eligible lane on every fixture using
-sequential child processes. Bare `verify` uses all eligible cross-check lanes
-on the base fixture, without that diagnostic sample cap.
-
 ## Quick start
 
 ```python
@@ -265,14 +224,53 @@ the GPU. What you build keeps the same bits on Apple M-series, NVIDIA and AMD GP
 
 You do not have to take the claim on trust. The wheel ships the results
 recorded on Apple, NVIDIA, AMD and the CPU, and a verifier that checks your
-machine against them:
+machine against them. Install the `verify` extra (NumPy, for the verifier's
+fixtures) first:
 
 ```sh
 python -m pip install "mojolearn[verify]"
-python -m mojolearn verify --all            # every lane on all nine fixtures, plus the single-device commands
-python -m mojolearn verify --tamper-test    # moves one input by one ULP and shows that verify catches it
-python -m mojolearn verify --show-paths     # what the CPU and the GPU each did to reach the same bits
 ```
+
+Verification has two profiles, classic (classical training and inference,
+saved-model inference) and neural (neural training, backward and optimizer
+checks), and `--all` runs both:
+
+```sh
+python -m mojolearn verify             # classic lanes on the base fixture
+python -m mojolearn verify --quick     # one representative classic lane per family
+python -m mojolearn verify --classic   # every classic lane, all nine fixtures
+python -m mojolearn verify --neural    # every neural training, backward and optimizer lane, all nine fixtures
+python -m mojolearn verify --all       # both profiles in one run and one report
+```
+
+**What it checks.** Each lane is fitted on your machine and its output hashes are
+compared with the references recorded on Apple, NVIDIA, AMD and the CPU; on a GPU
+install the GPU and CPU results are also compared directly. `--all` adds the
+single-device checks: captured programs, graphs, generation, loaded language
+models and saved programs. Every report names what it ran and what it left out.
+It runs on a CPU-only install, or on one GPU for the GPU checks.
+
+**See that it can fail.** `python -m mojolearn verify --tamper-test` changes one
+input by one ULP and shows verify catch it. `verify --coverage` lists which APIs
+the fixtures exercise and which injected faults each lane catches; release
+testing builds the kernels with each fault and records that the check fails.
+
+**See the two paths.** `python -m mojolearn verify --show-paths [LANE]` shows what
+the CPU and the GPU each did to reach the same bits, from the saved record.
+
+Your own composed model: `verify --recipe r.json` fits it from scratch on the
+CPU and the GPU and compares the results the recipe selects (fitted
+parameters, `digest_`, predictions, score); `--against other.record.json`
+compares with a record from another machine. A saved program carries its
+report (`Program.save` writes `<file>.verify.json`), and
+`python -m mojolearn verify-model <file>` checks each output against it on
+another device.
+
+The advanced `--cross-check quick|default|all` option runs only direct GPU/CPU
+comparisons. Its `default` scope retains the 24-lane diagnostic sample;
+`all` has no lane cap and runs every eligible lane on every fixture using
+sequential child processes. Bare `verify` uses all eligible cross-check lanes
+on the base fixture, without that diagnostic sample cap.
 
 Each check reports its comparison with the recorded references; a missing
 reference reads OWED and an inapplicable property is named. The base install
