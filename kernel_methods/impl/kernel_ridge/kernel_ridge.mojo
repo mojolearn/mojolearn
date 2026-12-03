@@ -180,18 +180,6 @@ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
 comptime KRR_RIDGE_TPB = 256
 
 
-def kernel_ridge_alpha_is_the_ridge() -> Float32:
-    """The jitter `kernel_ridge_solve` hands `potrf_lower`: `+0.0`.
-
-    A FUNCTION rather than a literal at the call site, for the reason
-    `cholesky/estimator.mojo::cholesky_profile_jitter` gives about its own
-    constant: a decision that appears in source as a bare `0.0` reads like an
-    oversight, and the next person to see an ill-conditioned Gram matrix will
-    "fix" it. DEVIATION 1660 is what this returns.
-    """
-    return Float32(0.0)
-
-
 def add_ridge_diag_kernel(
     k_io: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,

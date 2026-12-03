@@ -21,7 +21,6 @@ from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
 from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
-from std.sys.compile import is_defined
 from std.math import isfinite
 from core.hostptr import copy_f32
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
@@ -766,15 +765,8 @@ def _ridge_fast_gram() -> Bool:
 # batches without a sync and reads two stop words.
 # TOMBSTONE: MOJOLEARN_AFCL_L14 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 190fb2a092.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L14.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# AFCL-L14: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
-# Four SIMD groups per independent row-prediction block expose twice as
-# many schedulable blocks as the 256-thread baseline. Training examples,
-# minibatches, seeded order, gradient folds and update/stopping policy do
-# not change. Witness capacities/offsets use the same row-grid helper.
-comptime AFCL_L14 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-                    and is_defined["MOJOLEARN_AFCL_L14"]())
-comptime SGD_ROW_TPB = 128 if AFCL_L14 else XG_TPB
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L14: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
+comptime SGD_ROW_TPB = XG_TPB
 
 
 @always_inline
@@ -1072,104 +1064,9 @@ def sgd_mb_steprows_kernel(
     witness_end(wf, woff, nonce)
 
 
-# lane apple-fast-round2 (2026-10-07): MOJOLEARN_SGD_FAST_EPOCH_RESIDENT, a
-# FAST + Apple experiment, default off. SGDClassifier / SGDRegressor at
-# their large batch (sub-blocks of XG_TPB rows, so above MB_SMALL_BATCH) ran
-# three launches per minibatch on FAST (rows, partials, step): n / batch x 3
-# launches an epoch, each ~20 us of Metal encode + launch while the batch's
-# arithmetic is a few us across the GPU, so the launch stream is the epoch.
-# Here a minibatch is ONE launch (`sgd_mb_fast_batch_kernel`): every block
-# applies the previous batch's step from its partials (w0 -> w1, the same
-# word from every block, as SGD_IDN_MB_FUSE does), crosses `team_barrier`,
-# runs its XG_TPB rows on w1, crosses `team_barrier` again and writes the
-# partials of exactly those rows (block s = sub-block s, since sub ==
-# XG_TPB == the block's width) to the other parts buffer. The epoch's
-# launches are all enqueued with no host wait; the one sync per epoch (the
-# stop words) stays. The minibatch loop is not folded into a single launch
-# per epoch: that needs a grid-wide barrier between rows and step, and
-# Metal does not guarantee co-resident threadgroups (a spin barrier can
-# hang into the macOS long-launch abort), while one block per epoch would be
-# a serial one-block route over a runtime size. 3 launches a batch -> 1.
-# Update order: the same batches in the same order, the same helpers, the
-# same sub-block fold (sub = XG_TPB); FAST carries no bits requirement.
-comptime SGD_FAST_EPOCH_RESIDENT = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_SGD_FAST_EPOCH_RESIDENT"]()
-)
-
-
-def sgd_mb_fast_batch_kernel(
-    parts_prev: FP, parts_cur: FP, w0: FP, b0: FP, w1: FP, b1: FP, obj: FP, x: FP, ys: FP, idx: IP, swp: FP,
-    dlv: FP, lv: FP, ci: IP, cf: FP, etp: FP, start: Int32, bs_prev: Int32, bs: Int32, eta: Float32,
-    dev_eta: Int32, gate: IP, wf: IP, woff: Int32, nonce: Int32,
-):
-    """SGD_FAST_EPOCH_RESIDENT, one launch per minibatch (ocm == 0 only; the
-    host gates it). ci / cf: `_sgd_mb_chunk_kernel_body`'s. bs_prev > 0: the
-    step of the previous batch from parts_prev (w0 -> w1); then the rows
-    [start, start + bs) on the stepped weights (w1, or w0 when bs_prev == 0)
-    and this block's sub-block partials into parts_cur. bs == 0 is the step
-    alone (one block; w1 may equal w0, each thread owning its words)."""
-    if ldi(gate, 0) != 0:
-        witness_end(wf, woff, nonce)
-        return
-    var dd = ldi(ci, 2)
-    var loss = ldi(ci, 3)
-    var has_sw = ldi(ci, 4) != 0
-    var has_cw = ldi(ci, 5) != 0
-    var lr = ldi(ci, 6)
-    var nsub = ldi(ci, 7)
-    var penalty = ldi(ci, 8)
-    var fi = ldi(ci, 9) != 0
-    var need_obj = ldi(ci, 10) != 0
-    var one_class = ldi(ci, 11) != 0
-    var bsum = ldi(ci, 12) != 0
-    var sub = ldi(ci, 13)
-    var dblk = ldi(ci, 14)
-    var eps = ld(cf, 0)
-    var wpos = ld(cf, 1)
-    var wneg = ld(cf, 2)
-    var eta0 = ld(cf, 3)
-    var alpha = ld(cf, 5)
-    var l1r = ld(cf, 6)
-    var e = ld(etp, 0) if dev_eta != 0 else eta
-    var tid = Int(thread_idx.x)
-    var nt = Int(block_dim.x)
-    var bp = Int(bs_prev)
-    var wr = w0
-    var br = b0
-    if bp > 0:
-        var subs = mb_subs(bp, sub)
-        for j in range(tid, dd + 2, nt):
-            var g = Float32(0)
-            for s in range(subs):
-                g = fa(g, ld(parts_prev, j * nsub + s))
-            if j < dd:
-                st(w1, j, mb_step(ld(w0, j), g, bp, e, alpha, l1r, penalty, bsum))
-            elif j == dd:
-                if fi:
-                    st(b1, 0, mb_bias_step(ld(b0, 0), g, bp, e, alpha, one_class, bsum))
-                else:
-                    st(b1, 0, ld(b0, 0))
-            elif need_obj and Int(block_idx.x) == 0:
-                st(obj, 0, fa(ld(obj, 0), g))
-        wr = w1
-        br = b1
-    team_barrier()
-    var r = Int(block_idx.x) * nt + tid
-    if r < Int(bs):
-        var i = Int(idx.unsafe_load(Int(start) + r))
-        var o = mb_row(x, ys, i, dd, wr, 0, ld(br, 0), loss, eps, swp, has_sw, wpos, wneg, has_cw, lr, eta0, dblk)
-        st(dlv, r, o[0])
-        st(lv, r, o[1])
-    team_barrier()
-    if Int(bs) > 0:
-        var sb = Int(block_idx.x)
-        for j in range(tid, dd + 2, nt):
-            st(parts_cur, j * nsub + sb, mb_part(x, dd, idx, Int(start), dlv, lv, j, sb, Int(bs), sub))
-    witness_end(wf, woff, nonce)
 # TOMBSTONE: MOJOLEARN_SGD_FAST_EPOCH_RESIDENT (unmeasured Apple FAST opt-in arm, EXP:1596 OPEN) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 639da56218.
 # Restore: git apply experiments/removed/MOJOLEARN_SGD_FAST_EPOCH_RESIDENT.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_SGD_FAST_EPOCH_RESIDENT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 # lane/idn-sgd-multiblock: the fit's finiteness check on the device
@@ -1832,7 +1729,6 @@ def _sgd_mb_ovr_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_LOOP_CHECK_EVERY.ab-outcome-2.patch; record in docs/TOMBSTONES.md.
 
 #: The minibatch epoch's arms (`_SgdMbEpochs.arm`).
-comptime SGD_ARM_FAST_RESIDENT = 0
 comptime SGD_ARM_CHUNK = 1
 comptime SGD_ARM_FUSE = 2
 comptime SGD_ARM_THREE = 3
@@ -1888,8 +1784,6 @@ struct _SgdMbEpochs(LoopStep, Movable):
     var ddl: DeviceBuffer[DType.float32]
     var dlv: DeviceBuffer[DType.float32]
     var dparts: DeviceBuffer[DType.float32]
-    # SGD_FAST_EPOCH_RESIDENT only: the second partials buffer; None on every other path (no allocation)
-    var dparts2: Optional[DeviceBuffer[DType.float32]]
     var dw: DeviceBuffer[DType.float32]
     var dbias: DeviceBuffer[DType.float32]
     var dobj: DeviceBuffer[DType.float32]
@@ -1989,12 +1883,6 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.ddl = ctx.enqueue_create_buffer[DType.float32](batch)
         self.dlv = ctx.enqueue_create_buffer[DType.float32](batch)
         self.dparts = ctx.enqueue_create_buffer[DType.float32]((d + 2) * nsub)
-        # SGD_FAST_EPOCH_RESIDENT: the second partials buffer, created only for that arm (the default path
-        # allocates nothing for it; it used to create a one-word buffer per fit here)
-        self.dparts2 = None
-        comptime if SGD_FAST_EPOCH_RESIDENT:
-            if ocm == 0 and sub == XG_TPB:
-                self.dparts2 = ctx.enqueue_create_buffer[DType.float32]((d + 2) * nsub)
         self.dw = ctx.enqueue_create_buffer[DType.float32](max(d, 1))
         # the intercept as (hi, lo): the one-class float-float (SGD_OC_MB_IMPLICIT;
         # the low word stays 0 and unread with ocm 0)
@@ -2074,9 +1962,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.dev_eta = 0 if (lr == LR_PA1 or lr == LR_PA2 or lr == LR_OPTIMAL or lr == LR_INVSCALING) else 1
         self.need_obj = tol > Float32(-3.0e38)
         var arm = SGD_ARM_THREE
-        if SGD_FAST_EPOCH_RESIDENT and ocm == 0 and sub == XG_TPB:
-            arm = SGD_ARM_FAST_RESIDENT
-        elif batch <= XG_TPB and d + 2 <= XG_TPB:
+        if batch <= XG_TPB and d + 2 <= XG_TPB:
             # TOMBSTONE: lane fg-linear S1 (MOJOLEARN_IDN_SGD_EPOCH_KERNEL, large batches through this chunk kernel)
             # deleted 2026-10-09 (lane postmerge-act-2): noise, sgd-clf istella NV 0.99x / AMD 1.00x, taxi 1.00x / 1.00x
             # (nv n0606->n0615, amd a1065->a1074), accuracy SAME, same digests; code recoverable at main 5c137b55e.
@@ -2134,8 +2020,6 @@ struct _SgdMbEpochs(LoopStep, Movable):
         enqueued past the stop: each returns at once)."""
         var nb = (self.n + self.batch - 1) // max(self.batch, 1)
         var tail = 3 + (1 if self.do_shuffle else 0)
-        if self.arm == SGD_ARM_FAST_RESIDENT:
-            return nb + 1 + tail
         if self.arm == SGD_ARM_CHUNK:
             return (nb + self.chunk - 1) // max(self.chunk, 1) + tail
         var per = 2 + (1 if self.ocm == 2 else 0)
@@ -2219,63 +2103,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
             var etp = FP(unsafe_from_address=Int(self.dstt.unsafe_ptr())) + 4 * par + 2
             self.dobj.enqueue_fill(Float32(0))
             var start = 0
-            if self.arm == SGD_ARM_FAST_RESIDENT:
-                # one launch per minibatch (sgd_mb_fast_batch_kernel's
-                # comment); weights ping-pong dw/dbias <-> dw2/dbias2,
-                # partials dparts <-> dparts2. cur 0: weights in dw.
-                var cur = 0
-                var bs_prev = 0
-                var et_prev = eta0
-                var pp = 0
-                var wa = Int(self.dw.unsafe_ptr())
-                var wb = Int(self.dw2.unsafe_ptr())
-                var ba = Int(self.dbias.unsafe_ptr())
-                var bb = Int(self.dbias2.unsafe_ptr())
-                var pa = Int(self.dparts.unsafe_ptr())
-                var pb = Int(self.dparts2.value().unsafe_ptr())
-                while start < n:  # driver-loop: over the epoch's minibatches, one launch each
-                    var bs = min(batch, n - start)
-                    var et = mb_eta(lr, eta0, eta0, alpha, power_t, self.opt_init, t)
-                    var stepped = bs_prev > 0
-                    cx.enqueue_function[sgd_mb_fast_batch_kernel](
-                        FP(unsafe_from_address=pb if pp == 0 else pa),
-                        FP(unsafe_from_address=pa if pp == 0 else pb),
-                        FP(unsafe_from_address=wa if cur == 0 else wb),
-                        FP(unsafe_from_address=ba if cur == 0 else bb),
-                        FP(unsafe_from_address=wb if cur == 0 else wa),
-                        FP(unsafe_from_address=bb if cur == 0 else ba),
-                        self.dobj.unsafe_ptr(), self.dx.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(),
-                        self.dsw.unsafe_ptr(), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), self.dci.unsafe_ptr(),
-                        self.dcf.unsafe_ptr(), etp,
-                        Int32(start), Int32(bs_prev), Int32(bs), et_prev, Int32(self.dev_eta),
-                        gate, self.wit.p(), Int32(wo), nonce, grid_dim=_xg_blocks(bs), block_dim=XG_TPB,
-                    )
-                    wo += _xg_blocks(bs)
-                    if stepped:
-                        cur = 1 - cur
-                    # this batch's partials went to the buffer pp names
-                    pp = 1 - pp
-                    bs_prev = bs
-                    et_prev = et
-                    t += bs if bsum else 1
-                    start += bs
-                if bs_prev > 0:
-                    # the last batch's step into dw / dbias (in place
-                    # when cur == 0: one block, a thread per word)
-                    cx.enqueue_function[sgd_mb_fast_batch_kernel](
-                        FP(unsafe_from_address=pb if pp == 0 else pa),
-                        FP(unsafe_from_address=pa if pp == 0 else pb),
-                        FP(unsafe_from_address=wa if cur == 0 else wb),
-                        FP(unsafe_from_address=ba if cur == 0 else bb),
-                        FP(unsafe_from_address=wa), FP(unsafe_from_address=ba),
-                        self.dobj.unsafe_ptr(), self.dx.unsafe_ptr(), self.dys.unsafe_ptr(), self.didx.unsafe_ptr(),
-                        self.dsw.unsafe_ptr(), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), self.dci.unsafe_ptr(),
-                        self.dcf.unsafe_ptr(), etp,
-                        Int32(start), Int32(bs_prev), Int32(0), et_prev, Int32(self.dev_eta),
-                        gate, self.wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=XG_TPB,
-                    )
-                    wo += 1
-            elif self.arm == SGD_ARM_CHUNK:
+            if self.arm == SGD_ARM_CHUNK:
                 # the PA rows' norms are the fit's (`_sgd_rowsq_once`), not
                 # recomputed an epoch
                 while start < n:  # driver-loop: over the epoch's chunks of `chunk` minibatches, one launch each
@@ -2717,8 +2545,7 @@ def _sgd_ps_kernel_body(
 
 
 # lane/apple-fast-gap-clus3 (2026-10-03): SGD_FAST_PS_SIMD, FAST + Apple default
-# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound (off:
-# -D MOJOLEARN_SGD_FAST_PS_SIMD_OFF). M3 A/Bs (n=1):
+# for d <= SPS_MAX_D = SPS_W * SPS_MAXC, the register bound. M3 A/Bs (n=1):
 # sgd-ocsvm taxi (d 11) 58,334 -> 42,252 ms (-27.6%), fraction_flagged .05557
 # identical (clus3-sgdoc-simd-taxi); sgd-ocsvm istella (d 220) 75,506 ->
 # 106,443 ms (+41%, clus3-sgdoc-simd-istella), hence the old small-d gate. Cause: the per-sample fit above runs a
@@ -2766,10 +2593,10 @@ def sgdoc_tail_k(d: Int) -> Int:
     return max(SGDOC_TAIL_K, SGDOC_TAIL_K_PER_D * d)
 
 
-comptime SGD_FAST_PS_SIMD = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-    and not is_defined["MOJOLEARN_SGD_FAST_PS_SIMD_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_SGD_FAST_PS_SIMD_OFF (old path beside the EXP:236 KEPT FAST + Apple default) deleted 2026-12-03 by
+# lane/purge-classical; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SGD_FAST_PS_SIMD_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
+comptime SGD_FAST_PS_SIMD = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 comptime SPS_W = 32
 comptime SPS_MAXC = 8
 #: Kernel limit (register footprint): each of the SPS_W lanes holds SPS_MAXC

@@ -187,11 +187,6 @@ def dasinh(y: D64) -> D64:
 
 
 @always_inline
-def dacosh(y: D64) -> D64:
-    return dlog(dadd(y, dsqrt(dsub(dmul(y, y), D64_ONE))))
-
-
-@always_inline
 def dlgamma(x_in: D64) -> D64:
     """log Gamma(x) for x > 0 (signal/changepoint.mojo `lgamma64`)."""
     var x = x_in

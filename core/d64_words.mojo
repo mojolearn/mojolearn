@@ -35,8 +35,24 @@ from std.math import sqrt, floor, fma
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu, is_gpu
 from core.soft_f64 import (
-    SF64_NAN, SF64_SIGN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt, sf64_exp, sf64_log,
-    sf64_lt, sf64_is_nan, sf64_from_int, sf64_to_int, sf64_floor, sf64_from_f32, sf64_to_f32, sf64_pow,
+    SF64_NAN,
+    SF64_SIGN,
+    SF64_ZERO,
+    SF64_ONE,
+    sf64_add,
+    sf64_sub,
+    sf64_mul,
+    sf64_div,
+    sf64_sqrt,
+    sf64_exp,
+    sf64_log,
+    sf64_lt,
+    sf64_is_nan,
+    sf64_from_int,
+    sf64_to_int,
+    sf64_floor,
+    sf64_from_f32,
+    sf64_pow,
 )
 from checks.mode_policy import ROW_CONTRACT_FREE
 from checks.numerics import pinned_mul_f64, identical_exp64, identical_log64, portable_pow64
@@ -268,12 +284,6 @@ def dceil_int(a: D64) -> Int:
 def dfrom_f32(x: Float32) -> D64:
     """The exact widening of a float32."""
     return sf64_from_f32(x)
-
-
-@always_inline
-def dto_f32(a: D64) -> Float32:
-    """The correctly rounded narrowing to float32."""
-    return sf64_to_f32(a)
 
 
 # THE DEVICE EXP AND LOG (lane diverge-survival-1, 2026-12-01). CoxPHFitter's NVIDIA column differed from the x86,

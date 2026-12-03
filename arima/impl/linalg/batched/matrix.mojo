@@ -110,27 +110,6 @@ def kron_minus_identity(
                     out_v.unsafe_store(out_base + i_ab + j_ab * r2, v)
 
 
-@always_inline
-def matvec_serial(
-    m: MutPointer[Float32, MutAnyOrigin],
-    m_base: Int,
-    n: Int,
-    v: MutPointer[Float32, MutAnyOrigin],
-    v_base: Int,
-    out_v: MutPointer[Float32, MutAnyOrigin],
-    out_base: Int,
-):
-    """`b_gemm(false, false, n, 1, n, 1, M, v, 0, out)`: `out = M v`,
-    column-major `M`, serial ascending `fma` per row (DEVIATION 674)."""
-    for i in range(n):
-        var acc = Float32(0.0)
-        for k in range(n):
-            var a = ftz(m.unsafe_load(m_base + i + k * n))
-            var x = ftz(v.unsafe_load(v_base + k))
-            acc = ftz(identical_mul_add(a, x, acc))
-        out_v.unsafe_store(out_base + i, acc)
-
-
 # ---------------------------------------------------------------------------
 # host replays over Lists (NOT implements: the oracles; spelled separately so a
 # sabotage of the device helper cannot move both)

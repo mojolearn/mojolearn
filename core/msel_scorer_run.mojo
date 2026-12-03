@@ -2602,16 +2602,6 @@ def _response_regression(route: MetricRoute, label_words: List[String], row: Mse
     return value
 
 
-def _multi_offset(row: MselScorer, j: Int) -> Int:
-    """Lane mf-rows8b: output j's first label in the row's label value words
-    (the outputs' class counts at `counts_at`, output order)."""
-    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=row.counts_at)
-    var at = 0
-    for q in range(j):  # small-loop(the outputs before j)
-        at += counts[q]
-    return at
-
-
 def _multi_floats(row: MselScorer, label_words: List[String], codes: Int, count: Int, convert: Bool,
                   mut dst: List[Float32], mut numeric: Bool) raises:
     """Lane mf-rows8b: one multi-output classifier side's codes (count rows x

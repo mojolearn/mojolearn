@@ -149,12 +149,6 @@ def sp_incircle(qx: Int64, qy: Int64, rx: Int64, ry: Int64, sx: Int64, sy: Int64
 
 
 @always_inline
-def sp_sq_lt(ax: Int64, ay: Int64, bx: Int64, by: Int64) -> Int:
-    """The sign of |a|^2 - |b|^2, exact."""
-    return w_sign(w_sub(sp_sq(ax, ay), sp_sq(bx, by)))
-
-
-@always_inline
 def w_abs_f32(a: W8, shift: Int) -> Float32:
     """|a| * 2^shift as a float32, within a few ulps (a PRUNING bound only, never an output or a decision: the
     driver widens every bound it builds from this by a margin). Saturates to +inf or 0 instead of wrapping."""

@@ -224,15 +224,6 @@ def hdbscan_resident_release(handle: Int) raises:
         raise error^
 
 
-def hdbscan_resident_count() raises -> Int:
-    """The number of live resident hdbscan handles (tests only)."""
-    var reg = _registry()
-    _lock(reg)
-    var n = len(reg[].entries)
-    _unlock(reg)
-    return n
-
-
 def hdbscan_resident_view(handle: Int) raises -> ArcPointer[HdbscanResident]:
     """The handle's snapshot (a new reference; the memory is shared)."""
     var reg = _registry()

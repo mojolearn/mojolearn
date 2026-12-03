@@ -492,15 +492,6 @@ def fft_table_key(kind: Int, n: Int, inverse: Bool) -> Int:
     return (n << 3) | (kind << 1) | (1 if inverse else 0)
 
 
-def fft_table_words(kind: Int, n: Int) -> Int:
-    """The float32 count of table `kind` of length `n` (the filter is Bluestein's m-word spectrum)."""
-    if kind == FFT_TABLE_REAL_TWIDDLE:
-        return 2 * (n // 2 + 1)
-    if kind == FFT_TABLE_FILTER:
-        return 2 * fft_bluestein_length(n)
-    return 2 * n
-
-
 def fft_table_make(kind: Int, n: Int, inverse: Bool) -> List[Float32]:
     """The host words of table `kind` (not the filter, which each column transforms itself)."""
     if kind == FFT_TABLE_CHIRP:
@@ -508,7 +499,6 @@ def fft_table_make(kind: Int, n: Int, inverse: Bool) -> List[Float32]:
     if kind == FFT_TABLE_REAL_TWIDDLE:
         return fft_real_twiddle_table(n)
     return fft_twiddle_table(n)
-
 
 
 def fft_complex_copy(src_addr: Int, dst_addr: Int, count: Int) raises:

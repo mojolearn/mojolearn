@@ -99,19 +99,10 @@ def fd(a: Float32, b: Float32) -> Float32:
 
 @always_inline
 def xmad(a: Float32, b: Float32, c: Float32) -> Float32:
-    """`identical_mul_add`, except FAST in code compiled FOR an Apple GPU
-    with `-D MOJOLEARN_X_LINEAR_FAST_FMA=1` (lane/linear-apple3, WIP,
-    opt-in): ONE fused multiply-add instead of FAST's product and sum. A GPU
-    thread pays per instruction, and the fits' chains are one multiply-add
-    per term. FAST words change (one rounding per term, IDENTICAL's);
-    IDENTICAL takes the first branch of `identical_mul_add` as before."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and is_apple_gpu() and is_defined["MOJOLEARN_X_LINEAR_FAST_FMA"]():
-        from std.math import fma
-
-        return fma(a, b, c)
+    """`identical_mul_add`."""
     # TOMBSTONE: MOJOLEARN_X_LINEAR_FAST_FMA (unmeasured Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at f19d6bd79f.
     # Restore: git apply experiments/removed/MOJOLEARN_X_LINEAR_FAST_FMA.patch; record in docs/TOMBSTONES.md.
-    # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+    # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_X_LINEAR_FAST_FMA: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
     return identical_mul_add(a, b, c)
 
 
@@ -507,36 +498,6 @@ def chol_solve(l: FP, loff: Int, m: Int, b: FP, boff: Int):
         for k in range(i + 1, m):
             t = fs(t, fm(ld(l, loff + k * m + i), ld(b, boff + k)))
         st(b, boff + i, fd(t, ld(l, loff + i * m + i)))
-        i -= 1
-
-
-
-def chol_solve_group(l: FP, loff: Int, m: Int, b: FP, first: Int, count: Int):
-    """C14: up to four column-major RHS share factor loads, same scalar chains.
-    NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
-    """
-    var values = Array[Float32, 4](fill=Float32(0))
-    for i in range(m):
-        for t in range(count):
-            values[t] = ld(b, (first + t) * m + i)
-        for k in range(i):
-            var lik = ld(l, loff + i * m + k)
-            for t in range(count):
-                values[t] = fs(values[t], fm(lik, ld(b, (first + t) * m + k)))
-        var lii = ld(l, loff + i * m + i)
-        for t in range(count):
-            st(b, (first + t) * m + i, fd(values[t], lii))
-    var i = m - 1
-    while i >= 0:
-        for t in range(count):
-            values[t] = ld(b, (first + t) * m + i)
-        for k in range(i + 1, m):
-            var lki = ld(l, loff + k * m + i)
-            for t in range(count):
-                values[t] = fs(values[t], fm(lki, ld(b, (first + t) * m + k)))
-        var lii = ld(l, loff + i * m + i)
-        for t in range(count):
-            st(b, (first + t) * m + i, fd(values[t], lii))
         i -= 1
 
 

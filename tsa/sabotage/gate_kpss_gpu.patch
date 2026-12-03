@@ -2,14 +2,14 @@ diff --git a/tsa/impl/timeSeries/stationarity.mojo b/tsa/impl/timeSeries/station
 index 987aa2dad8..8c4d4d9078 100644
 --- a/tsa/impl/timeSeries/stationarity.mojo
 +++ b/tsa/impl/timeSeries/stationarity.mojo
-@@ -94,6 +94,7 @@ from max.gpu import block_dim, block_idx, thread_idx
+@@ -95,5 +95,7 @@ from max.gpu import block_dim, block_idx, thread_idx
  from std.math import ceil, isfinite
  from std.memory import stack_allocation
- from std.sys.compile import is_defined
++from std.sys.compile import is_defined  # SABOTAGE gate-gpu (lane vdv-sab2-a)
 +from std.memory import bitcast  # SABOTAGE gate-gpu (lane vdv-sab2-a)
- from core.accelerator_target import TARGET_HAS_APPLE_GPU
  
  from core.column_stats import STATS_TPB
+ from core.device_scan import device_first_nonfinite
 @@ -357,6 +358,12 @@ def kpss_stationarity_check_kernel(
          ftz(eta.unsafe_load(i)), n_obs_f,
      )

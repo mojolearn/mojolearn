@@ -31,15 +31,6 @@ from nlme.laplace_hd import (
 comptime LAP_TPB = 64
 
 
-@always_inline
-def lap_ws_words(threads: Int) -> Int:
-    """Words of the device workspace for `threads` threads: one on Apple (unused), the layout's elsewhere."""
-    comptime if TARGET_HAS_APPLE_GPU:
-        return 1
-    else:
-        return max(1, threads) * HdLayout.WORDS
-
-
 def nlme_lap_pair_kernel(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int32, eta: NF, r2: NF,
                          ws: NF, units: Int32):
     var g = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)

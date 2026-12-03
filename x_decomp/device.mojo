@@ -5,7 +5,6 @@ cell of `x_decomp/cells.mojo` verbatim; the serial routines run on ONE
 device thread. Host in, host dst: upload, launch, download."""
 from core.classical_fast_nvamd import CF_IDN_XD_SWEEP, CF_IDN_QR_R_DIRECT
 from std.atomic import Atomic
-from std.sys.compile import is_defined
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
@@ -48,7 +47,6 @@ from x_decomp.lasso_grp import DECOMP_FAST_LASSO_GRP, LG_MAXK, LG_TPB, lasso_grp
 # TOMBSTONE: MOJOLEARN_CHOL_FAST_BLOCKED (DROPPED-slower+quality) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: blocked right-looking Cholesky (x_decomp/fast_chol.mojo, 3 n / 32 launches); cholesky synthetic 259.4 -> 330.7 ms, relative_residual 1.66e-7 -> 1.98e-6.
 # Restore: git apply experiments/removed/MOJOLEARN_CHOL_FAST_BLOCKED.patch; record in docs/TOMBSTONES.md.
-from x_decomp.omp_block import DECOMP_FAST_OMP_BLOCK, OMP_TPB, omp_block_fits, omp_block_kernel
 # TOMBSTONE: MOJOLEARN_QR_FAST_DEV (DROPPED-slower: rab3-qrdev istella 1628.1 -> 7319.9 ms, taxi 47.6 -> 91.7) deleted 2026-10-09
 # on lane/owed-deletions-D1 (x_decomp/fast_qr.mojo grid-fold geqrf / orgqr, with its sub-arm MOJOLEARN_AFCL_L09); code
 # recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_QR_FAST_DEV.patch; record in docs/TOMBSTONES.md.
@@ -107,7 +105,6 @@ from x_decomp.cells import (
     OP_EXP,
     OP_LOGS,
     OP_MAX,
-    OP_MUZ,
     lu_diag,
     lu_l_elem,
     lu_swap_elem,
@@ -534,29 +531,7 @@ def absmax_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, by_col: Int32):
 
 # TOMBSTONE: MOJOLEARN_AFCL_L10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6837570bd9.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L10.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
-# AFCL-L10: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified, OFF.
-# NMF's OP_MUZ already fuses multiply/divide and the zero-denominator guard.
-# This candidate specializes that operation and groups four independent
-# coalesced output stripes per thread; it does not claim a new fusion.
-# Runtime cost selection is by operation, never by a benchmark shape.
-comptime AFCL_L10 = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-                    and is_defined["MOJOLEARN_AFCL_L10"]())
-
-
-def nmf_muz_striped_kernel(
-    a: F32Ptr, b: F32Ptr, bm: Int32, c: F32Ptr, cm: Int32, dst: F32Ptr,
-    count: Int32, d: Int32, s: Float32,
-):
-    var base = Int(block_idx.x) * 4 * Int(block_dim.x) + Int(thread_idx.x)
-    comptime for stripe in range(4):
-        var i = base + stripe * Int(block_dim.x)
-        if i < Int(count):
-            dst.unsafe_store(
-                i, ew_cell(OP_MUZ, a.unsafe_load(i),
-                           b.unsafe_load(bidx(Int(bm), i, Int(d))),
-                           c.unsafe_load(bidx(Int(cm), i, Int(d))), s),
-            )
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L10: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
 def ew_kernel(
@@ -873,7 +848,6 @@ def lu_trail_tiled_kernel(a: F32Ptr, act: F32Ptr, k0: Int32, k1: Int32, n: Int32
             if acts[kp] != Float32(0):
                 acc = ftz(identical_mul_add(-ls[r * width + kp], us[kp * LU_TILE + c], ftz(acc)))
         a.unsafe_store(i * nn + j, acc)
-
 
 
 # lane/neural-pass114 (2026-10-02): the trailing update with 4 x 4 cells a
@@ -1226,14 +1200,6 @@ def barycenter_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
         flags.unsafe_store(i, barycenter_row(x, y, nbr, wt, s, i, Int(d), Int(k), reg))
-
-
-def als_kernel(
-    c: F32Ptr, y: F32Ptr, yty: F32Ptr, x: F32Ptr, s: F32Ptr, flags: F32Ptr, n: Int32, m: Int32, f: Int32, reg: Float32
-):
-    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if u < Int(n):
-        flags.unsafe_store(u, als_row(c, y, yty, x, s, u, Int(m), Int(f), reg))
 
 
 def als_cg_kernel(
@@ -1909,13 +1875,6 @@ def launch_ew(
     ctx: DeviceContext, op: Int, a: F32Ptr, b: F32Ptr, bm: Int, c: F32Ptr, cm: Int, dst: F32Ptr,
     count: Int, d: Int, s: Float32,
 ) raises:
-    comptime if AFCL_L10:
-        if op == OP_MUZ:
-            ctx.enqueue_function[nmf_muz_striped_kernel](
-                a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
-                grid_dim=max((count + 4 * TPB - 1) // (4 * TPB), 1), block_dim=TPB,
-            )
-            return
     ctx.enqueue_function[ew_kernel](
         Int32(op), a, b, Int32(bm), c, Int32(cm), dst, Int32(count), Int32(d), s,
         grid_dim=_blocks(count), block_dim=TPB,
@@ -3630,36 +3589,24 @@ struct DevExec(Exec):
     def omp_rows(g: F32Ptr, q: F32Ptr, w: F32Ptr, s: F32Ptr, na: F32Ptr, n: Int, k: Int, nnz: Int) raises:
         var ctx = xd_ctx()
         var per = k * k + 3 * k
-        # -D MOJOLEARN_DECOMP_FAST_OMP_BLOCK (x_decomp/omp_block.mojo, default
-        # off, FAST + Apple): one block per row, no per-row device scratch
-        var block = False
-        comptime if DECOMP_FAST_OMP_BLOCK:
-            block = n > 0 and omp_block_fits(k, nnz)
         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (unmeasured Apple FAST opt-in arm, EXP:449 verdict owed) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6aa22d61f9.
         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_OMP_BLOCK: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (opt-in arm: one OMP block per row; EXP:449 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 0d75c7cca2.
         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.patch; record in docs/TOMBSTONES.md.
-        # RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_OMP_BLOCK: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
         # (Sweep 2026-11-15: x_decomp/omp_block.mojo (DECOMP_FAST_OMP_BLOCK, omp_block_fits, omp_block_kernel), with no importer left, deleted; restore it from 7c6df8f9f7 with the patch.)
         var dg = _up(ctx, g, k * k)
         var dq = _up(ctx, q, n * k)
         var dw = ctx.enqueue_create_buffer[DType.float32](n * k if n * k > 0 else 1)
-        var ds = ctx.enqueue_create_buffer[DType.float32](n * per if (n * per > 0 and not block) else 1)
+        var ds = ctx.enqueue_create_buffer[DType.float32](n * per if n * per > 0 else 1)
         var dn = ctx.enqueue_create_buffer[DType.float32](n if n > 0 else 1)
-        comptime if DECOMP_FAST_OMP_BLOCK:
-            if block:
-                ctx.enqueue_function[omp_block_kernel](
-                    dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
-                    Int32(nnz), grid_dim=n, block_dim=OMP_TPB,
-                )
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at d1bf9a2e59.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
-        if not block:
-            ctx.enqueue_function[omp_rows_kernel](
-                dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), ds.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
-                Int32(nnz), grid_dim=_blocks(n), block_dim=TPB,
-            )
+        ctx.enqueue_function[omp_rows_kernel](
+            dg.unsafe_ptr(), dq.unsafe_ptr(), dw.unsafe_ptr(), ds.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k),
+            Int32(nnz), grid_dim=_blocks(n), block_dim=TPB,
+        )
         _down(ctx, dw, w, n * k)
         _down(ctx, dn, na, n)
         ctx.synchronize()

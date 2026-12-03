@@ -41,8 +41,14 @@ from core.resample_index_map import resample_key, draw_unit_float, draw_permutat
 from checks.numerics import identical_mul64
 from core.d64_words import dw, dv
 from conformal.words import (
-    UP, cw_rank, cw_half_level, cw_rank_half, cw_order_stat, cw_order_stat_low, cw_fold_of_position, cw_fold_key,
-    cw_unit_draw,
+    UP,
+    cw_rank,
+    cw_half_level,
+    cw_rank_half,
+    cw_order_stat,
+    cw_order_stat_low,
+    cw_fold_of_position,
+    cw_fold_key,
 )
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -207,12 +213,6 @@ def assign_folds(n: Int, n_splits: Int, seed: UInt64, folds: I32P):
     host_parallelize(place, units)
     _ = len(keys)
     _ = len(ids)
-
-
-@always_inline
-def unit_draw(key: UInt64, i: Int) -> Float64:
-    """Draw i of the stream `key` (hazard row 5): a float32 uniform in [0, 1) widened exactly."""
-    return dv(cw_unit_draw(key, i))
 
 
 # ---------------------------------------------------------------- the fixed-order sum

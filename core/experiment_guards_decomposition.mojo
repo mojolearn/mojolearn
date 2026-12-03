@@ -149,6 +149,8 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_IDN_TSQR_REUSE"](), "removed 2026-11-15 (lane/expdel2-07-base): IDN_TSQR_REUSE (Decomposition (TSQR immutable-factor reuse across RHS calls, I22)) was opt-in arm; component screening only (I22 source5b), never a full-operation A/B; the opt-in arm is gone and the default path is unchanged; code recoverable at c336036020; see docs/TOMBSTONES.md"
     # Lane expdel2-16-decomposition (2026-11-15): unmeasured arms and superseded old paths deleted, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) (docs/TOMBSTONES.md).
     # MOJOLEARN_AFCL_L10: refusal removed 2026-11-15 (restored; Apple fast opt-in arm, default off, lane/restore-apple-fast-neural; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L10.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_L10"](), "removed 2026-12-03 (lane/purge-classical): AFCL_L10 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_XD_FAST_SVD_ONE_BLOCK: refusal removed 2026-11-15 (restored; owed B arm, see docs/TOMBSTONES.md Restored table)
     # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_GEMM_MMA_OFF.patch
     comptime assert not is_defined["MOJOLEARN_DECOMP_FAST_GEMM_MMA_OFF"](), "removed 2026-11-15 (lane/expdel2-16-decomposition): DECOMP_FAST_GEMM_MMA_OFF (old path of the FAST Apple default) is gone; the default is kept; code at f899386021; restore: experiments/removed/MOJOLEARN_DECOMP_FAST_GEMM_MMA_OFF.patch"
@@ -192,7 +194,11 @@ def _check_configuration() -> Bool:
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RSVD_TSQR_ORTHO_OFF.patch
     comptime assert not is_defined["MOJOLEARN_CLASSICAL_RSVD_TSQR_ORTHO_OFF"](), "removed 2026-11-15 (lane/expdel2-18-decomposition): CLASSICAL_RSVD_TSQR_ORTHO_OFF (old path) is gone; the default is kept; code at 77c81ac782; restore: experiments/removed/MOJOLEARN_CLASSICAL_RSVD_TSQR_ORTHO_OFF.patch"
     # MOJOLEARN_DECOMP_FAST_TSQR_GRID: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_GRID.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_DECOMP_FAST_TSQR_GRID"](), "removed 2026-12-03 (lane/purge-classical): DECOMP_FAST_TSQR_GRID (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_DECOMP_FAST_TSQR_NORM: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_TSQR_NORM.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_DECOMP_FAST_TSQR_NORM"](), "removed 2026-12-03 (lane/purge-classical): DECOMP_FAST_TSQR_NORM (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_RESIDENT_OFF.patch
     comptime assert not is_defined["MOJOLEARN_IDN_CD_RESIDENT_OFF"](), "removed 2026-11-15 (lane/expdel2-18-decomposition): IDN_CD_RESIDENT_OFF (old path) is gone; the default is kept; code at ee37c009aa; restore: experiments/removed/MOJOLEARN_IDN_CD_RESIDENT_OFF.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CODE_RESIDENT_OFF.patch
@@ -224,9 +230,13 @@ def _check_configuration() -> Bool:
     # Restore: git apply experiments/removed/MOJOLEARN_LU_FAST_RESIDENT_OFF.patch
     comptime assert not is_defined["MOJOLEARN_LU_FAST_RESIDENT_OFF"](), "removed 2026-11-15 (lane/expdel2-18-decomposition): LU_FAST_RESIDENT_OFF (old path) is gone; the default is kept; code at 82c5c6ef43; restore: experiments/removed/MOJOLEARN_LU_FAST_RESIDENT_OFF.patch"
     # MOJOLEARN_RSVD_FAST_DEVSCAN_OFF: refusal removed 2026-11-15 (restored; owed B arm, see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RSVD_FAST_DEVSCAN_OFF.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_RSVD_FAST_DEVSCAN_OFF"](), "removed 2026-12-03 (lane/purge-classical): RSVD_FAST_DEVSCAN_OFF (old path beside the EXP:2377 KEPT default; owed B arm never run) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_DEVSCAN_OFF.patch
     comptime assert not is_defined["MOJOLEARN_XD_FAST_CLS2_GRP_DEVSCAN_OFF"](), "removed 2026-11-15 (lane/expdel2-18-decomposition): XD_FAST_CLS2_GRP_DEVSCAN_OFF (old path) is gone; the default is kept; code at 772bf55066; restore: experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_DEVSCAN_OFF.patch"
     # MOJOLEARN_XD_FAST_CLS2_GRP_LAZY: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_CLS2_GRP_LAZY.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_XD_FAST_CLS2_GRP_LAZY"](), "removed 2026-12-03 (lane/purge-classical): XD_FAST_CLS2_GRP_LAZY (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_NOSCAN.patch
     comptime assert not is_defined["MOJOLEARN_XD_FAST_CLS2_GRP_NOSCAN"](), "removed 2026-11-15 (lane/expdel2-18-decomposition): XD_FAST_CLS2_GRP_NOSCAN (arm) is gone; the default path is the only one; code at 081ec2e9c2; restore: experiments/removed/MOJOLEARN_XD_FAST_CLS2_GRP_NOSCAN.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_XD_FAST_SRP_STRAT_OFF.patch
@@ -234,7 +244,11 @@ def _check_configuration() -> Bool:
     # Lane expdel2-17-decomposition (2026-11-15), removed under "An unmeasured arm is deleted" (docs/TOMBSTONES.md,
     # docs/apple-fast/EXPERIMENTS.md, experiments/removed/*.patch).
     # MOJOLEARN_AFCL_L13: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_L13.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_L13"](), "removed 2026-12-03 (lane/purge-classical): AFCL_L13 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_DECOMP_FAST_OMP_BLOCK: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_DECOMP_FAST_OMP_BLOCK"](), "removed 2026-12-03 (lane/purge-classical): DECOMP_FAST_OMP_BLOCK (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_FA_GRAM_ONCE.patch
     comptime assert not is_defined["MOJOLEARN_FA_GRAM_ONCE"](), "removed 2026-11-15 (lane/expdel2-17-decomposition): FA_GRAM_ONCE (FAST Apple opt-in Gram-once Python EM loop, HOLD-quality) is gone; the default path is the only one; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_FA_GRAM_QOLD.patch

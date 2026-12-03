@@ -1312,12 +1312,6 @@ def _ks_outside(i: Int, jj: Int, n1: Int, n2: Int, k: Int, alternative: Int) -> 
 
 
 @always_inline
-def sc_ks_exact_words(n1: Int, n2: Int) -> Int:
-    """Scratch words of one column's exact p-value: the edge row and the edge column."""
-    return n1 + n2 + 2
-
-
-@always_inline
 def sc_ks_exact_tiles(n: Int) -> Int:
     """Tiles along one side of n interior points (rows 1..n1 or columns 1..n2)."""
     return (n + SC_KS_TILE - 1) // SC_KS_TILE

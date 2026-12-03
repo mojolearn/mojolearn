@@ -333,24 +333,6 @@ def ss_request_read(address: Int, count: Int) raises -> KalmanRequest:
 # ---------------------------------------------------------------- what each operation writes
 
 
-def ss_mean_words(r: KalmanRequest) -> Int:
-    return r.nf * r.nt * r.n
-
-
-def ss_cov_words(r: KalmanRequest) -> Int:
-    return r.nf * r.nt * r.n * r.n
-
-
-def ss_writes_cov(r: KalmanRequest) -> Bool:
-    """Whether the operation writes the covariance (or information matrix) output."""
-    return r.op != SS_OP_LOGLIK
-
-
-def ss_needs_pred(r: KalmanRequest) -> Bool:
-    """Whether the run keeps every step's predicted mean and covariance (the smoothers read them)."""
-    return r.op == SS_OP_SMOOTH or r.op == SS_OP_UC_FIT
-
-
 def ss_status_raise(st: MutPointer[Int32, MutUntrackedOrigin], filters: Int) raises:
     """Raise the lowest filter's nonzero status (PINNED: the refusal names the lowest filter index)."""
     for b in range(filters):  # driver-loop: over the per-filter status words, after the run

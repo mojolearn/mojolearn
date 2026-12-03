@@ -31,7 +31,6 @@ cpu host route). The context and the buffers are destroyed in DEVIATION
 """
 from core.classical_fast_nvamd import CF_KDE_FAST_DIRECT_PREP
 from core.resident_upload_count import RUC_KDE, resident_upload_note
-from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import NUMERIC_FAST
 
@@ -199,7 +198,8 @@ def kde_device_row_rules(ctx: DeviceContext, mut rows: DeviceBuffer[DType.float3
 # Immutable snapshots independently measured faster (cold0.7578/0.9473/0.6224,
 # repeated0.4999/0.9233/0.7824) but remain OFF: ownership semantics change and
 # combination with direct preparation is unmeasured; one sample limits inference.
-comptime KDE_FAST_IMMUTABLE_FIT = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_KDE_FAST_IMMUTABLE_FIT"]()
+# MOJOLEARN_KDE_FAST_IMMUTABLE_FIT: its one reader went 2026-11-15 (kde/kde_native_device.mojo TOMBSTONE); the comptime
+# nothing read was deleted 2026-12-03 by lane/purge-classical (recoverable at c5085ac112).
 # TOMBSTONE: MOJOLEARN_KDE_FAST_DIRECT_PREP_OFF (old path beside the measured FAST + Apple default (F18)) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at 9b758c74c1.
 # Restore: git apply experiments/removed/MOJOLEARN_KDE_FAST_DIRECT_PREP_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_KDE_FAST_DIRECT_PREP` opens this Apple-measured route on the NVIDIA and AMD fast set

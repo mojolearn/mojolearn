@@ -154,12 +154,6 @@ def pk_engine_words(method: Int, route: Int, n: Int) -> Int:
     return base + pk_ode_ws_words(method, n)
 
 
-@always_inline
-def pk_engine_ints() -> Int:
-    """Int32 workspace words of one subject (the pivots of `lu_inverse`)."""
-    return PK_MMAX
-
-
 @fieldwise_init
 struct PkEng(Copyable, Movable):
     var n: Int

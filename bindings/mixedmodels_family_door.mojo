@@ -14,13 +14,11 @@ No module state.
 """
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.mixedmodels_gee_door import mm_gee_fit
 from bindings.mixedmodels_lmm_door import mm_lmm_fit, mm_glmm_fit
 from bindings.mixedmodels_results_door import mm_conf_int, mm_predict
+from bindings.family_python_error_pack import family_python_error as mixedmodels_python_error  # the one body
 
 #: The operation words of `x_mixedmodels_call(op, args, context)`; python/mojolearn/_mixedmodels_door.py spells the
 #: same numbers.
@@ -29,26 +27,6 @@ comptime MM_OP_LMM_FIT = 1
 comptime MM_OP_GLMM_FIT = 2
 comptime MM_OP_CONF_INT = 3
 comptime MM_OP_PREDICT = 4
-
-
-def mixedmodels_python_error(var error: Error) -> PyObjectPtr:
-    """The Python exception of a mixed-models error: the class its text names, once without the prefix (ValueError
-    for a text that names none); the same mapping as the other family doors (bindings/survival_family_door.mojo)."""
-    if String(error) == PYTHON_ERROR_PENDING:
-        return optimizer_python_error(error^)
-    if String(error).startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if String(error).startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    if String(error).startswith("AttributeError:"):
-        return raise_python_exception(error_without_class(error, "AttributeError"),
-                                      ExceptionType("PyExc_AttributeError"))
-    if String(error).startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if String(error).startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
 
 
 def mixedmodels_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:

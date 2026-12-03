@@ -3037,13 +3037,9 @@ def _mfma_run(
     # 2026-10-05 one-page screen: NVIDIA B/A 1.013586 (slower), AMD
     # 0.991303 (single-sample near-neutral); not a combined timing win.
     # Exact cases retained in experiments/identical_speed/results/20261005/.
-    # EXPERIMENT: default OFF; enable only with MOJOLEARN_GEMM_ONE_PAGE.
-    # NEVER TESTED by this campaign: combinations with the other experiments.
-    # NOT PERFORMANCE-QUALIFIED: the recorded checks do not enable this flag.
-    # Individual-arm history is retained above. See the light-identity record
-    # beside GEMM_KSPLIT_SLACK for the tested cases and remaining limits.
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     var part = contract_partition(k)
     var leaf = part[0]
     var p_count = part[1]
@@ -3168,8 +3164,9 @@ def _mfma_run_ws(
     comptime KS = 16
     comptime SSTRIDE = KS + TUNED_VECLEN
     comptime PAGE_BYTES = (128 + 128) * SSTRIDE * 4
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     var part = contract_partition(k)
     if group_leaves > 0 and part[1] > 1:
         var rg = _ksplit_resolve_leaves(group_leaves, part[1])
@@ -5446,8 +5443,9 @@ def _launch_tuned[
     comptime PAGE_BYTES = (BM + BN) * SSTRIDE * 4
     # lane/amd-step-time trial arm: one page (half the LDS, so more blocks can
     # be resident per CU); scheduling only.
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if is_defined["MOJOLEARN_GEMM_ONE_PAGE"]() else lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = lib_smem_pages_for[TARGET_COLUMN, PAGE_BYTES]()
     comptime kern = identical_gemm_tuned_kernel[RPT, CPT, TC, KS, FS, PAGES]
     var g = _tile_grid(m, n, BM, BN, two_d)
     step_count_launch()
@@ -9056,8 +9054,9 @@ def _kpack_launch[
     # DEVIATION 2700: the kernel's page is `TR` A line groups of `KS RPT + PAD`
     # words and `TC` B line groups of `KS CPT + PAD` (PAD 0 is 2599's page).
     comptime PAGE_BYTES = (BM * KS + TR * PAD + BN * KS + TC * PAD) * 4
-    # A02 current experiment: NEVER RUN — PENDING MEASUREMENT; existing defaults preserved.
-    comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser: 2026-10-05 one-page screen NVIDIA B/A 1.0136 slower, AMD 0.9913 noise) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = 1 if NI06_ONE_PAGE else lib_smem_pages_for[
         TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
     ]()
     comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (

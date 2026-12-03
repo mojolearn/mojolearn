@@ -192,6 +192,12 @@ def _check_configuration() -> Bool:
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_IF_SCORES_F64_OFF.ab-outcome-3.patch; record in docs/TOMBSTONES.md.
     comptime assert not is_defined["MOJOLEARN_IDN_IF_SCORES_F64_OFF"](), "removed 2026-11-24 (lane/ab-outcome-3 o3-trees, A/B nvc-ab-20261124T115722Z-d8f8b2 NVIDIA L40S, wheel 4519097d380a, job nvc1-0003, one run per arm): the old IsolationForest score path (float32 download plus the door's host cast) was slower: 6 cells (iforest istella and taxi full, fit and infer), median 1.06, taxi infer 4.99 -> 7.63 ms (1.53) and 2.83 -> 5.30 ms (1.88); the float64 epilogue is the only GPU form (the cast stays for Apple and the CPU column); code at e4f3c40fa0; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_IF_SCORES_F64_OFF.ab-outcome-3.patch"
     # ---- end lane ab-outcome-3 / o3-trees
+    # ---- lane purge-classical (2026-12-03): decided old paths, a loser, a no-op and a dead comptime
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_GEMM_ONE_PAGE"](), "removed 2026-12-03 (lane/purge-classical): GEMM_ONE_PAGE (loser: NVIDIA 1.0136 slower, AMD 0.9913 noise) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_IDENTITY_FAST_NAN_CANON_OFF"](), "removed 2026-12-03 (lane/purge-classical): IDENTITY_FAST_NAN_CANON_OFF (old path beside the EXP:4733 KEPT identity default) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
+    # ---- end lane purge-classical
     return True
 
 comptime SIX_LANE_CONFIGURATION_OK = _check_configuration()

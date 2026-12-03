@@ -133,7 +133,11 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_IDN_RAGGED_FLOAT_RADIX"](), "removed 2026-11-15 (lane/expdel2-07-base): IDN_RAGGED_FLOAT_RADIX (Prep (I19 ragged float-word sort by stable radix instead of the bounded rank control)) was opt-in arm; AMD-only component screening, never an NVIDIA + AMD full-operation A/B; the opt-in arm is gone and the default path is unchanged; code recoverable at 6e8a669206; see docs/TOMBSTONES.md"
     # Lane expdel2-09-base (2026-11-15): unmeasured arms deleted, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) (docs/TOMBSTONES.md).
     # MOJOLEARN_AFCL_P04: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P04.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P04"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P04 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFCL_P09: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P09.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P09"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P09 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Restore: git apply experiments/removed/MOJOLEARN_NB_TEXT_CSR_OFF.patch
     comptime assert not is_defined["MOJOLEARN_NB_TEXT_CSR_OFF"](), "removed 2026-11-15 (lane/expdel2-09-base): NB_TEXT_CSR_OFF (old path (rule d)) is gone; the default is kept; code at a6a4828242; restore: experiments/removed/MOJOLEARN_NB_TEXT_CSR_OFF.patch"
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_NB_CSR_OFF.patch
@@ -165,6 +169,8 @@ def _check_configuration() -> Bool:
     # Restore: git apply experiments/removed/MOJOLEARN_PREP_FAST_CLS2_MINMAX_POOL_OFF.patch
     comptime assert not is_defined["MOJOLEARN_PREP_FAST_CLS2_MINMAX_POOL_OFF"](), "removed 2026-11-15 (lane/expdel2-20-linear): PREP_FAST_CLS2_MINMAX_POOL_OFF (old path) is gone; the default is kept; code at 008e8e1375; restore: experiments/removed/MOJOLEARN_PREP_FAST_CLS2_MINMAX_POOL_OFF.patch"
     # MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED"](), "removed 2026-12-03 (lane/purge-classical): X_PREP_FAST_FIT_TRANSFORM_FUSED (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # Lane expdel2-21-linear (2026-11-15): unmeasured arms and superseded old paths deleted, plan EXPERIMENT_DELETIONS_V2_2026-11-15 (git history) (docs/TOMBSTONES.md).
     # Restore: git apply experiments/removed/MOJOLEARN_CALIB_GNB_FOLDS_OFF.patch
     comptime assert not is_defined["MOJOLEARN_CALIB_GNB_FOLDS_OFF"](), "removed 2026-11-15 (lane/expdel2-21-linear): CALIB_GNB_FOLDS_OFF (old path of the FAST Apple default) is gone; the default is kept; code at 8bfe803d02; restore: experiments/removed/MOJOLEARN_CALIB_GNB_FOLDS_OFF.patch"
@@ -186,7 +192,11 @@ def _check_configuration() -> Bool:
     # Restore: git apply experiments/removed/MOJOLEARN_SELECT_FCLS_OFF.patch
     comptime assert not is_defined["MOJOLEARN_SELECT_FCLS_OFF"](), "removed 2026-11-15 (lane/expdel2-36-neural-series-linear): SELECT_FCLS_OFF (old path, promoted on Apple only; NVIDIA/AMD A/B owed, Feature selection (f_classif fused)) is gone; the default path is the only one; code recoverable at 145be10898; restore: experiments/removed/MOJOLEARN_SELECT_FCLS_OFF.patch"
     # MOJOLEARN_AFCL_P07: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P07.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P07"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P07 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # MOJOLEARN_AFCL_P08: refusal removed 2026-11-15 (restored by lane/restore-apple-fast-classical: Apple fast paused, not abandoned; opt-in, default off; see docs/TOMBSTONES.md Restored table)
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_P08.purge-classical.patch
+    comptime assert not is_defined["MOJOLEARN_AFCL_P08"](), "removed 2026-12-03 (lane/purge-classical): AFCL_P08 (never measured Apple fast opt-in arm, restored 2026-11-15) is gone; the default is kept; code at c5085ac112; see docs/TOMBSTONES.md"
     # ---- end lane expdel2-36-neural-series-linear
     # ---- lane fx-verdicts (2026-11-18): A/B verdicts of ab2 (NVIDIA L40S, wheel d652a4b0a1)
     # TOMBSTONE: MOJOLEARN_METRICS_FAST_DENSE_LABELS_OFF (LOSER: radix route 3.62x slower geomean, 68 of 72 metric cells slower, NV L40S 2026-11-18) deleted 2026-11-18 by lane/fx-verdicts; code recoverable at 0c65d61fed.

@@ -39,12 +39,8 @@ log determinant's fold both ordered their terms differently): bits move in
 this version, on all four columns together. The unblocked factor with a
 fused multiply-add per term is at least as accurate as the blocked one.
 
-`-D MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF=1` restores the per-component chain on
-the device AND in the host columns (they read this same constant). The
-define must reach the host-column build as well as the device build.
+The device driver and the host columns read this same constant.
 """
-
-from std.sys.compile import is_defined
 
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -81,10 +77,10 @@ comptime GMM_IDN_CHOL_MAX_D = GMM_IDN_CHOL_TPB
 # TOMBSTONE: MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF (old path, no A/B row) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at fe73c6b687.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.patch; record in docs/TOMBSTONES.md.
 # RESTORED 2026-11-15 by lane/expdel2-restore-owed: owed B arm (owed-pre0867.json), under four weeks old; the deletion was premature.
-comptime IDN_GMM_FUSED_CHOL = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    and not is_defined["MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF (old path; its rollback A/B I21 above is a LOSS on NVIDIA and AMD, OFF/ON
+# 1.34-2.24) deleted again 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_GMM_FUSED_CHOL_OFF.purge-classical.patch; record in docs/TOMBSTONES.md.
+comptime IDN_GMM_FUSED_CHOL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch, EXP:2438 DELETED) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at f81bc0a348.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
 

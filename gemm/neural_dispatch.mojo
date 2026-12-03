@@ -35,7 +35,6 @@ from gemm.fast_matrix_units import (
 # lane/fx-verdicts6; code recoverable at 06d1e8ff34.
 # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_BF16_UNITS.patch
 # lane fx-gemm-seq-packed (2026-11-18): the names `identical_gemm_leaf_ptr_into` below reads; nothing else uses them here.
-from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE,NUMERIC_IDENTICAL
 from checks.kernel_matrix import COLUMN_AMD,lib_smem_pages_for,lib_smem_page_fits_for
 from gemm.checks.gemm_identical import (
@@ -267,7 +266,9 @@ def identical_gemm_leaf_ptr_into[RPT: Int,FS: Int](
     comptime BN = GEMM_KPACK_CPT * TUNED_TC
     # `_kpack_launch`'s page: TR A line groups of `KS RPT + PAD` words and TC B line groups of `KS CPT + PAD`.
     comptime PAGE_BYTES = (BM * GEMM_KPACK_KS + TR * GEMM_KPACK_PAD + BN * GEMM_KPACK_KS + TUNED_TC * GEMM_KPACK_PAD) * 4
-    comptime PAGES = 1 if (NI06_ONE_PAGE or is_defined["MOJOLEARN_GEMM_ONE_PAGE"]()) else lib_smem_pages_for[
+    # TOMBSTONE: MOJOLEARN_GEMM_ONE_PAGE (loser, gemm/checks/gemm_identical.mojo) deleted 2026-12-03 by lane/purge-classical; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GEMM_ONE_PAGE.purge-classical.patch; record in docs/TOMBSTONES.md.
+    comptime PAGES = 1 if NI06_ONE_PAGE else lib_smem_pages_for[
         TARGET_COLUMN, PAGE_BYTES + GEMM_KPACK_PAGE_GUARD_BYTES
     ]()
     comptime assert lib_smem_page_fits_for[TARGET_COLUMN, PAGE_BYTES](), (

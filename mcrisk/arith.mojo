@@ -105,16 +105,6 @@ def mc_nan() -> Float32:
 
 
 @always_inline
-def mc_inf() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7F800000))
-
-
-@always_inline
-def mc_finite(x: Float32) -> Bool:
-    return x == x and x - x == Float32(0)
-
-
-@always_inline
 def mc_key(x: Float32) -> UInt32:
     """The order-preserving unsigned key of a float32 word: total order on the words (-0 below +0), so a selection
     by key is a selection by value with a pinned tie order."""
