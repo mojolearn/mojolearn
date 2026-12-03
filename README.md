@@ -5,11 +5,11 @@
 
 **Bitwise-Identical Machine Learning Across GPUs and CPUs.**
 
-The same machine-learning workload can produce different bits on different
-GPUs, changing predictions, learned models and subsequent training updates.
-Mojolearn is a machine-learning library whose default mode is **identical**.
-In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs,
-and Arm and x86-64 CPUs. Results agree bit for bit, not merely within a numerical tolerance.
+Mojolearn is a machine-learning library whose default configuration produces
+bitwise-identical results across Apple M-series, NVIDIA and AMD GPUs, and Arm and
+x86-64 CPUs. Results agree bit for bit, not merely within a numerical tolerance.
+It supports training and inference for over 100 machine-learning algorithms in
+over a dozen families, from decision trees to neural networks.
 
 - **Training and inference for transformers and hybrids.** Decoder language
   models, Mamba-1/2/3 state-space models and hybrids of attention and
@@ -36,9 +36,6 @@ and Arm and x86-64 CPUs. Results agree bit for bit, not merely within a numerica
   ([numeric profiles](https://docs.mojolearn.org/user_guide/numeric_modes.html#numeric-profiles)).
 - **Every algorithm runs on the Mac's own GPU**, where other libraries do not run
   decision trees and classical machine learning.
-
-To the author's knowledge, Mojolearn is the first system to enable these
-capabilities.
 
 One Mojo codebase implements these algorithms across Metal, CUDA and HIP
 under a shared numerical contract. Mojo compiles code for different GPUs,
