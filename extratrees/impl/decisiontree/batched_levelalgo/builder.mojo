@@ -172,7 +172,9 @@ from xtrees.common.weight_compact_device import (
     device_nonzero_weight_rows,
 )
 from extratrees.checks.fixed_point import choose_scale
-from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles
+from ensemble.decisiontree.batched_levelalgo.quantiles import compute_quantiles, QuantileResult
+# lane fast-4-trees (2026-12-03): `fast` builds take their own fused quantile route (fast-only file).
+from ensemble.decisiontree.batched_levelalgo.quantiles_fast import compute_quantiles_fast
 from extratrees.checks.pcg_rng import row_sample_seed
 
 
@@ -2697,7 +2699,11 @@ struct DeviceDataset(Movable):
             return
         var nr = Int(self.n_rows)
         var nc = Int(self.n_cols)
-        var qr = compute_quantiles(ctx, self.d_data, ET_BINS, nr, nc)
+        var qr: QuantileResult
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            qr = compute_quantiles(ctx, self.d_data, ET_BINS, nr, nc)
+        else:
+            qr = compute_quantiles_fast(ctx, self.d_data, ET_BINS, nr, nc)
         self.d_quant = ctx.enqueue_create_buffer[DType.float32](nc * ET_BINS)
         self.d_nbins = ctx.enqueue_create_buffer[DType.int32](nc)
         ctx.enqueue_copy(
