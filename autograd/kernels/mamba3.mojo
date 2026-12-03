@@ -33,9 +33,9 @@ The host restatement runs the naive kernel."""
 comptime M3_S17_TAIL_SHARED = not HOST_COLUMN
 """lane/neural-apple2 (2026-09-28): the S17 operands kernel's chunk-end
 `add` chain (qs x 64 x 128 + 64 x 128 serial steps on ONE thread per chunk
-and head, every operand a global load) runs in `mamba3_s17_tail_shared_kernel`:
-the block stages the operands, thread 0 folds them in the same order.
-The host restatement runs the naive chain."""
+and head, every operand a global load) runs on the device in a block of its own
+(since 2026-11-19 `mamba3_s17_tail_tree_kernel`: 128 lane chains and the 7.2 tree).
+The host column runs the same lane chains and tree inside the operands kernel."""
 # TOMBSTONE: MOJOLEARN_MAMBA3_S17_TAIL_NAIVE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at ccf74402cb.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_S17_TAIL_NAIVE.patch; record in docs/TOMBSTONES.md.
 
@@ -2464,9 +2464,9 @@ def mamba3_backward_s17_state_into(
 #: does not hold: the tree stands, its switch and the serial order are deleted.
 # TOMBSTONE: MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF (old path: the serial S17 chunk-end chain in the host column's operands kernel and the launch of the shared / pipe tail kernels; the promotion confirmed by A/B rounds 1 and 3, numbers above) deleted 2026-11-20 by lane/fx-verdicts5; code recoverable at e25e35dab8.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF.patch; record in docs/TOMBSTONES.md.
-# OWED DELETION left by it: `mamba3_s17_tail_shared_kernel`, `mamba3_s17_tail_pipe_kernel` and M3_S17_TAIL_PIPE are
-# launched by nothing now; they are stubs in the generated host twin, whose stub list and launch numbering
-# tools/mamba_host_gen.py writes, so they go with a regeneration (a lane may not run the generator).
+# OWED DELETION left by it (`mamba3_s17_tail_shared_kernel`, `mamba3_s17_tail_pipe_kernel`, M3_S17_TAIL_PIPE),
+# held back only by tools/mamba_host_gen.py's stub list, was made by lane/mamba-one-body (2026-12-03) with
+# the generator's own deletion: see the TOMBSTONE above `mamba3_s17_tail_tree_kernel`.
 
 
 @always_inline
@@ -2594,7 +2594,7 @@ def mamba3_s17_operands_kernel_cell(gid_: Int,
 #: read straight from device memory (coalesced across n). SAME BITS:
 #: every chain is the naive kernel's chain with the same operands in the
 #: same order; the row scalars are the same folds in the same order. The
-#: chunk-end `add` chain stays in `mamba3_s17_tail_shared_kernel`.
+#: chunk-end `add` chain stays in `mamba3_s17_tail_tree_kernel`.
 #: The host restatement runs the naive operands kernel.
 # TOMBSTONE: MOJOLEARN_MAMBA3_S17_OPERANDS_NAIVE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 60e95e5888.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_S17_OPERANDS_NAIVE.patch; record in docs/TOMBSTONES.md.
@@ -2778,191 +2778,14 @@ def mamba3_s17_operands_half_kernel(
         d_dacs_rec.unsafe_store(th,ftz(-rec_scalar))
 
 
-#: lane/neural-net-experiment (2026-09-30, the S16 pass): the tail's tile
-#: was 8 value columns (8 KB of threadgroup memory, 512 barriers a chunk at
-#: L = 512); 32 columns where the column's page allows it (32 KB, 128
-#: barriers), 16 (16 KB, 256 barriers) on a 32 KB column such as Apple
-#: (lane/neural-apple3). The chain thread 0 walks is the same chain in the
-#: same order; only the staging cadence moves.
-comptime M3_S17_TP = 32 if (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, 49152]()) else (16 if (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, 24576]()) else 8)
-
-
-def mamba3_s17_tail_shared_kernel(
-    d_dacs_rec:MutPointer[Float32,MutAnyOrigin],k:MutPointer[Float32,MutAnyOrigin],v:MutPointer[Float32,MutAnyOrigin],
-    dacs:MutPointer[Float32,MutAnyOrigin],states:MutPointer[Float32,MutAnyOrigin],d_states:MutPointer[Float32,MutAnyOrigin],
-    b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
-):
-    """`mamba3_s17_operands_kernel`'s chunk-end `add` chain (M3_S17_TAIL_SHARED),
-    one block of M3_D_STATE threads per (batch, chunk, head): per tile of
-    M3_S17_TP value columns thread n stages each step's two operands, exactly
-    the naive kernel's expressions, into shared memory, and thread 0 runs the
-    chain over them in the naive order (j, then p, then n; then p, n for the
-    state term). Then `d_dacs_rec[th] = ftz(d_dacs_rec[th] + add)`, the naive
-    `dr = ftz(dr + add)` over the dr the operands kernel stored."""
-    var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in);var qs=Int(qs_in);var nc=(l+qs-1)//qs
-    var cs=stack_allocation[M3_S17_TP*M3_D_STATE,Scalar[DType.float32],address_space=AddressSpace.SHARED]()
-    var ts=stack_allocation[M3_S17_TP*M3_D_STATE,Scalar[DType.float32],address_space=AddressSpace.SHARED]()
-    var blk=Int(block_idx.x);var n=Int(thread_idx.x)
-    if blk>=b*nc*nh:return
-    var h=blk%nh;var c=(blk//nh)%nc;var bb=blk//(nh*nc)
-    var token=c*qs+qs-1
-    if token>l-1:token=l-1
-    var th=(bb*l+token)*nh+h
-    var last=ftz(dacs.unsafe_load(((bb*nh+h)*nc+c)*qs+(qs-1)))
-    var add=Float32(0.0)
-    for j in range(qs):
-        var tj=c*qs+j
-        if tj<l:
-            var idx=((bb*nh+h)*nc+c)*qs+j;var de=ftz(identical_exp(ftz(last-ftz(dacs.unsafe_load(idx)))))
-            var p0=0
-            while p0<M3_HEADDIM:
-                for pp in range(M3_S17_TP):
-                    var p=p0+pp
-                    var carry=Float32(0.0)
-                    if c+1<nc:carry=ftz(d_states.unsafe_load((((bb*nc+c+1)*nh+h)*M3_HEADDIM+p)*M3_D_STATE+n))
-                    cs[pp*M3_D_STATE+n]=carry
-                    ts[pp*M3_D_STATE+n]=ftz(identical_mul(ftz(identical_mul(ftz(v.unsafe_load(((bb*l+tj)*nh+h)*M3_HEADDIM+p)),ftz(k.unsafe_load(((bb*l+tj)*nh+h)*M3_D_STATE+n)))),de))
-                barrier()
-                if n==0:
-                    for e in range(M3_S17_TP*M3_D_STATE):
-                        add=ftz(identical_mul_add(cs[e],ts[e],add))
-                barrier()
-                p0+=M3_S17_TP
-    var el=ftz(identical_exp(last))
-    var p1=0
-    while p1<M3_HEADDIM:
-        for pp in range(M3_S17_TP):
-            var p=p1+pp
-            var carry=Float32(0.0)
-            if c+1<nc:carry=ftz(d_states.unsafe_load((((bb*nc+c+1)*nh+h)*M3_HEADDIM+p)*M3_D_STATE+n))
-            var hs=ftz(states.unsafe_load((((bb*nc+c)*nh+h)*M3_HEADDIM+p)*M3_D_STATE+n))
-            cs[pp*M3_D_STATE+n]=carry
-            ts[pp*M3_D_STATE+n]=ftz(identical_mul(hs,el))
-        barrier()
-        if n==0:
-            for e in range(M3_S17_TP*M3_D_STATE):
-                add=ftz(identical_mul_add(cs[e],ts[e],add))
-        barrier()
-        p1+=M3_S17_TP
-    if n==0:
-        d_dacs_rec.unsafe_store(th,ftz(d_dacs_rec.unsafe_load(th)+add))
-
-
-#: Default-OFF tail candidates, ported by hand from lane/neural-pass5
-#: (0dcfceabd, fefa1db0d) onto the current tile (M3_S17_TP per column).
-#: Both walk the shared kernel's chain over the same pairs in the same
-#: order (j, then p, then n; then p, n for the state term): same bits.
-#:   (-D MOJOLEARN_IDN_M3_S17_TAIL_DBUF, the double-buffered tail, was
-#:      deleted 2026-10-11: see the TOMBSTONE below.)
-#:   -D MOJOLEARN_IDN_M3_S17_TAIL_PIPE: each step's operands stored as an
-#:      adjacent pair and prefetched a group of M3_S17_PIPE_GROUP ahead into
-#:      thread 0's registers. MEASURED SLOWER on the L4 (8.46 against 7.27
-#:      ms at the board shape, the same bits).
-#: PIPE is the default (promoted below). It does not run under
-#: a column whose page does not fit;
-#: then the shared kernel runs. The page is the shared kernel's (two
-#: M3_S17_TP x M3_D_STATE float tiles) on both arms.
-comptime M3_S17_TAIL_PAGE_BYTES = 2 * M3_S17_TP * M3_D_STATE * 4
-comptime M3_S17_TAIL_ALT_FITS = (not HOST_COLUMN and lib_smem_page_fits_for[TARGET_COLUMN, M3_S17_TAIL_PAGE_BYTES]())
 # TOMBSTONE: MOJOLEARN_IDN_M3_S17_TAIL_DBUF (double-buffered S17 tail; LOSER: samba-train-step bytes NV 42.36 -> 39.60 ms (0.935), AMD 69.04 -> 119.20 ms (1.726), avg 1.33, vendor split, hash 16f6e13b both) deleted 2026-10-11 by b9e2282b2; code recoverable at b9e2282b2^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_S17_TAIL_DBUF.patch (device and host twin together); record in docs/TOMBSTONES.md.
-comptime M3_S17_TAIL_PIPE = (
-    M3_S17_TAIL_SHARED
-    and M3_S17_TAIL_ALT_FITS
-    # PROMOTED 2026-10-11 (grid g50ebe26a5, arm m3_s17_tail=pipe vs today's defaults, one run per arm): samba-train-step bytes
-    # NV L40S 40.105 -> 41.582 ms (v1372), AMD MI325X 117.272 -> 68.559 ms (a1540); avg ratio 0.779 (vendor split: NV 1.04x);
-    # hash 16f6e13b on both vendors.
-)
 # TOMBSTONE: MOJOLEARN_IDN_M3_S17_TAIL_PIPE_OFF (old path; EXP:2014 PROMOTED) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 1629ea8265.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_S17_TAIL_PIPE_OFF.patch; record in docs/TOMBSTONES.md.
-comptime M3_S17_PIPE_GROUP = 16
 # TOMBSTONE: MOJOLEARN_IDN_M3_S17_TAIL_DBUF (mamba3_s17_tail_dbuf_kernel + M3_S17_DB_TP; LOSER avg 1.33x samba-train-step) deleted 2026-10-11 by b9e2282b2; code recoverable at b9e2282b2^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_M3_S17_TAIL_DBUF.patch
-
-
-def mamba3_s17_tail_pipe_kernel(
-    d_dacs_rec:MutPointer[Float32,MutAnyOrigin],k:MutPointer[Float32,MutAnyOrigin],v:MutPointer[Float32,MutAnyOrigin],
-    dacs:MutPointer[Float32,MutAnyOrigin],states:MutPointer[Float32,MutAnyOrigin],d_states:MutPointer[Float32,MutAnyOrigin],
-    b_in:Int32,l_in:Int32,nh_in:Int32,qs_in:Int32,
-):
-    """`mamba3_s17_tail_shared_kernel` with the chain's operand pairs adjacent
-    in threadgroup memory and prefetched a group ahead (M3_S17_TAIL_PIPE).
-    Thread n stages the shared kernel's expressions into `cts[2 e]`,
-    `cts[2 e + 1]` for its step index `e = pp * M3_D_STATE + n`; thread 0
-    folds the tile in `e` order."""
-    var b=Int(b_in);var l=Int(l_in);var nh=Int(nh_in);var qs=Int(qs_in);var nc=(l+qs-1)//qs
-    comptime STEPS = M3_S17_TP * M3_D_STATE
-    comptime G = M3_S17_PIPE_GROUP
-    comptime GROUPS = STEPS // G
-    var cts=stack_allocation[2*STEPS,Scalar[DType.float32],alignment=16,address_space=AddressSpace.SHARED]()
-    var blk=Int(block_idx.x);var n=Int(thread_idx.x)
-    if blk>=b*nc*nh:return
-    var h=blk%nh;var c=(blk//nh)%nc;var bb=blk//(nh*nc)
-    var token=c*qs+qs-1
-    if token>l-1:token=l-1
-    var th=(bb*l+token)*nh+h
-    var last=ftz(dacs.unsafe_load(((bb*nh+h)*nc+c)*qs+(qs-1)))
-    var add=Float32(0.0)
-    for j in range(qs):
-        var tj=c*qs+j
-        if tj<l:
-            var idx=((bb*nh+h)*nc+c)*qs+j;var de=ftz(identical_exp(ftz(last-ftz(dacs.unsafe_load(idx)))))
-            var p0=0
-            while p0<M3_HEADDIM:
-                for pp in range(M3_S17_TP):
-                    var p=p0+pp
-                    var carry=Float32(0.0)
-                    if c+1<nc:carry=ftz(d_states.unsafe_load((((bb*nc+c+1)*nh+h)*M3_HEADDIM+p)*M3_D_STATE+n))
-                    var e=pp*M3_D_STATE+n
-                    cts[2*e]=carry
-                    cts[2*e+1]=ftz(identical_mul(ftz(identical_mul(ftz(v.unsafe_load(((bb*l+tj)*nh+h)*M3_HEADDIM+p)),ftz(k.unsafe_load(((bb*l+tj)*nh+h)*M3_D_STATE+n)))),de))
-                barrier()
-                if n==0:
-                    var cur=Array[Float32,2*G](fill=Float32(0))
-                    comptime for i in range(G):
-                        var pr=cts.unsafe_load[width=2,alignment=8](2*i)
-                        cur[2*i]=pr[0];cur[2*i+1]=pr[1]
-                    for g in range(GROUPS):
-                        var nxt=Array[Float32,2*G](fill=Float32(0))
-                        if g+1<GROUPS:
-                            comptime for i in range(G):
-                                var pr=cts.unsafe_load[width=2,alignment=8](2*((g+1)*G+i))
-                                nxt[2*i]=pr[0];nxt[2*i+1]=pr[1]
-                        comptime for i in range(G):
-                            add=ftz(identical_mul_add(cur[2*i],cur[2*i+1],add))
-                        cur=nxt^
-                barrier()
-                p0+=M3_S17_TP
-    var el=ftz(identical_exp(last))
-    var p1=0
-    while p1<M3_HEADDIM:
-        for pp in range(M3_S17_TP):
-            var p=p1+pp
-            var carry=Float32(0.0)
-            if c+1<nc:carry=ftz(d_states.unsafe_load((((bb*nc+c+1)*nh+h)*M3_HEADDIM+p)*M3_D_STATE+n))
-            var hs=ftz(states.unsafe_load((((bb*nc+c)*nh+h)*M3_HEADDIM+p)*M3_D_STATE+n))
-            var e=pp*M3_D_STATE+n
-            cts[2*e]=carry
-            cts[2*e+1]=ftz(identical_mul(hs,el))
-        barrier()
-        if n==0:
-            var cur=Array[Float32,2*G](fill=Float32(0))
-            comptime for i in range(G):
-                var pr=cts.unsafe_load[width=2,alignment=8](2*i)
-                cur[2*i]=pr[0];cur[2*i+1]=pr[1]
-            for g in range(GROUPS):
-                var nxt=Array[Float32,2*G](fill=Float32(0))
-                if g+1<GROUPS:
-                    comptime for i in range(G):
-                        var pr=cts.unsafe_load[width=2,alignment=8](2*((g+1)*G+i))
-                        nxt[2*i]=pr[0];nxt[2*i+1]=pr[1]
-                comptime for i in range(G):
-                    add=ftz(identical_mul_add(cur[2*i],cur[2*i+1],add))
-                cur=nxt^
-        barrier()
-        p1+=M3_S17_TP
-    if n==0:
-        d_dacs_rec.unsafe_store(th,ftz(d_dacs_rec.unsafe_load(th)+add))
+# TOMBSTONE: MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF, its owed deletion (`mamba3_s17_tail_shared_kernel`, `mamba3_s17_tail_pipe_kernel`, M3_S17_TP, M3_S17_TAIL_PAGE_BYTES, M3_S17_TAIL_ALT_FITS, M3_S17_TAIL_PIPE, M3_S17_PIPE_GROUP: launched by nothing since the tail tree's promotion) deleted 2026-12-03 by lane/mamba-one-body; code recoverable at f5c092c0b4.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF.owed-kernels.patch; record in docs/TOMBSTONES.md.
 
 
 def mamba3_s17_tail_tree_kernel(
