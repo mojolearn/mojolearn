@@ -205,9 +205,9 @@ def _wide_set(ctx: DeviceContext, src: PW, stride: Int, m: Int, method: Int, cm:
     var q = ctx.enqueue_create_buffer[DType.uint64](max(m, 1))
     var positionless = pj_positionless(method)
     _sorted_set(ctx, src, stride, m, vals, srt, not positionless)
-    var sp: PW = srt.unsafe_ptr()
+    var sp: PW = srt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if positionless:
-        sp = vals.unsafe_ptr()
+        sp = vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     ctx.enqueue_function[k_pj_form](sp, Int32(m), Int32(method), cm, q.unsafe_ptr(), grid_dim=_grid(m),
                                     block_dim=PJ_TPB)
     var nc = pj_chunks(m)
@@ -248,7 +248,7 @@ def sc_padjust_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
         ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[0]))
     if d < PADJ_SPLIT_SETS_DEVICE:
         for c in range(d):  # driver-loop: over a few sets (below PADJ_SPLIT_SETS_DEVICE), each across the device
-            _wide_set(ctx, dsrc.unsafe_ptr() + c * sc, si, m, method, cm, ddst.unsafe_ptr() + c * sc, si)
+            _wide_set(ctx, dsrc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + c * sc, si, m, method, cm, ddst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() + c * sc, si)
     else:
         var work = ctx.enqueue_create_buffer[DType.uint64](max(d * pj_set_words(m), 1))
         ctx.enqueue_function[k_pj_sets](dsrc.unsafe_ptr(), Int32(si), Int32(sc), Int32(m), Int32(d), Int32(method),
@@ -344,10 +344,10 @@ def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
     ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[0]))
     var vals = ctx.enqueue_create_buffer[DType.uint64](m)
     var srt = ctx.enqueue_create_buffer[DType.uint64](m)
-    _sorted_set(ctx, dsrc.unsafe_ptr(), 1, m, vals, srt, not is_sorted)
-    var sp: PW = srt.unsafe_ptr()
+    _sorted_set(ctx, dsrc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, m, vals, srt, not is_sorted)
+    var sp: PW = srt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if is_sorted:
-        sp = vals.unsafe_ptr()
+        sp = vals.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var q = ctx.enqueue_create_buffer[DType.uint64](m)
     var rej = ctx.enqueue_create_buffer[DType.uint8](m)
     var cim = ctx.enqueue_create_buffer[DType.uint64](m + 1)

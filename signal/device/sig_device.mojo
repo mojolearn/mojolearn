@@ -412,7 +412,6 @@ def sig_cusum_kernel(
     cusum_line(x, sp, sn, line, Int(n), Int(inner), target, k)
 
 
-@always_inline
 comptime _DP = MutPointer[UInt64, MutAnyOrigin]
 comptime _IP = MutPointer[Int64, MutAnyOrigin]
 

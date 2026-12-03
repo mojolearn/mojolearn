@@ -134,7 +134,7 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
             Int32(p.p2), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
         )
         if p.p3 != 0:
-            var g: DW = ws.unsafe_ptr()
+            var g: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var s: DW = g + n_out
             ctx.enqueue_function[design_fir_gain_kernel](
                 Int32(n_out), x.unsafe_ptr(), y.unsafe_ptr(), g, grid_dim=_grid(n_out), block_dim=_TPB,
@@ -154,7 +154,7 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
         )
     else:
         var nsec = p.p0
-        var ratio: DW = ws.unsafe_ptr()
+        var ratio: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var sstat: DW = ratio + nsec
         var scale: DW = ratio + 2 * nsec
         ctx.enqueue_function[design_szi_section_kernel](
