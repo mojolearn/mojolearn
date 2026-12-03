@@ -1100,10 +1100,10 @@ def mamba_rms_norm(
     else:
         comptime if HOST_COLUMN:
             ctx.synchronize()
-            var _l1_a0 = sumsq.unsafe_ptr()
-            var _l1_a1 = out_buf.unsafe_ptr()
-            var _l1_a2 = x.unsafe_ptr()
-            var _l1_a3 = weight.unsafe_ptr()
+            var _l1_a0 = sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l1_a1 = out_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l1_a2 = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l1_a3 = weight.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var _l1_a4 = Int32(m)
             var _l1_a5 = Int32(d_model)
             def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5}:
@@ -1135,7 +1135,7 @@ def _mamba_rms_tree_launches(
     comptime if HOST_COLUMN:
         ctx.synchronize()
         var _l2_a0 = part
-        var _l2_a1 = x.unsafe_ptr()
+        var _l2_a1 = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l2_a2 = Int32(m)
         var _l2_a3 = Int32(d_model)
         def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3}:
@@ -1152,7 +1152,7 @@ def _mamba_rms_tree_launches(
         )
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l3_a0 = sumsq.unsafe_ptr()
+        var _l3_a0 = sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l3_a1 = part
         var _l3_a2 = Int32(m)
         def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2}:
@@ -1168,10 +1168,10 @@ def _mamba_rms_tree_launches(
         )
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l4_a0 = out_buf.unsafe_ptr()
-        var _l4_a1 = x.unsafe_ptr()
-        var _l4_a2 = weight.unsafe_ptr()
-        var _l4_a3 = sumsq.unsafe_ptr()
+        var _l4_a0 = out_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a1 = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a2 = weight.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a3 = sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l4_a4 = Int32(m)
         var _l4_a5 = Int32(d_model)
         def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5}:
@@ -1441,12 +1441,12 @@ def causal_conv1d_fn(
     comptime if IDN_MAMBA_CONV_CELL:
         comptime if HOST_COLUMN:
             ctx.synchronize()
-            var _l5_a0 = conv_out.unsafe_ptr()
-            var _l5_a1 = silu_out.unsafe_ptr()
-            var _l5_a2 = in_proj.unsafe_ptr()
-            var _l5_a3 = conv_w.unsafe_ptr()
-            var _l5_a4 = conv_b.unsafe_ptr()
-            var _l5_a5 = old_win.unsafe_ptr()
+            var _l5_a0 = conv_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l5_a1 = silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l5_a2 = in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l5_a3 = conv_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l5_a4 = conv_b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l5_a5 = old_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var _l5_a6 = Int32(b)
             var _l5_a7 = Int32(l)
             var _l5_a8 = Int32(d_inner)
@@ -1470,12 +1470,12 @@ def causal_conv1d_fn(
     else:
         comptime if HOST_COLUMN:
             ctx.synchronize()
-            var _l6_a0 = conv_out.unsafe_ptr()
-            var _l6_a1 = silu_out.unsafe_ptr()
-            var _l6_a2 = in_proj.unsafe_ptr()
-            var _l6_a3 = conv_w.unsafe_ptr()
-            var _l6_a4 = conv_b.unsafe_ptr()
-            var _l6_a5 = old_win.unsafe_ptr()
+            var _l6_a0 = conv_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l6_a1 = silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l6_a2 = in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l6_a3 = conv_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l6_a4 = conv_b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var _l6_a5 = old_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var _l6_a6 = Int32(b)
             var _l6_a7 = Int32(l)
             var _l6_a8 = Int32(d_inner)
@@ -1498,9 +1498,9 @@ def causal_conv1d_fn(
             )
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l7_a0 = new_win.unsafe_ptr()
-        var _l7_a1 = in_proj.unsafe_ptr()
-        var _l7_a2 = old_win.unsafe_ptr()
+        var _l7_a0 = new_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l7_a1 = in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l7_a2 = old_win.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l7_a3 = Int32(b)
         var _l7_a4 = Int32(l)
         var _l7_a5 = Int32(d_inner)
@@ -1711,9 +1711,9 @@ def mamba_selective_scan(
     # dt = dt + delta_bias  (:203);  dt = F.softplus(dt)  (:205).  S14.
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l8_a0 = stages.softplus_out.unsafe_ptr()
-        var _l8_a1 = stages.dt_proj.unsafe_ptr()
-        var _l8_a2 = w.b_dt.unsafe_ptr()
+        var _l8_a0 = stages.softplus_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a1 = stages.dt_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a2 = w.b_dt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l8_a3 = Int32(m)
         var _l8_a4 = Int32(di)
         def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4}:
@@ -1767,9 +1767,9 @@ def mamba_selective_scan(
     # `scan_output = scan_output * F.silu(z)` (:271). S12.
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l9_a0 = stages.gate_out.unsafe_ptr()
-        var _l9_a1 = stages.skip_out.unsafe_ptr()
-        var _l9_a2 = stages.in_proj.unsafe_ptr()
+        var _l9_a0 = stages.gate_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l9_a1 = stages.skip_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l9_a2 = stages.in_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l9_a3 = Int32(m)
         var _l9_a4 = Int32(di)
         def _launch_9(gid_: Int) {imm _l9_a0, imm _l9_a1, imm _l9_a2, imm _l9_a3, imm _l9_a4}:
@@ -2047,8 +2047,8 @@ def mamba_mixer_forward(
     # ---- A = -exp(A_log) (:373). S15.
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l10_a0 = stages.a_out.unsafe_ptr()
-        var _l10_a1 = w.a_log.unsafe_ptr()
+        var _l10_a0 = stages.a_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l10_a1 = w.a_log.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l10_a2 = Int32(di * D_STATE)
         def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2}:
             mamba_a_from_a_log_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2)
@@ -2109,10 +2109,10 @@ def mamba_mixer_forward(
     # ---- torch.split (:437-441). DEVIATION 728: materialized. Copies.
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l11_a0 = stages.dt_low.unsafe_ptr()
-        var _l11_a1 = stages.b_mat.unsafe_ptr()
-        var _l11_a2 = stages.c_mat.unsafe_ptr()
-        var _l11_a3 = stages.x_proj.unsafe_ptr()
+        var _l11_a0 = stages.dt_low.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l11_a1 = stages.b_mat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l11_a2 = stages.c_mat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l11_a3 = stages.x_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l11_a4 = Int32(m)
         var _l11_a5 = Int32(r)
         var _l11_a6 = Int32(xr)
@@ -2263,9 +2263,9 @@ def mamba_block_forward(
     # ---- residual + hidden_states (:527). S16.
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l12_a0 = stages.residual_out.unsafe_ptr()
-        var _l12_a1 = x.unsafe_ptr()
-        var _l12_a2 = stages.out_proj.unsafe_ptr()
+        var _l12_a0 = stages.residual_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l12_a1 = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l12_a2 = stages.out_proj.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l12_a3 = Int32(m * dm)
         def _launch_12(gid_: Int) {imm _l12_a0, imm _l12_a1, imm _l12_a2, imm _l12_a3}:
             residual_add_kernel_cell(gid_, _l12_a0, _l12_a1, _l12_a2, _l12_a3)

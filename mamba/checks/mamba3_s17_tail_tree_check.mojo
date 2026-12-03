@@ -120,9 +120,9 @@ def run_checks() raises:
     for th in range(rows):
         mamba3_s17_operands_kernel_cell(
             th,
-            d_q_read.unsafe_ptr(), d_dacs_read.unsafe_ptr(), d_k_rec.unsafe_ptr(), d_v_rec.unsafe_ptr(), d_dacs_rec.unsafe_ptr(),
-            d_y.unsafe_ptr(), q.unsafe_ptr(), k.unsafe_ptr(), v.unsafe_ptr(),
-            dacs.unsafe_ptr(), states.unsafe_ptr(), d_states.unsafe_ptr(),
+            d_q_read.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), d_dacs_read.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), d_k_rec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), d_v_rec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), d_dacs_rec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            d_y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), q.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), k.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            dacs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), states.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), d_states.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             Int32(b), Int32(l), Int32(nh), Int32(qs),
         )
 

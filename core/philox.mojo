@@ -290,7 +290,7 @@ def launch_uniform_int_ex(
     log_launch("philox_uniform_int")
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l1_a0 = out_buf.unsafe_ptr()
+        var _l1_a0 = out_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l1_a1 = Int32(n)
         var _l1_a2 = start
         var _l1_a3 = diff.cast[DType.int32]()

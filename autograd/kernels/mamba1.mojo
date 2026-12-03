@@ -515,15 +515,15 @@ def mamba_bwd_gate_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l1_a0 = dsk.unsafe_ptr()
-        var _l1_a1 = dz.unsafe_ptr()
-        var _l1_a2 = du_D.unsafe_ptr()
-        var _l1_a3 = pD.unsafe_ptr()
-        var _l1_a4 = dg.unsafe_ptr()
-        var _l1_a5 = skip_out.unsafe_ptr()
-        var _l1_a6 = silu_out.unsafe_ptr()
-        var _l1_a7 = in_proj_out.unsafe_ptr()
-        var _l1_a8 = d_skip.unsafe_ptr()
+        var _l1_a0 = dsk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a1 = dz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a2 = du_D.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a3 = pD.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a4 = dg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a5 = skip_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a6 = silu_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a7 = in_proj_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l1_a8 = d_skip.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l1_a9 = Int32(m)
         var _l1_a10 = Int32(d_inner)
         def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9, imm _l1_a10}:
@@ -655,10 +655,10 @@ def mamba_bwd_ddtp_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l2_a0 = ddtp.unsafe_ptr()
-        var _l2_a1 = ddelta.unsafe_ptr()
-        var _l2_a2 = dt_proj_out.unsafe_ptr()
-        var _l2_a3 = b_dt.unsafe_ptr()
+        var _l2_a0 = ddtp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a1 = ddelta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a2 = dt_proj_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l2_a3 = b_dt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l2_a4 = Int32(m)
         var _l2_a5 = Int32(d_inner)
         def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5}:
@@ -781,12 +781,12 @@ def mamba_bwd_du_join_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l3_a0 = du.unsafe_ptr()
-        var _l3_a1 = dconv.unsafe_ptr()
-        var _l3_a2 = du_D.unsafe_ptr()
-        var _l3_a3 = du_s.unsafe_ptr()
-        var _l3_a4 = du_x.unsafe_ptr()
-        var _l3_a5 = conv_out.unsafe_ptr()
+        var _l3_a0 = du.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a1 = dconv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a2 = du_D.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a3 = du_s.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a4 = du_x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l3_a5 = conv_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l3_a6 = Int32(n)
         def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6}:
             mamba_bwd_du_join_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6)
@@ -925,9 +925,9 @@ def mamba_bwd_dhin_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l4_a0 = dhin.unsafe_ptr()
-        var _l4_a1 = dconv.unsafe_ptr()
-        var _l4_a2 = conv_w.unsafe_ptr()
+        var _l4_a0 = dhin.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a1 = dconv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l4_a2 = conv_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l4_a3 = Int32(b)
         var _l4_a4 = Int32(l)
         var _l4_a5 = Int32(d_inner)
@@ -1062,10 +1062,10 @@ def mamba_bwd_conv_tap_product_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l5_a0 = p_out.unsafe_ptr()
-        var _l5_a1 = dconv.unsafe_ptr()
-        var _l5_a2 = in_proj_out.unsafe_ptr()
-        var _l5_a3 = old_window.unsafe_ptr()
+        var _l5_a0 = p_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a1 = dconv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a2 = in_proj_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l5_a3 = old_window.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l5_a4 = Int32(b)
         var _l5_a5 = Int32(l)
         var _l5_a6 = Int32(d_inner)
@@ -1201,10 +1201,10 @@ def mamba_bwd_concat_xp_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l6_a0 = dXP.unsafe_ptr()
-        var _l6_a1 = ddtl.unsafe_ptr()
-        var _l6_a2 = dBm.unsafe_ptr()
-        var _l6_a3 = dCm.unsafe_ptr()
+        var _l6_a0 = dXP.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l6_a1 = ddtl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l6_a2 = dBm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l6_a3 = dCm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l6_a4 = Int32(m)
         var _l6_a5 = Int32(r)
         var _l6_a6 = Int32(xr)
@@ -1241,9 +1241,9 @@ def mamba_bwd_concat_p_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l7_a0 = dP.unsafe_ptr()
-        var _l7_a1 = dhin.unsafe_ptr()
-        var _l7_a2 = dz.unsafe_ptr()
+        var _l7_a0 = dP.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l7_a1 = dhin.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l7_a2 = dz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l7_a3 = Int32(m)
         var _l7_a4 = Int32(d_inner)
         def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3, imm _l7_a4}:
@@ -1487,15 +1487,15 @@ def mamba_bwd_norm_into(
         return
     comptime if HOST_COLUMN:
         ctx.synchronize()
-        var _l8_a0 = dx.unsafe_ptr()
-        var _l8_a1 = drstd.unsafe_ptr()
-        var _l8_a2 = pW.unsafe_ptr()
-        var _l8_a3 = dres.unsafe_ptr()
-        var _l8_a4 = dnrm.unsafe_ptr()
-        var _l8_a5 = x.unsafe_ptr()
-        var _l8_a6 = norm_out.unsafe_ptr()
-        var _l8_a7 = norm_w.unsafe_ptr()
-        var _l8_a8 = sumsq.unsafe_ptr()
+        var _l8_a0 = dx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a1 = drstd.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a2 = pW.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a3 = dres.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a4 = dnrm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a5 = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a6 = norm_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a7 = norm_w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var _l8_a8 = sumsq.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var _l8_a9 = Int32(m)
         var _l8_a10 = Int32(d_model)
         def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4, imm _l8_a5, imm _l8_a6, imm _l8_a7, imm _l8_a8, imm _l8_a9, imm _l8_a10}:
