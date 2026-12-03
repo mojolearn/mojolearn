@@ -110,7 +110,7 @@ def chunk_scan(p: WP64, n: Int, c: Int, offset: D64, dst: WP64):
 
 @always_inline
 def sqrt_canon(a: D64) -> D64:
-    """causal/common.mojo `sqrtd`: the IEEE square root; a negative or NaN argument gives the one NaN word."""
+    """The IEEE square root (core/d64_words.mojo `dsqrt`); a negative or NaN argument gives the one NaN word."""
     if not dge(a, D64_ZERO):
         return D64_NAN
     return dsqrt(a)

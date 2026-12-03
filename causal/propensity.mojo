@@ -31,7 +31,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
 from causal.common import (
-    F32P, F64P, U8P, WP, mul, sqrtd, fixed_sum, fixed_prefix, tasks_for, ptr32, ptr64, ptri, to_f32, nan_word,
+    F32P, F64P, U8P, WP, mul, fixed_sum, fixed_prefix, tasks_for, ptr32, ptr64, ptri, to_f32, nan_word,
     gather_f64, rows_where, canon_nan,
 )
 from causal.nuisance import LogitSpec, logit_fit, logit_proba
