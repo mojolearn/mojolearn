@@ -13,6 +13,19 @@ lane/purge-classical; the GPU tokenizer (`tokenizer/gpu/bpe_gpu.mojo`) is the de
 # c5085ac112. Gone with them: the group/top-K/select/apply training kernels, the pre-token encode, pack and count
 # kernels, BpeMem and its pools, BpeDeviceTable, bpe_train_merges_device and bpe_encode_batch_device.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BPE_ALL.patch; record in docs/TOMBSTONES.md.
+# The first deletion's markers (2026-11-15, lane/expdel2-30-neural):
+# TOMBSTONE: MOJOLEARN_BPE_ALL (unmeasured bundle, EXP:660 OPEN) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
+# Restore: git apply experiments/removed/MOJOLEARN_BPE_ALL.patch
+# TOMBSTONE: MOJOLEARN_BPE_TRAIN_DEVICE (unmeasured opt-in arm, EXP:666 OPEN) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
+# Restore: git apply experiments/removed/MOJOLEARN_BPE_TRAIN_DEVICE.patch
+# TOMBSTONE: MOJOLEARN_BPE_ENCODE_DEVICE (unmeasured opt-in arm, EXP:662 OPEN) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
+# Restore: git apply experiments/removed/MOJOLEARN_BPE_ENCODE_DEVICE.patch
+# TOMBSTONE: MOJOLEARN_BPE_MERGE_BATCH (unmeasured opt-in arm, EXP:665 OPEN) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
+# Restore: git apply experiments/removed/MOJOLEARN_BPE_MERGE_BATCH.patch
+# TOMBSTONE: MOJOLEARN_BPE_GROUP_FILTER (unmeasured opt-in arm, EXP:663 OPEN) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
+# Restore: git apply experiments/removed/MOJOLEARN_BPE_GROUP_FILTER.patch
+# TOMBSTONE: MOJOLEARN_BPE_LIVEBUF (unmeasured opt-in arm, EXP:664 OPEN) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
+# Restore: git apply experiments/removed/MOJOLEARN_BPE_LIVEBUF.patch
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
