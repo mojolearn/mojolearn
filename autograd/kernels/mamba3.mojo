@@ -1395,6 +1395,10 @@ def mamba3_backward_angle_into(
     ctx.enqueue_function[mamba3_angle_reduce_kernel](d_angle.unsafe_ptr(),d_dt.unsafe_ptr(),d_rate.unsafe_ptr(),d_theta.unsafe_ptr(),in_proj.unsafe_ptr(),dt.unsafe_ptr(),Int32(b),Int32(l),Int32(dims.nheads),Int32(dims.d_in_proj()),Int32(dims.col_angle()),Int32(0),grid_dim=(_grid(m*M3_NUM_ROPE_ANGLES),1,1),block_dim=(M3_BWD_TPB,1,1))
 
 
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 4f8466c7ca.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_BWD_CHUNK.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL (MERGED-UNMEASURED opt-in umbrella) read deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at 4f8466c7ca.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_CHUNK, MOJOLEARN_AFN_SAMBA_ALL (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural with the chunked angle kernels; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
 

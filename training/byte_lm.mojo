@@ -50,7 +50,7 @@ from checks.vendor import COMPILED_VENDOR
 # TOMBSTONE: MOJOLEARN_AFN_LM_PARAM_VIEWS / MOJOLEARN_AFN26_LM_PARAM_VIEWS (Apple FAST opt-in, never promoted) folded to False
 # 2026-11-15 by lane/expdel2-31-neural; code recoverable at f6652fc1ac.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LM_PARAM_VIEWS.patch
-# RESTORED 2026-11-15 (lane/restore-apple-fast-neural): opt-in arm back, default off, Apple fast only (Andrew: a paused programme's arms are kept).
+# Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 from training.byte_lm_afn import (
     BYTE_LM_FAST_APPLE, afn_upload_ids,
 )
@@ -859,8 +859,8 @@ def _block_offsets(o: List[Int], base: Int) raises -> List[Int]:
 # nothing. The binds are therefore redone from the CURRENT owner at the top of every forward (`_unpack_block`,
 # `_bind_emb_head`) and of every backward (`_bind_grad_views`): handle creation only, no launch, and proof against
 # a handle change this list missed. `grad` is never swapped.
-# MOJOLEARN_AFN_LM_PARAM_VIEWS (Apple fast opt-in) selected exactly this for the block tensors; it now selects
-# nothing here.
+# MOJOLEARN_AFN_LM_PARAM_VIEWS (Apple fast opt-in) selected exactly this for the block tensors; it selected nothing
+# after this and was deleted 2026-12-03 (lane/purge-neural).
 # TOMBSTONE: MOJOLEARN_IDN_PARAM_GRAD_VIEWS (every parameter and gradient of the hand train step a view of the flat owners; default off, never promoted; its step went with lane x7) deleted 2026-11-09 by lane x7b-step-ops-host-arm; code recoverable at the deletion commit's parent.
 # Restore: git apply experiments/removed/BYTE_LM_X7_LEFTOVERS.patch
 
@@ -1749,7 +1749,7 @@ def _byte_backward_tape(ctx: DeviceContext, mut tr: ByteTrainer) raises:
         tr.buffers.ce_logp, tr.buffers.ce_max, tr.buffers.head_ws, tr.buffers.head_bwd_ws,
         tr.buffers.targets, tr.buffers.ids, tr.buffers.emb_counts, tr.buffers.emb_run_begin,
         tr.buffers.emb_perm, config.batch, config.length, config.vocab_size,
-        config.chunked_lm_head_v2, False, False, emb_plan,
+        config.chunked_lm_head_v2, emb_plan,
     )
     # The tape's backward has drained the queue (its one wait): the
     # per-layer policy and release steps, after every layer.

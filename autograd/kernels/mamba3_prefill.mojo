@@ -10,6 +10,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA (MERGED-UNMEASURED opt-in arm) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_BWD_ARENA.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: MOJOLEARN_AFN_SAMBA_ALL (MERGED-UNMEASURED opt-in umbrella) read deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at cca09a09f6.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_SAMBA_ALL.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA3_BWD_ARENA, MOJOLEARN_AFN_MAMBA3_BWD_CHUNK (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks; the scratch handle keeps only its keep-alive list) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_SAMBA_ALL.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner expdel2-37-series); code recoverable at 62f98b1ca0.

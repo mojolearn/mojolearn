@@ -11,6 +11,20 @@ from std.sys.compile import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA_ALL (neural MERGED-UNMEASURED FAST+Apple opt-in arm: the bundle of the afn-mamba arms, all deleted) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 28dd22a784.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA_ALL.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA1_CHUNKSCAN (neural MERGED-UNMEASURED FAST+Apple opt-in arm: chunked parallel Mamba-1 scan; M3 F10 B/A 0.89-1.07 mixed, stayed OFF) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 0c4cc7e8d7.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA1_CHUNKSCAN.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA1_FUSE_IN (neural MERGED-UNMEASURED FAST+Apple opt-in arm: fused conv1d+SiLU input; M3 F10 B/A 0.83-1.49 mixed, stayed OFF) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 1560ac92d7.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA1_FUSE_IN.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA2_SSD_MMA (neural MERGED-UNMEASURED FAST+Apple opt-in arm: simdgroup 8x8 SSD tiles; M3 F10 B/A 0.83-2.29 mixed, stayed OFF) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at d72c181c19.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA2_SSD_MMA.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA3_SISO_FUSED (neural MERGED-UNMEASURED FAST+Apple opt-in arm: four fused Mamba-3 launches; M3 F10 B/A 0.68-1.01, stayed OFF) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at e4d76c4d0d.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA3_SISO_FUSED.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA_ARENA (neural MERGED-UNMEASURED FAST+Apple opt-in arm: the FAST+Apple opt-in to the arena; the IDENTICAL arena default stays) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 96e566ce8d.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA_ARENA.patch
+# TOMBSTONE: MOJOLEARN_AFN_MAMBA_DEVICE_REFUSAL (neural MERGED-UNMEASURED FAST+Apple opt-in arm: the device refusal is already mandatory on every device column) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at 6e1e884501.
+# Restore: git apply experiments/removed/MOJOLEARN_AFN_MAMBA_DEVICE_REFUSAL.patch
 # TOMBSTONE: MOJOLEARN_AFN_MAMBA_ALL, MOJOLEARN_AFN_MAMBA1_CHUNKSCAN, MOJOLEARN_AFN_MAMBA1_FUSE_IN, MOJOLEARN_AFN_MAMBA2_SSD_MMA, MOJOLEARN_AFN_MAMBA3_SISO_FUSED, MOJOLEARN_AFN_MAMBA_ARENA, MOJOLEARN_AFN_MAMBA_DEVICE_REFUSAL, MOJOLEARN_AFN26_MAMBA_REFUSAL_VEC4, MOJOLEARN_AFN26_MAMBA1_CHUNKS16, MOJOLEARN_AFN26_MAMBA1_CHUNKS64, MOJOLEARN_AFN26_MAMBA2_SSD_K16, MOJOLEARN_AFN26_MAMBA3_THREADS64, MOJOLEARN_AFN26_MAMBA3_THREADS256, MOJOLEARN_AFN26_MAMBA_REFUSAL_THREADS128, MOJOLEARN_AFN26_MAMBA_REFUSAL_GRID4 (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_MAMBA_ALL.purge-neural.patch
 
