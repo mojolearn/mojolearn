@@ -40,6 +40,7 @@ from core.soft_f64 import (
 )
 from checks.mode_policy import ROW_CONTRACT_FREE
 from checks.numerics import pinned_mul_f64, identical_exp64, identical_log64, portable_pow64
+from core.d64_words_fast import CF_D64_DEVICE_NATIVE, d64f_mul, d64f_exp, d64f_log, d64f_sqrt, d64f_pow
 
 comptime D64 = UInt64
 comptime D64_ZERO = SF64_ZERO
@@ -84,6 +85,8 @@ def dsub(a: D64, b: D64) -> D64:
 def dmul(a: D64, b: D64) -> D64:
     comptime if is_apple_gpu():
         return sf64_mul(a, b)
+    elif CF_D64_DEVICE_NATIVE and is_gpu():
+        return d64f_mul(a, b)
     elif is_gpu():
         return dw(pinned_mul_f64(dv(a), dv(b)))
     else:
@@ -103,7 +106,9 @@ def ddiv(a: D64, b: D64) -> D64:
 
 @always_inline
 def dsqrt(a: D64) -> D64:
-    comptime if is_gpu():
+    comptime if CF_D64_DEVICE_NATIVE and is_gpu():
+        return d64f_sqrt(a)
+    elif is_gpu():
         return sf64_sqrt(a)
     else:
         return dw(sqrt(dv(a)))
@@ -113,7 +118,9 @@ def dsqrt(a: D64) -> D64:
 def dpow(a: D64, p: D64) -> D64:
     """a^p: `portable_pow64` on the host, `sf64_pow` (that function statement for statement over the integer
     operations) in every kernel."""
-    comptime if is_gpu():
+    comptime if CF_D64_DEVICE_NATIVE and is_gpu():
+        return d64f_pow(a, p)
+    elif is_gpu():
         return sf64_pow(a, p)
     else:
         return dw(portable_pow64(dv(a), dv(p)))
@@ -123,6 +130,8 @@ def dpow(a: D64, p: D64) -> D64:
 def dexp(a: D64) -> D64:
     comptime if is_apple_gpu():
         return sf64_exp(a)
+    elif CF_D64_DEVICE_NATIVE and is_gpu():
+        return d64f_exp(a)
     elif is_gpu():
         return dw(_dev_exp64(dv(a)))
     else:
@@ -133,6 +142,8 @@ def dexp(a: D64) -> D64:
 def dlog(a: D64) -> D64:
     comptime if is_apple_gpu():
         return sf64_log(a)
+    elif CF_D64_DEVICE_NATIVE and is_gpu():
+        return d64f_log(a)
     elif is_gpu():
         return dw(_dev_log64(dv(a)))
     else:
