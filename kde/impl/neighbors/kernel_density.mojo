@@ -2741,6 +2741,7 @@ comptime KDE2_TT = 8
 #: (stride KDE2_TT), so a simdgroup's loads of one feature are consecutive.
 # TOMBSTONE: MOJOLEARN_AFCL_G13 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-19-kernel; code recoverable at ab962d7d76.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G13.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G13: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime KDE2_QM = 4
 comptime KDE2_TM = 8
 comptime KDE2_QT = KDE2_TQ * KDE2_QM

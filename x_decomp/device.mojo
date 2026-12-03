@@ -531,6 +531,7 @@ def absmax_kernel(a: F32Ptr, dst: F32Ptr, n: Int32, d: Int32, by_col: Int32):
 
 # TOMBSTONE: MOJOLEARN_AFCL_L10 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6837570bd9.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L10.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L10: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 
 def ew_kernel(
@@ -3599,8 +3600,10 @@ struct DevExec(Exec):
         var per = k * k + 3 * k
         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (unmeasured Apple FAST opt-in arm, EXP:449 verdict owed) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at 6aa22d61f9.
         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.expdel2-16-decomposition.patch; record in docs/TOMBSTONES.md.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_OMP_BLOCK: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
         # TOMBSTONE: MOJOLEARN_DECOMP_FAST_OMP_BLOCK (opt-in arm: one OMP block per row; EXP:449 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-17-decomposition; code recoverable at 0d75c7cca2.
         # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_OMP_BLOCK.patch; record in docs/TOMBSTONES.md.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_DECOMP_FAST_OMP_BLOCK: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
         # (Sweep 2026-11-15: x_decomp/omp_block.mojo (DECOMP_FAST_OMP_BLOCK, omp_block_fits, omp_block_kernel), with no importer left, deleted; restore it from 7c6df8f9f7 with the patch.)
         var dg = _up(ctx, g, k * k)
         var dq = _up(ctx, q, n * k)

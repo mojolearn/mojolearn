@@ -63,6 +63,7 @@ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
 
 # TOMBSTONE: MOJOLEARN_AFCL_G01 (never-run Apple FAST card) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 76c3debd2e.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G01.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime MQ_SG = 8
 """Simdgroups per block."""
 comptime MQ_TPB = MQ_SG * 32

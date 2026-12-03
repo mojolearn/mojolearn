@@ -49,6 +49,7 @@ def cg_search_kernel(
 
 # TOMBSTONE: MOJOLEARN_ANN3_CAGRA_TEAM (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-14-cluster); code recoverable at b3769720bf.
 # Restore: git apply experiments/removed/MOJOLEARN_ANN3_CAGRA_TEAM.expdel2-13-cluster.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_CAGRA_TEAM: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 
 #: The device prune and merge (gap-fails2, 2026-10-02): one block per node,

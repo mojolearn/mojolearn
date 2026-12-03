@@ -158,6 +158,7 @@ from glm.impl.matrix.math import (
 
 # TOMBSTONE: MOJOLEARN_OLS_FAST_SMALL_NT (Apple FAST opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-20-linear (OLS_FAST_SMALL_NT, _MAX and the step-5 pinned product); code recoverable at 6dee0ea324.
 # Restore: git apply experiments/removed/MOJOLEARN_OLS_FAST_SMALL_NT.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_OLS_FAST_SMALL_NT: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 #: The elementwise launch width steps 3b and 4 used to hardcode. SCHEDULING,
 #: and provably so: each thread owns one output cell, so this number cannot

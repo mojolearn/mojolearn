@@ -30,12 +30,14 @@ from core.device_pool import pool_give, pool_take
 
 # TOMBSTONE: MOJOLEARN_AFCL_P02 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at d837f02ccf.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P02.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P02: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 #: threads per block: one column each, consecutive columns of one row
 comptime MA_TPB = 256
 #: rows per chunk (wide X) and for a narrow X (more chunks, more threads)
 # TOMBSTONE: MOJOLEARN_AFCL_P02 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at d837f02ccf.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P02.patch
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P02: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime MA_ROWS = 1024
 comptime MA_ROWS_NARROW = 128
 comptime MA_NARROW = 64

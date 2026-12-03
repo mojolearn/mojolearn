@@ -43,6 +43,7 @@ comptime STAGE_TIMES_ON = is_defined["MOJOLEARN_STAGE_TIMES"]()
 comptime FKT_QB = 256
 # TOMBSTONE: MOJOLEARN_AFCL_G02 (never-run Apple FAST card) deleted 2026-11-15 by lane/expdel2-12-cluster; code recoverable at 9e73d27c38.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G02.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G02: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime FKT_T = 64
 comptime FKT_MAX_D = 32
 comptime FKT_MAX_K = 16

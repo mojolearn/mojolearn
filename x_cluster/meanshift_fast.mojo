@@ -51,6 +51,7 @@ comptime MEANSHIFT_FAST_GRID = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_H
 comptime MSG_TPB = 256
 # TOMBSTONE: MOJOLEARN_AFCL_G12 (never-run Apple FAST programme card: two row passes per block, MSG_T 512) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at ddae80bfe0.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_G12.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_G12: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime MSG_T = 256
 """Rows per chunk, strided across MSG_TPB threads in the bandwidth test."""
 comptime MSG_MAX_D = 1024

@@ -53,8 +53,10 @@ comptime XL_RIDGE_FAST_GRAM = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HA
 
 # TOMBSTONE: MOJOLEARN_AFCL_L01 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at a6680ec95a.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L01.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L01: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 # TOMBSTONE: MOJOLEARN_AFCL_L02 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 35e386db98.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L02.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L02: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime FG_TPB = 256
 comptime FG_CH = 8192
 """Rows per chunk when the Gram has 8 or more tile pairs."""

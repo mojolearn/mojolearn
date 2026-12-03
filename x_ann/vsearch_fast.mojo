@@ -25,6 +25,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 comptime VSEARCH_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 # TOMBSTONE: MOJOLEARN_VSEARCH_ALL (force-on bundle, a no-op since 2026-10-04: every switch it bundled is the FAST + Apple default) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at 72e3226c20.
 # Restore: git apply experiments/removed/MOJOLEARN_VSEARCH_ALL.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_VSEARCH_ALL: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 #: VSEARCH_ALL A/B on the M3 (afc_ab_def, full board size, 1 run per arm,
 #: 2026-10-04, source ad265a028), A = default, B = -D MOJOLEARN_VSEARCH_ALL,

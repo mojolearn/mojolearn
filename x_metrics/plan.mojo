@@ -27,6 +27,7 @@ from x_metrics.contingency import (
 
 # TOMBSTONE: MOJOLEARN_AFCL_P09 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 74cbc6951a.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P09.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P09: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 comptime OP_GROUP_SORT = 0
 comptime OP_GROUP_SUM = 1

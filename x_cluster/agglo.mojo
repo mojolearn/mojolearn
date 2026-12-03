@@ -153,6 +153,7 @@ def _row_min_open(
 comptime XC_PHASES_ON = is_defined["MOJOLEARN_XC_PHASES"]()
 # TOMBSTONE: MOJOLEARN_WARD_ROUNDS (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-14-cluster; code recoverable at afbd9a0583.
 # Restore: git apply experiments/removed/MOJOLEARN_WARD_ROUNDS.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_WARD_ROUNDS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 
 def agglo_tree[O: ClusterOps](

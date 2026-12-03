@@ -52,6 +52,7 @@ from checks.numerics import ftz, identical_div, identical_mul
 # trustworthiness 0.9672 -> 0.9590, taxi 0.9809 -> 0.9766) lost quality.
 # TOMBSTONE: MOJOLEARN_UMAP_INIT_TOL (opt-in arm, quality loss, no A/B kept) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at ade07601c8.
 # Restore: git apply experiments/removed/MOJOLEARN_UMAP_INIT_TOL.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_UMAP_INIT_TOL: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 # TOMBSTONE: MOJOLEARN_UMAP_INIT_TOL_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 976872a147.
 # Restore: git apply experiments/removed/MOJOLEARN_UMAP_INIT_TOL_OFF.patch; record in docs/TOMBSTONES.md.
 from umap.graph import FuzzySimplicialGraph

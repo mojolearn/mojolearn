@@ -26,6 +26,7 @@ comptime FX_MAX_C = 64
 
 # TOMBSTONE: MOJOLEARN_AFCL_L05 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-20-linear (the halved-rows schedule); code recoverable at 1f4bbd3047.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L05.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L05: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime FX_CHUNK_ROWS = 2048
 comptime FX_BLOCK_LIMIT = 256
 

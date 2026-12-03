@@ -154,6 +154,7 @@ comptime LOG_2PI = Float32(1.8378770664093453)
 # KAPPA (the diffuse prior) lives in arima/impl/kalman_init_body.mojo with the init bodies.
 # TOMBSTONE: MOJOLEARN_AFCL_P12 (never-run Apple FAST programme card: 64-thread Kalman blocks) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P12.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P12: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime KALMAN_TPB = 32
 comptime INIT_TPB = 128
 

@@ -85,6 +85,7 @@ comptime TPB = CT * RL
 #: rows each thread walks
 # TOMBSTONE: MOJOLEARN_AFCL_P07 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P07.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P07: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime RPT = 64
 #: rows per tile
 comptime RT = RL * RPT

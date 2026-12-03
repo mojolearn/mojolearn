@@ -60,6 +60,7 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 # MOJOLEARN_AFN_GEMM2_SWIZZLE, MOJOLEARN_AFN_GEMM2_SWZ_G (never measured, Apple FAST second-round kernel gemm/afn_apple_fast2.mojo)
 # deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 45d3386430.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_GEMM2_ALL.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFN_GEMM2_ALL, MOJOLEARN_AFN_GEMM2_BIGTILE, MOJOLEARN_AFN_GEMM2_DBUF, MOJOLEARN_AFN_GEMM2_DIRECT_B, MOJOLEARN_AFN_GEMM2_SWIZZLE, MOJOLEARN_AFN_GEMM2_SWZ_G: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 
 # ===========================================================================
@@ -78,6 +79,7 @@ comptime AFN_GEMM_APPLE = (
 # kept) and MOJOLEARN_GEMM_FAST_RAGGED_K_OFF (old path beside the EXP:2123 FAST default) deleted 2026-11-15 by
 # lane/expdel2-25-neural; code recoverable at 02da0a0217.
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_GEMM_ALL.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_BF16_MMA, MOJOLEARN_AFN_GEMM_CORES, MOJOLEARN_AFN_GEMM_EPILOGUE, MOJOLEARN_AFN_GEMM_INT8_MMA, MOJOLEARN_AFN_GEMM_KB, MOJOLEARN_AFN_GEMM_SIMDGROUP, MOJOLEARN_AFN_GEMM_SPLITK, MOJOLEARN_AFN_GEMM_TILESHAPE: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 # Owner-directed default (2026-10-15), scoped to existing explicit BF16 calls;
 # no FP32 quantization or model wiring. Caller audit and decision:
 # experiments/apple_fast_bf16_20261015/current_decision.json.

@@ -80,6 +80,7 @@ comptime CSR_FLAG_NEG = 2
 #: Rows per block of the count kernel (its indptr slice in threadgroup memory).
 # TOMBSTONE: MOJOLEARN_AFCL_P04 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-09-base; code recoverable at 75ea427c34.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P04.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P04: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime CSR_ROWS = 64
 comptime CSR_TPB = 256
 

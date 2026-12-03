@@ -46,6 +46,7 @@ from x_linear.witness import Witness, witness_end, WITNESS_TRIES, WITNESS_ABORT
 
 # TOMBSTONE: MOJOLEARN_AFCL_L03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at d8fe5831ff.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_L03.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_L03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 comptime EF_TPB = 256
 comptime EF_CH = 8192
 """Rows per chunk; a chunk never straddles a fold."""

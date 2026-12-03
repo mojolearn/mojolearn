@@ -662,6 +662,7 @@ def _ivf_flat_build_impl[resident: Bool](
         var rows = ivf_trainset_rows(n_rows, n_train, UInt64(params.seed))
         # TOMBSTONE: MOJOLEARN_ANN3_TRAINSET_COPY (opt-in arm, no A/B row) folded here 2026-11-15 by lane/expdel2-12-cluster; code recoverable at f4251b23d5.
         # Restore: git apply experiments/removed/MOJOLEARN_ANN3_TRAINSET_COPY.expdel2-12-cluster.patch; record in docs/TOMBSTONES.md.
+        # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_ANN3_TRAINSET_COPY: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
         xt = List[Float32](capacity=n_train * dim)
         for r in range(n_train):
             var b = rows[r] * dim

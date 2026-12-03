@@ -384,6 +384,7 @@ def standard_transform_on(
 # kernel). Same kernels on the same words as fit + transform: no bit moves.
 # TOMBSTONE: MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED (Apple FAST opt-in arm, EXP:1597 OPEN, no A/B) deleted 2026-11-15 by lane/expdel2-20-linear (the PREP_FAST_FIT_TRANSFORM_FUSED gate, which nothing read; the direct entries below stay for their binding); code recoverable at 23c6c58415.
 # Restore: git apply experiments/removed/MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED.patch; record in docs/TOMBSTONES.md.
+# DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_X_PREP_FAST_FIT_TRANSFORM_FUSED: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.patch
 
 
 def standard_fit_transform_direct(
