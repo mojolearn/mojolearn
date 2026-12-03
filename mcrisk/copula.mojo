@@ -40,7 +40,9 @@ Int64, then the chunks; integer sums, so any order gives the same counts. The fi
 bisection (FRANK_BISECT steps on [1e-6, 1e4] for |tau|, the sign of tau kept), D1 the Debye function by the composite
 Simpson rule on DEBYE_NODES intervals.
 """
-from std.math import sin as sin64, sqrt as sqrt64, exp as exp64, log as log64
+from std.math import sqrt as sqrt64, exp as exp64, log as log64
+from core.d64_words import dw, dv
+from core.d64_math import dsinpi
 from mcrisk.arith import (
     FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_log, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
 )
@@ -434,7 +436,9 @@ def _frank_tau(theta: Float64) -> Float64:
 def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
     """The fitted parameter from Kendall's tau (module docstring), float64 on the host for both columns."""
     if family == COP_GAUSS or family == COP_T:
-        return sin64(3.141592653589793 * tau / 2.0)
+        # sin(pi tau / 2) = sinpi(tau / 2) through the portable binary64 words (core/d64_math dsinpi): std `sin`
+        # linked the platform libm into the CPU binary and the wheel's platform-math audit refused it (2026-12-03).
+        return dv(dsinpi(dw(tau / 2.0)))
     if family == COP_CLAYTON:
         return 2.0 * tau / (1.0 - tau)
     if family == COP_GUMBEL:
