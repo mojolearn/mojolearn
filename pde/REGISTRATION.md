@@ -13,7 +13,7 @@ git mv bindings/pde_build_x_pde_host.sh          bindings/build_x_pde_host.sh
 git mv python/mojolearn/_pde_surface.py          python/mojolearn/_surface_pde.py
 git mv python/mojolearn/_pde_expansion.py        python/mojolearn/_expansion_pde.py
 git mv pde/checks/pde_check_main.mojo            checks/native_tests/pde_check.mojo
-python3 tools/merged_bindings.py entries          # writes bindings/entry/entry__mojolearn_x_pde{,_host}.mojo
+the per-binding build (tools/merged_bindings.py entry)          # writes build/entry/entry__mojolearn_x_pde{,_host}.mojo
 python3 tools/host_routes_table.py --write        # after the EXPANSION_LANES edit below
 ```
 

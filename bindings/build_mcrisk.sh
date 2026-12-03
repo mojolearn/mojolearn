@@ -138,13 +138,14 @@ out="$tmpdir/_mojolearn_mcrisk.so"
 # the import fails with "dynamic module does not define module export
 # function".
 # shellcheck disable=SC2086  # the flag strings are deliberately word-split
-# compiles the entry bindings/entry/entry__mojolearn_mcrisk.mojo, which imports the module body bindings/_mojolearn_mcrisk.mojo
+# compiles the entry build/entry/entry__mojolearn_mcrisk.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_mcrisk.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_mcrisk" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $TARGET_FLAGS $COLUMN_DEFINE $MODE_DEFINE \
     ${MOJOLEARN_BUILD_EXTRA_DEFINES:-} \
     $LINK_FLAGS \
     -I . -I bindings \
-    bindings/entry/entry__mojolearn_mcrisk.mojo \
+    build/entry/entry__mojolearn_mcrisk.mojo \
     -o "$out"
 
 air_blobs() {

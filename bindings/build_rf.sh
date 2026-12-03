@@ -109,12 +109,13 @@ out="$tmpdir/_mojolearn_rf.so"
 # shellcheck disable=SC2086  # both flag strings are deliberately word-split
 # MOJOLEARN_EXTRA_DEFINES: diagnostic defines passed through verbatim (the
 # RF candidate A/B builds); empty by default, and it does not move OUTDIR.
-# compiles the entry bindings/entry/entry__mojolearn_rf.mojo, which imports the module body bindings/_mojolearn_rf.mojo
+# compiles the entry build/entry/entry__mojolearn_rf.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_rf.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_rf" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $TARGET_FLAGS $COLUMN_DEFINE $MODE_DEFINE ${MOJOLEARN_EXTRA_DEFINES:-} \
     $LINK_FLAGS \
     -I . -I bindings \
-    bindings/entry/entry__mojolearn_rf.mojo \
+    build/entry/entry__mojolearn_rf.mojo \
     -o "$out"
 
 air_blobs() {

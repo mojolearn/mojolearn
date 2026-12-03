@@ -17,7 +17,7 @@ first imported, after the package, so both may rely on every module existing:
 HOW THESE ESTIMATORS ARE BUILT. Every floating-point operation runs in Mojo,
 in the primitives of `x_neighbors/items.mojo` (one source for the GPU binding
 `_mojolearn_x_neighbors` and the CPU host binding `_mojolearn_x_neighbors_host`,
-generated from one op table by `x_neighbors/gen.py`). Python here only moves
+the same items in `x_neighbors/device_ops.mojo` and `host_ops.mojo`). Python here only moves
 buffers between those calls, keeps integer bookkeeping (class encodings,
 index lists, column orders) and compares values it was handed, all of which
 is exact. Where a scalar is derived in Python (a percentile, gamma from a

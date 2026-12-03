@@ -59,10 +59,10 @@ cd "$host_root"
 source_file="bindings/_mojolearn_${family}_host.mojo"
 [ -f "$source_file" ] || { echo "$label: no such binding source $source_file" >&2; exit 2; }
 # The module body is build__mojolearn_<family>_host() in $source_file; the
-# per-binding entry exports its PyInit (tools/merged_bindings.py entries).
+# per-binding entry exports its PyInit (tools/merged_bindings.py entry, at build time).
 # bindings/merged_build.sh host compiles every family into one file instead.
-entry_file="bindings/entry/entry__mojolearn_${family}_host.mojo"
-[ -f "$entry_file" ] || { echo "$label: no entry $entry_file; run python3 tools/merged_bindings.py entries" >&2; exit 2; }
+entry_file="build/entry/entry__mojolearn_${family}_host.mojo"
+python3 tools/merged_bindings.py entry --name "_mojolearn_${family}_host" >/dev/null
 [ "${MOJOLEARN_NUMERIC_MODE:-identical}" = identical ] || { echo "$label supports only MOJOLEARN_NUMERIC_MODE=identical" >&2; exit 2; }
 [ "${MOJOLEARN_TARGET_COLUMN:-cpu}" = cpu ] || { echo "$label compiles the CPU column only; MOJOLEARN_TARGET_COLUMN=$MOJOLEARN_TARGET_COLUMN is refused" >&2; exit 2; }
 host_system=$(uname -s)

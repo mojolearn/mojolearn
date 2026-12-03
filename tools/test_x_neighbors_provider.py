@@ -2,14 +2,20 @@
 import ast
 import re
 from pathlib import Path
-from gen_x_neighbors_provider import generated, unpack
 from check_generation_native_boundary import audit
 ROOT = Path(__file__).resolve().parents[1]
+# A packed wrapper of the bindings: `def <name>_binding(a_, i_, f_)` up to the next top-level line.
+PACKED = re.compile(r'^def (\w+)_binding\(a_: PythonObject, i_: PythonObject, f_: PythonObject\) raises -> PythonObject:\n(.*?)(?=^\S|\Z)', re.M | re.S)
+
+
+def unpack(source):
+    """(name, None, body) of every packed wrapper. The descriptor tables beside them
+    (x_neighbors/native_descriptor_{device,host}.mojo) are hand-maintained since 2026-12-03
+    (their generator was deleted); this test keeps the two from drifting."""
+    return [(name, None, body) for name, body in PACKED.findall(source)]
 
 
 def test_generated_tables_preserve_current_wrapper_schemas_and_native_calls():
-    for path, expected in generated(ROOT).items():
-        assert (ROOT / path).read_text() == expected, path
     for suffix, target in [('', 'device'), ('_host', 'host')]:
         old = (ROOT / f'bindings/_mojolearn_x_neighbors{suffix}.mojo').read_text()
         new = (ROOT / f'x_neighbors/native_descriptor_{target}.mojo').read_text()

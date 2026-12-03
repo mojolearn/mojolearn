@@ -367,7 +367,8 @@ comptime M2_SSD_TILED = (
 # Tiles move no bit.
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (the IDENTICAL old-path umbrella; resident defaults kept, EXP:2438) folded here 2026-11-15 by lane/expdel2-27-neural (non-owner); code recoverable at dc4096f0f8.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-27-neural.patch
-comptime _M2_TILE_SWEEP = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+from core.neural_fast_nvamd import NF_M2_TILE_SWEEP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+comptime _M2_TILE_SWEEP = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_TILE_SWEEP)
 # PROMOTED 2026-10-11 (grid g50ebe26a5, single-switch arm m2_yd_rows=8 vs today's defaults, one run per arm): mamba2-forward
 # gaussian NV L40S 13.079 -> 5.688 ms (v1223), AMD MI325X 4.551 -> 4.388 ms (a1344); avg ratio 0.648; hash 0350b90b on both
 # vendors. Default is now 8.
@@ -445,6 +446,7 @@ comptime M2_CS_IC = 32
 # TOMBSTONE: MOJOLEARN_IDN_SSD_OCCUPANCY_OFF (old path slower: NV L40S mamba2-forward 2.27 -> 3.41 ms, 1.50) deleted 2026-11-24 by lane/ab-outcome-4; code recoverable at 48302d20f6.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_SSD_OCCUPANCY_OFF.ab-outcome-4.patch
 # ===========================================================================
+from core.neural_fast_nvamd import NF_SSD_OCCUPANCY  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_SSD_OCCUPANCY = False
 #: S12 tile side: 16 x 16 = 256 threads, 8 NVIDIA warps or 4 AMD
 #: wavefronts. Each staged row is read by 16 cells of the tile instead of
@@ -500,8 +502,9 @@ def m2_cb_g_tile_kernel(gid_: Int,
     abort("mamba host: m2_cb_g_tile_kernel uses threadgroup shared memory and has no host restatement; the host takes the unshared arm (tools/mamba_host_gen.py)")
 
 
+from core.neural_fast_nvamd import NF_M2_RETAIN_GL  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime M2_RETAIN_GL = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_RETAIN_GL)
     # PROMOTED 2026-10-11 (grid g50ebe26a5, arm m2_retain_gl=on vs today's defaults, one run per arm): mamba2-forward gaussian
     # NV L40S 13.079 -> 5.690 ms (v1242), AMD MI325X 4.551 -> 4.554 ms (a1350); avg ratio 0.660; hash 0350b90b on both vendors.
     # TOMBSTONE: MOJOLEARN_IDN_M2_RETAIN_GL_OFF (old recompute path beside the promoted default, EXP:2013) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at a93584a744.

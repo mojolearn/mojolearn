@@ -10,8 +10,8 @@ created them as new files, owned by survx only:
 - `bindings/_mojolearn_x_survx_host.mojo` (the module body `build__mojolearn_x_survx_host`)
 - `bindings/build_x_survx_host.sh` (the two-line shim to `bindings/build_host_family.sh x_survx`)
 
-Generate the per-binding entry with the existing tool (it writes `bindings/entry/entry__mojolearn_x_survx_host.mojo`):
-`python3 tools/merged_bindings.py entries` (after the merged_groups edit below).
+Generate the per-binding entry with the existing tool (it writes `build/entry/entry__mojolearn_x_survx_host.mojo`):
+the per-binding build (`tools/merged_bindings.py entry`) (after the merged_groups edit below).
 
 ## 2. Package names
 
@@ -197,7 +197,7 @@ body for both columns). Nothing compiled or run (Andrew's no-compile order). The
 ### Generated (orchestrator)
 
 - `python3 tools/host_routes_table.py --write` (`python/mojolearn/_surface_survx.py` now names the GPU binding).
-- `python3 tools/merged_bindings.py entries` (`bindings/entry/entry__mojolearn_x_survx.mojo` was written by hand in
+- the per-binding build (`tools/merged_bindings.py entry`) (`build/entry/entry__mojolearn_x_survx.mojo` was written by hand in
   the generator's form).
 
 ### `tools/identity_lanes/coverage_sabotage.tsv`

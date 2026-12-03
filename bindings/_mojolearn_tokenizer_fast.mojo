@@ -200,8 +200,8 @@ def bpe_encode_batch_binding(
     return PythonObject(total)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_tokenizer_fast.mojo
-# (the per-binding build, tools/merged_bindings.py entries).
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_tokenizer_fast.mojo
+# (the per-binding build, tools/merged_bindings.py entry, at build time).
 def build__mojolearn_tokenizer_fast() -> PythonObject:
     comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     try:

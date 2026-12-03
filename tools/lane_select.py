@@ -3858,8 +3858,8 @@ def _binding_export_params(rel):
 def _is_module_init(name):
     """A binding's module init: `PyInit_*`, or the module body builder
     `build_<binding>` that the merged-bindings layout moved it into (the
-    @export PyInit now lives in bindings/entry/ and the merged roots,
-    tools/merged_bindings.py)."""
+    @export PyInit now lives in the build-time entries and merged roots that
+    tools/merged_bindings.py writes)."""
     return name.startswith("PyInit_") or name.startswith("build__mojolearn")
 
 
@@ -11776,6 +11776,10 @@ def build_script_roots(path, seen=None):
         if len(srcs) != 1 or "$" in srcs[0]:
             return None
         src = srcs[0].strip("\"'")
+        if src.startswith("build/entry/entry_"):
+            # the per-binding entry is written at build time (tools/merged_bindings.py
+            # entry, 2026-12-03) and imports only the module body: that body is the root
+            src = "bindings/%s.mojo" % src[len("build/entry/entry_"):-len(".mojo")]
         if not os.path.isfile(os.path.join(ROOT, src)):
             return None
         roots.add(src)

@@ -10,8 +10,8 @@ the fft one. Family name `signal`, host family `x_signal`, bindings `_mojolearn_
 These are new files (no existing file changed), outside the brief's name list because a tool fixes their names:
 `bindings/_mojolearn_x_signal.mojo`, `bindings/_mojolearn_x_signal_host.mojo` (bindings/build_host_family.sh reads
 `bindings/_mojolearn_<family>_host.mojo`), `bindings/build_x_signal.sh`, `bindings/build_x_signal_host.sh`,
-`bindings/entry/entry__mojolearn_x_signal.mojo`, `bindings/entry/entry__mojolearn_x_signal_host.mojo` (the text
-`tools/merged_bindings.py entries` writes; regenerate to confirm), `python/mojolearn/_surface_signal.py`,
+`build/entry/entry__mojolearn_x_signal.mojo`, `build/entry/entry__mojolearn_x_signal_host.mojo` (the text
+`tools/merged_bindings.py entry, at build time` writes; regenerate to confirm), `python/mojolearn/_surface_signal.py`,
 `python/mojolearn/_expansion_signal.py` (host_surface's `_surface_<lane>` / `_expansion_<lane>` convention). The door
 is `bindings/signal_door.mojo`.
 

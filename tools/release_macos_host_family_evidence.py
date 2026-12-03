@@ -88,7 +88,8 @@ def _facts(root, producer):
         require(expected == sha, 'captured source differs from original revision: ' + rel)
     required = {'bindings/build_host_family.sh', 'bindings/build_defines.sh', 'tools/compile_slot.sh',
                 'pixi.lock', 'pixi.toml', 'bindings/_mojolearn_' + family + '_host.mojo',
-                'bindings/entry/entry__mojolearn_' + family + '_host.mojo'}
+                # the per-binding entry is written at build time from this tool's template (2026-12-03)
+                'tools/merged_bindings.py'}
     require(required <= sources.keys(), 'captured source lacks required entry/build inputs')
     binary = reference(receipt['binary'])
     require(binary['sha256'] == receipt.get('binary_sha256') and

@@ -37,7 +37,7 @@ FAMILIES = (
             "neuralops/no_fold.mojo", "neuralops/no_graph_fold.mojo", "neuralops/no_graph_build.mojo",
             "neuralops/no_cells.mojo", "neuralops/no_body.mojo", "neuralops/no_plan.mojo",
             "gemm/checks/gemm_oracle.mojo", "gemm/host/gemm_oracle.mojo", "gemm/contract.mojo",
-            "mamba/host/gen/gemm_identical_parts.mojo", "checks/rtf_seam.mojo",
+            "gemm/checks/gemm_fold.mojo", "checks/rtf_seam.mojo",
             "neuralops/host/no_host.mojo", "pde/neuralops_spectral.mojo", "pde/pde_body.mojo",
             "chem/neuralops_features.mojo", "chem/graph.mojo",
             "x_fft/fft_body.mojo", "x_fft/fft_plan.mojo", "x_fft/host/fft_host.mojo", "x_fft/fft_tables.mojo",

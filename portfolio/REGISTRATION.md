@@ -16,7 +16,7 @@ max_sharpe, risk_parity, PortfolioResult). Nothing here is compiled or run yet.
 | `python/mojolearn/_portfolio_surface.py` | `python/mojolearn/_surface_portfolio.py` | host_surface reads `_surface_<lane>.py` |
 | `python/mojolearn/_portfolio_expansion.py` | `python/mojolearn/_expansion_portfolio.py` | the expansion-door convention |
 
-After the renames: `python3 tools/merged_bindings.py entries` writes `bindings/entry/entry__mojolearn_x_portfolio.mojo`
+After the renames: the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/entry__mojolearn_x_portfolio.mojo`
 and `entry__mojolearn_x_portfolio_host.mojo`.
 
 ## 2. bindings/merged_groups.json

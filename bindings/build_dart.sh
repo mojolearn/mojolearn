@@ -49,10 +49,11 @@ out=$tmpdir/_mojolearn_dart.so
 # Intentionally split compiler option lists, consistent with existing builders.
 # MOJOLEARN_EXTRA_DEFINES: diagnostic defines passed through verbatim (the
 # tools/aft_ab.sh arms); empty by default, and it does not move the outdir.
-# compiles the entry bindings/entry/entry__mojolearn_dart.mojo, which imports the module body bindings/_mojolearn_dart.mojo
+# compiles the entry build/entry/entry__mojolearn_dart.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_dart.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_dart" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $target_flags $link_flags $mode_flags $column_flags ${MOJOLEARN_EXTRA_DEFINES:-} -I . -I bindings \
-    bindings/entry/entry__mojolearn_dart.mojo -o "$out"
+    build/entry/entry__mojolearn_dart.mojo -o "$out"
 mkdir -p "$outdir"
 mv "$out" "$outdir/_mojolearn_dart.so"
 echo "built $outdir/_mojolearn_dart.so"

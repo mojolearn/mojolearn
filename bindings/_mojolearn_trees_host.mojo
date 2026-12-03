@@ -343,7 +343,7 @@ def resident_release_binding(handle: PythonObject) raises -> PythonObject:
     return forest_release_host_binding[False](handle)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_trees_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_trees_host.mojo
 
 
 def et_host_forest_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -370,7 +370,7 @@ def et_host_forest_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     return status
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_trees_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_trees_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 

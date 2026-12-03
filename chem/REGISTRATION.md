@@ -21,8 +21,8 @@ shared file the lane may not touch. Names: release family `chem`; expansion lane
 
 ## 2. Generated entries
 
-`python3 tools/merged_bindings.py entries` (writes `bindings/entry/entry__mojolearn_chem_host.mojo` and
-`bindings/entry/entry__mojolearn_chem.mojo` from the two module bodies `build__mojolearn_chem_host` and
+the per-binding build (`tools/merged_bindings.py entry`) (writes `build/entry/entry__mojolearn_chem_host.mojo` and
+`build/entry/entry__mojolearn_chem.mojo` from the two module bodies `build__mojolearn_chem_host` and
 `build__mojolearn_chem`). Then regenerate `python/mojolearn/_host_routes.py` the way the survival rows were
 (`'chem'` in the expansion lane tuple, `'_mojolearn_chem'` in the GPU route tuples, and
 `'_mojolearn_chem': '_mojolearn_chem_host'` in both host maps).

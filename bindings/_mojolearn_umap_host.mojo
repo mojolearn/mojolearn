@@ -220,7 +220,7 @@ def _publish_umap_ops(module: PythonObject) raises:
     # with the metrics host binding (bindings/_mojolearn_metrics_host.mojo `_publish_cluster_ops`).
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_umap_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_umap_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_umap_host() -> PythonObject:

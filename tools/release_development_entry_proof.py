@@ -31,7 +31,10 @@ def entry_proof(tree, fields):
         require(member.strip() in entry and f"from {name} import build_{name}" in entry,
                 "public entry and generated member body differ")
         path = f"bindings/entry/entry_{name}.mojo"
-        require(tree.text(path) == entry, "public entry is not the tested canonical wrapper: " + path)
+        if getattr(tree, "files", None) is None or path in tree.files:
+            # a revision before 2026-12-03 committed its entries; from then on the
+            # entry is written at build time from this same template
+            require(tree.text(path) == entry, "public entry is not the tested canonical wrapper: " + path)
         entries[path] = hashlib.sha256(entry.encode()).hexdigest()
         root += member
     root += constants["ROOT_TAIL"].format(stem=stem, names=",".join(members))

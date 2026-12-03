@@ -8,7 +8,7 @@ IT IS THE PINNED GEMM CONTRACT'S FOLD (gemm/contract.mojo, mojolearn.identical.g
 contract's own helpers, not a second copy of them: the k terms of a reduction are cut into leaves of
 `contract_leaf_size(k)` consecutive terms (one leaf, the plain ordered chain, for k <= 128); each leaf is
 accumulated left to right from +0.0; each leaf partial ftz(acc) enters the contract's balanced tree through
-`_fold_push` and the root comes out of `_fold_drain` (mamba/host/gen/gemm_identical_parts.mojo, the host-safe
+`_fold_push` and the root comes out of `_fold_drain` (gemm/checks/gemm_fold.mojo, the host-safe
 block of gemm/checks/gemm_identical.mojo that the tuned GEMM kernels and x_cnn use). So:
   - a channel dot (`push_mul_add`: `rtf_mul_add`, the contract's exact multiply-add step) gives the pinned GEMM's
     cell bit for bit: this family's dense layers and x_cnn's GEMM agree word for word;
@@ -19,7 +19,7 @@ The shape depends only on the term count, never on a thread, a task or a vendor.
 from checks.numerics import ftz
 from checks.rtf_seam import rtf_mul_add
 from gemm.checks.gemm_oracle import contract_leaf_size
-from mamba.host.gen.gemm_identical_parts import GEMM_FOLD_SLOTS, _fold_push, _fold_drain
+from gemm.checks.gemm_fold import GEMM_FOLD_SLOTS, _fold_push, _fold_drain
 
 
 struct NoFold(Copyable, Movable):

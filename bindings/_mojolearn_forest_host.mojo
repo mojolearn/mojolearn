@@ -327,7 +327,7 @@ def forest_host_gbdt_sigmoid_pair_binding(
     return PythonObject(forest_host_gbdt_sigmoid_pair_run(raw, dst, _index(n)))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_forest_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_forest_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_forest_host() -> PythonObject:

@@ -62,7 +62,7 @@ def dart_host_sabotage_binding() raises -> PythonObject:
 # parameter-list unpacking.
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_dart_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_dart_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_dart_host() -> PythonObject:

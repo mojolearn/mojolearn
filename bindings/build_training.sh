@@ -164,12 +164,13 @@ out="$tmpdir/_mojolearn_training.so"
 # or the import fails with "dynamic module does not define module export
 # function".
 # shellcheck disable=SC2086  # the flag strings are deliberately word-split
-# compiles the entry bindings/entry/entry__mojolearn_training.mojo, which imports the module body bindings/_mojolearn_training.mojo
+# compiles the entry build/entry/entry__mojolearn_training.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_training.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_training" >/dev/null
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $TARGET_FLAGS $COLUMN_DEFINE $MODE_DEFINE \
     $LINK_FLAGS \
     -I . -I bindings \
-    bindings/entry/entry__mojolearn_training.mojo \
+    build/entry/entry__mojolearn_training.mojo \
     -o "$out"
 
 air_blobs() {

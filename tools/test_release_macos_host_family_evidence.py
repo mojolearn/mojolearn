@@ -29,7 +29,7 @@ def producer(tmp_path):
              'bindings/build_defines.sh': b'defines\n', 'tools/compile_slot.sh': b'slot\n',
              'pixi.lock': b'lock\n', 'pixi.toml': b'[workspace]\nname="fixture"\n',
              'bindings/_mojolearn_core_host.mojo': b'# module\n',
-             'bindings/entry/entry__mojolearn_core_host.mojo': b'# entry\n'}
+             'tools/merged_bindings.py': b'# entry template\n'}
     shim = 'bindings/build_core_host.sh'
     files[shim] = b'#!/bin/sh\nexec sh "$(dirname -- "$0")/build_host_family.sh" core "$@"\n'
     for name, data in files.items():

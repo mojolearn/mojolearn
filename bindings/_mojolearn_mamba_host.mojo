@@ -301,7 +301,7 @@ def mamba3_forward_tape_enabled_binding() raises -> PythonObject:
 # The module's one C export. (The tape flag above was once inserted between
 # this decorator and PyInit, which left PyInit unexported: an import read
 # "dynamic module does not define module export function".)
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_mamba_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_mamba_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 

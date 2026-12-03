@@ -512,7 +512,7 @@ def rf_host_forest_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     return status
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_rf_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_rf_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_rf_host() -> PythonObject:

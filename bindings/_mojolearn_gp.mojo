@@ -1442,7 +1442,7 @@ def gp_theta_params_binding(values: PythonObject) raises -> PythonObject:
     return py_list_f64(gp_theta_params_values(vals))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_gp.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_gp.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 

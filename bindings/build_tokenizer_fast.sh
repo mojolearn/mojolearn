@@ -31,8 +31,8 @@ unset MACOSX_DEPLOYMENT_TARGET
 sdk=$(xcrun --sdk macosx --show-sdk-version)
 link_flags="-Xlinker -platform_version -Xlinker macos -Xlinker $MACOS_FLOOR -Xlinker $sdk"
 target_flags="--target-cpu apple-m1 --target-accelerator metal:1"
-entry_file=bindings/entry/entry__mojolearn_tokenizer_fast.mojo
-[ -f "$entry_file" ] || { echo "build_tokenizer_fast.sh: no entry $entry_file; run python3 tools/merged_bindings.py entries" >&2; exit 2; }
+entry_file=build/entry/entry__mojolearn_tokenizer_fast.mojo
+python3 tools/merged_bindings.py entry --name "_mojolearn_tokenizer_fast" >/dev/null
 # The Unicode class table the pre-tokenizer imports is generated, not tracked.
 sh tokenizer/tools/gen_unicode_table.sh
 outdir=python/mojolearn
@@ -40,11 +40,11 @@ tmpdir=$(mktemp -d "$outdir/.tokenizer-fast-build.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT INT TERM
 out=$tmpdir/_mojolearn_tokenizer_fast.so
 # Intentionally split compiler option lists, consistent with existing builders.
-# compiles the entry bindings/entry/entry__mojolearn_tokenizer_fast.mojo, which imports the module body bindings/_mojolearn_tokenizer_fast.mojo.
+# compiles the entry build/entry/entry__mojolearn_tokenizer_fast.mojo (tools/merged_bindings.py entry writes it at build time, below), which imports the module body bindings/_mojolearn_tokenizer_fast.mojo.
 # The entry is named literally on the compile line (not "$entry_file"): tools/bincache.py script_plan reads this line
 # to key the binding cache and the stamps, and tools/lane_map_import_graph.py reads it to reach tokenizer/fast/.
 pixi run mojo build -j "$MOJOLEARN_COMPILE_JOBS_RESOLVED" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \
     $target_flags $link_flags -I . -I bindings \
-    bindings/entry/entry__mojolearn_tokenizer_fast.mojo -o "$out"
+    build/entry/entry__mojolearn_tokenizer_fast.mojo -o "$out"
 mv "$out" "$outdir/_mojolearn_tokenizer_fast.so"
 echo "built $outdir/_mojolearn_tokenizer_fast.so"

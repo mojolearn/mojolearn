@@ -210,7 +210,7 @@ def standard_transform_binding(
     return PythonObject(n * d)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_preprocessing_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_preprocessing_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 comptime SCALER_HOST_NATIVE_API = SharedSlot[ScalerProviderAPI[ScalerHostKernels], "MojolearnScalerHostNativeV1"]

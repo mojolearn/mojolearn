@@ -93,7 +93,7 @@ def x_metrics_vendor_binding() raises -> PythonObject:
 # Restore: git apply experiments/removed/dead_entries_x_metrics.patch
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_metrics_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_metrics_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 

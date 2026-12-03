@@ -685,7 +685,7 @@ def svc_dual_gemv_binding(
     return svc_dual_gemv_device_binding(_sg_family_ctx(), dual_addr, sv_addr, dims, out_addr)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_svm.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_svm.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_svm() -> PythonObject:

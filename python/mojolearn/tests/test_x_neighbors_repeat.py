@@ -7,7 +7,7 @@ the first's.
 The regression it guards: each GPU driver built its own DeviceContext, whose
 DeviceBuffers outlived it, and the SECOND GPU call in a process hung
 (LocalOutlierFactor on an RTX 4090, 2026-09-27). The lane checks call each
-entry point once per process, so they could not see it. x_neighbors/gen.py
+entry point once per process, so they could not see it. x_neighbors/device_ops.mojo
 now hands every driver one process-lifetime context (`xn_ctx`).
 
 Each column runs in its own subprocess (the CPU one with MOJOLEARN_VENDOR=cpu

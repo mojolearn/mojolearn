@@ -120,7 +120,7 @@ def publish_neural_embedding_infer_host() raises:
     neural_table_publish[NEURAL_TABLE_EMBEDDING_INFER](NeuralEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api), api[].entries[0])
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_embedding_infer_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_embedding_infer_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_embedding_infer_host() -> PythonObject:

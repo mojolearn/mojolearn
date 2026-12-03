@@ -19,8 +19,8 @@ f9cefdb1bd) and `survival`'s. Names: lane / release family `statespace`, host fa
 
 ## Generated files
 
-- `python3 tools/merged_bindings.py entries` (after the merged_groups edit) writes
-  `bindings/entry/entry__mojolearn_x_statespace.mojo` and `bindings/entry/entry__mojolearn_x_statespace_host.mojo`.
+- the per-binding build (`tools/merged_bindings.py entry`) (after the merged_groups edit) writes
+  `build/entry/entry__mojolearn_x_statespace.mojo` and `build/entry/entry__mojolearn_x_statespace_host.mojo`.
 - `tools/release_families.py derive` fills `lanes` / `lane_shared` for fn-statespace-kf, fn-statespace-nl,
   fn-statespace-uc (declared `statespace` in `bindings/lane_tests/statespace.json`).
 

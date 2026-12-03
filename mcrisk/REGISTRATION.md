@@ -24,8 +24,8 @@ did not change. The mcrisk build therefore depends on `randstreams/stream.mojo`.
 
 ## Generated files
 
-- `bindings/entry/entry__mojolearn_mcrisk.mojo` and `bindings/entry/entry__mojolearn_mcrisk_host.mojo`: run
-  `python3 tools/merged_bindings.py entries` after the merged_groups rows below (the entries import
+- `build/entry/entry__mojolearn_mcrisk.mojo` and `build/entry/entry__mojolearn_mcrisk_host.mojo`: run
+  the per-binding build (`tools/merged_bindings.py entry`) after the merged_groups rows below (the entries import
   `build__mojolearn_mcrisk` / `build__mojolearn_mcrisk_host` from `bindings/_mojolearn_mcrisk(_host).mojo`).
 - `bindings/release_families.json` `lanes` / `lane_shared`: `python3 tools/release_families.py derive --write` after
   the family entry and python rules below.

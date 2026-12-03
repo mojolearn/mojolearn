@@ -13,7 +13,7 @@ Done in the merge commit: the moves of section 1; `host_surface.py` EXPANSION_LA
 host groups, darwin_metal1); `development_groups.json`; the 22 `coverage_sabotage.tsv` rows and 16
 `coverage_endpoints_declared.tsv` rows; `LANE_REVISIONS` / `NON_SIZE_REVISIONS` of the four x-cnn graph lanes;
 `_surface_cnn.py` host_modules; the `docs-site/api_exclude.txt` block. LEFT TO THE ORCHESTRATOR (generated, not
-run here): `python3 tools/merged_bindings.py entries`, `python3 tools/host_routes_table.py --write`,
+run here): the per-binding build (`tools/merged_bindings.py entry`), `python3 tools/host_routes_table.py --write`,
 `python3 tools/release_families.py derive --write` then `check`, `python3 tools/verification_endpoints.py --write`,
 `tools/coverage_sabotage.py` batch-plan / apply-check, `python3 tools/docs_facts.py --write`, SUPPORT_MATRIX /
 SMOKE_INPUTS; the docs-site gen_api entry and README row (section 5) when the family is published.
@@ -28,7 +28,7 @@ git mv bindings/neuralops_build_x_neuralops_host.sh          bindings/build_x_ne
 git mv python/mojolearn/_neuralops_surface.py                python/mojolearn/_surface_neuralops.py
 git mv python/mojolearn/_neuralops_expansion.py              python/mojolearn/_expansion_neuralops.py
 git mv neuralops/checks/neuralops_check_main.mojo            checks/native_tests/neuralops_check.mojo
-python3 tools/merged_bindings.py entries          # writes bindings/entry/entry__mojolearn_x_neuralops{,_host}.mojo
+the per-binding build (tools/merged_bindings.py entry)          # writes build/entry/entry__mojolearn_x_neuralops{,_host}.mojo
 python3 tools/host_routes_table.py --write        # after the EXPANSION_LANES edit below
 ```
 
@@ -65,7 +65,7 @@ python3 tools/host_routes_table.py --write        # after the EXPANSION_LANES ed
   `groups/host/x_neuralops: ["_mojolearn_x_neuralops_host"]`.
 - Group: its own (`_mojolearn_native_neuralops`, `_mojolearn_native_x_neuralops_host`). It compiles the GEMM
   contract's fold helpers (`gemm/contract.mojo`, `gemm/checks/gemm_oracle.mojo`, `gemm/host/gemm_oracle.mojo`,
-  `mamba/host/gen/gemm_identical_parts.mojo`, `checks/rtf_seam.mojo`) and the sources it calls from three other
+  `gemm/checks/gemm_fold.mojo`, `checks/rtf_seam.mojo`) and the sources it calls from three other
   families, unchanged: `x_fft/fft_body.mojo`, `x_fft/fft_plan.mojo`, `x_fft/fft_tables.mojo`,
   `x_fft/host/fft_host.mojo` (and on the GPU binding `x_fft/device/fft_device.mojo`); `pde/pde_body.mojo` (the
   real <-> complex moves); `chem/graph.mojo` (`elem_slot`, the bond type numbers) and through it
@@ -155,7 +155,7 @@ mojolearn.neuralops.deeponet_backward.call	fn-neuralops-operators	called by the 
 - `x_cnn/ops.mojo` (EDITED on this branch, shared file): `spmm_at`, `gcn_deg_at`, `gcn_norm_at` call
   `neuralops/no_graph_fold.mojo` (`graph_row_fold`, `graph_mean`, `gcn_dis`, `gcn_norm_value`) and
   `neuralops/no_fold.mojo` (`NoFold`); their own loops are deleted. Every x_cnn binding that compiles x_cnn/ops.mojo
-  now compiles `neuralops/no_fold.mojo`, `neuralops/no_graph_fold.mojo`, `mamba/host/gen/gemm_identical_parts.mojo`,
+  now compiles `neuralops/no_fold.mojo`, `neuralops/no_graph_fold.mojo`, `gemm/checks/gemm_fold.mojo`,
   `gemm/checks/gemm_oracle.mojo` and `checks/rtf_seam.mojo` (the last three are already in the x_cnn images
   through x_cnn/device.mojo and the GEMM): add the two neuralops files to the x_cnn host family's `host_modules`
   in `python/mojolearn/_surface_cnn.py` (`"neuralops/no_fold.mojo", "neuralops/no_graph_fold.mojo"`), and to the

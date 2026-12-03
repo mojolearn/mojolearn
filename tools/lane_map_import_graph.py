@@ -72,11 +72,11 @@ def build_scripts():
             continue
         for root in plan[0]:
             name = root.name[:-5]
-            # Host family builds compile `bindings/entry/entry_<binding>.mojo`
-            # (the merged-bindings layout, 2026-10-20), which only exports the
-            # binding's PyInit. Key the script by the binding it builds, or
-            # every host binding reads "no build script" and its closure (the
-            # files it imports) reaches no lane.
+            # Per-binding builds compile `build/entry/entry_<binding>.mojo`,
+            # written at build time, which only exports the binding's PyInit;
+            # bincache.script_plan already names the module body as the root.
+            # The rename below keeps an older plan's entry root keyed by the
+            # binding it builds, or its closure reaches no lane.
             if root.parent.name == "entry" and name.startswith("entry_"):
                 name = name[len("entry_"):]
             out.setdefault(name, os.path.relpath(script, ROOT))

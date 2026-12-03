@@ -45,7 +45,7 @@ def chem_vendor_binding() raises -> PythonObject:
     return PythonObject(String(COMPILED_VENDOR))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_chem.mojo (generated) and in the
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_chem.mojo (generated) and in the
 # merged roots tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_chem() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"

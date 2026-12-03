@@ -27,7 +27,7 @@ derivation must see it in those closures. The device builder needs no edit (surv
 | `bindings/survx_rsf_build_x_host.sh` | `bindings/build_x_survx_rsf_host.sh` |
 | `python/mojolearn/_survx_rsf_surface.py` | `python/mojolearn/_surface_survx_rsf.py` |
 
-Then `python3 tools/merged_bindings.py entries` (entries for both bindings).
+Then the per-binding build (`tools/merged_bindings.py entry`) (entries for both bindings).
 
 ## 3. Build registries
 

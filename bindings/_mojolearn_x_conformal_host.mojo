@@ -70,8 +70,8 @@ def x_conformal_run_binding(words: PythonObject, count: PythonObject) raises -> 
     return PythonObject(None)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_conformal_host.mojo (the per-binding
-# build, written by `python3 tools/merged_bindings.py entries`) and in the merged root tools/merged_bindings.py writes
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_conformal_host.mojo (the per-binding
+# build, written by the per-binding build (`tools/merged_bindings.py entry`)) and in the merged root tools/merged_bindings.py writes
 # from bindings/merged_groups.json.
 def build__mojolearn_x_conformal_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"

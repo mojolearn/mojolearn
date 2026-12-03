@@ -443,7 +443,7 @@ def hdbscan_all_points_membership_vectors_binding(
     return PythonObject(count)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_hdbscan.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_hdbscan.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_hdbscan() -> PythonObject:

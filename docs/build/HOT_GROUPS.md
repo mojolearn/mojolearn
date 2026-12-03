@@ -93,7 +93,7 @@ closure through `checks/numerics.mojo` and changed in 204 commits since 2026-10-
   asserts it on the first line of `build_<name>()` (the module body every per-binding and merged build compiles), so
   a compile of any binding evaluates its family's guards. The shared file is still asserted through
   `GLOBAL_NUMERIC_MODE` (`checks/numerics.mojo`, unchanged). Every guard module is a leaf (`std` imports only).
-  `x_neighbors/gen.py` emits the same two lines for the generated x_neighbors bindings.
+  The x_neighbors bindings carry the same two lines.
 - **Placement** (`split_guards2.py`; per entry in docs/build/guard_split.json): an entry whose defines are read in
   code (`is_defined`/`get_defined_*` outside comments) by bindings of one family goes to that family; read by
   several families, to the shared file; read nowhere (removed or retired defines) to the family that its

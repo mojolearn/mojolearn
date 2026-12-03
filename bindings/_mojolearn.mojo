@@ -1672,7 +1672,7 @@ def labels_native_api_v3_binding() raises -> PythonObject:
     return neural_descriptor_capsule(table[].name, table[].entries)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 from core.spectral_preparation_api import SpectralPreparationAPI

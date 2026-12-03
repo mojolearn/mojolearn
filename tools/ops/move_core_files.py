@@ -431,7 +431,8 @@ def family_reach(imports, files, families):
     reach = {}
     for family, bindings in families.items():
         done = set()
-        todo = ["bindings/entry/entry_%s.mojo" % b for b in bindings]
+        # the per-binding entry (written at build time) imports only the module body
+        todo = ["bindings/%s.mojo" % b for b in bindings]
         while todo:
             f = todo.pop()
             if f in done or f not in files:

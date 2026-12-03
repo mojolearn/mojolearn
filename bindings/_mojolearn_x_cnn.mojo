@@ -651,7 +651,7 @@ def chan_copy_m_binding(addrs: PythonObject, dev: PythonObject, params: PythonOb
     return _py_run(XC_CHAN_COPY_M, _ws(addrs), _m_words(dev, params))
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_cnn.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_cnn.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_x_cnn() -> PythonObject:

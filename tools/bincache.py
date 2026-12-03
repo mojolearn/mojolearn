@@ -404,10 +404,21 @@ def script_plan(repo, script, args):
                 return None
             incs.add((repo / inc).resolve())
         if family is not None and not srcs:
-            srcs = ["bindings/entry/entry__mojolearn_%s_host.mojo" % family]
+            srcs = ["build/entry/entry__mojolearn_%s_host.mojo" % family]
         if len(srcs) != 1 or "$" in srcs[0]:
             return None
-        roots.append(repo / srcs[0].strip("\"'"))
+        src = srcs[0].strip("\"'")
+        if src.startswith("build/entry/entry_"):
+            # The per-binding entry is written at build time (tools/merged_bindings.py
+            # entry; 2026-12-03, no generated Mojo committed): its text is the
+            # template plus the name, and it imports only the module body
+            # bindings/<name>.mojo, so that body is the root and the tool that
+            # writes the template is keyed with the scripts.
+            src = "bindings/%s.mojo" % src[len("build/entry/entry_"):-len(".mojo")]
+            merged = repo / "tools" / "merged_bindings.py"
+            if merged not in shells:
+                shells.append(merged)
+        roots.append(repo / src)
     if not roots or not all(r.is_file() for r in roots):
         return None
     return roots, sorted(incs), shells

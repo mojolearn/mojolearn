@@ -300,7 +300,7 @@ def tokenizer_gpu_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     return corpus_gpu_entry_dispatch(operation, aa, na, pp, np, ff, nf, result, context, sink)
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_x_tokenizer.mojo.
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_tokenizer.mojo.
 def build__mojolearn_x_tokenizer() -> PythonObject:
     comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     try:

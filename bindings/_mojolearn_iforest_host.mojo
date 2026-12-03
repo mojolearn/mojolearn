@@ -347,7 +347,7 @@ def _iforest_forest_run(r: IFForestRunRequest) raises -> Int:
 comptime _IFOREST_HOST_MEMBER_PUBLISHER = SharedSlot[IFEntryOwner, "MojolearnIForestHostMemberPublisherV1"]
 
 
-# The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_iforest_host.mojo
+# The module body. Its @export PyInit lives in build/entry/entry__mojolearn_iforest_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
 def build__mojolearn_iforest_host() -> PythonObject:
