@@ -8,9 +8,8 @@
 The same machine-learning workload can produce different bits on different
 GPUs, changing predictions, learned models and subsequent training updates.
 Mojolearn is a machine-learning library whose default mode is **identical**.
-In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs.
-Its x86-64 Linux and Apple silicon CPU bindings give the same bits too. Results agree
-bit for bit, not merely within a numerical tolerance.
+In `identical` mode, Mojolearn returns the same bits on Apple M-series, NVIDIA and AMD GPUs,
+and Arm and x86-64 CPUs. Results agree bit for bit, not merely within a numerical tolerance.
 
 - **Training and inference for transformers and hybrids.** Decoder language
   models, Mamba-1/2/3 state-space models and hybrids of attention and
