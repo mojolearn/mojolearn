@@ -85,12 +85,12 @@ FAMILIES = (
     dict(site="providers/python/x_neighbors_descriptor_pyapi_door.mojo", literal='var export_name = "xn_" + name',
          strict=True, prefixes=["xn_"], suffixes=_src(r"\.mojo$", r"""\bxn_execute\(\s*[a-z_]+\s*,\s*"([a-z0-9_]+)\""""),
          note="xn_execute(binding, name, ...) calls the export xn_<name> of a module binding"),
-    dict(site="x_neighbors/gen.py", literal="def _add_ops(mut m: PythonModuleBuilder)", strict=False,
+    dict(site="bindings/_mojolearn_x_neighbors.mojo", literal="def _add_ops(mut m: PythonModuleBuilder)", strict=False,
          prefixes=["xn_", "x_neighbors_"],
          suffixes=_src(r"^(core|neighbors|bindings)/[a-z0-9_/]+\.mojo$",
                        r"""\b(?:native|driver)\.run\(\s*"([a-z0-9_]+)\""""),
-         note="x_neighbors/gen.py registers an export for every op of its OPS table; an op the XnDriver descriptor "
-              "path runs (core/*_plan.mojo, core/agglo_native_api.mojo) keeps its generated export"),
+         note="the x_neighbors binding's _add_ops registers an export for every op; an op the XnDriver descriptor "
+              "path runs (core/*_plan.mojo, core/agglo_native_api.mojo) keeps its export"),
     dict(site="python/mojolearn/_parallel_plans_cluster.py", literal="{name:'family_mix_gmm_'+name for name in",
          strict=True, prefixes=["family_mix_gmm_"],
          suffixes=_src(r"^python/mojolearn/_parallel_plans_cluster\.py$",

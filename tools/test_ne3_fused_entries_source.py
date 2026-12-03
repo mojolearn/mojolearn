@@ -2,7 +2,6 @@
 operations and fused doors; source-only, no runtime claim."""
 import re
 from pathlib import Path
-from gen_x_neighbors_provider import EXTRA, generated
 from boundary_keys_plain import plain  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,14 +16,26 @@ def _read(path):
     return (ROOT / path).read_text()
 
 
+def _extra():
+    """The auxiliary operations in id order with their word counts, read from the hand-maintained
+    tables (x_neighbors/descriptor_schema.mojo, descriptor_words.mojo; their generator was deleted
+    2026-12-03): every id above XN_MODE_OPERATION."""
+    schema = _read('x_neighbors/descriptor_schema.mojo')
+    words = _read('x_neighbors/descriptor_words.mojo')
+    mode = int(re.search(r'comptime XN_MODE_OPERATION = (\d+)', schema).group(1))
+    ids = {int(i): n for n, i in re.findall(r'if name == "(\w+)":\n        return (\d+)\n', schema)}
+    shapes = {int(i): (int(a), int(b), int(c)) for i, a, b, c in
+              re.findall(r'if op == (\d+):\n        return \((\d+), (\d+), (\d+)\)\n', words)}
+    return [(ids[i], shapes[i]) for i in sorted(ids) if i > mode]
+
+
 def test_extra_operations_are_appended_and_generated():
+    EXTRA = _extra()
     names = [name for name, _ in EXTRA]
     assert names[:5] == ['ocsvm_alpha_init', 'unit_ff', 'ocsvm_resident', 'capabilities', 'pcs_draw']
     for name, counts, aux, _, _ in NEW:
         assert (name, counts) in EXTRA
         assert names.index(name) == aux
-    for path, expected in generated(ROOT).items():
-        assert _read(path) == expected, path
     schema = _read('x_neighbors/descriptor_schema.mojo')
     # The count follows the packed table (lane dead-ops, 2026-12-02: derived, it had gone stale at 90).
     packed = int(re.search(r'comptime XN_MODE_OPERATION = (\d+)', schema).group(1))

@@ -2,7 +2,7 @@
 
 Owned by the `neighbors` expansion lane and merged by host_surface.py at import
 (`EXPANSION_LANES`). Literal data only: no imports, no calls but dict(...).
-The `exports` tuple is written by x_neighbors/gen.py from its op table.
+The `exports` tuple lists the x_neighbors binding's exports (its `_add_ops`).
 """
 GPU_BINDINGS = ("_mojolearn_x_neighbors",)
 FAMILIES = (
