@@ -19,22 +19,13 @@ run. The weighted form (sample_weight, a float fold) keeps the unit path:
 the dispatcher only intercepts W < 0.
 """
 from core.classical_fast_nvamd import CF_IDN_NB_CAT_ATOMIC
-from std.sys.compile import is_defined
-from checks.numerics import NUMERIC_FAST
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.atomic import Atomic
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_prep.common import FP, IP, p, ld, st
 
-# AFCL-P03: NEVER RUN — PENDING MEASUREMENT. Uncompiled/unverified.
-# More smaller blocks may reduce scheduling pressure from contended category
-# atomics. No count, category or weight semantics change. Both A/B arms must
-# enable MOJOLEARN_NB_CAT_ATOMIC; this switch only changes its launch geometry.
-comptime AFCL_P03 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_AFCL_P03"]()
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
 
 #: lane idn-int-prep (2026-10-04): IDENTICAL on every vendor, ON by default.
 #: The table is an integer count: the atomic adds give the units' words at any
@@ -47,13 +38,10 @@ comptime AFCL_P03 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 # lane fast-2-classical (2026-12-02): `or CF_IDN_NB_CAT_ATOMIC` gives the NVIDIA and AMD fast set this route too (it is faster
 # than what fast ran; fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
 comptime IDN_NB_CAT_ATOMIC = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_IDN_NB_CAT_ATOMIC
-#: The switch: FAST, Apple, and the define (default OFF); or IDENTICAL (above).
-comptime NB_CAT_ATOMIC = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_NB_CAT_ATOMIC"]()
-) or IDN_NB_CAT_ATOMIC
 # TOMBSTONE: MOJOLEARN_NB_CAT_ATOMIC (FAST+Apple opt-in arm, EXP:289 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 4a5487a7a7.
 # Restore: git apply experiments/removed/MOJOLEARN_NB_CAT_ATOMIC.patch
-# RESTORED 2026-11-15 by lane/restore-apple-fast-classical: Apple fast is paused, not abandoned (Andrew); opt-in, default off, Apple fast only.
+#: The switch: IDENTICAL (above); the FAST + Apple opt-in arm is deleted.
+comptime NB_CAT_ATOMIC = IDN_NB_CAT_ATOMIC
 
 
 def cat_hist_atomic_kernel(f: FP, q: IP, total: Int32):

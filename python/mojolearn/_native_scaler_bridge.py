@@ -15,11 +15,11 @@ def _entries(prep, xprep):
     # (smoke-triage 2026-11-15: lanes gp-normalize-y, gp-sample-y-normalize).
     entries = {"native_scaler_provider": _backend.exact_host_module(prep),
                "native_program_provider": _backend.exact_host_module(xprep)}
-    for name in ("standard_fit", "standard_fit_direct", "standard_transform", "standard_transform_direct", "standard_fit_transform_direct", "standard_fit_transform", "preprocessing_numeric_mode"):  # glue: cache compiled scaler symbols
+    for name in ("standard_fit", "standard_fit_direct", "standard_transform", "standard_transform_direct", "standard_fit_transform", "preprocessing_numeric_mode"):  # glue: cache compiled scaler symbols
         try:
             entry = getattr(prep, name)
         except (AttributeError, ImportError):
-            if name in ("standard_fit_direct", "standard_transform_direct", "standard_fit_transform_direct", "standard_fit_transform"):
+            if name in ("standard_fit_direct", "standard_transform_direct", "standard_fit_transform"):
                 continue
             raise
         if not isinstance(entry, BuiltinFunctionType):

@@ -477,11 +477,6 @@ class StandardScaler(_ScalerProtocol):
         """
         return _STANDARD_FIT(self, X, y, sample_weight, _STANDARD_CONTEXT)
 
-    # (lane apple-fast-round2; its opt-in define was deleted 2026-11-15): the binding's
-    # `standard_fit_transform_direct` uploads X once and runs the transform on
-    # the resident copy (preprocessing/estimator.mojo has the cost reasoning).
-    # Routing only: the same kernels on the same words. NaN input, sample
-    # weights, other modes and builds without the export take the two steps.
     def fit_transform(self, X, y=None, **fit_params):
         """Fit to ``X`` and return the standardized data.
 
