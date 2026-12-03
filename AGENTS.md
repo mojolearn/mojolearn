@@ -622,6 +622,12 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   vendor. A family with any changed binding is rebuilt and recorded whole, on every device.
 - Cross-vendor agreement is always checked in full, over the new records and the kept ones together. A lane
   whose newest result is bad is fixed in code, then recorded.
+- **Keep verification local (Andrew, 2026-12-03).** A release re-verifies every family whose compiled code
+  changed, so: (1) the Mojo toolchain pin (`pixi.toml`) is bumped at most once per release cycle, deliberately, at
+  the start of the cycle, never mid-cycle; (2) code goes into the shared core only when more than one family truly
+  needs it; code one family uses lives in that family, so a change to it re-verifies only that family. A change to a
+  shared module says in its commit which families it owes; the rebuild fence's override
+  (`MOJOLEARN_WIDE_REBUILD_OK=1`) is for genuinely shared changes, never to push family code into the core.
 - **Verification runs only on what changed, and only for `identical` (Andrew, 2026-12-03).** The cross-vendor
   verification exists for the `identical` contract; `fast` is never cross-vendor verified (it is judged on speed and
   quality). A release verifies only the `identical` lanes whose content changed, as decided by code; everything else
