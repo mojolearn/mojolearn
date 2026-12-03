@@ -3,7 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/mojolearn.svg)](https://pypi.org/project/mojolearn/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23829035.svg)](https://doi.org/10.5281/zenodo.23829035)
 
-**Bitwise-Identical Machine Learning Across GPUs and CPUs.**
+**Bitwise-Identical Machine Learning Across GPU and CPU Vendors.**
 
 Mojolearn is a machine-learning library whose default configuration produces
 bitwise-identical results across Apple M-series, NVIDIA and AMD GPUs, and Arm and
@@ -108,6 +108,7 @@ The table shows representative methods, with related estimator variants grouped 
 | quantitative finance | Black-Scholes prices and Greeks, implied volatility, GBM, Ornstein-Uhlenbeck and Heston paths, Monte Carlo European, Asian, barrier and American options, value at risk and expected shortfall, Gaussian, Student-t, Clayton, Gumbel and Frank copulas, minimum-variance, mean-variance, maximum-Sharpe and risk-parity portfolios |
 | astrodynamics and geodesy | quaternion algebra and interpolation, geodetic, ECEF, ENU, NED and ECI frame transforms, haversine and Vincenty distances |
 | linear algebra and transforms | matrix products, Cholesky, QR, LU, eigendecomposition, SVD, least squares, fast Fourier and spherical harmonic transforms |
+| signal processing | IIR, FIR and second-order-section filtering, zero-phase filtering, Butterworth, Chebyshev and windowed FIR design, polyphase resampling, Welch and periodogram spectra, short-time Fourier transforms and spectrograms, cross spectral density, discrete, continuous and packet wavelet transforms, CUSUM, PELT and Bayesian online changepoint detection |
 
 Also provided: user-defined models and backward rules; activation checkpointing; evaluation metrics; cross-validation; CPU inference for saved models; stepwise decoding with explicit state; checkpoint-loaded causal language models; BF16 and INT8 weight storage; tokenized corpora; image and volume resampling; multi-GPU execution plans; the verifier.
 
@@ -308,6 +309,6 @@ license; see [NOTICE](NOTICE).
 ## Citation
 
 To cite Mojolearn, cite the paper: Andrew Hendel, *Bitwise-Identical Machine Learning
-Across GPUs and CPUs*, 2026, [10.5281/zenodo.23829035](https://doi.org/10.5281/zenodo.23829035)
+Across GPU and CPU Vendors*, 2026, [10.5281/zenodo.23829035](https://doi.org/10.5281/zenodo.23829035)
 ([CITATION.cff](CITATION.cff)). To refer to the software, use the concept DOI
 [10.5281/zenodo.22068632](https://doi.org/10.5281/zenodo.22068632), which resolves to the newest release.

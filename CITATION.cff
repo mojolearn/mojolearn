@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use Mojolearn, please cite the paper below (preferred-citation)."
 type: software
-title: "Mojolearn: Bitwise-Identical Machine Learning Across GPUs and CPUs"
+title: "Mojolearn: Bitwise-Identical Machine Learning Across GPU and CPU Vendors"
 authors:
   - family-names: Hendel
     given-names: Andrew
@@ -17,7 +17,7 @@ doi: 10.5281/zenodo.22068632
 repository-code: "https://github.com/mojolearn/mojolearn"
 preferred-citation:
   type: article
-  title: "Bitwise-Identical Machine Learning Across GPUs and CPUs"
+  title: "Bitwise-Identical Machine Learning Across GPU and CPU Vendors"
   authors:
     - family-names: Hendel
       given-names: Andrew
