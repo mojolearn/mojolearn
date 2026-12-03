@@ -16,7 +16,7 @@ The dtype codes are those of `bindings/hotpath_helpers.mojo` (HP_F32 ...).
 
 from std.memory import bitcast
 
-from core.soft_f64 import sf64_to_f32
+from core.soft_f64 import _clz64, sf64_to_f32
 
 comptime MSEL_F32 = 0
 comptime MSEL_F64 = 1
@@ -54,33 +54,6 @@ def msel_itemsize(code: Int) -> Int:
 @always_inline
 def msel_is_int(code: Int) -> Bool:
     return code == MSEL_I32 or code == MSEL_I64 or code == MSEL_U32 or code == MSEL_U8
-
-
-@always_inline
-def _clz64(x: UInt64) -> Int:
-    """Leading zeros by shifts only (the same instructions on every backend)."""
-    if x == 0:
-        return 64
-    var n = 0
-    var v = x
-    if (v & UInt64(0xFFFFFFFF00000000)) == 0:
-        n += 32
-        v <<= 32
-    if (v & UInt64(0xFFFF000000000000)) == 0:
-        n += 16
-        v <<= 16
-    if (v & UInt64(0xFF00000000000000)) == 0:
-        n += 8
-        v <<= 8
-    if (v & UInt64(0xF000000000000000)) == 0:
-        n += 4
-        v <<= 4
-    if (v & UInt64(0xC000000000000000)) == 0:
-        n += 2
-        v <<= 2
-    if (v & UInt64(0x8000000000000000)) == 0:
-        n += 1
-    return n
 
 
 @always_inline

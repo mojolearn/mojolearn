@@ -8,6 +8,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_metrics.descriptor_schema import MP_CAPABILITIES, MP_HAS_RANGES, MP_RUN, MP_RUN_OUT, MP_RUN_RANGES
+from core.metrics_program_plan import metric_merge_pairs as _merge_pairs  # the one body (was a copy here)
 
 comptime _RUN_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _STAGE_WORDS = 16
@@ -27,37 +28,6 @@ def _add_input(mut ins: List[Int32], lo: Int, hi: Int, src: Int) raises:
     ins.append(Int32(lo))
     ins.append(Int32(hi))
     ins.append(Int32(src))
-
-
-def _merge_pairs(var pairs: List[Int]) -> List[Int32]:
-    # `_arena_io.output_ranges`: [lo, hi, -1, 1] quads of the sorted, merged
-    # non-empty pairs.
-    var n = len(pairs) // 2
-    for i in range(1, n):  # driver-loop: insertion sort of the program's output range pairs
-        var lo = pairs[2 * i]
-        var hi = pairs[2 * i + 1]
-        var j = i - 1
-        while j >= 0 and (pairs[2 * j] > lo or (pairs[2 * j] == lo and pairs[2 * j + 1] > hi)):  # driver-loop: insertion shift over range pairs
-            pairs[2 * j + 2] = pairs[2 * j]
-            pairs[2 * j + 3] = pairs[2 * j + 1]
-            j -= 1
-        pairs[2 * j + 2] = lo
-        pairs[2 * j + 3] = hi
-    var out = List[Int32]()
-    for i in range(n):  # driver-loop: merge of the sorted output range pairs
-        var lo = pairs[2 * i]
-        var hi = pairs[2 * i + 1]
-        if hi <= lo:
-            continue
-        var m = len(out) // 4
-        if m > 0 and lo <= Int(out[4 * m - 3]):
-            out[4 * m - 3] = Int32(max(Int(out[4 * m - 3]), hi))
-        else:
-            out.append(Int32(lo))
-            out.append(Int32(hi))
-            out.append(-1)
-            out.append(1)
-    return out^
 
 
 def _pad(var words: List[Int32], fill: List[Int32]) -> List[Int32]:
