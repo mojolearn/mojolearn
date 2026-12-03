@@ -8,7 +8,7 @@ One body for the device kernels, the host column and the scan bodies that
 inline into both: the fold stack's depth and width, `contract_partition`
 (the only place `(L, P)` is produced), `_fold_push` / `_fold_drain` (the
 register fold), `_leaf_bounds` and the leaf order. They used to be copied
-for the host by tools/mamba_host_gen.py (the former mamba/host/gen/gemm_identical_parts.mojo).
+for the host by the deleted tools/mamba_host_gen.py (mamba/host/gen/gemm_identical_parts.mojo).
 
 No GPU import: this module compiles into CPU host bindings unchanged.
 """

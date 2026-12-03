@@ -3,9 +3,9 @@
 # native-check: cpu
 """The Mamba-2 and Mamba-3 block backward on the host column, hashed (lane neural-blocks-3, 2026-11-22).
 
-The host column's Mamba-2 and Mamba-3 training backward is the generated host restatement of the device
-kernels (`mamba/host/gen/*_prefill_chain.mojo`, `tools/mamba_host_gen.py`): the block's forward stages and
-every gradient. When the block kernels move their math into shared bodies (one body per operation), these
+The host column's Mamba-2 and Mamba-3 training backward is the device kernels' own source compiled for the
+host column (`mamba/host/*_prefill_chain.mojo`, launches as host loops under `core/host_column.mojo`): the
+block's forward stages and every gradient. When the block kernels move their math into shared bodies (one body per operation), these
 words must not move: this check prints one digest per case over every gradient, and compares it with the
 digest recorded below for this version (a product change that moves block bits records the new digests in
 the same commit and says "bits change").
@@ -18,8 +18,8 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from mamba.checks.mamba2_fixture import m2_case_weights, m2_case_x, m2_corpus_case
 from mamba.checks.mamba3_fixture import m3_case_weights, m3_case_x, m3_corpus_case
-from mamba.host.gen.mamba2_prefill_chain import mamba2_prefill_backward
-from mamba.host.gen.mamba3_prefill_chain import mamba3_prefill_backward
+from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
+from mamba.host.mamba3_prefill_chain import mamba3_prefill_backward
 
 
 def _mix(mut digest: UInt64, values: List[Float32]):

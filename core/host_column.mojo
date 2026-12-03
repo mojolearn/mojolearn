@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# SHIPS: compiled into every binding that imports a Mamba pass or core/philox.mojo; product, not only a check.
+"""The one switch between the Mamba passes' device launches and their host
+column (lane mamba-one-body, 2026-12-03).
+
+The Mamba drivers are ONE body on every column: they hold `max.gpu.host`
+`DeviceContext` / `DeviceBuffer` everywhere (the host column opens
+`DeviceContext(api="cpu")`), and each kernel's body is an `@always_inline`
+`<kernel>_cell(gid_, ...)` that the GPU kernel and the host loop both call.
+Each launch reads
+
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        <the launch's arguments, evaluated once>
+        host_launch(<closure over <kernel>_cell>, launch_count(grid, block), work)
+    else:
+        ctx.enqueue_function[<kernel>](...)
+
+`ctx.synchronize()` first: the CPU context may run its enqueued copies and
+fills asynchronously, and the host loop reads them directly.
+This replaced tools/mamba_host_gen.py and its 30 generated copies in
+mamba/host/gen/ (deleted; recoverable at the lane's base sha).
+
+HOST_COLUMN is the host build's own define (`-D MOJOLEARN_COLUMN_CPU`,
+bindings/build_host_family.sh), the same test `mamba/impl/modules/
+afn_defines.mojo` and `ssd_minimal.mojo` already gate their device arms on.
+"""
+from std.sys.compile import is_defined
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_grain_cap, host_predict_task_count
+
+comptime HOST_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
+
+
+def launch_count(grid: Tuple[Int, Int, Int], block: Tuple[Int, Int, Int]) raises -> Int:
+    """The number of thread indices a one-axis launch covers; a second or
+    third grid or block axis refuses by name, because the host loop walks the
+    first axis only."""
+    if grid[1] != 1 or grid[2] != 1 or block[1] != 1 or block[2] != 1:
+        raise Error(
+            "mamba host column: a launch with a second or third grid or block"
+            " axis has no host loop (core/host_column.mojo)"
+        )
+    return grid[0] * block[0]
+
+
+def host_launch[F: def(Int) -> None](ref f: F, n: Int, work_per_index: Int = 0):
+    """A one-axis launch of `n` thread indices on the host (lane neural-cpu,
+    2026-09-28): contiguous index ranges over `core/host_predict_threads.
+    mojo`'s task count (MOJOLEARN_CPU_THREADS, or one per physical core),
+    each range walked ascending on one task, every task in the caller's
+    floating-point environment (`core/host_parallel.mojo`). A device kernel
+    is correct in any schedule of its grid, so the split moves no bit.
+    `work_per_index` (lane perf-small-fixes, 2026-11-06) is one index's
+    scalar operations, known only for a loop-free kernel (0 when unknown;
+    the numbers at the launch sites are the ones tools/mamba_host_gen.py's
+    `_index_work` wrote before it was deleted). With it the whole launch's
+    work `n * work_per_index` goes through `host_grain_cap`, so a launch too
+    small to repay a pool dispatch runs on the calling thread; 0 keeps the
+    plain task count. Only the task count changes, never a cell."""
+    if n <= 0:
+        return
+    var tasks = host_predict_task_count(n)
+    if work_per_index > 0:
+        tasks = host_grain_cap(tasks, n * work_per_index)
+    if tasks <= 1:
+        for gid in range(n):
+            f(gid)
+        return
+    var chunk = (n + tasks - 1) // tasks
+
+    def _range(t: Int) {imm f, imm chunk, imm n}:
+        var hi = min((t + 1) * chunk, n)
+        for gid in range(t * chunk, hi):
+            f(gid)
+
+    host_parallelize(_range, tasks)

@@ -37,10 +37,10 @@ from std.memory import bitcast
 
 from gemm.host.gemm_oracle import fold_balanced_tree
 from mamba.checks.mamba3_fixture import M3_D_STATE, M3_HEADDIM
-from mamba.host.device_shim import DeviceBuffer
-from mamba.host.gen.mamba3_backward import (
+from max.gpu.host import DeviceBuffer, DeviceContext
+from autograd.kernels.mamba3 import (
     _m3_s17_tail_tree,
-    mamba3_s17_operands_kernel,
+    mamba3_s17_operands_kernel_cell,
 )
 
 #: the bound on |host - float64| as a fraction of the sum of absolute terms.
@@ -87,18 +87,21 @@ def run_checks() raises:
     var nc = (l + qs - 1) // qs
     var rows = b * l * nh
     var chunk_cells = b * nc * nh * M3_HEADDIM * M3_D_STATE
-    var d_q_read = DeviceBuffer[DType.float32](rows * M3_D_STATE)
-    var d_dacs_read = DeviceBuffer[DType.float32](rows)
-    var d_k_rec = DeviceBuffer[DType.float32](rows * M3_D_STATE)
-    var d_v_rec = DeviceBuffer[DType.float32](rows * M3_HEADDIM)
-    var d_dacs_rec = DeviceBuffer[DType.float32](rows)
-    var d_y = DeviceBuffer[DType.float32](rows * M3_HEADDIM)
-    var q = DeviceBuffer[DType.float32](rows * M3_D_STATE)
-    var k = DeviceBuffer[DType.float32](rows * M3_D_STATE)
-    var v = DeviceBuffer[DType.float32](rows * M3_HEADDIM)
-    var dacs = DeviceBuffer[DType.float32](b * nh * nc * qs)
-    var states = DeviceBuffer[DType.float32](chunk_cells)
-    var d_states = DeviceBuffer[DType.float32](chunk_cells)
+    # the host column's buffers: a CPU context (core/host_column.mojo)
+    var ctx = DeviceContext(api="cpu")
+    var d_q_read = ctx.enqueue_create_buffer[DType.float32](rows * M3_D_STATE)
+    var d_dacs_read = ctx.enqueue_create_buffer[DType.float32](rows)
+    var d_k_rec = ctx.enqueue_create_buffer[DType.float32](rows * M3_D_STATE)
+    var d_v_rec = ctx.enqueue_create_buffer[DType.float32](rows * M3_HEADDIM)
+    var d_dacs_rec = ctx.enqueue_create_buffer[DType.float32](rows)
+    var d_y = ctx.enqueue_create_buffer[DType.float32](rows * M3_HEADDIM)
+    var q = ctx.enqueue_create_buffer[DType.float32](rows * M3_D_STATE)
+    var k = ctx.enqueue_create_buffer[DType.float32](rows * M3_D_STATE)
+    var v = ctx.enqueue_create_buffer[DType.float32](rows * M3_HEADDIM)
+    var dacs = ctx.enqueue_create_buffer[DType.float32](b * nh * nc * qs)
+    var states = ctx.enqueue_create_buffer[DType.float32](chunk_cells)
+    var d_states = ctx.enqueue_create_buffer[DType.float32](chunk_cells)
+    ctx.synchronize()
     var seed = UInt64(20261118)
     _fill(d_y, rows * M3_HEADDIM, seed)
     _fill(q, rows * M3_D_STATE, seed)
@@ -115,7 +118,7 @@ def run_checks() raises:
             dacs_ptr.unsafe_store(cell * qs + j, run)
 
     for th in range(rows):
-        mamba3_s17_operands_kernel(
+        mamba3_s17_operands_kernel_cell(
             th,
             d_q_read.unsafe_ptr(), d_dacs_read.unsafe_ptr(), d_k_rec.unsafe_ptr(), d_v_rec.unsafe_ptr(), d_dacs_rec.unsafe_ptr(),
             d_y.unsafe_ptr(), q.unsafe_ptr(), k.unsafe_ptr(), v.unsafe_ptr(),

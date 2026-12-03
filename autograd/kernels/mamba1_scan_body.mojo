@@ -23,8 +23,8 @@ is the kernel's former text with the thread index as an argument.
 
 The sabotage arms live here because they live inside the bodies; the kernels' files import them (and so
 re-export them to their old importers). A body takes typed values and pointers and has no launch,
-allocation or GPU import in it, so it inlines into a device kernel, a host loop and the host
-restatement of `tools/mamba_host_gen.py` alike.
+allocation or GPU import in it, so it inlines into a device kernel and a host loop (the host column,
+`core/host_column.mojo`) alike.
 """
 from std.math import exp2
 from std.sys.compile import is_defined

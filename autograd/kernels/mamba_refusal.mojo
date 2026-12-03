@@ -6,6 +6,7 @@ or 1 for infinity, so a minimum selects the first offending cell, whatever
 its sign or NaN payload. Callers retain the existing named-buffer order.
 Other numeric modes keep the original host refusal and transfer helpers.
 """
+from core.host_column import HOST_COLUMN
 from max.gpu import block_idx, grid_dim, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -19,8 +20,8 @@ comptime M3_REFUSAL_BLOCKS = 128
 comptime M3_REFUSAL_NONE: Int64 = 9223372036854775807
 # TOMBSTONE: MOJOLEARN_MAMBA3_LEGACY_REFUSAL (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-23-neural; code recoverable at e81ebf2572.
 # Restore: git apply experiments/removed/MOJOLEARN_MAMBA3_LEGACY_REFUSAL.patch; record in docs/TOMBSTONES.md.
-# The host refusal arm stays: the generated host column sets this False.
-comptime M3_DEVICE_REFUSAL = True
+# The host refusal arm stays: the host column (MOJOLEARN_COLUMN_CPU) sets this False.
+comptime M3_DEVICE_REFUSAL = not HOST_COLUMN
 
 
 def m3_nonfinite_partial_kernel(
@@ -68,10 +69,13 @@ def m3_first_nonfinite_code(
     var part = ctx.enqueue_create_buffer[DType.int64](blocks)
     var host = ctx.enqueue_create_host_buffer[DType.int64](blocks)
     ctx.synchronize()
-    ctx.enqueue_function[m3_nonfinite_partial_kernel](
-        part.unsafe_ptr(), values.unsafe_ptr(), Int64(n),
-        grid_dim=(blocks, 1, 1), block_dim=(M3_REFUSAL_THREADS, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        raise Error("mamba host column: m3_nonfinite_partial_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+    else:
+        ctx.enqueue_function[m3_nonfinite_partial_kernel](
+            part.unsafe_ptr(), values.unsafe_ptr(), Int64(n),
+            grid_dim=(blocks, 1, 1), block_dim=(M3_REFUSAL_THREADS, 1, 1),
+        )
     ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=part)
     ctx.synchronize()
     var best = M3_REFUSAL_NONE

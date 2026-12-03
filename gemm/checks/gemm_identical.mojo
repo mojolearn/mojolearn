@@ -115,6 +115,8 @@ the normative `(d, q)` addressing).
 CALLER owns and the caller keeps alive past `ctx.synchronize()`.
 """
 
+from core.host_column import HOST_COLUMN
+from gemm.host.column_gemm import host_column_gemm_into
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA, WARP_SIZE
 from gemm.checks.gemm_fold import (
     GEMM_FOLD_LEVELS,
@@ -5735,6 +5737,11 @@ def identical_gemm_into[allow_vendor: Bool = True](
     is ordered on the caller's stream, so no caller's result moves, and the
     workspace helper above still sizes `ws` for every other call.
     """
+    comptime if HOST_COLUMN:
+        # lane mamba-one-body (2026-12-03): the host column runs the profile's
+        # oracle on the CPU context's buffers (gemm/host/column_gemm.mojo).
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+        return
     # DEVIATION 1900 -- DEVIATION 1876'S SIBLING: THE _INTO FORM HAD NO MODE
     # BRANCH EITHER. `identical_gemm` grew its FAST branch (1876, below) and
     # this entry did not, so every caller that owns its workspace -- the
@@ -10152,6 +10159,11 @@ def identical_gemm[allow_vendor: Bool = True](
     `identical_gemm_into`; the `_ = ws` below is what keeps this one's alive
     past the wait.
     """
+    comptime if HOST_COLUMN:
+        # lane mamba-one-body (2026-12-03): the host column runs the profile's
+        # oracle on the CPU context's buffers (gemm/host/column_gemm.mojo).
+        host_column_gemm_into(ctx, c, a, b, m, n, k, op)
+        return
     # DEVIATION 1876: under FAST, hand the shape to the vendor kernel. Under
     # IDENTICAL this branch is not compiled at all. Read `_fast_vendor_gemm`
     # before changing anything here; the `n == 1` clause in it is a

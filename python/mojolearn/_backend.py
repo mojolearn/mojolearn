@@ -1864,9 +1864,8 @@ def host_families_built():
 #:     optimizer oracle, and accumulate, accumulation_is_aligned and the
 #:     embedding, RMSNorm and linear forward and backward over
 #:     training/host/samba_ops_oracle.mojo; and (lane/cpu-training-samba,
-#:     2026-09-15) neural_rng over core/philox_neural.mojo as
-#:     tools/mamba_host_gen.py writes it out for the host
-#:     (mamba/host/gen/philox_neural.mojo), so SambaStack trains on the CPU
+#:     2026-09-15) neural_rng over core/philox_neural.mojo compiled for
+#:     the host column (core/host_column.mojo), so SambaStack trains on the CPU
 #:     with the mamba and transformer families' blocks.
 #:   _mojolearn_resample -> _mojolearn_resample_host (bootstrap,
 #:     permutation-test, monte-carlo; lane/cpu-training-misc, 2026-09-15):

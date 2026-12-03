@@ -32,6 +32,7 @@ implementations and FAST uses the vendor's. The scale `s = 1 / (1 - p)`
 and the span `hi - lo` are HOST float32 scalars handed in by the caller.
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from core.host_finite_scan import host_all_finite_f32, host_first_nonfinite_f32
@@ -174,12 +175,28 @@ def neural_rng_kernel(
     a: Float32,
     b: Float32,
 ):
+    neural_rng_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), out_buf, in_buf, n_in, offset_in, seed_lo_in, seed_hi_in, stream_in, kind_in, a, b)
+
+
+@always_inline
+def neural_rng_kernel_cell(gid_: Int,
+    out_buf: MutPointer[Float32, MutAnyOrigin],
+    in_buf: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    offset_in: Int32,
+    seed_lo_in: Int32,
+    seed_hi_in: Int32,
+    stream_in: Int32,
+    kind_in: Int32,
+    a: Float32,
+    b: Float32,
+):
     """One thread per element. `offset` is the element index of `out[0]`,
     so a slice of a stream equals the same elements of the whole stream.
     `a`, `b` are (lo, span) for UNIFORM, (mean, sd) for NORMAL and
     (p, scale) for the two DROPOUT arms."""
     var n = Int(n_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     if i >= n:
         return
     var index = Int(offset_in) + i
@@ -274,20 +291,36 @@ def neural_rng_host(
     if reads_input:
         ctx.enqueue_copy(dst_buf=in_buf, src_ptr=in_ptr)
     ctx.synchronize()
-    ctx.enqueue_function[neural_rng_kernel](
-        out_buf.unsafe_ptr(),
-        in_buf.unsafe_ptr(),
-        Int32(n),
-        Int32(offset),
-        UInt32(seed_lo).cast[DType.int32](),
-        UInt32(seed_hi).cast[DType.int32](),
-        UInt32(stream_id).cast[DType.int32](),
-        Int32(kind),
-        a,
-        b,
-        grid_dim=((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1),
-        block_dim=(NRNG_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l1_a0 = out_buf.unsafe_ptr()
+        var _l1_a1 = in_buf.unsafe_ptr()
+        var _l1_a2 = Int32(n)
+        var _l1_a3 = Int32(offset)
+        var _l1_a4 = UInt32(seed_lo).cast[DType.int32]()
+        var _l1_a5 = UInt32(seed_hi).cast[DType.int32]()
+        var _l1_a6 = UInt32(stream_id).cast[DType.int32]()
+        var _l1_a7 = Int32(kind)
+        var _l1_a8 = a
+        var _l1_a9 = b
+        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9}:
+            neural_rng_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9)
+        host_launch(_launch_1, launch_count(((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1), (NRNG_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[neural_rng_kernel](
+            out_buf.unsafe_ptr(),
+            in_buf.unsafe_ptr(),
+            Int32(n),
+            Int32(offset),
+            UInt32(seed_lo).cast[DType.int32](),
+            UInt32(seed_hi).cast[DType.int32](),
+            UInt32(stream_id).cast[DType.int32](),
+            Int32(kind),
+            a,
+            b,
+            grid_dim=((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1),
+            block_dim=(NRNG_TPB, 1, 1),
+        )
     ctx.synchronize()
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
     ctx.synchronize()

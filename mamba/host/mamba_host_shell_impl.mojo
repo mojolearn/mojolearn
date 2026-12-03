@@ -39,12 +39,9 @@ from mamba.checks.mamba3_fixture import (
     Mamba3Weights,
 )
 from mamba.checks.mamba3_oracle import Mamba3State, mamba3_block_oracle
-from mamba.host.gen.mamba2_prefill_chain import mamba2_prefill_backward
-from mamba.host.gen.mamba3_prefill_chain import mamba3_prefill_backward
-from mamba.host.gen.mamba1_prefill_chain import mamba1_prefill_backward
-from mamba.host.device_shim import DeviceContext as M1HostContext
-from mamba.host.gen.identity_trace import IdentityTrace as M1HostTrace
-from mamba.host.gen.modeling_mamba import MambaDeviceState as M1HostState, MambaDeviceWeights as M1HostWeights, MambaDeviceStages as M1HostStages, mamba_upload as m1_host_upload, mamba_download as m1_host_download, mamba_block_forward as m1_host_forward
+from mamba.host.mamba2_prefill_chain import mamba2_prefill_backward
+from mamba.host.mamba3_prefill_chain import mamba3_prefill_backward
+from mamba.host.mamba1_prefill_chain import mamba1_prefill_backward
 
 
 def _write(addr: Int, values: List[Float32], n: Int) raises:

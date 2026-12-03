@@ -70,8 +70,9 @@ VJP until 2026-09-15: three of its readings were ones the plan had rejected
 (B7's fused silu', B18's two folds, T1's stored seed); since the fix
 `checks/mamba_backward_host_oracle_check.mojo` holds it to the device pass bit
 for bit on all 16 corpus cases, on the host. Mamba 2 and Mamba 3 have no host
-backward oracle; their CPU backward is the device pass itself, generated for
-the host by `tools/mamba_host_gen.py`, and the CPU identity gate diffs it
+backward oracle; their CPU backward is the device pass itself, compiled for
+the host column (`core/host_column.mojo`: every launch a host loop over the
+kernel's `_cell` body), and the CPU identity gate diffs it
 against the Apple, NVIDIA and AMD columns.
 
 Strict public-prefill gates are:

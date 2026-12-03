@@ -8,7 +8,7 @@ Every form of the chunked SSD scan calls these `@always_inline` bodies; none car
     `mamba/impl/modules/mamba2.mojo::m2_skip_kernel` S20, `autograd/kernels/mamba2_ssd.mojo` and
     `autograd/kernels/mamba2.mojo::mamba2_d_skip_backward_kernel` backward): each kernel computes its thread
     index and calls `<kernel stem>_cell` with it;
-  - their host restatement (`tools/mamba_host_gen.py`: the generated kernels call these same bodies);
+  - the host column (`core/host_column.mojo`: each launch a host loop over the same `_cell` bodies);
   - the generic op (`autograd/ssm_m2_ops.mojo`, the public `ssd_scan` layer) on the host and the device:
     its element function calls the same body with its element index, so a model composed from the public
     layer runs the block's arithmetic in the block's order.

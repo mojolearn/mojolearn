@@ -1206,7 +1206,7 @@ check-mamba3-block = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/check
 # the tape-assembled Mamba-1/2 backward (autograd/rules_mamba.mojo) against the stored Apple/NVIDIA/AMD digests (mamba/checks/mamba_tape_backward_digests.tsv) and, for Mamba-1, the host oracle word for word
 check-mamba-tape-backward = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . mamba/checks/mamba_tape_backward_check.mojo"
 check-moe-backward = "mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . sequence/checks/moe_backward_check.mojo"
-# host only, no GPU: the Mamba-1 host backward oracle against the device VJP (mamba/host/gen) on the 16 corpus cases
+# host only, no GPU: the Mamba-1 host backward oracle against the device VJP (compiled for the host column, core/host_column.mojo) on the 16 corpus cases
 # DEVIATION 2712: the four Mamba lanes cold on a binding whose scratch buffers
 # hold NaN; every cell must equal the committed record (tools/mamba_poison_gate.sh)
 check-mamba-poison = "sh tools/mamba_poison_gate.sh"

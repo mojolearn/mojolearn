@@ -2835,8 +2835,9 @@ def mojo_conformance_edges():
         that conform to a repo trait purely to TEST it have one, and none of
         the seven shipped implementations does.
       * the conforming file must actually IMPORT the trait's declaration.
-        `core/philox.mojo` and `mamba/host/gen/philox.mojo` each declare their
-        OWN `U32Stream` and neither imports the other, so matching the trait
+        `core/philox.mojo` and the generated `mamba/host/gen/philox.mojo`
+        (deleted 2026-12-03) each declared their OWN `U32Stream` and neither
+        imported the other, so matching the trait
         by name alone invented an edge between two unrelated generators and
         claimed 80 missing lanes."""
     global _MOJO_CONFORMANCE, _MOJO_IMPORTERS

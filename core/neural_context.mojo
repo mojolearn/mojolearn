@@ -64,6 +64,7 @@ created on first use), so the root follows the selection and no context is
 created and destroyed per call. Without a plan nothing changes. The root
 device enters no value: the same kernels run in the same order on it.
 """
+from core.host_column import HOST_COLUMN
 from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceContext
 
@@ -152,7 +153,14 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
     shared_slot_lock(lock)
     try:
         if not slot[].ctx:
-            slot[].ctx = DeviceContext()
+            # lane mamba-one-body (2026-12-03): the host column's passes are the
+            # device source on a CPU context (core/host_column.mojo). Its
+            # callers name their own slots (a ...Host... name), so a process
+            # that loads a GPU binding and a host binding never shares one.
+            comptime if HOST_COLUMN:
+                slot[].ctx = DeviceContext(api="cpu")
+            else:
+                slot[].ctx = DeviceContext()
             Atomic.store[ordering=Ordering.RELEASE](published, Int64(1))
         var root_ctx = slot[].ctx.value().copy()
         shared_slot_unlock(lock)

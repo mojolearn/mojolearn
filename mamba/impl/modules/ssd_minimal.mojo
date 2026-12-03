@@ -68,6 +68,7 @@ EVERYTHING HERE IS RUN OWED. No kernel below has compiled or run; the
 commands live in `mamba/checks/mamba2_check.mojo`'s header.
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -198,7 +199,21 @@ def m2_discretize_kernel(
     nh_in: Int32,
     cd_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_discretize_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), xd, da, xbc, dt, a_out, bt_in, nh_in, cd_in)
+
+
+@always_inline
+def m2_discretize_kernel_cell(gid_: Int,
+    xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    da: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    a_out: MutPointer[Float32, MutAnyOrigin],  # [H]
+    bt_in: Int32,  # B * T
+    nh_in: Int32,
+    cd_in: Int32,
+):
+    var cell = gid_
     m2_discretize_cell(cell, xd, da, xbc, dt, a_out, bt_in, nh_in, cd_in)
 
 
@@ -218,7 +233,20 @@ def m2_chunk_cumsum_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_chunk_cumsum_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dacs, da, b_in, t_in, nh_in, nc_in, q_in)
+
+
+@always_inline
+def m2_chunk_cumsum_kernel_cell(gid_: Int,
+    dacs: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
+    da: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    b_in: Int32,
+    t_in: Int32,
+    nh_in: Int32,
+    nc_in: Int32,
+    q_in: Int32,
+):
+    var cell = gid_
     m2_chunk_cumsum_cell(cell, dacs, da, b_in, t_in, nh_in, nc_in, q_in)
 
 
@@ -238,7 +266,20 @@ def m2_seg_l_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_seg_l_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), seg_l, da, b_in, t_in, nh_in, nc_in, q_in)
+
+
+@always_inline
+def m2_seg_l_kernel_cell(gid_: Int,
+    seg_l: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, Q, Q]
+    da: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    b_in: Int32,
+    t_in: Int32,
+    nh_in: Int32,
+    nc_in: Int32,
+    q_in: Int32,
+):
+    var cell = gid_
     m2_seg_l_cell(cell, seg_l, da, b_in, t_in, nh_in, nc_in, q_in)
 
 
@@ -260,7 +301,21 @@ def m2_cb_g_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_cb_g_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), cb_g, xbc, b_in, t_in, di_in, cd_in, nc_in, q_in)
+
+
+@always_inline
+def m2_cb_g_kernel_cell(gid_: Int,
+    cb_g: MutPointer[Float32, MutAnyOrigin],  # [B, C, Q, Q]
+    xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+    b_in: Int32,
+    t_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    nc_in: Int32,
+    q_in: Int32,
+):
+    var cell = gid_
     m2_cb_g_cell(cell, cb_g, xbc, b_in, t_in, di_in, cd_in, nc_in, q_in)
 
 
@@ -284,7 +339,23 @@ def m2_ydiag_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_ydiag_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), ydiag, cb_g, seg_l, xd, dt, b_in, t_in, nh_in, nc_in, q_in)
+
+
+@always_inline
+def m2_ydiag_kernel_cell(gid_: Int,
+    ydiag: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    cb_g: MutPointer[Float32, MutAnyOrigin],  # [B, C, Q, Q]
+    seg_l: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, Q, Q]
+    xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
+    b_in: Int32,
+    t_in: Int32,
+    nh_in: Int32,
+    nc_in: Int32,
+    q_in: Int32,
+):
+    var cell = gid_
     m2_ydiag_cell(cell, ydiag, cb_g, seg_l, xd, dt, b_in, t_in, nh_in, nc_in, q_in)
 
 
@@ -300,7 +371,17 @@ def m2_decay_kernel(
     n_in: Int32,  # B * H * C * Q
     q_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_decay_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), decay, dacs, n_in, q_in)
+
+
+@always_inline
+def m2_decay_kernel_cell(gid_: Int,
+    decay: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
+    dacs: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
+    n_in: Int32,  # B * H * C * Q
+    q_in: Int32,
+):
+    var cell = gid_
     m2_decay_cell(cell, decay, dacs, n_in, q_in)
 
 
@@ -325,7 +406,25 @@ def m2_cstate_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_cstate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), cstate, xbc, decay, xd, dt, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
+
+
+@always_inline
+def m2_cstate_kernel_cell(gid_: Int,
+    cstate: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, P, N]
+    xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+    decay: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
+    xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H] (PAIR_DT_B arm only)
+    b_in: Int32,
+    t_in: Int32,
+    nh_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    nc_in: Int32,
+    q_in: Int32,
+):
+    var cell = gid_
     m2_cstate_cell(cell, cstate, xbc, decay, xd, dt, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
 
 
@@ -417,7 +516,7 @@ comptime M2_CS_IC = 32
 # keeps the per-cell S18 kernel), never from a model or board dimension:
 # the kernels take any (B, T, H) and any chunk count, and the row tiles
 # are bounds-checked per row. The host column keeps the cell kernels (no
-# shared memory; tools/mamba_host_gen.py substitutes IDN_SSD_OCCUPANCY to False).
+# shared memory; IDN_SSD_OCCUPANCY is False under MOJOLEARN_COLUMN_CPU).
 # Every sabotage arm keeps the cell kernels.
 # PROMOTED 2026-11-24 (lane o3-nmlp of ab-outcome-3): A/B nvc-ab-20261124T115722Z-d8f8b2 (NVIDIA L40S, wheel
 # 4519097d380a, job nvc1-0003, base and arm back to back, one scored run per arm): neural/mamba2-forward full
@@ -462,13 +561,27 @@ def m2_discretize_cell_kernel(
     nh_in: Int32,
     cd_in: Int32,
 ):
+    m2_discretize_cell_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), xd, da, xbc, dt, a_out, bt_in, nh_in, cd_in)
+
+
+@always_inline
+def m2_discretize_cell_kernel_cell(gid_: Int,
+    xd: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    da: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+    dt: MutPointer[Float32, MutAnyOrigin],  # [B, T, H]
+    a_out: MutPointer[Float32, MutAnyOrigin],  # [H]
+    bt_in: Int32,  # B * T
+    nh_in: Int32,
+    cd_in: Int32,
+):
     """`m2_discretize_kernel`'s cells, one thread per (b, t, h, p): the same
     two products of the same words, coalesced across p. The (b, t, h) dA
     cell is written once, by its p = 0 lane."""
     var bt = Int(bt_in)
     var nh = Int(nh_in)
     var cd = Int(cd_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= bt * nh * M2_HEADDIM:
         return
     var row = cell // M2_HEADDIM  # (b * t, h), m2_discretize_kernel's cell
@@ -596,7 +709,14 @@ comptime M2_RETAIN_GL_MAX_CELLS = 1<<22
 def m2_retained_gl_kernel(retained: MutPointer[Float32,MutAnyOrigin],
     cb_g: MutPointer[Float32,MutAnyOrigin],seg_l: MutPointer[Float32,MutAnyOrigin],
     b_in: Int32,t_in: Int32,nh_in: Int32,nc_in: Int32,q_in: Int32):
-    var cell = Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x)
+    m2_retained_gl_kernel_cell(Int(block_idx.x)*Int(block_dim.x)+Int(thread_idx.x), retained, cb_g, seg_l, b_in, t_in, nh_in, nc_in, q_in)
+
+
+@always_inline
+def m2_retained_gl_kernel_cell(gid_: Int, retained: MutPointer[Float32,MutAnyOrigin],
+    cb_g: MutPointer[Float32,MutAnyOrigin],seg_l: MutPointer[Float32,MutAnyOrigin],
+    b_in: Int32,t_in: Int32,nh_in: Int32,nc_in: Int32,q_in: Int32):
+    var cell = gid_
     var qv = Int(q_in)
     var nh = Int(nh_in)
     var nc = Int(nc_in)
@@ -838,7 +958,23 @@ def m2_statepass_kernel(
     q_in: Int32,
     n_completed_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_statepass_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), pass_states, h_last, h_state, cstate, dacs, b_in, nh_in, nc_in, q_in, n_completed_in)
+
+
+@always_inline
+def m2_statepass_kernel_cell(gid_: Int,
+    pass_states: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, P, N]
+    h_last: MutPointer[Float32, MutAnyOrigin],  # [B, H, P, N]
+    h_state: MutPointer[Float32, MutAnyOrigin],  # [B, H, P, N] in/out
+    cstate: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, P, N]
+    dacs: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
+    b_in: Int32,
+    nh_in: Int32,
+    nc_in: Int32,
+    q_in: Int32,
+    n_completed_in: Int32,
+):
+    var cell = gid_
     m2_statepass_cell(cell, pass_states, h_last, h_state, cstate, dacs, b_in, nh_in, nc_in, q_in, n_completed_in)
 
 
@@ -870,7 +1006,26 @@ def m2_yoff_y_kernel(
     nc_in: Int32,
     q_in: Int32,
 ):
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    m2_yoff_y_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), yoff, y_out, ydiag, xbc, pass_states, dacs, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
+
+
+@always_inline
+def m2_yoff_y_kernel_cell(gid_: Int,
+    yoff: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    y_out: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    ydiag: MutPointer[Float32, MutAnyOrigin],  # [B, T, H, P]
+    xbc: MutPointer[Float32, MutAnyOrigin],  # [B, T, CD]
+    pass_states: MutPointer[Float32, MutAnyOrigin],  # [B, C, H, P, N]
+    dacs: MutPointer[Float32, MutAnyOrigin],  # [B, H, C, Q]
+    b_in: Int32,
+    t_in: Int32,
+    nh_in: Int32,
+    di_in: Int32,
+    cd_in: Int32,
+    nc_in: Int32,
+    q_in: Int32,
+):
+    var cell = gid_
     m2_yoff_y_cell(cell, yoff, y_out, ydiag, xbc, pass_states, dacs, b_in, t_in, nh_in, di_in, cd_in, nc_in, q_in)
 
 
@@ -1050,81 +1205,152 @@ def ssd_forward(
     var retained = List[DeviceBuffer[DType.float32]]()
 
     comptime if IDN_SSD_OCCUPANCY:
-        ctx.enqueue_function[m2_discretize_cell_kernel](
-            xd.unsafe_ptr(),
-            da.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            dt_work.unsafe_ptr(),
-            a_out.unsafe_ptr(),
-            Int32(b * t_work),
-            Int32(nh),
-            Int32(cd),
-            grid_dim=(_grid(b * t_work * nh * M2_HEADDIM), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l1_a0 = xd.unsafe_ptr()
+            var _l1_a1 = da.unsafe_ptr()
+            var _l1_a2 = xbc_work.unsafe_ptr()
+            var _l1_a3 = dt_work.unsafe_ptr()
+            var _l1_a4 = a_out.unsafe_ptr()
+            var _l1_a5 = Int32(b * t_work)
+            var _l1_a6 = Int32(nh)
+            var _l1_a7 = Int32(cd)
+            def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7}:
+                m2_discretize_cell_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7)
+            host_launch(_launch_1, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_discretize_cell_kernel](
+                xd.unsafe_ptr(),
+                da.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                dt_work.unsafe_ptr(),
+                a_out.unsafe_ptr(),
+                Int32(b * t_work),
+                Int32(nh),
+                Int32(cd),
+                grid_dim=(_grid(b * t_work * nh * M2_HEADDIM), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
     else:
-        ctx.enqueue_function[m2_discretize_kernel](
-            xd.unsafe_ptr(),
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l2_a0 = xd.unsafe_ptr()
+            var _l2_a1 = da.unsafe_ptr()
+            var _l2_a2 = xbc_work.unsafe_ptr()
+            var _l2_a3 = dt_work.unsafe_ptr()
+            var _l2_a4 = a_out.unsafe_ptr()
+            var _l2_a5 = Int32(b * t_work)
+            var _l2_a6 = Int32(nh)
+            var _l2_a7 = Int32(cd)
+            def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3, imm _l2_a4, imm _l2_a5, imm _l2_a6, imm _l2_a7}:
+                m2_discretize_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3, _l2_a4, _l2_a5, _l2_a6, _l2_a7)
+            host_launch(_launch_2, launch_count((_grid(b * t_work * nh), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_discretize_kernel](
+                xd.unsafe_ptr(),
+                da.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                dt_work.unsafe_ptr(),
+                a_out.unsafe_ptr(),
+                Int32(b * t_work),
+                Int32(nh),
+                Int32(cd),
+                grid_dim=(_grid(b * t_work * nh), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l3_a0 = dacs.unsafe_ptr()
+        var _l3_a1 = da.unsafe_ptr()
+        var _l3_a2 = Int32(b)
+        var _l3_a3 = Int32(t_work)
+        var _l3_a4 = Int32(nh)
+        var _l3_a5 = Int32(nc)
+        var _l3_a6 = Int32(qv)
+        def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2, imm _l3_a3, imm _l3_a4, imm _l3_a5, imm _l3_a6}:
+            m2_chunk_cumsum_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2, _l3_a3, _l3_a4, _l3_a5, _l3_a6)
+        host_launch(_launch_3, launch_count((_grid(b * nh * nc), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[m2_chunk_cumsum_kernel](
+            dacs.unsafe_ptr(),
             da.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            dt_work.unsafe_ptr(),
-            a_out.unsafe_ptr(),
-            Int32(b * t_work),
+            Int32(b),
+            Int32(t_work),
             Int32(nh),
-            Int32(cd),
-            grid_dim=(_grid(b * t_work * nh), 1, 1),
+            Int32(nc),
+            Int32(qv),
+            grid_dim=(_grid(b * nh * nc), 1, 1),
             block_dim=(MAMBA2_TPB, 1, 1),
         )
-    ctx.enqueue_function[m2_chunk_cumsum_kernel](
-        dacs.unsafe_ptr(),
-        da.unsafe_ptr(),
-        Int32(b),
-        Int32(t_work),
-        Int32(nh),
-        Int32(nc),
-        Int32(qv),
-        grid_dim=(_grid(b * nh * nc), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
-    ctx.enqueue_function[m2_seg_l_kernel](
-        seg_l.unsafe_ptr(),
-        da.unsafe_ptr(),
-        Int32(b),
-        Int32(t_work),
-        Int32(nh),
-        Int32(nc),
-        Int32(qv),
-        grid_dim=(_grid(b * nc * nh * qv), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l4_a0 = seg_l.unsafe_ptr()
+        var _l4_a1 = da.unsafe_ptr()
+        var _l4_a2 = Int32(b)
+        var _l4_a3 = Int32(t_work)
+        var _l4_a4 = Int32(nh)
+        var _l4_a5 = Int32(nc)
+        var _l4_a6 = Int32(qv)
+        def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5, imm _l4_a6}:
+            m2_seg_l_kernel_cell(gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5, _l4_a6)
+        host_launch(_launch_4, launch_count((_grid(b * nc * nh * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[m2_seg_l_kernel](
+            seg_l.unsafe_ptr(),
+            da.unsafe_ptr(),
+            Int32(b),
+            Int32(t_work),
+            Int32(nh),
+            Int32(nc),
+            Int32(qv),
+            grid_dim=(_grid(b * nc * nh * qv), 1, 1),
+            block_dim=(MAMBA2_TPB, 1, 1),
+        )
     # TOMBSTONE: MOJOLEARN_AFN_MAMBA2_SSD_MMA (DELETE-ARM: restored Apple fast opt-in, never measured in four weeks) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
     comptime if M2_OCC_CB:
         var cb_nt = (qv + M2_CB_T - 1) // M2_CB_T
-        ctx.enqueue_function[m2_cb_g_tile_kernel](
-            cb_g.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            Int32(b),
-            Int32(t_work),
-            Int32(di),
-            Int32(cd),
-            Int32(nc),
-            Int32(qv),
-            grid_dim=(b * nc * cb_nt * cb_nt, 1, 1),
-            block_dim=(M2_CB_T * M2_CB_T, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            raise Error("mamba host column: m2_cb_g_tile_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+        else:
+            ctx.enqueue_function[m2_cb_g_tile_kernel](
+                cb_g.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                Int32(b),
+                Int32(t_work),
+                Int32(di),
+                Int32(cd),
+                Int32(nc),
+                Int32(qv),
+                grid_dim=(b * nc * cb_nt * cb_nt, 1, 1),
+                block_dim=(M2_CB_T * M2_CB_T, 1, 1),
+            )
     else:
-        ctx.enqueue_function[m2_cb_g_kernel](
-            cb_g.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            Int32(b),
-            Int32(t_work),
-            Int32(di),
-            Int32(cd),
-            Int32(nc),
-            Int32(qv),
-            grid_dim=(_grid(b * nc * qv * qv), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l6_a0 = cb_g.unsafe_ptr()
+            var _l6_a1 = xbc_work.unsafe_ptr()
+            var _l6_a2 = Int32(b)
+            var _l6_a3 = Int32(t_work)
+            var _l6_a4 = Int32(di)
+            var _l6_a5 = Int32(cd)
+            var _l6_a6 = Int32(nc)
+            var _l6_a7 = Int32(qv)
+            def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7}:
+                m2_cb_g_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7)
+            host_launch(_launch_6, launch_count((_grid(b * nc * qv * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_cb_g_kernel](
+                cb_g.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                Int32(b),
+                Int32(t_work),
+                Int32(di),
+                Int32(cd),
+                Int32(nc),
+                Int32(qv),
+                grid_dim=(_grid(b * nc * qv * qv), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
     comptime if M2_SSD_TILED:
         var n_it = (qv + M2_YD_ROWS - 1) // M2_YD_ROWS
         var use_retained = False
@@ -1133,128 +1359,233 @@ def ssd_forward(
         if use_retained:
             var cells = b*nc*nh*qv*qv
             retained.append(ctx.enqueue_create_buffer[DType.float32](cells))
-            ctx.enqueue_function[m2_retained_gl_kernel](retained[0].unsafe_ptr(),cb_g.unsafe_ptr(),seg_l.unsafe_ptr(),Int32(b),Int32(t_work),Int32(nh),Int32(nc),Int32(qv),grid_dim=(_grid(cells),1,1),block_dim=(MAMBA2_TPB,1,1))
-            ctx.enqueue_function[m2_ydiag_tile_kernel[True]](ydiag.unsafe_ptr(),retained[0].unsafe_ptr(),seg_l.unsafe_ptr(),xd.unsafe_ptr(),Int32(b),Int32(t_work),Int32(nh),Int32(nc),Int32(qv),grid_dim=(b*nc*nh*n_it,1,1),block_dim=(M2_YD_THREADS,1,1))
+            comptime if HOST_COLUMN:
+                ctx.synchronize()
+                var _l7_a0 = retained[0].unsafe_ptr()
+                var _l7_a1 = cb_g.unsafe_ptr()
+                var _l7_a2 = seg_l.unsafe_ptr()
+                var _l7_a3 = Int32(b)
+                var _l7_a4 = Int32(t_work)
+                var _l7_a5 = Int32(nh)
+                var _l7_a6 = Int32(nc)
+                var _l7_a7 = Int32(qv)
+                def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3, imm _l7_a4, imm _l7_a5, imm _l7_a6, imm _l7_a7}:
+                    m2_retained_gl_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3, _l7_a4, _l7_a5, _l7_a6, _l7_a7)
+                host_launch(_launch_7, launch_count((_grid(cells),1,1), (MAMBA2_TPB,1,1)), 0)
+            else:
+                ctx.enqueue_function[m2_retained_gl_kernel](retained[0].unsafe_ptr(),cb_g.unsafe_ptr(),seg_l.unsafe_ptr(),Int32(b),Int32(t_work),Int32(nh),Int32(nc),Int32(qv),grid_dim=(_grid(cells),1,1),block_dim=(MAMBA2_TPB,1,1))
+            comptime if HOST_COLUMN:
+                raise Error("mamba host column: m2_ydiag_tile_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+            else:
+                ctx.enqueue_function[m2_ydiag_tile_kernel[True]](ydiag.unsafe_ptr(),retained[0].unsafe_ptr(),seg_l.unsafe_ptr(),xd.unsafe_ptr(),Int32(b),Int32(t_work),Int32(nh),Int32(nc),Int32(qv),grid_dim=(b*nc*nh*n_it,1,1),block_dim=(M2_YD_THREADS,1,1))
         else:
-            ctx.enqueue_function[m2_ydiag_tile_kernel[False]](
+            comptime if HOST_COLUMN:
+                raise Error("mamba host column: m2_ydiag_tile_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+            else:
+                ctx.enqueue_function[m2_ydiag_tile_kernel[False]](
+                    ydiag.unsafe_ptr(),
+                    cb_g.unsafe_ptr(),
+                    seg_l.unsafe_ptr(),
+                    xd.unsafe_ptr(),
+                    Int32(b),
+                    Int32(t_work),
+                    Int32(nh),
+                    Int32(nc),
+                    Int32(qv),
+                    grid_dim=(b * nc * nh * n_it, 1, 1),
+                    block_dim=(M2_YD_THREADS, 1, 1),
+                )
+    else:
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l10_a0 = ydiag.unsafe_ptr()
+            var _l10_a1 = cb_g.unsafe_ptr()
+            var _l10_a2 = seg_l.unsafe_ptr()
+            var _l10_a3 = xd.unsafe_ptr()
+            var _l10_a4 = dt_work.unsafe_ptr()
+            var _l10_a5 = Int32(b)
+            var _l10_a6 = Int32(t_work)
+            var _l10_a7 = Int32(nh)
+            var _l10_a8 = Int32(nc)
+            var _l10_a9 = Int32(qv)
+            def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2, imm _l10_a3, imm _l10_a4, imm _l10_a5, imm _l10_a6, imm _l10_a7, imm _l10_a8, imm _l10_a9}:
+                m2_ydiag_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2, _l10_a3, _l10_a4, _l10_a5, _l10_a6, _l10_a7, _l10_a8, _l10_a9)
+            host_launch(_launch_10, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_ydiag_kernel](
                 ydiag.unsafe_ptr(),
                 cb_g.unsafe_ptr(),
                 seg_l.unsafe_ptr(),
                 xd.unsafe_ptr(),
+                dt_work.unsafe_ptr(),
                 Int32(b),
                 Int32(t_work),
                 Int32(nh),
                 Int32(nc),
                 Int32(qv),
-                grid_dim=(b * nc * nh * n_it, 1, 1),
-                block_dim=(M2_YD_THREADS, 1, 1),
+                grid_dim=(_grid(b * t_work * nh * M2_HEADDIM), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l11_a0 = decay.unsafe_ptr()
+        var _l11_a1 = dacs.unsafe_ptr()
+        var _l11_a2 = Int32(b * nh * nc * qv)
+        var _l11_a3 = Int32(qv)
+        def _launch_11(gid_: Int) {imm _l11_a0, imm _l11_a1, imm _l11_a2, imm _l11_a3}:
+            m2_decay_kernel_cell(gid_, _l11_a0, _l11_a1, _l11_a2, _l11_a3)
+        host_launch(_launch_11, launch_count((_grid(b * nh * nc * qv), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[m2_decay_kernel](
+            decay.unsafe_ptr(),
+            dacs.unsafe_ptr(),
+            Int32(b * nh * nc * qv),
+            Int32(qv),
+            grid_dim=(_grid(b * nh * nc * qv), 1, 1),
+            block_dim=(MAMBA2_TPB, 1, 1),
+        )
+    comptime if M2_SSD_TILED:
+        comptime if HOST_COLUMN:
+            raise Error("mamba host column: m2_cstate_tile_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+        else:
+            ctx.enqueue_function[m2_cstate_tile_kernel](
+                cstate.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                decay.unsafe_ptr(),
+                xd.unsafe_ptr(),
+                Int32(b),
+                Int32(t_work),
+                Int32(nh),
+                Int32(di),
+                Int32(cd),
+                Int32(nc),
+                Int32(qv),
+                grid_dim=(b * nc * nh * (M2_HEADDIM // M2_CS_PT), 1, 1),
+                block_dim=(M2_D_STATE, 1, 1),
             )
     else:
-        ctx.enqueue_function[m2_ydiag_kernel](
-            ydiag.unsafe_ptr(),
-            cb_g.unsafe_ptr(),
-            seg_l.unsafe_ptr(),
-            xd.unsafe_ptr(),
-            dt_work.unsafe_ptr(),
-            Int32(b),
-            Int32(t_work),
-            Int32(nh),
-            Int32(nc),
-            Int32(qv),
-            grid_dim=(_grid(b * t_work * nh * M2_HEADDIM), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
-    ctx.enqueue_function[m2_decay_kernel](
-        decay.unsafe_ptr(),
-        dacs.unsafe_ptr(),
-        Int32(b * nh * nc * qv),
-        Int32(qv),
-        grid_dim=(_grid(b * nh * nc * qv), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
-    comptime if M2_SSD_TILED:
-        ctx.enqueue_function[m2_cstate_tile_kernel](
-            cstate.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            decay.unsafe_ptr(),
-            xd.unsafe_ptr(),
-            Int32(b),
-            Int32(t_work),
-            Int32(nh),
-            Int32(di),
-            Int32(cd),
-            Int32(nc),
-            Int32(qv),
-            grid_dim=(b * nc * nh * (M2_HEADDIM // M2_CS_PT), 1, 1),
-            block_dim=(M2_D_STATE, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l13_a0 = cstate.unsafe_ptr()
+            var _l13_a1 = xbc_work.unsafe_ptr()
+            var _l13_a2 = decay.unsafe_ptr()
+            var _l13_a3 = xd.unsafe_ptr()
+            var _l13_a4 = dt_work.unsafe_ptr()
+            var _l13_a5 = Int32(b)
+            var _l13_a6 = Int32(t_work)
+            var _l13_a7 = Int32(nh)
+            var _l13_a8 = Int32(di)
+            var _l13_a9 = Int32(cd)
+            var _l13_a10 = Int32(nc)
+            var _l13_a11 = Int32(qv)
+            def _launch_13(gid_: Int) {imm _l13_a0, imm _l13_a1, imm _l13_a2, imm _l13_a3, imm _l13_a4, imm _l13_a5, imm _l13_a6, imm _l13_a7, imm _l13_a8, imm _l13_a9, imm _l13_a10, imm _l13_a11}:
+                m2_cstate_kernel_cell(gid_, _l13_a0, _l13_a1, _l13_a2, _l13_a3, _l13_a4, _l13_a5, _l13_a6, _l13_a7, _l13_a8, _l13_a9, _l13_a10, _l13_a11)
+            host_launch(_launch_13, launch_count((_grid(b * nc * nh * M2_HEADDIM * M2_D_STATE), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_cstate_kernel](
+                cstate.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                decay.unsafe_ptr(),
+                xd.unsafe_ptr(),
+                dt_work.unsafe_ptr(),
+                Int32(b),
+                Int32(t_work),
+                Int32(nh),
+                Int32(di),
+                Int32(cd),
+                Int32(nc),
+                Int32(qv),
+                grid_dim=(_grid(b * nc * nh * M2_HEADDIM * M2_D_STATE), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l14_a0 = pass_states.unsafe_ptr()
+        var _l14_a1 = h_last.unsafe_ptr()
+        var _l14_a2 = h_state.unsafe_ptr()
+        var _l14_a3 = cstate.unsafe_ptr()
+        var _l14_a4 = dacs.unsafe_ptr()
+        var _l14_a5 = Int32(b)
+        var _l14_a6 = Int32(nh)
+        var _l14_a7 = Int32(nc)
+        var _l14_a8 = Int32(qv)
+        var _l14_a9 = Int32(n_completed)
+        def _launch_14(gid_: Int) {imm _l14_a0, imm _l14_a1, imm _l14_a2, imm _l14_a3, imm _l14_a4, imm _l14_a5, imm _l14_a6, imm _l14_a7, imm _l14_a8, imm _l14_a9}:
+            m2_statepass_kernel_cell(gid_, _l14_a0, _l14_a1, _l14_a2, _l14_a3, _l14_a4, _l14_a5, _l14_a6, _l14_a7, _l14_a8, _l14_a9)
+        host_launch(_launch_14, launch_count((_grid(b * nh * M2_HEADDIM * M2_D_STATE), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
     else:
-        ctx.enqueue_function[m2_cstate_kernel](
+        ctx.enqueue_function[m2_statepass_kernel](
+            pass_states.unsafe_ptr(),
+            h_last.unsafe_ptr(),
+            h_state.unsafe_ptr(),
             cstate.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            decay.unsafe_ptr(),
-            xd.unsafe_ptr(),
-            dt_work.unsafe_ptr(),
+            dacs.unsafe_ptr(),
             Int32(b),
-            Int32(t_work),
             Int32(nh),
-            Int32(di),
-            Int32(cd),
             Int32(nc),
             Int32(qv),
-            grid_dim=(_grid(b * nc * nh * M2_HEADDIM * M2_D_STATE), 1, 1),
+            Int32(n_completed),
+            grid_dim=(_grid(b * nh * M2_HEADDIM * M2_D_STATE), 1, 1),
             block_dim=(MAMBA2_TPB, 1, 1),
         )
-    ctx.enqueue_function[m2_statepass_kernel](
-        pass_states.unsafe_ptr(),
-        h_last.unsafe_ptr(),
-        h_state.unsafe_ptr(),
-        cstate.unsafe_ptr(),
-        dacs.unsafe_ptr(),
-        Int32(b),
-        Int32(nh),
-        Int32(nc),
-        Int32(qv),
-        Int32(n_completed),
-        grid_dim=(_grid(b * nh * M2_HEADDIM * M2_D_STATE), 1, 1),
-        block_dim=(MAMBA2_TPB, 1, 1),
-    )
     comptime if M2_OCC_YOFF:
-        ctx.enqueue_function[m2_yoff_tile_kernel](
-            yoff.unsafe_ptr(),
-            y_out.unsafe_ptr(),
-            ydiag.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            pass_states.unsafe_ptr(),
-            dacs.unsafe_ptr(),
-            Int32(b),
-            Int32(t_work),
-            Int32(nh),
-            Int32(di),
-            Int32(cd),
-            Int32(nc),
-            Int32(qv),
-            grid_dim=(b * nc * nh * ((qv + M2_YO_ROWS - 1) // M2_YO_ROWS), 1, 1),
-            block_dim=(M2_YO_THREADS, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            raise Error("mamba host column: m2_yoff_tile_kernel uses threadgroup shared memory; the host column takes the unshared arm")
+        else:
+            ctx.enqueue_function[m2_yoff_tile_kernel](
+                yoff.unsafe_ptr(),
+                y_out.unsafe_ptr(),
+                ydiag.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                pass_states.unsafe_ptr(),
+                dacs.unsafe_ptr(),
+                Int32(b),
+                Int32(t_work),
+                Int32(nh),
+                Int32(di),
+                Int32(cd),
+                Int32(nc),
+                Int32(qv),
+                grid_dim=(b * nc * nh * ((qv + M2_YO_ROWS - 1) // M2_YO_ROWS), 1, 1),
+                block_dim=(M2_YO_THREADS, 1, 1),
+            )
     else:
-        ctx.enqueue_function[m2_yoff_y_kernel](
-            yoff.unsafe_ptr(),
-            y_out.unsafe_ptr(),
-            ydiag.unsafe_ptr(),
-            xbc_work.unsafe_ptr(),
-            pass_states.unsafe_ptr(),
-            dacs.unsafe_ptr(),
-            Int32(b),
-            Int32(t_work),
-            Int32(nh),
-            Int32(di),
-            Int32(cd),
-            Int32(nc),
-            Int32(qv),
-            grid_dim=(_grid(b * t_work * nh * M2_HEADDIM), 1, 1),
-            block_dim=(MAMBA2_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l16_a0 = yoff.unsafe_ptr()
+            var _l16_a1 = y_out.unsafe_ptr()
+            var _l16_a2 = ydiag.unsafe_ptr()
+            var _l16_a3 = xbc_work.unsafe_ptr()
+            var _l16_a4 = pass_states.unsafe_ptr()
+            var _l16_a5 = dacs.unsafe_ptr()
+            var _l16_a6 = Int32(b)
+            var _l16_a7 = Int32(t_work)
+            var _l16_a8 = Int32(nh)
+            var _l16_a9 = Int32(di)
+            var _l16_a10 = Int32(cd)
+            var _l16_a11 = Int32(nc)
+            var _l16_a12 = Int32(qv)
+            def _launch_16(gid_: Int) {imm _l16_a0, imm _l16_a1, imm _l16_a2, imm _l16_a3, imm _l16_a4, imm _l16_a5, imm _l16_a6, imm _l16_a7, imm _l16_a8, imm _l16_a9, imm _l16_a10, imm _l16_a11, imm _l16_a12}:
+                m2_yoff_y_kernel_cell(gid_, _l16_a0, _l16_a1, _l16_a2, _l16_a3, _l16_a4, _l16_a5, _l16_a6, _l16_a7, _l16_a8, _l16_a9, _l16_a10, _l16_a11, _l16_a12)
+            host_launch(_launch_16, launch_count((_grid(b * t_work * nh * M2_HEADDIM), 1, 1), (MAMBA2_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[m2_yoff_y_kernel](
+                yoff.unsafe_ptr(),
+                y_out.unsafe_ptr(),
+                ydiag.unsafe_ptr(),
+                xbc_work.unsafe_ptr(),
+                pass_states.unsafe_ptr(),
+                dacs.unsafe_ptr(),
+                Int32(b),
+                Int32(t_work),
+                Int32(nh),
+                Int32(di),
+                Int32(cd),
+                Int32(nc),
+                Int32(qv),
+                grid_dim=(_grid(b * t_work * nh * M2_HEADDIM), 1, 1),
+                block_dim=(MAMBA2_TPB, 1, 1),
+            )
     # Materialization is a lifetime experiment: its buffer cannot be
     # released before the consumer drains, even on the otherwise async
     # production block path. Count this additional wait in whole-op timing.

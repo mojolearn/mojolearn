@@ -40,8 +40,8 @@ from training.checks.chunked_lm_head_oracle import (
     chunked_lm_head_v2_oracle,
     chunked_lm_head_v2_oracle_forward,
 )
-from mamba.host.device_shim import DeviceContext as HostDeviceContext
-from mamba.host.gen.philox_neural import neural_rng_host
+from core.neural_context import process_ctx
+from core.philox_neural import neural_rng_host
 from training.host.mlp_oracle import MLP_ORACLE_HOST_SABOTAGE
 from training.neural_identical_experiments import IDN_CHUNKED_LM_HEAD_V2
 from gemm.contract import CONTRACT_K_LEAF_MIN
@@ -122,7 +122,9 @@ def neural_rng_host_into(
     pa: Float32, pb: Float32,
 ) raises -> Int:
     var count = 0
-    var ctx = HostDeviceContext()
+    # the process-lifetime CPU context of this binding (core/neural_context.mojo
+    # opens a CPU context on the host column), not one per call
+    var ctx = process_ctx["MojolearnTrainingHostRngContextV1"]()
     count = neural_rng_host(
         ctx, f32_ptr(a0), f32_ptr(a1), n, offset, seed_lo, seed_hi,
         stream_id, kind, pa, pb,

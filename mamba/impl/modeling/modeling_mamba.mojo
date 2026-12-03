@@ -164,6 +164,7 @@ Everything, with the pins compiled away, on the same code and the same
 launches. FAST makes no identity claim (contract section 8's last sentence).
 """
 
+from core.host_column import HOST_COLUMN, host_launch, launch_count
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -902,12 +903,24 @@ def mamba_rms_norm_kernel(
     m_in: Int32,
     dm_in: Int32,
 ):
+    mamba_rms_norm_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), sumsq, out_buf, x, weight, m_in, dm_in)
+
+
+@always_inline
+def mamba_rms_norm_kernel_cell(gid_: Int,
+    sumsq: MutPointer[Float32, MutAnyOrigin],
+    out_buf: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    weight: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    dm_in: Int32,
+):
     """One thread per TOKEN ROW. Contract S1: "serial ascending j from +0.0,
     one fold per row, no block fold" -- so the row's fold never leaves this
     thread's registers and no launch geometry can reorder it."""
     var m = Int(m_in)
     var dm = Int(dm_in)
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var t = gid_
     if t >= m:
         return
 
@@ -971,12 +984,22 @@ def mamba_rms_lane_kernel(
     m_in: Int32,
     dm_in: Int32,
 ):
+    mamba_rms_lane_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), part, x, m_in, dm_in)
+
+
+@always_inline
+def mamba_rms_lane_kernel_cell(gid_: Int,
+    part: MutPointer[Float32, MutAnyOrigin],  # [M, MAMBA_RMS_LANES]
+    x: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    dm_in: Int32,
+):
     """IDN_MAMBA_RMS_TREE (roadmap B11), S1 part 1: one thread per (row,
     lane), lane k's chain over j = k, k + 32, ... ascending from +0.0
     (mamba/checks/mamba_rms_fold.mojo states the fold)."""
     var m = Int(m_in)
     var dm = Int(dm_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= m * MAMBA_RMS_LANES:
         return
     var t = cell // MAMBA_RMS_LANES
@@ -994,10 +1017,19 @@ def mamba_rms_tree_kernel(
     part: MutPointer[Float32, MutAnyOrigin],  # [M, MAMBA_RMS_LANES]
     m_in: Int32,
 ):
+    mamba_rms_tree_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), sumsq, part, m_in)
+
+
+@always_inline
+def mamba_rms_tree_kernel_cell(gid_: Int,
+    sumsq: MutPointer[Float32, MutAnyOrigin],
+    part: MutPointer[Float32, MutAnyOrigin],  # [M, MAMBA_RMS_LANES]
+    m_in: Int32,
+):
     """S1 part 2: one thread per row, the fixed pairwise tree over its lane
     partials in lane order."""
     var m = Int(m_in)
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var t = gid_
     if t >= m:
         return
     var v = SIMD[DType.float32, MAMBA_RMS_LANES](0.0)
@@ -1014,11 +1046,23 @@ def mamba_rms_out_kernel(
     m_in: Int32,
     dm_in: Int32,
 ):
+    mamba_rms_out_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), out_buf, x, weight, sumsq, m_in, dm_in)
+
+
+@always_inline
+def mamba_rms_out_kernel_cell(gid_: Int,
+    out_buf: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    weight: MutPointer[Float32, MutAnyOrigin],
+    sumsq: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    dm_in: Int32,
+):
     """S2-S4 per element (`mamba_rms_norm_kernel`'s output loop, same
     arithmetic per cell): rstd from the row's recorded sumsq."""
     var m = Int(m_in)
     var dm = Int(dm_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= m * dm:
         return
     var t = cell // dm
@@ -1054,16 +1098,28 @@ def mamba_rms_norm(
             ctx.synchronize()
             _ = part^
     else:
-        ctx.enqueue_function[mamba_rms_norm_kernel](
-            sumsq.unsafe_ptr(),
-            out_buf.unsafe_ptr(),
-            x.unsafe_ptr(),
-            weight.unsafe_ptr(),
-            Int32(m),
-            Int32(d_model),
-            grid_dim=(_grid(m), 1, 1),
-            block_dim=(MAMBA_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l1_a0 = sumsq.unsafe_ptr()
+            var _l1_a1 = out_buf.unsafe_ptr()
+            var _l1_a2 = x.unsafe_ptr()
+            var _l1_a3 = weight.unsafe_ptr()
+            var _l1_a4 = Int32(m)
+            var _l1_a5 = Int32(d_model)
+            def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5}:
+                mamba_rms_norm_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5)
+            host_launch(_launch_1, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[mamba_rms_norm_kernel](
+                sumsq.unsafe_ptr(),
+                out_buf.unsafe_ptr(),
+                x.unsafe_ptr(),
+                weight.unsafe_ptr(),
+                Int32(m),
+                Int32(d_model),
+                grid_dim=(_grid(m), 1, 1),
+                block_dim=(MAMBA_TPB, 1, 1),
+            )
 
 
 def _mamba_rms_tree_launches(
@@ -1076,31 +1132,62 @@ def _mamba_rms_tree_launches(
     m: Int,
     d_model: Int,
 ) raises:
-    ctx.enqueue_function[mamba_rms_lane_kernel](
-        part,
-        x.unsafe_ptr(),
-        Int32(m),
-        Int32(d_model),
-        grid_dim=(_grid(m * MAMBA_RMS_LANES), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
-    ctx.enqueue_function[mamba_rms_tree_kernel](
-        sumsq.unsafe_ptr(),
-        part,
-        Int32(m),
-        grid_dim=(_grid(m), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
-    ctx.enqueue_function[mamba_rms_out_kernel](
-        out_buf.unsafe_ptr(),
-        x.unsafe_ptr(),
-        weight.unsafe_ptr(),
-        sumsq.unsafe_ptr(),
-        Int32(m),
-        Int32(d_model),
-        grid_dim=(_grid(m * d_model), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l2_a0 = part
+        var _l2_a1 = x.unsafe_ptr()
+        var _l2_a2 = Int32(m)
+        var _l2_a3 = Int32(d_model)
+        def _launch_2(gid_: Int) {imm _l2_a0, imm _l2_a1, imm _l2_a2, imm _l2_a3}:
+            mamba_rms_lane_kernel_cell(gid_, _l2_a0, _l2_a1, _l2_a2, _l2_a3)
+        host_launch(_launch_2, launch_count((_grid(m * MAMBA_RMS_LANES), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_rms_lane_kernel](
+            part,
+            x.unsafe_ptr(),
+            Int32(m),
+            Int32(d_model),
+            grid_dim=(_grid(m * MAMBA_RMS_LANES), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l3_a0 = sumsq.unsafe_ptr()
+        var _l3_a1 = part
+        var _l3_a2 = Int32(m)
+        def _launch_3(gid_: Int) {imm _l3_a0, imm _l3_a1, imm _l3_a2}:
+            mamba_rms_tree_kernel_cell(gid_, _l3_a0, _l3_a1, _l3_a2)
+        host_launch(_launch_3, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_rms_tree_kernel](
+            sumsq.unsafe_ptr(),
+            part,
+            Int32(m),
+            grid_dim=(_grid(m), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l4_a0 = out_buf.unsafe_ptr()
+        var _l4_a1 = x.unsafe_ptr()
+        var _l4_a2 = weight.unsafe_ptr()
+        var _l4_a3 = sumsq.unsafe_ptr()
+        var _l4_a4 = Int32(m)
+        var _l4_a5 = Int32(d_model)
+        def _launch_4(gid_: Int) {imm _l4_a0, imm _l4_a1, imm _l4_a2, imm _l4_a3, imm _l4_a4, imm _l4_a5}:
+            mamba_rms_out_kernel_cell(gid_, _l4_a0, _l4_a1, _l4_a2, _l4_a3, _l4_a4, _l4_a5)
+        host_launch(_launch_4, launch_count((_grid(m * d_model), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_rms_out_kernel](
+            out_buf.unsafe_ptr(),
+            x.unsafe_ptr(),
+            weight.unsafe_ptr(),
+            sumsq.unsafe_ptr(),
+            Int32(m),
+            Int32(d_model),
+            grid_dim=(_grid(m * d_model), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
 
 
 # ===========================================================================
@@ -1113,10 +1200,19 @@ def mamba_a_from_a_log_kernel(
     a_log: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
 ):
+    mamba_a_from_a_log_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), a_out, a_log, n_in)
+
+
+@always_inline
+def mamba_a_from_a_log_kernel_cell(gid_: Int,
+    a_out: MutPointer[Float32, MutAnyOrigin],
+    a_log: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
     """S15: `-ftz(identical_exp(ftz(A_log)))`. The negation is EXACT (it
     flips one bit), so it is not a seam and needs no flush of its own."""
     var n = Int(n_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     if i >= n:
         return
     # S15 is the scan's one body (m1_a_from_a_log), shared with the generic op
@@ -1152,6 +1248,21 @@ def causal_conv1d_fn_kernel(
     l_in: Int32,
     di_in: Int32,
 ):
+    causal_conv1d_fn_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), conv_out, silu_out, in_proj, conv_w, conv_b, win, b_in, l_in, di_in)
+
+
+@always_inline
+def causal_conv1d_fn_kernel_cell(gid_: Int,
+    conv_out: MutPointer[Float32, MutAnyOrigin],
+    silu_out: MutPointer[Float32, MutAnyOrigin],
+    in_proj: MutPointer[Float32, MutAnyOrigin],
+    conv_w: MutPointer[Float32, MutAnyOrigin],
+    conv_b: MutPointer[Float32, MutAnyOrigin],
+    win: MutPointer[Float32, MutAnyOrigin],
+    b_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+):
     """One thread per (batch, channel), walking `l` ascending. MAX's shape
     (`causal_conv1d.mojo:188`) and the CUDA kernel's.
 
@@ -1163,7 +1274,7 @@ def causal_conv1d_fn_kernel(
     var b = Int(b_in)
     var l = Int(l_in)
     var di = Int(di_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * di:
         return
     var bb = cell // di
@@ -1212,6 +1323,21 @@ def causal_conv1d_cell_kernel(
     l_in: Int32,
     di_in: Int32,
 ):
+    causal_conv1d_cell_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), conv_out, silu_out, in_proj, conv_w, conv_b, win, b_in, l_in, di_in)
+
+
+@always_inline
+def causal_conv1d_cell_kernel_cell(gid_: Int,
+    conv_out: MutPointer[Float32, MutAnyOrigin],
+    silu_out: MutPointer[Float32, MutAnyOrigin],
+    in_proj: MutPointer[Float32, MutAnyOrigin],
+    conv_w: MutPointer[Float32, MutAnyOrigin],
+    conv_b: MutPointer[Float32, MutAnyOrigin],
+    win: MutPointer[Float32, MutAnyOrigin],
+    b_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+):
     """IDN_MAMBA_CONV_CELL (roadmap B2): `causal_conv1d_fn_kernel`'s
     per-position body, one thread per (batch, position, channel) cell of the
     token-major [M, d_inner] output. The same bias-seeded taps, so the same
@@ -1219,7 +1345,7 @@ def causal_conv1d_cell_kernel(
     var b = Int(b_in)
     var l = Int(l_in)
     var di = Int(di_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * l * di:
         return
     var row = cell // di
@@ -1258,6 +1384,18 @@ def causal_conv1d_window_kernel(
     l_in: Int32,
     di_in: Int32,
 ):
+    causal_conv1d_window_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), new_win, in_proj, old_win, b_in, l_in, di_in)
+
+
+@always_inline
+def causal_conv1d_window_kernel_cell(gid_: Int,
+    new_win: MutPointer[Float32, MutAnyOrigin],
+    in_proj: MutPointer[Float32, MutAnyOrigin],
+    old_win: MutPointer[Float32, MutAnyOrigin],
+    b_in: Int32,
+    l_in: Int32,
+    di_in: Int32,
+):
     """The window AFTER the call: the last `D_CONV` conv INPUTS, oldest first
     (`mamba_simple.py:216-217`'s roll; `causal_conv1d.py`'s
     `conv_state.copy_(cat(conv_state, x)[:, :, -state_len:])`).
@@ -1269,7 +1407,7 @@ def causal_conv1d_window_kernel(
     var b = Int(b_in)
     var l = Int(l_in)
     var di = Int(di_in)
-    var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var cell = gid_
     if cell >= b * di:
         return
     var bb = cell // di
@@ -1301,26 +1439,78 @@ def causal_conv1d_fn(
     (:81-100) plus the cache's window update (`update_conv_state`, MM:415).
     ASYNCHRONOUS."""
     comptime if IDN_MAMBA_CONV_CELL:
-        ctx.enqueue_function[causal_conv1d_cell_kernel](
-            conv_out.unsafe_ptr(),
-            silu_out.unsafe_ptr(),
-            in_proj.unsafe_ptr(),
-            conv_w.unsafe_ptr(),
-            conv_b.unsafe_ptr(),
-            old_win.unsafe_ptr(),
-            Int32(b),
-            Int32(l),
-            Int32(d_inner),
-            grid_dim=(_grid(b * l * d_inner), 1, 1),
-            block_dim=(MAMBA_TPB, 1, 1),
-        )
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l5_a0 = conv_out.unsafe_ptr()
+            var _l5_a1 = silu_out.unsafe_ptr()
+            var _l5_a2 = in_proj.unsafe_ptr()
+            var _l5_a3 = conv_w.unsafe_ptr()
+            var _l5_a4 = conv_b.unsafe_ptr()
+            var _l5_a5 = old_win.unsafe_ptr()
+            var _l5_a6 = Int32(b)
+            var _l5_a7 = Int32(l)
+            var _l5_a8 = Int32(d_inner)
+            def _launch_5(gid_: Int) {imm _l5_a0, imm _l5_a1, imm _l5_a2, imm _l5_a3, imm _l5_a4, imm _l5_a5, imm _l5_a6, imm _l5_a7, imm _l5_a8}:
+                causal_conv1d_cell_kernel_cell(gid_, _l5_a0, _l5_a1, _l5_a2, _l5_a3, _l5_a4, _l5_a5, _l5_a6, _l5_a7, _l5_a8)
+            host_launch(_launch_5, launch_count((_grid(b * l * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[causal_conv1d_cell_kernel](
+                conv_out.unsafe_ptr(),
+                silu_out.unsafe_ptr(),
+                in_proj.unsafe_ptr(),
+                conv_w.unsafe_ptr(),
+                conv_b.unsafe_ptr(),
+                old_win.unsafe_ptr(),
+                Int32(b),
+                Int32(l),
+                Int32(d_inner),
+                grid_dim=(_grid(b * l * d_inner), 1, 1),
+                block_dim=(MAMBA_TPB, 1, 1),
+            )
     else:
-        ctx.enqueue_function[causal_conv1d_fn_kernel](
-            conv_out.unsafe_ptr(),
-            silu_out.unsafe_ptr(),
+        comptime if HOST_COLUMN:
+            ctx.synchronize()
+            var _l6_a0 = conv_out.unsafe_ptr()
+            var _l6_a1 = silu_out.unsafe_ptr()
+            var _l6_a2 = in_proj.unsafe_ptr()
+            var _l6_a3 = conv_w.unsafe_ptr()
+            var _l6_a4 = conv_b.unsafe_ptr()
+            var _l6_a5 = old_win.unsafe_ptr()
+            var _l6_a6 = Int32(b)
+            var _l6_a7 = Int32(l)
+            var _l6_a8 = Int32(d_inner)
+            def _launch_6(gid_: Int) {imm _l6_a0, imm _l6_a1, imm _l6_a2, imm _l6_a3, imm _l6_a4, imm _l6_a5, imm _l6_a6, imm _l6_a7, imm _l6_a8}:
+                causal_conv1d_fn_kernel_cell(gid_, _l6_a0, _l6_a1, _l6_a2, _l6_a3, _l6_a4, _l6_a5, _l6_a6, _l6_a7, _l6_a8)
+            host_launch(_launch_6, launch_count((_grid(b * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+        else:
+            ctx.enqueue_function[causal_conv1d_fn_kernel](
+                conv_out.unsafe_ptr(),
+                silu_out.unsafe_ptr(),
+                in_proj.unsafe_ptr(),
+                conv_w.unsafe_ptr(),
+                conv_b.unsafe_ptr(),
+                old_win.unsafe_ptr(),
+                Int32(b),
+                Int32(l),
+                Int32(d_inner),
+                grid_dim=(_grid(b * d_inner), 1, 1),
+                block_dim=(MAMBA_TPB, 1, 1),
+            )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l7_a0 = new_win.unsafe_ptr()
+        var _l7_a1 = in_proj.unsafe_ptr()
+        var _l7_a2 = old_win.unsafe_ptr()
+        var _l7_a3 = Int32(b)
+        var _l7_a4 = Int32(l)
+        var _l7_a5 = Int32(d_inner)
+        def _launch_7(gid_: Int) {imm _l7_a0, imm _l7_a1, imm _l7_a2, imm _l7_a3, imm _l7_a4, imm _l7_a5}:
+            causal_conv1d_window_kernel_cell(gid_, _l7_a0, _l7_a1, _l7_a2, _l7_a3, _l7_a4, _l7_a5)
+        host_launch(_launch_7, launch_count((_grid(b * d_inner), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[causal_conv1d_window_kernel](
+            new_win.unsafe_ptr(),
             in_proj.unsafe_ptr(),
-            conv_w.unsafe_ptr(),
-            conv_b.unsafe_ptr(),
             old_win.unsafe_ptr(),
             Int32(b),
             Int32(l),
@@ -1328,16 +1518,6 @@ def causal_conv1d_fn(
             grid_dim=(_grid(b * d_inner), 1, 1),
             block_dim=(MAMBA_TPB, 1, 1),
         )
-    ctx.enqueue_function[causal_conv1d_window_kernel](
-        new_win.unsafe_ptr(),
-        in_proj.unsafe_ptr(),
-        old_win.unsafe_ptr(),
-        Int32(b),
-        Int32(l),
-        Int32(d_inner),
-        grid_dim=(_grid(b * d_inner), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
 
 
 # ===========================================================================
@@ -1356,10 +1536,23 @@ def split_x_proj_kernel(
     r_in: Int32,
     xr_in: Int32,
 ):
+    split_x_proj_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), dt_low, b_mat, c_mat, x_proj, m_in, r_in, xr_in)
+
+
+@always_inline
+def split_x_proj_kernel_cell(gid_: Int,
+    dt_low: MutPointer[Float32, MutAnyOrigin],
+    b_mat: MutPointer[Float32, MutAnyOrigin],
+    c_mat: MutPointer[Float32, MutAnyOrigin],
+    x_proj: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    r_in: Int32,
+    xr_in: Int32,
+):
     var m = Int(m_in)
     var r = Int(r_in)
     var xr = Int(xr_in)
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var t = gid_
     if t >= m:
         return
     for j in range(r):
@@ -1384,6 +1577,17 @@ def softplus_delta_kernel(
     m_in: Int32,
     di_in: Int32,
 ):
+    softplus_delta_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), softplus_out, dt_proj, b_dt, m_in, di_in)
+
+
+@always_inline
+def softplus_delta_kernel_cell(gid_: Int,
+    softplus_out: MutPointer[Float32, MutAnyOrigin],
+    dt_proj: MutPointer[Float32, MutAnyOrigin],
+    b_dt: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    di_in: Int32,
+):
     """S14: `dt = dt + delta_bias` (:203) then `dt = F.softplus(dt)` (:205),
     which is `selective_scan_ref:145-148`.
 
@@ -1395,7 +1599,7 @@ def softplus_delta_kernel(
     """
     var m = Int(m_in)
     var di = Int(di_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     if i >= m * di:
         return
     var d = i % di
@@ -1420,6 +1624,17 @@ def z_gate_kernel(
     m_in: Int32,
     di_in: Int32,
 ):
+    z_gate_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), gate_out, skip_out, in_proj, m_in, di_in)
+
+
+@always_inline
+def z_gate_kernel_cell(gid_: Int,
+    gate_out: MutPointer[Float32, MutAnyOrigin],
+    skip_out: MutPointer[Float32, MutAnyOrigin],
+    in_proj: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    di_in: Int32,
+):
     """S12: `scan_output = scan_output * F.silu(z)` (:271), which is
     `selective_scan_ref:190-191`. `z` is the SECOND half of `in_proj.out`
     (`chunk(2, dim=1)`, MM:396), read at column offset `d_inner`
@@ -1432,7 +1647,7 @@ def z_gate_kernel(
     """
     var m = Int(m_in)
     var di = Int(di_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     if i >= m * di:
         return
     var t = i // di
@@ -1494,15 +1709,26 @@ def mamba_selective_scan(
     var m = b * l
 
     # dt = dt + delta_bias  (:203);  dt = F.softplus(dt)  (:205).  S14.
-    ctx.enqueue_function[softplus_delta_kernel](
-        stages.softplus_out.unsafe_ptr(),
-        stages.dt_proj.unsafe_ptr(),
-        w.b_dt.unsafe_ptr(),
-        Int32(m),
-        Int32(di),
-        grid_dim=(_grid(m * di), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l8_a0 = stages.softplus_out.unsafe_ptr()
+        var _l8_a1 = stages.dt_proj.unsafe_ptr()
+        var _l8_a2 = w.b_dt.unsafe_ptr()
+        var _l8_a3 = Int32(m)
+        var _l8_a4 = Int32(di)
+        def _launch_8(gid_: Int) {imm _l8_a0, imm _l8_a1, imm _l8_a2, imm _l8_a3, imm _l8_a4}:
+            softplus_delta_kernel_cell(gid_, _l8_a0, _l8_a1, _l8_a2, _l8_a3, _l8_a4)
+        host_launch(_launch_8, launch_count((_grid(m * di), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[softplus_delta_kernel](
+            stages.softplus_out.unsafe_ptr(),
+            stages.dt_proj.unsafe_ptr(),
+            w.b_dt.unsafe_ptr(),
+            Int32(m),
+            Int32(di),
+            grid_dim=(_grid(m * di), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
     _m1_stage_sync(ctx, trace)
     trace.record_device[DType.float32](
         ctx, prefix + ".softplus.out", stages.softplus_out, m * di
@@ -1539,15 +1765,26 @@ def mamba_selective_scan(
     _m1_stage_sync(ctx, trace)
 
     # `scan_output = scan_output * F.silu(z)` (:271). S12.
-    ctx.enqueue_function[z_gate_kernel](
-        stages.gate_out.unsafe_ptr(),
-        stages.skip_out.unsafe_ptr(),
-        stages.in_proj.unsafe_ptr(),
-        Int32(m),
-        Int32(di),
-        grid_dim=(_grid(m * di), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l9_a0 = stages.gate_out.unsafe_ptr()
+        var _l9_a1 = stages.skip_out.unsafe_ptr()
+        var _l9_a2 = stages.in_proj.unsafe_ptr()
+        var _l9_a3 = Int32(m)
+        var _l9_a4 = Int32(di)
+        def _launch_9(gid_: Int) {imm _l9_a0, imm _l9_a1, imm _l9_a2, imm _l9_a3, imm _l9_a4}:
+            z_gate_kernel_cell(gid_, _l9_a0, _l9_a1, _l9_a2, _l9_a3, _l9_a4)
+        host_launch(_launch_9, launch_count((_grid(m * di), 1, 1), (MAMBA_TPB, 1, 1)), 91)
+    else:
+        ctx.enqueue_function[z_gate_kernel](
+            stages.gate_out.unsafe_ptr(),
+            stages.skip_out.unsafe_ptr(),
+            stages.in_proj.unsafe_ptr(),
+            Int32(m),
+            Int32(di),
+            grid_dim=(_grid(m * di), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
     _m1_stage_sync(ctx, trace)
     trace.record_device[DType.float32](
         ctx, prefix + ".gate.out", stages.gate_out, m * di
@@ -1565,12 +1802,22 @@ def residual_add_kernel(
     mixer_out: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
 ):
+    residual_add_kernel_cell(Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), residual_out, x, mixer_out, n_in)
+
+
+@always_inline
+def residual_add_kernel_cell(gid_: Int,
+    residual_out: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    mixer_out: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
     """S16: `hidden_states = residual + hidden_states` (:527), one add.
     `residual` is the block INPUT as given (:521 `residual = hidden_states`,
     taken before the norm), and `residual_in_fp32` is moot in an FP32
     profile."""
     var n = Int(n_in)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = gid_
     if i >= n:
         return
     residual_out.unsafe_store(
@@ -1798,13 +2045,22 @@ def mamba_mixer_forward(
     )
 
     # ---- A = -exp(A_log) (:373). S15.
-    ctx.enqueue_function[mamba_a_from_a_log_kernel](
-        stages.a_out.unsafe_ptr(),
-        w.a_log.unsafe_ptr(),
-        Int32(di * D_STATE),
-        grid_dim=(_grid(di * D_STATE), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l10_a0 = stages.a_out.unsafe_ptr()
+        var _l10_a1 = w.a_log.unsafe_ptr()
+        var _l10_a2 = Int32(di * D_STATE)
+        def _launch_10(gid_: Int) {imm _l10_a0, imm _l10_a1, imm _l10_a2}:
+            mamba_a_from_a_log_kernel_cell(gid_, _l10_a0, _l10_a1, _l10_a2)
+        host_launch(_launch_10, launch_count((_grid(di * D_STATE), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[mamba_a_from_a_log_kernel](
+            stages.a_out.unsafe_ptr(),
+            w.a_log.unsafe_ptr(),
+            Int32(di * D_STATE),
+            grid_dim=(_grid(di * D_STATE), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
     _m1_stage_sync(ctx, trace)
     trace.record_device[DType.float32](
         ctx, prefix + ".A.out", stages.a_out, di * D_STATE
@@ -1851,17 +2107,30 @@ def mamba_mixer_forward(
     )
 
     # ---- torch.split (:437-441). DEVIATION 728: materialized. Copies.
-    ctx.enqueue_function[split_x_proj_kernel](
-        stages.dt_low.unsafe_ptr(),
-        stages.b_mat.unsafe_ptr(),
-        stages.c_mat.unsafe_ptr(),
-        stages.x_proj.unsafe_ptr(),
-        Int32(m),
-        Int32(r),
-        Int32(xr),
-        grid_dim=(_grid(m), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l11_a0 = stages.dt_low.unsafe_ptr()
+        var _l11_a1 = stages.b_mat.unsafe_ptr()
+        var _l11_a2 = stages.c_mat.unsafe_ptr()
+        var _l11_a3 = stages.x_proj.unsafe_ptr()
+        var _l11_a4 = Int32(m)
+        var _l11_a5 = Int32(r)
+        var _l11_a6 = Int32(xr)
+        def _launch_11(gid_: Int) {imm _l11_a0, imm _l11_a1, imm _l11_a2, imm _l11_a3, imm _l11_a4, imm _l11_a5, imm _l11_a6}:
+            split_x_proj_kernel_cell(gid_, _l11_a0, _l11_a1, _l11_a2, _l11_a3, _l11_a4, _l11_a5, _l11_a6)
+        host_launch(_launch_11, launch_count((_grid(m), 1, 1), (MAMBA_TPB, 1, 1)), 0)
+    else:
+        ctx.enqueue_function[split_x_proj_kernel](
+            stages.dt_low.unsafe_ptr(),
+            stages.b_mat.unsafe_ptr(),
+            stages.c_mat.unsafe_ptr(),
+            stages.x_proj.unsafe_ptr(),
+            Int32(m),
+            Int32(r),
+            Int32(xr),
+            grid_dim=(_grid(m), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
     _m1_stage_sync(ctx, trace)
 
     # ---- dt_proj (:443), WITHOUT the bias: their line is
@@ -1992,14 +2261,24 @@ def mamba_block_forward(
     mamba_mixer_forward(ctx, stages, state, w, b, l, trace, prefix)
 
     # ---- residual + hidden_states (:527). S16.
-    ctx.enqueue_function[residual_add_kernel](
-        stages.residual_out.unsafe_ptr(),
-        x.unsafe_ptr(),
-        stages.out_proj.unsafe_ptr(),
-        Int32(m * dm),
-        grid_dim=(_grid(m * dm), 1, 1),
-        block_dim=(MAMBA_TPB, 1, 1),
-    )
+    comptime if HOST_COLUMN:
+        ctx.synchronize()
+        var _l12_a0 = stages.residual_out.unsafe_ptr()
+        var _l12_a1 = x.unsafe_ptr()
+        var _l12_a2 = stages.out_proj.unsafe_ptr()
+        var _l12_a3 = Int32(m * dm)
+        def _launch_12(gid_: Int) {imm _l12_a0, imm _l12_a1, imm _l12_a2, imm _l12_a3}:
+            residual_add_kernel_cell(gid_, _l12_a0, _l12_a1, _l12_a2, _l12_a3)
+        host_launch(_launch_12, launch_count((_grid(m * dm), 1, 1), (MAMBA_TPB, 1, 1)), 13)
+    else:
+        ctx.enqueue_function[residual_add_kernel](
+            stages.residual_out.unsafe_ptr(),
+            x.unsafe_ptr(),
+            stages.out_proj.unsafe_ptr(),
+            Int32(m * dm),
+            grid_dim=(_grid(m * dm), 1, 1),
+            block_dim=(MAMBA_TPB, 1, 1),
+        )
     _m1_final_sync(ctx, trace)
     trace.record_device[DType.float32](
         ctx, prefix + ".residual.out", stages.residual_out, m * dm

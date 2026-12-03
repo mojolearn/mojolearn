@@ -1129,8 +1129,9 @@ def test_the_two_mojo_exemptions_are_the_ones_that_were_measured():
     tree exactly. A file with its own `main` is a standalone program; all the
     files that conform to a repo trait purely to TEST it have one and none of
     the shipped implementations does. And the conforming file must actually
-    IMPORT the declaration: `core/philox.mojo` and `mamba/host/gen/philox.mojo`
-    each declare their OWN `U32Stream` and neither imports the other, so
+    IMPORT the declaration: `core/philox.mojo` and the generated
+    `mamba/host/gen/philox.mojo` (deleted 2026-12-03, lane mamba-one-body)
+    each declared their OWN `U32Stream` and neither imported the other, so
     matching by trait name alone invented an edge and claimed 80 missing
     lanes."""
     # Three checks/ mains became registered `run_checks` modules (d670f88186) and then, on purpose,
@@ -1147,15 +1148,9 @@ def test_the_two_mojo_exemptions_are_the_ones_that_were_measured():
             assert not rev.get(rel), f"{rel} is a standalone check and reaches lanes {sorted(rev[rel])[:5]}"
     for rel in ("gbdt/methods/kernel/pointwise_hist2_one_byte_7bit.mojo",
                 "gbdt/methods/leaves_estimation/pointwise_oracle.mojo",
-                "core/philox.mojo", "mamba/host/gen/philox.mojo"):
+                "core/philox.mojo"):
         assert not lane_select.is_standalone_program(rel), \
             f"{rel} became a standalone program; it would now be exempted wrongly"
-    a, b = "core/philox.mojo", "mamba/host/gen/philox.mojo"
-    assert b not in lane_select._mojo_imports(a) and a not in lane_select._mojo_imports(b), \
-        "the two philox files now import each other, so the name collision is a real edge"
-    pairs = {(f, b) for f, _t, b in lane_select.mojo_conformance_edges()}
-    assert (a, b) not in pairs and (b, a) not in pairs, \
-        "the philox name collision is back in the conformance graph"
 
 
 def test_a_mojo_file_something_imports_is_never_unreachable():

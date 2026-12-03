@@ -465,9 +465,8 @@ tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
 The backward is outside this profile's claim (section 10), but its orders are
 pinned in code and are the same on every column. This clause records the one
 whose order has an experiment arm. Code: `autograd/kernels/mamba3.mojo`
-(`mamba3_s17_operands_kernel` and the tail kernels); the host column is the
-same source through `tools/mamba_host_gen.py`
-(`mamba/host/gen/mamba3_backward.mojo`).
+(`mamba3_s17_operands_kernel` and the tail kernels); the host column
+compiles the same source (`core/host_column.mojo`).
 
 For a chunk `c` of one (batch, head), with `Q` the chunk size, `P` the head
 dimension (64), `N` the state size (128), `carry[p][n]` the next chunk's
