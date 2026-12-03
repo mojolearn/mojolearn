@@ -143,7 +143,6 @@ core/experiment_guards_neural.mojo:*	compile-time experiment-define guards of on
 core/experiment_guards_series.mojo:*	compile-time experiment-define guards of one family, no runtime value
 core/experiment_guards_trees.mojo:*	compile-time experiment-define guards of one family, no runtime value
 transformer/experiments/profile.mojo:*	the transformer's arithmetic-profile words (build metadata), no data value
-training/neural_arithmetic_profile.mojo:neural_training_profile	the neural arithmetic-profile word (build metadata), no data value
 training/byte_lm_config.mojo:byte_lm_arithmetic_suffix	the byte LM's arithmetic-profile suffix (build metadata), no data value
 training/byte_lm_config.mojo:ByteConfig.profile	the byte LM configuration's profile string, no data value
 x_cnn/ops.mojo:idn2_flags	a compile-time route-flag word, no data value

@@ -31,7 +31,3 @@ def neural_arithmetic_suffix() -> String:
         comptime if NN57_NORM_PROFILE:
             result += ".nn-clip-v2-leaf128"
     return result
-
-
-def neural_training_profile() -> String:
-    return String("mojolearn.neural-training.fp32.v1") + neural_arithmetic_suffix()

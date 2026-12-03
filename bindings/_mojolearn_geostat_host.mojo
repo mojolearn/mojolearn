@@ -7,8 +7,8 @@
 `x_geostat_call` is the family's one entry (bindings/geostat_door.mojo): every public operation of
 python/mojolearn/geostat.py is one call of it. The host column runs here on the host cores.
 
-THE READ-BACKS `_backend.load_host_module` checks: `x_geostat_host_vendor` ("cpu"), `x_geostat_host_numeric_mode`
-(1, identical), `x_geostat_host_column` ("cpu", the comptime assert's witness) and `x_geostat_host_sabotage`.
+THE READ-BACKS `_backend.load_host_module` checks: `geostat_host_vendor` ("cpu"), `geostat_host_numeric_mode`
+(1, identical), `geostat_host_column` ("cpu", the comptime assert's witness) and `geostat_host_sabotage`.
 The GPU binding's names (`x_geostat_run`, `x_geostat_numeric_mode`, `x_geostat_vendor`) are exported here too, the
 host column behind them, so this image routes the GPU name on a CPU-only installation with the same contract.
 No native exposed type is registered here. Module state: none.
@@ -73,10 +73,10 @@ def build__mojolearn_geostat_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_geostat_host")
         module.def_py_c_function(x_geostat_c, "x_geostat_call")
-        module.def_function[x_geostat_host_numeric_mode_binding]("x_geostat_host_numeric_mode")
-        module.def_function[x_geostat_host_vendor_binding]("x_geostat_host_vendor")
-        module.def_function[x_geostat_host_column_binding]("x_geostat_host_column")
-        module.def_function[x_geostat_host_sabotage_binding]("x_geostat_host_sabotage")
+        module.def_function[x_geostat_host_numeric_mode_binding]("geostat_host_numeric_mode")
+        module.def_function[x_geostat_host_vendor_binding]("geostat_host_vendor")
+        module.def_function[x_geostat_host_column_binding]("geostat_host_column")
+        module.def_function[x_geostat_host_sabotage_binding]("geostat_host_sabotage")
         module.def_function[x_geostat_run_binding]("x_geostat_run")
         module.def_function[x_geostat_numeric_mode_binding]("x_geostat_numeric_mode")
         module.def_function[x_geostat_host_vendor_binding]("x_geostat_vendor")

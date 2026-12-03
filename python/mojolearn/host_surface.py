@@ -2234,8 +2234,6 @@ FAMILIES = (
             "mamba2_forward", "mamba2_decode_step",
             "mamba3_forward_fresh",
             "embedding_forward", "rms_norm_forward", "linear_forward",
-            # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "neural_arithmetic_profile",
             # checkpoint integrity digest (core/sha256.mojo)
             "sha256_hex",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
@@ -3797,7 +3795,6 @@ FAMILIES = (
             "optimizer_native_api_v1",
             # Native C-entry registrations are part of the exported ABI too.
             "optimizer_resident_open", "optimizer_resident_close",
-            "optimizer_resident_upload", "optimizer_resident_download",
             "training_host_numeric_mode", "training_host_vendor",
             "training_host_column", "training_host_sabotage",
             "training_numeric_mode", "training_vendor", "optimizer_step",
@@ -3807,9 +3804,8 @@ FAMILIES = (
             "rms_norm_backward", "linear_forward", "linear_backward",
             "neural_rng", "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train",
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "neural_arithmetic_profile", "mlp_sessions", "mlp_sessions_rows",
-            "residual_dropout", "residual_dropout_backward", "training_chunked_lm_head_enabled",
-            "training_experiment_profile",
+            "mlp_sessions", "mlp_sessions_rows",
+            "residual_dropout", "residual_dropout_backward",
             # checkpoint integrity digest (core/sha256.mojo)
             "sha256_hex",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
@@ -4890,8 +4886,8 @@ FAMILIES = (
         ),
         exports=(
             "x_geostat_call",
-            "x_geostat_host_numeric_mode", "x_geostat_host_vendor", "x_geostat_host_column",
-            "x_geostat_host_sabotage",
+            "geostat_host_numeric_mode", "geostat_host_vendor", "geostat_host_column",
+            "geostat_host_sabotage",
             "x_geostat_run", "x_geostat_numeric_mode", "x_geostat_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",

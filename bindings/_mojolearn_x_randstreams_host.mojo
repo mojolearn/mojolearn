@@ -6,8 +6,8 @@
 python/mojolearn/randstreams.py is one call of it. The draws run here on the host cores (the CPU column) when the
 admitted device is the host; the GPU image `_mojolearn_x_randstreams` runs them otherwise.
 
-THE READ-BACKS `_backend.load_host_module` checks: `randstreams_host_vendor` ("cpu"), `randstreams_host_numeric_mode`
-(1, identical), `randstreams_host_column` ("cpu", the comptime assert's witness) and `randstreams_host_sabotage`.
+THE READ-BACKS `_backend.load_host_module` checks: `x_randstreams_host_vendor` ("cpu"), `x_randstreams_host_numeric_mode`
+(1, identical), `x_randstreams_host_column` ("cpu", the comptime assert's witness) and `x_randstreams_host_sabotage`.
 The GPU binding's names are exported here too, the host column behind them (`randstreams_run` runs
 randstreams/run.mojo `rs_run_host`), so this image routes the GPU name on a CPU-only installation with the same
 contract. No native exposed type is registered here. Module state: none.
@@ -75,10 +75,10 @@ def build__mojolearn_x_randstreams_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_x_randstreams_host")
         module.def_py_c_function(x_randstreams_c, "randstreams_call")
-        module.def_function[randstreams_host_numeric_mode_binding]("randstreams_host_numeric_mode")
-        module.def_function[randstreams_host_vendor_binding]("randstreams_host_vendor")
-        module.def_function[randstreams_host_column_binding]("randstreams_host_column")
-        module.def_function[randstreams_host_sabotage_binding]("randstreams_host_sabotage")
+        module.def_function[randstreams_host_numeric_mode_binding]("x_randstreams_host_numeric_mode")
+        module.def_function[randstreams_host_vendor_binding]("x_randstreams_host_vendor")
+        module.def_function[randstreams_host_column_binding]("x_randstreams_host_column")
+        module.def_function[randstreams_host_sabotage_binding]("x_randstreams_host_sabotage")
         module.def_function[randstreams_run_binding]("randstreams_run")
         module.def_function[randstreams_numeric_mode_binding]("randstreams_numeric_mode")
         module.def_function[randstreams_host_vendor_binding]("randstreams_vendor")
