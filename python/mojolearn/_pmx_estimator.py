@@ -28,8 +28,8 @@ _OP_READ_NMTRAN, _OP_FROM_NMTRAN, _OP_TO_NMTRAN = 4, 5, 6
 #: (`_mojolearn_nlme_host` publishes the base host unit beside its own door).
 #: Lane laplace-scratch-2 (2026-12-01): Laplace runs the directional passes inside these units at every width
 #: (nlme/laplace_hd.mojo); the two jet Laplace units (`_mojolearn_nlme_three_laplace`, `_mojolearn_nlme_ext_laplace`
-#: and their `_host` twins) are built only with the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS) and are in no list
-#: (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md).
+#: and their `_host` twins) were deleted 2026-12-01 with the jets
+#: (docs/TOMBSTONES.md MOJOLEARN_NLME_JETS).
 _GPU_UNITS = ("_mojolearn_nlme_ext",)
 _HOST_UNITS = ("_mojolearn_nlme_host", "_mojolearn_nlme_ext_host")
 

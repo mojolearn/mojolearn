@@ -309,8 +309,8 @@ _MODULES = (
     # build_nlme.sh), IDENTICAL only: not in _CLASSICAL_FAST, so `_IDENTICAL_ONLY` holds it.
     "_mojolearn_nlme",
     # lane nlme-light-1 (2026-11-29): its units (nlme/unit_abi.mojo; the door runs them by one native call),
-    # IDENTICAL only as the door is. Lane laplace-defer-1 (2026-11-30): the two Laplace units are deferred
-    # (the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS); docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md) and listed nowhere.
+    # IDENTICAL only as the door is. The two jet-Laplace units were deleted 2026-12-01
+    # (docs/TOMBSTONES.md MOJOLEARN_NLME_JETS); Laplace runs in these units through the directional passes (nlme/laplace_hd.mojo).
     "_mojolearn_nlme_ext",
     # lane pk-ode-1 (2026-11-29): the pharmacometrics numerics (expm, expm_multiply, simulate), both tiers.
     "_mojolearn_pkpd",

@@ -4744,8 +4744,8 @@ FAMILIES = (
     # unit on a CPU-only install. No lane or class of their own: the nlme lanes above run them (the score family's
     # form). Lane laplace-defer-1 (2026-11-30): the two Laplace units (families nlme_three_laplace and
     # nlme_ext_laplace, bindings _mojolearn_nlme_three_laplace_host and _mojolearn_nlme_ext_laplace_host, modules
-    # nlme/unit_k3l_host.mojo and nlme/unit_kxl_host.mojo) are deferred: built only with the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS)
-    # and in no list (docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md has the entries to restore).
+    # nlme/unit_k3l_host.mojo and nlme/unit_kxl_host.mojo) were deleted 2026-12-01 with the jets (docs/TOMBSTONES.md MOJOLEARN_NLME_JETS);
+    # Laplace itself runs in the ordinary nlme units through the directional passes (nlme/laplace_hd.mojo).
     dict(
         family="nlme_ext",
         binding="_mojolearn_nlme_ext_host",

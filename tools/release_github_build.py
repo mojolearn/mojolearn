@@ -770,8 +770,8 @@ def split(builds, shards, weights=None):
 #: a Linux set under MOJOLEARN_RELEASE_MODES "fast identical" plans 20 identical + 19 fast + 42 host compiles + the
 #: adapters + the assemble job = 83 (identical alone: 64), so 66 refused the plan. 86: three to spare.
 #: Lane nlme-light-1 (2026-11-29) adds three identical and three host compiles (the nlme units): 89; 92, three to spare.
-#: Lane laplace-defer-1 (2026-11-30) removes the two Laplace units' groups (two identical, two host compiles; deferred
-#: behind the removed -D MOJOLEARN_NLME_LAPLACE (units deleted 2026-12-01: docs/TOMBSTONES.md MOJOLEARN_NLME_JETS), docs/plans/NLME_LAPLACE_DEFERRED_2026-11-30.md): 85; 88, three to spare.
+#: Lane laplace-defer-1 (2026-11-30) removes the two jet-Laplace units' groups (two identical, two host compiles; the units
+#: were deleted 2026-12-01, docs/TOMBSTONES.md MOJOLEARN_NLME_JETS; Laplace runs in the ordinary nlme units): 85; 88, three to spare.
 #: Lane nf-integrate-1 (2026-12-01) adds the seventeen new families: 13 identical, 13 fast and 17 host compiles
 #: (bindings/merged_groups.json now 34 identical + 32 fast + 60 host + the adapters + the assemble job = 128); 131,
 #: three to spare.
