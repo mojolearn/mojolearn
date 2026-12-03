@@ -231,6 +231,7 @@ def test_viterbi_ties() raises:
 def test_tree_order() raises:
     var v: List[Float32] = [5.9604644775390625e-08, 1.0, 5.9604644775390625e-08, 5.9604644775390625e-08]
     var got = tree_sum(f32p(Int(v.unsafe_ptr())), 4)
+    _ = v^
     require(got == Float32(1.00000011920928955078125), "tree order: " + String(got))
 
 

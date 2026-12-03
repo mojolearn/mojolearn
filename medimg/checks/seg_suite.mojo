@@ -115,6 +115,9 @@ def test_edt_one_site() raises:
     mi_edt_line(MiF32Ptr(unsafe_from_address=Int(src.unsafe_ptr())), MiF32Ptr(unsafe_from_address=Int(dst.unsafe_ptr())),
                 MiI32Ptr(unsafe_from_address=Int(v.unsafe_ptr())), MiF32Ptr(unsafe_from_address=Int(z.unsafe_ptr())),
                 0, 1, n, Float32(2))
+    _ = src^
+    _ = v^
+    _ = z^
     for x in range(n):
         require(dst[x] == Float32(2 * (x - 2) * (x - 2)), "one site: dst[" + String(x) + "] = " + String(dst[x]))
 
@@ -140,6 +143,11 @@ def test_edt_2d_brute_force() raises:
         mi_edt_line(fp, gp, vp + line * h, zp + line * (h + 1), line, w, h, Float32(1))
     for line in range(h):
         mi_edt_line(gp, ep, vp + line * w, zp + line * (w + 1), line * w, 1, w, Float32(4))
+    # fp, gp, vp and zp are the addresses of f, g, v and z: keep them alive past both passes
+    _ = f^
+    _ = g^
+    _ = v^
+    _ = z^
     for t in range(h * w):
         var best = 1 << 30
         for k in range(len(sites)):

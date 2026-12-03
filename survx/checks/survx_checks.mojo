@@ -145,9 +145,14 @@ def check_aj_closed_form() raises:
     # a caller's timeline and the step read
     var tl: List[Float64] = [0.5, 2.5, 10.0]
     var ft = aj_fit(_p(dur), _p(codes), _p(wt), _p(none), 4, False, 1.0, _p(tl), 3, 0.05)
+    _ = codes^
+    _ = dur^
+    _ = none^
+    _ = wt^
     require(ft.cif[0] == 0.0 and _near(ft.cif[1], 0.25, 1e-14) and _near(ft.cif[2], 0.5, 1e-14), "AJ timeline")
     var out = List[Float64](length=3, fill=-1.0)
     aj_read(_p(f1.timeline), _p(f1.cif), 5, _p(tl), 3, _p(out))
+    _ = tl^
     require(out[0] == 0.0 and _near(out[1], 0.25, 1e-14) and _near(out[2], 0.5, 1e-14), "AJ read")
 
 
@@ -160,7 +165,14 @@ def check_aj_weights_are_copies() raises:
     var wt2: List[Float64] = [1.0, 1.0, 1.0, 1.0, 1.0]
     var none: List[Float64] = [0.0]
     var a = aj_fit(_p(dur), _p(codes), _p(wt), _p(none), 4, False, 1.0, _p(none), 0, 0.05)
+    _ = codes^
+    _ = dur^
+    _ = wt^
     var b = aj_fit(_p(dur2), _p(codes2), _p(wt2), _p(none), 5, False, 1.0, _p(none), 0, 0.05)
+    _ = codes2^
+    _ = dur2^
+    _ = none^
+    _ = wt2^
     require(len(a.cif) == len(b.cif), "AJ weighted rows")
     for j in range(len(a.cif)):
         require(_near(a.cif[j], b.cif[j], 1e-15), "AJ weight 2 = two copies at " + String(j))
@@ -173,6 +185,7 @@ def check_fg_rows() raises:
     var wt: List[Float64] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
     var x: List[Float64] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
     var rows = fg_expand(_p(dur), _p(codes), _p(wt), _p(x), 6, 1, 1.0)
+    _ = codes^
     require(rows.count == 9, "FG nine rows, got " + String(rows.count))
     require(rows.t_max == 6.0 and rows.jumps == 2, "FG t_max and the censoring jumps")
     # subject 0: (0, 1] with its event; subject 1: four rows from row 1
@@ -190,6 +203,9 @@ def check_fg_rows() raises:
     # no competing event: one row per subject, unchanged
     var plain: List[Float64] = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0]
     var one = fg_expand(_p(dur), _p(plain), _p(wt), _p(x), 6, 1, 1.0)
+    _ = plain^
+    _ = wt^
+    _ = x^
     require(one.count == 6, "FG one row per subject without competing events")
     for i in range(6):
         require(one.weight[i] == 1.0 and one.start[i] == 0.0 and one.stop[i] == dur[i], "FG plain row " + String(i))
@@ -202,12 +218,16 @@ def check_aft_closed_forms() raises:
     var t: List[Float64] = [1.0, 2.0, 3.0, 4.0]
     var ev: List[Float64] = [1.0, 1.0, 0.0, 1.0]
     var e = aft_fit(AFT_EXPONENTIAL, _p(none), 4, 0, _p(t), _p(ev), _p(ones4), 0.0, 1e-9, 1e-12, 200, "check")
+    _ = ev^
+    _ = t^
     require(e.converged, "exponential converged")
     require(_near(e.params[0], log(10.0 / 3.0), 1e-9), "exponential intercept " + String(e.params[0]))
     require(_near(e.variance[0], 1.0 / 3.0, 1e-6), "exponential variance " + String(e.variance[0]))
     # log-normal, intercept only, no censoring: the mean and ddof-0 standard deviation of log t
     var t2: List[Float64] = [1.0, 2.0, 4.0, 8.0]
     var ln = aft_fit(AFT_LOGNORMAL, _p(none), 4, 0, _p(t2), _p(ones4), _p(ones4), 0.0, 1e-9, 1e-12, 200, "check")
+    _ = none^
+    _ = t2^
     var l2 = log(2.0)
     require(_near(ln.params[0], 1.5 * l2, 1e-8), "log-normal mu " + String(ln.params[0]))
     require(_near(ln.params[1], 0.5 * log(1.25 * l2 * l2), 1e-8), "log-normal log sigma " + String(ln.params[1]))
@@ -233,6 +253,9 @@ def check_aft_closed_forms() raises:
         var r = y[i] - icpt - slope * xs[i]
         rss += r * r
     var reg = aft_fit(AFT_LOGNORMAL, _p(xs), 4, 1, _p(t3), _p(ones4), _p(ones4), 0.0, 1e-10, 1e-14, 200, "check")
+    _ = ones4^
+    _ = t3^
+    _ = xs^
     require(_near(reg.params[0], slope, 1e-7), "log-normal slope " + String(reg.params[0]))
     require(_near(reg.params[1], icpt, 1e-7), "log-normal intercept " + String(reg.params[1]))
     require(_near(reg.params[2], 0.5 * log(rss / 4.0), 1e-7), "log-normal sigma " + String(reg.params[2]))
@@ -249,6 +272,10 @@ def check_aft_weibull_loglogistic() raises:
         require(abs(wb.grad[k]) < 1e-6, "Weibull score " + String(k) + " " + String(wb.grad[k]))
     require(wb.params[0] > 0.0, "Weibull: longer times with x, a positive slope")
     var ll = aft_fit(AFT_LOGLOGISTIC, _p(x), 8, 1, _p(t), _p(ev), _p(w), 0.0, 1e-9, 1e-12, 200, "check")
+    _ = ev^
+    _ = t^
+    _ = w^
+    _ = x^
     require(ll.converged, "log-logistic converged")
     for k in range(len(ll.grad)):
         require(abs(ll.grad[k]) < 1e-6, "log-logistic score " + String(k))
@@ -265,6 +292,8 @@ def check_aft_weibull_loglogistic() raises:
         require(_near(s[c], want, 1e-12), "Weibull S at " + String(times[c]))
     var med = List[Float64](length=1, fill=0.0)
     aft_predict(AFT_WEIBULL, AFT_PERCENTILE, 0.5, _p(row), 1, 1, _p(wb.params), log_scale, _p(times), 0, _p(med))
+    _ = row^
+    _ = times^
     require(_near(exp(-exp((log(med[0]) - eta) / sigma)), 0.5, 1e-12), "Weibull S(median) = 1/2")
 
 
@@ -287,6 +316,12 @@ def check_csh_two_causes() raises:
     var times: List[Float64] = [0.5, 1.0, 2.0, 9.0]
     var out = List[Float64](length=4, fill=-1.0)
     csh_predict(_p(x), 1, 1, _p(mean), _p(params), 2, 0, _p(base_t), 2, _p(hazard), _p(times), 4, _p(out))
+    _ = base_t^
+    _ = hazard^
+    _ = mean^
+    _ = params^
+    _ = times^
+    _ = x^
     var f2 = 0.2 + exp(-0.3) * 0.3
     require(out[0] == 0.0, "CS before the first time")
     require(_near(out[1], 0.2, 1e-15), "CS at the first time")

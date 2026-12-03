@@ -37,6 +37,8 @@ def _call(family: Int, task: Int, n: Int, d: Int, raw: List[Float32], data: List
             ans = mcrisk_copula_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
     if ans < 0:
         ans = mcrisk_copula_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
+        _ = a^
+        _ = p^
     _ = len(status)
     return (ans, dst^)
 

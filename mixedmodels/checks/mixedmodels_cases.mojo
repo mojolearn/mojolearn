@@ -120,6 +120,8 @@ def check_gee_bodies() raises:
             var acc = List[Float64](length=2 * p * p + p, fill=0.0)
             gee_group_body_w(MM_FAMILY_GAUSSIAN, cov, dw(alpha), mm_wptr(y), mm_wptr(x), mm_wptr(off), p, 0, m,
                              mm_wptr(beta), True, mm_wptr(ws), 0, mm_wptr(acc), 0)
+            _ = off^
+            _ = ws^
             var rinv = _dense_inverse(_working_corr(cov, alpha, m), m)
             var r = List[Float64](length=m, fill=0.0)
             for j in range(m):
@@ -316,6 +318,8 @@ def check_layout() raises:
     require(lay.starts[0] == 0 and lay.starts[1] == 3 and lay.starts[2] == 4 and lay.starts[3] == 6, "group starts")
     require(lay.max_size == 3, "largest group")
     var plain = mm_layout(_i32(codes), 6, 3, mm_ptr(time), False)
+    _ = codes^
+    _ = time^
     var want2: List[Int] = [1, 3, 5, 2, 0, 4]
     for k in range(6):
         require(plain.order[k] == want2[k], "input-order layout position " + String(k))
@@ -476,6 +480,9 @@ def check_lmm_anova() raises:
     require(msb > msw, "the fixture has a group effect")
     var layout = mm_layout(_i32(g), n, groups, mm_ptr(y), False)
     var fit = lmm_fit(mm_ptr(y), mm_ptr(x), mm_ptr(z), _i32(g), n, 1, 1, layout, True, 2000, 1e-10, 1e-12)
+    _ = g^
+    _ = x^
+    _ = z^
     require(_near(fit.scale, msw, 1e-5), "REML residual variance " + String(fit.scale) + " vs MSW " + String(msw))
     var want = (msb - msw) / Float64(per)
     require(_near(fit.cov_re[0], want, 1e-4), "REML group variance " + String(fit.cov_re[0]) + " vs " + String(want))
@@ -529,8 +536,15 @@ def _glmm_one_group(family: Int, y: List[Float64], x: List[Float64], z: List[Flo
     var ws = List[Float64](length=5, fill=0.0)
     var modes = List[Float64](length=1, fill=0.0)
     # the point's first word is beta (p = 1); the word body reads beta from it
-    return dv(glmm_group_body_w(family, mm_wptr(y), mm_wptr(x), mm_wptr(z), 1, 1, 0, m, mm_wptr(beta), mm_wptr(lw),
-                                mm_wptr(xb), mm_wptr(zl), mm_wptr(ws), 0, mm_wptr(modes), 0))
+    var got = dv(glmm_group_body_w(family, mm_wptr(y), mm_wptr(x), mm_wptr(z), 1, 1, 0, m, mm_wptr(beta),
+                                   mm_wptr(lw), mm_wptr(xb), mm_wptr(zl), mm_wptr(ws), 0, mm_wptr(modes), 0))
+    # the body reads every scratch through its address: keep them alive past the call
+    _ = lw^
+    _ = xb^
+    _ = zl^
+    _ = ws^
+    _ = modes^
+    return got
 
 
 def check_glmm_laplace_term() raises:
@@ -587,6 +601,7 @@ def check_glmm_fit_descends() raises:
                        1e-6, 1e-8)
     var glm = _fit(d, MM_FAMILY_BINOMIAL, MM_COV_INDEPENDENCE, False)
     var data = GlmmData(mm_ptr(d.y), mm_ptr(d.x), mm_ptr(z), d.n, 2, 1, layout)
+    _ = z^
     var start: List[Float64] = [glm.params[0], glm.params[1], 1.0]
     var f0 = glmm_eval(data, MM_FAMILY_BINOMIAL, start)
     require(fit.objective <= f0, "the fit descends from the GLM start: " + String(fit.objective) + " vs " + String(f0))

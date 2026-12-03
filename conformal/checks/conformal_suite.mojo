@@ -59,6 +59,7 @@ def check_order_stat() raises:
     """Hazard rows 2 and 3: the k-th smallest; infinities or the clipped end outside 1 .. m; ties are one word."""
     var v: List[Float64] = [3.0, 1.0, 2.0, 2.0, 0.0]
     var s = sorted_words(_p(v), 5)
+    _ = v^
     var want: List[Float64] = [0.0, 1.0, 2.0, 2.0, 3.0]
     for i in range(5):  # small-loop(5 words)
         require(s[i] == want[i], "sorted_words position " + String(i))
@@ -73,6 +74,7 @@ def check_order_stat() raises:
     for i in range(10000):  # small-loop(check input)
         big[i] = Float64((i * 7919) % 10000)
     var bs = sorted_words(_p(big), 10000)
+    _ = big^
     for i in range(10000):  # small-loop(check output)
         require(bs[i] == Float64(i), "a permutation of 0 .. 9999 sorts to the identity")
 
@@ -99,16 +101,25 @@ def check_split_regression() raises:
     var sg: List[Float64] = [0.5, 1.0, 2.0, 1.0]
     var one: List[Float64] = [0.5]
     var cal_n = split_calibrate(_p(y), _p(yh), _p(sg), 4, True, _p(one), 1)
+    _ = one^
+    _ = sg^
+    _ = y^
+    _ = yh^
     require(cal_n.scores[0] == 1.0 and cal_n.scores[2] == 0.5, "normalized scores")
     var qn = level_quantiles(_p(cal_n.sorted), 4, cal_n.ranks, True)
     var ts: List[Float64] = [2.0]
     var outn = List[Float64](length=2, fill=0.0)
     split_intervals(_p(test), _p(ts), 1, True, qn, _p(outn))
+    _ = test^
+    _ = ts^
     require(outn[0] == 8.0 and outn[1] == 12.0, "normalized interval [8, 12]")
     # the order of the conformalization rows moves nothing
     var y2: List[Float64] = [4.0, 3.0, 2.0, 1.0]
     var yh2: List[Float64] = [5.0, 2.0, 2.0, 1.5]
     var cal2 = split_calibrate(_p(y2), _p(yh2), _p(yh2), 4, False, _p(levels), 2)
+    _ = levels^
+    _ = y2^
+    _ = yh2^
     for i in range(4):  # small-loop(4 words)
         require(cal2.sorted[i] == cal.sorted[i], "sorted scores independent of row order")
 
@@ -120,10 +131,13 @@ def check_split_classification() raises:
     var yc: List[Float64] = [0.0, 1.0, 1.0]
     var lv: List[Float64] = [0.5]
     var lac = class_calibrate(_p(pc), _p(yc), 3, 2, CLASS_LAC, -1, 0.0, LAST_TRUE, 0, _p(lv), 1)
+    _ = pc^
+    _ = yc^
     require(lac.q[0] == 0.5, "LAC Q = 0.5")
     var pt: List[Float64] = [0.625, 0.375, 0.5, 0.5]
     var sets = List[UInt8](length=4, fill=0)
     class_sets(_p(pt), 2, 2, CLASS_LAC, LAST_TRUE, 0.0, 0, lac, _u8(sets))
+    _ = pt^
     require(sets[0] == 1 and sets[1] == 0, "LAC row 0: 1 - 0.625 <= 0.5, 1 - 0.375 > 0.5")
     require(sets[2] == 1 and sets[3] == 1, "LAC row 1: 1 - 0.5 <= 0.5 for both (the bound is inclusive)")
     # APS: rows [0.5, 0.25, 0.25] y=1 (rank 2, tie broken by index: cum 0.75), [0.125, 0.625, 0.25] y=0 (rank 3,
@@ -153,10 +167,14 @@ def check_split_classification() raises:
     require(raps_e.k_reg[0] == 2, "estimated k_reg = 2")
     # randomized: a fixed seed gives the same sets twice, each the True set or it without its last class
     var rnd = class_calibrate(_p(pa), _p(ya), 3, 3, CLASS_APS, -1, 0.0, LAST_RANDOMIZED, 7, _p(lv), 1)
+    _ = lv^
+    _ = pa^
+    _ = ya^
     var r1 = List[UInt8](length=6, fill=0)
     var r2 = List[UInt8](length=6, fill=0)
     class_sets(_p(ta), 2, 3, CLASS_APS, LAST_RANDOMIZED, 0.0, 7, rnd, _u8(r1))
     class_sets(_p(ta), 2, 3, CLASS_APS, LAST_RANDOMIZED, 0.0, 7, rnd, _u8(r2))
+    _ = ta^
     for i in range(6):  # small-loop(6 cells)
         require(r1[i] == r2[i], "randomized sets repeat under one seed")
     for k in range(3):  # small-loop(3 classes)
@@ -168,16 +186,22 @@ def check_metrics() raises:
     var y: List[Float64] = [1.0, 5.0]
     var iv: List[Float64] = [0.0, 2.0, 0.0, 2.0]
     var cov = regression_coverage(_p(y), 2, _p(iv), 1)
+    _ = iv^
+    _ = y^
     require(cov[0] == 0.5, "regression coverage 0.5")
     var iw: List[Float64] = [0.0, 2.0, 1.0, 2.0]
     var wid = regression_width(_p(iw), 2, 1)
+    _ = iw^
     require(wid[0] == 1.5, "mean width 1.5")
     var yc: List[Float64] = [0.0, 1.0]
     var st: List[UInt8] = [1, 0, 1, 0]
     var cc = class_coverage(_p(yc), 2, _u8(st), 2, 1)
+    _ = st^
+    _ = yc^
     require(cc[0] == 0.5, "class coverage 0.5")
     var sw: List[UInt8] = [1, 1, 1, 0]
     var cw = class_width(_u8(sw), 2, 2, 1)
+    _ = sw^
     require(cw[0] == 1.5, "mean set size 1.5")
 
 
@@ -196,6 +220,7 @@ def check_fixed_sum() raises:
         want += part
         c += 1
     require(fixed_sum(_p(v), n) == want, "fixed_sum is the chunked ascending fold")
+    _ = v^
 
 
 def check_labels() raises:
@@ -204,9 +229,13 @@ def check_labels() raises:
     var labels: List[Float64] = [7.0, -1.0, 2.5, 2.5]
     var codes = List[Float64](length=4, fill=-9.0)
     require(codes_from_labels(_p(labels), 4, _p(classes), 3, _p(codes)) == -1, "every label known")
+    _ = labels^
     require(codes[0] == 2.0 and codes[1] == 0.0 and codes[2] == 1.0 and codes[3] == 1.0, "codes")
     var bad: List[Float64] = [7.0, 3.0, 4.0]
     require(codes_from_labels(_p(bad), 3, _p(classes), 3, _p(codes)) == 1, "row 1 holds an unknown label")
+    _ = bad^
+    _ = classes^
+    _ = codes^
 
 
 def check_folds() raises:
@@ -265,14 +294,21 @@ def check_cross() raises:
     cross_run(_p(y), _p(oof), _p(folds), 4, _p(mu), 2, 1, _p(full), METHOD_MINMAX, _p(lv), 1, True, _p(out))
     require(out[0] == 9.0 and out[1] == 13.0, "minmax: [9, 13]")
     cross_run(_p(y), _p(oof), _p(folds), 4, _p(mu), 2, 1, _p(full), METHOD_BASE, _p(lv), 1, True, _p(out))
+    _ = folds^
+    _ = full^
+    _ = lv^
+    _ = oof^
+    _ = y^
     require(out[0] == 10.0 and out[1] == 12.0, "base: [10, 12]")
     var agg = List[Float64](length=1, fill=0.0)
     var three: List[Float64] = [4.0, 1.0, 2.5]
     aggregate_folds(_p(three), 1, 3, AGG_MEDIAN, _p(agg))
     require(agg[0] == 2.5, "median of three")
     aggregate_folds(_p(mu), 1, 2, AGG_MEDIAN, _p(agg))
+    _ = mu^
     require(agg[0] == 11.0, "median of two is the half-sum")
     aggregate_folds(_p(three), 1, 3, AGG_MEAN, _p(agg))
+    _ = three^
     require(agg[0] == 7.5 / 3.0, "mean in fold order")
 
 
@@ -282,6 +318,9 @@ def check_cqr() raises:
     var hi: List[Float64] = [2.0, 2.0, 2.0, 2.0]
     var y: List[Float64] = [3.0, 3.5, 1.0, 1.0]
     var cal = cqr_calibrate(_p(y), _p(lo), _p(hi), 4)
+    _ = hi^
+    _ = lo^
+    _ = y^
     require(cal.scores[0] == -3.0 and cal.scores[1] == 1.0 and cal.scores[2] == -3.5 and cal.scores[3] == 1.5,
             "the two tails' scores, row-major")
     var tl: List[Float64] = [0.0]
@@ -295,6 +334,8 @@ def check_cqr() raises:
     require(out[0] == -1.0 and out[1] == 3.0, "symmetric CQR band [-1, 3]")
     # asymmetric: one-tail level 0.75, k = ceil(3.75) = 4: Q_lo = -1 (narrows), Q_hi = 1.5: band [1, 3.5]
     cqr_intervals(_p(tl), _p(th), 1, sl, sh, ss, 4, 0.5, False, True, _p(out))
+    _ = th^
+    _ = tl^
     require(out[0] == 1.0 and out[1] == 3.5, "asymmetric CQR band [1, 3.5]")
     _ = len(cal.sorted_low)  # sl, sh and ss read them above
     _ = len(cal.sorted_high)
@@ -324,6 +365,8 @@ def check_aci() raises:
     # 1.5, so step 1 is empty (a miss), which brings alpha back to 0.5
     var e = List[Float64](length=8, fill=0.0)
     aci_run(_p(y), _p(yh), 4, 0.5, 2.0, 0, _p(e), _p(alpha))
+    _ = y^
+    _ = yh^
     require(alpha[1] == 1.5 and e[2] > 1.0e308 and e[3] < -1.0e308, "alpha >= 1: the empty interval (+inf, -inf)")
     require(alpha[2] == 0.5 and e[4] == -2.0 and e[5] == 2.0, "the miss brings alpha back")
     var counts = List[Int32](length=11, fill=0)

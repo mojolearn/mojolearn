@@ -703,6 +703,7 @@ def _design_run(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], fl
     words[21] = Int64(ints[4])
     comptime if CPU_COLUMN_BUILD:
         sig_run_host(sig_program_read(Int(words.unsafe_ptr()), len(words)))
+        _ = words^
     else:
         sig_run_device(sig_program_read(Int(words.unsafe_ptr()), len(words)))
         var hy = List[UInt64](length=n_out, fill=UInt64(7))
@@ -710,6 +711,7 @@ def _design_run(kind: Int, var x: List[Float64], n_out: Int, ints: List[Int], fl
         words[2] = Int64(Int(hy.unsafe_ptr()))
         words[6] = Int64(Int(hs.unsafe_ptr()))
         sig_run_host(sig_program_read(Int(words.unsafe_ptr()), len(words)))
+        _ = words^
         require(status[0] == hs[0], "design kind " + String(kind) + ": device vs host status")
         for i in range(n_out):  # every output word
             require(y[i] == hy[i], "design kind " + String(kind) + ": device vs host word " + String(i))

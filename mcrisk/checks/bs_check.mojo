@@ -116,9 +116,13 @@ def _columns_bs(what: Int, device: Bool) raises -> List[Float32]:
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_bs_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
+            _ = a^
+            _ = p^
             _ = len(cols)
             return dst^
     mcrisk_bs_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()))
+    _ = a^
+    _ = p^
     _ = len(cols)
     return dst^
 
@@ -144,11 +148,17 @@ def _columns_iv(device: Bool) raises -> List[Float32]:
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_iv_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+            _ = a^
+            _ = f^
+            _ = p^
             _ = len(cols)
             _ = len(prices)
             _ = len(status)
             return dst^
     mcrisk_iv_host(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
+    _ = a^
+    _ = f^
+    _ = p^
     _ = len(cols)
     _ = len(prices)
     _ = len(status)
