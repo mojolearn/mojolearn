@@ -10,7 +10,8 @@ bodies of causal/bodies.mojo; a kernel holds float64 values as UInt64 words, cor
 
 PINNED ARITHMETIC. Every product that feeds a sum is `mul` (checks/numerics.mojo `identical_mul64`, never fused into
 a neighbouring add); exp and log are the portable pair (`identical_exp64`, `identical_log64`); the square root is the
-IEEE one (`sqrtd`, a negative or NaN argument gives the one NaN word). Additions and divisions are IEEE.
+IEEE one (causal/bodies.mojo `sqrt_canon` on words, a negative or NaN argument gives the one NaN word). Additions
+and divisions are IEEE.
 
 THE FIXED FOLD. A sum over n terms is `fixed_sum`: chunks of CAUSAL_CHUNK terms, each folded ascending from 0.0 (the
 chunks are split across the host cores), then the chunk totals folded ascending in chunk order. The chunk is a
@@ -21,7 +22,6 @@ which the device column (causal/device_fold.mojo: one thread per chunk, one thre
 
 No module state.
 """
-from std.math import sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -71,14 +71,6 @@ def canon_nan(x: Float64) -> Float64:
     if x != x:
         return nan_word()
     return x
-
-
-@always_inline
-def sqrtd(x: Float64) -> Float64:
-    """The IEEE square root; a negative or NaN argument gives the one NaN word."""
-    if not (x >= 0.0):
-        return nan_word()
-    return sqrt(x)
 
 
 @always_inline

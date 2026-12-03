@@ -1634,8 +1634,9 @@ ANNOTATIONS_BY_SRC = {
     # call the preprocessing host binding's entries annotated above), so their two "owed" rows
     # went with them.
     **{(e, "bindings/_mojolearn_training_host.mojo"): ("n/a", [], _HOST_SLOT)
-       for e in ("optimizer_resident_open", "optimizer_resident_download",
-                 "optimizer_resident_upload")},
+       for e in ("optimizer_resident_open",)},
+    # Its optimizer_resident_download / _upload entries were deleted (lane prebuild-lints, 2026-12-02): no caller
+    # since the Samba removal.
     # The training binding's optimizer_resident_* entries were deleted with their registrations (lane
     # p090n-sambafix, 2026-12-01): their one caller was the native Samba owner.
 }

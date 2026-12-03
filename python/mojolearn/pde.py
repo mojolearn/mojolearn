@@ -26,8 +26,6 @@ Examples
 >>> x = np.linspace(0, 2 * np.pi, 64, endpoint=False, dtype=np.float32)
 >>> u = np.asarray(pde.heat(np.sin(x), diffusivity=1.0, dt=0.001, steps=100, dx=x[1] - x[0]))
 """
-import math
-
 from . import _backend as _pde_backend
 from . import _native_family_bridge as _pde_bridge
 
@@ -38,6 +36,8 @@ __all__ = ["heat", "advection", "wave", "shallow_water", "spectral_poisson", "sp
 # (bindings/pde_door.mojo): it reads the arguments, admits the fields and the device, and runs the solver.
 _pde_bridge.connect_bindings("_mojolearn_x_pde")
 _CONTEXT = _pde_bridge.shared_context()
+# The spectral solvers' default period, 2 pi as a literal (the same double as 2 * math.pi; no Python math import).
+_TWO_PI = 6.283185307179586
 
 
 def _connect():
@@ -245,7 +245,7 @@ def shallow_water(h, hu, hv, *, steps, dt=None, cfl=0.45, dx=1.0, dy=1.0, grav=9
     return _DOOR(_SHALLOW_WATER, (h, hu, hv, dt, cfl, steps, dx, dy, grav, bc, device), _CONTEXT)
 
 
-def spectral_poisson(f, *, length=2 * math.pi, device=None):
+def spectral_poisson(f, *, length=_TWO_PI, device=None):
     """Solve Poisson's equation ``laplacian(u) = f`` on the periodic box by the discrete Fourier transform.
 
     Each Fourier mode is divided by ``-|k|**2``; the zero mode is set to 0, so the result is the mean-free
@@ -275,7 +275,7 @@ def spectral_poisson(f, *, length=2 * math.pi, device=None):
     return _DOOR(_SPECTRAL_POISSON, (f, length, device), _CONTEXT)
 
 
-def spectral_heat(u0, *, diffusivity, t, length=2 * math.pi, device=None):
+def spectral_heat(u0, *, diffusivity, t, length=_TWO_PI, device=None):
     """Solve the heat equation on the periodic box exactly in time: each Fourier mode decays by
     ``exp(-diffusivity * |k|**2 * t)``.
 
@@ -307,7 +307,7 @@ def spectral_heat(u0, *, diffusivity, t, length=2 * math.pi, device=None):
     return _DOOR(_SPECTRAL_HEAT, (u0, diffusivity, t, length, device), _CONTEXT)
 
 
-def spectral_burgers(u0, *, viscosity, dt, steps, length=2 * math.pi, device=None):
+def spectral_burgers(u0, *, viscosity, dt, steps, length=_TWO_PI, device=None):
     """Solve the viscous Burgers equation ``u_t + u u_x = viscosity * u_xx`` on the periodic line by the
     pseudo-spectral method.
 

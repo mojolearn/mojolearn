@@ -42,7 +42,7 @@ from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
 from std.memory import bitcast
 from causal.common import (
-    F64P, WP, mul, sqrtd, fixed_sum, tasks_for, ptr64, ptri, rows_where, gather_f64, Inference, inference, nan_word,
+    F64P, WP, mul, fixed_sum, tasks_for, ptr64, ptri, rows_where, gather_f64, Inference, inference, nan_word,
 )
 from core.d64_words import D64_INF, dmul, ddiv, dfrom_int
 from causal.bodies import (

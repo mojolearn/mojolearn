@@ -60,7 +60,6 @@ the clip, the loss, the linear operations and the RMSNorm weight gradient.
 """
 
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
-from training.neural_arithmetic_profile import neural_training_profile
 from std.python import Python,PythonObject
 from core.hostptr import f32_ptr
 from bindings.residual_dropout_common_unpack import residual_dropout_args
@@ -96,7 +95,7 @@ from bindings.optimizer_public_door import (
     entry_step,
 )
 from training.host.optimizer_public_host import (
-    host_close, host_download, host_open, host_upload,
+    host_close, host_open,
 )
 
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
@@ -553,7 +552,6 @@ def neural_rng_binding(
 
 # TOMBSTONE: MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2 (NI34 chunked LM head opt-in arm; superseded by the measured IDN_SAMBA_RESIDENT_STEP) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 0bbe4a511b.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2.expdel2-25-neural.patch.
-from gemm.contract import CONTRACT_K_LEAF_MIN
 
 
 # ---- from bindings/residual_dropout_boundary_host_pack.mojo (inlined: its one importer is this file) ----
@@ -620,33 +618,10 @@ def optimizer_resident_close_host_binding(handle: PythonObject) raises -> Python
     return PythonObject(host_close(Int(py=handle)))
 
 
-def optimizer_resident_download_host_binding(
-    handle: PythonObject, m_addr: PythonObject, v_addr: PythonObject, n_total: PythonObject,
-) raises -> PythonObject:
-    """The slot's moments to host memory. Returns `n_total`."""
-    return PythonObject(host_download(Int(py=handle), Int(py=m_addr), Int(py=v_addr), Int(py=n_total)))
-
-
-def optimizer_resident_upload_host_binding(
-    handle: PythonObject, m_addr: PythonObject, v_addr: PythonObject, n_total: PythonObject,
-) raises -> PythonObject:
-    """Host memory into the slot's moments. Returns `n_total`."""
-    return PythonObject(host_upload(Int(py=handle), Int(py=m_addr), Int(py=v_addr), Int(py=n_total)))
-
-def training_experiment_profile_binding() raises -> PythonObject:
-    """Checkpoint identity for optional NI34/35/08 numerical contracts."""
-    var profile = String("baseline")
-    # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
-
-    # TOMBSTONE: MOJOLEARN_IDN_CE_TOKEN_FOLD=2 (noise) deleted 2026-10-10 by 3034789a2; code recoverable at ca25d9321.
-    if CONTRACT_K_LEAF_MIN != 128:
-        profile += "+gemm-leaf" + String(CONTRACT_K_LEAF_MIN)
-    return PythonObject(profile)
-
-
-def training_chunked_lm_head_enabled_binding() raises -> PythonObject:
-    """NI34 profile selector shared by native-host and GPU Samba wrappers."""
-    return PythonObject(False)
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
+# TOMBSTONE: MOJOLEARN_IDN_CE_TOKEN_FOLD=2 (noise) deleted 2026-10-10 by 3034789a2; code recoverable at ca25d9321.
+# TOMBSTONE: optimizer_resident_download, optimizer_resident_upload, training_chunked_lm_head_enabled, training_experiment_profile, neural_arithmetic_profile exports (dead native entries: no caller since the Samba removal (bfa2349717, 74e8849951) and the SmallMLPTrainer removal (e8d019abd5)) deleted 2026-12-02 by lane/prebuild-lints; code recoverable at 86b0e92c8e.
+# The two markers above sat inside training_experiment_profile_binding (kept, permanent record).
 
 
 def chunked_lm_head_v2_loss_binding(
@@ -687,10 +662,6 @@ def sha256_hex_binding(value: PythonObject) raises -> PythonObject:
     return sha256_hexdigest(value)
 
 
-def neural_arithmetic_profile_binding() raises -> PythonObject:
-    return PythonObject(neural_training_profile())
-
-
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_training_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -710,7 +681,6 @@ def build__mojolearn_training_host() -> PythonObject:
         var module = PythonModuleBuilder("_mojolearn_training_host")
         module.def_function[neural_primitives_api_binding]("neural_primitives_api_v1")
         module.def_function[optimizer_native_api_binding]("optimizer_native_api_v1")
-        module.def_function[neural_arithmetic_profile_binding]("neural_arithmetic_profile")
         module.def_function[sha256_hex_binding]("sha256_hex")
         module.def_function[training_host_numeric_mode_binding]("training_host_numeric_mode")
         module.def_function[training_host_vendor_binding]("training_host_vendor")
@@ -721,8 +691,6 @@ def build__mojolearn_training_host() -> PythonObject:
         module.def_function[optimizer_step_binding]("optimizer_step")
         module.def_function[optimizer_resident_open_host_binding]("optimizer_resident_open")
         module.def_function[optimizer_resident_close_host_binding]("optimizer_resident_close")
-        module.def_function[optimizer_resident_download_host_binding]("optimizer_resident_download")
-        module.def_function[optimizer_resident_upload_host_binding]("optimizer_resident_upload")
         module.def_function[ce_loss_binding]("ce_loss")
         # TOMBSTONE: clip_grad_norm, clip_pool_fault_available, optimizer_resident_copy_dev exports (dead native entries: no live caller; clip_grad_norm_ runs optimizer_door_clip) deleted 2026-10-26 by c76141c5c; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_training.patch
@@ -741,8 +709,6 @@ def build__mojolearn_training_host() -> PythonObject:
         module.def_function[neural_rng_binding]("neural_rng")
         module.def_function[chunked_lm_head_v2_loss_binding]("chunked_lm_head_v2_loss")
         module.def_function[chunked_lm_head_v2_train_binding]("chunked_lm_head_v2_train")
-        module.def_function[training_chunked_lm_head_enabled_binding]("training_chunked_lm_head_enabled")
-        module.def_function[training_experiment_profile_binding]("training_experiment_profile")
         # Native Samba callers read this image's primitive entry from the
         # table, not through the module (lane calltable-samba-mamba).
         publish_samba_training_host_primitives()

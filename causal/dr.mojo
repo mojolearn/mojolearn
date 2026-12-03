@@ -31,7 +31,7 @@ No module state.
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from causal.common import (
-    F32P, F64P, mul, sqrtd, fixed_sum, tasks_for, ptr32, ptr64, ptri, gather_rows_f32, Inference, inference,
+    F32P, F64P, mul, fixed_sum, tasks_for, ptr32, ptr64, ptri, gather_rows_f32, Inference, inference,
     nan_word, copy64, to_f32,
 )
 from causal.bodies import (

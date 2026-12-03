@@ -31,7 +31,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from std.memory import bitcast
 from causal.common import (
-    F64P, U8P, mul, sqrtd, fixed_sum, tasks_for, ptr64, ptri, Inference, inference, nan_word,
+    F64P, U8P, mul, fixed_sum, tasks_for, ptr64, ptri, Inference, inference, nan_word,
 )
 from core.d64_words import ddiv
 from causal.bodies import (

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed code moved word for word from bindings/_mojolearn_training_host.mojo."""
-from training.neural_arithmetic_profile import neural_training_profile
 from std.os import abort
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from checks.kernel_matrix import (

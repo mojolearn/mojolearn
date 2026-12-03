@@ -56,7 +56,6 @@ DEVIATIONS 1590 through 1599 are this surface's. 1590 is
 """
 
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
-from training.neural_arithmetic_profile import neural_training_profile
 from std.python import Python,PythonObject
 from std.python._cpython import GILReleased
 from core.hostptr import f32_ptr
@@ -168,19 +167,11 @@ def training_vendor_binding() raises -> PythonObject:
 # Restore: git apply experiments/removed/dead_entries_training.patch
 
 
-def clip_parallel_available_binding() raises -> PythonObject:
-    return PythonObject(1)
-
-
 def accumulate_pool_fault_available_binding() raises -> PythonObject:
     return PythonObject(accumulate_pool_fault_available())
 
 
 def accumulate_parallel_available_binding() raises -> PythonObject:
-    return PythonObject(1)
-
-
-def optimizer_parallel_available_binding() raises -> PythonObject:
     return PythonObject(1)
 
 
@@ -926,7 +917,6 @@ def neural_rng_binding(
 
 # TOMBSTONE: MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2 (record read: superseded by the measured resident Samba step, IDN_SAMBA_RESIDENT_STEP PROMOTED) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 86fbae4d17.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2.expdel2-01-base.patch
-from gemm.contract import CONTRACT_K_LEAF_MIN
 
 
 # ---- from bindings/residual_dropout_boundary_pack.mojo (inlined: its one importer is this file) ----
@@ -976,20 +966,10 @@ def residual_dropout_backward_binding(dy_addr: PythonObject,dx_addr: PythonObjec
         count = residual_dropout_device[True](ctx,xp,rp,yp,yp,args.n,args.offset,args.p,args.seed_lo,args.seed_hi,args.stream)
     return PythonObject(count)
 
-def training_experiment_profile_binding() raises -> PythonObject:
-    """Checkpoint identity for optional NI34/35/08 numerical contracts."""
-    var profile = String("baseline")
-    # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
-    # TOMBSTONE: MOJOLEARN_IDN_CE_TOKEN_FOLD=2 (noise) deleted 2026-10-10 by 3034789a2; code recoverable at ca25d9321.
-    if CONTRACT_K_LEAF_MIN != 128:
-        profile += "+gemm-leaf" + String(CONTRACT_K_LEAF_MIN)
-    return PythonObject(profile)
-
-
-def training_chunked_lm_head_enabled_binding() raises -> PythonObject:
-    """NI34 profile selector shared by native-host and GPU Samba wrappers."""
-    return PythonObject(False)
-
+# TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
+# TOMBSTONE: MOJOLEARN_IDN_CE_TOKEN_FOLD=2 (noise) deleted 2026-10-10 by 3034789a2; code recoverable at ca25d9321.
+# TOMBSTONE: clip_parallel_available, optimizer_parallel_available, training_chunked_lm_head_enabled, training_experiment_profile, neural_arithmetic_profile exports (dead native entries: no caller since the Samba removal (bfa2349717) and the SmallMLPTrainer removal (e8d019abd5)) deleted 2026-12-02 by lane/prebuild-lints; code recoverable at 86b0e92c8e.
+# The two markers above sat inside training_experiment_profile_binding (kept, permanent record).
 
 def chunked_lm_head_v2_loss_binding(
     addresses: PythonObject, params: PythonObject
@@ -1037,10 +1017,6 @@ def sha256_hex_binding(value: PythonObject) raises -> PythonObject:
     return sha256_hexdigest(value)
 
 
-def neural_arithmetic_profile_binding() raises -> PythonObject:
-    return PythonObject(neural_training_profile())
-
-
 # The module body. Its @export PyInit lives in bindings/entry/entry__mojolearn_training.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -1062,16 +1038,13 @@ def build__mojolearn_training() -> PythonObject:
         # CausalLM entry table (core/causal_lm_entry_table.mojo); the Python
         # entries remain for their other callers and the boundary tests.
         publish_causal_training_device()
-        m.def_function[neural_arithmetic_profile_binding]("neural_arithmetic_profile")
         m.def_function[sha256_hex_binding]("sha256_hex")
         m.def_function[training_vendor_binding]("training_vendor")
         m.def_function[training_numeric_mode_binding]("training_numeric_mode")
         # TOMBSTONE: clip_grad_norm, clip_pool_fault_available, optimizer_resident_copy_dev exports (dead native entries: no live caller; clip_grad_norm_ runs optimizer_door_clip) deleted 2026-10-26 by c76141c5c; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_training.patch
-        m.def_function[clip_parallel_available_binding]("clip_parallel_available")
         m.def_function[accumulate_pool_fault_available_binding]("accumulate_pool_fault_available")
         m.def_function[accumulate_parallel_available_binding]("accumulate_parallel_available")
-        m.def_function[optimizer_parallel_available_binding]("optimizer_parallel_available")
         m.def_function[optimizer_step_binding]("optimizer_step")
         comptime if IDN_TRAIN_DEV_TENSORS:
             m.def_function[train_dev_alloc_binding]("train_dev_alloc")
@@ -1116,8 +1089,6 @@ def build__mojolearn_training() -> PythonObject:
         m.def_function[neural_rng_binding]("neural_rng")
         m.def_function[chunked_lm_head_v2_loss_binding]("chunked_lm_head_v2_loss")
         m.def_function[chunked_lm_head_v2_train_binding]("chunked_lm_head_v2_train")
-        m.def_function[training_chunked_lm_head_enabled_binding]("training_chunked_lm_head_enabled")
-        m.def_function[training_experiment_profile_binding]("training_experiment_profile")
         # Native Samba callers read this image's primitive entry from the
         # table, not through the module (lane calltable-samba-mamba).
         publish_samba_training_primitives()
