@@ -1070,10 +1070,6 @@ comptime SCORE_STATUS_PURE_NODE: Int32 = 6
 """DEVIATION 216's companion (sklearn `_tree.pyx:240`): the node is PURE -- one class holds every row, Gini exactly 0 -- so it is a leaf before any candidate can win."""
 
 
-comptime SCORE_MAX_ACC_DEFAULT: Int = 16
-"""Default comptime bound on `n_acc` (classes, or 1 for regression)."""
-
-
 comptime SCORE_MAX_ROWS_EXACT: Int = 1 << 21
 """Rows in ONE NODE above which the published `Int64` Gini numerator wraps."""
 

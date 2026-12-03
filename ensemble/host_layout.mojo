@@ -37,10 +37,6 @@ from std.memory import bitcast, unsafe_memcpy
 
 from checks.numerics import ftz
 
-comptime HOST_LAYOUT_BLOCK_ROWS = 4096
-"""Rows per task. At 220 float32 features a block reads 3.4 MB of source in
-row order, so each task's strided writes stay inside its own rows."""
-
 comptime HOST_LAYOUT_SERIAL_CELLS = 1 << 20
 """Below about a million cells the pool's dispatch costs more than it saves;
 those inputs take the same loop in the calling thread."""

@@ -155,8 +155,6 @@ comptime GBDT_ORD_SENTINEL = UInt32(0xFFFFFFFF)
 comptime GBDT_ORD_WIDE_BLOCK = 1024
 #: `POINTWISE_SCORE_BLOCK` (`pointwise_scores.mojo:278`).
 comptime GBDT_ORD_SCORE_BLOCK = 128
-#: `STATS_BLOCK` (`partitions_reduce.mojo`) and the pinned sm count.
-comptime GBDT_ORD_STATS_BLOCK = 512
 comptime GBDT_ORD_PINNED_SM = 32
 #: `PW_HB_BLOCK` under IDENTICAL (`block_size_for[K_POINTWISE_HIST_2_HALF_BYTE]`:
 #: the 32 KB floor over 16 floats x 4 bytes).

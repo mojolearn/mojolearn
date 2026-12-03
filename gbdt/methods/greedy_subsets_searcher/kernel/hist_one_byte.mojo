@@ -131,17 +131,6 @@ comptime LOAD_SIZE = 4
 #: `loadSize * N`, the points one thread takes per iteration.
 comptime POINTS_PER_ITER = UNROLL * LOAD_SIZE
 
-#: The `hist_smem_mode_for` matrix row, cached the way
-#: `hist_2_one_byte_base.mojo` caches it as `HIST2_SMEM_MODE`. It is ONE
-#: row for the whole one-byte family: both families take 32 floats of
-#: shared memory per thread, so Apple's 32 KB wall and the measured 1.94x
-#: of the 2-warp-shared Int32 slice (scratchpad `histshare_probe.mojo`)
-#: apply to the PASS kernels exactly as they applied to hist_2.
-comptime ONE_BYTE_SMEM_MODE = hist_smem_mode_for[
-    TARGET_COLUMN, BUILD_MODE == NUMERIC_IDENTICAL
-]()
-
-
 def one_byte_block_size[smem_mode: Int]() -> Int:
     """The PASS family's block, per accumulation mode.
 

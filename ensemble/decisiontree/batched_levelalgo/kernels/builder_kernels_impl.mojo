@@ -531,10 +531,6 @@ build default; its forests move run to run and its build gate refuses).
 
 # TOMBSTONE: MOJOLEARN_RF_SMALL_NODE_1024 (DROPPED-noise) deleted 2026-10-03 by baa477878; code recoverable at baa477878^.
 # Restore: git apply experiments/removed/MOJOLEARN_RF_SMALL_NODE_1024.patch; record in docs/TOMBSTONES.md.
-comptime SMALL_NODE_ROWS = 256 if is_defined[
-    "MOJOLEARN_RF_SMALL_NODE_256"
-]() else 4096
-"""The largest node `small_node_split_kernel` takes."""
 
 comptime IDN_RF_HIST_ZERO = (
     BUILD_MODE == NUMERIC_IDENTICAL

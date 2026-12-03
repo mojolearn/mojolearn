@@ -200,11 +200,6 @@ def hist2_smem_slots[smem_mode: Int]() -> Int:
         return block * hist_floats_per_thread_for[K_HIST_2_ONE_BYTE]()
 
 
-#: The default-mode values, kept under their old names for readers and for
-#: `hist2_check`. Everything inside the kernels reads the mode-parameterized
-#: functions instead, so both modes can coexist in one binary.
-comptime HIST2_BLOCK_SIZE = hist2_block_size[HIST2_SMEM_MODE]()
-comptime HIST2_HIST_SIZE = hist2_smem_slots[HIST2_SMEM_MODE]()
 
 #: `Unroll(ECIndexLoadType)` (`hist_2_one_byte_base.cuh:28-35`): 1 below
 #: Volta, 2 at or above. The modern side, per the module docstring.

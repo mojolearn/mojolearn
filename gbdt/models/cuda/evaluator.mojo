@@ -108,7 +108,6 @@ from max.gpu.sync import barrier
 #: `evaluator.cu:47-53`, their constants verbatim.
 comptime EVAL_OBJECTS_PER_THREAD = 4
 comptime EVAL_TREE_SUB_BLOCK_WIDTH = 8
-comptime EVAL_EXT_TREE_BLOCK_WIDTH = 128
 comptime EVAL_QUANT_DOC_BLOCK = 256
 comptime EVAL_BLOCK_WIDTH = 256
 comptime EVAL_DOC_BLOCK_SIZE = EVAL_BLOCK_WIDTH // EVAL_TREE_SUB_BLOCK_WIDTH

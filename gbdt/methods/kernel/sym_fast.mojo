@@ -13,11 +13,6 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 
 
-#: the FAST + Apple guard every switch below is inside
-comptime SYM_FAST_APPLE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-)
-
 # TOMBSTONE: MOJOLEARN_SYM_HIST_ALL (NEUTRAL: rab4-symhist istella -0.1%, taxi -0.2%) umbrella of SORT_SWAP +
 # RESOLVE_BLOCK deleted 2026-11-15 by lane/expdel-05-trees; code recoverable at 24c9108159.
 # Restore: git apply experiments/removed/MOJOLEARN_SYM_HIST_ALL.patch

@@ -175,10 +175,6 @@ comptime BORDER_SLAB = 256
 
 comptime RESIDENT_SABOTAGE = is_defined["MOJOLEARN_GBDT_RESIDENT_SABOTAGE"]()
 
-#: a staging or pair task takes at least this many rows, so a small
-#: fixture does not fan out
-comptime STAGE_MIN_ROWS_PER_TASK = 4096
-
 #: The identity gate's control for `gbdt_sigmoid_pair`, honored on the
 #: resident pair path too so that column keeps its reach over the GPU
 #: proba cells (`bindings/_mojolearn_gbdt.mojo::GBDT_PAIR_SABOTAGE`).

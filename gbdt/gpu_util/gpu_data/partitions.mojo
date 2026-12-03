@@ -137,27 +137,3 @@ struct DataPartition(Copyable, Movable):
     def empty() -> Self:
         return Self(0, 0)
 
-
-@fieldwise_init
-struct FeatureInBlock(Copyable, Movable):
-    """`TFeatureInBlock`, the per-feature descriptor the histogram kernel reads.
-
-    Implemented from its use sites in `hist_binary.cu` and
-    `compute_hist_loop_two_stats.cuh` rather than from a header, so the field
-    set is what those kernels actually touch:
-
-    - `compressed_index_offset`: where this feature's group starts in the
-      compressed index.
-    - `folds`: how many folds the feature uses. `folds == 0` means the
-      feature is absent from this block, and the kernels test it before
-      writing anything.
-    - `fold_offset_in_group`: where this feature's bins start in the flat
-      per-leaf histogram the scorer reads.
-    - `bin_count`: `folds`, kept separately because the writeback loop bounds
-      on it.
-    """
-
-    var compressed_index_offset: UInt32
-    var folds: UInt32
-    var fold_offset_in_group: UInt32
-    var bin_count: UInt32

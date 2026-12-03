@@ -46,13 +46,6 @@ from gbdt.methods.greedy_subsets_searcher.split_properties_helper import (
 )
 
 
-#: One step of a level, in the order it must run.
-comptime STEP_BUILD_HISTOGRAMS = 0
-comptime STEP_SUBTRACT_SIBLINGS = 1
-comptime STEP_SCAN_BINS = 2
-comptime STEP_COMPUTE_SCORES = 3
-comptime STEP_SPLIT_POINTS = 4
-comptime STEP_REORDER = 5
 
 
 @fieldwise_init

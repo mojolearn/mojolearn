@@ -25692,3 +25692,14 @@ for its owed L40S A/B, under four weeks); `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` no 
 - Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
 - Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch`, then delete the `MOJOLEARN_2710_TENSOR_ACC_DEAD` refusal in `core/experiment_guards_trees.mojo`.
 - Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+### MOJOLEARN_RF_SMALL_NODE_256 (purge-trees)
+
+- What it tried: Random forest `small_node_split_kernel` node bound 256 instead of 4096 (`SMALL_NODE_ROWS`).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: inert: `SMALL_NODE_ROWS` was read by nothing, so the define never acted; no A/B. Bits unchanged.
+- Deleted by: lane/purge-trees (dead-code pass), 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch`.
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch`, then delete the refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+- Also removed in the same pass (lane/purge-trees, dead code, no define): `gbdt/methods/leaves_estimation/bin_keyed_stats.mojo`, the
+  kernel module of `MOJOLEARN_TREES_CTR_SORTFREE_SUMS` (deleted 2026-11-15) that nothing imported any more.

@@ -810,6 +810,8 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_GBDT_FUSED_COPY_OFF"](), "removed 2026-12-03 (lane/purge-trees): GBDT_FUSED_COPY_OFF is gone: an old path beside the default with no A/B in four weeks; code at c5085ac112; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch"
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch
     comptime assert not is_defined["MOJOLEARN_2710_TENSOR_ACC_DEAD"](), "removed 2026-12-03 (lane/purge-trees): 2710_TENSOR_ACC_DEAD is gone: an old path beside the default with no A/B in four weeks; code at c5085ac112; restore: ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch"
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SMALL_NODE_256.purge-trees.patch
+    comptime assert not is_defined["MOJOLEARN_RF_SMALL_NODE_256"](), "removed 2026-12-03 (lane/purge-trees): RF_SMALL_NODE_256 is gone: it set SMALL_NODE_ROWS, which nothing read (the arm never acted); code at c5085ac112"
     return True
 
 

@@ -119,17 +119,6 @@ it, `WriteCompressedSplit` strides the destination by it, and
 Changing it changes the on-device layout, not the occupancy.
 """
 
-comptime SPLIT_BITS_PER_KEY = 1
-"""`CompressedSize<ui64>(docCount, 2)`
-(`gpu_data/oblivious_tree_bin_builder.cpp:95`) -> `IntLog2(2) == 1`. A split
-is one bit.
-
-`NCB::IntLog2` is `ceil(log2(v))` (`libs/helpers/math_utils.h:14-16`), the
-same CEIL that once cost a day when it was read as
-floor. At two unique values ceil and floor agree, so this constant is not
-where that trap lives -- it is recorded because the SPELLING is the same.
-"""
-
 comptime KEYS_PER_STORAGE = 64
 """`KeysPerStorageType = sizeof(TStorageType) * 8 / bitsPerKey`
 (`compression_helper.cuh:44`) = 64 / 1."""
