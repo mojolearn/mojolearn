@@ -29,3 +29,16 @@ comptime FAST_SHAP_TABLE = FAST_BUILD
 #: FP32 accumulation; only the in-chunk add order (`fast` bits) moves. Off Apple: Apple keeps the M3-measured
 #: round (EXP:104) as it is.
 comptime FAST_DART_LEAF_ATOMIC = FAST_BUILD and not TARGET_HAS_APPLE_GPU
+
+# ---- lane tier-sep-trees (2026-12-02): care-2-trees' agnostic-explainer gates, moved here from
+# xtrees/agnostic_device.mojo so that file carries only an import and one `or` term per switch ----
+
+#: `AGN_IDN_SYN_POOL` (agnostic_device.mojo): Kernel/Permutation SHAP reuse one synthetic-matrix pool instead
+#: of a 100-400 MB device allocation per chunk (bit-inert buffer plumbing; lane care-2-trees). Off Apple: Apple
+#: fast keeps its own `KSHAP_FAST_BATCH` pool handling.
+comptime FAST_AGN_SYN_POOL = FAST_BUILD and not TARGET_HAS_APPLE_GPU
+
+#: `AGN_IDN_DEVICE_MODEL` (agnostic_device.mojo): the explained library forest is evaluated on the device per
+#: node instead of building, downloading and re-predicting the synthetic matrix per chunk (lane care-2-trees).
+#: Same trees and leaves; the forest's own predict may fold its trees in another order in `fast`. Off Apple.
+comptime FAST_AGN_DEVICE_MODEL = FAST_BUILD and not TARGET_HAS_APPLE_GPU

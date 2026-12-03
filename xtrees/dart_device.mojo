@@ -530,18 +530,23 @@ def dart_add(
             _u16(sess[].nodes), _i(sess[].bad),
             grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1),
         )
-        if m > 0:
-            n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
-            var rsub = sess[].rows.create_sub_buffer[DType.int32](0, m)
-            ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
         comptime if FAST_DART_LEAF_ATOMIC:
-            # fast NVIDIA/AMD (dart_leaf_sum_fast.mojo): one pass over the rows / bag list, atomics per cell
+            # fast NVIDIA/AMD (dart_leaf_sum_fast.mojo): one pass over the rows / bag list, atomics per cell.
+            # lane tier-sep-trees (2026-12-02): the bag-row copy is repeated here so the identical branch below
+            # is the pre-fast block verbatim (one indent level), not a restructured copy of it.
+            if m > 0:
+                n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
+                var rsub = sess[].rows.create_sub_buffer[DType.int32](0, m)
+                ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
             dart_leaf_sums_fast(
                 ctx, _f(sess[].part), n, m, n_nodes, n_chunks, row_off, class_off, _i(sess[].rows),
                 _u16(sess[].nodes), _f(sess[].target), _f(sess[].h), _i(sess[].bad),
             )
         else:
             if m > 0:
+                n_chunks = (m + DART_CHUNK - 1) // DART_CHUNK
+                var rsub = sess[].rows.create_sub_buffer[DType.int32](0, m)
+                ctx.enqueue_copy(dst_buf=rsub, src_ptr=I32P(unsafe_from_address=rows_addr))
                 var units = n_nodes * n_chunks
                 ctx.enqueue_function[dart_leaf_sum_rows_kernel](
                     Int64(units), Int64(n), Int64(m), Int32(n_nodes), row_off, class_off, _i(sess[].rows),
