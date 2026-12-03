@@ -98,6 +98,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import bincache  # noqa: E402  the build's own Mojo import resolver
 from boundary_keys_plain import plain as _keys_plain  # noqa: E402  held-key doors read in their by-name form
 import door_routes as _door_routes  # noqa: E402  the classical doors' integer branches by operation name
+import fast_only_modules as _fast_only_modules  # noqa: E402  modules no identical build can feel
 from mojo_registrations import registered_functions as _registered_functions_uncached, sole_registration
 from import_metadata_effects import metadata_only_call
 PKG = os.path.join("python", "mojolearn")
@@ -12658,6 +12659,20 @@ def select(paths, ref=None, sources=None, backend=None, stop_when=None):
             reasons[path] = ("docstrings and comments only: the module's code is IDENTICAL to "
                              f"{ref} once docstrings are stripped, so it cannot move a lane body")
             continue
+        if ref and path.endswith(".mojo"):
+            # FAST-ONLY DECISION MODULES (lane tier-sep-classical, 2026-12-02): every lane records an identical
+            # build (FAST_BUILD False), where each constant of a proven module is False before and after the
+            # edit. The proof fails closed (tools/fast_only_modules.py); a shared file that changed its gate
+            # beside it is attributed on its own.
+            try:
+                new_text = _read(path)
+            except OSError:
+                new_text = None
+            why_fast = _fast_only_modules.fast_only_change(_git_show(ref, path), new_text)
+            if why_fast:
+                inert.append(path)
+                reasons[path] = why_fast
+                continue
         if ref and path == "bindings/merged_groups.json":
             grouped = merged_group_lanes(ref, path, rev)
             if grouped is not None:
