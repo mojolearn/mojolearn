@@ -622,6 +622,15 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   vendor. A family with any changed binding is rebuilt and recorded whole, on every device.
 - Cross-vendor agreement is always checked in full, over the new records and the kept ones together. A lane
   whose newest result is bad is fixed in code, then recorded.
+- **Verification runs only on what changed, and only for `identical` (Andrew, 2026-12-03).** The cross-vendor
+  verification exists for the `identical` contract; `fast` is never cross-vendor verified (it is judged on speed and
+  quality). A release verifies only the `identical` lanes whose content changed, as decided by code; everything else
+  keeps its records. So `fast` and `identical` are separated everywhere: `fast` code lives in fast-only files and is
+  reached only through compile-time gates that are false in an `identical` build, `identical` bodies are never edited
+  for a `fast` change, and `fast` never borrows an `identical` route to save work (it takes its own, faster form:
+  numerics `identical` cannot use, relaxed orders, atomics, matrix units). A change confined to `fast` changes no
+  `identical` lane's key and triggers no `identical` re-record; a tool that would re-verify `identical` for a
+  fast-only change is a defect in the tool.
 - Andrew says when it is time to release (2026-11-09). No agent starts, schedules or proposes a release
   date. 0.9.0 is not rushed: the fixes matter most. The Python-at-the-boundary rollout
   (`docs/plans/PYTHON_AT_THE_BOUNDARY.md`: Python objects only in the unpack and pack files of each
