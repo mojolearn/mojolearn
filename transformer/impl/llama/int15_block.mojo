@@ -73,16 +73,14 @@ from core.numeric_profile_parts import NP_PART_SCORES, np_part_on
 # dispatches that kernel with Lane C's epilogue fused; every other shape
 # keeps the reference plan measured above. Same bits (W-13); the resident
 # gate (tools/lowbit_default/resident_gate.py) holds the model to it.
-comptime LLAMA_INT15_TUNED = INT15_TUNED_AVAILABLE and is_defined[
-    "MOJOLEARN_LLAMA_INT15_TUNED"
-]()
+# TOMBSTONE: MOJOLEARN_LLAMA_INT15_TUNED (LOSER: the tuned plan was not faster on any box, 4090 noise, H100 0.71-0.72 vs 0.64-0.68,
+# MI325X 0.93-0.94 vs 0.85-0.89 of fp32_v1) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_LLAMA_INT15_TUNED.purge-neural.patch
 comptime LLAMA_INT15_DECODE_TUNED = INT15_TUNED_AVAILABLE and INT8_DECODE_AVAILABLE
 
 
 def llama_int15_plan_name() -> String:
-    comptime if LLAMA_INT15_TUNED:
-        return "tuned"
-    elif LLAMA_INT15_DECODE_TUNED:
+    comptime if LLAMA_INT15_DECODE_TUNED:
         return "reference, tuned at m <= " + String(INT8_DECODE_MAX_M)
     else:
         return "reference"
@@ -103,9 +101,7 @@ def _llama_int15_gemm(
     k: Int,
 ) raises:
     """The plan choice above, one place for the projections and S11."""
-    comptime if LLAMA_INT15_TUNED:
-        identical_gemm_int15_tuned_into(ctx, c, ah, al, ea, bh, bl, eb, sums, m, n, k)
-    elif LLAMA_INT15_DECODE_TUNED:
+    comptime if LLAMA_INT15_DECODE_TUNED:
         if m <= INT8_DECODE_MAX_M:
             identical_gemm_int15_tuned_into(ctx, c, ah, al, ea, bh, bl, eb, sums, m, n, k)
         else:

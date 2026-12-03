@@ -47,8 +47,7 @@ comptime _IDN_MAMBA_DEVICE = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_MAMBA_DEVICE)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
 )
-#: IDN_MAMBA_ALLOC_NOWAIT (default ON; `-D MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF`
-#: restores main): `mamba_zeros` and
+#: IDN_MAMBA_ALLOC_NOWAIT (default ON): `mamba_zeros` and
 #: `mamba_scratch` return without waiting for their fill. The buffer is
 #: returned to its owner and the fill is ahead of every reader on the same
 #: in-order context, so the wait ordered nothing; it was one host round trip
@@ -56,36 +55,30 @@ comptime _IDN_MAMBA_DEVICE = (
 #: serve (the prefill sessions, the Mamba-2 and Mamba-3 backward: about
 #: forty to sixty waits per call). The poison build's guarded fill keeps its
 #: wait.
-comptime IDN_MAMBA_ALLOC_NOWAIT = _IDN_MAMBA_DEVICE and not is_defined[
-    "MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF"
-]()
-#: lane/fam2-lm (2026-10-04) IDN_MAMBA3_REPORTS_ON_REQUEST (default ON;
-#: `-D MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF`
-#: restores the refusal of a null report address): the Mamba-3 prefill
+# TOMBSTONE: MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF (old path beside the default; no A/B recorded in four weeks; plumbing, no bit moves) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF.purge-neural.patch
+comptime IDN_MAMBA_ALLOC_NOWAIT = _IDN_MAMBA_DEVICE
+#: lane/fam2-lm (2026-10-04) IDN_MAMBA3_REPORTS_ON_REQUEST (default ON): the Mamba-3 prefill
 #: session forward downloads a report (h_last, k_last, v_last, theta_last)
 #: only where the caller passed an address for it. A stack forward (Samba)
 #: reads none of them, and h_last alone is B * H * 64 * 128 floats per layer
 #: per call. The device computes the same stages either way; y is unchanged.
-comptime IDN_MAMBA3_REPORTS_ON_REQUEST = _IDN_MAMBA_DEVICE and not is_defined[
-    "MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF"
-]()
-#: lane/fam2-lm (2026-10-04) IDN_M3_SESSION_STAGE_REUSE (default ON;
-#: `-D MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF`
-#: rebuilds per call): a Mamba-3 prefill session forward at the (B, L,
+# TOMBSTONE: MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF (old path beside the default; no A/B recorded in four weeks; plumbing, y unchanged) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF.purge-neural.patch
+comptime IDN_MAMBA3_REPORTS_ON_REQUEST = _IDN_MAMBA_DEVICE
+#: lane/fam2-lm (2026-10-04) IDN_M3_SESSION_STAGE_REUSE (default ON): a Mamba-3 prefill session forward at the (B, L,
 #: d_model) of the stages it retained refills those 43 buffers with zeros
 #: instead of freeing them and allocating 43 new ones. The forward starts
 #: from the same zeros, so no bit moves.
-comptime IDN_M3_SESSION_STAGE_REUSE = _IDN_MAMBA_DEVICE and not is_defined[
-    "MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF"
-]()
+# TOMBSTONE: MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF (old path beside the default; no A/B recorded in four weeks; plumbing, no bit moves) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF.purge-neural.patch
+comptime IDN_M3_SESSION_STAGE_REUSE = _IDN_MAMBA_DEVICE
 # TOMBSTONE: MOJOLEARN_IDN_MAMBA_ARENA_OFF (unmeasured old path beside the IDENTICAL arena default) deleted 2026-11-15 by lane/expdel2-27-neural; code recoverable at e437e599e6.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_MAMBA_ARENA_OFF.patch
 comptime IDN_MAMBA_ARENA = _IDN_MAMBA_DEVICE
 # TOMBSTONE: MOJOLEARN_IDN_MAMBA_DEVICE_REFUSAL_OFF (dead switch: it changed no route since cpu3-seq made the device refusal
 # mandatory on every device column) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
-#: lane nr-mamba (2026-10-04, roadmap B2) IDN_MAMBA_CONV_CELL (default ON;
-#: `-D MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF`
-#: restores main): the Mamba-1 and Mamba-2 causal depthwise conv + SiLU
+#: lane nr-mamba (2026-10-04, roadmap B2) IDN_MAMBA_CONV_CELL (default ON): the Mamba-1 and Mamba-2 causal depthwise conv + SiLU
 #: launch one thread per (batch, position, channel) instead of one thread per
 #: (batch, channel) walking the sequence. Every output cell is the same
 #: bias-seeded four-tap fma chain over the same inputs (no recurrence), so no
@@ -98,10 +91,9 @@ comptime IDN_MAMBA_ARENA = _IDN_MAMBA_DEVICE
 # Preserve established default ON; representative fixtures add no new
 # full-workload promotion. Evidence: overnight-ab-20261006/{amd,nvidia}
 # normalized measurement receipts, I09.
-comptime IDN_MAMBA_CONV_CELL = _IDN_MAMBA_DEVICE and not is_defined[
-    # Existing default is retained after scoped cross-vendor measurements.
-    "MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF"
-]()
+# TOMBSTONE: MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF (old path beside the default; decided A/B I09: the cell kernel won on both vendors, L40S 0.788/0.775, MI325X 0.813/0.810) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF.purge-neural.patch
+comptime IDN_MAMBA_CONV_CELL = _IDN_MAMBA_DEVICE
 #: lane nr-mamba (2026-10-04, roadmap B1) IDN_M2_SSD_TILES (default ON where
 #: the 20,480-byte shared page fits the column): the Mamba-2 SSD Y_diag (S13/S14) and C_state (S16) cells and the
 #: backward's ydiag/xd reverse as threadgroup tiles. M = G o L is formed once

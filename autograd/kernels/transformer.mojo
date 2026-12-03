@@ -408,31 +408,15 @@ comptime BWD_ANY_SABOTAGE = (
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_LMGRAD_ALL.patch
 # Deleted again 2026-12-03 by lane/purge-neural after its 2026-11-15 restore (never measured in four weeks); code recoverable at c5085ac112; restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFN_LM_ALL.purge-neural.patch
 
-#: Evidence-only control for pricing the pre-fusion RMSNorm backward. A
-#: normal build never defines it. Sabotage builds also retain the split
-#: spelling so each altered seam remains independently localized.
-comptime BWD_NORM_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM_SPLIT_TRIAL"
-]()
-comptime BWD_NORM_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM_FUSED_TRIAL"
-]()
+# TOMBSTONE: MOJOLEARN_BWD_NORM_SPLIT_TRIAL, MOJOLEARN_BWD_NORM_FUSED_TRIAL, MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL,
+# MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL, MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL, MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL (trial arms
+# forcing the split or the fused block-backward forms; no A/B recorded in four weeks) deleted 2026-12-03 by
+# lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_BWD_NORM_LEGACY_SHAPE_RULE (old exact-size dispatch B arm, no A/B recorded) deleted 2026-11-15
 # by lane/expdel2-24-neural; code recoverable at e7e660e1bc.
 # Restore: git apply experiments/removed/MOJOLEARN_BWD_NORM_LEGACY_SHAPE_RULE.patch
 
-comptime BWD_NORM2_RESIDUAL_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM2_RESIDUAL_SPLIT_TRIAL"
-]()
-comptime BWD_NORM2_RESIDUAL_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_NORM2_RESIDUAL_FUSED_TRIAL"
-]()
-comptime BWD_GATED_SILU_SPLIT_TRIAL = is_defined[
-    "MOJOLEARN_BWD_GATED_SILU_SPLIT_TRIAL"
-]()
-comptime BWD_GATED_SILU_FUSED_TRIAL = is_defined[
-    "MOJOLEARN_BWD_GATED_SILU_FUSED_TRIAL"
-]()
 #: lane ag-transformer: whether stages 4-6 run fused, read by the autograd
 #: SwiGLU rule (`autograd/rules_transformer.mojo`); the hand walk that once
 #: spelled it inline is deleted (docs/TOMBSTONES.md).
@@ -442,10 +426,8 @@ comptime BWD_FUSE_GATED_SILU = (
         TARGET_COLUMN == COLUMN_APPLE
         or TARGET_COLUMN == COLUMN_NVIDIA
         or TARGET_COLUMN == COLUMN_AMD
-        or BWD_GATED_SILU_FUSED_TRIAL
     )
     and not BWD_ANY_SABOTAGE
-    and not BWD_GATED_SILU_SPLIT_TRIAL
 )
 #: lane ag-pass1-launches: whether stages 10-13 run the fused residual, read
 #: by the autograd RMSNorm rule (`autograd/rules_transformer.mojo`); the hand
@@ -456,9 +438,7 @@ comptime BWD_FUSE_NORM2_RESIDUAL = (
         TARGET_COLUMN == COLUMN_APPLE
         or TARGET_COLUMN == COLUMN_NVIDIA
         or TARGET_COLUMN == COLUMN_AMD
-        or BWD_NORM2_RESIDUAL_FUSED_TRIAL
     )
-    and not BWD_NORM2_RESIDUAL_SPLIT_TRIAL
 )
 
 
@@ -2969,9 +2949,6 @@ def _bwd_rms_norm_kernels[which: Int](
     (DEVIATION 851 becoming DEVIATION 1410). Its `k'` is `M`, THE TOKEN
     COUNT, so this output is not batch-composition invariant and the gate
     asserts that it MOVES."""
-    comptime assert not (BWD_NORM_SPLIT_TRIAL and BWD_NORM_FUSED_TRIAL), (
-        "RMSNorm backward trial cannot force both split and fused paths"
-    )
     # DEVIATION 2630: `which` picks this call site's timer names at
     # compile time (1 the input norm, 2 the post-attention norm, 0 any
     # other caller) and nothing else; the ticks exist only under
@@ -2999,7 +2976,6 @@ def _bwd_rms_norm_kernels[which: Int](
     step_count_launch()
     comptime if (
         BWD_ANY_SABOTAGE
-        or BWD_NORM_SPLIT_TRIAL
         or GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
     ):
         ctx.enqueue_function[bwd_norm_dh_kernel](
@@ -3026,12 +3002,9 @@ def _bwd_rms_norm_kernels[which: Int](
         # shape or feature threshold. Unknown hardware conservatively splits.
         # No timing qualification is implied by removing the old size rule.
         var use_fused = False
-        comptime if BWD_NORM_FUSED_TRIAL:
-            use_fused = True  # explicit experiment really forces the row owner
-        else:
-            # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
-            var units = attn_device_units(ctx)
-            use_fused = units > 0 and dot_blocks >= 2 * units
+        # MOJOLEARN_IDN_ALL_OFF's term removed 2026-11-15 (lane/expdel2-24-neural, see the TOMBSTONE above).
+        var units = attn_device_units(ctx)
+        use_fused = units > 0 and dot_blocks >= 2 * units
         if use_fused:
             ctx.enqueue_function[bwd_norm_dh_dot_kernel](
                 dh.unsafe_ptr(), dot_out.unsafe_ptr(), rstd.unsafe_ptr(),

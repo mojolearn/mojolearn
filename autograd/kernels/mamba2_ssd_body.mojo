@@ -82,9 +82,9 @@ from core.neural_fast_nvamd import NF_M2_BWD_CELL  # lane fast-3-neural: the NVI
 from core.neural_fast_nvamd import NF_FAST_EXP  # lane fast-4-neural: the NVIDIA/AMD `fast` set's hardware exp2
 from core.neural_fast_math import fast_exp
 comptime IDN_M2_BWD_CELL = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_M2_BWD_CELL)
-comptime IDN_M2_BWD_FOLD_TILED = IDN_M2_BWD_CELL and not is_defined[
-    "MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF"
-]()
+# TOMBSTONE: MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF (old path beside the default; no A/B recorded in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF.purge-neural.patch
+comptime IDN_M2_BWD_FOLD_TILED = IDN_M2_BWD_CELL
 comptime M2_BWD_FOLD_ROWS = 256
 
 

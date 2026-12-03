@@ -1785,14 +1785,15 @@ def _attn_speculative() -> Bool:
 
     A build constant since lane envgate-neural-lm (2026-11-15): it was a
     getenv per attention launcher call (forward, twice a layer per step).
-    The column defaults are unchanged; `-D MOJOLEARN_ATTN_SPECULATIVE` is the
-    NVIDIA/AMD B arm and `-D MOJOLEARN_ATTN_SPECULATIVE_OFF` the Apple one."""
+    The column defaults are unchanged; `-D MOJOLEARN_ATTN_SPECULATIVE_OFF` is
+    the Apple B arm."""
     return ATTN_SPECULATIVE
 
 
-comptime ATTN_SPECULATIVE = is_defined["MOJOLEARN_ATTN_SPECULATIVE"]() or (
-    TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_ATTN_SPECULATIVE_OFF"]()
-)
+# TOMBSTONE: MOJOLEARN_ATTN_SPECULATIVE (the NVIDIA/AMD opt-in arm: L40S toggle sweep 0.99-1.00, noise; never promoted)
+# deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_SPECULATIVE.purge-neural.patch
+comptime ATTN_SPECULATIVE = TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_ATTN_SPECULATIVE_OFF"]()
 """See `_attn_speculative`: on for the Apple column, off on NVIDIA and AMD."""
 
 

@@ -1629,20 +1629,21 @@ def _byte_layer_sync() -> Bool:
     layer. ON on NVIDIA and AMD in both modes (measured: the no-wait form
     lost, see the tombstone below) and OFF on the Apple column
     (lane/neural-pass43, 2026-10-01: a Metal wait with a readback costs
-    about 0.2 ms on the M4 and more on the M3 Ultra;
-    `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` restores them there); the step's
+    about 0.2 ms on the M4 and more on the M3 Ultra); the step's
     `step.*` timing ticks read the same either way.
 
     A build constant since lane envgate-neural-lm (2026-11-15): it was a
-    getenv per layer per step. B arm `-D MOJOLEARN_BYTE_LM_LAYER_SYNC` on
-    Apple (docs/apple-fast/EXPERIMENTS.md)."""
+    getenv per layer per step."""
     return BYTE_LM_LAYER_SYNC
 
 
 # TOMBSTONE: MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF (old path LOSER: no host wait per layer on NVIDIA / AMD; NV L40S lm-forward 19.29 -> 22.57 ms, 1.17; lm-train-step 1.00) deleted 2026-11-24 by lane/ab-outcome-3 (o3-nseq); code recoverable at dce0be4f4f.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch
 # (the no-wait form stays the Apple column's default; only the NVIDIA / AMD switch went.)
-comptime BYTE_LM_LAYER_SYNC = is_defined["MOJOLEARN_BYTE_LM_LAYER_SYNC"]() or TARGET_COLUMN != COLUMN_APPLE
+# TOMBSTONE: MOJOLEARN_BYTE_LM_LAYER_SYNC (the Apple B arm: a host wait after each layer; RUN OWED, no A/B recorded in four
+# weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC.purge-neural.patch
+comptime BYTE_LM_LAYER_SYNC = TARGET_COLUMN != COLUMN_APPLE
 """See `_byte_layer_sync`: on for NVIDIA and AMD, off on Apple."""
 
 
@@ -2060,24 +2061,10 @@ def _byte_glue_update(ctx: DeviceContext, mut tr: ByteTrainer, next_step: Int, a
     if out_of_place:
         tr.buffers.flags_before = tr.buffers.buf_initialized.copy()
         tr.shadow_step = tr.completed_steps
+    # TOMBSTONE: MOJOLEARN_TRAIN_LIVE_STATUS (I10: NV L40S 0.960 and AMD MI325X 0.993 on one synthetic step, never
+    # promoted; no A/B on the board rows in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRAIN_LIVE_STATUS.purge-neural.patch
     var use_live_status = False
-    # I10 sourcecbcc8dcd3303 (2026-10-06) L40S scoped WIN: live/base0.960,
-    # 1.601/1.667ms for one resident byte-training step (34944parameters,
-    # B2,L32,d_model32,two blocks). Driver selects noshadow/OOP Adam without
-    # fault injection, admitting this distinct status path. One same-process
-    # warmup/score; accepted identity reused, no additional validation.
-    # Matching MI325X3.066/3.087ms gives live/base0.993 (near-neutral small gain).
-    # Both paired receipts share frozen source, per-vendor machine and case;
-    # full application qualification remains pending. This single synthetic
-    # step does not justify promotion: live status stays default OFF.
-    # Evidence: experiments/performance_ideas/measurements/20261006/index.json,
-    # I10 AMD/NVIDIA; retained per-arm binary hashes and raw capture paths.
-    comptime if (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                and is_defined["MOJOLEARN_TRAIN_LIVE_STATUS"]()):
-        # This mechanism changes scheduling only on the existing admitted
-        # OOP Adam path. Fault builds keep the required post-fault scan;
-        # the path already refuses fault injection before it changes state.
-        use_live_status = out_of_place and not BYTE_LM_FAULT_INJECT
     var live = List[DeviceBuffer[DType.int32]]()
     if use_live_status:
         live.append(ctx.enqueue_create_buffer[DType.int32](4))

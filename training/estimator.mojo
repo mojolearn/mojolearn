@@ -96,7 +96,6 @@ from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from training.maximize import maximize_negate
 from std.sys.compile import is_defined
-from std.sys.defines import get_defined_int
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, COLUMN_NVIDIA, TARGET_COLUMN
 from std.time import perf_counter_ns
 
@@ -439,28 +438,27 @@ def _scratch(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType
 # side at run time, MOJOLEARN_OPT_PIPE_FLOATS set the chunk. Now each is a
 # build constant holding the same per-column default (ROUTE-OK,
 # plan ENV_GATES_2026-11-15 (git history)); the other side is a -D arm:
-#   -D MOJOLEARN_OPT_POOL / -D MOJOLEARN_OPT_POOL_OFF    force pooled buffers on / off
-#   -D MOJOLEARN_OPT_STAGE / -D MOJOLEARN_OPT_STAGE_OFF  force the staged download on / off
-#   -D MOJOLEARN_OPT_PIPE / -D MOJOLEARN_OPT_PIPE_OFF    force the pipelined transport on / off
-#   -D MOJOLEARN_OPT_PIPE_FLOATS=<n>                     pipeline chunk in floats (n >= 1024)
+#   -D MOJOLEARN_OPT_POOL_OFF    pooled buffers off (Apple)
+#   -D MOJOLEARN_OPT_STAGE_OFF   staged download off (Apple)
+#   -D MOJOLEARN_OPT_PIPE_OFF    pipelined transport off (NVIDIA, AMD)
 # Transport choices only: no bit moves on either side.
 
 #: pooled per-handle parameter/gradient device buffers (lane neural-pass34):
 #: the Apple column by default, a fresh pair per step elsewhere. On the L40S
 #: the pooled pair read Adam's step 21 -> 25-31 ms (sgd/adamw even) while the
 #: M3 Ultra's gain came from the pool and the staged download together.
-comptime OPT_POOL_BUFFERS = (
-    TARGET_COLUMN == COLUMN_APPLE or is_defined["MOJOLEARN_OPT_POOL"]()
-) and not is_defined["MOJOLEARN_OPT_POOL_OFF"]()
+# TOMBSTONE: MOJOLEARN_OPT_POOL, MOJOLEARN_OPT_STAGE (NVIDIA/AMD opt-in arms, recorded slower on the L40S: pool 21 -> 25-31 ms,
+# staged read 20-25% slower; MI325X even), MOJOLEARN_OPT_PIPE (opt-in for Apple and the host column, never measured) and the
+# MOJOLEARN_OPT_PIPE_FLOATS chunk knob (never measured) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_POOL.purge-neural.patch
+comptime OPT_POOL_BUFFERS = TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_OPT_POOL_OFF"]()
 
 #: staged (pinned) download of the resident step (lane neural-pass26): the
 #: Apple column by default, the raw copy elsewhere. On the M3 Ultra the staged
 #: download is the lever (sgd/adam/adamw 348-363 ms raw -> 111-112 ms staged),
 #: on the L40S the raw path is faster (staged read 20-25% slower), on the
 #: MI325X they are even.
-comptime OPT_DOWNLOAD_STAGED = (
-    TARGET_COLUMN == COLUMN_APPLE or is_defined["MOJOLEARN_OPT_STAGE"]()
-) and not is_defined["MOJOLEARN_OPT_STAGE_OFF"]()
+comptime OPT_DOWNLOAD_STAGED = TARGET_COLUMN == COLUMN_APPLE and not is_defined["MOJOLEARN_OPT_STAGE_OFF"]()
 
 
 @always_inline
@@ -509,10 +507,9 @@ def _parallel_copy_out(dst: MutPointer[Float32, MutUntrackedOrigin], src: MutPoi
 # chunk i - 1 out of the other. One in-order context, so every ordering below
 # is a `ctx.synchronize()`; nothing computes here and no bit moves.
 #
-# `-D MOJOLEARN_OPT_PIPE_OFF` / `-D MOJOLEARN_OPT_PIPE` force the route
-# off/on (the A/B; default on for the NVIDIA and AMD columns, off elsewhere),
-# and `-D MOJOLEARN_OPT_PIPE_FLOATS=<n>` sets the chunk (default 2^21 floats,
-# 8 MB). Both were run-time environment reads per step until 2026-11-15.
+# `-D MOJOLEARN_OPT_PIPE_OFF` turns the route off (default on for the NVIDIA
+# and AMD columns, off elsewhere); the chunk is 2^21 floats (8 MB). Both were
+# run-time environment reads per step until 2026-11-15.
 #
 # A stage half is free when the transfer that used it last has been waited
 # for: every entry here begins with a wait (a previous call's last upload DMA
@@ -526,12 +523,11 @@ comptime _FP = MutPointer[Float32, MutUntrackedOrigin]
 
 #: the chunk, floats (default 8 MB: eight chunks for a 64 MB tensor); a size
 #: choice for any tensor, not keyed on a board shape
-comptime OPT_PIPE_FLOATS = get_defined_int["MOJOLEARN_OPT_PIPE_FLOATS", 1 << 21]()
+comptime OPT_PIPE_FLOATS = 1 << 21
 
 #: the pipelined transport: on for the NVIDIA and AMD columns, off elsewhere
 comptime OPT_PIPE_ON = (
     TARGET_COLUMN == COLUMN_NVIDIA or TARGET_COLUMN == COLUMN_AMD
-    or is_defined["MOJOLEARN_OPT_PIPE"]()
 ) and not is_defined["MOJOLEARN_OPT_PIPE_OFF"]()
 
 
@@ -545,7 +541,6 @@ def opt_pipe_on() -> Bool:
 @always_inline
 def opt_pipe_floats() -> Int:
     """The pipeline chunk in floats: the build constant OPT_PIPE_FLOATS."""
-    comptime assert OPT_PIPE_FLOATS >= 1024, "MOJOLEARN_OPT_PIPE_FLOATS must be >= 1024"
     return OPT_PIPE_FLOATS
 
 

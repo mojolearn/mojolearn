@@ -112,9 +112,7 @@ from core.causal_lm_entry_table import (
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 1e8aa88da1.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF.ab-outcome-2.patch
-#   -D MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32  fp32 sampling stream (was =1)
 #   -D MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_TRACE  route witness print (was =1)
-comptime EXPERIMENT_RESIDENT_SAMPLING_FP32 = is_defined["MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32"]()
 comptime EXPERIMENT_GENERATION_ROUTE_TRACE = is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_TRACE"]()
 
 
@@ -2846,12 +2844,10 @@ def _options(mut mods: NativeModules, mut s: GenerationHandle, options: PythonOb
     if py_type(options[0]) is not g[].bi.bool:
         raise Error("generation: greedy must be bool")
     s.greedy = Bool(py=options[0])
-    # DEFAULT OFF: this explicit stream policy changes seeded output relative
-    # to the legacy Float64 selector. Route admission never selects arithmetic.
-    # Host fallback and resident device sampling share the same compensated
-    # Float32 implementation. Cross-vendor identity/quality remain unqualified.
-    s.sampling_policy = 1 if (not s.greedy and
-        EXPERIMENT_RESIDENT_SAMPLING_FP32) else 0
+    # TOMBSTONE: MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32 (the fp32 compensated sampling stream; B arm owed, no A/B
+    # recorded in four weeks) deleted 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32.purge-neural.patch
+    s.sampling_policy = 0
     if not s.greedy and options[1] is None:
         raise Error("generation: greedy=True is the default decoding; greedy=False (sampling) requires an explicit seed")
     if options[1] is not None:
