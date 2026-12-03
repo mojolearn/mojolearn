@@ -175,7 +175,7 @@ from gbdt.overfitting_detector.overfitting_detector import (
     OD_NONE,
     od_type_from_name,
 )
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from gbdt.data.permutation import TRandom, generate_seed_for_borders
 from gbdt.gpu_data.feature_sampling import check_feature_fraction
@@ -198,20 +198,15 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 #: build and the compressed-index build (`train`'s column loop).
 
 #: lane/apple-fast-sym-feat (2026-10-03): the switches live in
-#: `gbdt/gpu_data/sym_feat_switches.mojo` (FAST + Apple only, default OFF).
-from gbdt.gpu_data.sym_feat_switches import (
-    GBDT_INDEX_PACK_DEVICE,
-    GBDT_QUANT_DEVICE,
-)
+#: `gbdt/gpu_data/sym_feat_switches.mojo` (default OFF).
+# TOMBSTONE: MOJOLEARN_GBDT_INDEX_PACK_DEVICE (EXP:170 NEUTRAL) deleted again 2026-12-03 by lane/purge-trees
+# (restored 2026-11-15 as a paused Apple fast prerequisite; `fast` is active, no exemption); code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch
+from gbdt.gpu_data.sym_feat_switches import GBDT_QUANT_DEVICE
 from gbdt.gpu_data.kernel.binarize import (
-    PACK_BLOCK,
-    PACK_BORDER_CAP,
-    PACK_DOCS,
-    PACK_MAX_ENTRIES,
     TR_MAX_GRID_Y,
     TR_ROWS_PER_PASS,
     TR_TILE,
-    pack_cindex_words_kernel,
     transpose_rows_to_columns_kernel,
 )
 from gbdt.gpu_util.kernel.bootstrap import (
@@ -535,74 +530,6 @@ comptime _QD_SUB_BLOCK = 256
 comptime _QD_SUB_MAX_BLOCKS = 4096
 
 
-@fieldwise_init
-struct _QdPackTable(Movable):
-    """`pack_cindex_words_kernel`'s host-built tables (lane af-sym-feat):
-    one entry per device-resident bordered feature, grouped by index word."""
-    var word_start: List[UInt32]
-    var col: List[UInt32]
-    var shift: List[UInt32]
-    var mask: List[UInt32]
-    var slab: List[UInt32]
-    var sub: List[Float32]
-    var fits: Bool
-
-
-def _qd_pack_word_table(
-    lay: CompressedIndexLayout,
-    dev_col_of: List[Int],
-    borders: List[List[Float32]],
-    nan_treatment: List[Int],
-) raises -> _QdPackTable:
-    """Group the device-resident bordered features by their compressed-index
-    word, in word order. `fits` is the shared-page gate of
-    `pack_cindex_words_kernel`: at most `PACK_MAX_ENTRIES` features and
-    `PACK_BORDER_CAP` border values per word; a layout that exceeds either
-    takes the per-feature launches instead."""
-    var n_features = len(borders)
-    var n_words = lay.columns
-    var per_word = List[List[Int]]()
-    # driver-loop: over the packed words
-    for _ in range(n_words):
-        per_word.append(List[Int]())
-    # driver-loop: over the features
-    for f in range(n_features):
-        if len(borders[f]) == 0 or dev_col_of[f] < 0:
-            continue
-        per_word[Int(lay.features[f].offset)].append(f)
-    var t = _QdPackTable(
-        List[UInt32](), List[UInt32](), List[UInt32](), List[UInt32](),
-        List[UInt32](), List[Float32](), True,
-    )
-    t.word_start.append(UInt32(0))
-    # driver-loop: over the packed words
-    for w in range(n_words):
-        var total = 0
-        if len(per_word[w]) > PACK_MAX_ENTRIES:
-            t.fits = False
-        # driver-loop: over the features of one packed word
-        for k in range(len(per_word[w])):
-            var f = per_word[w][k]
-            ref cf = lay.features[f]
-            total += len(borders[f])
-            var treat = NAN_TREATMENT_AS_IS
-            if len(nan_treatment) == n_features:
-                treat = nan_treatment[f]
-            t.col.append(UInt32(dev_col_of[f]))
-            t.shift.append(cf.shift)
-            t.mask.append(cf.mask)
-            t.slab.append(UInt32(f * _QD_SLAB))
-            # a NaN substitute means "leave NaN alone" (bin 0, as AS_IS)
-            t.sub.append(
-                nan_substitution(treat) if treat != NAN_TREATMENT_AS_IS
-                else bitcast[DType.float32](UInt32(0x7FC00000))
-            )
-        if total > PACK_BORDER_CAP:
-            t.fits = False
-        t.word_start.append(UInt32(len(t.col)))
-    return t^
-
-
 def _cindex_from_device_columns(
     ctx: DeviceContext,
     dev: MutPointer[Float32, MutAnyOrigin],
@@ -618,10 +545,8 @@ def _cindex_from_device_columns(
     every feature's border slab (`_QD_SLAB` floats a feature, the count
     first, the layout `binarize_float_feature_kernel` reads); a column whose
     NaN treatment substitutes does so in place on the device copy (the
-    border build has already read it); then either ONE
-    `pack_cindex_words_kernel` launch over every word
-    (`GBDT_INDEX_PACK_DEVICE`, when the word table fits its shared page) or
-    one `binarize_float_feature_kernel` launch per feature reading the
+    border build has already read it); then one
+    `binarize_float_feature_kernel` launch per feature reading the
     device column and its slab. No pinned memcpy, no per-feature upload, no
     ring drain; the caller drains once. Same kernels and arithmetic as the
     staged path, so the words are the same."""
@@ -663,70 +588,19 @@ def _cindex_from_device_columns(
                 ),
                 block_dim=_QD_SUB_BLOCK,
             )
-    var packed = False
-    comptime if GBDT_INDEX_PACK_DEVICE:
-        var tab = _qd_pack_word_table(lay, dev_col_of, borders, nan_treatment)
-        if tab.fits and len(tab.col) > 0:
-            var ne = len(tab.col)
-            var nw = lay.columns
-            var h_ws = ctx.enqueue_create_host_buffer[DType.uint32](nw + 1)
-            var h_meta = ctx.enqueue_create_host_buffer[DType.uint32](4 * ne)
-            var h_sub = ctx.enqueue_create_host_buffer[DType.float32](ne)
-            for w in range(nw + 1):
-                h_ws.unsafe_ptr().unsafe_store(w, tab.word_start[w])
-            for e in range(ne):
-                h_meta.unsafe_ptr().unsafe_store(e, tab.col[e])
-                h_meta.unsafe_ptr().unsafe_store(ne + e, tab.shift[e])
-                h_meta.unsafe_ptr().unsafe_store(2 * ne + e, tab.mask[e])
-                h_meta.unsafe_ptr().unsafe_store(3 * ne + e, tab.slab[e])
-                h_sub.unsafe_ptr().unsafe_store(e, tab.sub[e])
-            var d_ws = ctx.enqueue_create_buffer[DType.uint32](nw + 1)
-            var d_meta = ctx.enqueue_create_buffer[DType.uint32](4 * ne)
-            var d_sub = ctx.enqueue_create_buffer[DType.float32](ne)
-            ctx.enqueue_copy(dst_buf=d_ws, src_ptr=h_ws.unsafe_ptr())
-            ctx.enqueue_copy(dst_buf=d_meta, src_ptr=h_meta.unsafe_ptr())
-            ctx.enqueue_copy(dst_buf=d_sub, src_ptr=h_sub.unsafe_ptr())
-            comptime PACK_ROWS = PACK_BLOCK * PACK_DOCS
-            # one table buffer, four views: an untracked origin so the
-            # views are not seen as aliasing mutable arguments
-            var pm = d_meta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-            ctx.enqueue_function[pack_cindex_words_kernel](
-                dev, Int32(n_rows),
-                d_ws.unsafe_ptr(),
-                pm,
-                pm + ne,
-                pm + 2 * ne,
-                pm + 3 * ne,
-                d_sub.unsafe_ptr(),
-                d_slab.unsafe_ptr(),
-                cindex.unsafe_ptr(),
-                grid_dim=((n_rows + PACK_ROWS - 1) // PACK_ROWS, nw, 1),
-                block_dim=(PACK_BLOCK, 1, 1),
-            )
-            # the tables and their staging outlive the launch: the caller
-            # drains before anything reads `cindex`
-            ctx.synchronize()
-            _ = h_ws^
-            _ = h_meta^
-            _ = h_sub^
-            _ = d_ws^
-            _ = d_meta^
-            _ = d_sub^
-            packed = True
-    if not packed:
-        comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
-        for f in range(n_features):
-            if len(borders[f]) == 0 or dev_col_of[f] < 0:
-                continue
-            ref cf = lay.features[f]
-            ctx.enqueue_function[binarize_float_feature_kernel](
-                Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-                dev + dev_col_of[f] * n_rows, Int32(n_rows),
-                d_slab.unsafe_ptr() + f * _QD_SLAB, cindex.unsafe_ptr(),
-                grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
-                block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
-            )
-        ctx.synchronize()
+    comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
+    for f in range(n_features):
+        if len(borders[f]) == 0 or dev_col_of[f] < 0:
+            continue
+        ref cf = lay.features[f]
+        ctx.enqueue_function[binarize_float_feature_kernel](
+            Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
+            dev + dev_col_of[f] * n_rows, Int32(n_rows),
+            d_slab.unsafe_ptr() + f * _QD_SLAB, cindex.unsafe_ptr(),
+            grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
+            block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
+        )
+    ctx.synchronize()
     _ = h_slab^
     _ = d_slab^
 

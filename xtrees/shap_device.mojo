@@ -30,25 +30,21 @@ from xtrees.shap import (
     shap_inter_tree_unit, shap_inter_fold_unit, shap_inter_diag_unit,
 )
 from xtrees.shap_tab import U64P, shap_tab_rank_unit, shap_tab_need_unit, shap_tab_row_unit
-from xtrees.common.apple_fast_tree_experiments import (
-    AFT_P07, AFT_P08, AFT_P09, AFT_SHAP_FOLD_ITEMS,
-)
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
-comptime TPB = 64 if AFT_P08 else 128
+# TOMBSTONE: MOJOLEARN_AFT_P07 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P07.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_AFT_P08 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P08.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_AFT_P09 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P09.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_AFT_P10 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P10.purge-trees.patch
+comptime TPB = 128
 # TOMBSTONE: MOJOLEARN_AFCL_T11 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at 40d673a2f6.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_T11.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-# AFCL-T11: two SIMD groups per query/fold block reduce private TreeSHAP
-# state per workgroup. This does not enable the rejected row-pair candidate.
-# NEVER RUN — PENDING MEASUREMENT; uncompiled/unverified; default OFF.
-comptime AFCL_T11 = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST
-    and TARGET_HAS_APPLE_GPU
-    and is_defined["MOJOLEARN_AFCL_T11"]()
-)
-comptime QUERY_TPB = 64 if AFCL_T11 else TPB
-comptime BUF_BYTES = (64 if AFT_P09 else 128) * 1024 * 1024
+comptime QUERY_TPB = TPB
+comptime BUF_BYTES = 128 * 1024 * 1024
 comptime UNITS_MAX = 1 << 20
 
 # lane/idn-gates (2026-10-04): also the IDENTICAL default on every vendor
@@ -106,15 +102,6 @@ comptime SHAP_TREE_TAB = SHAP_TABLE
 # Original wrong-binding failure retained; affected artifacts built fe1864e2c.
 # TOMBSTONE: MOJOLEARN_SHAP_FAST_ROW_PAIR (measured loser: F13 SHAP M3 2026-10-06 B/A 1.07-1.74, kept OFF) deleted 2026-11-15 by lane/expdel2-46-trees; code recoverable at a57eda3a34.
 # Restore: git apply experiments/removed/MOJOLEARN_SHAP_FAST_ROW_PAIR.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime SHAP_FAST_ROW_PAIR = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and is_defined["MOJOLEARN_SHAP_FAST_ROW_PAIR"]()
-# P07 is a distinct quartet tile; the existing pair arm and audit stay separate.
-comptime SHAP_ROW_TILE = 4 if AFT_P07 else (2 if SHAP_FAST_ROW_PAIR else 1)
-struct ShapPairAudit(Defaultable, Movable):
-    var calls: Int
-    def __init__(out self):
-        self.calls = 0
-comptime SHAP_PAIR_STATE = SharedSlot[ShapPairAudit, "MojolearnShapPairAuditV1"]
 
 
 comptime TABLE_ACC = 64
@@ -209,22 +196,10 @@ def tree_kernel[W: Int](units: Int32, rows: Int32, d: Int32, k: Int32, slots: In
                         slot: I32P, x: F32P, r0: Int32, buf: F32P, meta: I32P):
     """x is the whole input; the chunk's rows start at r0 (offset here, on
     the typed pointer: a pointer rebuilt from an integer misses on Metal)."""
-    var group = _uid()
-    comptime if SHAP_ROW_TILE > 1:
-        var pairs = (Int(rows) + SHAP_ROW_TILE - 1) // SHAP_ROW_TILE
-        var tree = group // pairs
-        var row = (group % pairs) * SHAP_ROW_TILE
-        if tree < Int(units) // Int(rows):
-            for offset in range(SHAP_ROW_TILE):
-                if row + offset < Int(rows):
-                    var u = tree * Int(rows) + row + offset
-                    shap_tree_unit[W](u, Int(rows), Int(d), Int(k), Int(slots), offsets, colid, quesval, left, leaves, parent,
-                                      cover, tscale, slot, x.unsafe_offset(Int(r0) * Int(d)), buf, meta)
-    else:
-        var u = _uid()
-        if u < Int(units):
-            shap_tree_unit[W](u, Int(rows), Int(d), Int(k), Int(slots), offsets, colid, quesval, left, leaves, parent,
-                              cover, tscale, slot, x.unsafe_offset(Int(r0) * Int(d)), buf, meta)
+    var u = _uid()
+    if u < Int(units):
+        shap_tree_unit[W](u, Int(rows), Int(d), Int(k), Int(slots), offsets, colid, quesval, left, leaves, parent,
+                          cover, tscale, slot, x.unsafe_offset(Int(r0) * Int(d)), buf, meta)
 
 
 def table_kernel[W: Int](units: Int32, m: Int32, nm: Int32, offsets: I32P, n_trees: Int32, colid: I32P, left: I32P,
@@ -240,24 +215,11 @@ def table_row_kernel[ACC: Int](units: Int32, rows: Int32, d: Int32, k: Int32, sl
                                offsets: I32P, colid: I32P, quesval: F32P, left: I32P, leaves: F32P, parent: I32P,
                                slot: I32P, leaf_mf: I32P, leaf_n: I32P, table: F32P, dead: I32P, x: F32P,
                                r0: Int32, buf: F32P, meta: I32P):
-    var group = _uid()
-    comptime if SHAP_ROW_TILE > 1:
-        var pairs = (Int(rows) + SHAP_ROW_TILE - 1) // SHAP_ROW_TILE
-        var tree = group // pairs
-        var row = (group % pairs) * SHAP_ROW_TILE
-        if tree < Int(units) // Int(rows):
-            for offset in range(SHAP_ROW_TILE):
-                if row + offset < Int(rows):
-                    var u = tree * Int(rows) + row + offset
-                    shap_table_row_unit[ACC](u, Int(rows), Int(d), Int(k), Int(slots), Int(m), Int(nm), offsets, colid, quesval,
-                                             left, leaves, parent, slot, leaf_mf, leaf_n, table, dead, x.unsafe_offset(Int(r0) * Int(d)), buf,
-                                             meta)
-    else:
-        var u = _uid()
-        if u < Int(units):
-            shap_table_row_unit[ACC](u, Int(rows), Int(d), Int(k), Int(slots), Int(m), Int(nm), offsets, colid, quesval,
-                                     left, leaves, parent, slot, leaf_mf, leaf_n, table, dead, x.unsafe_offset(Int(r0) * Int(d)), buf,
-                                     meta)
+    var u = _uid()
+    if u < Int(units):
+        shap_table_row_unit[ACC](u, Int(rows), Int(d), Int(k), Int(slots), Int(m), Int(nm), offsets, colid, quesval,
+                                 left, leaves, parent, slot, leaf_mf, leaf_n, table, dead, x.unsafe_offset(Int(r0) * Int(d)), buf,
+                                 meta)
 
 
 def tab_rank_kernel(units: Int32, offsets: I32P, left: I32P, rank: I32P, nint: I32P):
@@ -278,34 +240,18 @@ def tab_row_kernel[ACC: Int](units: Int32, rows: Int32, d: Int32, k: Int32, slot
                              offsets: I32P, colid: I32P, quesval: F32P, left: I32P, leaves: F32P, parent: I32P,
                              slot: I32P, leaf_mf: I32P, leaf_n: I32P, table: F32P, dead: I32P, nint: I32P,
                              needl: U64P, needr: U64P, x: F32P, r0: Int32, buf: F32P, meta: I32P):
-    var group = _uid()
-    comptime if SHAP_ROW_TILE > 1:
-        var pairs = (Int(rows) + SHAP_ROW_TILE - 1) // SHAP_ROW_TILE
-        var tree = group // pairs
-        var row = (group % pairs) * SHAP_ROW_TILE
-        if tree < Int(units) // Int(rows):
-            for offset in range(SHAP_ROW_TILE):
-                if row + offset < Int(rows):
-                    var u = tree * Int(rows) + row + offset
-                    shap_tab_row_unit[ACC](u, Int(rows), Int(d), Int(k), Int(slots), Int(m), Int(nm), offsets, colid, quesval,
-                                           left, leaves, parent, slot, leaf_mf, leaf_n, table, dead, nint, needl, needr,
-                                           x.unsafe_offset(Int(r0) * Int(d)), buf, meta)
-    else:
-        var u = _uid()
-        if u < Int(units):
-            shap_tab_row_unit[ACC](u, Int(rows), Int(d), Int(k), Int(slots), Int(m), Int(nm), offsets, colid, quesval,
-                                   left, leaves, parent, slot, leaf_mf, leaf_n, table, dead, nint, needl, needr,
-                                   x.unsafe_offset(Int(r0) * Int(d)), buf, meta)
+    var u = _uid()
+    if u < Int(units):
+        shap_tab_row_unit[ACC](u, Int(rows), Int(d), Int(k), Int(slots), Int(m), Int(nm), offsets, colid, quesval,
+                               left, leaves, parent, slot, leaf_mf, leaf_n, table, dead, nint, needl, needr,
+                               x.unsafe_offset(Int(r0) * Int(d)), buf, meta)
 
 
 def fold_kernel(units: Int32, r0: Int32, rows: Int32, n_trees: Int32, d: Int32, k: Int32, slots: Int32, slot: I32P,
                 buf: F32P, phi: F32P):
-    # P10: independent output planes, no skipped contributions or changed fold.
-    var first = Int(block_idx.x) * TPB * AFT_SHAP_FOLD_ITEMS + Int(thread_idx.x)
-    comptime for tile in range(AFT_SHAP_FOLD_ITEMS):
-        var u = first + tile * TPB
-        if u < Int(units):
-            shap_fold_unit(u, Int(r0), Int(rows), Int(n_trees), Int(d), Int(k), Int(slots), slot, buf, phi)
+    var u = _uid()
+    if u < Int(units):
+        shap_fold_unit(u, Int(r0), Int(rows), Int(n_trees), Int(d), Int(k), Int(slots), slot, buf, phi)
 
 
 # Lane shap-interact-1 (2026-11-29): the interaction values' kernels, one
@@ -565,9 +511,7 @@ def _tree_shap_values_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceB
     while r0 < n:
         var rc = min(rows, n - r0)
         var tu = n_trees * rc
-        var row_units = n_trees * ((rc + SHAP_ROW_TILE - 1) // SHAP_ROW_TILE)
-        comptime if SHAP_FAST_ROW_PAIR:
-            SHAP_PAIR_STATE.get_or_create_ptr()[].calls += 1
+        var row_units = n_trees * rc
         var ran = False
         comptime if SHAP_TABLE:
             if tt:
@@ -617,7 +561,7 @@ def _tree_shap_values_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceB
         var fu = d * k * rc
         ctx.enqueue_function[fold_kernel](
             Int32(fu), Int32(r0), Int32(rc), Int32(n_trees), Int32(d), Int32(k), Int32(sl), fo.slot.unsafe_ptr(),
-            buf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_query_grid((fu + AFT_SHAP_FOLD_ITEMS - 1) // AFT_SHAP_FOLD_ITEMS), block_dim=QUERY_TPB)
+            buf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_query_grid(fu), block_dim=QUERY_TPB)
         r0 += rc
     ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=phi), src_buf=dphi)
     _check_meta(ctx, fo.meta, 0)
@@ -670,7 +614,7 @@ def _tree_shap_inter_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceBu
         var fu = d * k * rc
         ctx.enqueue_function[fold_kernel](
             Int32(fu), Int32(r0), Int32(rc), Int32(n_trees), Int32(d), Int32(k), Int32(sl), fo.slot.unsafe_ptr(),
-            vbuf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_grid((fu + AFT_SHAP_FOLD_ITEMS - 1) // AFT_SHAP_FOLD_ITEMS),
+            vbuf.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_grid(fu),
             block_dim=TPB)
         var iu = d * d * k * rc
         ctx.enqueue_function[inter_fold_kernel](

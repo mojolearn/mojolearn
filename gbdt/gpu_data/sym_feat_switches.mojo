@@ -5,14 +5,9 @@ ONLY under `GLOBAL_NUMERIC_MODE == NUMERIC_FAST and has_apple_gpu_accelerator()`
 and is OFF by default; `GBDT_QUANT_DEVICE` is OFF by default and opts in on
 any GPU image (its note below). One module so `train.mojo`, `gls_borders_device.mojo`,
 `doc_parallel_boosting.mojo` and `resident_model.mojo`
-read the same flags without importing each other."""
+read the same flags without importing each other. Every other switch here is
+deleted (2026-11-15; the Apple fast prerequisites again 2026-12-03, lane purge-trees)."""
 from std.sys.compile import is_defined
-from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-
-comptime SYM_FEAT_FAST_APPLE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
-)
 # TOMBSTONE: MOJOLEARN_SYM_FEAT_ALL (NEUTRAL: rab4-symfeat istella -1.3%, taxi -0.1%) deleted 2026-11-15 by
 # lane/expdel-05-trees; code recoverable at 54b6a264fc.
 # Restore: git apply experiments/removed/MOJOLEARN_SYM_FEAT_ALL.patch
@@ -29,10 +24,6 @@ comptime SYM_FEAT_FAST_APPLE = (
 #: as main's binarize kernel (subnormal borders on Metal).
 # TOMBSTONE: MOJOLEARN_GBDT_INDEX_PACK_DEVICE (DELETE-EXPERIMENT, EXP:170 NEUTRAL; prerequisite of a never-run Apple FAST card, rule g) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at b763f5cf63.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime GBDT_INDEX_PACK_DEVICE = SYM_FEAT_FAST_APPLE and (
-    is_defined["MOJOLEARN_GBDT_INDEX_PACK_DEVICE"]()
-)
 #: `-D MOJOLEARN_GBDT_QUANT_DEVICE`: the float columns go host to device
 #: ONCE, into one resident column-major matrix, before the border build;
 #: `device_float_borders` reads its chunks from it instead of uploading the
@@ -49,7 +40,6 @@ comptime GBDT_INDEX_PACK_DEVICE = SYM_FEAT_FAST_APPLE and (
 #: (as INDEX_PACK_DEVICE).
 # TOMBSTONE: MOJOLEARN_GBDT_QUANT_DEVICE (DELETE-EXPERIMENT, EXP:1303 NEUTRAL; prerequisite of a never-run Apple FAST card, rule g) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at 408e1ba726.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_QUANT_DEVICE.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
 # OPT-IN AGAIN 2026-11-24 (lane w3-integrate-9, AGENTS.md "A measured winner is
 # never deleted on reasoning": a default changes only on an A/B). Lane
 # vdf-scope-trees4 had promoted the device quantizer to the default on every
@@ -62,9 +52,9 @@ comptime GBDT_INDEX_PACK_DEVICE = SYM_FEAT_FAST_APPLE and (
 # the member fit takes the host fold gather (gbdt/gbdt_member.mojo). Same
 # border kernels and binarize arithmetic either way. A/B OWED on the L40S:
 # docs/apple-fast/EXPERIMENTS.md row MOJOLEARN_GBDT_QUANT_DEVICE (pending).
-comptime GBDT_QUANT_DEVICE = (
-    is_defined["MOJOLEARN_GBDT_QUANT_DEVICE"]()
-) or GBDT_INDEX_PACK_DEVICE
+# Kept by lane purge-trees (2026-12-03): re-opened 2026-11-24 for its owed L40S
+# A/B, under four weeks; GBDT_INDEX_PACK_DEVICE no longer implies it (deleted).
+comptime GBDT_QUANT_DEVICE = is_defined["MOJOLEARN_GBDT_QUANT_DEVICE"]()
 # TOMBSTONE: MOJOLEARN_GBDT_EVAL_SKIP_EMPTY (NEUTRAL) deleted 2026-11-15 by lane/expdel-05-trees; code recoverable at
 # 8815b00d75.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_EVAL_SKIP_EMPTY.patch
@@ -80,10 +70,6 @@ comptime GBDT_QUANT_DEVICE = (
 #: source), never timed.
 # TOMBSTONE: MOJOLEARN_GBDT_PREDICT_PACKED (DELETE-EXPERIMENT, EXP:171 NEUTRAL; prerequisite of a never-run Apple FAST card, rule g) deleted 2026-11-15 by lane/expdel2-42-trees; code recoverable at da9c45fa84.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_PREDICT_PACKED.patch; record in docs/TOMBSTONES.md.
-# RESTORED 2026-11-15 by lane/restore-apple-fast-trees: opt-in arm back as it was, default off, Apple fast only; default path unchanged.
-comptime GBDT_PREDICT_PACKED = SYM_FEAT_FAST_APPLE and (
-    is_defined["MOJOLEARN_GBDT_PREDICT_PACKED"]()
-)
 # TOMBSTONE: MOJOLEARN_GBDT_BOOT_DEVICE (NEUTRAL: rab7-gbdtbootdevice istella -0.2%; its device seed fill is every
 # tier's default since cpu2-l6-bindings, so the switch read nothing) deleted 2026-11-15 by lane/expdel-05-trees; code
 # recoverable at 2f51f8b97d.

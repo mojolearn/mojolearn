@@ -88,7 +88,10 @@ comptime DART_DEVICE = (
     GLOBAL_NUMERIC_MODE == NUMERIC_FAST and has_accelerator()
 ) or IDN_DART_DEVICE
 
-from xtrees.common.apple_fast_tree_experiments import AFT_DART_ROWS, AFT_DART_ADD_ROWS
+# TOMBSTONE: MOJOLEARN_AFT_P11 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch
+# TOMBSTONE: MOJOLEARN_AFT_P12 (never-run Apple FAST programme card; restored 2026-11-15 as a paused programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch
 from xtrees.dart_handles import DartHandles
 # lane fast-3-trees: DART's leaf sums on `fast` NVIDIA/AMD (fast-only file; False in identical and on Apple)
 from xtrees.fast_pass_switches import FAST_DART_LEAF_ATOMIC
@@ -148,17 +151,12 @@ def dart_row_kernel(
     """Per row: dsum[c, i] = the dropped trees' coef x leaf value, taken off
     the score; then main's `gradients` (kind 0 L2, 1 logloss, 2 softmax,
     class-major) into target = -g and h."""
-    # P11/P12: bounded row planes per worker; dropout and unit arithmetic
-    # remain unchanged. Neighboring lanes access adjacent rows in each plane.
-    var e = Int(block_idx.x) * TPB * AFT_DART_ROWS + Int(thread_idx.x)
-    var stride = _tstride() * AFT_DART_ROWS
+    var e = Int(block_idx.x) * TPB + Int(thread_idx.x)
+    var stride = _tstride()
     while e < Int(units):
-        comptime for tile in range(AFT_DART_ROWS):
-            var item = e + tile * TPB
-            if item < Int(units):
-                dart_row_unit(
-                    item, Int(n), Int(k), Int(t), kind, Int(node_cap), flags, coef, nodes, values, y, score, dsum, target, h, cached,
-                )
+        dart_row_unit(
+            e, Int(n), Int(k), Int(t), kind, Int(node_cap), flags, coef, nodes, values, y, score, dsum, target, h, cached,
+        )
         e += stride
 
 
@@ -234,15 +232,10 @@ def dart_add_kernel(
     """score[c, i] += factor * dsum[c, i] + shrink * values[leaf of row i]:
     the dropped trees back at their rescaled weight (main: each one added
     again at coef x factor) and the new tree at its shrinkage."""
-    # P11/P12: bounded row planes per worker; dropout and unit arithmetic
-    # remain unchanged. Neighboring lanes access adjacent rows in each plane.
-    var e = Int(block_idx.x) * TPB * AFT_DART_ADD_ROWS + Int(thread_idx.x)
-    var stride = _tstride() * AFT_DART_ADD_ROWS
+    var e = Int(block_idx.x) * TPB + Int(thread_idx.x)
+    var stride = _tstride()
     while e < Int(units):
-        comptime for tile in range(AFT_DART_ADD_ROWS):
-            var item = e + tile * TPB
-            if item < Int(units):
-                dart_add_unit(item, Int(class_off), Int(row_off), Int(voff), factor, shrink, nodes, values, dsum, score, cached)
+        dart_add_unit(e, Int(class_off), Int(row_off), Int(voff), factor, shrink, nodes, values, dsum, score, cached)
         e += stride
 
 
@@ -260,17 +253,12 @@ def dart_predict_kernel(
 ):
     """dst[c * n + i] = DART's float64 raw score of row i for class c
     (`dart_predict_unit`): one unit per (class, row), its trees ascending."""
-    # P11/P12: bounded row planes per worker; dropout and unit arithmetic
-    # remain unchanged. Neighboring lanes access adjacent rows in each plane.
-    var e = Int(block_idx.x) * TPB * AFT_DART_ROWS + Int(thread_idx.x)
-    var stride = _tstride() * AFT_DART_ROWS
+    var e = Int(block_idx.x) * TPB + Int(thread_idx.x)
+    var stride = _tstride()
     while e < Int(units):
-        comptime for tile in range(AFT_DART_ROWS):
-            var item = e + tile * TPB
-            if item < Int(units):
-                dart_predict_unit(
-                    item, Int(n), Int(d), Int(k), Int(nt), toff, colid, quesval, left, values, coef, inits, x, dst, bad,
-                )
+        dart_predict_unit(
+            e, Int(n), Int(d), Int(k), Int(nt), toff, colid, quesval, left, values, coef, inits, x, dst, bad,
+        )
         e += stride
 
 
@@ -475,7 +463,7 @@ def dart_step(
             _u16(sess[].nodes), _f(sess[].values), _f(sess[].y),
             _f(sess[].score), _f(sess[].dsum), _f(sess[].target),
             _f(sess[].h),
-            grid_dim=(_blocks((n + AFT_DART_ROWS - 1) // AFT_DART_ROWS), 1, 1), block_dim=(TPB, 1, 1),
+            grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1),
         )
         if t > 0:
             var fsub = sess[].flags.create_sub_buffer[DType.int32](0, t)
@@ -569,7 +557,7 @@ def dart_add(
         ctx.enqueue_function[dart_add_kernel_reference](
             Int64(n), class_off, row_off, voff, Float32(factor), Float32(shrink), _u16(sess[].nodes),
             _f(sess[].values), _f(sess[].dsum), _f(sess[].score),
-            grid_dim=(_blocks((n + AFT_DART_ADD_ROWS - 1) // AFT_DART_ADD_ROWS), 1, 1), block_dim=(TPB, 1, 1),
+            grid_dim=(_blocks(n), 1, 1), block_dim=(TPB, 1, 1),
         )
         var vsub = sess[].values.create_sub_buffer[DType.float32](j * node_cap, n_nodes)
         ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=values_out), src_buf=vsub)
@@ -736,7 +724,7 @@ def dart_forest_predict(id: Int, x_addr: Int, out_addr: Int, n: Int, d: Int, k: 
         _i(kept[].colid), _f(kept[].quesval), _i(kept[].left),
         _f(kept[].values), _u64(kept[].coef), _u64(kept[].inits),
         _f(x), _u64(out), _i(bad),
-        grid_dim=(_blocks((k * n + AFT_DART_ROWS - 1) // AFT_DART_ROWS), 1, 1), block_dim=(TPB, 1, 1),
+        grid_dim=(_blocks(k * n), 1, 1), block_dim=(TPB, 1, 1),
     )
     ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=out_addr), src_buf=out)
     var bad_h = List[Int32](length=1, fill=0)

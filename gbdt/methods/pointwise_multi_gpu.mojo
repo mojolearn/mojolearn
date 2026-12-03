@@ -316,7 +316,6 @@ def gbdt_hist_dispatch[
     qstats: Optional[DeviceBuffer[DType.int32]] = None,
     width_plans: List[OneByteWidthPlan] = List[OneByteWidthPlan](),
     replicas_override: Int = 0,
-    nonsymmetric_work: Bool = False,
     symmetric_policy: Bool = False,
 ) raises:
     """The greedy searcher's histograms under a device plan.
@@ -326,8 +325,8 @@ def gbdt_hist_dispatch[
     `launch_histograms_for_blocks` with every argument passed through, so no
     one-device bit can move. Otherwise the feature-group shards, with the
     same checks and the same arguments the old branch gave them (the shard
-    path never read `qstats`, `width_plans`, `replicas_override`,
-    `nonsymmetric_work` or `symmetric_policy`, and still does not).
+    path never read `qstats`, `width_plans`, `replicas_override`
+    or `symmetric_policy`, and still does not).
     """
     if not plan.single():
         var devices = Int(plan.setting)
@@ -350,7 +349,6 @@ def gbdt_hist_dispatch[
         qstats=qstats,
         width_plans=width_plans,
         replicas_override=replicas_override,
-        nonsymmetric_work=nonsymmetric_work,
         symmetric_policy=symmetric_policy,
     )
 
