@@ -24658,3 +24658,1037 @@ Arm decided by the targeted A/B of wheel 0.8.67.dev0+0becfc8f6b33 on the NVIDIA 
 - Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch` (the reverse of the deletion commit, `.mojo` and `.py` files; listed in `experiments/tombstones/removed_patches.tsv`).
 - Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch`, then delete the `MOJOLEARN_XN_OLD_ITEMS` refusal in its `core/experiment_guards_*.mojo`.
 - Records: refusal of a define of the same name (an environment variable has no define) in `core/experiment_guards_cluster.mojo`; no grid_controls entry; `docs/apple-fast/EXPERIMENTS.md` row (owed-deletions section).
+
+## Lane purge-trees (2026-12-03): the restored Apple fast tree arms and four old paths
+
+Andrew 2026-12-03 ("lets get rid of all that code"): `fast` is active again, so the paused-programme exemption under which
+lane/restore-apple-fast-trees brought these arms back on 2026-11-15 no longer holds. Each was a never-run Apple fast card,
+a force knob of an existing default, or a recorded loser (NEUTRAL) before its first deletion; none has an A/B since. The
+default path of every column stays as it was: no bits change. `MOJOLEARN_GBDT_QUANT_DEVICE` is kept (re-opened 2026-11-24
+for its owed L40S A/B, under four weeks); `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` no longer implies it.
+
+| define | what | verdict | deleted | patch |
+|---|---|---|---|---|
+| `MOJOLEARN_AFCL_T08` | Forest inference (Apple FAST programme) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T08.purge-trees.patch` |
+| `MOJOLEARN_AFT_P01` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P01.purge-trees.patch` |
+| `MOJOLEARN_AFT_P02` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P02.purge-trees.patch` |
+| `MOJOLEARN_AFT_P04` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P04.purge-trees.patch` |
+| `MOJOLEARN_AFT_P05` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch` |
+| `MOJOLEARN_AFT_P06` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P06.purge-trees.patch` |
+| `MOJOLEARN_AFT_P07` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P07.purge-trees.patch` |
+| `MOJOLEARN_AFT_P08` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P08.purge-trees.patch` |
+| `MOJOLEARN_AFT_P09` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P09.purge-trees.patch` |
+| `MOJOLEARN_AFT_P10` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P10.purge-trees.patch` |
+| `MOJOLEARN_AFT_P11` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch` |
+| `MOJOLEARN_AFT_P12` | Apple FAST trees programme (P) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch` |
+| `MOJOLEARN_ET_DEVICE_BATCH_16384` | Trees (ExtraTrees device batch width) | no A/B (status before the 2026-11-15 deletion: no record: no A/B recorded for the opt-in arm (V2 rule a). Patch experiments/removed/MOJOLEARN_ET_DEVICE_BATCH_16384.patch.; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_DEVICE_BATCH_16384.purge-trees.patch` |
+| `MOJOLEARN_AFT_F01` | Trees (RF 32-column pass, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F01.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F01.purge-trees.patch` |
+| `MOJOLEARN_AFT_F02` | Trees (RF eight histogram rows per lane, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F02.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F02.purge-trees.patch` |
+| `MOJOLEARN_AFT_F03` | Trees (RF two split cells per warp block, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F03.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F03.purge-trees.patch` |
+| `MOJOLEARN_AFT_F04` | Trees (RF scan width x2, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F04.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F04.purge-trees.patch` |
+| `MOJOLEARN_AFT_F05` | Trees (RF sampled-order gather four rows per lane, FAST+Apple) | no A/B (status before the 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F05.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F05.purge-trees.patch` |
+| `MOJOLEARN_RF_BINS_COLUMN_MAJOR` | Trees (RF bins row-major on Apple) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.purge-trees.patch` |
+| `MOJOLEARN_RF_COLS10` | Trees (RF columns per pass on Apple) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_COLS10.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_COLS10.purge-trees.patch` |
+| `MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN` | Trees (RF per-node feature sampler, FAST) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the old path (rule b). Patch experiments/removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.purge-trees.patch` |
+| `MOJOLEARN_RF_HIST_COLUMNS8` | Trees (RF eight-column histogram tiles force-on) | no A/B (status before the 2026-11-15 deletion: EXP:120 KEPT 269ffa57a; force-on knob, the arm is already the FAST Apple default (rule e). Patch experiments/removed/MOJOLEARN_RF_HIST_COLUMNS8.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_HIST_COLUMNS8.purge-trees.patch` |
+| `MOJOLEARN_RF_SPLIT_CANDIDATES` | Trees (RF split candidate slots, FAST off Apple) | no A/B (status before the 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_SPLIT_CANDIDATES.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SPLIT_CANDIDATES.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T09` | Trees (ExtraTrees Apple FAST eight-feature search tile) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T09.purge-trees.patch` |
+| `MOJOLEARN_AFT_F06` | Trees (ExtraTrees Apple FAST 64-thread block) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F06.purge-trees.patch` |
+| `MOJOLEARN_AFT_F07` | Trees (ExtraTrees Apple FAST partition rows per thread x2) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F07.purge-trees.patch` |
+| `MOJOLEARN_AFT_F08` | Trees (ExtraTrees Apple FAST 1 GiB forest row-slot cap) | no A/B (status before the 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F08.purge-trees.patch` |
+| `MOJOLEARN_ET_PART_ROWS` | Trees (ExtraTrees FAST partition rows per thread off Apple) | no A/B (status before the 2026-11-15 deletion: EXP:105 KEPT 269ffa57a (rule e, force-on knob); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_PART_ROWS.purge-trees.patch` |
+| `MOJOLEARN_ET_RM_NARROW` | Trees (ExtraTrees narrow-row row-major copy off Apple) | no A/B (status before the 2026-11-15 deletion: no record (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_RM_NARROW.purge-trees.patch` |
+| `MOJOLEARN_AFT_F09` | Trees (ExtraTrees row-major range pass two-row tile, Apple FAST card F09) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F09.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T01` | Trees (Apple FAST classical card T01) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T01.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T02` | Trees (Apple FAST classical card T02) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T02.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T03` | Trees (Apple FAST classical card T03) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T03.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T04` | Trees (Apple FAST classical card T04) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T04.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T05` | Trees (Apple FAST classical card T05) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T05.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T06` | Trees (Apple FAST classical card T06) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T06.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T07` | Trees (Apple FAST classical card T07) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T07.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T12` | Trees (Apple FAST classical card T12) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T12.purge-trees.patch` |
+| `MOJOLEARN_AFT_N01` | Trees (Apple FAST tree card N01) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch` |
+| `MOJOLEARN_AFT_N02` | Trees (Apple FAST tree card N02) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch` |
+| `MOJOLEARN_AFT_N03` | Trees (Apple FAST tree card N03) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N03.purge-trees.patch` |
+| `MOJOLEARN_AFT_N04` | Trees (Apple FAST tree card N04) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N04.purge-trees.patch` |
+| `MOJOLEARN_AFT_N05` | Trees (Apple FAST tree card N05) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N05.purge-trees.patch` |
+| `MOJOLEARN_AFT_N06` | Trees (Apple FAST tree card N06) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N06.purge-trees.patch` |
+| `MOJOLEARN_AFT_N07` | Trees (Apple FAST tree card N07) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N07.purge-trees.patch` |
+| `MOJOLEARN_AFT_N08` | Trees (Apple FAST tree card N08) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N08.purge-trees.patch` |
+| `MOJOLEARN_AFT_N09` | Trees (Apple FAST tree card N09) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N09.purge-trees.patch` |
+| `MOJOLEARN_AFT_N10` | Trees (Apple FAST tree card N10) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N10.purge-trees.patch` |
+| `MOJOLEARN_AFT_N11` | Trees (Apple FAST tree card N11) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N11.purge-trees.patch` |
+| `MOJOLEARN_AFT_N12` | Trees (Apple FAST tree card N12) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N12.purge-trees.patch` |
+| `MOJOLEARN_CTR_PREP_SHARED` | Trees (CatBoost-style CTR prep, shared prep context) | no A/B (status before the 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_PREP_SHARED.purge-trees.patch` |
+| `MOJOLEARN_CTR_SORT_ONCE` | Trees (CatBoost-style CTR prep, FeatureFreq sort once) | no A/B (status before the 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_SORT_ONCE.purge-trees.patch` |
+| `MOJOLEARN_CTR_INDEX_FUSED` | Trees (CatBoost-style CTR prep, device CTR output) | no A/B (status before the 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_INDEX_FUSED.purge-trees.patch` |
+| `MOJOLEARN_CTR_ONEHOT_DEVICE` | Trees (CatBoost-style CTR prep, device dense-code pass) | no A/B (status before the 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_ONEHOT_DEVICE.purge-trees.patch` |
+| `MOJOLEARN_AFT_F10` | Trees (IsolationForest Apple FAST 64-lane build block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F10.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T10` | Trees (IsolationForest Apple FAST 128-lane path block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T10.purge-trees.patch` |
+| `MOJOLEARN_AFT_F12` | Trees (IsolationForest Apple FAST tiled gather) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F12.purge-trees.patch` |
+| `MOJOLEARN_AFT_F11` | Trees (IsolationForest Apple FAST two rows per lane) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F11.purge-trees.patch` |
+| `MOJOLEARN_AFCL_T11` | Trees (TreeSHAP Apple FAST 64-lane query block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T11.purge-trees.patch` |
+| `MOJOLEARN_SHAP_FAST_ROW_PAIR` | Trees (TreeSHAP Apple FAST row pairs) | no A/B (status before the 2026-11-15 deletion: F13 SHAP M3 2026-10-06 measured slower (B/A 1.07-1.74), kept OFF; no default A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SHAP_FAST_ROW_PAIR.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH2` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH4` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH8` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_BATCH32` | Trees (GBDT lossguide, FAST Apple B-best-leaves batch) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_EXACT_BATCH128` | Trees (GBDT lossguide, FAST exact-batch width 128 force knob) | no A/B (status before the 2026-11-15 deletion: EXP:113 KEPT 9722e5a2b: 128 is already the FAST Apple default; the force-on read is default-equal (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch` |
+| `MOJOLEARN_GBDT_LG_EXACT_BATCH32` | Trees (GBDT lossguide, FAST exact-batch width 32) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch` |
+| `MOJOLEARN_SYM_RESOLVE_BLOCK` | Trees (GBDT symmetric, FAST Apple per-threadgroup resolve fold) | no A/B (status before the 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL; never built or timed as its own arm; its umbrella SYM_HIST_ALL was deleted NEUTRAL by expdel-05 (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SYM_RESOLVE_BLOCK.purge-trees.patch` |
+| `MOJOLEARN_2031_SYM_RIDX_SPLITS` | Trees (GBDT symmetric ridx-only split schedule, opt-in off Apple) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-in arm off Apple (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.purge-trees.patch` |
+| `MOJOLEARN_2581_GROUP_WIDTH` | Trees (GBDT per-group bit width, FAST opt-in) | no A/B (status before the 2026-11-15 deletion: FAST arm NO FLIP geomean=1.007 (MI300X, 2026-09-11) and no other A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2581_GROUP_WIDTH.purge-trees.patch` |
+| `MOJOLEARN_2041_FAST_CHUNKS_PIN` | Trees (GBDT FAST partition chunk-count pin) | no A/B (status before the 2026-11-15 deletion: no A/B recorded (Apple fast opt-in, rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2041_FAST_CHUNKS_PIN.purge-trees.patch` |
+| `MOJOLEARN_AFT_G01` | Trees (Apple FAST tree card G01: one uniform-barrier block per feature scanning 128-bin tiles) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G01.purge-trees.patch` |
+| `MOJOLEARN_AFT_G02` | Trees (Apple FAST tree card G02: occupancy-driven document replication) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G02.purge-trees.patch` |
+| `MOJOLEARN_AFT_G03` | Trees (Apple FAST tree card G03: one leader folds winners per block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G03.purge-trees.patch` |
+| `MOJOLEARN_AFT_G04` | Trees (Apple FAST tree card G04: 512-thread partition reduction) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G04.purge-trees.patch` |
+| `MOJOLEARN_AFT_G05` | Trees (Apple FAST tree card G05: 512-thread quantization block) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G05.purge-trees.patch` |
+| `MOJOLEARN_AFT_G06` | Trees (Apple FAST tree card G06: 128-thread compressed-word packing, sixteen rows per lane) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G06.purge-trees.patch` |
+| `MOJOLEARN_AFT_G07` | Trees (Apple FAST tree card G07: 128-thread Apple leaf walker reduction) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G07.purge-trees.patch` |
+| `MOJOLEARN_AFT_G08` | Trees (Apple FAST tree card G08: four cursor rows per leaf-update iteration) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G08.purge-trees.patch` |
+| `MOJOLEARN_AFT_G09` | Trees (Apple FAST tree card G09: eight-row ordered CTR numerator tiles) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G09.purge-trees.patch` |
+| `MOJOLEARN_AFT_G10` | Trees (Apple FAST tree card G10: four coalesced rows per CTR lookup worker) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G10.purge-trees.patch` |
+| `MOJOLEARN_AFT_G11` | Trees (Apple FAST tree card G11: 128-thread ordered derivative/weight reduction) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G11.purge-trees.patch` |
+| `MOJOLEARN_AFT_G12` | Trees (Apple FAST tree card G12: four-row ordered apply tiles) | no A/B (status before the 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G12.purge-trees.patch` |
+| `MOJOLEARN_GBDT_PREDICT_PACKED` | Trees (GBDT packed resident predict, Apple FAST) | no A/B (status before the 2026-11-15 deletion: EXP:171 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch` |
+| `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` | Trees (GBDT one-launch compressed index pack, Apple FAST) | no A/B (status before the 2026-11-15 deletion: EXP:170 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch` |
+| `MOJOLEARN_2030_NO_FUSED_EST_MOVE` | Trees (GBDT fused estimation move opt-out, DEVIATION 2030) | no A/B (status before the 2026-11-15 deletion: no A/B recorded for the opt-out (rule a); the Apple FAST default (M4 taxi 0.962) is kept; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2030_NO_FUSED_EST_MOVE.purge-trees.patch` |
+| `MOJOLEARN_2551_DEVICE_PARTITION` | Trees (GBDT device leaf partition force for FAST, DEVIATION 2551) | no A/B (status before the 2026-11-15 deletion: no A/B recorded beyond the NO FLIP FAST read in the source (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2551_DEVICE_PARTITION.purge-trees.patch` |
+| `MOJOLEARN_EST_ITERS_DEVICE` | Trees (GBDT Apple FAST device Newton walk force knob) | no A/B (status before the 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL alone; the walk stays on under the SYM_EST_ALL FAST Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EST_ITERS_DEVICE.purge-trees.patch` |
+| `MOJOLEARN_ORD_DOC_ID_STORAGE` | Trees (GBDT Ordered document-key dither storage, FAST Apple) | no A/B (status before the 2026-11-15 deletion: no deciding A/B: the F12 M3 screen was mixed (B/A 0.8957..1.0334) and the candidate stayed OFF (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign) | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ORD_DOC_ID_STORAGE.purge-trees.patch` |
+| `MOJOLEARN_GBDT_FUSED_SCAN_OFF` | Trees (GBDT symmetric level: unfused scan + subtract + partition-stats branch, bisect switch) | old path beside the fused default (DEVIATION 3110), merged 2026-10-02; no A/B recorded in four weeks | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch` |
+| `MOJOLEARN_GBDT_FUSED_SPLIT_OFF` | Trees (GBDT symmetric level: force the unfused winner/flags/partition chain, bisect switch) | old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks; the unfused chain stays for partitions `fused_split_chain_ok` refuses | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch` |
+| `MOJOLEARN_GBDT_FUSED_COPY_OFF` | Trees (GBDT symmetric level: unfused parent copy + partition update, bisect switch) | old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch` |
+| `MOJOLEARN_2710_TENSOR_ACC_DEAD` | Trees (GBDT tensor driver: the shipped literal `False` accumulator liveness, DEVIATION 2710) | old path of a fixed cross-vendor defect (gbdt-feature-freq, 2026-09-13), merged 2026-09-13; no runner builds it, no A/B | 2026-12-03 (lane/purge-trees) | `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch` |
+
+### MOJOLEARN_AFCL_T08 (purge-trees)
+
+- What it tried: Forest inference (Apple FAST programme).
+- Files: `ensemble/forest_inference.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T08.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P01 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `ensemble/forest_inference.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P02 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `ensemble/forest_inference.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P04 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `ensemble/forest_inference.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P05 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `gbdt/models/kernel/add_bin_values.mojo`, `gbdt/resident_model.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P06 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `gbdt/models/kernel/resident_link.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P07 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`, `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P08 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`, `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P09 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`, `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P10 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P11 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_P12 (purge-trees)
+
+- What it tried: Apple FAST trees programme (P).
+- Files: `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card, no A/B (V2 rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_P12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ET_DEVICE_BATCH_16384 (purge-trees)
+
+- What it tried: Trees (ExtraTrees device batch width).
+- Files: `extratrees/estimator.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record: no A/B recorded for the opt-in arm (V2 rule a). Patch experiments/removed/MOJOLEARN_ET_DEVICE_BATCH_16384.patch.; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_DEVICE_BATCH_16384.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_DEVICE_BATCH_16384.purge-trees.patch`, then delete the `MOJOLEARN_ET_DEVICE_BATCH_16384` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F01 (purge-trees)
+
+- What it tried: Trees (RF 32-column pass, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F01.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F02 (purge-trees)
+
+- What it tried: Trees (RF eight histogram rows per lane, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F02.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F03 (purge-trees)
+
+- What it tried: Trees (RF two split cells per warp block, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F03.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F03.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F04 (purge-trees)
+
+- What it tried: Trees (RF scan width x2, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F04.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F05 (purge-trees)
+
+- What it tried: Trees (RF sampled-order gather four rows per lane, FAST+Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; never-run Apple FAST programme card (rule g). Patch experiments/removed/MOJOLEARN_AFT_F05.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_BINS_COLUMN_MAJOR (purge-trees)
+
+- What it tried: Trees (RF bins row-major on Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/dataset.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_BINS_COLUMN_MAJOR.purge-trees.patch`, then delete the `MOJOLEARN_RF_BINS_COLUMN_MAJOR` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_COLS10 (purge-trees)
+
+- What it tried: Trees (RF columns per pass on Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_COLS10.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_COLS10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_COLS10.purge-trees.patch`, then delete the `MOJOLEARN_RF_COLS10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN (purge-trees)
+
+- What it tried: Trees (RF per-node feature sampler, FAST).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the old path (rule b). Patch experiments/removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN.purge-trees.patch`, then delete the `MOJOLEARN_RF_FAST_SAMPLE_PER_COLUMN` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_HIST_COLUMNS8 (purge-trees)
+
+- What it tried: Trees (RF eight-column histogram tiles force-on).
+- Files: `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:120 KEPT 269ffa57a; force-on knob, the arm is already the FAST Apple default (rule e). Patch experiments/removed/MOJOLEARN_RF_HIST_COLUMNS8.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_HIST_COLUMNS8.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_HIST_COLUMNS8.purge-trees.patch`, then delete the `MOJOLEARN_RF_HIST_COLUMNS8` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_RF_SPLIT_CANDIDATES (purge-trees)
+
+- What it tried: Trees (RF split candidate slots, FAST off Apple).
+- Files: `ensemble/decisiontree/batched_levelalgo/builder.mojo`, `ensemble/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`, `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record; no A/B recorded for the opt-in arm (rule a). Patch experiments/removed/MOJOLEARN_RF_SPLIT_CANDIDATES.patch; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SPLIT_CANDIDATES.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_RF_SPLIT_CANDIDATES.purge-trees.patch`, then delete the `MOJOLEARN_RF_SPLIT_CANDIDATES` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T09 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST eight-feature search tile).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T09.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F06 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST 64-thread block).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F07 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST partition rows per thread x2).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F08 (purge-trees)
+
+- What it tried: Trees (ExtraTrees Apple FAST 1 GiB forest row-slot cap).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ET_PART_ROWS (purge-trees)
+
+- What it tried: Trees (ExtraTrees FAST partition rows per thread off Apple).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:105 KEPT 269ffa57a (rule e, force-on knob); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_PART_ROWS.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_PART_ROWS.purge-trees.patch`, then delete the `MOJOLEARN_ET_PART_ROWS` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ET_RM_NARROW (purge-trees)
+
+- What it tried: Trees (ExtraTrees narrow-row row-major copy off Apple).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no record (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_RM_NARROW.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ET_RM_NARROW.purge-trees.patch`, then delete the `MOJOLEARN_ET_RM_NARROW` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F09 (purge-trees)
+
+- What it tried: Trees (ExtraTrees row-major range pass two-row tile, Apple FAST card F09).
+- Files: `extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T01 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T01).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T01.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T02 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T02).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/hist_quantized_shared.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T02.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T03 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T03).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/gpu_data/kernel/binarize.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T03.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T04 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T04).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/pointwise_optimization_subsets.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T04.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T05 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T05).
+- Files: `gbdt/apple_fast_classical.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T05.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T06 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T06).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/leaves_estimation/apple_fast_est.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T06.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T07 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T07).
+- Files: `gbdt/apple_fast_classical.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T07.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T12 (purge-trees)
+
+- What it tried: Trees (Apple FAST classical card T12).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/ctrs/kernel/ctr_calcers.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T12.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N01 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N01).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N02 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N02).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`, `gbdt/methods/greedy_subsets_searcher/quantized_hist_launcher.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N03 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N03).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/dw2_level.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N03.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N04 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N04).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/dw2_level.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N05 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N05).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/split_chain_fused.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N06 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N06).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/methods/greedy_subsets_searcher/kernel/dw2_level.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N07 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N07).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/pair_logit.mojo`, `gbdt/targets/kernel/pair_logit_group.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N08 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N08).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/pair_logit.mojo`, `gbdt/targets/kernel/pair_logit_group.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N09 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N09).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/yeti_rank.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N10 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N10).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/yeti_rank.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N11 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N11).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/yeti_rank.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_N12 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card N12).
+- Files: `gbdt/apple_fast_tree_experiments.mojo`, `gbdt/targets/kernel/query_rmse.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_N12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_N12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_PREP_SHARED (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, shared prep context).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_PREP_SHARED.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_PREP_SHARED.purge-trees.patch`, then delete the `MOJOLEARN_CTR_PREP_SHARED` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_SORT_ONCE (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, FeatureFreq sort once).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_SORT_ONCE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_SORT_ONCE.purge-trees.patch`, then delete the `MOJOLEARN_CTR_SORT_ONCE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_INDEX_FUSED (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, device CTR output).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1274 record read: force knob already on under the SYM_CTR_ALL FAST+Apple default (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_INDEX_FUSED.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_INDEX_FUSED.purge-trees.patch`, then delete the `MOJOLEARN_CTR_INDEX_FUSED` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_CTR_ONEHOT_DEVICE (purge-trees)
+
+- What it tried: Trees (CatBoost-style CTR prep, device dense-code pass).
+- Files: `gbdt/ctrs/fast_prep.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 NEUTRAL; force knob already on under the SYM_CTR_ALL FAST+Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_ONEHOT_DEVICE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CTR_ONEHOT_DEVICE.purge-trees.patch`, then delete the `MOJOLEARN_CTR_ONEHOT_DEVICE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F10 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST 64-lane build block).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T10 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST 128-lane path block).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T10.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F12 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST tiled gather).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_F11 (purge-trees)
+
+- What it tried: Trees (IsolationForest Apple FAST two rows per lane).
+- Files: `isolation_forest/impl/isolation_tree_builder.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_F11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_F11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFCL_T11 (purge-trees)
+
+- What it tried: Trees (TreeSHAP Apple FAST 64-lane query block).
+- Files: `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFCL_T11.purge-trees.patch`, then delete the `MOJOLEARN_AFCL_T11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_SHAP_FAST_ROW_PAIR (purge-trees)
+
+- What it tried: Trees (TreeSHAP Apple FAST row pairs).
+- Files: `xtrees/shap_device.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: F13 SHAP M3 2026-10-06 measured slower (B/A 1.07-1.74), kept OFF; no default A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SHAP_FAST_ROW_PAIR.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SHAP_FAST_ROW_PAIR.purge-trees.patch`, then delete the `MOJOLEARN_SHAP_FAST_ROW_PAIR` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH2 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH2.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH2` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH4 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH4.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH4` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH8 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH8.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH8` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_BATCH32 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST Apple B-best-leaves batch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); the batch was taken off the FAST default 2026-09-26 for a quality loss (Istella RMSE about +2%); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_BATCH32.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_BATCH32` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_EXACT_BATCH128 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST exact-batch width 128 force knob).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:113 KEPT 9722e5a2b: 128 is already the FAST Apple default; the force-on read is default-equal (rule e); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH128.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_EXACT_BATCH128` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_LG_EXACT_BATCH32 (purge-trees)
+
+- What it tried: Trees (GBDT lossguide, FAST exact-batch width 32).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_LG_EXACT_BATCH32.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_LG_EXACT_BATCH32` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_SYM_RESOLVE_BLOCK (purge-trees)
+
+- What it tried: Trees (GBDT symmetric, FAST Apple per-threadgroup resolve fold).
+- Files: `gbdt/apple_fast_classical.mojo`, `gbdt/methods/kernel/pointwise_split_resolve.mojo`, `gbdt/methods/kernel/sym_fast.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL; never built or timed as its own arm; its umbrella SYM_HIST_ALL was deleted NEUTRAL by expdel-05 (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_SYM_RESOLVE_BLOCK.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_SYM_RESOLVE_BLOCK.purge-trees.patch`, then delete the `MOJOLEARN_SYM_RESOLVE_BLOCK` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2031_SYM_RIDX_SPLITS (purge-trees)
+
+- What it tried: Trees (GBDT symmetric ridx-only split schedule, opt-in off Apple).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-in arm off Apple (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2031_SYM_RIDX_SPLITS.purge-trees.patch`, then delete the `MOJOLEARN_2031_SYM_RIDX_SPLITS` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2581_GROUP_WIDTH (purge-trees)
+
+- What it tried: Trees (GBDT per-group bit width, FAST opt-in).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`, `gbdt/methods/greedy_subsets_searcher/greedy_search_helper_depthwise.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: FAST arm NO FLIP geomean=1.007 (MI300X, 2026-09-11) and no other A/B (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2581_GROUP_WIDTH.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2581_GROUP_WIDTH.purge-trees.patch`, then delete the `MOJOLEARN_2581_GROUP_WIDTH` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2041_FAST_CHUNKS_PIN (purge-trees)
+
+- What it tried: Trees (GBDT FAST partition chunk-count pin).
+- Files: `gbdt/gpu_util/partitions_reduce.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded (Apple fast opt-in, rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2041_FAST_CHUNKS_PIN.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2041_FAST_CHUNKS_PIN.purge-trees.patch`, then delete the `MOJOLEARN_2041_FAST_CHUNKS_PIN` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G01 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G01: one uniform-barrier block per feature scanning 128-bin tiles).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/pointwise_kernels.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G01.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G01.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G01` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G02 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G02: occupancy-driven document replication).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/pointwise_kernels.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G02.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G02.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G02` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G03 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G03: one leader folds winners per block).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/kernel/pointwise_split_resolve.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G03.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G03.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G03` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G04 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G04: 512-thread partition reduction).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/kernel/pointwise_scores.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G04.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G04.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G04` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G05 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G05: 512-thread quantization block).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/gpu_data/kernel/binarize.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G05.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G05.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G05` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G06 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G06: 128-thread compressed-word packing, sixteen rows per lane).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/gpu_data/kernel/binarize.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G06.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G06.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G06` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G07 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G07: 128-thread Apple leaf walker reduction).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/leaves_estimation/apple_fast_est.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G07.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G07.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G07` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G08 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G08: four cursor rows per leaf-update iteration).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/kernel_add_model_value.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G08.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G08.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G08` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G09 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G09: eight-row ordered CTR numerator tiles).
+- Files: `gbdt/ctrs/kernel/ctr_calcers.mojo`, `gbdt/gpu_data/apple_fast_trees_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G09.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G09.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G09` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G10 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G10: four coalesced rows per CTR lookup worker).
+- Files: `gbdt/ctrs/kernel/ctr_calcers.mojo`, `gbdt/gpu_data/apple_fast_trees_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G10.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G10.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G10` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G11 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G11: 128-thread ordered derivative/weight reduction).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/ordered_boosting.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G11.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G11.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G11` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_AFT_G12 (purge-trees)
+
+- What it tried: Trees (Apple FAST tree card G12: four-row ordered apply tiles).
+- Files: `gbdt/gpu_data/apple_fast_trees_experiments.mojo`, `gbdt/methods/ordered_boosting.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: never-run Apple FAST programme card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G12.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_G12.purge-trees.patch`, then delete the `MOJOLEARN_AFT_G12` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_PREDICT_PACKED (purge-trees)
+
+- What it tried: Trees (GBDT packed resident predict, Apple FAST).
+- Files: `gbdt/gpu_data/kernel/binarize.mojo`, `gbdt/gpu_data/sym_feat_switches.mojo`, `gbdt/models/kernel/add_bin_values.mojo`, `gbdt/resident_model.mojo`, `xtrees/common/apple_fast_tree_experiments.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:171 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_PREDICT_PACKED` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_INDEX_PACK_DEVICE (purge-trees)
+
+- What it tried: Trees (GBDT one-launch compressed index pack, Apple FAST).
+- Files: `gbdt/gpu_data/kernel/binarize.mojo`, `gbdt/gpu_data/sym_feat_switches.mojo`, `gbdt/train.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:170 NEUTRAL; held only as both-arm prerequisite of an unmeasured Apple FAST card (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_INDEX_PACK_DEVICE.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2030_NO_FUSED_EST_MOVE (purge-trees)
+
+- What it tried: Trees (GBDT fused estimation move opt-out, DEVIATION 2030).
+- Files: `gbdt/methods/leaves_estimation/pointwise_oracle.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded for the opt-out (rule a); the Apple FAST default (M4 taxi 0.962) is kept; Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2030_NO_FUSED_EST_MOVE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2030_NO_FUSED_EST_MOVE.purge-trees.patch`, then delete the `MOJOLEARN_2030_NO_FUSED_EST_MOVE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2551_DEVICE_PARTITION (purge-trees)
+
+- What it tried: Trees (GBDT device leaf partition force for FAST, DEVIATION 2551).
+- Files: `gbdt/methods/leaves_estimation/doc_parallel_leaves_estimator.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no A/B recorded beyond the NO FLIP FAST read in the source (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2551_DEVICE_PARTITION.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2551_DEVICE_PARTITION.purge-trees.patch`, then delete the `MOJOLEARN_2551_DEVICE_PARTITION` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_EST_ITERS_DEVICE (purge-trees)
+
+- What it tried: Trees (GBDT Apple FAST device Newton walk force knob).
+- Files: `gbdt/methods/leaves_estimation/apple_fast_est.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: EXP:1303 RECORD NEUTRAL alone; the walk stays on under the SYM_EST_ALL FAST Apple default (rule g); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EST_ITERS_DEVICE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_EST_ITERS_DEVICE.purge-trees.patch`, then delete the `MOJOLEARN_EST_ITERS_DEVICE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_ORD_DOC_ID_STORAGE (purge-trees)
+
+- What it tried: Trees (GBDT Ordered document-key dither storage, FAST Apple).
+- Files: `gbdt/methods/ordered_fast_switches.mojo`.
+- Verdict: never measured since its restore; before its 2026-11-15 deletion: no deciding A/B: the F12 M3 screen was mixed (B/A 0.8957..1.0334) and the candidate stayed OFF (rule a); Apple fast is paused, not abandoned; not timed in the NVIDIA campaign. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ORD_DOC_ID_STORAGE.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ORD_DOC_ID_STORAGE.purge-trees.patch`, then delete the `MOJOLEARN_ORD_DOC_ID_STORAGE` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_FUSED_SCAN_OFF (purge-trees)
+
+- What it tried: Trees (GBDT symmetric level: unfused scan + subtract + partition-stats branch, bisect switch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path beside the fused default (DEVIATION 3110), merged 2026-10-02; no A/B recorded in four weeks. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SCAN_OFF.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_FUSED_SCAN_OFF` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_FUSED_SPLIT_OFF (purge-trees)
+
+- What it tried: Trees (GBDT symmetric level: force the unfused winner/flags/partition chain, bisect switch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks; the unfused chain stays for partitions `fused_split_chain_ok` refuses. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_SPLIT_OFF.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_FUSED_SPLIT_OFF` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_GBDT_FUSED_COPY_OFF (purge-trees)
+
+- What it tried: Trees (GBDT symmetric level: unfused parent copy + partition update, bisect switch).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path beside the fused default, merged 2026-10-02; no A/B recorded in four weeks. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FUSED_COPY_OFF.purge-trees.patch`, then delete the `MOJOLEARN_GBDT_FUSED_COPY_OFF` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
+
+### MOJOLEARN_2710_TENSOR_ACC_DEAD (purge-trees)
+
+- What it tried: Trees (GBDT tensor driver: the shipped literal `False` accumulator liveness, DEVIATION 2710).
+- Files: `gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo`.
+- Verdict: old path of a fixed cross-vendor defect (gbdt-feature-freq, 2026-09-13), merged 2026-09-13; no runner builds it, no A/B. No NVIDIA or AMD ratio exists; quality unmeasured. Default path unchanged, bits unchanged.
+- Deleted by: lane/purge-trees, 2026-12-03; code recoverable at `c5085ac112`.
+- Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch` (`git diff <purge sha> c5085ac112 -- <files>`).
+- Restore: `git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_2710_TENSOR_ACC_DEAD.purge-trees.patch`, then delete the `MOJOLEARN_2710_TENSOR_ACC_DEAD` refusal in `core/experiment_guards_trees.mojo`.
+- Records: refusal in `core/experiment_guards_trees.mojo`; `docs/apple-fast/EXPERIMENTS.md` row (purge-trees section).
