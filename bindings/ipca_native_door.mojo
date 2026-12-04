@@ -128,14 +128,14 @@ def _state_key(index: Int, nk: IpcaKeysPtr) -> PythonObject:
     """The held key of resident state `index` (x_decomp/ipca_run.mojo `_state_name`'s order): no String or str
     built per read."""
     if index == 0:
-        return nk[].k_components_
+        return nk[].k_components_.copy()
     if index == 1:
-        return nk[].k_singular_values_
+        return nk[].k_singular_values_.copy()
     if index == 2:
-        return nk[].k_mean_
+        return nk[].k_mean_.copy()
     if index == 3:
-        return nk[].k_var_
-    return nk[].k_explained_variance_
+        return nk[].k_var_.copy()
+    return nk[].k_explained_variance_.copy()
 
 
 def _state_field(fields: PythonObject, index: Int, nk: IpcaKeysPtr) raises -> PythonObject:
