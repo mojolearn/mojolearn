@@ -65,13 +65,13 @@ struct MaxAbsSelection(Movable):
     var flags: Int
     var direct: PythonObject
 
-    def __init__(out self, mode: PythonObject, entries: PythonObject, held: ScalerHeld, flags: Int,
-                 direct: PythonObject):
-        self.mode = mode
-        self.entries = entries
+    def __init__(out self, var mode: PythonObject, var entries: PythonObject, held: ScalerHeld, flags: Int,
+                 var direct: PythonObject):
+        self.mode = mode^
+        self.entries = entries^
         self.held = held
         self.flags = flags
-        self.direct = direct
+        self.direct = direct^
 
 
 def maxabs_select_unpack(model: PythonObject, fields: PythonObject, context: PythonObject,
@@ -86,7 +86,7 @@ def maxabs_select_unpack(model: PythonObject, fields: PythonObject, context: Pyt
     var direct = PythonObject(None)
     if (flags & SCALER_CAP_MAXABS_DIRECT) != 0:
         direct = py_get(entries, nk[].k_x_prep_maxabs_fit_direct)
-    return MaxAbsSelection(mode, entries, held, flags, direct)
+    return MaxAbsSelection(mode^, entries^, held, flags, direct^)
 
 
 def maxabs_x_unpack(source: PythonObject, sel: MaxAbsSelection, route: Int, context: PythonObject) raises -> PinnedArray:
