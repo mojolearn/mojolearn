@@ -317,6 +317,12 @@ comptime MEMBER_X_TESTED = 65536
 #: words (the estimator's public door's weight admission), so the kind
 #: skips its own host scan of them. 0 (the default): the kind scans as before.
 comptime MEMBER_WEIGHTS_TESTED = 131072
+#: `call.flags` of MEMBER_OP_TRANSFORM (or MEMBER_OP_FIT with `fit_output` =
+#: MEMBER_OP_TRANSFORM) to a kind whose transform has a sparse public form
+#: (AdditiveChi2Sampler of a sparse X): after the dense `dst` is written, its
+#: stored (nonzero) entry count goes to `call.value`; the caller builds the
+#: sparse result from `dst`. 0 (the default): no count.
+comptime MEMBER_DST_NONZEROS = 262144
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
