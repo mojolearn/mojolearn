@@ -5,6 +5,8 @@
 
     python3 tools/ops/typed_core_builtins_b1.py FILE...          # rewrite
     python3 tools/ops/typed_core_builtins_b1.py --check FILE...  # exit 1 when a file would change
+    python3 tools/ops/typed_core_builtins_b1.py --extended FILE...  # also tuple, dict, type, bytes, bytearray
+                                                                    # (once BuiltinTypes holds t_<name> for them)
 
 Per function, a `var <name> = native_loaded_module("builtins")` line is
 - deleted when nothing after it in the function names `<name>` (a lookup whose result was never read);
@@ -24,8 +26,10 @@ import sys
 from multiprocessing import Pool
 
 TYPES = ("int", "float", "bool", "str", "list")
+#: The further builtin types the family doors compare against or call (lane typed-core-L4 asked lane 8 for them in
+#: bindings/py_scalars.mojo BuiltinTypes; in lane 4's files they are 108 of the 191 remaining builtins lookups).
+EXTENDED = ("tuple", "dict", "type", "bytes", "bytearray")
 ASSIGN = re.compile(r'^(\s*)var (\w+) = native_loaded_module\("builtins"\)\s*$')
-INLINE = re.compile(r'native_loaded_module\("builtins"\)\.(int|float|bool|str|list)\b')
 DEF = re.compile(r'^(\s*)(def|fn) ')
 LOADER_IMPORT = "from bindings.native_loaded_module_door import native_loaded_module\n"
 IMPORT_LINE = "from bindings.py_scalars import builtin_types\n"
@@ -50,7 +54,8 @@ def body_end(lines, i, ind):
     return d, j
 
 
-def rewrite(text):
+def rewrite(text, types=TYPES):
+    inline = re.compile(r'native_loaded_module\("builtins"\)\.(' + "|".join(types) + r')\b')
     lines = text.splitlines(keepends=True)
     out = list(lines)
     drop = set()
@@ -61,7 +66,7 @@ def rewrite(text):
         ind, name = len(m.group(1)), m.group(2)
         d, end = body_end(lines, i, ind)
         word = re.compile(r'(?<![\w.])' + re.escape(name) + r'\b')
-        attr = re.compile(r'(?<![\w.])' + re.escape(name) + r'\.(' + "|".join(TYPES) + r')\b')
+        attr = re.compile(r'(?<![\w.])' + re.escape(name) + r'\.(' + "|".join(types) + r')\b')
         uses, typed = 0, 0
         for j in range(i + 1, end):
             code = "" if lines[j].lstrip().startswith("#") else lines[j]
@@ -79,7 +84,7 @@ def rewrite(text):
         for j in range(i + 1, end):
             out[j] = attr.sub(lambda mm: "bt[].t_" + mm.group(1), out[j])
     out = [l for k, l in enumerate(out) if k not in drop]
-    new = INLINE.sub(lambda mm: "builtin_types()[].t_" + mm.group(1), "".join(out))
+    new = inline.sub(lambda mm: "builtin_types()[].t_" + mm.group(1), "".join(out))
     if new == text:
         return text
     if re.search(r'\bbuiltin_types\(\)', new) and not re.search(r'^from bindings\.py_scalars import[^\n]*\bbuiltin_types\b', new, re.M):
@@ -101,20 +106,23 @@ def rewrite(text):
     return new
 
 
-def one(path):
+def one(job):
+    path, types = job
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    new = rewrite(text)
+    new = rewrite(text, types)
     return path, new != text, new
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--extended", action="store_true")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args(argv)
     with Pool(os.cpu_count() or 1) as pool:
-        results = pool.map(one, a.files, chunksize=4)
+        types = TYPES + EXTENDED if a.extended else TYPES
+        results = pool.map(one, [(f, types) for f in a.files], chunksize=4)
     changed = [p for p, c, _ in results if c]
     if a.check:
         for p in changed:
