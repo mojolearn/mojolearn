@@ -97,7 +97,7 @@ struct RobustKeys(Defaultable, Movable):
         self.k_x_prep_vendor = PythonObject(None)
 
 
-comptime _ROBUST_KEYS = SharedSlot[RobustKeys, "MojolearnRobustKeysV2"]
+comptime _ROBUST_KEYS = SharedSlot[RobustKeys, "MojolearnRobustKeysV2", 2]
 
 
 def _robust_keys_fill(nk: UnsafePointer[RobustKeys, MutUntrackedOrigin]) raises:

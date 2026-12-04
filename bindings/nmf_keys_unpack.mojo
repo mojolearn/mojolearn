@@ -72,7 +72,7 @@ struct NmfKeys(Defaultable, Movable):
         self.k_vendor = PythonObject(None)
 
 
-comptime _NMF_KEYS = SharedSlot[NmfKeys, "MojolearnNmfKeysV2"]
+comptime _NMF_KEYS = SharedSlot[NmfKeys, "MojolearnNmfKeysV2", 2]
 
 
 def _nmf_keys_fill(nk: UnsafePointer[NmfKeys, MutUntrackedOrigin]) raises:

@@ -17,6 +17,10 @@ a converted door raises exactly the classes, and the words, its own ladder raise
                                                           `warning_category`
 
 The error path only: nothing here runs on a call that returns.
+
+No "<Class>: "-with-space-only mode (tc-audit-L8, 2026-12-04): the ladder that strips only the spaced prefix and raises
+any other text as `Exception` is `optimizer_python_error` (bindings/optimizer_public_words_unpack.mojo), which a door
+calls directly; a spaced mode here would change every rung, not add one.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
@@ -54,11 +58,16 @@ comptime ERR_DEFAULT_TYPE = 1048576
 #: Fallthrough: ValueError with the error's whole text, no prefix stripped (doors whose ladder ended
 #: `raise_python_exception(error, ExceptionType.ValueError)`). ERR_DEFAULT_TYPE wins when both are set.
 comptime ERR_DEFAULT_RAW = 2097152
+#: Fallthrough: RuntimeError with a `RuntimeError:` prefix stripped, in place of ValueError (doors whose ladder ended
+#: `raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))`; the
+#: wave-2 asks of lanes 5, 6 and 7). ERR_DEFAULT_TYPE wins over it, and it wins over ERR_DEFAULT_RAW.
+comptime ERR_DEFAULT_RUNTIME = 4194304
 
 
 def native_error_raise(error: Error, classes: Int) -> PyObjectPtr:
     """Raise the Python class `error`'s prefix names when `classes` admits it, else ValueError (the text keeps any
-    other prefix, as every family ladder did; ERR_DEFAULT_TYPE / ERR_DEFAULT_RAW change only that fallthrough).
+    other prefix, as every family ladder did; ERR_DEFAULT_TYPE / ERR_DEFAULT_RUNTIME / ERR_DEFAULT_RAW change only
+    that fallthrough).
     Every class prefix ends in `:` and none is a prefix of another, so the rung order never decides a class."""
     var message = String(error)
     if (classes & ERR_PENDING) != 0 and message == PYTHON_ERROR_PENDING:
@@ -106,6 +115,8 @@ def native_error_raise(error: Error, classes: Int) -> PyObjectPtr:
         return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
     if (classes & ERR_DEFAULT_TYPE) != 0:
         return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+    if (classes & ERR_DEFAULT_RUNTIME) != 0:
+        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
     if (classes & ERR_DEFAULT_RAW) != 0:
         return raise_python_exception(error, ExceptionType.ValueError)
     return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
