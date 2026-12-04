@@ -42,6 +42,7 @@ host path would have copied into the arena (the same float32 rows in index
 order), and `upload_ranges` copies them byte for byte.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_get
 from bindings.native_loaded_module_door import native_loaded_module
@@ -94,7 +95,7 @@ def metric_scope_word(context: PythonObject) raises -> Int:
     if local is None:
         return -1
     return arena_scope_active(local, native_loaded_module("_thread")._local,
-                              native_loaded_module("builtins").str, context["arena_scope_owner"],
+                              builtin_types()[].t_str, context["arena_scope_owner"],
                               context["arena_scope_class"])
 
 

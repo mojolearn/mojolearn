@@ -3,8 +3,8 @@
 bindings/host_archive_native_door.mojo (lane thin-edges-1, 2026-11-28), which still exports both names, so that a
 neighbor door that only resolves its metric does not import the archive reader of every family."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.math import isfinite
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_setitem, py_item
 from bindings.classical_archive_read_door import _archive_builtin_repr
 from neighbors.neighbors_knn_run import knn_rbc_metric_resolve
@@ -16,10 +16,10 @@ def host_archive_rbc_metric_object(cls_name: String, metric: PythonObject, p: Py
     """`neighbors._resolve_rbc_metric(cls_name, metric, p)` for a saved
     metric name: `(metric_value, metric_arg)`, or the same refusal, by name
     and in the same order."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var head = "mojolearn " + cls_name + ": "
     var shown = _archive_builtin_repr(metric)
-    if py_type(metric) is not b.str:
+    if py_type(metric) is not b[].t_str:
         raise Error(head + "metric must be a name, got " + shown)
     # The table and the name refusals are typed: neighbors/neighbors_knn_run.mojo
     # `knn_rbc_metric_resolve` (lane py-neighbors 2026-11-14).
@@ -31,9 +31,9 @@ def host_archive_rbc_metric_object(cls_name: String, metric: PythonObject, p: Py
         # `_refuse_inert_p`: only metric='minkowski'/'lp' reads p; a bool,
         # or a p float() refuses, is not the default.
         var is_default = False
-        if py_type(p) is not b.bool:
+        if py_type(p) is not b[].t_bool:
             try:
-                is_default = Float64(py=py_call(b.float, p)) == 2.0
+                is_default = Float64(py=py_call(b[].t_float, p)) == 2.0
             except:
                 is_default = False
         if not is_default:
@@ -42,7 +42,7 @@ def host_archive_rbc_metric_object(cls_name: String, metric: PythonObject, p: Py
                 + "change nothing. Leave p at its default (2) or ask for "
                 + "metric='minkowski'.")
     else:
-        arg = Float64(py=py_call(b.float, p))
+        arg = Float64(py=py_call(b[].t_float, p))
         # `arg != arg or arg == float("inf")`: NaN or +infinity.
         if arg != arg or (arg > 0.0 and not isfinite(arg)):
             raise Error(head + "metric='minkowski' needs a finite "
@@ -68,14 +68,14 @@ def host_archive_radius_refusals(fields: PythonObject, cls_name: String, context
     and at `load`): the metric (which sets `_metric_value`/`_metric_arg`),
     then the algorithm, then the radius, in the Python method's wording."""
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var metric = py_item(fields, nk[].k_metric)
     var algorithm = py_item(fields, nk[].k_algorithm)
     var radius = py_item(fields, nk[].k_radius)
     var resolved = host_archive_rbc_metric_object(cls_name, metric, py_item(fields, nk[].k_p), context)
     py_setitem(fields, nk[].k__metric_value, resolved[0])
     py_setitem(fields, nk[].k__metric_arg, resolved[1])
-    if not (py_type(algorithm) is b.str and (String(algorithm) == "auto" or String(algorithm) == "rbc")):
+    if not (py_type(algorithm) is b[].t_str and (String(algorithm) == "auto" or String(algorithm) == "rbc")):
         raise Error("mojolearn RadiusNeighbors: algorithm=" + _archive_builtin_repr(algorithm) + " is "
             + "refused. The index here is cuVS's RANDOM BALL COVER, which "
             + "is none of scikit-learn's three: it is not 'brute' (there "
@@ -85,7 +85,7 @@ def host_archive_radius_refusals(fields: PythonObject, cls_name: String, context
             + "the wrong algorithm, so 'auto' and 'rbc' -- the "
             + "algorithm's own name -- are the two accepted. The "
             + "results are exact either way")
-    var value = Float64(py=py_call(b.float, radius))
+    var value = Float64(py=py_call(b[].t_float, radius))
     if not isfinite(value) or value <= 0:
         raise Error("mojolearn RadiusNeighbors: radius=" + _archive_builtin_repr(radius) + " is "
             + "refused; it must be positive and finite")

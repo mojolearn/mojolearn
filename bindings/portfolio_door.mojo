@@ -25,6 +25,7 @@
 # result is float32 (the references compute in float64): FIXED.
 # Defines read here: none.
 from std.python import Python, PythonObject
+from bindings.py_c_entry import c_entry_args
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_get, py_type, py_call, py_setattr
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -430,9 +431,7 @@ def x_portfolio_operation(operation: Int, var args: PythonObject, context: Pytho
 def x_portfolio_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_portfolio_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_portfolio_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_portfolio_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_portfolio_operation(op, call[1], call[2])
         return result.steal_data()

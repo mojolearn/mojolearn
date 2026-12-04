@@ -43,6 +43,7 @@
 # float64) C-order bytes, written by the same classical_f32_bits word cast;
 # the finiteness and sign tests are predicates.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_setattr
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
@@ -473,9 +474,9 @@ def admit_family_weights(source: PythonObject, n: Int, allow_negative: Bool, con
     float fills every row; prepare_targets' refusals in their order (NaN or
     infinity, a negative weight unless `allow_negative`, all zero).
     `pin.keep` is the weight array the kernels read."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var snapshot: ArrayMetadata
-    if py_type(source) is b.int or py_type(source) is b.float:
+    if py_type(source) is b[].t_int or py_type(source) is b[].t_float:
         snapshot = _weight_scalar(Float64(py=source), n, wide, context, pin)
     else:
         snapshot = _weight_buffer(source, n, wide, context, pin)

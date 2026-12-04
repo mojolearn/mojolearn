@@ -8,6 +8,7 @@
 # (lane doorsplit-linear, 2026-11-11).
 from core.mode_answer import MODE_FAMILY_LINEAR, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_dtype_str, classical_c_order
@@ -136,11 +137,11 @@ def qn_route(model: PythonObject, fields: PythonObject, context: PythonObject) r
 
 
 def _int(value: PythonObject) raises -> Int:
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def _float(value: PythonObject) raises -> Float64:
-    return Float64(py=py_call(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call(builtin_types()[].t_float, value))
 
 
 def _addr(value: PythonObject) raises -> Int:

@@ -19,6 +19,7 @@
 from std.ffi import external_call
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.native_codec_door import codec_initialize
@@ -370,7 +371,7 @@ def msel_parallel_score(args: PythonObject, capture: Bool, context: PythonObject
         for i in range(len(devices)):  # driver-loop: one data request per selected worker
             _ = py_call(requests.append, Python.tuple(prepared[0], prepared[1]))
         var loaded = process_pool_map_typed(pool, cv_plain_words(CV_REQUEST_DATA, len(devices)), requests)
-        if py_type(loaded) is not native_loaded_module("builtins").list or len(loaded) != len(devices):
+        if py_type(loaded) is not builtin_types()[].t_list or len(loaded) != len(devices):
             raise Error("ValueError: cross-validation workers did not all receive the run's X and y")
         trace.stage(CV_STAGE_DATA)
         var folds = prepared[2]

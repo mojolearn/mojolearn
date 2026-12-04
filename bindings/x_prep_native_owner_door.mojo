@@ -7,6 +7,7 @@ from bindings.x_prep_native_owner_run import xprep_r3, XprepInput, XprepRunInput
 from std.time import perf_counter_ns
 from std.memory import ArcPointer
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setattr
 from bindings.classical_arrays_door import classical_address, classical_is_array, classical_c_order, classical_wrap_array
 from bindings.sequential_admission_door import sequential_admit_value
@@ -179,7 +180,7 @@ def _scope_word(context: PythonObject) raises -> Int:
     # The thread's active scope: the thread-local's dictionary, one slot
     # read, one downcast (bindings/arena_scope_door.mojo).
     return arena_scope_active(context["arena_local"], native_loaded_module("_thread")._local,
-                              native_loaded_module("builtins").str, context["arena_scope_owner"],
+                              builtin_types()[].t_str, context["arena_scope_owner"],
                               context["arena_scope_class"])
 
 

@@ -31,9 +31,10 @@
 # Every output is float32 (the references keep an integer input's dtype or compute in float64): FIXED.
 # Defines read here: none.
 from std.python import Python, PythonObject
+from bindings.py_c_entry import c_entry_args
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 from bindings.py_balanced import py_get, py_type
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
@@ -91,16 +92,16 @@ def _where(name: String) -> String:
 
 
 def _img_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or py_type(v) is b[].t_float or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Int(py=v)
 
 
 def _img_real(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be a real number, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Float64(py=v)
@@ -931,25 +932,13 @@ def x_image_operation(operation: Int, var args: PythonObject, context: PythonObj
 def _python_error(error: Error) -> PyObjectPtr:
     """The Python exception of a refusal: its class from the message's prefix (bindings/x_fft_door.mojo's
     mapping), ValueError when it names none."""
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED)
 
 
 def x_image_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_image_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_image_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_image_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_image_operation(op, call[1], call[2])
         return result.steal_data()

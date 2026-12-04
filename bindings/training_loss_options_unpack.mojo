@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native truth and reduction configuration for the public training loss.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get
@@ -119,7 +120,7 @@ def loss_truth(value: PythonObject, context: PythonObject, depth: Int = 0) raise
 
 
 def loss_reduction(value: PythonObject, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     var nk = optimizer_keys()
     var text = cls is py_item(context, nk[].k_scalar_types)[5]

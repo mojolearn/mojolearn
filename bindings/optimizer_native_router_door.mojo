@@ -3,6 +3,7 @@
 from bindings.embedding_layer_native_door import emblayer_operation, emblayer_unknown_operation
 from std.os import getenv
 from std.python import Python, PythonObject
+from bindings.py_c_entry import c_entry_args
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.sequence_layers_native_door import sequence_layer_norm
@@ -830,9 +831,7 @@ def optimizer_refuse_device_grads(grads: PythonObject, context: PythonObject) ra
 
 def optimizer_native_c(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 5:
-            raise Error("TypeError: optimizer_native expects five arguments")
+        var args = c_entry_args(packed, 5, "TypeError: optimizer_native expects five arguments")
         # One lookup of the caller's str in the held operation table (it was
         # copied into a String per call). During interpreter teardown an
         # unfilled table is not filled (a Python `__del__` reaches this entry:

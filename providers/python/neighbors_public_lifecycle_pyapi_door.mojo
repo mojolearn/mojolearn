@@ -4,6 +4,7 @@
 # migration debt, not evidence of descriptor-only execution.
 from std.math import isfinite, floor
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import (
     admit_family_owned, admit_family_input, admit_family_cast, _fold_rows,
 )
@@ -163,7 +164,7 @@ def _knn_fp_words(fields: PythonObject, fitting: Bool) raises -> Bool:
     if not fitting:
         return py_get(fields, "_fp_index", PythonObject(None)) is not None
     var metric = py_get(fields, "metric", PythonObject(None))
-    if py_type(metric) is not native_loaded_module("builtins").str:
+    if py_type(metric) is not builtin_types()[].t_str:
         return False
     return fp_knn_metric_code(String(metric).lower()) >= 0
 

@@ -12,7 +12,7 @@ from std.memory import bitcast
 from bindings.decomp_kit_run import (
     DKit, DK_SUB, DK_ADD, DK_MUL, DK_SCALE, DK_ABS, DK_RECIP, DK_SELECT, DK_LOGS, DK_ADDS, DK_LE,
 )
-from core.decomp_native_impl import decomp_f32_to_u8, decomp_i32_to_u8, decomp_u8_to_f32, decomp_count_u8
+from core.decomp_native_impl import decomp_f32_to_u8, decomp_i32_to_u8, decomp_u8_to_f32, decomp_count_u8, decomp_f32_to_i32
 from x_decomp.descriptor_schema import XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE
 
 comptime MCD_F32_EPS = 1.1920928955078125e-07
@@ -321,3 +321,51 @@ def mcd_score_run(mut kit: DKit, x: Int, loc: Int, precision: Int) raises -> Flo
     var trace = kit.total_word(product)
     var logdet = mcd_slogdet(kit, precision)
     return -(Float64(p) * MCD_LOG_2PI) / 2.0 - 0.5 * trace + 0.5 * logdet[1]
+
+
+# ---------------------------------------------------------------- the door's decisions (lane typed-core-L6, 2026-12-04)
+# Moved out of bindings/mcd_native_door.mojo UNPACK/PACK (docs/plans/TYPED_CORE.md section 1): each is the old
+# expression on typed words, so no value, refusal or word changes.
+
+#: `support_fraction` as UNPACK reads it: None, an exact Python float (its Float64), or any other object (the door
+#: keeps Python's own `int(fraction * n)` for it, so a NumPy scalar or an int multiplies as it did).
+comptime MCD_FRACTION_NONE = 0
+comptime MCD_FRACTION_FLOAT = 1
+comptime MCD_FRACTION_OTHER = 2
+
+
+def mcd_check_samples(n: Int, p: Int) raises:
+    """MinCovDet needs two samples (was the door's fit, before the seed)."""
+    if n < 2:
+        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
+                    + ")) while a minimum of 2 is required by MinCovDet.")
+
+
+def mcd_support_size(n: Int, p: Int, kind: Int, fraction: Float64) -> Int:
+    """h, the support size: `min(int(ceil(0.5 * (n + p + 1))), n)` without a fraction, `int(fraction * n)` for an
+    exact float fraction (Python's float product and truncation toward zero: the same IEEE double product and the
+    same truncation). -1 where RUN cannot give Python's answer itself (another object, or a product that is not a
+    finite word: Python raises there) and the door evaluates the Python expression as before."""
+    if kind == MCD_FRACTION_NONE:
+        return min((n + p + 2) // 2, n)
+    if kind == MCD_FRACTION_FLOAT:
+        var product = fraction * Float64(n)
+        # |product| < 2^62: the Int conversion is exact truncation, as Python's int(); outside it (inf, nan, huge)
+        # Python's own conversion keeps its answer and its refusal.
+        if product == product and product < 4.611686018427387904e18 and product > -4.611686018427387904e18:
+            return Int(product)
+    return -1
+
+
+def mcd_check_contamination(c: Float64) raises:
+    """EllipticEnvelope's `contamination` range, for an exact Python float (the door's `0 < c <= 0.5` by
+    operator.lt / operator.le on a float compares the same doubles; NaN fails both, as there)."""
+    if not (0.0 < c and c <= 0.5):
+        raise Error("contamination must be in (0, 0.5]")
+
+
+def mcd_labels_i32(mut kit: DKit, chosen: Int, dst: McdI32, rows: Int) raises:
+    """EllipticEnvelope.predict's int32 labels: the exact cast of the +1 / -1 float32 words `mcd_labels_run` chose
+    (was PACK's `decomp_f32_to_i32`); nothing for no rows (chosen -1)."""
+    if chosen >= 0:
+        decomp_f32_to_i32(kit.ptr(chosen), dst, rows)

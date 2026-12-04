@@ -9,6 +9,7 @@
 # through `family_call` (a boundary call) until member families publish entry
 # tables.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.family_common_pack import family_call
@@ -88,15 +89,15 @@ def _devices(value: PythonObject) raises -> PythonObject:
 
 
 def _module(meta: PythonObject, name: PythonObject, mode: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(mode) is not b.str:
+    var b = builtin_types()
+    if py_type(mode) is not b[].t_str:
         raise Error("TypeError: numeric_mode requires an exact string or None")
     var normalized = py_call(py_call(mode.strip).lower)
     var nk = parallel_keys()
     var found = py_get(py_item(meta, nk[].k_modules)[name], normalized)
     if found is None:
         raise Error("ValueError: numeric_mode must be identical or fast")
-    if py_type(found) is b.str:
+    if py_type(found) is b[].t_str:
         raise Error(String(found))
     return found
 

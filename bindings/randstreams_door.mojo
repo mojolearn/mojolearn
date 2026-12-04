@@ -17,10 +17,8 @@ block; the counter is the object's `_counter` attribute, advanced by PACK.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from std.math import isfinite
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_setitem
@@ -59,15 +57,7 @@ comptime _TWO_POW_32 = 4294967296
 
 def randstreams_python_error(var error: Error) -> PyObjectPtr:
     """The Python exception of an error: the class its text names (ValueError when it names none)."""
-    if String(error) == PYTHON_ERROR_PENDING:
-        return optimizer_python_error(error^)
-    if String(error).startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if String(error).startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if String(error).startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_IMPORT | ERR_RUNTIME)
 
 
 # ---------------------------------------------------------------- UNPACK helpers

@@ -36,6 +36,7 @@ save/load (the archive schema needs `_index`) and the parallel shard
 wrappers. The fitted rows are uploaded per query (no resident device copy).
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
@@ -150,7 +151,7 @@ def _fp_k(model: PythonObject, fields: PythonObject, k_arg: PythonObject, cls_na
     """n_neighbors (the argument, else the constructor's) as an int, in
     [1, n_samples_fit_] (scikit-learn's refusals)."""
     var k_obj = py_get(fields, "n_neighbors") if k_arg is None else k_arg
-    if py_type(k_obj) is native_loaded_module("builtins").bool:
+    if py_type(k_obj) is builtin_types()[].t_bool:
         raise Error("TypeError: n_neighbors must be an int")
     # operator.index: an int or a NumPy integer, a TypeError for anything else
     var k = Int(py=family_call(native_loaded_module("operator").index, k_obj))
