@@ -35,7 +35,12 @@ from core.decomp_csr_impl import csr_rows_ascending
 from bindings.decomp_csr_door import decomp_csr_capable, decomp_csr_fit, decomp_csr_project
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
-from x_decomp.tsvd_run import _too_small, tsvd_component_count, tsvd_normalizer_check
+from x_decomp.tsvd_run import (
+    _too_small, tsvd_component_count, tsvd_normalizer_check, tsvd_tol_refuse, tsvd_algorithm_code, tsvd_fold_route,
+    tsvd_csr_fit_route, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_randomized_refuse, tsvd_exact_route,
+    tsvd_check_features, tsvd_check_components, tsvd_check_stored_shape, tsvd_resident_capable, TSVD_QFIX_BIT,
+    TSVD_ALGO_RANDOMIZED,
+)
 from core.pca_native_api import PCAFoldStore
 from core.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
@@ -63,10 +68,6 @@ from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 from bindings.py_c_entry import c_entry_args
 
-#: x_decomp/tsqr_core.mojo TS_MAX_N (`_linalg_impl._TS_MAX_N`): the widest X the TSQR takes
-comptime _TS_MAX_N = 512
-#: x_decomp/qfix.mojo TSVD_QFIX's bit in `x_decomp_qfix_flags`
-comptime _QFIX_TSVD = 2
 #: The classes TruncatedSVD's entry raises (its ladder before the conversion: these, else ValueError).
 comptime _TSVD_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_IMPORT | ERR_ATTRIBUTE | ERR_RUNTIME
 
@@ -305,9 +306,7 @@ def _randomized(model: PythonObject, fields: PythonObject, x: PythonObject, rows
         seed = PythonObject(0)
     elif py_type(seed) is not b[].t_int:
         raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
-    if (tsvd_capabilities(connection) & TSVD_CAP_RANDOMIZED) == 0:
-        raise Error("NotImplementedError: mojolearn TruncatedSVD: this build of _mojolearn_x_decomp does not export "
-                    + "x_decomp_tsvd_randomized; rebuild it with bindings/build_x_decomp.sh")
+    tsvd_randomized_refuse((tsvd_capabilities(connection) & TSVD_CAP_RANDOMIZED) != 0)  # RUN
     # The Philox seed is taken mod 2^32, with Python integer semantics
     # (`_Kit.rand`'s `int(seed) & 0xFFFFFFFF`).
     var word = py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
@@ -344,9 +343,7 @@ def _tsqr_connection(route: DecompRoute, rows: Int, cols: Int, nc: Int) raises -
         flags = tsvd_qfix(route.extra)
     except ignored:
         return -1
-    if (flags & _QFIX_TSVD) == 0:
-        return -1
-    if cols >= 1 and cols <= _TS_MAX_N and rows >= cols and nc >= 1 and nc <= cols:
+    if tsvd_tsqr_route((flags & TSVD_QFIX_BIT) != 0, rows, cols, nc):  # RUN
         return route.extra
     return -1
 
@@ -376,9 +373,7 @@ def _exact(model: PythonObject, fields: PythonObject, admitted: AdmittedX, rows:
         TSVD_GRAM, PCAFoldStore())
     var tsqr = _tsqr_connection(route, rows, cols, nc)
     if tsqr >= 0:
-        if (tsvd_capabilities(tsqr) & TSVD_CAP_TSQR) == 0:
-            raise Error("NotImplementedError: mojolearn TruncatedSVD: this build of _mojolearn_x_decomp does not export "
-                        + "x_decomp_tsvd_tsqr; rebuild it with bindings/build_x_decomp.sh")
+        tsvd_tsqr_refuse((tsvd_capabilities(tsqr) & TSVD_CAP_TSQR) != 0)  # RUN
         request.route = TSVD_TSQR
         var result = tsvd_run_fit(tsqr, request)
         if test:
@@ -388,8 +383,8 @@ def _exact(model: PythonObject, fields: PythonObject, admitted: AdmittedX, rows:
     else:
         py_setitem(fields, nk[].k_components_, components)
         py_setitem(fields, nk[].k_singular_values_, singular)
-        var fused = (tsvd_capabilities(connection) & TSVD_CAP_FUSED) != 0
-        request.route = TSVD_FUSED if fused else TSVD_GRAM
+        request.route = tsvd_exact_route((tsvd_capabilities(connection) & TSVD_CAP_FUSED) != 0)  # RUN
+        var fused = request.route == TSVD_FUSED
         var result = tsvd_run_fit(connection, request)
         if test:
             admitted_finite_refuse(result.finite, _TSVD_EST)
@@ -476,13 +471,11 @@ def _csr_transform(model: PythonObject, fields: PythonObject, source: PythonObje
     by the sparse projection, never densified."""
     var nk = tsvd_keys()
     var x = DecompCsr(source, _TSVD_EST, context)
-    if x.cols != _int(_attr(model, fields, "n_features_in_"), context):
-        raise Error("mojolearn TruncatedSVD feature count differs from fit")
+    tsvd_check_features(_int(_attr(model, fields, "n_features_in_"), context), x.cols)  # RUN
     var nc = _int(_attr(model, fields, "n_components_"), context)
     var stored = py_item(fields, nk[].k_components_)
     var components = admit_x(stored, 2, "components_", context)
-    if Int(py=components.shape[0]) != nc or Int(py=components.shape[1]) != x.cols:
-        raise Error("mojolearn TruncatedSVD components_ shape differs from fit")
+    tsvd_check_stored_shape(nc, x.cols, Int(py=components.shape[0]), Int(py=components.shape[1]))  # RUN
     var out = _f32(Python.tuple(x.rows, nc), context)
     decomp_csr_project(connection, x, _address(components, context), 0, _address(out, context), nc, _TSVD_EST)
     x.keep_alive()
@@ -507,11 +500,9 @@ def tsvd_fit[PROJECT: Bool = False](model: PythonObject, source: PythonObject, c
     tsvd_owner_drop(model)
     var tolerance = _attr(model, fields, "tol")
     decomp_scalar_admit(tolerance, context)
-    if Float64(py=py_call(b[].t_float, tolerance)) != 0.0:
-        raise Error("NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance "
-                    + "and algorithm='arpack' is not implemented; leave tol=0.0")
-    var algorithm = _algorithm(fields)
-    if algorithm != "randomized" and algorithm != "covariance_eigh" and algorithm != "jacobi":
+    tsvd_tol_refuse(Float64(py=py_call(b[].t_float, tolerance)))  # RUN
+    var algorithm = tsvd_algorithm_code(_algorithm(fields))  # RUN
+    if algorithm < 0:
         raise Error("NotImplementedError: mojolearn TruncatedSVD: algorithm=" + decomp_scalar_repr(py_item(fields, nk[].k_algorithm), context)
                     + " is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). "
                     + "'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; "
@@ -532,8 +523,8 @@ def tsvd_fit[PROJECT: Bool = False](model: PythonObject, source: PythonObject, c
     var host = _host_only(model)
     var routed = _route_read(model, fields, context)
     var fold_entry = py_get(context, nk[].k_tsvd_fold_factory)
-    var fold_ok = (fold and fold_entry is not None and not host and routed.route.mode == 1
-                   and routed.route.device != DEVICE_CPU and algorithm != "randomized")
+    var fold_ok = tsvd_fold_route(fold, fold_entry is not None, host, routed.route.mode,
+                                  routed.route.device == DEVICE_CPU, algorithm)  # RUN
     # Lane sc-sparse-pca-1: the input's kind, read once here where decomp_admit read it. A SciPy CSR X of a
     # randomized fit is fitted without densifying (`_csr_fit`) when the route's decomposition image exports the
     # CSR routes; every other sparse X is densified as before; a dense X is admitted exactly as decomp_admit
@@ -541,7 +532,7 @@ def tsvd_fit[PROJECT: Bool = False](model: PythonObject, source: PythonObject, c
     var format = host_sparse_format(source)
     var admitted: AdmittedX
     if format.byte_length() > 0:
-        if format == "csr" and algorithm == "randomized" and not host:
+        if tsvd_csr_fit_route(format == "csr", algorithm, host):  # RUN
             var resolved = _route_resolve(model, routed, context)
             routed = TSVDRouted(True, resolved, routed.mode)
             if decomp_csr_capable(resolved.extra):
@@ -595,7 +586,7 @@ def tsvd_fit[PROJECT: Bool = False](model: PythonObject, source: PythonObject, c
     else:
         route = _route_resolve(model, routed, context)
         connection = route.connection
-    if algorithm == "randomized":
+    if algorithm == TSVD_ALGO_RANDOMIZED:
         _randomized(model, fields, x, rows, cols, nc, route, context, not admitted.finite)
     else:
         _exact(model, fields, admitted, rows, cols, nc, route, connection, context)
@@ -616,7 +607,7 @@ def _resident_lease(model: PythonObject, connection: Int, stored: PythonObject,
                     components: PythonObject, context: PythonObject) raises -> TSVDLeasePin:
     # Keep the existing read-only/owning-array rule and resident fallback.
     # The native lease owner pins the image and component storage through RUN.
-    if (tsvd_capabilities(connection) & TSVD_CAP_RESIDENT) == 0:
+    if not tsvd_resident_capable(tsvd_capabilities(connection)):  # RUN
         return TSVDLeasePin(PythonObject(None), 0)
     if components is not stored and not _reads_stored(stored, components, context):
         tsvd_owner_drop(model)
@@ -646,8 +637,7 @@ def _project(model: PythonObject, fields: PythonObject, admitted: AdmittedX, con
     var x = admitted.array
     var rows = admitted.rows
     var cols = admitted.cols
-    if cols != _int(_attr(model, fields, "n_features_in_"), context):
-        raise Error("mojolearn TruncatedSVD feature count differs from fit")
+    tsvd_check_features(_int(_attr(model, fields, "n_features_in_"), context), cols)  # RUN
     var nc = _int(_attr(model, fields, "n_components_"), context)
     var out = _f32(Python.tuple(rows, nc), context)
     var connection = _route(model, fields, context).connection
@@ -702,8 +692,7 @@ def tsvd_inverse_transform(model: PythonObject, source: PythonObject, context: P
     var z = admitted.array
     var rows = admitted.rows
     var nc = _int(_attr(model, fields, "n_components_"), context)
-    if admitted.cols != nc:
-        raise Error("mojolearn TruncatedSVD component count differs from fit")
+    tsvd_check_components(nc, admitted.cols)  # RUN
     var nf = _int(_attr(model, fields, "n_features_in_"), context)
     var out = _f32(Python.tuple(rows, nf), context)
     var connection = _route(model, fields, context).connection

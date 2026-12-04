@@ -37,6 +37,7 @@ from bindings.tsvd_native_door import _route as tsvd_route, _decomp as tsvd_deco
 from bindings.tsvd_native_door import _int as tsvd_int, _f32 as tsvd_f32, _address as tsvd_address
 from bindings.tsvd_native_door import _host_only as tsvd_host_only
 from bindings.tsvd_owner_boundary_unpack import tsvd_owner_drop
+from x_decomp.tsvd_run import tsvd_tol_refuse, tsvd_algorithm_code, TSVD_ALGO_RANDOMIZED, TSVD_QFIX_BIT
 from providers.python.pca_fit_scalar_pyapi_unpack import PCAFitScalar
 from providers.python.pca_fit_model_pyapi_unpack import pca_fit_host_only, pca_fit_preflight
 from x_decomp.pca_descriptor_boundary_run import pca_driver, pca_capabilities, pca_vendor, pca_whiten_capability
@@ -66,9 +67,6 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64,
 )
 
-#: x_decomp/qfix.mojo TSVD_QFIX's bit in `x_decomp_qfix_flags` (the
-#: TruncatedSVD door's `_QFIX_TSVD`).
-comptime _QFIX_TSVD = 2
 
 
 def _route_of(route: DecompRoute, vendor_code: Int) -> DeviceRoute:
@@ -236,11 +234,9 @@ def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject
         raise Error("TypeError: mojolearn: the host TruncatedSVD class does not run as a member")
     var tolerance = fields["tol"]
     decomp_scalar_admit(tolerance, context)
-    if Float64(py=py_call(b[].t_float, tolerance)) != 0.0:
-        raise Error("NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance "
-                    + "and algorithm='arpack' is not implemented; leave tol=0.0")
-    var algorithm = tsvd_algorithm(fields)
-    if algorithm != "randomized" and algorithm != "covariance_eigh" and algorithm != "jacobi":
+    tsvd_tol_refuse(Float64(py=py_call(b[].t_float, tolerance)))  # RUN (x_decomp/tsvd_run.mojo)
+    var algorithm = tsvd_algorithm_code(tsvd_algorithm(fields))  # RUN
+    if algorithm < 0:
         raise Error("NotImplementedError: mojolearn TruncatedSVD: algorithm=" + decomp_scalar_repr(fields["algorithm"], context)
                     + " is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). "
                     + "'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; "
@@ -251,7 +247,7 @@ def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject
     words[0] = 1.0
     var requested = fields["n_components"]
     words[1] = -1.0 if requested is None else Float64(tsvd_int(requested, context))
-    var randomized = algorithm == "randomized"
+    var randomized = algorithm == TSVD_ALGO_RANDOMIZED
     words[4] = 2.0 if randomized else 0.0
     var extra = held.extra
     if randomized:
@@ -278,7 +274,7 @@ def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject
             # The door treats an unavailable flag entry as zero (the Gram fit).
             qfix = 0
         var second = tsvd_capabilities(extra)
-        if (qfix & _QFIX_TSVD) != 0:
+        if (qfix & TSVD_QFIX_BIT) != 0:
             flags |= DECOMP_ROUTE_TSQR if (second & TSVD_CAP_TSQR) != 0 else DECOMP_ROUTE_TSQR_MISSING
         if (second & TSVD_CAP_RANDOMIZED) != 0:
             flags |= DECOMP_ROUTE_RANDOMIZED
