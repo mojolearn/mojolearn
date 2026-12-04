@@ -22,10 +22,11 @@
 # A module without the provider (`fast`) takes the same typed request packed
 # into its entries' two lists (`km_listed`). Lane migrate-classical-b2:
 # KernelRidge.predict reads X_fit_ and dual_coef_ from a device copy minted
-# at the first predict after a fit; Nystroem.fit_transform uploads X once
-# (`nystroem_fit_transform_ptr`); RBFSampler.fit / fit_transform are one
-# native call, gamma='scale' rounded from the binding's exact limbs in exact
-# integer math (core/scale_gamma_exact.mojo).
+# at the first predict after a fit. Nystroem and RBFSampler (lane
+# typed-core-L2, wave 4b) are adapter only over the KernelApprox member
+# (providers/python/member_kernel_approx_boundary_door.mojo
+# `kernel_approx_public_fit` / `_transform`): the member's FIT with
+# `fit_output` keeps fit_transform's one entry (X uploaded once).
 from core.mode_answer import MODE_FAMILY_KERNEL
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -37,8 +38,6 @@ from providers.python.estimator_binding_pyapi_door import estimator_arguments, e
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_fit_begin, estimator_fit_end
 from providers.python.kernel_public_lifecycle_pyapi_unpack import kernel_public_finite, kernel_public_ignored_target, kernel_public_refusal, kernel_public_feature_snapshot, kernel_public_fit_complete
 from providers.python.kernel_public_lifecycle_pyapi_pack import kernel_public_admit, kernel_public_result
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
-from core.neural_descriptor_run import neural_descriptor_record_admit
 from bindings.mcls_cluster_door import mcls_score_r2
 from bindings.operation_names_km import (
     KM_OPN_FAMILY_KM_GETSTATE, KM_OPN_FAMILY_KM_SETSTATE, KM_OPN_FAMILY_KM_PAR_FIT, KM_OPN_FAMILY_KM_PAR_APPLY,
@@ -51,29 +50,26 @@ from core.device_plan import DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
 from bindings.py_balanced import py_type, py_get, py_fields, py_item
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.family_common_pack import family_call
 from bindings.svm_keys_unpack import svm_keys
 from bindings.kernel_methods_boundary_unpack import (
     KmRoute, KmUnpacked, km_int, km_listed_entry,
     km_krr_fit_unpack, km_krr_predict_unpack, km_krr_fitted_unpack,
-    km_nys_fit_unpack, km_nys_transform_unpack, km_rbf_fit_unpack, km_rbf_transform_unpack,
 )
+from providers.python.member_kernel_approx_boundary_door import kernel_approx_public_fit, kernel_approx_public_transform
 from bindings.kernel_methods_boundary_pack import (
-    km_vector, km_matrix, km_krr_public, km_listed, km_fit_owned,
-    km_krr_fit_pack, km_nys_fit_pack, km_rbf_fit_pack, km_getstate, km_setstate,
+    km_matrix, km_krr_public, km_listed, km_fit_owned,
+    km_krr_fit_pack, km_getstate, km_setstate,
     km_resident_door, km_resident_hit, km_resident_handle, km_resident_state, km_resident_keep,
     KM_RESIDENT_HELD, KM_RESIDENT_PREPARE,
 )
 from kernel_methods.native_call_run import (
     KmCall, km_call_admit, km_call_run,
     km_krr_fit_call, km_krr_predict_call, km_krr_prepare_call,
-    km_nys_fit_call, km_nys_transform_call, km_rbf_fit_call, km_rbf_transform_call, km_rbf_joint_call,
-    km_scale_gamma_words, km_scale_gamma_run, km_scale_gamma_value,
-    KM_OP_KRR_PREDICT_PTR, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_SCALE_GAMMA_LIMBS,
+    KM_OP_KRR_PREDICT_PTR, KM_OP_KRR_PREDICT_RESIDENT,
 )
 from kernel_methods.km_door_run import (
     km_op_fitting, km_op_method, km_op_krr_device_x, km_op_rbf, km_op_ignored_target, km_pointer_operation,
-    km_krr_predict_operation, km_nys_fit_operation,
+    km_krr_predict_operation,
 )
 
 
@@ -88,23 +84,6 @@ def _km_run(route: KmRoute, entry: PythonObject, call: KmCall) raises -> PythonO
             result = km_call_run(route.provider_id, call)
         return PythonObject(result)
     return km_listed(entry, call)
-
-
-def _km_scale_gamma(route: KmRoute, x_meta: ArrayMetadata, d: Int) raises -> Float64:
-    """`_scale_gamma.scale_gamma_x` (admitted by `km_scale_gamma_admit`): the
-    module's exact limbs of the float32 cells into words RUN owns, the one
-    rounding in exact integer math."""
-    var words = km_scale_gamma_words()
-    var cells = x_meta.count
-    if route.described():
-        neural_descriptor_record_admit(route.provider_id, KM_OP_SCALE_GAMMA_LIMBS)
-        with GILReleased(Python()):
-            km_scale_gamma_run(route.provider_id, x_meta.source.addr, cells, words)
-    else:
-        _ = family_call(neural_descriptor_entry(route.binding, "scale_gamma_limbs"), PythonObject(x_meta.source.addr),
-                        PythonObject(cells), PythonObject(Int(words.unsafe_ptr())))
-        _ = words[0]  # the entry wrote through the address above
-    return km_scale_gamma_value(words, cells, d)
 
 
 def _krr_fit(model: PythonObject, args: PythonObject, context: PythonObject, x_meta: ArrayMetadata,
@@ -290,141 +269,6 @@ def _krr_predict(model: PythonObject, args: PythonObject, context: PythonObject,
     return dst.value
 
 
-def _nys_fit(model: PythonObject, args: PythonObject, context: PythonObject,
-             x_meta: ArrayMetadata, x_pin: ArrayPin, transform: Bool = False) raises -> PythonObject:
-    """`Nystroem.fit(X)`: the basis rows and the normalization. With
-    `transform` (`fit_transform`), returns the transform of X: one
-    `nystroem_fit_transform_ptr` call (X uploaded once) where the binding
-    registers it, else the fit and then the transform of the same admitted X."""
-    classical_connect_numpy(context)
-    var u = km_nys_fit_unpack(model, args[0], transform, context, x_meta)
-    var n = u.rows
-    var d = u.cols
-    var q = u.count
-    var components = km_matrix(q, d, context)
-    var indices = km_vector(q, "<i4", context)
-    var normalization = km_matrix(q, q, context)
-    var eigenvalues = km_vector(q, "<f4", context)
-    var eigenvectors = km_matrix(q, q, context)
-    var scalars = List[Float64](length=1, fill=0.0)
-    var operation = km_nys_fit_operation(u.joint, u.route.described(), u.route.flags)
-    var call = km_nys_fit_call(operation, x_meta.source.addr, components.address, indices.address,
-                               normalization.address, eigenvalues.address, eigenvectors.address,
-                               Int(scalars.unsafe_ptr()), n, d, u.kernel, q, u.seed)
-    var result = PythonObject(None)
-    if u.joint:
-        # ORDER MATCHES nystroem_fit_transform_ptr_binding: the seven fit
-        # addresses, then the n x q transform.
-        var joint_dst = km_matrix(n, q, context)
-        call.address(joint_dst.address)
-        result = joint_dst.value
-    var sweeps = km_int(_km_run(u.route, u.entry, call), "sweeps_")
-    _ = scalars[0]  # the entry wrote through the address above
-    km_nys_fit_pack(u, components.value, indices.value, normalization.value, eigenvalues.value,
-                    eigenvectors.value, sweeps)
-    if transform and not u.joint:
-        var dst = km_matrix(n, q, context)
-        var second = km_nys_transform_call(components.address, indices.address, normalization.address,
-                                           eigenvalues.address, eigenvectors.address, x_meta.source.addr,
-                                           dst.address, q, d, u.kernel, u.seed, sweeps, n)
-        _ = _km_run(u.route, km_listed_entry(u.route, "nystroem_transform", context), second)
-        result = dst.value
-    # The public arrays and X outlive RUN.
-    _ = components
-    _ = indices
-    _ = normalization
-    _ = eigenvalues
-    _ = eigenvectors
-    _ = u
-    _ = x_meta
-    _ = x_pin
-    return result
-
-
-def _nys_transform(model: PythonObject, args: PythonObject, context: PythonObject, x_meta: ArrayMetadata,
-                   x_pin: ArrayPin) raises -> PythonObject:
-    """`Nystroem.transform(X)`: K(X, components_) @ normalization_.T."""
-    classical_connect_numpy(context)
-    var u = km_nys_transform_unpack(model, args[0], context, x_meta)
-    var dst = km_matrix(u.rows, u.count, context)
-    var call = km_nys_transform_call(u.a[0], u.a[1], u.a[2], u.a[3], u.a[4], x_meta.source.addr, dst.address,
-                                     u.count, u.cols, u.kernel, u.seed, u.sweeps, u.rows)
-    _ = _km_run(u.route, u.entry, call)
-    # The pins of the fitted arrays and X outlive RUN.
-    _ = u
-    _ = x_meta
-    _ = x_pin
-    return dst.value
-
-
-def _rbf_transform(model: PythonObject, args: PythonObject, context: PythonObject, x_meta: ArrayMetadata,
-                   x_pin: ArrayPin) raises -> PythonObject:
-    """`RBFSampler.transform(X)`: scale_ * cos(X @ random_weights_ + random_offset_)."""
-    classical_connect_numpy(context)
-    var u = km_rbf_transform_unpack(model, args[0], context, x_meta)
-    var dst = km_matrix(u.rows, u.count, context)
-    var call = km_rbf_transform_call(u.a[0], u.a[1], x_meta.source.addr, dst.address, u.cols, u.count,
-                                     u.kernel.gamma, u.seed, u.sigma, u.scale, u.rows)
-    _ = _km_run(u.route, u.entry, call)
-    # The pins of the fitted arrays and X outlive RUN.
-    _ = u
-    _ = x_meta
-    _ = x_pin
-    return dst.value
-
-
-def _rbf_fit(model: PythonObject, args: PythonObject, transform: Bool, context: PythonObject, x_meta: ArrayMetadata,
-             x_pin: ArrayPin) raises -> PythonObject:
-    """`RBFSampler.fit(X)` (returns the model) or, with `transform`,
-    `fit_transform(X)`: one `rbf_sampler_fit_transform_resident` call where
-    the binding registers it, else the fit and then the transform."""
-    classical_connect_numpy(context)
-    var u = km_rbf_fit_unpack(model, args[0], transform, context, x_meta)
-    var m = u.rows
-    var d = u.cols
-    var q = u.count
-    if u.scaled:
-        u.kernel.gamma = _km_scale_gamma(u.route, x_meta, d)
-    var gamma = u.kernel.gamma
-    var weights = km_matrix(d, q, context)
-    var offset = km_vector(q, "<f4", context)
-    var scalars = List[Float64](length=2, fill=0.0)
-    var result = PythonObject(None)
-    if u.joint:
-        # lane apple-fast-w2-kfeat MOJOLEARN_KM_FAST_RBF_RESIDENT
-        # (kernel_methods/rbf_resident.mojo): the draws, the upload, the
-        # projection and every download in one binding call and one wait.
-        var joint_dst = km_matrix(m, q, context)
-        var joint_call = km_rbf_joint_call(weights.address, offset.address, Int(scalars.unsafe_ptr()),
-                                           x_meta.source.addr, joint_dst.address, d, q, gamma, u.seed, m)
-        _ = km_listed(u.entry, joint_call)
-        result = joint_dst.value
-    else:
-        var call = km_rbf_fit_call(weights.address, offset.address, Int(scalars.unsafe_ptr()), d, q, gamma, u.seed)
-        _ = _km_run(u.route, u.entry, call)
-    var sigma = scalars[0]
-    var scale = scalars[1]
-    km_rbf_fit_pack(u, weights.value, offset.value, sigma, scale)
-    if not transform:
-        _ = u
-        _ = x_meta
-        _ = x_pin
-        return model
-    if not u.joint:
-        var dst = km_matrix(m, q, context)
-        var second = km_rbf_transform_call(weights.address, offset.address, x_meta.source.addr, dst.address,
-                                           d, q, gamma, u.seed, sigma, scale, m)
-        _ = _km_run(u.route, km_listed_entry(u.route, "rbf_sampler_transform", context), second)
-        result = dst.value
-    # The public arrays and X outlive RUN.
-    _ = weights
-    _ = offset
-    _ = u
-    _ = x_meta
-    _ = x_pin
-    return result
-
-
 # ---------------------------------------------------------------------------
 # The multi-GPU drivers parallel_classical.fit_kernel_method and
 # apply_kernel_method, one native call each (lane/native-parallel-driver-
@@ -476,7 +320,7 @@ def _km_par_fit(model: PythonObject, args: PythonObject, context: PythonObject) 
             _krr_fit(model, Python.tuple(binding, args[1], args[2], PythonObject(None)), context, x, x_pin,
                      DoorRowsStore.none())
         else:
-            _ = _nys_fit(model, Python.tuple(binding, args[1]), context, x, x_pin)
+            _ = kernel_approx_public_fit(model, binding, 0, False, context, x, x_pin)
     finally:
         plan_exit(binding)
     _ = x^
@@ -499,7 +343,7 @@ def _km_par_apply(model: PythonObject, args: PythonObject, context: PythonObject
         if ridge:
             out = _krr_predict(model, Python.tuple(binding, args[1]), context, x, x_pin, False)
         else:
-            out = _nys_transform(model, Python.tuple(binding, args[1]), context, x, x_pin)
+            out = kernel_approx_public_transform(model, binding, 0, context, x, x_pin)
     finally:
         plan_exit(binding)
     _ = x^
@@ -591,17 +435,18 @@ def _kernel_methods_operation(model: PythonObject, operation: Int, args: PythonO
         var score = estimator_binding(model, "_mojolearn_score", context)
         return mcls_score_r2(Python.tuple(score, truth, prediction, args[3],
                              PythonObject("uniform_average"), PythonObject(True), mode), context)
+    # Nystroem and RBFSampler: adapter only over the KernelApprox member (lane
+    # typed-core-L2, wave 4b; providers/python/member_kernel_approx_boundary_door.mojo).
     if operation == KM_OPN_FAMILY_KM_NYS_FIT:
-        _ = _nys_fit(model, args, context, x, x_pin)
-        return model
+        return kernel_approx_public_fit(model, args[0], 0, False, context, x, x_pin)
     if operation == KM_OPN_FAMILY_KM_NYS_TRANSFORM:
-        return _nys_transform(model, args, context, x, x_pin)
+        return kernel_approx_public_transform(model, args[0], 0, context, x, x_pin)
     if operation == KM_OPN_FAMILY_KM_RBF_TRANSFORM:
-        return _rbf_transform(model, args, context, x, x_pin)
+        return kernel_approx_public_transform(model, args[0], 1, context, x, x_pin)
     if operation == KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM:
-        return _nys_fit(model, args, context, x, x_pin, True)
+        return kernel_approx_public_fit(model, args[0], 0, True, context, x, x_pin)
     if operation == KM_OPN_FAMILY_KM_RBF_FIT:
-        return _rbf_fit(model, args, False, context, x, x_pin)
+        return kernel_approx_public_fit(model, args[0], 1, False, context, x, x_pin)
     if operation == KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM:
-        return _rbf_fit(model, args, True, context, x, x_pin)
+        return kernel_approx_public_fit(model, args[0], 1, True, context, x, x_pin)
     raise Error("RuntimeError: unknown kernel methods operation " + String(operation))

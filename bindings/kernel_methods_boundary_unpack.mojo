@@ -36,7 +36,6 @@ from kernel_methods.km_door_run import (
     km_kernel_code, km_gamma_default, km_gamma_is_scale, km_chi2_scan, km_check_nonnegative, km_check_precomputed,
     km_check_target_rank, km_check_targets, km_check_features, km_check_components, km_components_clamp,
     km_check_scale_gamma, km_krr_fit_gather, km_krr_predict_gather, km_krr_fit_scan, km_krr_predict_scan,
-    km_nys_joint_described,
 )
 
 comptime _KM_MODE_SLOT = "p3_km_binding_mode_checked_v1"
@@ -81,7 +80,6 @@ struct KmUnpacked(Movable):
     # The list entry of a module without the provider, where UNPACK selects it.
     var entry: PythonObject
     var pointer: Bool    # `entry` is the pointer entry (it answers status words)
-    var joint: Bool      # fit and transform are one entry
     var gather: Bool     # a device fold this route cannot take: gather host rows
     var scaled: Bool     # gamma='scale': RUN computes gamma before the fit
     var weighted: Bool
@@ -111,7 +109,6 @@ struct KmUnpacked(Movable):
         self.fields = fields
         self.entry = PythonObject(None)
         self.pointer = False
-        self.joint = False
         self.gather = False
         self.scaled = False
         self.weighted = False
@@ -305,20 +302,6 @@ def km_extension(fields: PythonObject, binding: PythonObject, where: String, con
     return _km_route(binding, native)
 
 
-def km_door(binding: PythonObject, name: String) raises -> PythonObject:
-    """The binding's compiled entry `name`, or None where it registers none."""
-    return neural_descriptor_entry(binding, name, False)
-
-
-def _km_pointer_entry(binding: PythonObject, pointer: String, name: String, context: PythonObject) raises -> PythonObject:
-    """The pointer entry when the binding registers it, else the list entry
-    (the same addresses and parameters)."""
-    var entry = neural_descriptor_entry(binding, pointer, False)
-    if entry is not None:
-        return entry
-    return family_entry(binding, name, context)
-
-
 def km_listed_entry(route: KmRoute, name: String, context: PythonObject) raises -> PythonObject:
     """The list entry `name` of a module without the provider; None on the
     provider route (RUN calls the table)."""
@@ -482,10 +465,12 @@ def km_krr_fitted_unpack(mut u: KmUnpacked, fold: Bool, context: PythonObject) r
 # ------------------------------------------------------------------- Nystroem
 
 
-def km_nys_fit_unpack(model: PythonObject, binding: PythonObject, transform: Bool, context: PythonObject,
+def km_nys_fit_unpack(model: PythonObject, binding: PythonObject, context: PythonObject,
                       x_meta: ArrayMetadata) raises -> KmUnpacked:
-    """`Nystroem.fit(X)` / `fit_transform(X)`. `joint`: the module runs the
-    fit and the transform as one entry (X uploaded once)."""
+    """`Nystroem.fit(X)` / `fit_transform(X)`: the refusals and the clamp
+    warning in their order, and the route. RUN is the KernelApprox member
+    (providers/python/member_kernel_approx_boundary_door.mojo
+    `kernel_approx_public_fit`), which chooses the fit-and-transform entry."""
     var where = String("Nystroem")
     var fields = py_fields(model)
     var n = x_meta.source.rows
@@ -515,80 +500,18 @@ def km_nys_fit_unpack(model: PythonObject, binding: PythonObject, transform: Boo
     u.count = q
     u.kernel = KmKernel(kernel, degree, gamma, coef0)
     u.seed = seed
-    if u.route.described():
-        u.joint = km_nys_joint_described(transform, u.route.flags)
-        return u^
-    if transform:
-        var joint = km_door(u.route.binding, "nystroem_fit_transform_ptr")
-        if joint is not None:
-            u.joint = True
-            u.entry = joint
-            return u^
-    u.entry = _km_pointer_entry(u.route.binding, "nystroem_fit_ptr", "nystroem_fit", context)
-    return u^
-
-
-def km_nys_transform_unpack(model: PythonObject, binding: PythonObject, context: PythonObject,
-                            x_meta: ArrayMetadata) raises -> KmUnpacked:
-    """`Nystroem.transform(X)`: `u.a` is components, indices, normalization,
-    eigenvalues, eigenvectors."""
-    var where = String("Nystroem")
-    var fields = py_fields(model)
-    var nk = svm_keys()
-    if not py_contains(fields, nk[].k_components_):
-        raise Error("mojolearn " + where + ": call fit before transform")
-    var m = x_meta.source.rows
-    var d = x_meta.source.cols
-    var fitted = km_int(family_field(fields, "n_features_in_"), "n_features_in_")
-    km_check_features(d, fitted, where)
-    var components_pin = ArrayPin()
-    var indices_pin = ArrayPin()
-    var normalization_pin = ArrayPin()
-    var eigenvalues_pin = ArrayPin()
-    var eigenvectors_pin = ArrayPin()
-    var components_meta = admit_family_meta(family_field(fields, "components_"), 2, "components_", context, components_pin)
-    var q = components_meta.source.rows
-    var kp = _km_params(fields, False, context)
-    _km_chi2_input(x_meta, kp.kernel.kernel, where)
-    var indices_meta = _km_i32_snapshot(family_field(fields, "component_indices_"), q, context, indices_pin)
-    var normalization_meta = admit_family_meta(family_field(fields, "normalization_"), 2, "normalization_", context, normalization_pin)
-    var eigenvalues_meta = admit_family_meta(family_field(fields, "eigenvalues_"), 1, "eigenvalues_", context, eigenvalues_pin)
-    var eigenvectors_meta = admit_family_meta(family_field(fields, "eigenvectors_"), 2, "eigenvectors_", context, eigenvectors_pin)
-    if (components_meta.source.cols != d or normalization_meta.source.rows != q or normalization_meta.source.cols != q
-            or eigenvalues_meta.count != q or eigenvectors_meta.source.rows != q or eigenvectors_meta.source.cols != q):
-        raise Error("ValueError: Nystroem fitted arrays do not match the fitted dimensions")
-    var route = km_extension(fields, binding, where, context)
-    var u = KmUnpacked(route^, fields)
-    u.entry = km_listed_entry(u.route, "nystroem_transform", context)
-    u.rows = m
-    u.cols = d
-    u.count = q
-    u.kernel = kp.kernel
-    u.seed = kp.seed
-    u.sweeps = km_int(family_field(fields, "sweeps_"), "sweeps_")
-    u.a.append(components_meta.source.addr)
-    u.a.append(indices_meta.source.addr)
-    u.a.append(normalization_meta.source.addr)
-    u.a.append(eigenvalues_meta.source.addr)
-    u.a.append(eigenvectors_meta.source.addr)
-    u.pin_a = components_pin^
-    u.pin_b = indices_pin^
-    u.pin_c = normalization_pin^
-    u.pin_d = eigenvalues_pin^
-    u.pin_e = eigenvectors_pin^
     return u^
 
 
 # ----------------------------------------------------------------- RBFSampler
 
 
-def km_rbf_fit_unpack(model: PythonObject, binding: PythonObject, transform: Bool, context: PythonObject,
+def km_rbf_fit_unpack(model: PythonObject, binding: PythonObject, context: PythonObject,
                       x_meta: ArrayMetadata) raises -> KmUnpacked:
     """`RBFSampler.fit(X)` / `fit_transform(X)`: `_fit_params` in their order
     (gamma, then n_components, then the seed). gamma='scale' is admitted here
-    (`scaled`) and computed by RUN before the fit. `joint`: the module's one
-    fit-and-transform entry (lane apple-fast-w2-kfeat
-    MOJOLEARN_KM_FAST_RBF_RESIDENT, a module without the provider only)."""
+    (`scaled`) and computed by RUN (the KernelApprox member) before the fit,
+    which also chooses the resident fit-and-transform entry."""
     var where = String("RBFSampler")
     var fields = py_fields(model)
     var m = x_meta.source.rows
@@ -615,52 +538,4 @@ def km_rbf_fit_unpack(model: PythonObject, binding: PythonObject, transform: Boo
     u.count = q
     u.kernel = KmKernel(0, 0, gamma, 0.0)
     u.seed = seed
-    if u.route.described():
-        return u^
-    if transform:
-        var joint = neural_descriptor_entry(u.route.binding, "rbf_sampler_fit_transform_resident", False)
-        if joint is not None:
-            u.joint = True
-            u.entry = joint
-            return u^
-    u.entry = family_entry(u.route.binding, "rbf_sampler_fit", context)
-    return u^
-
-
-def km_rbf_transform_unpack(model: PythonObject, binding: PythonObject, context: PythonObject,
-                            x_meta: ArrayMetadata) raises -> KmUnpacked:
-    """`RBFSampler.transform(X)`: `u.a` is random_weights_, random_offset_."""
-    var where = String("RBFSampler")
-    var fields = py_fields(model)
-    var nk = svm_keys()
-    if not py_contains(fields, nk[].k_random_weights_):
-        raise Error("mojolearn " + where + ": call fit before transform")
-    var m = x_meta.source.rows
-    var d = x_meta.source.cols
-    var fitted = km_int(family_field(fields, "n_features_in_"), "n_features_in_")
-    km_check_features(d, fitted, where)
-    var weights_pin = ArrayPin()
-    var offset_pin = ArrayPin()
-    var weights_meta = admit_family_meta(family_field(fields, "random_weights_"), 2, "random_weights_", context, weights_pin)
-    var q = weights_meta.source.cols
-    var params_in = km_tuple(family_field(fields, "_params"), 2, "_params")
-    var gamma = km_number(params_in[0], "gamma", context)
-    var seed = km_int(params_in[1], "random_state")
-    var offset_meta = admit_family_meta(family_field(fields, "random_offset_"), 1, "random_offset_", context, offset_pin)
-    if weights_meta.source.rows != d or offset_meta.count != q:
-        raise Error("ValueError: RBFSampler fitted arrays do not match the fitted dimensions")
-    var route = km_extension(fields, binding, where, context)
-    var u = KmUnpacked(route^, fields)
-    u.rows = m
-    u.cols = d
-    u.count = q
-    u.kernel = KmKernel(0, 0, gamma, 0.0)
-    u.seed = seed
-    u.sigma = km_number(family_field(fields, "sigma_"), "sigma_", context)
-    u.scale = km_number(family_field(fields, "scale_"), "scale_", context)
-    u.entry = km_listed_entry(u.route, "rbf_sampler_transform", context)
-    u.a.append(weights_meta.source.addr)
-    u.a.append(offset_meta.source.addr)
-    u.pin_a = weights_pin^
-    u.pin_b = offset_pin^
     return u^
