@@ -128,6 +128,7 @@ struct PrepKeys(Defaultable, Movable):
     var k_fields_get: PythonObject
     var k_fill_value: PythonObject
     var k_fit_prior: PythonObject
+    var k_force_alpha: PythonObject
     var k_importance_getter: PythonObject
     var k_imputation_order: PythonObject
     var k_imputation_sequence_: PythonObject
@@ -266,6 +267,7 @@ struct PrepKeys(Defaultable, Movable):
         self.k_fields_get = PythonObject(None)
         self.k_fill_value = PythonObject(None)
         self.k_fit_prior = PythonObject(None)
+        self.k_force_alpha = PythonObject(None)
         self.k_importance_getter = PythonObject(None)
         self.k_imputation_order = PythonObject(None)
         self.k_imputation_sequence_ = PythonObject(None)
@@ -410,6 +412,7 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     nk[].k_fields_get = py_key("fields_get")
     nk[].k_fill_value = py_key("fill_value")
     nk[].k_fit_prior = py_key("fit_prior")
+    nk[].k_force_alpha = py_key("force_alpha")
     nk[].k_importance_getter = py_key("importance_getter")
     nk[].k_imputation_order = py_key("imputation_order")
     nk[].k_imputation_sequence_ = py_key("imputation_sequence_")

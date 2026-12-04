@@ -458,6 +458,28 @@ def cls_float(value: PythonObject) raises -> Float64:
     return Float64(py=py_call(cls_builtins().float, value))
 
 
+# scikit-learn's _ALPHA_MIN: the smallest alpha a discrete naive Bayes fit uses when force_alpha is False.
+comptime NB_ALPHA_MIN = 1e-10
+
+
+def nb_alpha(fields: PythonObject, name: String, context: PythonObject) raises -> Float64:
+    """The alpha a discrete naive Bayes fit uses (scikit-learn's `_check_alpha`): the given alpha when force_alpha
+    is True, max(alpha, 1e-10) when it is False (so alpha = 0 is allowed there). A negative alpha, or alpha = 0
+    with force_alpha True (log(0) terms), is refused. One read per fit call, at UNPACK. Before lane oracle-G5b
+    (2026-12-04) force_alpha was accepted and ignored, so alpha below 1e-10 with force_alpha=False was used as
+    given (scikit-learn clips it)."""
+    var nk = prep_keys()
+    var alpha = py_item(fields, nk[].k_alpha)
+    if not is_real(alpha, context):
+        raise Error("NotImplementedError: mojolearn: " + name + " needs alpha > 0 (alpha = 0 makes log(0) terms)")
+    var a = cls_float(alpha)
+    if a >= 0 and not Bool(py=py_item(fields, nk[].k_force_alpha)):
+        return max(a, NB_ALPHA_MIN)
+    if not (a > 0):
+        raise Error("NotImplementedError: mojolearn: " + name + " needs alpha > 0 (alpha = 0 makes log(0) terms)")
+    return a
+
+
 # ---------------------------------------------------------------- discriminant parameter checks
 # (the door's fit and the member admission read them: one copy)
 

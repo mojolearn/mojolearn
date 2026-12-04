@@ -302,9 +302,10 @@ class MultinomialNB(_DiscreteNB):
     Parameters
     ----------
     alpha : float, default 1.0
-        Additive smoothing. Must be greater than 0; ``alpha <= 0`` raises ``NotImplementedError``.
+        Additive smoothing. Must be at least 0; a negative alpha, or ``alpha = 0`` with ``force_alpha=True``,
+        raises ``NotImplementedError``.
     force_alpha : bool, default True
-        Accepted for scikit-learn compatibility.
+        When False, an alpha below ``1e-10`` is replaced by ``1e-10``; when True, alpha is used as given.
     fit_prior : bool, default True
         Learn class priors from the data; when False, use a uniform prior.
     class_prior : array-like of shape (n_classes,), default None
@@ -370,9 +371,10 @@ class BernoulliNB(_DiscreteNB):
     Parameters
     ----------
     alpha : float, default 1.0
-        Additive smoothing. Must be greater than 0; ``alpha <= 0`` raises ``NotImplementedError``.
+        Additive smoothing. Must be at least 0; a negative alpha, or ``alpha = 0`` with ``force_alpha=True``,
+        raises ``NotImplementedError``.
     force_alpha : bool, default True
-        Accepted for scikit-learn compatibility.
+        When False, an alpha below ``1e-10`` is replaced by ``1e-10``; when True, alpha is used as given.
     binarize : float or None, default 0.0
         Threshold for binarizing ``X``; None means ``X`` is already binary.
     fit_prior : bool, default True
@@ -698,9 +700,10 @@ class ComplementNB(_DiscreteNB):
     Parameters
     ----------
     alpha : float, default 1.0
-        Additive smoothing. Must be greater than 0; ``alpha <= 0`` raises ``NotImplementedError``.
+        Additive smoothing. Must be at least 0; a negative alpha, or ``alpha = 0`` with ``force_alpha=True``,
+        raises ``NotImplementedError``.
     force_alpha : bool, default True
-        Accepted for scikit-learn compatibility.
+        When False, an alpha below ``1e-10`` is replaced by ``1e-10``; when True, alpha is used as given.
     fit_prior : bool, default True
         Learn class priors from the data; when False, use a uniform prior.
     class_prior : array-like of shape (n_classes,), default None
@@ -773,9 +776,10 @@ class CategoricalNB(_DiscreteNB):
     Parameters
     ----------
     alpha : float, default 1.0
-        Additive smoothing. Must be greater than 0; ``alpha <= 0`` raises ``NotImplementedError``.
+        Additive smoothing. Must be at least 0; a negative alpha, or ``alpha = 0`` with ``force_alpha=True``,
+        raises ``NotImplementedError``.
     force_alpha : bool, default True
-        Accepted for scikit-learn compatibility.
+        When False, an alpha below ``1e-10`` is replaced by ``1e-10``; when True, alpha is used as given.
     fit_prior : bool, default True
         Learn class priors from the data; when False, use a uniform prior.
     class_prior : array-like of shape (n_classes,), default None
