@@ -3,7 +3,7 @@
 """Oracle fixtures of the preprocessing family (lane oracle-G5, 2026-12-04): `rankdata`, the univariate scores
 (`f_classif`, `chi2`, `f_regression`, `r_regression`) and the scaler / transformer classes that run as members
 (`MinMaxScaler`, `StandardScaler`, `RobustScaler`, `MaxAbsScaler`, `Normalizer`, `Binarizer`,
-`PolynomialFeatures`, `QuantileTransformer`, `PowerTransformer`, `SimpleImputer`) and `ks_2samp`.
+`PolynomialFeatures`, `QuantileTransformer`, `PowerTransformer`, `SimpleImputer`), `ks_2samp`, `population_stability_index` and `characteristic_stability_index`.
 
     python3 -I tools/oracle/gen_prep.py [--write] [--jobs N]
 
@@ -28,6 +28,10 @@ The family's words (the check maps them onto the native entries):
 - PREP_OP_KS: N1, N2, D (columns), ALTERNATIVE 0 two-sided, 1 less, 2 greater, METHOD 0 auto, 1 exact, 2 asymp
   (x_prep/scorecard.mojo SC_KS_*); slots data1 (N1 x D) and data2 (N2 x D), row-major; outputs per column: the
   statistic, the p-value, the location, the sign (the table op SC_OP_KS through the host table entry).
+- PREP_OP_PSI: NE, NA (the two samples' rows), D (columns), NB (bins), METHOD 0 quantile, 1 uniform, 2 given
+  edges (x_prep/scorecard.mojo SC_PSI_*), NGIVEN, the float EPS; slots expected (NE x D), actual (NA x D), the given
+  edges (one word when none); outputs: the index per column, then (closed-form cases) the expected and the actual
+  counts of the NB bins and the missing row per column (SC_OP_PSI through the host table entry).
 - PREP_OP_MEMBER: the class's member (core/prep_member.mojo `prep_member_v2`, MEMBER 0; core/scaler_member.mojo
   `scaler_member_v2`, MEMBER 1) on the host column's x_prep transport: slot 0 (in64) the MEMBER_OP_NEW parameter
   words the public UNPACK writes, slot 1 the fit rows (N x D), slot 2 the held-out rows (M x D), slot 3 the
@@ -546,9 +550,97 @@ def gen_ks_2samp():
     return fix
 
 
+def psi_closed_form(e, a, edges, eps):
+    """PSI per column from given interior edges, float64 (x_prep's documented rule, the formula of Siddiqi's credit
+    scorecards; no library implements it): a value equal to an edge in the bin above it, NaN in the missing row,
+    proportions over each sample's whole size, a zero proportion replaced by eps, PSI = sum (a - e) ln(a / e)."""
+    def counts(x):
+        nb = len(edges) + 1
+        out = np.zeros(nb + 1)
+        for v in x:
+            if np.isnan(v):
+                out[nb] += 1
+            else:
+                out[np.searchsorted(edges, v, side="right")] += 1
+        return out
+    ce, ca = counts(e), counts(a)
+    pe, pa = ce / len(e), ca / len(a)
+    pe, pa = np.where(pe == 0, eps, pe), np.where(pa == 0, eps, pa)
+    return float(np.sum((pa - pe) * np.log(pa / pe))), ce, ca
+
+
+PSI_METHODS = ["quantile", "uniform", "given"]
+PSI_WHY = ("counts are exact integers; PSI a float32 sum of at most 12 terms (a - e) ln(a / e) of float32"
+           " proportions: rtol 2e-5 plus 2e-6")
+
+
+def psi_case(fix, name, e, a, nb, method, edges=None, eps=1e-4, want=None):
+    e, a = f32(e), f32(a)
+    if e.ndim == 1:
+        e, a = e[:, None], a[:, None]
+    d = e.shape[1]
+    c = fix.case(name).op("PREP_OP_PSI").items(d).word("NE", e.shape[0]).word("NA", a.shape[0]).word("D", d)
+    c.word("NB", nb).word("METHOD", PSI_METHODS.index(method)).word("NGIVEN", 0 if edges is None else len(edges))
+    c.float("EPS", eps).input(e, d).input(a, d).input(f32(edges) if edges is not None else np.zeros(1), 1)
+    if want == "zero":
+        # PSI(x, x) = 0 for any edges: each row's two proportions are the same float32 word, every term exactly 0
+        c.output(np.zeros(d), 1, 0.0, 0.0)
+        return c.why("the invariant PSI(x, x) = 0: every term (a - e) ln(a / e) is exactly 0 when both samples are"
+                     " the same words, whatever edges the strategy takes from them: exact")
+    psi, ce, ca = [], [], []
+    for j in range(d):
+        v, x, y = psi_closed_form(e[:, j], a[:, j], f32(edges), np.float32(eps))
+        psi.append(v)
+        ce.append(x)
+        ca.append(y)
+    c.output(psi, 1, 2e-5, 2e-6).output(np.concatenate(ce), nb + 1, 0.0, 0.0)
+    c.output(np.concatenate(ca), nb + 1, 0.0, 0.0)
+    return c.why(PSI_WHY)
+
+
+def gen_psi():
+    fix = fx("population_stability_index", "the closed form PSI = sum (a - e) ln(a / e) over given interior edges"
+             " (no library implements it; tools/oracle/gen_prep.py `psi_closed_form`, float64), and the invariants"
+             " PSI(x, x) = 0 and PSI(e, a) = PSI(a, e) for given edges",
+             "mojolearn.population_stability_index(expected, actual, bins=b, strategy=s, eps=eps)")
+    r = rng("psi")
+    e = r.normal(0, 1, 500)
+    a = r.normal(0.3, 1.2, 400)
+    e[::37] = np.nan
+    edges = [-1.5, -0.5, 0.0, 0.5, 1.5]
+    psi_case(fix, "given_edges", e, a, len(edges) + 1, "given", edges)
+    psi_case(fix, "given_edges_swapped_symmetry", a, e, len(edges) + 1, "given", edges)
+    psi_case(fix, "given_edge_values_go_above", f32([0.0, 0.5, 0.5, 1.0, 2.0]), f32([0.5, 1.0, 1.0, 3.0]), 3,
+             "given", [0.5, 1.0])
+    psi_case(fix, "empty_bin_eps", f32([0.1, 0.2, 0.3, 2.5]), f32([0.1, 2.6, 2.7, 2.8]), 3, "given", [1.0, 2.0],
+             eps=1e-3)
+    for method in ("quantile", "uniform"):
+        x = f32(r.normal(0, 1, 300))
+        psi_case(fix, "same_sample_" + method, x, x, 10, method, want="zero")
+    c = fix.case("edges_not_increasing").op("PREP_OP_PSI").items(1).word("NE", 3).word("NA", 3).word("D", 1)
+    c.word("NB", 3).word("METHOD", 2).word("NGIVEN", 2).float("EPS", 1e-4)
+    c.input(f32([1.0, 2.0, 3.0]), 1).input(f32([1.0, 2.0, 3.0]), 1).input(f32([2.0, 1.0]), 1)
+    c.refuse("bins edges must be strictly increasing")
+    return fix
+
+
+def gen_csi():
+    fix = fx("characteristic_stability_index", "the closed form PSI of each column over given interior edges"
+             " (tools/oracle/gen_prep.py `psi_closed_form`, float64) and the invariant CSI(X, X) = 0",
+             "mojolearn.characteristic_stability_index(expected, actual, bins=b, strategy=s, eps=eps)")
+    r = rng("csi")
+    e = r.normal(0, 1, (300, 4)) * [1, 2, 0.5, 1]
+    a = r.normal(0.2, 1, (250, 4)) * [1, 2, 0.5, 1]
+    e[::23, 2] = np.nan
+    psi_case(fix, "given_edges_columns", e, a, 5, "given", [-1.0, -0.25, 0.25, 1.0])
+    x = f32(r.normal(0, 1, (200, 3)))
+    psi_case(fix, "same_sample_quantile_columns", x, x, 8, "quantile", want="zero")
+    return fix
+
+
 BUILDERS = [gen_rankdata, gen_f_classif, gen_chi2, gen_f_regression, gen_r_regression, gen_minmax, gen_standard,
             gen_robust, gen_maxabs, gen_normalizer, gen_binarizer, gen_polynomial, gen_quantile, gen_power,
-            gen_simple_imputer, gen_ks_2samp]
+            gen_simple_imputer, gen_ks_2samp, gen_psi, gen_csi]
 
 
 def build(unit):

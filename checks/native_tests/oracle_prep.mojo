@@ -4,7 +4,7 @@
 
 `rankdata`, `f_classif`, `chi2`, `f_regression`, `r_regression`, `MinMaxScaler`, `StandardScaler`, `RobustScaler`,
 `MaxAbsScaler`, `Normalizer`, `Binarizer`, `PolynomialFeatures`, `QuantileTransformer`, `PowerTransformer` and
-`SimpleImputer` and `ks_2samp` each have one file under checks/oracle_fixtures/prep/ (written once, offline, by
+`SimpleImputer`, `ks_2samp`, `population_stability_index` and `characteristic_stability_index` each have one file under checks/oracle_fixtures/prep/ (written once, offline, by
 tools/oracle/gen_prep.py from scikit-learn 1.9.1 and SciPy 1.18.1; the file names the reference and its version; the
 family's words are in its docstring). Each case runs the native entry the public door hands the admitted words to:
 
@@ -16,6 +16,9 @@ family's words are in its docstring). Each case runs the native entry the public
     f_regression, r_regression  `score_pearson_stage` (the door's `_pearson`)
     ks_2samp                 the scorecard table's SC_OP_KS through the host table entry (the door
                              bindings/prep_scorecard_native_door.mojo `_ks_2samp`)
+    the stability indices    the scorecard table's SC_OP_PSI (the door's `_stability`); with given edges
+                             against the closed form, and the invariant PSI(x, x) = 0 for the quantile and uniform
+                             edges the body takes from the sample
     the classes              their members on the host column's x_prep transport (core/prep_member.mojo
                              `prep_member_v2`, core/scaler_member.mojo `scaler_member_v2`, through
                              checks/native_tests/py2mojo_host_members.mojo `HostMember`): the members run the doors'
@@ -44,12 +47,14 @@ from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from x_prep.scorecard_table import SC_OP_KS
+from x_prep.scorecard_table import SC_OP_KS, SC_OP_PSI
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
-from x_prep.scorecard import SC_KS_OI, SC_KS_OF
+from x_prep.scorecard import (
+    SC_KS_OI, SC_KS_OF, SC_PSI_QUANTILE, SC_PSI_UNIFORM, SC_PSI_GIVEN, sc_psi_oi_stride, sc_psi_of_stride,
+)
 
 #: One file per public name of the family.
-comptime PREP_ORACLE_FILES = 16
+comptime PREP_ORACLE_FILES = 18
 #: The doors' refusals (bindings/prep_rankdata_native_door.mojo, bindings/prep_encode_native_door.mojo).
 comptime _NAN_REFUSAL = "ValueError: The input contains nan values"
 comptime _CHI2_REFUSAL = "mojolearn: Input X must be non-negative."
@@ -222,6 +227,48 @@ def _ks(c: OracleCase) raises -> List[List[Float64]]:
     return out^
 
 
+def _psi(c: OracleCase) raises -> List[List[Float64]]:
+    """population_stability_index / characteristic_stability_index: the door's (`_stability`) table call SC_OP_PSI
+    through the host table entry and its status refusal; the index per column, then the expected and the actual
+    counts of the bins and the missing row per column."""
+    var d = c.word("D", 1)
+    var nb = c.word("NB", 10)
+    var mw = c.word("METHOD", 0)
+    var method = SC_PSI_QUANTILE if mw == 0 else (SC_PSI_UNIFORM if mw == 1 else SC_PSI_GIVEN)
+    var e = c.ins[0].words.copy()
+    var a = c.ins[1].words.copy()
+    var given = c.ins[2].words.copy()
+    var soi = sc_psi_oi_stride(nb)
+    var sof = sc_psi_of_stride(nb)
+    var outi = List[Int32](length=d * soi, fill=Int32(0))
+    var outf = List[Float32](length=d * sof, fill=Float32(0))
+    var entry: NativeDescriptorCall = scorecard_ops_host_v1
+    var addrs: List[Int] = [Int(e.unsafe_ptr()), Int(a.unsafe_ptr()), Int(given.unsafe_ptr()), Int(outi.unsafe_ptr()),
+                            Int(outf.unsafe_ptr())]
+    var ints: List[Int] = [c.word("NE", 0), c.word("NA", 0), d, nb, method, c.word("NGIVEN", 0)]
+    var floats: List[Float64] = [c.real("EPS", 1e-4)]
+    _ = native_descriptor_call(entry, SC_OP_PSI, addrs, ints, floats)
+    _ = len(e)
+    _ = len(a)
+    _ = len(given)
+    for j in range(d):  # small-loop(columns: the status words, as the door reads them)
+        if Int(outi[j * soi + 1]) != 0:
+            raise Error("ValueError: population_stability_index: bins edges must be strictly increasing")
+    var psi = List[Float64](length=d, fill=0.0)
+    var ec = List[Float64](length=d * (nb + 1), fill=0.0)
+    var ac = List[Float64](length=d * (nb + 1), fill=0.0)
+    for j in range(d):  # small-loop(columns: the door's result words)
+        psi[j] = Float64(outf[j * sof])
+        for r in range(nb + 1):  # small-loop(the bins and the missing row)
+            ec[j * (nb + 1) + r] = Float64(Int(outi[j * soi + 2 + r]))
+            ac[j * (nb + 1) + r] = Float64(Int(outi[j * soi + 2 + (nb + 1) + r]))
+    var out = List[List[Float64]]()
+    out.append(psi^)
+    out.append(ec^)
+    out.append(ac^)
+    return out^
+
+
 def _run(c: OracleCase, blocked: Bool) raises -> List[List[Float64]]:
     if c.op == "PREP_OP_RANKDATA":
         return _rankdata(c)
@@ -233,6 +280,8 @@ def _run(c: OracleCase, blocked: Bool) raises -> List[List[Float64]]:
         return _member(c)
     if c.op == "PREP_OP_KS":
         return _ks(c)
+    if c.op == "PREP_OP_PSI":
+        return _psi(c)
     raise Error("unknown preprocessing operation " + c.op)
 
 
