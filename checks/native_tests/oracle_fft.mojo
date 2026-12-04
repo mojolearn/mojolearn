@@ -14,6 +14,8 @@ must raise the stated text. The files are independent units across the host core
 
     pixi run mojo run -I . checks/native_tests/oracle_fft.mojo
 """
+# oracle-invariant: mojolearn.fft
+# (the module row of the snapshot stands for `fft.fft` itself, whose fixture is fft.oracle)
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (

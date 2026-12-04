@@ -1719,7 +1719,18 @@ def quantize_int8_value(x: Float32, e: Int) -> Int8:
     corrupt a neighbor."""
     if x != x:
         return Int8(0)
-    var s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
+    var s: Float32
+    if e < -127:
+        # BUG FIX (lane oracle-G3, 2026-12-04; checks/oracle_fixtures/linalg/quantize_int8.oracle case tiny_rows): a
+        # row whose absmax is below 2^-121 has e in [-132, -128], so 2^-e is above float32's range and
+        # `pow2_f32(-e)` is the infinity: every nonzero value of the row clamped to +-127 and a zero scaled to
+        # 0 * inf = NaN, whose conversion to Int8 below is not defined on any backend (a cross-vendor bits risk).
+        # The scaled value x 2^-e is below 128 here, so it is formed exactly in two power-of-two steps (2^64, then
+        # 2^(-e - 64) <= 2^68), each exact on a normal x: the contract's L-3 / L-4 codes. Only rows below 2^-121
+        # take this branch (e is one per row, so the branch is uniform across a row's lanes).
+        s = ftz(identical_mul(identical_mul(ftz(x), pow2_f32(64)), pow2_f32(-e - 64)))
+    else:
+        s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
     var r = f32_round_half_even(s)
     if r > Float32(127.0):
         r = Float32(127.0)
@@ -1733,5 +1744,20 @@ def dequant_int8_pinned(acc: Int32, e_sum: Int) -> Float32:
     `ftz(acc_f32 * 2^(ea + eb))`: one multiply by a power of two, exact
     unless it overflows or lands below the smallest normal, then the flush.
     The multiply is `identical_mul` so that FAST and IDENTICAL builds spell
-    it the same way and only the pins differ."""
-    return ftz(identical_mul(i32_to_f32_pinned(acc), pow2_f32(e_sum)))
+    it the same way and only the pins differ.
+
+    BUG FIX (lane oracle-G3, 2026-12-04; checks/oracle_fixtures/linalg/dequantize_int8.oracle and matmul_int8.oracle,
+    the tiny-row cases): `2^e_sum` is a float32 only for e_sum in [-126, 127]. Below, `pow2_f32` is +0.0 and every
+    cell was zero, although f 2^e_sum is a normal float32 for f up to 2^31 down to e_sum = -157 (a row of absmax
+    below 2^-120 dequantized to zeros, and a product of two rows near 2^-60 was zero); above, a zero sum times the
+    infinity was NaN. Out of range the product is now f 2^(e_sum + 64) 2^-64 (each step a power of two; the first
+    clamped at 2^-126, below which the true value is under 2^-159 and flushes to zero either way), and a zero sum
+    stays zero; a nonzero sum above stays the infinity it rounds to. In range: the one multiply, unchanged."""
+    var f = i32_to_f32_pinned(acc)
+    if e_sum >= -126 and e_sum <= 127:
+        return ftz(identical_mul(f, pow2_f32(e_sum)))
+    if f == Float32(0.0):
+        return f
+    if e_sum > 127:
+        return ftz(identical_mul(f, pow2_f32(128)))
+    return ftz(identical_mul(identical_mul(f, pow2_f32(max(e_sum + 64, -126))), pow2_f32(-64)))
