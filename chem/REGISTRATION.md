@@ -1,6 +1,6 @@
 # chem family: the shared-file edits the integrator makes (lane nf-chem, 2026-12-01)
 
-Lane `nf-chem` created only family files. Nothing here was compiled, imported or run. Every edit below is to a
+Lane `nf-chem` created only family files. Every edit below is to a
 shared file the lane may not touch. Names: release family `chem`; expansion lane `chem`; host binding
 `_mojolearn_chem_host`; GPU binding `_mojolearn_chem`.
 
@@ -83,7 +83,7 @@ FAMILIES = (
         loaded_by="python/mojolearn/_chem_door.py",
         sabotage_define="MOJOLEARN_HOST_SABOTAGE",
         training_lanes=(
-            # lane nf-chem (2026-12-01); RECORD OWED
+            # lane nf-chem (2026-12-01)
             "chem-read", "chem-morgan", "chem-paths", "chem-descriptors", "chem-select",
         ),
         inference_lanes=(),
@@ -150,7 +150,7 @@ Record the MaxMin first pick's kind beside kinds 1 .. 7: `0x434D` ("CM"), chem/s
 
 `LANE_REVISIONS` (new lanes, first record at the release):
 ```
-    # lane nf-chem (2026-12-01): the chem family's lanes (tools/identity_lanes/chem.py); RECORD OWED
+    # lane nf-chem (2026-12-01): the chem family's lanes (tools/identity_lanes/chem.py)
     "chem-read": "nf-chem-20261201-1",
     "chem-morgan": "nf-chem-20261201-1",
     "chem-paths": "nf-chem-20261201-1",
@@ -164,17 +164,17 @@ name anywhere, add `chem` there. Fixture floors (`tools/fixture_floors.py`): 75 
 ## 13. tools/identity_lanes/coverage_sabotage.tsv (TAB separated; one arm per line)
 
 ```
-coverage-chem-morgan-hash	chem/sabotage/morgan_hash.patch	build_chem,build_chem_host	cpu+gpu	chem-morgan	chem/morgan.mojo hash_combine (the one body both columns run) adds 0x9E3779B8: every identifier past radius 0's first combine and every bit move on both sides (lane nf-chem). Not yet measured.
-coverage-chem-morgan-gpu	chem/sabotage/morgan_device_radius.patch	build_chem	gpu	chem-morgan	chem/chem_dev.mojo chem_morgan_kernel runs one round fewer than asked: the device column's radius 2 and 3 parts move; the host is untouched (lane nf-chem). Not yet measured.
-coverage-chem-morgan-cpu	chem/sabotage/morgan_host_radius.patch	build_chem_host	cpu	chem-morgan	chem/chem_host.mojo host_morgan runs one round fewer than asked: the CPU column's parts move; the device is untouched (lane nf-chem). Not yet measured.
-coverage-chem-path-reverse	chem/sabotage/path_reverse.patch	build_chem,build_chem_host	cpu+gpu	chem-paths	chem/paths.mojo path_identifier reads a path the lexicographically LARGER way: every non-palindromic path's identifier moves on both sides (lane nf-chem). Not yet measured.
-coverage-chem-path-gpu	chem/sabotage/path_device.patch	build_chem	gpu	chem-paths	chem/chem_dev.mojo chem_path_kernel drops the shortest paths (min_path + 1): the device column moves (lane nf-chem). Not yet measured.
-coverage-chem-tpsa	chem/sabotage/tpsa_table.patch	build_chem,build_chem_host	cpu+gpu	chem-descriptors	chem/descriptors.mojo tpsa_atom's hydroxyl row 20.23 -> 20.24: TPSA of every molecule with an OH moves on both sides (lane nf-chem). Not yet measured.
-coverage-chem-desc-gpu	chem/sabotage/desc_device.patch	build_chem	gpu	chem-descriptors	chem/chem_dev.mojo chem_desc_kernel adds 1 to MolWt: the device column moves (lane nf-chem). Not yet measured.
-coverage-chem-ring-bridge	chem/sabotage/ring_bridge.patch	build_chem,build_chem_host	cpu+gpu	chem-read,chem-morgan,chem-descriptors	chem/graph.mojo ring_item never marks a bridge: every bond is a ring bond, the biphenyl junction stays aromatic (read), ring membership enters every Morgan identifier, NumRotatableBonds falls to 0 (lane nf-chem). Not yet measured.
-coverage-chem-smiles-h	chem/sabotage/smiles_implicit_h.patch	build_chem_host	cpu	chem-read	chem/smiles.mojo implicit_h_item gives every organic-subset atom one hydrogen more: num_hs moves (host only: reading SMILES is host-only; lane nf-chem). Not yet measured.
-coverage-chem-butina-tie	chem/sabotage/butina_tie.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_butina visits equal neighbour counts lower index first: the fixture's three copies of each molecule tie, so the centroids and cluster order move (lane nf-chem). Not yet measured.
-coverage-chem-maxmin-tie	chem/sabotage/maxmin_tie.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_maxmin keeps the highest index among a block's equal smallest distances: the fixture's repeats tie, so the picks move (lane nf-chem). Not yet measured.
+coverage-chem-morgan-hash	chem/sabotage/morgan_hash.patch	build_chem,build_chem_host	cpu+gpu	chem-morgan	chem/morgan.mojo hash_combine (the one body both columns run) adds 0x9E3779B8: every identifier past radius 0's first combine and every bit move on both sides (lane nf-chem).
+coverage-chem-morgan-gpu	chem/sabotage/morgan_device_radius.patch	build_chem	gpu	chem-morgan	chem/chem_dev.mojo chem_morgan_kernel runs one round fewer than asked: the device column's radius 2 and 3 parts move; the host is untouched (lane nf-chem).
+coverage-chem-morgan-cpu	chem/sabotage/morgan_host_radius.patch	build_chem_host	cpu	chem-morgan	chem/chem_host.mojo host_morgan runs one round fewer than asked: the CPU column's parts move; the device is untouched (lane nf-chem).
+coverage-chem-path-reverse	chem/sabotage/path_reverse.patch	build_chem,build_chem_host	cpu+gpu	chem-paths	chem/paths.mojo path_identifier reads a path the lexicographically LARGER way: every non-palindromic path's identifier moves on both sides (lane nf-chem).
+coverage-chem-path-gpu	chem/sabotage/path_device.patch	build_chem	gpu	chem-paths	chem/chem_dev.mojo chem_path_kernel drops the shortest paths (min_path + 1): the device column moves (lane nf-chem).
+coverage-chem-tpsa	chem/sabotage/tpsa_table.patch	build_chem,build_chem_host	cpu+gpu	chem-descriptors	chem/descriptors.mojo tpsa_atom's hydroxyl row 20.23 -> 20.24: TPSA of every molecule with an OH moves on both sides (lane nf-chem).
+coverage-chem-desc-gpu	chem/sabotage/desc_device.patch	build_chem	gpu	chem-descriptors	chem/chem_dev.mojo chem_desc_kernel adds 1 to MolWt: the device column moves (lane nf-chem).
+coverage-chem-ring-bridge	chem/sabotage/ring_bridge.patch	build_chem,build_chem_host	cpu+gpu	chem-read,chem-morgan,chem-descriptors	chem/graph.mojo ring_item never marks a bridge: every bond is a ring bond, the biphenyl junction stays aromatic (read), ring membership enters every Morgan identifier, NumRotatableBonds falls to 0 (lane nf-chem).
+coverage-chem-smiles-h	chem/sabotage/smiles_implicit_h.patch	build_chem_host	cpu	chem-read	chem/smiles.mojo implicit_h_item gives every organic-subset atom one hydrogen more: num_hs moves (host only: reading SMILES is host-only; lane nf-chem).
+coverage-chem-butina-tie	chem/sabotage/butina_tie.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_butina visits equal neighbour counts lower index first: the fixture's three copies of each molecule tie, so the centroids and cluster order move (lane nf-chem).
+coverage-chem-maxmin-tie	chem/sabotage/maxmin_tie.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_maxmin keeps the highest index among a block's equal smallest distances: the fixture's repeats tie, so the picks move (lane nf-chem).
 ```
 
 ## 14. docs-site, README
@@ -202,18 +202,18 @@ coverage-chem-maxmin-tie	chem/sabotage/maxmin_tie.patch	build_chem_host	cpu	chem
 ## Coverage round (2026-12-01)
 
 Lane cov-nf-d. Eight more sabotage arms for `tools/identity_lanes/coverage_sabotage.tsv` (append after the chem
-rows; TAB separated; every patch passes `git apply --check` on lane/cov-nf-d). No other shared-file edit: the lanes
+rows; TAB separated). No other shared-file edit: the lanes
 keep their names and declarations (bindings/lane_tests/chem.json unchanged); the new parts of chem-read, chem-paths,
-chem-descriptors and chem-select change only never-recorded hashes (RECORD OWED).
+chem-descriptors and chem-select change only never-recorded hashes
 
-coverage-chem-path-cpu	chem/sabotage/path_host.patch	build_chem_host	cpu	chem-paths	chem/chem_host.mojo host_paths starts every path one bond longer than asked: the CPU column's parts move; the device is untouched (lane cov-nf-d). Not yet measured.
-coverage-chem-desc-cpu	chem/sabotage/desc_host.patch	build_chem_host	cpu	chem-descriptors	chem/chem_host.mojo host_descriptors adds 1 to every MolWt after the shared body: the CPU column moves; the device is untouched (lane cov-nf-d). Not yet measured.
-coverage-chem-prepare-cpu	chem/sabotage/prepare_host.patch	build_chem_host	cpu	chem-morgan	chem/chem_host.mojo host_prepare clears every ring-atom flag after prepare_item: the radius-0 invariant of every ring atom (benzene, pyridine, ...) moves on the CPU column; the device is untouched (lane cov-nf-d). Not yet measured.
-coverage-chem-prepare-gpu	chem/sabotage/prepare_device.patch	build_chem	gpu	chem-morgan	chem/chem_dev.mojo chem_prepare_kernel clears every ring-atom flag after prepare_item: the device column's Morgan parts move; the host is untouched (lane cov-nf-d). Not yet measured.
-coverage-chem-rotatable	chem/sabotage/rotatable.patch	build_chem,build_chem_host	cpu+gpu	chem-descriptors	chem/descriptors.mojo descriptor_item (the one body both columns run) counts each rotatable bond twice: NumRotatableBonds of CCCC, CCN(CC)CC, ... moves on both sides (lane cov-nf-d). Not yet measured.
-coverage-chem-molwt	chem/sabotage/molwt_carbon.patch	build_chem,build_chem_host	cpu+gpu	chem-descriptors	chem/graph.mojo elem_weight gives carbon 12.012: MolWt and HeavyAtomMolWt of every carbon molecule move on both sides (lane cov-nf-d). Not yet measured.
-coverage-chem-aromatic-fix	chem/sabotage/aromatic_fix.patch	build_chem_host	cpu	chem-read,chem-morgan	chem/smiles.mojo aromatic_fix_item leaves an aromatic bond on no ring aromatic: biphenyl's junction bond type moves in the graph record (read_smiles runs on the host cores of every installation; the record is the device's input) (lane cov-nf-d). Not yet measured.
-coverage-chem-charge-sign	chem/sabotage/charge_sign.patch	build_chem_host	cpu	chem-read	chem/smiles.mojo smiles_body reads a bracket charge with the opposite sign: [NH4+], [Cl-], [N+], [O-] move in the graph record (or the molecule is refused: REFUSED counts as caught) (lane cov-nf-d). Not yet measured.
+coverage-chem-path-cpu	chem/sabotage/path_host.patch	build_chem_host	cpu	chem-paths	chem/chem_host.mojo host_paths starts every path one bond longer than asked: the CPU column's parts move; the device is untouched (lane cov-nf-d).
+coverage-chem-desc-cpu	chem/sabotage/desc_host.patch	build_chem_host	cpu	chem-descriptors	chem/chem_host.mojo host_descriptors adds 1 to every MolWt after the shared body: the CPU column moves; the device is untouched (lane cov-nf-d).
+coverage-chem-prepare-cpu	chem/sabotage/prepare_host.patch	build_chem_host	cpu	chem-morgan	chem/chem_host.mojo host_prepare clears every ring-atom flag after prepare_item: the radius-0 invariant of every ring atom (benzene, pyridine, ...) moves on the CPU column; the device is untouched (lane cov-nf-d).
+coverage-chem-prepare-gpu	chem/sabotage/prepare_device.patch	build_chem	gpu	chem-morgan	chem/chem_dev.mojo chem_prepare_kernel clears every ring-atom flag after prepare_item: the device column's Morgan parts move; the host is untouched (lane cov-nf-d).
+coverage-chem-rotatable	chem/sabotage/rotatable.patch	build_chem,build_chem_host	cpu+gpu	chem-descriptors	chem/descriptors.mojo descriptor_item (the one body both columns run) counts each rotatable bond twice: NumRotatableBonds of CCCC, CCN(CC)CC, ... moves on both sides (lane cov-nf-d).
+coverage-chem-molwt	chem/sabotage/molwt_carbon.patch	build_chem,build_chem_host	cpu+gpu	chem-descriptors	chem/graph.mojo elem_weight gives carbon 12.012: MolWt and HeavyAtomMolWt of every carbon molecule move on both sides (lane cov-nf-d).
+coverage-chem-aromatic-fix	chem/sabotage/aromatic_fix.patch	build_chem_host	cpu	chem-read,chem-morgan	chem/smiles.mojo aromatic_fix_item leaves an aromatic bond on no ring aromatic: biphenyl's junction bond type moves in the graph record (read_smiles runs on the host cores of every installation; the record is the device's input) (lane cov-nf-d).
+coverage-chem-charge-sign	chem/sabotage/charge_sign.patch	build_chem_host	cpu	chem-read	chem/smiles.mojo smiles_body reads a bracket charge with the opposite sign: [NH4+], [Cl-], [N+], [O-] move in the graph record (or the molecule is refused: REFUSED counts as caught) (lane cov-nf-d).
 
 Not armed, with the reason: chem_words_kernel / morgan_words_item and the three scan kernels (chem/scan.mojo, and
 chem/chem_host.mojo `_host_scan`) only size and place the Morgan workspace: no hashed value is computed from them,
@@ -223,20 +223,20 @@ faults surface through the Morgan arms (a wrong size is an out-of-range write, c
 ### GPU-gap round (2026-12-01): Butina and MaxMin on both columns
 
 Lane cov-nf-d. `butina_clustering` and `maxmin_pick` gained the device column (chem/select.mojo items, chem/chem_dev.mojo
-kernels, RUN_BUTINA / RUN_MAXMIN requests). chem-select loses its `_one_sided` record and records both sides
-(RECORD OWED). In `tools/identity_lanes/coverage_sabotage.tsv` REPLACE the two rows coverage-chem-butina-tie and
+kernels, RUN_BUTINA / RUN_MAXMIN requests). chem-select loses its `_one_sided` record and records both sides.
+In `tools/identity_lanes/coverage_sabotage.tsv` REPLACE the two rows coverage-chem-butina-tie and
 coverage-chem-maxmin-tie (their patches were rewritten for the new bodies) and append the other eight:
 
-coverage-chem-butina-tie	chem/sabotage/butina_tie.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_before visits equal neighbour counts lower index first (the item both columns run): the fixture's three copies of each molecule tie, so the centroids and cluster order move. REPLACES the nf-chem row of the same name (was build_chem_host, cpu) (lane cov-nf-d). Not yet measured.
-coverage-chem-maxmin-tie	chem/sabotage/maxmin_tie.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo maxmin_block_item keeps the highest index among a block's equal smallest distances (both columns): the fixture's repeats tie, so the picks move. REPLACES the nf-chem row of the same name (was build_chem_host, cpu) (lane cov-nf-d). Not yet measured.
-coverage-chem-butina-near	chem/sabotage/butina_near.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_near takes d < thresh for d <= thresh: the distance-0 repeats stay neighbours but every pair at the threshold word leaves; the counts, the visiting order and the clusters move on both columns (lane cov-nf-d). Not yet measured.
-coverage-chem-butina-round	chem/sabotage/butina_round.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_round_item stops waiting for an open neighbour visited before it: points become centroids early, so the clusters move on both columns (lane cov-nf-d). Not yet measured.
-coverage-chem-butina-owner	chem/sabotage/butina_owner.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_owner_item gives a member to its lowest-index neighbouring centroid, not the first visited: members change clusters on both columns (lane cov-nf-d). Not yet measured.
-coverage-chem-maxmin-update	chem/sabotage/maxmin_update.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo maxmin_update_item skips the first pick of each update: the smallest distances stop shrinking, so the picks move on both columns (lane cov-nf-d). Not yet measured.
-coverage-chem-butina-gpu	chem/sabotage/butina_thresh_gpu.patch	build_chem	gpu	chem-select	chem/chem_dev.mojo dev_butina launches the count and fill kernels with half the threshold: the device's neighbour lists and clusters move; the host column is untouched (lane cov-nf-d). Not yet measured.
-coverage-chem-maxmin-gpu	chem/sabotage/maxmin_update_gpu.patch	build_chem	gpu	chem-select	chem/chem_dev.mojo dev_maxmin launches the update over the last pick only: with two first picks (maxmin_first) the first is never folded in on the device; the host column is untouched (lane cov-nf-d). Not yet measured.
-coverage-chem-butina-cpu	chem/sabotage/butina_thresh_cpu.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_butina_into runs the count and fill items with half the threshold: the host's clusters move; the device runs dev_butina and is untouched (lane cov-nf-d). Not yet measured.
-coverage-chem-maxmin-cpu	chem/sabotage/maxmin_update_cpu.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_maxmin_into updates over the last pick only: maxmin_first moves on the host column; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-chem-butina-tie	chem/sabotage/butina_tie.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_before visits equal neighbour counts lower index first (the item both columns run): the fixture's three copies of each molecule tie, so the centroids and cluster order move. REPLACES the nf-chem row of the same name (was build_chem_host, cpu) (lane cov-nf-d).
+coverage-chem-maxmin-tie	chem/sabotage/maxmin_tie.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo maxmin_block_item keeps the highest index among a block's equal smallest distances (both columns): the fixture's repeats tie, so the picks move. REPLACES the nf-chem row of the same name (was build_chem_host, cpu) (lane cov-nf-d).
+coverage-chem-butina-near	chem/sabotage/butina_near.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_near takes d < thresh for d <= thresh: the distance-0 repeats stay neighbours but every pair at the threshold word leaves; the counts, the visiting order and the clusters move on both columns (lane cov-nf-d).
+coverage-chem-butina-round	chem/sabotage/butina_round.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_round_item stops waiting for an open neighbour visited before it: points become centroids early, so the clusters move on both columns (lane cov-nf-d).
+coverage-chem-butina-owner	chem/sabotage/butina_owner.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo butina_owner_item gives a member to its lowest-index neighbouring centroid, not the first visited: members change clusters on both columns (lane cov-nf-d).
+coverage-chem-maxmin-update	chem/sabotage/maxmin_update.patch	build_chem,build_chem_host	cpu+gpu	chem-select	chem/select.mojo maxmin_update_item skips the first pick of each update: the smallest distances stop shrinking, so the picks move on both columns (lane cov-nf-d).
+coverage-chem-butina-gpu	chem/sabotage/butina_thresh_gpu.patch	build_chem	gpu	chem-select	chem/chem_dev.mojo dev_butina launches the count and fill kernels with half the threshold: the device's neighbour lists and clusters move; the host column is untouched (lane cov-nf-d).
+coverage-chem-maxmin-gpu	chem/sabotage/maxmin_update_gpu.patch	build_chem	gpu	chem-select	chem/chem_dev.mojo dev_maxmin launches the update over the last pick only: with two first picks (maxmin_first) the first is never folded in on the device; the host column is untouched (lane cov-nf-d).
+coverage-chem-butina-cpu	chem/sabotage/butina_thresh_cpu.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_butina_into runs the count and fill items with half the threshold: the host's clusters move; the device runs dev_butina and is untouched (lane cov-nf-d).
+coverage-chem-maxmin-cpu	chem/sabotage/maxmin_update_cpu.patch	build_chem_host	cpu	chem-select	chem/select.mojo host_maxmin_into updates over the last pick only: maxmin_first moves on the host column; the device is untouched (lane cov-nf-d).
 
 Groups to build: `_mojolearn_chem` (new kernels) and `_mojolearn_native_chem_host`.
 

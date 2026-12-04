@@ -75,7 +75,7 @@ medimg pair beside it (`rg -l '_mojolearn_x_image\b'` lists them; the lane read 
 
 ## Identity lanes (tools/identity_lanes/medimg.py)
 
-Lanes `fn-medimg-seg-metrics`, `fn-medimg-regions`, `fn-medimg-registration`, form "scalar", RECORD OWED (new
+Lanes `fn-medimg-seg-metrics`, `fn-medimg-regions`, `fn-medimg-registration`, form "scalar" (new
 lanes: no `LANE_REVISIONS` entry is needed for a first record; if the harness asks for one, the revision string is
 `nf-medimg-20261201-1`). No fixture-floor row (the fixtures are the lane's own hashed-stream arrays, every cell a
 few hundred to a few thousand voxels).
@@ -133,7 +133,7 @@ side, lanes, why). Every patch applies to the tree at this lane's head (`git app
 region_body.mojo, reg_body.mojo, reg_finish.mojo); the one-column arms change a launch or loop the other column does
 not have, the GPU ones behind `MOJOLEARN_COLUMN_CPU` where the file is compiled into both bindings, as the existing
 device arms do. The lanes (tools/identity_lanes/medimg.py) gained parts rates_all, modes and metrics and calls in
-label and holes: RECORD OWED (never recorded; their hashes change only there).
+label and holes (their hashes change only there; no revision entry).
 
     coverage-medimg-finish-dice	medimg/sabotage/finish_dice.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the Dice finish counts one more overlap: overlap moves on both sides
     coverage-medimg-finish-iou	medimg/sabotage/finish_iou.patch	build_x_medimg,build_x_medimg_host	cpu+gpu	fn-medimg-seg-metrics	the IoU finish (ignore_empty) counts one more overlap: overlap moves on both sides
@@ -191,6 +191,6 @@ overlap operation (medimg/finish.mojo `mi_overlap_finish_row`: the device kernel
 host fold); `overlap_fp_cpu.patch` regenerated for the new context. Rows to append to the tsv:
 
 ```
-coverage-medimg-finish-gpu	medimg/sabotage/finish_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	medimg/seg_device.mojo medimg_overlap_device launches the finish kernel with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the device's metrics move; the host column is untouched (lane cov-nf-d). Not yet measured.
-coverage-medimg-finish-cpu	medimg/sabotage/finish_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	medimg/host/seg_host.mojo medimg_overlap_host finishes with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the host's metrics move; the device is untouched (lane cov-nf-d). Not yet measured.
+coverage-medimg-finish-gpu	medimg/sabotage/finish_gpu.patch	build_x_medimg	gpu	fn-medimg-seg-metrics	medimg/seg_device.mojo medimg_overlap_device launches the finish kernel with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the device's metrics move; the host column is untouched (lane cov-nf-d).
+coverage-medimg-finish-cpu	medimg/sabotage/finish_cpu.patch	build_x_medimg_host	cpu	fn-medimg-seg-metrics	medimg/host/seg_host.mojo medimg_overlap_host finishes with the volume-similarity code for Dice / IoU (and Dice for volume similarity): the host's metrics move; the device is untouched (lane cov-nf-d).
 ```

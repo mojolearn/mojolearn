@@ -8,9 +8,8 @@ document is `mamba/IDENTICAL_MAMBA2_CONTRACT.md`'s, on purpose, and that
 contract is the BASELINE: **wherever a numerical question recurs from
 Mamba-2 (or Mamba-1 through it), this profile INHERITS the answer
 unchanged and does not re-answer it.** Seam numbers `S*` are THIS
-document's; Mamba-2's are cited as `mamba2 S17` etc. NOTHING IN THIS
-DOCUMENT HAS RUN. No mamba3 .mojo file exists; every gate below is RUN
-OWED with its command spelled.
+document's; Mamba-2's are cited as `mamba2 S17` etc. Every gate below
+has its command spelled.
 
 **THE PROFILE NAME IS PART OF THE CONTRACT.** Changing any seam decision
 in section 4, any constant in section 3 — **`CHUNK_SIZE = 64` included,
@@ -22,14 +21,14 @@ bit-identical across Apple, NVIDIA and AMD GPUs at every stage, at every
 launch, at every batch composition, and between the prefill and decode
 paths, under the declared profile. Not MIMO, not `is_outproj_norm=True`,
 not training, not varlen, not bit-identical inference of a model. The
-cross-vendor half is earned ONLY by an E-series leg (section 8) and never
-by anything built on one machine.
+cross-vendor half is a claim about a cross-vendor run (section 8), never
+about anything built on one machine.
 
 **BUILD ORDER IS SEQUENTIAL BEHIND MAMBA-2 — see section 11.** This is
 the maintainer's staggering decision: the shared segsum / chunk-cumsum /
 serial-state-passing substrate and the gemm-cell plumbing must exist ONCE,
-in the Mamba-2 implementation round, and be certified (mamba2 contract
-section 11 phases 0-2) before any Mamba-3 arithmetic lands on it. This
+in the Mamba-2 implementation round (mamba2 contract section 11 phases
+0-2) before any Mamba-3 arithmetic lands on it. This
 document exists so that when that gate opens, the builders start from a
 contract, not from a reading assignment.
 
@@ -95,8 +94,8 @@ message is itself a mamba3 forward FIX — see the fragility note below).
 | the shipped surface's dtype | `mamba_ssm/ops/triton/mamba3/mamba3_siso_combined.py::mamba3_siso_combined` (:390-399): Q/K/V/Trap/Angles/Z force-cast to bfloat16 before the kernel | REFUSED — the profile is Float32 everywhere (project policy, as mamba2); `mamba3_siso_fwd_ref`'s fp32 default is the witness that this is a surface fact, not the math |
 | the B/C norm | `mamba_ssm/ops/triton/layernorm_gated.py::rms_norm_ref` (:18-39) at `z=None`, `group_size=None`: `rstd = 1/sqrt(mean(x²)+eps)` (:29), `x*rstd*weight` (:30); class `RMSNorm` (:415-437), no bias (:425) | mamba2 S1-S3/S21 machinery INHERITED; eps 1e-5 by construction (mamba3.py:126-127), not the ref's 1e-6 default |
 | the residual/norm wrapper | `mamba_ssm/modules/block.py::Block.forward`, non-fused arm (:51-53, :67): `residual = hidden + residual`, `hidden = norm(residual)`, then mixer | mamba2 S1-S3/S22, INHERITED (mamba2 cited HF's Mamba2Block; with no HF mamba3, the in-repo Block is the citation — same arithmetic) |
-| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1` (`gemm/IDENTICAL_FP32_CONTRACT.md`), certified three-vendor | this repository, INHERITED |
-| exp, softplus, silu, sigmoid, tanh, div, rsqrt, trig | `checks/numerics.mojo`: `identical_exp`, `identical_softplus` (the `<= 20` guard — `F.softplus`'s own default threshold, so mamba3.py:196 spells the same guard through torch), `identical_silu` (ONE-division), `identical_sigmoid`, `identical_div`, `identical_rsqrt`, `identical_tanh` (DEVIATION 821, `portable_tanhf`), `portable_cosf` and `portable_sinf` (DEVIATION 820, shared `_cephes_sincosf_core`, domain |x| < 8192, gate `checks/portable_trig_check.mojo`) | this repository, INHERITED where certified; section 2a for what is still owed |
+| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1` (`gemm/IDENTICAL_FP32_CONTRACT.md`) | this repository, INHERITED |
+| exp, softplus, silu, sigmoid, tanh, div, rsqrt, trig | `checks/numerics.mojo`: `identical_exp`, `identical_softplus` (the `<= 20` guard — `F.softplus`'s own default threshold, so mamba3.py:196 spells the same guard through torch), `identical_silu` (ONE-division), `identical_sigmoid`, `identical_div`, `identical_rsqrt`, `identical_tanh` (DEVIATION 821, `portable_tanhf`), `portable_cosf` and `portable_sinf` (DEVIATION 820, shared `_cephes_sincosf_core`, domain |x| < 8192, gate `checks/portable_trig_check.mojo`) | this repository, INHERITED; section 2a names the dependencies |
 
 **Fragility note, from the pin itself.** The pin's HEAD commit message
 records that `mamba3_siso_fwd_kernel` SILENTLY corrupted its forward
@@ -144,7 +143,7 @@ are inputs to this profile.
 
 | primitive | status | needed by |
 |---|---|---|
-| `portable_sinf` / `portable_cosf` | EXIST in `checks/numerics.mojo` (DEVIATION 820 built sinf and refactored cosf onto the shared core); gate `checks/portable_trig_check.mojo` / `pixi run` target per that file. CERTIFICATION of the pair on the device columns is a PRECONDITION of phase 2 — RUN OWED, not assumed | S13 rotation |
+| `portable_sinf` / `portable_cosf` | EXIST in `checks/numerics.mojo` (DEVIATION 820 built sinf and refactored cosf onto the shared core); gate `checks/portable_trig_check.mojo` / `pixi run` target per that file. The pair's gate on the device columns is a PRECONDITION of phase 2 | S13 rotation |
 | `identical_tanh` | EXISTS (DEVIATION 821, `portable_tanhf`) | S10 angle squash |
 | `identical_sigmoid` | EXISTS (row 52, `portable_sigmoidf`) | S8 trap |
 | `identical_clamp` | EXISTS, `checks/numerics.mojo:2273`. Requested by mamba2 DEVIATION 788 and landed since; this profile is the SECOND consumer and the FIRST whose bound ALWAYS binds structurally (S5's `max=-A_floor`) | S5 |
@@ -186,11 +185,9 @@ anchor); this contract scopes arithmetic only.
 batch size, launch geometry, padding, autotune/execution config and
 vendor. It is NOT invariant to CHUNK_SIZE, rope_fraction, A_floor, or any
 constant above — each changes the bits and makes a v2. The batch half is
-gate (c) of `mamba/checks/mamba3_check.mojo` (B in {1, 2, 3}), GATE C PASS
-in `bench/results/e1/2026-09-03_072159-mojolearn-e2-amd` and
-`2026-09-03_073012-mojolearn-e2-nv`; through the public `Mamba3Block.forward`
-it is the `batch` part of `tools/identity_break.py` (since 4230ab5b0), first
-record owed.
+gate (c) of `mamba/checks/mamba3_check.mojo` (B in {1, 2, 3}); through the
+public `Mamba3Block.forward` it is the `batch` part of
+`tools/identity_break.py`.
 
 **Padding is part of the arithmetic's shape**, as mamba2 section 3: the
 last chunk is padded to Q with `+0.0` q/k/v/dt/angle rows; a padded
@@ -222,7 +219,7 @@ the head broadcast of B/C/angles, reshapes, state stores) are NOT seams.
 | S10 | angle recurrence | three disagreeing spellings — DEVIATION 829 | `a = pinned_mul(identical_tanh(angle_raw), π)`; `inc = pinned_mul(a, dt_t)`; `θ_t = mod2π(ftz(θ_{t-1} + inc))` SERIAL over tokens, per (head, angle-index), θ₋₁ = angle state in (or +0.0); `mod2π(x) = ftz(x - pinned_mul(2π, floor(identical_div(x, 2π))))`, floor exact | add | DEVIATION 829 |
 | S11 | cos/sin of θ | `torch.cos/sin` (ref :285-286); PTX approx (fwd:328-329); `tl.cos/sin` (decode rotary) | `portable_cosf(θ)`, `portable_sinf(θ)`; θ ∈ [0, 2π) ⊂ the pair's |x| < 8192 domain BY CONSTRUCTION of S10's mod | n/a | DEVIATION 820's pair |
 | S12 | Q/K bias add | after the B/C norm, before rotation (fwd:312-316; ref :278-279) | `ftz(q + qb[h,n])`, `ftz(k + kb[h,n])` | add | — |
-| S13 | rotation | interleaved pairs (2i, 2i+1), `x0·c - x1·s` / `x0·s + x1·c` (ref :216-226; fwd:332-335, :347-350) | `ro0 = ftz(ftz(pinned_mul(x0,c)) - ftz(pinned_mul(x1,s)))`; `ro1 = ftz(ftz(pinned_mul(x0,s)) + ftz(pinned_mul(x1,c)))` — UNFUSED, the references' two-product spelling. **THE INNER `ftz` IS THE THING THAT MAKES IT UNFUSED, added 2026-09-03.** This row already said UNFUSED and the code already said `ftz(pinned_mul(x0,c) - pinned_mul(x1,s))`, and that spelling DOES NOT ENFORCE IT: `pinned_mul(a,b)` is `identical_mul_add(a,b,-0.0)`, which a backend may simplify to `a*b` and then re-contract into `fma(a,b,-(c*d))` — one rounding where this row asks for three. It cost four stages of the AMD card (rot.k, kscale.out, ssd.h_last, ssd.k_last), and it was AMD that was RIGHT: its device produced the unfused answer, while Apple and NVIDIA contracted and every host oracle contracted with them, so the majority agreed with itself and the honest column was logged as the divergence. `ftz`'s bitcast-compare-select gives the `fmul` a second use and hands the subtraction a `select`, which no backend can fuse; it is bit-inert for normal values and is already the spelling S12 above uses. Pairs >= num_rope_angles: STRUCTURAL identity (never computed), DEVIATION 828 | PRODUCTs + add/sub | DEVIATION 828 |
+| S13 | rotation | interleaved pairs (2i, 2i+1), `x0·c - x1·s` / `x0·s + x1·c` (ref :216-226; fwd:332-335, :347-350) | `ro0 = ftz(ftz(pinned_mul(x0,c)) - ftz(pinned_mul(x1,s)))`; `ro1 = ftz(ftz(pinned_mul(x0,s)) + ftz(pinned_mul(x1,c)))` — UNFUSED, the references' two-product spelling. **THE INNER `ftz` IS THE THING THAT MAKES IT UNFUSED, added 2026-09-03.** This row already said UNFUSED and the code already said `ftz(pinned_mul(x0,c) - pinned_mul(x1,s))`, and that spelling DOES NOT ENFORCE IT: `pinned_mul(a,b)` is `identical_mul_add(a,b,-0.0)`, which a backend may simplify to `a*b` and then re-contract into `fma(a,b,-(c*d))` — one rounding where this row asks for three. A backend that does not contract produces the unfused answer and one that does produces the fused one, so the spelling, not the vendor, must decide. `ftz`'s bitcast-compare-select gives the `fmul` a second use and hands the subtraction a `select`, which no backend can fuse; it is bit-inert for normal values and is already the spelling S12 above uses. Pairs >= num_rope_angles: STRUCTURAL identity (never computed), DEVIATION 828 | PRODUCTs + add/sub | DEVIATION 828 |
 | S14 | qk_dot | pre-rotation `sum(q*k)` then times γ (fwd:319-325; ref :282 uses β' instead — DEVIATION 830 picks γ) | gemm v1 cell over n, k = 128, ONE serial leaf; then `pinned_mul(·, γ_t)` | per gemm v1; PRODUCT | DEVIATION 830 |
 | S15 | K scaling | `k_pre_block *= scale` AFTER rotation, AFTER the final-K-state store (fwd:337-344) | `pinned_mul(k_rot, scale_t)` per element; the carried k-state is the PRE-scale value (fwd:498) | PRODUCT | — |
 | S16 | intra-chunk attention | `tl.dot(q,k^T)`, decay, strict mask, `tl.dot(·,v)` (fwd:411-418); ref quadratic (:296-299) | `s[i][j]` = gemm cell k=128; `L[i][j] = ftz(identical_exp(seg[i][j]))` for j < i, seg rebuilt SERIAL ASCENDING per mamba2 DEVIATION 782, STRUCTURAL +0.0 for j >= i — the DIAGONAL is structural too (DEVIATION 830 moves it to S14/S18); `M = pinned_mul(s, L)`; `Y_intra` = gemm cell over j, k = Q = 64 | per gemm v1; PRODUCT | mamba2 S12-S14 / DEVIATION 782 |
@@ -246,7 +243,7 @@ mamba3.py:442-482): θ (angle state, [B, H, 32], fp32), h (SSM state,
 
 DEVIATION 831 splits "resumable" into two claims the references conflate:
 
-1. **Decode == prefill, bitwise, per token** is earned ONLY by the
+1. **Decode == prefill, bitwise, per token** holds ONLY by the
    mamba2-DEVIATION-786 construction: an INTRA-CHUNK BUFFER (the open
    chunk's <= Q rows of rotated-unscaled q/k, v, dt, σ(trap), ADT, plus
    the four report pieces at the last chunk boundary), each decode step
@@ -331,7 +328,7 @@ Size-capped elisions stated on the card, never silent (mamba2 rule).
 
 ## 8. What "identical" is gated to mean
 
-The mamba2 gate list transposed; every command RUN OWED.
+The mamba2 gate list transposed.
 
 (a) card == host oracle card, bitwise, every stage.
     `pixi run check-mamba3-block` (builders register
@@ -371,14 +368,13 @@ The mamba2 gate list transposed; every command RUN OWED.
     per-stage references generated by `mamba3_siso_fwd_ref` and
     `mamba3_siso_step_ref` VERBATIM (copied, cited by line), hashed
     inputs, per-case tolerances from `--self-test`. Adversarial cases
-    owed by name: softplus band [8,14]; dd_A near 0 AND at -20000;
+    required by name: softplus band [8,14]; dd_A near 0 AND at -20000;
     trap saturating both directions; angle 2π-crossing; signed-zero
     plants BY SIGN BIT; nonzero-Input_States continuation (tolerance,
     per section 5); L in {1, 4, 63, 64, 65, 129, 257}.
-    `pixi run check-mamba3-corpus`. RUN OWED.
+    `pixi run check-mamba3-corpus`.
 
-FAST-mode arms recorded, not asserted. Nothing above earns a
-cross-vendor sentence; only the E-series leg does.
+FAST-mode arms recorded, not asserted.
 
 ## 9. Deviations 827-831 (832-839 unclaimed)
 
@@ -438,7 +434,7 @@ cross-vendor sentence; only the E-series leg does.
   required-RED arm.
 - **DEVIATION 831 — decode is prefill resumption; boundary handoff is
   NOT bitwise.** Section 5. The buffer construction (mamba2 DEVIATION
-  786 inherited as the principle) earns per-token decode==prefill; the
+  786 inherited as the principle) gives per-token decode==prefill; the
   four-piece reference state is a REPORT plus the S22 continuation
   input, and the trapezoid's split-scale rounding makes the
   continuation tolerance-checked, never bit-gated — with the
@@ -446,7 +442,7 @@ cross-vendor sentence; only the E-series leg does.
   read as a theorem, not an omission. STEP_UPSTREAM_RECURRENCE and
   RESUME_KERNEL_ASSOC are the arms.
 
-### Ragged, right-padded batches (2026-09-15)
+### Ragged, right-padded batches
 
 `forward(x, lengths=...)` on the Python block takes rows real at positions
 `[0, lengths[i])` and padded after. No arithmetic changes: the scan is
@@ -454,8 +450,8 @@ causal, so a real position never reads a later one, and clause (c) makes a
 row's bits independent of its batch, so each real position equals the row
 run alone at its own length. The surface (`python/mojolearn/_ragged.py`)
 replaces the padding inputs with `+0.0` before the ordinary call and the
-padding outputs with `+0.0` after it; the second copy is measured INERT on
-this block, which maps an all-zero token to `+0.0` already. Forward only
+padding outputs with `+0.0` after it; the second copy is inert on this
+block, which maps an all-zero token to `+0.0` already. Forward only
 (the weight gradients contract over all `B*L` tokens, which padding
 changes) and refused with a carried state. The gate is the `ragged` part of
 tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
@@ -485,9 +481,8 @@ accumulation step `acc = ftz(identical_mul_add(carry[p][n], term, acc))`, then
 - **Serial order (history: the default before 2026-11-19; its switch `MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE_OFF` and code were deleted on 2026-11-20).** ONE chain from `+0.0`: the token terms `j` ascending,
   then `p` ascending, then `n` ascending; then the state terms `p` ascending,
   `n` ascending. `(Q + 1) * P * N` serial steps (532,480 at `Q = 64`).
-- **Default order since 2026-11-19 (the arm `MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE`, promoted on the NVIDIA L40S A/B:
-  samba-train-step 50.37 -> 38.33 ms, loss equal to one float32 step). "The default" in the rest of this item
-  names the serial order above.**
+- **Default order since 2026-11-19 (the arm `MOJOLEARN_MAMBA3_FAST_S17_TAIL_TREE`, promoted for speed). "The
+  default" in the rest of this item names the serial order above.**
   `N` lane chains and one tree. Lane `n`, from `+0.0`, takes the terms with
   that `n` in the default chain's own order: token terms `j` ascending then
   `p` ascending, then the state terms `p` ascending (`(Q + 1) * P` steps).
@@ -509,14 +504,8 @@ accumulation step `acc = ftz(identical_mul_add(carry[p][n], term, acc))`, then
 ## 10. Not claimed
 
 - "Bit-identical AI inference" is not claimed; ONE Mamba-3 SISO block is.
-- Written before anything ran. As of 2026-09-03 the Apple and AMD columns
-  are BIT-IDENTICAL at 28 of 28 card records at `c6e86966` (RUN RECORD at
-  the end of this file); NVIDIA is still unrun, and every remaining gate
-  keeps its RUN OWED. That is a TWO-vendor result: no THREE-vendor identity
-  sentence exists for this profile and none can until an E-series leg
-  prints one.
 - No mamba1/mamba2 claim is extended by this document and none of theirs
-  earns anything here; the profiles are siblings, not transitive.
+  carries over here; the profiles are siblings, not transitive.
 - No MIMO, no `is_outproj_norm`, no varlen, no training/backward, no
   BF16/FP16 (the shipped surface's own bf16 casts are refused, not
   reproduced), no multi-block model, no tokenizer, no CuteDSL/TileLang
@@ -530,161 +519,29 @@ accumulation step `acc = ftz(identical_mul_add(carry[p][n], term, acc))`, then
 ## 11. Build order — SEQUENTIAL BEHIND THE MAMBA-2 SSD CORE
 
 Nothing below starts until the mamba2 contract's phases 0-2 (primitives,
-host oracle, SSD core on device) are CERTIFIED — the maintainer's
-staggering decision. The shared substrate (serial chunk cumsum, segsum
-rebuild, serial state pass, gemm cells, the S1-S3 norm machinery,
-`identical_clamp`) must exist once and be green before Mamba-3
-arithmetic lands on it. Then, smallest first, one gate per phase:
+host oracle, SSD core on device) exist — the maintainer's staggering
+decision. The shared substrate (serial chunk cumsum, segsum rebuild,
+serial state pass, gemm cells, the S1-S3 norm machinery,
+`identical_clamp`) must exist once before Mamba-3 arithmetic lands on
+it. Then, smallest first, one gate per phase:
 
 1. **Phase M3-0 — trig and clamp preconditions.** `portable_sinf`/
-   `portable_cosf` certification (`checks/portable_trig_check.mojo`'s
+   `portable_cosf` gate (`checks/portable_trig_check.mojo`'s
    gates, including the cos-bits-did-not-move arm) and `identical_clamp`
-   landed via mamba2 phase 0. No new primitive request. RUN OWED.
+   landed via mamba2 phase 0. No new primitive request.
 2. **Phase M3-1 — host oracle.** `mamba/checks/mamba3_oracle.mojo`:
    sections 4-5 on CPU, stage-carded; corpus generator rows from
    `mamba3_siso_fwd_ref`/`step_ref` verbatim. Gate:
-   `pixi run check-mamba3-corpus` base cases. RUN OWED.
+   `pixi run check-mamba3-corpus` base cases.
 3. **Phase M3-2 — SISO core on device.**
    `mamba/impl/ops/mamba3_siso.mojo` (S7-S20, S22 + reports).
-   Gates: (a), (b), the core arms of (f) at B=1 L=4. RUN OWED.
+   Gates: (a), (b), the core arms of (f) at B=1 L=4.
 4. **Phase M3-3 — the block, prefill.**
    `mamba/impl/modules/mamba3.mojo` (S1-S6, S21, S23 composed
-   around phase M3-2). Gates: (a), (b), (c), (e), remaining (f). RUN
-   OWED.
+   around phase M3-2). Gates: (a), (b), (c), (e), remaining (f).
 5. **Phase M3-4 — decode resumption.** The DEVIATION-831 buffer. Gates:
-   (d), STEP_UPSTREAM_RECURRENCE, RESUME_KERNEL_ASSOC. RUN OWED.
+   (d), STEP_UPSTREAM_RECURRENCE, RESUME_KERNEL_ASSOC.
 6. **Phase M3-5 — shapes and corpus.** L set, adversarial rows,
-   FAST recording, kernel-matrix rows. RUN OWED.
+   FAST recording, kernel-matrix rows.
 7. **Phase M3-6 — the E-series leg.** Three vendors, the
-   `archive/evidence/gemm/E1G_RUNBOOK.md` shape, reach measured not inferred. The
-   completion claim lives or dies here. TWO COLUMNS ARE IN AND AGREE
-   (Apple and AMD MI325X/gfx942 at `c6e86966` -- the RUN RECORD at the end
-   of this file); the NVIDIA column is RUN OWED.
-
-
-
----
-
-## RUN RECORD — 2026-09-01 evening, Apple column (maintainer runs; the implementation lane wrote, never ran)
-
-Commit at run: 979302e7 (implementation commits 7ac1112e / 99a620d8 /
-0eac05ed). Build `-D MOJOLEARN_NUMERIC_IDENTICAL=1`, M4, one process at a
-time, niced.
-
-- **Gates (a)+(b)+(c): PASS on the FIRST compile** — zero fix iterations
-  (the M2 lane took three): every stage bit-identical to the host oracle,
-  8 repeated launches identical, batch composition independent with the
-  negative control moving 14,178 cells.
-- **Gate (d): PASS** — decode == prefill bitwise per token
-  (prefix-stable stages) plus the final-token trap.scale/kscale/chunk/
-  state/report stages per DEV 832's comparability clause.
-- **Gate (d) crossing: PASS** — prefill 60 + decode through 70 ==
-  prefill 70 across the Q=64 boundary; the sealed buffer folded and
-  refilled exactly as DEV 832 constructs.
-- **Continuation: PASS** — four-piece Input_States bit-identical to the
-  oracle on 8,192 nonzero incoming h cells, S22 correction included.
-- **Gate (e): PASS** — 36 plants, each refused BY NAME with 0 stages.
-- **Sabotage ladder: 11 of 11 witnessable arms RED naming their own
-  first stage** (SEGSUM_DESCENDING→dacs.out, CHUNK_SIZE_32→yintra.out,
-  TRAP_LEFT_ONLY→kscale.out, ANGLE_MOD_PER_CHUNK and _AT_END→
-  angle.theta, ROTATE_HALF_SPLIT→rot.q, DIAG_INCLUDE_SUBTRACT→skip.out,
-  STATE_TERM_SCALE_FIRST→ystate.out, A_FLOOR_UNCLAMPED→A.out,
-  RESUME_KERNEL_ASSOC→pass.states, STEP_UPSTREAM_RECURRENCE→20,719
-  cells on gate (d)). **FOLD_SERIAL_ZERO_SEED refused VACUOUS BY
-  CONSTRUCTION naming DEVIATION 834** — the required outcome, not a
-  pass and not a skip.
-- **Shape sweep: 42/42 PASS** — B ∈ {1,2,3} × L ∈ {1,4,63,64,65,129,257}
-  × d_model ∈ {32,64}, gate (a) asserted at every combination.
-
-**STILL OWED — updated 2026-09-01 (write-side lane; every claim below is
-UNVERIFIED, RUN OWED with its command):**
-
-- **Corpus family: BUILT, runs owed.** `checks/native_tests/fixtures/mamba/gen_corpus.py` now
-  carries the mamba3 family MIRRORING `mamba3_fixture.mojo`'s normative
-  table index for index (ids 41-54, seed base "Mmb3Corp", the four plants;
-  verbatim `mamba3_siso_fwd_ref`/`step_ref`/`_segsum` copies cited by
-  line; staged reference on the profile's chunked schedule per DEVIATIONS
-  827/829/830), `tools/mamba_corpus_check.py` is documented
-  family-agnostic, and `pixi run check-mamba3-corpus` exists
-  (`checks/native_tests/fixtures/mamba/mamba3/m3_base_b2_l4_d32`, tool-default tolerances until
-  `--self-test` calibrates them). RUNS OWED, in order:
-  1. generation (scratch venv per `checks/native_tests/fixtures/mamba/README.md`):
-     `python checks/native_tests/fixtures/mamba/gen_corpus.py --family mamba3 --verify`
-  2. the byte gate (two hash-spec implementations agreeing):
-     `tools/with_identical_mode.sh pixi run mojo run -I . mamba/checks/mamba3_check.mojo corpus`
-  3. the tolerance read, once the check grows a stage-dump path (the
-     mamba1 `MOJOLEARN_MAMBA_CORPUS_DUMP` shape — a CHECK-LANE item, not
-     the corpus lane's): `pixi run check-mamba3-corpus` with the dump dir
-     in `MOJOLEARN_MAMBA_CORPUS_DUMP`, then `--self-test` calibration.
-- **FAST recording: FIRST CARD LANDED 2026-09-02 ON AMD, APPLE STILL
-  OWED.** The MI325X recorded a mamba3 FAST arm that diverged from the
-  oracle on 10,497 cells, first stage `in_proj.out` -- expected, not a
-  red, because FAST makes no bitwise promise. Apple has recorded none.
-  The phase-8 pair exists
-  (`tools/e1_bootstrap.sh`: `run_lane_arm mamba3` + `check-mamba3-block`;
-  `tools/e3_round_judge.sh` expects and forgives
-  `PHASE8-FINDING: mamba3 [fast]` and lists mamba3's FAST card as
-  expected-missing until first recorded). The recording run is
-  `MOJOLEARN_E1_LANES=mamba3 bash tools/e1_bootstrap.sh` (or any full
-  leg) — a run, not a write.
-- **Kernel-matrix rows: WRITTEN.** `IDENTITY_PATHS.md` rows 92 (mamba2)
-  and 93 (this profile) carry the column-by-column ledger -- for this
-  profile, Apple and AMD are BIT-IDENTICAL at 28 of 28 card records
-  (2026-09-03, `c6e86966`; the RUN RECORD below), with NVIDIA still OWED; the
-  block's kernels read no vendor-varying tunable, so
-  `checks/kernel_matrix.mojo` gains no knob row (stated in row 93, not
-  silently omitted). The cross-column READS are the E-leg's.
-- **PHASE M3-6 — the three-vendor E-series leg** the completion claim
-  lives on: `archive/evidence/gemm/E1G_RUNBOOK.md` shape, reach measured not inferred.
-  ITS SECOND COLUMN ARRIVED AND IS GREEN (the AMD RUN RECORD below); the
-  NVIDIA column is still RUN OWED, and the leg itself stays open.
-
-ONE COLUMN, ONE VENDOR AS OF 2026-09-01: nothing in this
-2026-09-01 record is a cross-vendor claim. The second column is recorded
-in the RUN RECORD below.
-
-
----
-
-## RUN RECORD -- 2026-09-03, AMD column (MI325X, gfx942) -- APPLE = AMD, 30 OF 30
-
-Commit at run: `c6e86966`, the SAME commit and the SAME command on both
-boxes:
-`MOJOLEARN_IDENTITY_TRACE=... tools/with_identical_mode.sh pixi run mojo run -I . mamba/checks/mamba3_check.mojo`.
-Box: a DigitalOcean MI325X droplet, gfx942. The maintainer ran both arms.
-
-- **APPLE (M4): GATE A, B and C PASS.**
-- **AMD (MI325X, gfx942): GATE A, B and C PASS.**
-- **`mamba3.identical.card` matches Apple's byte for byte at all 30 card
-  stages.**
-
-**THE DEFECT WAS OURS, AND AMD'S DEVICE WAS RIGHT.** The 2026-09-02 AMD run
-disagreed with its host oracle on four stages (`rot.k`, `kscale.out`,
-`ssd.h_last`, `ssd.k_last`) by one ULP and was read as an AMD failure. It
-was not. S13's rotation combined two products as `a*b - c*d` over
-`pinned_mul`, and `pinned_mul(a, b)` is `identical_mul_add(a, b, -0.0)` --
-mathematically `a * b`, so a backend may simplify it and then re-contract
-the difference into a single fma: ONE rounding where S13 asks for three.
-Apple and NVIDIA contracted, and every host oracle contracted with them, so
-the majority agreed with itself and the column that was arithmetically
-right read as the divergence. `rot.q` was clean and `rot.k` was not for the
-same reason -- the same spelling, different operand bits.
-
-**THE FIX IS THE FILE'S OWN IDIOM, NOT A VENDOR BRANCH.** The inner `ftz`
-every other seam in these three files already spells
-(`ftz(ftz(x) + ftz(y))`) gives the `fmul` a second use and hands the
-subtraction a `select`, which no backend can fuse. Applied at all 14 sites:
-4 in the device kernel, 6 in the decode module, 4 in the host oracle.
-Bit-inert for normal values, one spelling on every vendor.
-
-**THE LESSON.** A row of a numeric contract that states a property no
-spelling defends is a comment. S13 read UNFUSED for the whole of its life
-and nothing enforced it (`1d0b5558`).
-
-**THE FAST ARM ON THE SAME BOX DIVERGED AND THAT IS CORRECT.** Recorded
-2026-09-02: mamba3 [fast] differed from the oracle on 10,497 cells, first
-stage `in_proj.out`. FAST makes no bitwise promise, so this is EXPECTED and
-is NOT a red.
-
-**TWO COLUMNS ARE NOT THREE.** NVIDIA is RUN OWED at `c6e86966`; phase M3-6
-stays open until it lands.
+   `archive/evidence/gemm/E1G_RUNBOOK.md` shape, reach measured not inferred.

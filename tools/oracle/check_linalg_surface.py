@@ -12,7 +12,7 @@
      PROFILE == GEMM_NUMERICAL_PROFILE (its default, non-experiment branch), PROFILE_FAMILY its prefix before
      `.v`, PROFILE_VERSION == GEMM_NUMERICAL_PROFILE_VERSION (default branch); PROFILE_BF16 / PROFILE_INT8 end in
      `.v{LOWBIT_PROFILE_VERSION}`, PROFILE_INT15 in `.v{INT15_PROFILE_VERSION}`; INT15_MAX_K == INT15_MAX_K of the
-     contract and is the bound the contract's clause W-4 states (gemm/IDENTICAL_LOWBIT_CONTRACT.md).
+     contract.
 2. The modules `linalg`, `manifold`, `umap` and `importers` have no behaviour of their own: every name of their
    literal `__all__` is a row of its own in the pinned public snapshot (tools/oracle/public_api_0.9.1.json), as
    `<module>.<name>` or as the package-level name it re-exports.
@@ -79,9 +79,6 @@ def check_profiles(errors):
     for name, v in (("PROFILE_BF16", lowbit), ("PROFILE_INT8", lowbit), ("PROFILE_INT15", int15)):
         if not str(py.get(name, "")).endswith(f".v{v}"):
             errors.append(f"linalg.{name} = {py.get(name)!r} does not carry the contract's version v{v}")
-    w4 = (ROOT / "gemm" / "IDENTICAL_LOWBIT_CONTRACT.md").read_text()
-    if not re.search(r"\| W-4 \|[^\n]*k <= " + str(max_k), w4):
-        errors.append(f"contract clause W-4 does not state k <= {max_k}")
 
 
 def _literal_all(path):

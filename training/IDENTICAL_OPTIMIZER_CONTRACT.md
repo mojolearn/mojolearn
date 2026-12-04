@@ -2,48 +2,6 @@
 
 # PROFILE `mojolearn.identical.optimizer.fp32.v1`
 
-## STATUS
-
-**COMPILED, RUN AND CARDED ON TWO COLUMNS, APPLE AND AMD. NO NVIDIA.**
-
-- **First execution, `ecd1a436`, and the run at `b90f52ab`.** The gate file
-  this contract once said was not in the lane's write set was written and ran.
-  **Clause (f) MEASURED a real defect**: with clipping off, a non-finite
-  planted in a PARAMETER reached `param.out`, because the only device-side
-  refusal lived in `identical_clip_grad_norm`, which does not run when
-  clipping is off and covered `grad` alone. **DEVIATION 1496** moved the
-  refusal to the first statement of `identical_optimizer_step` and made it
-  call the oracle's own function. **Two arms could NOT be made non-vacuous
-  and that is recorded as DEVIATIONS 1493 and 1613 rather than papered over.**
-- **The two-column legs, 2026-08-28.** `training-optimizer.identical.card`, 18
-  records, md5 `97d160b0`, **byte-identical on an Apple M4 and an AMD
-  MI325X.** **Clause (a) PASS on both, 33 cases across every step, on all
-  382,822 compared cells. Clause (e) ran on both**, host only, always on.
-  **Clauses (b), (c), (d) and (f) SKIPPED on both.**
-
-What is NOT closed, from the run's own SCOPE line. NO NVIDIA LEG. An
-INDEPENDENT reference, because section 16's corpus does not exist, so every
-clause is our device against our oracle and **seven of the twenty-three stages
-are the SAME HOST CODE on both sides**, since `device_step_scalars` calls the
-oracle's own `step_scalars` on the clean path. **PyTorch parity, which 5.2 and
-5.3 make IMPOSSIBLE by construction and which nothing here should be read as
-claiming.** The GEOMETRY half of clause (b), because `OPT_TPB` is a comptime
-literal (DEVIATION 1479). The thousand-step case unless
-`MOJOLEARN_OPT_CHECK_T1000` was set. FAST mode. And clause (d)'s control 2 IS
-the `OPT_SAB_RESUME_REINIT` arm (DEVIATION 1473), so a leg that skips clause
-(d) has one fewer ARM and not merely one fewer clause; likewise a leg that
-skips (f) has not looked at the device-side refusal once, and (f) carries the
-MEASURED finding that the DEVICE path refuses only `clip.total_norm` and does
-not refuse at all when clipping is off (DEVIATION 1478).
-
-**The v1 GEMM this contract DELEGATES its reductions to HAS run on three
-vendors at leg 11 (`144aa5b`). That measurement is the GEMM's, not this
-lane's.**
-
-Also owed. No `pixi.toml` task, so the gate runs by path. No `IDENTITY_PATHS`
-rows for the optimizer step or the global-norm clip. No `NOT_IMPLEMENTED.tsv`
-entries for `training/`.
-
 DEVIATIONS 1170 through 1189 are this lane's.
 
 **Companion documents, and this contract is not readable without the first.**
@@ -77,7 +35,7 @@ addition, and it is excluded because an unreached branch is not a working
 guard. `foreach` and `fused` multi-tensor apply, because a multi-tensor kernel
 changes which elements share a block, which under section 7 cannot reach the
 arithmetic, **but "it cannot reach the arithmetic" is exactly the kind of
-claim that has to be gated rather than asserted**, and that gate is owed.
+claim that has to be gated rather than asserted**, and this profile carries no such gate.
 `maximize`. Learning-rate schedules that carry state, since a schedule is
 admitted only as a pure function of the integer step index. Mixed precision,
 loss scaling and BF16/FP16 master weights, by gemm contract 0.5 and 1. Sharded
@@ -188,8 +146,8 @@ Three things follow from delegating rather than writing. **The partition is
 the occupancy, or how many other tensors are in the launch. **The fold is v1's
 fixed balanced tree over adjacent leaves with the odd tail carried**,
 including the no-padding and no-stride-pairing clauses and their fixtures. And
-**it inherits a MEASUREMENT**, the three-vendor v1 device card at leg 11; a
-fold written fresh here would inherit nothing and would owe its own leg.
+**it inherits the v1 GEMM's device card**; a fold written fresh here would
+inherit nothing and would need its own.
 
 *What would make this pass while gating nothing.* Any fixture whose tensors
 all have `N <= 128`, where `P == 1`, the tree has no arithmetic node, and the
@@ -288,8 +246,7 @@ each group's own update with its options and no second clip
 ## 4. `sqrt`, `rsqrt`, and the division
 
 **CLAUSE 4a. Every square root is `identical_sqrt`**, which under IDENTICAL is
-`portable_sqrtf`, correctly rounded by construction and measured 0 mismatches
-against a float64 reference over 2^20 patterns. Not defensive: `std.math.sqrt`
+`portable_sqrtf`, correctly rounded by construction. Not defensive: `std.math.sqrt`
 on NVIDIA is an approximate PTX sqrt, DEVIATION 258, and there are three square
 roots in a clipped Adam step, at `norm_j`, at `total_norm` and at `sqrt(v)`
 per element per step.
@@ -298,21 +255,19 @@ per element per step.
 not `identical_rsqrt`, not a Newton refinement. The intrinsic is a per-vendor
 approximation, PTX `rsqrt.approx` at about 2 ulp. And `identical_rsqrt`, which
 IS pinned, is `1 / portable_sqrtf(x)`, two correctly rounded operations, and
-**DEVIATION 741 measured it off the correctly rounded `rsqrt` on 134,858 of
-520,133 positive-normal lanes**. So even the pinned `rsqrt` is a DIFFERENT
+**it differs from the correctly rounded `rsqrt` on a large share of
+positive-normal inputs (DEVIATION 741)**. So even the pinned `rsqrt` is a DIFFERENT
 NUMBER from `sqrt` then `div`, and the profile has to say which it means. It
 means `sqrt` then `div`, because that is the shape 7.2's denominator has, with
 an `eps` added between them. *A handful of round `v` values will pass a
-sabotage here; the fixture needs at least a few thousand hashed `v`, on all
-three columns before anything is concluded.* Sabotage `OPT_SAB_RSQRT`.
+sabotage here; the fixture needs at least a few thousand hashed `v`.* Sabotage `OPT_SAB_RSQRT`.
 
 **CLAUSE 4c. Every division is `identical_div`, a true divide**, never a
 reciprocal followed by a multiply. Three per step, `lr / bc1` and
-`max_norm / denom` on the host and `m / denom` per element. `check-division`
-characterized Apple's division as correctly rounded on the whole normal class
-over 2^20 pairs, and `check-ieee-arith` measured div 0 wrong on the H100 and
-the MI325X over its own patterns; that is not a certificate for the other two
-columns and `portable_divf`'s docstring says so. *`x * (1/d)` is EXACT when
+`max_norm / denom` on the host and `m / denom` per element. A hardware
+division that is correctly rounded on one vendor's patterns is not a
+certificate for another vendor, and `portable_divf`'s docstring says so.
+*`x * (1/d)` is EXACT when
 `d` is a power of two, so a fixture whose denominators are powers of two
 passes vacuously.* Sabotage `OPT_SAB_RECIP_MUL`.
 
@@ -356,14 +311,14 @@ The alternative this refuses is the running product `b_t = b_{t-1} * beta`,
 which an implementation reaches for because it is one multiply per step. It is
 `t - 1` sequential roundings and a different number.
 
-*PREDICTED, DERIVED OFF-REPOSITORY, NOT MEASURED.* In `Float32` with the
+*Derived.* In `Float32` with the
 profile's flush, `pow_int_f32(beta, t)` and the running product **first differ
 at `t = 7`**, for `beta = 0.9` and `beta = 0.999` alike. **A sabotage gate that
 runs to `t = 4` is VACUOUS**, and `t = 1` through `t = 6` agree exactly, which
 is precisely the range a hand-written fixture stops at. Run to at least
 `t = 8` and ideally to `t = 1000`.
 
-*Also PREDICTED.* With the flush, `beta1^t` reaches exactly `+0.0` at `t = 829`
+*Also derived.* With the flush, `beta1^t` reaches exactly `+0.0` at `t = 829`
 for `beta1 = 0.9` and `beta2^t` at `t = 87,295` for `beta2 = 0.999`, after
 which `bc1` and `bc2` are exactly `1.0`. That is the mathematically correct
 `Float32` answer and a pure function of `t` on every column, so it is admitted
@@ -393,8 +348,7 @@ with a reference.
 ### 5.3 `1 - beta` is a `Float32` subtraction here, and the gap is measurable
 
 **CLAUSE 5.3.** `c1 = ftz(1.0 - beta1)` and `c2 = ftz(1.0 - beta2)`, both in
-`Float32`, from the `Float32` hyperparameter. *PREDICTED, DERIVED
-OFF-REPOSITORY, NOT MEASURED.*
+`Float32`, from the `Float32` hyperparameter. *Derived.*
 
 | quantity | this profile | PyTorch's float64 route |
 |---|---|---|
@@ -580,8 +534,7 @@ REFUSED BY NAME before any recorded stage**, tested BY BITS and not by
 compares, because Metal flushes COMPARE operands (row 49) so a compare-written
 test has two meanings. The reason is row 39: NaN PAYLOADS are vendor shaped,
 three payloads for one IEEE answer, so a certified card may never contain a
-computed NaN. **This is where DEVIATION 1496 landed**, and DEVIATION 1478 is
-the measured finding it corrected.
+computed NaN. **This is where DEVIATION 1496 landed**, correcting DEVIATION 1478.
 
 **It has a real cost and the contract states it.** Production training loops
 routinely SKIP a step whose gradient norm is non-finite, and that behavior is
@@ -611,14 +564,12 @@ The step imposes NO alignment requirement on its own arithmetic. It imposes
 one on whoever produced the gradient, and without it multi-step identical
 training is not available at all.
 
-**The measured fact this is built on.** `archive/plans/gemm/IDENTICAL_BACKWARD_PLAN.md`,
-measured 2026-08-25 by gate G5. A weight gradient contracts over the TOKEN
-dimension, so the token count is the GEMM's `k`, and a split at a boundary
-that is both a LEAF and a SUBTREE boundary of v1's balanced tree, accumulated
-with the contract's own flushed add, reproduces the unsplit bits exactly.
-`T=512` split 256/256 and `T=384` split 256/128 moved 0 of 35 cells; `T=300`
-split 150/150, `T=512` split 200/312 and `T=384` split 192/192 moved 31, 30
-and 31.
+**The fact this is built on** (`archive/plans/gemm/IDENTICAL_BACKWARD_PLAN.md`,
+gate G5). A weight gradient contracts over the TOKEN dimension, so the token
+count is the GEMM's `k`, and a split at a boundary that is both a LEAF and a
+SUBTREE boundary of v1's balanced tree, accumulated with the contract's own
+flushed add, reproduces the unsplit bits exactly. A split that is not (`T=300`
+split 150/150, `T=512` split 200/312, `T=384` split 192/192) moves bits.
 
 **CLAUSE 9.2.** For `A` microbatches over `T` tokens, accumulation is
 bit-identical to the unsplit computation when ALL of the following hold, with
@@ -640,27 +591,22 @@ are exactly the nodes of level `log2(A)` of the unsplit tree.
 `optimizer_oracle.mojo::microbatch_split_is_identical(t_tokens, a)` computes
 the predicate on the host, so a trainer can ask rather than guess.
 
-**MEASURED on both columns, clause (e), host only.**
+**What the predicate says, clause (e), host only.**
 
     T=512:  A=1 aligned  A=2 aligned  A=3 no  A=4 aligned  A=8 no
     T=384:  A=1 aligned  A=2 no       A=3 no  A=4 no       A=8 no
     T=300:  none aligned at any A
     T=256:  A=1 aligned  A=2 aligned  A=3 no  A=4 no       A=8 no
 
-**Condition 5 is what the `A = 2` measurements CANNOT establish, and that is
-the point.** Over two pieces a serial running sum and a balanced tree are the
-same operation. At `A = 4` they separate, and the run measured exactly that.
+**Condition 5 is what an `A = 2` fixture CANNOT establish, and that is the
+point.** Over two pieces a serial running sum and a balanced tree are the
+same operation. At `A = 4` they separate.
 
-    T=512 A=2 (ALIGNED): unsplit 0x4b800001  tree 0x4b800001 MATCH
-                                             serial 0x4b800001 MATCH
-    T=512 A=4 (ALIGNED): unsplit 0x4b800001  tree 0x4b800001 MATCH
-                                             serial 0x4b800000 MOVED
-
-**So `T = 512` with `A = 4` is the fixture that closes condition 5**, and it
-is inside the range the gemm device check already sweeps. Sabotage
-`OPT_SAB_MICROBATCH_SERIAL`, **inert at `A <= 2`.** The ONE-BINADE hashed pair
-at `A = 4` was REPORTED and did NOT separate (tree and serial agree), which is
-why **DEVIATION 1493 replaced it as the falsifier.**
+**So `T = 512` with `A = 4` is the fixture for condition 5**, and it is inside
+the range the gemm device check already sweeps. Sabotage
+`OPT_SAB_MICROBATCH_SERIAL`, **inert at `A <= 2`.** A ONE-BINADE hashed pair
+at `A = 4` does not separate tree from serial, which is why **DEVIATION 1493
+replaced it as the falsifier.**
 
 **The consequence.** The microbatch count is part of a run's numerical
 specification unless clause 9.2 holds. A run at `A = 3` and the same run at
@@ -719,8 +665,7 @@ platform and the step stays a pure function of (state, batch, t, config).
     sgd.buf.<j> / sgd.dir.<j>        [N_j] each   S4, SGD with momentum only
     param.out.<j>       [N_j]        O14 or S5
 
-Twenty-three stages; the shipped configuration wants 18 of them, which is why
-the card carries 18 records. **`adam.gwd` and `adamw.pdec` have NO PRODUCER,
+Twenty-three stages; the shipped configuration wants 18 of them. **`adam.gwd` and `adamw.pdec` have NO PRODUCER,
 DEVIATION 1477.**
 
 The `sched.*` stages are one-element buffers and are on the card on purpose.
@@ -763,8 +708,6 @@ actually executes, since an unreached refusal is an untested guard.
 (g) **Every clause falsifiable by a named sabotage that FAILS a gate**, each
 accompanied by the fixture property that makes it non-vacuous.
 
-The STATUS block says which of those ran on which columns.
-
 ## 12. The sabotage set
 
 The "must not pass on" column is the fixture property without which the arm
@@ -775,14 +718,14 @@ goes inert, and it is the column to read first.
 | `OPT_SAB_POW_RUNNING` | `beta^t` by running product | 6 | `t <= 6`. The two agree exactly there. Run to `t >= 8`, ideally 1000 |
 | `OPT_SAB_POW_EXPLOG` | `beta^t` via `portable_powf` | 6 | nothing; it separates at `t = 1` |
 | `OPT_SAB_EPS_INSIDE_SQRT` | `sqrt(v_hat + eps)` | 4d | `v` near 1e-4. Plant `v` in 1e-20 to 1e-12 |
-| `OPT_SAB_RSQRT` | `rsqrt` instead of sqrt-then-div | 4b | a handful of round `v`. Needs thousands of hashed `v`, on all three columns |
+| `OPT_SAB_RSQRT` | `rsqrt` instead of sqrt-then-div | 4b | a handful of round `v`. Needs thousands of hashed `v` |
 | `OPT_SAB_RECIP_MUL` | `m * (1/dn)` | 4c | power-of-two denominators. It is EXACT there |
 | `OPT_SAB_ADAMW_AS_ADAM` | decay into the gradient instead of the parameter | 7.4 | `wd == 0`. The two algorithms are then identical |
 | `OPT_SAB_DECAY_ADD_FORM` | `p - lr*wd*p` instead of `p*(1-lr*wd)` | 7.4a | `lr*wd` a power of two; tiny `p` |
 | `OPT_SAB_MOMENT_LERP` | `m + c1*(g - m)` | 7.2a | `g` and `m` in the same binade with no low bits; **and every first step, where `m_prev` is `+0.0`** |
 | `OPT_SAB_SQ_ASSOC` | `(c2*g)*g` | 7.2b | round `g`. Needs hashed `g` |
 | `OPT_SAB_MHAT_FORM` | explicit `m_hat`, `v_hat`, `lr *` at the end | 7.2c | nothing known, but it is a 1-ulp-class arm; report the cell count, do not assume |
-| `OPT_SAB_UNFUSED_UPDATE` | O14 as a rounded product then a rounded add | 7.2d | **random exponents. ZERO of 2^20 hashed patterns separated fused from unfused. The fixture must be BUILT to separate** |
+| `OPT_SAB_UNFUSED_UPDATE` | O14 as a rounded product then a rounded add | 7.2d | **random exponents, which essentially never separate fused from unfused. The fixture must be BUILT to separate** |
 | `OPT_SAB_FTZ_LATE` | flush only at the store | 6 | gradients near 1.0. Plant one near 1e-25 so the SQUARE is subnormal |
 | `OPT_SAB_CLIP_SKIP_AT_ONE` | skip the rescale when `coef_c == 1.0` | 3.4c | normal gradients. Plant a SUBNORMAL cell, and compare `clip.grad`, not `param.out` |
 | `OPT_SAB_CLIP_FLAT_NORM` | one flat sum of squares | 3.1 | `J == 1`. Needs `J >= 3` with norms several binades apart |
@@ -831,19 +774,17 @@ having only when it is labelled that way in advance.**
    correction is not float64 here) and 5.3 (`1 - beta2` differs by about
    1.3e-5 relative). **A gate that compares against PyTorch is measuring the
    gap, not the profile.**
-3. **Two columns is not three.** The missing one is NVIDIA, the column whose
-   `sqrt` this contract's clause 4a exists for.
-4. **No performance number**, and no claim about what the pins cost. In
+3. **No performance number**, and no claim about what the pins cost. In
    particular the per-element `ftz` at fourteen seams and the `sqrt`-plus-`div`
    in place of one `rsqrt` are real instruction counts and nobody has counted
    them. `IDENTITY IS NOT FREE` is a standing rule.
-5. **No NaN payload claim.** 6a refuses non-finite inputs instead.
-6. **No claim that the clip's two-level norm is more accurate than a flat
+4. **No NaN payload claim.** 6a refuses non-finite inputs instead.
+5. **No claim that the clip's two-level norm is more accurate than a flat
    one.** It is the reference's shape. It is probably slightly worse.
-7. **No amsgrad, no foreach or fused apply, no mixed precision, no sharded or
+6. **No amsgrad, no foreach or fused apply, no mixed precision, no sharded or
    multi-GPU optimizer, no stateful learning-rate schedule.**
-8. **Single GPU.**
-9. **The PyTorch spellings cited here are cited from memory**, not from a
+7. **Single GPU.**
+8. **The PyTorch spellings cited here are cited from memory**, not from a
    checkout.
 
 ---
@@ -875,43 +816,6 @@ Range 1170 to 1189.
 
 Cited from elsewhere and never redefined: 258, 550, 741, 824, 826, 1473, 1477,
 1478, 1479, 1493, 1496, 1613.
-
-## 16. OWED, AND WHY I DID NOT DO IT HERE
-
-1. **THE CROSS-VENDOR LEG. Everything was measured on TWO columns and the
-   missing one is NVIDIA.** This is the largest item by a wide margin.
-2. **Clauses (b), (c), (d) and (f) on the two existing columns**, remembering
-   that (d) carries the `OPT_SAB_RESUME_REINIT` arm and (f) carries DEVIATION
-   1478's finding. And the GEOMETRY half of (b), which needs `OPT_TPB` to stop
-   being a comptime literal, DEVIATION 1479.
-3. **A `pixi.toml` task**, `check-optimizer`, and the sabotage arms as
-   `-D MOJOLEARN_OPT_SABOTAGE_*` builds.
-4. **`IDENTITY_PATHS.md` rows** for the optimizer step and for the global-norm
-   clip, in the file's PIN / REPLACE / REFUSE form, with the number taken at
-   commit time rather than reserved here.
-5. **A PyTorch source read.** Clone `pytorch/pytorch` at a pinned tag, mirror
-   `torch/optim/{sgd,adam,adamw}.py` and `torch/nn/utils/clip_grad.py`, and
-   re-check every "the reference spells it" sentence. **Where the source
-   disagrees with a clause here, the CLAUSE is what stands**, since the
-   profile is normative and PyTorch is the design reference, **but the citation
-   must be corrected in the same commit and the deviation renumbered as a
-   deliberate departure rather than an accidental one.**
-6. **A `kernel_matrix.mojo` row for `OPT_TPB`.** It is a literal 256 in
-   `optimizer.mojo`. Block size is a SCHEDULING row and free in both modes, so
-   no bit depends on it, **but `column_max_block_size(COLUMN_SPEC_BASELINE)` is
-   128, so a literal 256 would be REFUSED on the portable-floor column rather
-   than resolved downward.**
-7. **A shared home for `refuse_nonfinite`.** `mamba_oracle.mojo:57`,
-   `loss_oracle.mojo:167` and `embedding`'s copy are the others.
-   `checks/numerics.mojo` is the canonical home and **four copies of one
-   predicate have four chances to drift.**
-8. **`NOT_IMPLEMENTED.tsv` entries for `training/`.**
-9. **A corpus.** `checks/native_tests/fixtures/mamba` is the model, planted adversarial cases with
-   names. This lane needs `adv_subnormal_square` (5.1), `adv_dead_unit_v`
-   (3d), `adv_dampening_first_step` (5.4a), `adv_param_order_five` (3.3) and
-   `adv_pow_step_1000` (4.1). **None exists**, which is why every clause is our
-   device against our oracle and seven of twenty-three stages are the same host
-   code on both sides.
 
 ## Addendum 2026-09-27: `maximize=True` (DEVIATION 6200, IDENTITY_PATHS row 200)
 

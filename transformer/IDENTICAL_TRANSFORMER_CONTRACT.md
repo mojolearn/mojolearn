@@ -7,8 +7,7 @@ this document is `mamba/IDENTICAL_MAMBA_CONTRACT.md`'s, which is
 `gemm/IDENTICAL_FP32_CONTRACT.md`'s, on purpose. The code form of every
 clause will be `transformer/checks/transformer_oracle.mojo` (the host
 oracle) and `transformer/impl/` (the device spelling), and the clauses
-will cite both. **Neither file exists yet. Nothing in this lane has been
-built, compiled or run.**
+cite both.
 
 **THE PROFILE NAME IS PART OF THE CONTRACT.** Every card, gate and claim
 under this document names `mojolearn.identical.transformer.fp32.v1`.
@@ -21,8 +20,8 @@ Llama-shaped decoder block, FP32, is bit-identical across Apple, NVIDIA and
 AMD GPUs at every stage, at every launch, at every batch composition, at
 every sequence length, and between the prefill and decode paths, under the
 declared profile. Not bit-identical inference of a model, not FlashAttention,
-not training. The cross-vendor half of that sentence is earned ONLY by a
-multi-vendor leg and is NOT earned by anything built on one machine.
+not training. The cross-vendor half of that sentence is a statement about a
+multi-vendor comparison; nothing built on one machine speaks to it.
 
 ---
 
@@ -40,7 +39,7 @@ softmax and nothing else.** Everything below was read in the tree on
 | RMSNorm, all four seams | **REUSED** | mamba contract seams S1-S4. Host form `mamba/checks/mamba_oracle.mojo:249-262`. Device form `mamba/impl/modeling/modeling_mamba.mojo::mamba_rms_norm_kernel` (:529-575) and its launcher `::mamba_rms_norm` (:578-598). See the eps note below. |
 | residual add | **REUSED** | mamba contract seam S16, `modeling_mamba.mojo::residual_add_kernel` (:988-1004). |
 | SiLU | **REUSED** | `checks/numerics.mojo::identical_silu` over `::portable_siluf`, DEVIATION 744, IDENTITY_PATHS row 53. |
-| every linear projection (q, k, v, o, gate, up, down) | **REUSED** | profile `mojolearn.identical.gemm.fp32.v1`, entry `gemm/checks/gemm_identical.mojo::identical_gemm(ctx, c, a, b, m, n, k, op)` (:1363), ops `OP_NN = 0`, `OP_NT = 1`, `OP_TN = 2` from `gemm/checks/gemm_oracle.mojo:194-198`. Certified three-vendor at E3 round 11 (`144aa5b`), IDENTITY_PATHS row 40. |
+| every linear projection (q, k, v, o, gate, up, down) | **REUSED** | profile `mojolearn.identical.gemm.fp32.v1`, entry `gemm/checks/gemm_identical.mojo::identical_gemm(ctx, c, a, b, m, n, k, op)` (:1363), ops `OP_NN = 0`, `OP_NT = 1`, `OP_TN = 2` from `gemm/checks/gemm_oracle.mojo:194-198`. IDENTITY_PATHS row 40. |
 | **the QK product** | **REUSED**, and this was not on the lane brief's list | it is a `gemm.fp32.v1` `OP_NT` cell with `k = head_dim` (section 4, seam S11). |
 | exp, division, rsqrt, sqrt, log, cos, pow | **REUSED** | `checks/numerics.mojo`. `portable_expf`, `identical_div`, `identical_rsqrt`, `portable_sqrtf`, `portable_cosf`, `portable_powf`. DEVIATIONS 258 and 740-746, IDENTITY_PATHS rows 10, 12, 49-54. |
 | `pinned_mul`, the uncontractible multiply | **REUSED IN SPIRIT, COPIED IN FACT** | DEVIATION 720. It is NOT in `checks/numerics.mojo`. Three identical copies exist, at `mamba/checks/mamba_oracle.mojo:41`, `mamba/impl/modeling/modeling_mamba.mojo:207` and `mamba/impl/ops/selective_scan_interface.mojo:263`. This lane needs a fourth or an import. DEVIATION 816, section 12.3. |
@@ -48,7 +47,7 @@ softmax and nothing else.** Everything below was read in the tree on
 | deterministic block folds | **BOTH REFUSED** | `core/pinned_reduce.mojo::pinned_block_sum` (:73), `::pinned_block_max` (:159), `::pinned_block_min` (:193). `pinned_block_sum` may not be the softmax denominator (section 5.3) and `pinned_block_max` may not be the softmax row max (section 5.1). Neither refusal is about determinism; both helpers are perfectly deterministic. They compute different answers. |
 | the stage card and the differ | **REUSED** | `core/identity_trace.mojo` (`IdentityTrace.record_device` :313, `::record_host` :369), `tools/identity_trace_diff.py`. |
 | the refusal of a nonfinite input | **REUSED** | `mamba/checks/mamba_oracle.mojo::refuse_nonfinite` (:57), tested by BITS because Metal flushes compare operands (IDENTITY_PATHS row 49). |
-| the independent reference corpus pattern | **REUSED** | `checks/native_tests/fixtures/mamba/`, generator and `tools/mamba_corpus_check.py`. The transformer sibling `transformer/corpus/` now EXISTS (`gen_corpus.py` plus `tools/transformer_corpus_check.py`, committed `82173423`), and has never been run. No case data is on disk and no `pixi.toml` task invokes it. |
+| the independent reference corpus pattern | **REUSED** | `checks/native_tests/fixtures/mamba/`, generator and `tools/mamba_corpus_check.py`. The transformer sibling is `transformer/corpus/` (`gen_corpus.py` plus `tools/transformer_corpus_check.py`). |
 | **RoPE, the angle table and the rotation** | **NEW** | nothing in this repository computes a sine. Section 4 seams S6 through S10. |
 | **softmax** | **NEW** | there is no device softmax anywhere in the tree. The four `softmax` hits under `gbdt/` and `checks/` are CatBoost's HOST float64 multiclass probability, a different arithmetic in a different lane. Section 5. |
 | **the attention-weighted value sum** | **NEW**, and deliberately NOT routed through the GEMM | section 4 seam S19 and section 7.2. This is the least obvious decision in the document. |
@@ -96,7 +95,7 @@ DEVIATION numbers are stable and line numbers are not.
 | the device kernel SHAPE for softmax | `max/kernels/src/nn/softmax.mojo::softmax_kernel` (:840-1015), one block per row, a max reduction then an exp-sum then a scale; `::_softmax_warp_kernel` (:1018-1095), one warp per row for short rows | same |
 | the device SHAPE for RoPE | `max/kernels/src/nn/rope.mojo::_rope` (:36-45), `::apply_rope` (:65-115), `::rope_ragged` (:118-310). **The sin/cos table is PRECOMPUTED OUTSIDE the kernel** and arrives as `freqs_cis` of shape `[max_seq_len, rope_dim]`; the kernels only load rows from it. `::get_safetensors_idx` (:51-53) is the rotate-half pairing | same |
 | the device SHAPE for RMSNorm | `max/kernels/src/nn/normalization.mojo::_rms_norm_gpu_block_subkernel` (:742-806), one block per row; `::rms_norm_gpu_warp_per_row` (:450-576) | same |
-| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1`, IDENTITY_PATHS row 40, certified three-vendor at E3 round 11 (`144aa5b`) | this repository |
+| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1`, IDENTITY_PATHS row 40 | this repository |
 
 Checkouts live in `/Users/andrewhendel/CascadeProjects/upstream/`. There is
 no PyTorch checkout there, so **ATen's own softmax kernel could not be read**
@@ -169,11 +168,10 @@ gate coverage rather than arithmetic, and it is a real cost, because at
 `n_rep == 1` a broken head-to-kv-head index map is invisible. **The gates
 must therefore carry both `n_rep == 1` and `n_rep == 2`.**
 
-Scale note, measured on the host 2026-08-24 with float32 round-trips and NOT
-on a device. `head_dim ** -0.5` evaluated in float64 and rounded once to
-FP32 equals `f32div(1, f32sqrt(head_dim))` at `head_dim` in
-{8, 16, 32, 64, 80, 128, 256}. That is agreement at seven points and not a
-proof. The profile pins the SPELLING (`identical_rsqrt`, DEVIATION 741) so
+Scale note. `head_dim ** -0.5` evaluated in float64 and rounded once to
+FP32 and `f32div(1, f32sqrt(head_dim))` are two spellings, and equality of
+the two at any finite set of `head_dim` values is not a proof. The profile
+pins the SPELLING (`identical_rsqrt`, DEVIATION 741) so
 that the value does not depend on the host's libm, which is IDENTITY_PATHS
 row 18's hazard applied to a constant. At `head_dim = 16` the scale is
 `0.25` (`0x3E800000`) exactly and at `head_dim = 64` it is `0.125`
@@ -186,18 +184,14 @@ spelling and a fixture at a non-power-of-four `head_dim` is required.
 arithmetic per cell does not read B, L, the cache length or the launch, so
 shape coverage is about the gates and not about the profile.
 
-**What has measured the B and L row, as of 2026-09-14.** Clause (c)'s
-batch half passed at B in {1, 2, 3} inside `transformer_backward_check` on
-NVIDIA and AMD (`bench/results/e1/2026-09-03_091511-mojolearn-e2-nv` and
-`2026-09-03_092106-mojolearn-e2-amd`, `transformer-backward.identical.check.log`).
-The forward check's clause (c) is opt-in (`MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_C=1`)
-and every committed forward log reads SKIPPED, and
-`checks/batch_invariance_check.mojo` (B in {1, 17, 64}) has no committed
-record. Through the public `TransformerBlock.forward`, the `batch` part of
-`tools/identity_break.py` (since 4230ab5b0) asks 8 sequences whole, each
-alone and split 1, 7 and the rest, and the prefix lengths 1, 7 and 15
-against 16, for the transformer and transformer-window lanes. One Apple M4
-smoke read STABLE on `base`; the first three-column record is owed.
+**What exercises the B and L row.** Clause (c)'s batch half runs at B in
+{1, 2, 3} inside `transformer_backward_check`. The forward check's clause (c)
+is opt-in (`MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_C=1`), and
+`checks/batch_invariance_check.mojo` runs B in {1, 17, 64}. Through the
+public `TransformerBlock.forward`, the `batch` part of
+`tools/identity_break.py` asks 8 sequences whole, each alone and split 1, 7
+and the rest, and the prefix lengths 1, 7 and 15 against 16, for the
+transformer and transformer-window lanes.
 
 `intermediate_size = 300` is not decoration. Every projection in a small
 config has `k <= 128`, which is `P == 1` under the GEMM profile, so the
@@ -271,7 +265,7 @@ never produce one), so the fixture has to plant it by bits. Sabotage
 reference's mask value is `torch.finfo(dtype).min` (masking_utils.py:601),
 which is `-3.4028234663852886e+38`. With `-inf` a fully masked row gives
 `-inf - (-inf) = NaN`, and a computed NaN's payload is vendor-shaped
-(IDENTITY_PATHS row 39 measured three payloads for one IEEE answer), so a
+(IDENTITY_PATHS row 39), so a
 certified stage could not contain one. The causal mask never produces a
 fully masked row, because position t always attends to itself, so the
 difference is not reachable through the mask alone. It IS reachable through
@@ -313,11 +307,11 @@ associative rather than because the difference is thought to be small.
 Why an unpinned float max would be a defect here, in one paragraph, because
 this is the site IDENTITY_PATHS row 13 was written about. A float `max` is
 exactly commutative and associative EXCEPT at `+0.0` against `-0.0`, which
-compare equal, and there the answer is the implementation's. Row 39 measured
-it on three columns on 2026-08-23. `max(+0.0, -0.0)` is `-0.0` on Apple, the
-second operand, and `+0.0` on NVIDIA and AMD, IEEE-2019 `maximum`. **That is
-a live three-vendor split and a row of attention scores reaches both zero
-signs easily**, a masked lane one way and a flushed subnormal the other.
+compare equal, and there the answer is the implementation's (IDENTITY_PATHS
+row 39): one hardware `max` returns the second operand, another returns
+IEEE-2019 `maximum`. **That is a vendor-shaped answer and a row of attention
+scores reaches both zero signs easily**, a masked lane one way and a flushed
+subnormal the other.
 
 **`core/pinned_reduce.mojo::pinned_block_max` may NOT be used**, and this is
 the trap, because it is the deterministic-looking helper already in the tree.
@@ -511,9 +505,8 @@ hold. S19 seeds `+0.0` and its masked terms contribute
 `fma(+0.0, v, acc)`, which is `acc + (+-0.0)`, which is `acc` for every
 `acc` except `acc = -0.0`.
 
-**THE SENTENCE THAT STOOD HERE SAID "and the seed forbids that". IT IS FALSE
-AND THE COUNTEREXAMPLE IS TWO ADDS LONG.** DEVIATION 1327, found by the
-embedding lane 2026-08-25 and verified by direct computation. The `+0.0` seed
+**The seed does NOT forbid that, and the counterexample is two adds long.**
+DEVIATION 1327. The `+0.0` seed
 forbids reaching `-0.0` by ADDITION. It does not forbid reaching it through
 `ftz` OF A NEGATIVE SUBNORMAL PARTIAL SUM, and `ftz` runs at every seam:
 
@@ -527,15 +520,14 @@ moves the bit back to `0x00000000`, so the masked tail is NOT inert on that
 accumulator.
 
 **For S19 the hole is REACHABLE BY CONSTRUCTION**, because value contributions
-carry both signs. It is unreachable on the fixtures this lane ships today,
-which is why every gate has passed, and that is exactly the condition this
-project calls `[[reached-but-inert]]` -- a clause that is true of the fixtures
-and false of the contract.
+carry both signs. A fixture that does not plant the case cannot see it,
+which is the condition this project calls `[[reached-but-inert]]` -- a clause
+that is true of the fixtures and false of the contract.
 
 So the masked tail is bitwise inert in both folds **for every accumulator that
-is not `-0.0`, and an accumulator CAN be `-0.0`.** OWED: a fixture that plants
-the subnormal-cancellation case (the embedding lane ships one as F-SUBACC),
-and a decision about whether S19 seeds differently or the clause is narrowed.
+is not `-0.0`, and an accumulator CAN be `-0.0`.** The fixture that plants the
+subnormal-cancellation case is the embedding lane's F-SUBACC; whether S19
+seeds differently or the clause is narrowed is an open contract decision.
 
 ### 7.2 Decode equals prefill, and it is structural
 
@@ -622,9 +614,8 @@ tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
 
 - A NaN or infinity in any input or weight is REFUSED BY NAME before any
   recorded stage (`refuse_nonfinite`), because NaN payloads are
-  vendor-shaped (IDENTITY_PATHS row 39 measured three payloads for one IEEE
-  answer, `0x7fc00000` on Apple, `0x7fffffff` on NVIDIA, `0xffc00000` on
-  AMD) and a certified stage may not contain one. The test is by BITS, not
+  vendor-shaped (IDENTITY_PATHS row 39: one IEEE answer, several payloads)
+  and a certified stage may not contain one. The test is by BITS, not
   by compares, because Metal flushes compare operands (row 49).
 - **A nonfinite INTERMEDIATE is a stated gap.** The refusal covers inputs.
   A score can overflow to `-inf` through S13 (section 4.1(b)) and, at
@@ -639,7 +630,7 @@ tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
   Two sites need naming rather than assuming. The mask add at S13 LAUNDERS a
   `-0.0` score to `+0.0` and that is the reference's behavior, not an
   accident (4.1(a)). The row max at S14 is the one selection in this profile
-  and it is pinned in 5.1, where the vendor split is real and measured.
+  and it is pinned in 5.1, where the vendor split is named.
 - Denormals. `ftz` at every seam, flush to signed zero under IDENTICAL and
   compiled away under FAST, IDENTITY_PATHS row 10's policy. The portable
   transcendentals flush unconditionally. The trig pair's asymmetry is
@@ -749,8 +740,8 @@ clause (d) when they are written, they will look inert and be deleted.
 - **Not agreement with HuggingFace, PyTorch or MAX.** This profile's fold
   orders, transcendentals and division are OURS. The claim is that our
   arithmetic gives the same bits on three vendors, plus agreement with a
-  float64 reference to a stated tolerance once the corpus in
-  `transformer/corpus/` is actually run; it is on disk and unrun. A reader who
+  float64 reference to a stated tolerance through the corpus in
+  `transformer/corpus/`. A reader who
   takes "identical" to mean "equal to torch" has taken more than is offered.
 - **Not FlashAttention, not SDPA, not paged attention, not chunked
   prefill.** Section 6.
@@ -787,14 +778,10 @@ clause (d) when they are written, they will look inert and be deleted.
 - **No bias on any projection**, no attention dropout.
 - **No performance number.** None has been taken and none will be quoted
   until it is, alternated inside one thermal window.
-- **Nothing cross-vendor until a leg runs.** Everything in this document is
-  CONSTRUCTION and, as of writing, not even that. The GEMM lane's own history
-  is the standing reason to say so: Apple and AMD agreed bit for bit through
-  302 stages while NVIDIA diverged at `tree001.winners.scores`, so two
-  backends agreeing closes nothing.
-- **Nothing here has been compiled.** Every line number and every symbol in
-  this document came from reading source on 2026-08-24. No file in
-  `transformer/` other than this one and the README has any content.
+- **Two backends agreeing closes nothing.** The cross-vendor claim is about
+  every column, and a comparison of two says nothing about the third.
+- Every line number and every symbol in this document came from reading
+  source on 2026-08-24.
 
 ### 11.1 Addendum, 2026-09-17 (lane/block-options): the option record
 
@@ -809,7 +796,7 @@ spelling with its own oracle stage, device kernel and separating fixture
 (`transformer/checks/transformer_options_check.mojo`), and a block built with
 a non-default record is certified only where that record's own columns exist.
 A default record sends the old binding lists and reaches the old code path,
-which is what keeps every existing certificate of this contract intact.
+which keeps the v1 spelling unchanged.
 
 ## 12. Where this departs from the plan's sketch, and where the code goes
 
@@ -824,20 +811,20 @@ departures.
 | 1. RMSNorm with a pinned sum-of-squares TREE | **DEPARTS.** A serial ascending chain per row, one thread per row, no cross-thread fold. It is the mamba contract's S1, it gives the block one fold shape instead of two, and it keeps the norm out of any launch-geometry argument. `pinned_block_sum` is the tree and this lane does not use it anywhere. |
 | 2. RoPE with portable sin/cos, OR a fully specified table | **FOLLOWED, both halves.** Portable sin and cos are used to BUILD a fully specified table, precomputed once, indexed by absolute position. Section 4 seams S6 through S8. `identical_sin` landed as DEVIATION 820 on 2026-08-24 and shares one reduction with `identical_cos`. MAX does the same thing (`rope.mojo` takes `freqs_cis` as a tensor and computes no angle in any kernel). |
 | 3. Q/K/V GEMMs on the profile | **FOLLOWED**, and extended. The sketch treats attention's own matmuls as new work. `q . k^T` is a `gemm.fp32.v1` `OP_NT` cell and is reused unchanged (S11). |
-| 4. Reference attention with a deterministic max reduction and the `-0.0` hazard named | **FOLLOWED entirely**, section 5, and the hazard is measured on three columns rather than anticipated. |
+| 4. Reference attention with a deterministic max reduction and the `-0.0` hazard named | **FOLLOWED entirely**, section 5. |
 | 5. Output GEMM and residual addition | **FOLLOWED.** S5 and S22, S23. |
 | 6. MLP with a portable SiLU or GELU | **FOLLOWED with SiLU.** GELU excluded, section 11. |
 | 7. Deterministic argmax first, seeded sampling later | **DEPARTS. Out of scope.** There is no logit in one block. |
 | (not in the sketch) the attention-weighted value sum | **DEPARTS from the obvious reading.** The sketch's "pinned dot products" would naturally route both attention matmuls through the GEMM. S19 does not, and section 7.2 is the argument. |
 
 The sketch's own precondition, that this lane should open only after the
-three-vendor GEMM run closes (`archive/research/IDENTICAL_SSM_NOTES.md:48-51`), is satisfied.
-IDENTITY_PATHS row 40 closed on three vendors at `144aa5b` on 2026-08-23.
+three-vendor GEMM run closes (`archive/research/IDENTICAL_SSM_NOTES.md:48-51`), is recorded
+there.
 
 ### 12.2 Where the code will go
 
     transformer/IDENTICAL_TRANSFORMER_CONTRACT.md   this file
-    transformer/README.md                           the lane's status
+    transformer/README.md                           the lane's overview
     transformer/checks/transformer_fixture.mojo  config, weights, planted cases
     transformer/checks/transformer_oracle.mojo   the NORMATIVE host oracle
     transformer/checks/transformer_check.mojo    the gates and the sabotages

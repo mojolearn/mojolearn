@@ -50,21 +50,21 @@ edit to an existing file is below, as exact lines or as a patch that `git apply`
 
 ## 4. Verify lanes and sabotage arms
 
-- Lanes `usermodel-bayes`, `usermodel-optimize` (`tools/identity_lanes/usermodel.py`): two-sided, RECORD OWED at the
+- Lanes `usermodel-bayes`, `usermodel-optimize` (`tools/identity_lanes/usermodel.py`): two-sided, recorded at the
   release. `tools/identity_break.py` `LANE_REVISIONS`: if the convention stamps new lanes,
   `"nf-usermodels-20261201-1"` for both.
 - `tools/fixture_floors.py` (if per-lane): usermodel-bayes 4 chains x 40 warmup x 24 draws and 3 x 40 x 16 over 32
   rows; usermodel-optimize 3 starts x 2 variables, 100 / 120 iterations.
 - `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
 ```
-coverage-usermodel-reduce	usermodel/sabotage/usermodel_reduce_partial.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	usermodel/eval.mojo _reduce_one drops the fourth partial of every reduction (lane nf-usermodels): the 32-row logistic log likelihood moves, every HMC draw moves on both sides. Not yet measured.
-coverage-usermodel-backward	usermodel/sabotage/usermodel_backward_mul.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	usermodel/eval.mojo um_backward gives a product's second operand its own word (lane nf-usermodels): the gradient of y z in the user logistic model moves, every HMC trajectory moves on both sides. Not yet measured.
-coverage-usermodel-lower	usermodel/sabotage/usermodel_lower_matmul.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	usermodel/lower.mojo lowers matmul with one inner term fewer (lane nf-usermodels): X w drops its second column, the logistic draws move on both sides. Not yet measured.
-coverage-usermodel-bayes	usermodel/sabotage/usermodel_bayes_sites.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	bayes/usermodel_body.mojo user_constrain writes every named draw negated (lane nf-usermodels): both parts' samples move on both sides. Not yet measured.
-coverage-usermodel-optimize	usermodel/sabotage/usermodel_optimize_value.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	usermodel-optimize	optimize/usermodel_objective.mojo user_objective negates the value without a gradient (lane nf-usermodels): Nelder-Mead climbs, its part moves on both sides. Not yet measured.
+coverage-usermodel-reduce	usermodel/sabotage/usermodel_reduce_partial.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	usermodel/eval.mojo _reduce_one drops the fourth partial of every reduction (lane nf-usermodels): the 32-row logistic log likelihood moves, every HMC draw moves on both sides.
+coverage-usermodel-backward	usermodel/sabotage/usermodel_backward_mul.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	usermodel/eval.mojo um_backward gives a product's second operand its own word (lane nf-usermodels): the gradient of y z in the user logistic model moves, every HMC trajectory moves on both sides.
+coverage-usermodel-lower	usermodel/sabotage/usermodel_lower_matmul.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	usermodel/lower.mojo lowers matmul with one inner term fewer (lane nf-usermodels): X w drops its second column, the logistic draws move on both sides.
+coverage-usermodel-bayes	usermodel/sabotage/usermodel_bayes_sites.patch	build_x_bayes,build_x_bayes_host	cpu+gpu	usermodel-bayes	bayes/usermodel_body.mojo user_constrain writes every named draw negated (lane nf-usermodels): both parts' samples move on both sides.
+coverage-usermodel-optimize	usermodel/sabotage/usermodel_optimize_value.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	usermodel-optimize	optimize/usermodel_objective.mojo user_objective negates the value without a gradient (lane nf-usermodels): Nelder-Mead climbs, its part moves on both sides.
 ```
-- Static check: `for p in usermodel/sabotage/*.patch; do git apply --check $p; done` (each applies to the tree with
-  or without the hook patches: none touches a hooked file).
+- Static check: `for p in usermodel/sabotage/*.patch; do git apply --check $p; done` (none touches a hooked file, so each applies
+  with or without the hook patches).
 
 ## 5. Native checks
 

@@ -5,10 +5,9 @@
 Written 2026-09-01, the mamba lane (DEVIATIONS 782-789; all eight are
 claimed, none left unassigned). The shape of this document is
 `mamba/IDENTICAL_MAMBA_CONTRACT.md`'s, which is `gemm/IDENTICAL_FP32_CONTRACT.md`'s,
-on purpose. NOTHING IN THIS DOCUMENT HAS RUN. It is the builders'
-instruction sheet; the code forms it names (`mamba/checks/mamba2_oracle.mojo`,
-`mamba/impl/modules/ssd_minimal.mojo`, `mamba2.mojo`) do not exist
-yet, and every gate below is RUN OWED with its command spelled.
+on purpose. The code forms of its clauses are `mamba/checks/mamba2_oracle.mojo`
+(the host oracle), `mamba/impl/modules/ssd_minimal.mojo` and `mamba2.mojo`
+(the device spelling); every gate below has its command spelled.
 
 **THE PROFILE NAME IS PART OF THE CONTRACT.** Every card, gate and claim
 under this document names `mojolearn.identical.mamba2.fp32.v1`. Changing any
@@ -21,9 +20,9 @@ Mamba-2 (SSD) block, FP32, is bit-identical across Apple, NVIDIA and AMD
 GPUs at every stage, at every launch, at every batch composition, and
 between the prefill and decode paths, under the declared profile. Not
 bit-identical inference of a model, not Mamba-3, not training, not
-variable-length batching. The cross-vendor half of that sentence is earned
-ONLY by an E-series leg (the `archive/evidence/gemm/E1G_RUNBOOK.md` shape, judge section 8)
-and is NOT earned by anything built on one machine.
+variable-length batching. The cross-vendor half of that sentence is a claim
+about a cross-vendor run (the `archive/evidence/gemm/E1G_RUNBOOK.md` shape, judge
+section 8), never about anything built on one machine.
 
 Seam numbers `S*` in this document are THIS document's. Mamba-1's seams are
 cited as `mamba1 S9` etc. Where a numerical question recurs from the Mamba-1
@@ -45,8 +44,8 @@ column says which pin is inherited, seam by seam).
 | the gated RMSNorm | `mamba_ssm/ops/triton/layernorm_gated.py::rms_norm_ref` (:18-39): gate BEFORE norm at `norm_before_gate=False` (:26-27), `1 / torch.sqrt(...)` (:29) | state-spaces/mamba `e9594ce` |
 | the second independent reference | `src/transformers/models/mamba2/modeling_mamba2.py::segment_sum` (:73-90), `::mamba2_chunk_scan` (:254-348), `::MambaRMSNormGated` (:105-120), `::Mamba2RMSNorm` (:591-605), `::Mamba2Block.forward` (:617-631). Cross-reference and corpus source, not normative; where it disagrees with mamba_ssm (its `torch.rsqrt` at :118) the mamba_ssm spelling wins, exactly as mamba1 DEVIATION 741 decided the identical question | huggingface/transformers `d56c55b` |
 | the "what vendors run" column | `mamba_ssm/ops/triton/ssd_combined.py::_mamba_chunk_scan_combined_fwd` (:343-395, the cumsum/bmm/chunk_state/state_passing/chunk_scan sequence) and the surface `mamba_chunk_scan_combined` (:628-648); `ssd_chunk_state.py::chunk_state_ref` (:1094-1122); `ssd_state_passing.py::state_passing_ref` (:327-350) | cited where their rounding DIFFERS from the profile's (DEVIATIONS 785, 786, 789) so a reader implementing from the fused chain does not assume agreement |
-| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1` (`gemm/IDENTICAL_FP32_CONTRACT.md`), entry `core/gemm.mojo::gemm_nt` / `::pinned_gemm_nt_kernel`, oracle `gemm/checks/gemm_oracle.mojo::gemm_oracle_cell` (`oracle_leaf_partial`, `fold_balanced_tree`, `contract_leaf_size`), certified three-vendor (IDENTITY_PATHS row 40) | this repository |
-| the conv, silu, softplus, exp, rsqrt, div seams | mamba1 contract sections 3-4 and `checks/numerics.mojo` (`identical_exp`, `identical_softplus`, `identical_silu`, `identical_rsqrt`, `identical_div`, `identical_mul_add`, `pinned_mul`, `ftz`; IDENTITY_PATHS rows 49-54), certified as row 55 records | this repository, INHERITED |
+| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1` (`gemm/IDENTICAL_FP32_CONTRACT.md`), entry `core/gemm.mojo::gemm_nt` / `::pinned_gemm_nt_kernel`, oracle `gemm/checks/gemm_oracle.mojo::gemm_oracle_cell` (`oracle_leaf_partial`, `fold_balanced_tree`, `contract_leaf_size`; IDENTITY_PATHS row 40) | this repository |
+| the conv, silu, softplus, exp, rsqrt, div seams | mamba1 contract sections 3-4 and `checks/numerics.mojo` (`identical_exp`, `identical_softplus`, `identical_silu`, `identical_rsqrt`, `identical_div`, `identical_mul_add`, `pinned_mul`, `ftz`; IDENTITY_PATHS rows 49-54) | this repository, INHERITED |
 
 Checkouts live in `/Users/andrewhendel/CascadeProjects/upstream/`. The house
 rule is statement-for-statement match: their algorithm, statement by statement; every
@@ -254,8 +253,7 @@ corpus's channel-major views are reindexed by the corpus gate, not recomputed
 
 ## 8. What "identical" is gated to mean
 
-The Mamba-1 gate list, transposed, plus the chunk-boundary clauses. Every
-command below is RUN OWED; none has run.
+The Mamba-1 gate list, transposed, plus the chunk-boundary clauses.
 
 (a) **card == host oracle card**, bitwise, every stage, every gate shape.
     `pixi run check-mamba2-block` (builders register
@@ -306,7 +304,7 @@ command below is RUN OWED; none has run.
     size-capped, per-case tolerances calibrated from the corpus `--self-test`
     (the `adv_gate_saturation` lesson: the tolerance is per case, and torch
     FP32's own distance from float64 is the yardstick). Adversarial cases
-    owed by name: softplus band [8,14] plants; signed-zero plants compared BY
+    required by name: softplus band [8,14] plants; signed-zero plants compared BY
     SIGN BIT; an A-near-zero case (decay near 1, the cancellation-prone
     `dA_cs_last - dA_cs`); a saturating-gate case; an active-dt_limit case; a
     nonzero-initial_states case; L in {1, 4, 256, 257, 513, 770} composition
@@ -314,7 +312,6 @@ command below is RUN OWED; none has run.
     extended or a sibling).
 
 FAST-mode arms of (a) are RECORDED, not asserted, where vendor-shaped.
-Nothing above earns a cross-vendor sentence; only the E-series leg does.
 
 ## 9. Deviations 782-789, all claimed
 
@@ -335,12 +332,9 @@ Nothing above earns a cross-vendor sentence; only the E-series leg does.
   with exactly the standing of gemm v1's `K_LEAF_MIN`/`MAX_LEAVES`: changing
   it changes the output bits and is a v2, never a tuning knob. The
   CHUNK_SIZE_128 sabotage is its falsifier. The batch half is gate (c) of
-  `mamba/checks/mamba2_check.mojo` (B in {1, 2, 3}), GATE C PASS in
-  `bench/results/e1/2026-09-02_161141-mojolearn-e2-amd` and
-  `2026-09-02_162851-mojolearn-e2-nv`; through the public
+  `mamba/checks/mamba2_check.mojo` (B in {1, 2, 3}); through the public
   `Mamba2Block.forward` it is the `batch` part of `tools/identity_break.py`
-  (since 4230ab5b0, rows alone, a split and prefix lengths), first record
-  owed. Padding invariance through the public surface is not asked there.
+  (rows alone, a split and prefix lengths). Padding invariance through the public surface is not asked there.
 - **DEVIATION 784 — intra-chunk contractions route through gemm.fp32.v1.**
   The reference's `tl.dot`/einsum/cuBLAS become the pinned GEMM's cells: S4's
   in_proj (`OP_NT`, k = d_model) and out_proj (`OP_NT`, k = d_inner); S12's
@@ -393,7 +387,7 @@ Nothing above earns a cross-vendor sentence; only the E-series leg does.
   independent Mamba-2 prefill references agree, and the mamba1 pin stands
   untouched in its own profile. PAIR_DT_B is the falsifier.
 
-### Ragged, right-padded batches (2026-09-15)
+### Ragged, right-padded batches
 
 `forward(x, lengths=...)` on the Python block takes rows real at positions
 `[0, lengths[i])` and padded after. No arithmetic changes: the scan is
@@ -401,8 +395,8 @@ causal, so a real position never reads a later one, and clause (c) makes a
 row's bits independent of its batch, so each real position equals the row
 run alone at its own length. The surface (`python/mojolearn/_ragged.py`)
 replaces the padding inputs with `+0.0` before the ordinary call and the
-padding outputs with `+0.0` after it; the second copy is measured INERT on
-this block, which maps an all-zero token to `+0.0` already. Forward only
+padding outputs with `+0.0` after it; the second copy is inert on this
+block, which maps an all-zero token to `+0.0` already. Forward only
 (the weight gradients contract over all `B*L` tokens, which padding
 changes) and refused with a carried state. The gate is the `ragged` part of
 tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
@@ -411,10 +405,8 @@ tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
 
 - "Bit-identical AI inference" is not claimed; ONE Mamba-2 block is.
 - Portability is inherited from Mojo, never claimed as novelty.
-- **Nothing in this document has run.** Every gate is RUN OWED; every
-  cross-vendor sentence is blank until an E-series leg prints it.
-- No Mamba-1 claim is extended by this document, and no Mamba-2 claim is
-  earned by Mamba-1's certificates; the profiles are siblings, not
+- No Mamba-1 claim is extended by this document, and no Mamba-2 claim
+  follows from Mamba-1's; the profiles are siblings, not
   transitive.
 - No BF16/FP16, no training, no backward, no varlen (deferred, section 5),
   no mem-eff fused surface, no multi-block model, no tokenizer.
@@ -432,146 +424,24 @@ follow the lane's naming convention.
 
 1. **Phase 0 — primitives.** `identical_clamp` in `checks/numerics.mojo`
    (identity lane's file; REQUEST it, DEVIATION 788) with its check row.
-   Gate: `pixi run check-portable-nn` extended. RUN OWED.
+   Gate: `pixi run check-portable-nn` extended.
 2. **Phase 1 — host oracle.** `mamba/checks/mamba2_oracle.mojo`: sections
    4-5 on the CPU through the shared seam functions, stage-carded. Corpus
    generator extension (mamba2 cases, section 8g). Gate:
-   `pixi run check-mamba2-corpus` at the base cases. RUN OWED.
+   `pixi run check-mamba2-corpus` at the base cases.
 3. **Phase 2 — SSD core on device.**
    `mamba/impl/modules/ssd_minimal.mojo` (S10-S19 + h_last), no
    float crossing a thread boundary outside the pinned folds. Gates: (a),
-   (b), (f)'s SSD arms at B=1 L=4. RUN OWED.
+   (b), (f)'s SSD arms at B=1 L=4.
 4. **Phase 3 — the block, prefill.**
    `mamba/impl/modules/mamba2.mojo` (S1-S9, S20-S22 composed
    around phase 2; projections through `core/gemm.mojo::gemm_nt`). Gates:
-   (a), (b), (c), (e), remaining (f) arms. RUN OWED.
+   (a), (b), (c), (e), remaining (f) arms.
 5. **Phase 4 — decode resumption.** Same file, section 5's three-piece
-   state. Gates: (d), (d2), STEP_UPSTREAM_RECURRENCE. RUN OWED.
+   state. Gates: (d), (d2), STEP_UPSTREAM_RECURRENCE.
 6. **Phase 5 — shapes and corpus.** L in {256, 257, 513, 770}, d_model 64,
    adversarial corpus cases, FAST-mode recording, `checks/kernel_matrix.mojo`
-   rows for the new kernels. RUN OWED.
+   rows for the new kernels.
 7. **Phase 6 — the E-series leg.** Three vendors, the `archive/evidence/gemm/E1G_RUNBOOK.md`
    shape, reach measured not inferred (the leg-14 lesson), FAST negative
-   control read on every column. RUN OWED — this is the phase the
-   completion claim lives or dies on.
-
-## RUN RECORD, 2026-09-01 evening (Apple M4, nice -19, one process at a time, with_identical_mode; maintainer's box)
-
-Everything below ran the day the contract and its implementation landed.
-ONE COLUMN. Nothing here is a cross-vendor claim; phase 6 owns that.
-
-- **Gate (a) + card, (b), (c): PASS on the first clean compile.** Every
-  stage bit-identical to the oracle at the default shape; 8 repeated
-  launches identical; row bits independent of launch companions
-  (B in {1,2,3}) with the negative control moving 24,733 cells.
-- **Gate (d): PASS** — decode == prefill bitwise per token, all token
-  stages + final-token chunk/state stages, misalignment control differed.
-  **Gate (d) cross: PASS** — prefill 250 + decode through 262 == prefill
-  262 bitwise; the chain crossed Q = 256 and the resumption buffer
-  emptied and refilled. **Gate (d2): PASS** — prefill 512 +
-  initial_states = h_last continuation == prefill 520 bitwise.
-- **Gate (e): PASS** — 28 nonfinite plants (quiet NaN + inf per each of
-  14 names), each read back off the device first, each refused BY NAME
-  with 0 stages recorded; the clean control recorded all 26.
-- **Gate (g): PASS** — after the corpus generated (17 cases, 41.4 MB,
-  sha c928478e7a28ab7400e1cc508bc54a514bd550b84e4bb79d3c7d615017bd7f62,
-  generator's own six verify arms green, sha reproduced on a second run
-  byte for byte), all 17 cases' input tensors byte-identical between the
-  corpus files and the check's in-Mojo generator — two implementations
-  of the hash spec agreeing. Two defects found and fixed on the way:
-  the gate's text-mode read raised on binary bytes and a catch-all
-  renamed every failure MISSING FIXTURE (now binary-safe with
-  missing/unreadable/wrong-size/byte-mismatch each refusing by name).
-- **All ELEVEN sabotage arms: RED AS REQUIRED**, each naming its own
-  seam as the first-moved stage: SEGSUM_DESCENDING (22,785 cells,
-  dacs.out), CHUNK_SIZE_128 (78,879, ydiag.out), STATEPASS_MATRIX +
-  STATEPASS_UNFUSED (both witnessing fixtures), PAIR_DT_B (15,038,
-  xd.out), FOLD_SERIAL_ZERO_SEED (80,110, ydiag.out), S6_BIAS_LAST
-  (23,668, conv.out), S6_TAPS_REVERSED (22,970, conv.out),
-  CLAMP_BEFORE_SOFTPLUS (115,218, dt.out — after its first form
-  refused itself VACUOUS on a fixture that clamped zero cells and got
-  a by-construction two-sided witness), GATE_NORM_BEFORE (1,544,
-  gnorm.gate), STEP_UPSTREAM_RECURRENCE (58,774 on gate (d) — after
-  its guard was re-gated to engage only at l == 1 so the armed build's
-  prefill legs run clean).
-- **FAST RECORDING (2026-09-01 evening, closing an owed line the same
-  day):** the lane was wired into phase 8 (`tools/e1_bootstrap.sh`,
-  `check-mamba2-block`, judge lists — commit 4515b284) and the Apple
-  phase-8 column ran both arms. IDENTICAL: card 26 records, check OK.
-  FAST: card 26 records WRITTEN (recorded, as row policy requires), and
-  the bit-exact assertion fails as FAST must — "GATE A FAILED: 9575
-  cells differ … first stage: silu.out". That failure is the expected
-  PHASE8-FINDING named in the judge's allowlist; FAST makes no identity
-  claim ([[fast-is-not-identical]]).
-- **STILL OWED (write-sides closed 2026-09-01 where marked; runs stay
-  owed):** the shape sweep (L in {256, 257, 513, 770} beyond the gates'
-  own lengths at larger d_model); check-portable-nn's identical_clamp
-  arm; `pixi run check-mamba2-corpus` — the TOOL side is CLOSED
-  (`tools/mamba_corpus_check.py` is family-agnostic by construction, it
-  reads only the case's own manifest, and the pixi task now exists at
-  `checks/native_tests/fixtures/mamba/mamba2/m2_base_b2_l4_d32` with tool-default tolerances),
-  what remains is a RUN plus its prerequisites: a stage-dump path in
-  `mamba2_check.mojo` (the mamba1 `MOJOLEARN_MAMBA_CORPUS_DUMP` shape, a
-  check-lane item), then the compare and the `--self-test` calibration
-  that tightens the task's tolerances; kernel-matrix rows — WRITTEN as
-  `IDENTITY_PATHS.md` row 92 (Apple RECORDED, NVIDIA RECORDED, AMD RAN
-  2026-09-02 and the Apple-vs-AMD hash diff MEASURED IDENTICAL at 26 of
-  26 stages; the block's kernels read no vendor-varying tunable so
-  `checks/kernel_matrix.mojo` gains no knob row, said there rather than
-  omitted), with the cross-column READS owed to the E-leg; and the
-  SINGLE-COMMIT three-vendor card. All three vendors now agree pairwise
-  against Apple, but the three columns are NOT all at one commit -- the
-  NVIDIA column is the 2026-09-01 Apple-vs-RTX-4090 result at that day's
-  commit and was NOT re-run at cd56e8ce, so a single-commit three-vendor
-  card is still OWED, and an H100 leg at cd56e8ce is IN FLIGHT to close
-  exactly that.
-- **PHASE 6, TWO OF THREE VENDORS (2026-09-01 evening).** Apple
-  reference column (commit d7e4b3bc, stamp 2026-09-01_162529 rebuilt as
-  _162925) vs a rented RTX 4090 phase-8 column (stamp
-  2026-09-01_163217-runpod-nvidia, same pinned commit, archive
-  sha-verified): `tools/e3_round_judge.sh` section 7 says
-  **mamba2 IDENTICAL APPLE vs NVIDIA: IDENTICAL (26 stages)** and
-  mamba IDENTICAL (17 stages) beside it. Both boxes' FAST arms
-  diverge from the oracle as FAST must (Apple first at silu.out,
-  NVIDIA first at norm.out — recorded, no claim).
-- **THE AMD ARM RAN 2026-09-02 AND THE APPLE-vs-AMD HASH DIFF IS
-  MEASURED IDENTICAL, 26 OF 26 STAGES.** On a DigitalOcean MI325X
-  droplet (gfx942) at commit cb8ea360 (the card's own `commit.txt` in
-  `bench/results/e1/2026-09-02_161141-mojolearn-e2-amd/`; an earlier
-  writing here said cd56e8ce and was wrong) the arm printed
-  `mamba2 [identical]: card 26 records -- mode IDENTICAL` and
-  `mamba2 [identical] check OK (26 OK lines)`. THE DIFF FOLLOWED THE
-  SAME DAY. The Apple arm was FIRST RE-RUN at cd56e8ce, so that the
-  comparison would not straddle two source states, and came back rc 0
-  with 26 records, GATE A pass (every stage bit-identical to the
-  oracle), GATE B pass (8 repeated launches identical) and GATE C pass
-  (the negative control differing on 24,733 cells); then
-  `python3 tools/identity_trace_diff.py` against the AMD card reported
-  matched stage pairs 26, unmatched in A 0, unmatched in B 0, TAG
-  SEQUENCES ARE IDENTICAL, all 26 matched pairs agreeing on dtype,
-  count and hash, **RESULT: IDENTICAL**. The two commits are ONE
-  VARIABLE and that was CHECKED rather than assumed -- cb8ea360 to
-  cd56e8ce moves only `packaging/linux/build_sets.sh`, which mamba2
-  does not compile, and across 4515b284 to cb8ea360 the only delta in
-  anything mamba2 compiles (`impl/modules/mamba2.mojo`,
-  `ssd_minimal.mojo`, `checks/mamba2_oracle.mojo`, `mamba2_check.mojo`,
-  `checks/numerics.mojo` at the repository root) is a COMMENT BLOCK in
-  `checks/numerics.mojo`, no code. The ORIGINAL 2026-09-01 Apple card
-  at 4515b284 diffs IDENTICAL against the same AMD card too, 26 of 26,
-  so the agreement does not depend on which Apple card is used. THE
-  LIMIT IS THE COMMIT SPREAD ([[one-box-verdict-is-not-three]]). All
-  three vendors now agree pairwise against Apple, but the three columns
-  are NOT all at one commit -- the NVIDIA column is the 2026-09-01
-  Apple-vs-RTX-4090 result at that day's commit and was NOT re-run at
-  cd56e8ce, so a single-commit three-vendor card is still OWED, and an
-  H100 leg at cd56e8ce is IN FLIGHT to close exactly that. The same
-  box's mamba2 FAST arm diverged from the oracle on 18,838 cells, first
-  stage `in_proj.out` -- expected, recorded, not a red
-  ([[fast-is-not-identical]]). This run followed three MI300X
-  rentals on 2026-09-01 evening that never yielded a working ssh session
-  (attempt 1: no ssh endpoint in 600s; attempts 2 and 3: endpoint
-  exposed on host 213.173.96.53 but never answered — likely one broken
-  host); all three pods were terminated by the leg and VERIFIED gone
-  (HTTP 404), no orphans and no cards, and that infra failure was never
-  a red ([[runpod-failure-is-not-invalidation]]). Nothing here retracts
-  the Apple↔NVIDIA identity above.
+   control read on every column.

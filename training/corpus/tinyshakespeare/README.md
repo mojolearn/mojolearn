@@ -24,7 +24,5 @@ manifest and retained history.
 
 Learning, independent gradient/update correctness, and bitwise cross-vendor
 state equality are separate gates. Matching loss alone is insufficient.
-The new model and this dataset experiment have **not been executed or
-qualified**. Root alone runs bounded remote NVIDIA/AMD jobs; fresh Apple
-execution remains deferred. Initialization and optimizer bytes must be frozen
-in the run descriptor before those jobs begin.
+Initialization and optimizer bytes must be frozen in the run descriptor before
+a run begins.

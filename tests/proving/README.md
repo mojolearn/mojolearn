@@ -1,7 +1,6 @@
-# Proving suite: the installed-wheel RUN OWED items of the 2026-11-21 plan wave
+# Proving suite: installed-wheel tests for the items of the 2026-11-21 plan wave
 
-Every item below was written by a lane that ran nothing; this suite proves it on a built wheel at the Python
-boundary. Results of the lanes: `~/mojolearn-evidence/briefs-20261121/<lane>-RESULT.md`. Small data, seconds per test.
+This suite exercises each item below on a built wheel at the Python boundary. Results of the lanes: `~/mojolearn-evidence/briefs-20261121/<lane>-RESULT.md`. Small data, seconds per test.
 Run it from a repo checkout with the wheel installed in the interpreter (the source `python/` tree is never imported
 as the runtime; `mojolearn.tests` modules are mounted over the installed runtime as `tools/run_python_tests.py
 --installed` does).

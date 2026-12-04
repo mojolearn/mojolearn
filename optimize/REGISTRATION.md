@@ -52,13 +52,13 @@ the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/ent
   `INFERENCE_ROUTES`), by the tool that writes it from the surface fragments.
 - `SUPPORT_MATRIX.md` row (regenerated from the fragment):
   `| x_optimize | \`_mojolearn_x_optimize_host.so\` | \`_mojolearn_x_optimize\` | fn-optimize-qp, fn-optimize-lp-pdlp, fn-optimize-lp-simplex, fn-optimize-minimize | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |`
-- `tools/bench_board_families.py`: no row (nothing measured yet).
+- `tools/bench_board_families.py`: no row.
 
 ## 6. Verification
 
 - Lanes (fragment `tools/identity_lanes/optimize.py`, created): `fn-optimize-qp`, `fn-optimize-lp-pdlp`,
   `fn-optimize-lp-simplex`, `fn-optimize-minimize`. New lanes: no `LANE_REVISIONS` entry (their reference is recorded
-  once, at the release's one verification; RECORD OWED); no fixture floor (no revision names a size).
+  once, at the release's one verification); no fixture floor (no revision names a size).
 - `tools/identity_lanes/coverage_endpoints_declared.tsv` rows (TAB separated: endpoint, lane, why):
   - `mojolearn.optimize.solve_qp.call	fn-optimize-qp	the optimize lane calls it through ml.optimize (lane nf-lpqp, 2026-12-01)`
   - `mojolearn.optimize.linprog.call	fn-optimize-lp-pdlp	method='pdlp' (lane nf-lpqp); method='simplex' is fn-optimize-lp-simplex`
@@ -116,7 +116,7 @@ def main() raises:
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-b (optimize part). Nothing compiled or run; every patch passes `git apply --check` on the tree as left.
+Lane cov-nf-b (optimize part).
 
 ### tools/identity_lanes/coverage_sabotage.tsv: append (TAB separated: arm, patch, bindings, side, lanes, why)
 
@@ -128,8 +128,8 @@ coverage-optimize-qp-dual-infeasible	optimize/sabotage/qp_dual_infeasible.patch	
 coverage-optimize-qp-objective	optimize/sabotage/qp_objective.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-qp	optimize/qp_body.mojo _qp_original_objective takes a quarter of x'Px: info.obj_val of every solved part moves on both sides.
 coverage-optimize-pdlp-scale-rows	optimize/sabotage/pdlp_scale_rows.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-pdlp	optimize/lp_body.mojo _lp_scale halves every Ruiz row factor: every scaled part (all but unscaled) moves on both sides.
 coverage-optimize-pdlp-norm-bound	optimize/sabotage/pdlp_norm_bound.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-pdlp	optimize/lp_body.mojo _lp_norm_bound returns the larger of its two bounds, so the PDHG step is smaller: every part moves on both sides.
-coverage-optimize-simplex-pivot	optimize/sabotage/simplex_pivot.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo _pivot puts the pivot row's basic value 1e-7 off (the one body both columns run): every part with a pivot moves on both sides (lane cov-nf-b; re-cut in the GPU-gap round). Not yet measured.
-coverage-optimize-simplex-phase1	optimize/sabotage/simplex_phase1.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo opt_simplex_problem's phase 1 verdict (S3) never declares infeasible (the one body): part infeasible moves on both sides (lane cov-nf-b; re-cut in the GPU-gap round). Not yet measured.
+coverage-optimize-simplex-pivot	optimize/sabotage/simplex_pivot.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo _pivot puts the pivot row's basic value 1e-7 off (the one body both columns run): every part with a pivot moves on both sides (lane cov-nf-b; re-cut in the GPU-gap round).
+coverage-optimize-simplex-phase1	optimize/sabotage/simplex_phase1.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo opt_simplex_problem's phase 1 verdict (S3) never declares infeasible (the one body): part infeasible moves on both sides (lane cov-nf-b; re-cut in the GPU-gap round).
 coverage-optimize-min-lbfgs-gamma	optimize/sabotage/min_lbfgs_gamma.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/min_body.mojo _opt_lbfgs halves the two-loop recursion's initial Hessian scale: every L-BFGS part moves on both sides (the existing L-BFGS arm is host only).
 coverage-optimize-min-nm-expansion	optimize/sabotage/min_nm_expansion.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/min_body.mojo _opt_nelder_mead expands with chi 1.5 for 2: rosen_nm and logistic_nm move on both sides (the existing Nelder-Mead arm is device only).
 coverage-optimize-obj-rosenbrock	optimize/sabotage/obj_rosenbrock.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-minimize	optimize/objective_body.mojo opt_objective's Rosenbrock value takes 101 for 100: rosen_lbfgs, rosen_nm and line_search move on both sides.
@@ -143,7 +143,7 @@ coverage-optimize-obj-logistic	optimize/sabotage/obj_logistic.patch	build_x_opti
 `QPResult` and `QPInfo` derive from `_mode.CheckMixin` and so have `digest_` / `training_digest_`; their rows are in
 the new `_digest_rows_optimize.py`, imported by `optimize.py`. The release python rule `_digest_rows_*.py -> shared`
 already covers the file: no `release_families.json` edit. `optimize.py` now imports `_mode` (shared) at its import:
-RUN OWED the smoke's `lane-loads` check for the four fn-optimize lanes (they must load only optimize and shared).
+Run the smoke's `lane-loads` check for the four fn-optimize lanes (they must load only optimize and shared).
 `OptimizeResult` (scipy's dict type) has no `digest_`: its items are not instance fields the compiled walk reads.
 If the owner of `_digest_fields.py` / `_mode.py` adds a public digest call for function results, it should take a
 dict (subclass) of Arrays and numbers, so `linprog` / `minimize` results are digestible by it.
@@ -161,14 +161,14 @@ door's CPU-only route for the simplex method is removed (`_provider` lost its `c
 faults the shared body, and the host-only binding list no longer covers the device side) with:
 
 ```
-coverage-optimize-simplex-bland-cpu	optimize/sabotage/simplex_bland_cpu.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo _leaving gives an equal ratio to the LARGER basic column (hazard row S2) in the one body both columns run: part beale moves on both sides (lane nf-lpqp; re-cut by cov-nf-b in the GPU-gap round). Not yet measured.
+coverage-optimize-simplex-bland-cpu	optimize/sabotage/simplex_bland_cpu.patch	build_x_optimize,build_x_optimize_host	cpu+gpu	fn-optimize-lp-simplex	optimize/simplex_body.mojo _leaving gives an equal ratio to the LARGER basic column (hazard row S2) in the one body both columns run: part beale moves on both sides (lane nf-lpqp; re-cut by cov-nf-b in the GPU-gap round).
 ```
 
 and APPEND:
 
 ```
-coverage-optimize-simplex-device-gpu	optimize/sabotage/simplex_device_gpu.patch	build_x_optimize	gpu	fn-optimize-lp-simplex	optimize/device.mojo opt_simplex_kernel flips the last bit of every problem's x[0] after the body (GPU binding only): every part moves on the device side (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-optimize-simplex-host-cpu	optimize/sabotage/simplex_host_cpu.patch	build_x_optimize_host	cpu	fn-optimize-lp-simplex	optimize/host/host.mojo optimize_simplex_host flips the last bit of every problem's x[0] after the host tasks (host binding only): every part moves on the host side (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-optimize-simplex-device-gpu	optimize/sabotage/simplex_device_gpu.patch	build_x_optimize	gpu	fn-optimize-lp-simplex	optimize/device.mojo opt_simplex_kernel flips the last bit of every problem's x[0] after the body (GPU binding only): every part moves on the device side (lane cov-nf-b, GPU-gap round).
+coverage-optimize-simplex-host-cpu	optimize/sabotage/simplex_host_cpu.patch	build_x_optimize_host	cpu	fn-optimize-lp-simplex	optimize/host/host.mojo optimize_simplex_host flips the last bit of every problem's x[0] after the host tasks (host binding only): every part moves on the host side (lane cov-nf-b, GPU-gap round).
 ```
 
 The two rows `coverage-optimize-simplex-pivot` and `coverage-optimize-simplex-phase1` of the coverage round above

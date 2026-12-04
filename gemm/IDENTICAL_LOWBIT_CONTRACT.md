@@ -7,17 +7,6 @@ and, for the int8 matrix-unit plan, `gemm/checks/gemm_int8_mma.mojo`.
 Gates: `gemm/checks/gemm_lowbit_check.mojo`. Seams: `checks/numerics.mojo`
 (the block headed LOW-BIT STORAGE SEAMS).
 
-## STATUS
-
-Both profiles are built and gated on an Apple M4 (Metal, flat int8), an NVIDIA
-H100 (`bench/results/lowbit/2026-09-17_h100-lowbit-mma/`, int8 on the IMMA
-units) and an AMD MI325X (`bench/results/lowbit/2026-09-17_mi325x-lowbit-mma/`,
-int8 on the MFMA units), each against the same host oracles, each with the
-value-flip sabotage arm of each profile seen to fail the oracle gates. That is
-three vendor columns on the nine gate shapes of both profiles. The fourteen
-harness lanes that store block weights low-bit have the M4 columns only. Until one exists, every sentence
-below is a construction argument and the M4 measurement, not a certificate.
-
 `gemm/IDENTICAL_FP32_CONTRACT.md` (fp32.v1) forbids a flag inside itself that
 switches the accumulator or the operand type. These two profiles are the
 names that rule anticipated. Neither changes one character of fp32.v1's
@@ -29,8 +18,8 @@ arithmetic; the bf16 profile calls it and the int8 profile does not need it.
 a shift and cannot round. The profile is therefore fp32.v1 applied to the
 exactly widened operands, plus a named narrowing seam for a caller who wants
 the output stored as bf16. The leaf rule, the fold tree, the FMA pin and the
-seven flush seams are fp32.v1's, inherited, and every fp32.v1 gate that
-passes on widened operands is a gate this profile passed.
+seven flush seams are fp32.v1's, inherited, and every fp32.v1 gate run on
+widened operands is a gate of this profile.
 
 **int8i32.v1.** Both operands are int8 codes with one power-of-two scale
 per row. The dot product is an integer sum of integer products, exact, so
@@ -101,12 +90,10 @@ through the flat plan and compare.
 
 **What is promised under L-9.** The same output bits from either plan on
 every shape, and the same bits as `gemm_int8_oracle`. **What is not.**
-Speed: both plans were timed on 2026-09-29 (section 3) and the clause
-promises nothing about the times. And this clause is a
-construction argument until the gate runs on a box that has a unit:
-`check_int8_mma_matches_flat` and `check_int8_device_matches_oracle` on an
-H100 and on an MI300X or MI325X (`tools/lowbit_mma_leg.sh`), with the
-sabotage arms seen to fail; the M4 cannot run the MMA plan at all.
+Speed: the clause promises nothing about the times. The gates of the clause
+are `check_int8_mma_matches_flat` and `check_int8_device_matches_oracle`, run
+on a column that has a unit (`tools/lowbit_mma_leg.sh`) with the sabotage
+arms; a column without an integer unit cannot run the MMA plan at all.
 
 ## 2. What is promised
 
@@ -131,16 +118,9 @@ quantized on another carry the same codes.
   int8 profile may run on one and still be the profile.
 - Speed. The fused bf16 plan reads half the weight bytes of the fp32 plan;
   the int8 flat plan is one thread per cell with no tiling, and the int8
-  MMA plan (L-9) runs on the integer matrix unit of NVIDIA and AMD. They
-  were timed against the fp32 plans on 2026-09-29 (lane/lowbit-units,
-  `bench/gemm_lowbit_price_main.mojo`; an H100, an MI325X, an M3 Ultra and
-  an M2 Pro, one run of record each):
-  `bench/results/lowbit_units/2026-09-29/TABLE.md`. At the 512-token rows
-  the complete operation (conversions and product) of every low-bit plan a
-  dispatcher picks took MORE time than fp32.v1 on all four boxes. The int8
-  product alone on the integer unit took more than fp32.v1 on the H100 and
-  less on the MI325X; the quantization of the activations, one thread per
-  row, took more time than that product on both.
+  MMA plan (L-9) runs on the integer matrix unit of NVIDIA and AMD. The
+  timing harness is `bench/gemm_lowbit_price_main.mojo`; the profiles
+  promise no time.
 - Any orientation but OP_NT for int8i32.v1.
 
 ## 4. The sabotage arms
@@ -150,11 +130,11 @@ kernels store. `-D MOJOLEARN_HOST_SABOTAGE=1` flips the value of every leaf
 partial in `gemm_oracle` (which the bf16 oracle reaches) and every
 dequantized cell in `gemm_int8_oracle`. Both are value arms, for the reason
 `gemm/host/gemm_oracle.mojo` records: an exact sum folds an order arm away,
-and every int8 sum is exact. Measured on the M4, 2026-09-17: the device arm
-fails `check_bf16_device_matches_oracle`, `check_bf16_plans_agree` and
-`check_int8_device_matches_oracle`; the host arm fails the two oracle gates
-and leaves the plan gate passing, which is correct, since the host arm does
-not reach a device kernel.
+and every int8 sum is exact. The device arm must fail
+`check_bf16_device_matches_oracle`, `check_bf16_plans_agree` and
+`check_int8_device_matches_oracle`; the host arm must fail the two oracle
+gates and leave the plan gate passing, since the host arm does not reach a
+device kernel.
 
 ## 4.1 The Apple exact-chunk probe (not a plan of the profile)
 
@@ -164,26 +144,21 @@ matrix unit, `k` cut into chunks of 1024 steps so that no partial sum leaves
 the integers a float32 holds (`16129 * 1040 < 2^24`), the chunk sums carried
 in Int32, the epilogue `dequant_int8_pinned`. It is NOT in the dispatcher and
 `lib_int8_matrix_unit_for` still answers False on Apple. Its gate,
-`gemm/checks/gemm_int8_apple_chunk_check.mojo`, passed on an M2 Pro and on
-an M3 Ultra (bits equal to the flat kernel and to `gemm_int8_oracle` on 21
-shapes of quantized fixtures and 110 planted worst cases, both tile
-geometries), and on both the arm that removes the chunk boundary failed 54
-of the 110 planted cases and none of the quantized fixtures. At the twelve
-transformer rows its digests on the two Apple boxes equal the H100's and the
-MI325X's integer-unit digests. It assumes the unit computes in IEEE float32
-at every internal step, which is a measurement per Apple generation: M2 and
-M3 are measured for this kernel, the M4 is not.
+`gemm/checks/gemm_int8_apple_chunk_check.mojo`, requires bits equal to the
+flat kernel and to `gemm_int8_oracle` on 21 shapes of quantized fixtures and
+110 planted worst cases, in both tile geometries; the arm that removes the
+chunk boundary must move planted cases. It assumes the unit computes in IEEE
+float32 at every internal step, which is a property of each Apple
+generation, not a documented one.
 
-## 5. Owed
+## 5. Not built
 
-A three-vendor card for both profiles at the nine shapes of the gate, the
-same way `gemm/README.md` records fp32.v1's 62 shapes; the first run of the
-int8 MMA plan (L-9) on an H100 and on an MI300X or MI325X, whose fragment
-layouts are read from the two ISA documents and unverified until
-`check_int8_mma_matches_flat` runs there; a CDNA2 (gfx90a) form of that
-plan, which needs the k16 MFMA; and a bf16 activation seam (L-2 applied
-between blocks), which no block uses today because the inference classes
-keep activations in float32 and store only weights low-bit.
+The int8 MMA plan's (L-9) fragment layouts are read from the two ISA
+documents, and `check_int8_mma_matches_flat` is what holds them to the flat
+plan. Not built: a CDNA2 (gfx90a) form of that plan, which needs the k16
+MFMA; and a bf16 activation seam (L-2 applied between blocks), which no block
+uses because the inference classes keep activations in float32 and store
+only weights low-bit.
 
 ## 6. THE FIFTEEN-BIT PROFILE: `mojolearn.identical.gemm.int15i64.v1`
 
@@ -339,7 +314,7 @@ product.
 - Quality. It is measured on the model path by the quality lane and
   recorded in `python/mojolearn/_gemm_profile.py` only when a model class
   computes under the profile.
-- Speed. Section 6.7 records what was measured.
+- Speed. Section 6.7.
 - Any orientation but OP_NT.
 
 ### 6.5 The sabotage arms
@@ -367,10 +342,9 @@ simulation's, bit for bit, NaN cells as NaN. So the arithmetic whose quality
 was measured is the arithmetic that ships. Under the host arm the check
 must fail.
 
-### 6.7 What was measured
+### 6.7 Times
 
-Filled from runs of record only. Until a run is recorded, no sentence of
-this contract states a time.
+No sentence of this contract states a time.
 
 ### 6.8 Clause W-9: the products of a training step
 
@@ -409,18 +383,13 @@ none is ever made: the quantizer's input is float32. So it is W-9, and
 exponents to `quantize_rows_int15` applied to the transposed float32
 values, spelled in the check and not taken from the function under test.
 
-**What is owed under W-9.** Vectors of the two backward products exported
-from the quality lane's training simulation, with the host oracle and the
-devices held to them bit for bit, as section 6.6 does for the forward
-product.
-
 ### 6.9 Clause W-12: the product on Apple's float matrix unit
 
 Metal has no integer matrix unit. Its float unit multiplies 8 by 8 by 8 in
 float32, and it is exact on integers while every value it holds stays below
-`2^24` in magnitude. lane/lowbit-units showed that for int8 codes (its
-exact-chunk probe); this clause is the fifteen-bit product on the same
-unit, in two forms.
+`2^24` in magnitude. Section 4.1's exact-chunk probe uses that for int8
+codes; this clause is the fifteen-bit product on the same unit, in two
+forms.
 
 **Form TWO: the left operand whole.** `sum(a * b) = sum(a * bh) * 2^7 +
 sum(a * bl)`, two unit products per step.
@@ -441,8 +410,8 @@ end each accumulator converts to Int32 and is added to an Int32 running sum,
 which W-4 bounds.
 
 **What the argument assumes.** That the unit computes in IEEE float32 with
-a 24-bit significand at every internal step. That is a measurement per
-Apple generation, not a documented property, so the gate plants the cases
+a 24-bit significand at every internal step. That is a property of each
+Apple generation, not a documented one, so the gate plants the cases
 that separate it: every product odd and at its largest (`a = 16383`,
 `bh = 127`); an operand whose sums over sixteen consecutive steps are ODD
 and above `2^24` while its sums over eight are below; the largest magnitude
@@ -456,11 +425,10 @@ fail the planted cases.
 macOS aborts a Metal command buffer that holds the GPU for seconds
 (`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`). The cells
 written before the abort stay, the rest keep what the buffer held, and the
-wait returns as if the launch had finished. Measured on an M2 Pro,
-2026-09-29: the pieces kernel at 512 x 4096 x 14336, one launch of `3e10`
-multiply-accumulates, left cells unwritten in two runs of three, at a
-different cell each time. On an M3 Ultra the same launch takes a quarter
-of a second and was never cut.
+wait returns as if the launch had finished. The pieces kernel at
+512 x 4096 x 14336, one launch of `3e10` multiply-accumulates, is long
+enough on a slower Apple GPU to be cut, leaving unwritten cells at a
+different place each time.
 
 So a cell that was never written is a failure this profile can have on
 Apple whatever its arithmetic, and the clause is about the LAUNCH:
@@ -473,8 +441,8 @@ Apple whatever its arithmetic, and the clause is about the LAUNCH:
 - which cells a launch covers cannot move a bit: a cell is computed by one
   thread from its own two rows whatever the slice.
 
-`check_int15_large_product_is_written_whole` runs the row that failed on
-every plan of every column: the output poisoned first and read back whole,
+`check_int15_large_product_is_written_whole` runs that row on every plan of
+every column: the output poisoned first and read back whole,
 one digest for every plan, and the host oracle on cells sampled across the
 whole output. What this clause cannot do is make the runtime report an
 aborted command buffer; until it does, a launch that is never long is what

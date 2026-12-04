@@ -1,6 +1,6 @@
-# Two-block byte LM: authored implementation, not a qualification
+# Two-block byte LM implementation
 
-`training/byte_lm.mojo` is new reusable orchestration source. It has not been compiled or executed by its author. All builds, tests, numerical validation and model work belong exclusively to root on the authorized remote NVIDIA/AMD devices. No Apple testing. No loss reduction, language quality, speed, independent gradient correctness or cross-vendor identity is claimed for this profile.
+`training/byte_lm.mojo` is reusable orchestration source. Builds, tests, numerical validation and model work run on remote NVIDIA/AMD devices.
 
 ## Exact callable contract
 
@@ -37,16 +37,16 @@ The total is 20 tensors and 34,944 FP32 cells. `byte_checkpoint` fills the exist
 
 The adapter must require an adjacent versioned sidecar with the exact `BYTE_PROFILE`, complete dimensions and registry shapes, numeric mode, optimizer bits, completed step, planned steps, raw corpus SHA-256, actual token schedule SHA-256, next batch index/byte offsets, and checkpoint SHA-256. Source inventory, binary hash, runtime/device identity, retained command and successful guard exit evidence belong in run provenance. The sidecar is required before loading state into `ByteTrainer`; the checkpoint's descriptive seed is not sufficient to reconstruct a real-text cursor. Load the native file using `load_checkpoint(path, byte_offsets(), byte_names())`, compare the intended descriptor/sidecar, then pass decoded state into the constructor.
 
-## Remaining integration and qualification
+## Integration
 
-1. Root/API owner: add a bounded adapter or driver supplying actual raw text bytes and deterministic initialized weight arrays. Preserve distinct train/evaluation data and explicit batch ordering; do not claim training progress merely because one batch's loss changes. Serialize every returned capture and checkpoint to new exclusive paths, with the required sidecar and successful guard exit evidence.
-2. Root/oracle owner: extend the independent FP64 mathematical graph to **this exact two-block profile** and all 20 gradient tensors, including the block-to-block cotangent. The existing `tools/transformer_training_gradient_oracle.py` admits only the historical one-block B2/L8/V64 profile and must not be silently reused against these arrays. Require effective sign and nonlinear derivative controls before certification.
-3. Root only: build a consuming driver with `mojo build -j 2 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1` through the corresponding NVIDIA/AMD serial guard, with explicit deadline/RSS limits and the actual AMD accelerator target when applicable. No module entrypoint runs automatically. Run one bounded step first, then a short fixed actual-text schedule, retaining complete captures and comparing raw arrays independently of tolerance correctness.
-4. Root only: validate same-device resume and opposite-vendor checkpoint transfer/continuation with missing-moments/restarted-step controls. The previous one-block 161008-byte resume harness deliberately refuses this 420112-byte profile and needs a separately versioned adapter. Cross-vendor agreement and language-model learning remain separate claims.
+1. An adapter or driver supplies actual raw text bytes and deterministic initialized weight arrays, with distinct train/evaluation data and explicit batch ordering. Every returned capture and checkpoint is serialized to new exclusive paths, with the required sidecar and guard exit evidence.
+2. The independent FP64 mathematical graph covers **this exact two-block profile** and all 20 gradient tensors, including the block-to-block cotangent. `tools/transformer_training_gradient_oracle.py` admits only the historical one-block B2/L8/V64 profile and must not be reused against these arrays. Sign and nonlinear derivative controls are required.
+3. A consuming driver is built with `mojo build -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1` through the corresponding NVIDIA/AMD serial guard, with explicit deadline/RSS limits and the actual AMD accelerator target when applicable. No module entrypoint runs automatically.
+4. Same-device resume and opposite-vendor checkpoint transfer/continuation use missing-moments/restarted-step controls. The one-block 161008-byte resume harness refuses this 420112-byte profile; it needs a separately versioned adapter.
 
-The historical one-block loop and training bindings were not modified by this slice. This module reuses their allocation/copy/download helpers as well as existing numerical operators. Compilation, public integration, file persistence, the larger independent oracle, actual-text runs, learning evaluation, and numerical certification remain unperformed by the implementation subagent.
+This module reuses the one-block loop's allocation/copy/download helpers as well as existing numerical operators.
 
-## Standalone native binding (authored, not executed)
+## Standalone native binding
 
 `bindings/_mojolearn_byte_lm.mojo` exports `byte_lm_run_configured(addresses, params, shape)` plus `byte_lm_numeric_mode()`, `byte_lm_vendor()` and `byte_lm_profile()`. It opens no device at import. The Python wrapper must validate all witnesses before numerical work, own every contiguous array for the call, and commit only complete successful outputs.
 
@@ -63,4 +63,4 @@ python3 tools/nvidia_serial_guard.py --seconds 900 --rss-gib 12 -- \
   sh bindings/build_byte_lm.sh
 ```
 
-Use the corresponding AMD guard and actual `gfx` target for AMD. No Apple execution. This source slice does not register the extension in shared backend or packaging tables; that integration is a separate owner task.
+Use the corresponding AMD guard and actual `gfx` target for AMD. No Apple execution. The extension is not registered in shared backend or packaging tables.

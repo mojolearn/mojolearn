@@ -2,159 +2,40 @@
 
 # PROFILE `mojolearn.identical.embedding.fp32.v1`
 
-## Eighteen arms, clauses (b), (c) and (f) on every clean build, and PLAN_SORT through the door (2026-09-15)
+## Where the profile lives
 
-Lane `lane/embedding-owed` closed OWED items 1 to 3 as they stood on 2026-09-14,
-at ba4a108bb, on three columns: the Apple M4, an NVIDIA H100 and an AMD MI325X.
-The clean card is still `c7f824c3`, and on every column clauses (a) to (f) pass
-and every one of the eighteen arms bites (`NO_FLUSH_ACC` is asserted inert on
-the M4, as 9.3 predicts). The lanes `embedding` and `embedding-sort` read
-IDENTICAL x3. Evidence is in
-`bench/results/embedding_owed_2026-09-15/README.md`.
-
-- **The two unbuilt rows of 11.1 are built.** `EMB_FOLD_VIA_GEMM_ONEHOT` routes
-  the backward through `identical_gemm` (`op = OP_TN`, `m = V`, `n = d`, `k = T`)
-  over a one-hot `[T, V]` matrix. The check predicts every cell of every case with
-  the host GEMM oracle and requires the device to equal that prediction. On the
-  Apple M4 it moves `emb.dw` on f_hot (`T = 300`, three leaves, 2 of 8 cells) and
-  on f_multiblock (`T = 600`, 3 of 3 cells). It also moves one cell of f_subacc at
-  `T = 5`, which corrects the row's old inert set (see the row).
-  `EMB_SORT_KEY_ID_ONLY_UNSTABLE` makes PLAN_SORT's bitonic compare pass read only
-  the id half of the key. That build runs clause (a) through PLAN_SORT. The arm
-  moves `emb.perm` first on f_tree4 and is inert on f_nodup.
-- **Clauses (b), (c) and (f) run on every clean build.** They are no longer behind
-  environment switches, and `tools/embedding_sabotage_arm.sh` also turns on (d)
-  and (e) for its clean run. Its `clean: PASS` now requires the line
-  `embedding_check: GREEN, clauses (a), (b), (c), (f), (d), (e) PASS`.
-- **DEVIATION 1506 is closed for the refusing device entry points.**
-  `identical_embedding_forward_refusing_into` and
-  `identical_embedding_backward_refusing_into` refuse NaN and infinity in `W`,
-  `dY` and the carried `dW` by name, before any launch. The scan is a device
-  kernel that tests bits, and the error gives the exact flat index. Clause (f)
-  holds these entry points to that on every column. Before the fix, the same
-  clause raised "DEVIATION 1506 nonfinite refusal remains open" on the M4 at
-  e2d770ba8. The `_into` forms still refuse only ids and leave nonfinite values to
-  the caller, for the training loops that call them (section 9.1).
-- **PLAN_SORT is reachable from Python** as `Embedding(..., plan="sort")`. The
-  default stays `"scan"`, since no dispatch crossover has been measured.
-  `test_embedding_surface` holds `plan="sort"` bit-identical to `plan="scan"`
-  (plain, padded, carried and one-id runs), and the identity_break lane
-  `embedding-sort` does the same. A binding built with
-  `EMB_SORT_KEY_ID_ONLY_UNSTABLE` turns five of those checks and 8 of 9 lane
-  fixtures red.
-
-## Sabotage arms run, findings resolved, and a Python door (2026-09-14)
-
-The Apple M4, an NVIDIA H100 and an AMD MI300X produced the clause (a) card at
-md5 `c7f824c3` at 171752af4, and `tools/embedding_sabotage_arm.sh` built all
-sixteen `MOJOLEARN_EMB_SABOTAGE_*` arms on the three
-(`bench/results/ivf_embed_km_legs_2026-09-14/README.md`). Five arms raised or
-could not run there, and each was a defect in the check's prediction or in the
-arm, not in a kernel; `embedding/checks/embedding_check.mojo` now carries the
-resolutions and the 11.1 table below is corrected to match:
-
-- `EMB_EMPTY_ROW_NEG_ZERO` and `EMB_SORT_TIE_REVERSED` moved exactly one stage on
-  their predicted-inert cases (`emb.dw_seed` on F-NODUP, `emb.perm` on
-  F-DUPSAME) and left `emb.dw` alone. The seed stage is written `-0.0` on every
-  case by the first arm, and a reversed tie swaps every duplicate pair's slots.
-  The inert masks are now exact: that one stage must move and the other eight,
-  `emb.dw` included, must not.
-- `EMB_PAD_ROW_NEG_ZERO` first moves `emb.dw_seed`, because the check defines
-  that stage as the `T = 0` backward, which is the seed and the `padding_idx`
-  store (section 10 now says so).
-- `EMB_ACCUM_BY_ADD`'s control was dead on F-SPLIT at `t0 = 3` by construction:
-  every straddling row there has one contributor after the boundary, where ADD
-  and CARRY are the same additions. That split is now the arm's asserted inert
-  case, and the witness is F-TREE4 split at `t0 = 2`, where ADD gives
-  `0x3F800001` and the chain `0x3F800000` by planted bits.
-- `EMB_GATHER_CLAMP_OOR` was unrunnable because the device entry points refuse an
-  out-of-range id before the kernel's clamp can see it. The arm now drops that
-  refusal too, and the check's device refusal step is its witness: the clean
-  build refuses F-OOR by name with nothing launched, the armed build accepts it
-  and returns the clamped gather.
-- `EMB_NO_FLUSH_ACC` raised on Apple because the check measured flushing on the
-  HOST processor, which keeps subnormals, while the Metal device flushes the
-  add. A device probe now decides, and on a flushing device the arm is asserted
-  inert on every case (9.3's prediction), a smoke test rather than a reach proof.
-
-`mojolearn.Embedding` (`bindings/_mojolearn_embedding.mojo`) is the Python door:
-the gather, the PLAN_SCAN fold, `padding_idx` and the carry, with `max_norm`,
-`scale_grad_by_freq` and `sparse` refused by name. Its identity_break lane is
-`embedding`.
-
-## PLAN_SORT implementation update (2026-09-10)
-
-`embedding/checks/embedding_sort.mojo` implements the section 6.2 total-key
-plan with device bitonic compare/exchange passes. Each pass owns disjoint
-pairs; stream launch ordering provides global barriers. Padding positions and
-power-of-two slack use the maximum UInt64 sentinel. Integer binary searches
-produce counts and run boundaries, and the low key halves produce ascending
-positions. The existing FP32 fold is shared unchanged between both plans.
-
-The production backward entry accepts `plan=PLAN_SCAN` (the unchanged default)
-and `block_threads=EMB_TPB`. PLAN_SORT uses O(next_power_of_two(T)) UInt64
-scratch and synchronizes before releasing that local allocation; caller output
-owners must still survive the caller's final synchronization. Launch overrides
-are validated against the portable identity floor and target column maximum.
-No dispatch threshold or performance claim is established by this change.
-
-Clause 11(d), enabled with `MOJOLEARN_EMB_CHECK_CLAUSE_D=1`, now runs both
-production plans at 32, 96 and 160 threads for every accepted fixture and
-compares counts, run_begin, used perm and dW bitwise. The independent host key
-check and negative control remain. Device evidence is recorded separately;
-implementation availability is not a claim that all vendors have run the gate.
-
-**Validation:** Apple and NVIDIA H100 pass the real 17-fixture, 102-comparison
-clause (d), the 56 edge combinations, and the registered device-sort negative
-control. H100 additionally passes the mandatory V128256/D4096/T4096 shape,
-comparing all 525,336,576 FP32 output cells bitwise at both plans and three geometries.
-See [`embedding_plan_sort_2026-09-10`](../bench/results/embedding_plan_sort_2026-09-10/README.md)
-for commands, raw evidence, single-call timing diagnostics and remaining debt.
-The existing device nonfinite refusal gap remains open; this is not a claim
-that every embedding contract clause has passed.
-
-## Historical status (2026-08-28)
-
-**COMPILED, RUN AND CARDED ON TWO COLUMNS, APPLE AND AMD, 2026-08-28. CLAUSE
-(a) ONLY. NO NVIDIA LEG. NOT ONE SABOTAGE ARM HAS EVER BEEN BUILT.**
-
-    bench/results/e1/2026-08-28_161700-MacBook-Air-1-terrabyte/lanes/embedding.identical.card
-    bench/results/e1/2026-08-28_203552-mojolearn-e2-amd/lanes/embedding.identical.card
-
-Both 9 records, both md5 `c7f824c35336bef2a3d0f672a172ef29`, so the Apple
-M-series and the AMD MI325X produced the same bytes. **Clause (a) PASSED on
-both, over 17 fixture cases, 9 of 9 stages bit-identical to the host oracle on
-all 6,887 cells, 9 of 9 card tags in section 10's order.**
-
-This lane also produced **DEVIATION 1938, recorded at `IDENTITY_PATHS.md`
-row 10.** Its `f_subw` fixture is the only one in the whole repository that
-plants a subnormal on a COPY path, and it is what exposed `numerics.ftz` as
-inert on device, a cross-vendor hole every other lane's fixtures had hidden.
-
-**Two columns are not three, and clause (a) is not the contract.** Still
-absent, each named by the run's own SCOPE line. No NVIDIA leg. Clauses (b),
-(c), (d), (e) and (f) SKIPPED on both columns. At that historical run, `PLAN_SORT` was not written and clause (d) was
-unavailable; the 2026-09-10 update above supersedes that implementation status. The shipped shape `V=128256 d=4096 T=4096` that 11.2
-calls mandatory, which is 2.10 GB of `dW` and belongs on a rented GPU. FAST
-mode. All fifteen buildable sabotage arms, of the eighteen in 11.1; the run's
-ledger line reports the binary as CLEAN, meaning no arm was compiled in. And
-any INDEPENDENT reference, because there is no embedding table in cuML, cuVS
-or RAFT and no PyTorch checkout, so **both sides of every comparison here are
-ours.**
-
-Also owed and absent. No `pixi.toml` task, so the gate runs by path only. No
-`embedding/README.md`, no `NOT_IMPLEMENTED.tsv`;
-every other lane in this tree carries all three. No `IDENTITY_PATHS.md` row
-for this profile, which DEVIATION 1300 names. And `SUPPORT_MATRIX.md`,
-`archive/plans/CARD_GAPS.md` and `archive/plans/UNWIRED.md` do not mention `embedding/` at all.
-
-The five files on disk are this contract,
+The files are this contract,
 `embedding/checks/embedding_oracle.mojo` (the NORMATIVE host answer),
 `embedding/checks/embedding_identical.mojo` (the device spelling),
-`embedding/checks/embedding_fixture.mojo` (1,946 lines) and
-`embedding/checks/embedding_check.mojo` (3,287 lines, `def main` at :2961).
+`embedding/checks/embedding_sort.mojo` (PLAN_SORT, 6.2),
+`embedding/checks/embedding_fixture.mojo` and
+`embedding/checks/embedding_check.mojo`. DEVIATIONS 1300 through 1339 are
+this lane's. There is no embedding table in cuML, cuVS or RAFT and no
+PyTorch checkout, so **both sides of every comparison here are ours.**
 
-DEVIATIONS 1300 through 1339 are this lane's.
+`mojolearn.Embedding` (`bindings/_mojolearn_embedding.mojo`) is the Python door:
+the gather, the backward fold, `padding_idx` and the carry, with `max_norm`,
+`scale_grad_by_freq` and `sparse` refused by name. `plan="scan"` (the default)
+and `plan="sort"` select the two execution plans of section 6;
+`test_embedding_surface` holds `plan="sort"` bit-identical to `plan="scan"`
+(plain, padded, carried and one-id runs). Its identity_break lanes are
+`embedding` and `embedding-sort`.
+
+**The refusing device entry points.**
+`identical_embedding_forward_refusing_into` and
+`identical_embedding_backward_refusing_into` refuse NaN and infinity in `W`,
+`dY` and the carried `dW` by name, before any launch (DEVIATION 1506). The scan
+is a device kernel that tests bits, and the error gives the exact flat index.
+Clause (f) holds these entry points to that. The `_into` forms refuse only ids
+and leave nonfinite values to the caller, for the training loops that call them
+(section 9.1).
+
+**Which clauses run where.** Clauses (a), (b), (c) and (f) run on every clean
+build of `embedding/checks/embedding_check.mojo`, with no environment switch.
+Clause (d) is enabled with `MOJOLEARN_EMB_CHECK_CLAUSE_D=1`, and
+`tools/embedding_sabotage_arm.sh` turns on (d) and (e) for its clean run, whose
+clean result requires the check's summary line naming all six clauses. A build
+with `EMB_SORT_KEY_ID_ONLY_UNSTABLE` runs clause (a) through PLAN_SORT.
 
 ---
 
@@ -547,8 +428,21 @@ bit.
 
 ### 6.2 `PLAN_SORT`: deterministic total keys
 
-Implemented by the device total-key network described in the update above.
-The following key and permutation requirements remain normative.
+`embedding/checks/embedding_sort.mojo` implements the total-key plan with
+device bitonic compare/exchange passes. Each pass owns disjoint pairs; stream
+launch ordering provides global barriers. Padding positions and power-of-two
+slack use the maximum UInt64 sentinel. Integer binary searches produce counts
+and run boundaries, and the low key halves produce ascending positions. The
+FP32 fold is shared unchanged between both plans.
+
+The production backward entry accepts `plan=PLAN_SCAN` (the default) and
+`block_threads=EMB_TPB`. PLAN_SORT uses O(next_power_of_two(T)) UInt64
+scratch and synchronizes before releasing that local allocation; caller output
+owners must still survive the caller's final synchronization. Launch overrides
+are validated against the portable identity floor and target column maximum.
+No dispatch threshold is set: the default plan is `PLAN_SCAN`.
+
+The following key and permutation requirements are normative.
 
 **DEVIATION 1303. The key is a TOTAL ORDER, so stability is MOOT.**
 `key(t) = (UInt64(ids[t]) & 0xFFFFFFFF) << 32 | UInt64(t) & 0xFFFFFFFF`. No two
@@ -598,7 +492,10 @@ that is not in position order, or by an atomic integer rank. Sabotages
 
 Clause (d) of section 11. It is the strongest evidence available that the
 arithmetic does not read the plan, and it is cheap, because `PLAN_SCAN` is
-already the oracle's spelling. The production gate is now available through clause (d).
+already the oracle's spelling. Clause (d) runs both production plans at 32, 96
+and 160 threads for every accepted fixture and compares counts, run_begin,
+used perm and dW bitwise, with an independent host key check and a
+registered device-sort negative control.
 
 ---
 ## 7. Invariance, what holds, what does not, and the microbatch finding
@@ -755,7 +652,7 @@ either sign and any payload and `== 0x7F800000` is an infinity. Integer
 operations do not flush anywhere. **This is a knowing departure from torch**,
 which propagates.
 
-**Where the refusal lives on the device (2026-09-15).** Section 9.1 applies to
+**Where the refusal lives on the device.** Section 9.1 applies to
 the profile's refusing device entry points,
 `identical_embedding_forward_refusing_into` and
 `identical_embedding_backward_refusing_into`. They scan `W`, `dY` and, when
@@ -808,7 +705,7 @@ pattern.
 ### 9.3 Denormals
 
 `ftz` at every seam of section 4, flush to SIGNED zero under IDENTICAL,
-compiled away under FAST. Row 10's policy, MEASURED and not designed.
+compiled away under FAST. Row 10's policy.
 
 **`ftz` is bitwise a no-op on an FTZ backend, so on Apple none of E1 through
 E4 moves a bit. That means `EMB_NO_FLUSH_ACC` is INERT ON APPLE ENTIRELY**,
@@ -864,7 +761,7 @@ same gate. (f) the row-39 audit of section 9. (g) every clause falsifiable by
 a NAMED sabotage that fails a gate, **with its predicted INERT set asserted as
 a mask** rather than merely observed to have moved something.
 
-The STATUS block says which of those ran. Clause (e) is asserted in BOTH
+Clause (e) is asserted in BOTH
 modes, because on an exactly-representable fixture a flushed add and an
 unflushed one produce the same bits, so a FAST failure there is a real routing
 defect and not a numerics one.
@@ -875,32 +772,42 @@ defect and not a numerics one.
 |---|---|---|---|
 | `EMB_FOLD_DESCENDING` | `emb.dw` | every run with `R <= 1`; every run whose contributors are bitwise equal; every exactly-representable fixture | 4.1 clause 1 |
 | `EMB_FOLD_BALANCED_TREE` | `emb.dw` at `R >= 4` | **every `R <= 3`, PROVABLY**, 4.2.1 | 4.1 clause 2 |
-| `EMB_FOLD_VIA_GEMM_ONEHOT` | `emb.dw` at `T >= 129` | every FRESH call with `T <= 128`, where the GEMM's `P == 1`, **except a cell whose chain ends `-0.0`** (7.1's hole): the leaf also adds the zero products of non-contributing positions, and a later `+0.0` product launders that `-0.0` to `+0.0` (f_subacc, `T = 5`, measured). A carried call is 7.4's ADD spelling, because a GEMM cannot be seeded. The check predicts every cell with the host GEMM oracle | 4.2(d), routing against pinning |
+| `EMB_FOLD_VIA_GEMM_ONEHOT` | `emb.dw` at `T >= 129` | every FRESH call with `T <= 128`, where the GEMM's `P == 1`, **except a cell whose chain ends `-0.0`** (7.1's hole): the leaf also adds the zero products of non-contributing positions, and a later `+0.0` product launders that `-0.0` to `+0.0` (f_subacc, `T = 5`). A carried call is 7.4's ADD spelling, because a GEMM cannot be seeded. The check predicts every cell with the host GEMM oracle | 4.2(d), routing against pinning |
 | `EMB_FOLD_READS_LAUNCH` | `emb.dw` | nothing | 4.1's last paragraph |
 | `EMB_SINGLE_RUN_BYPASS` | `emb.dw` | **every cell except one whose sole contributor is `-0.0`** | 4.3 |
 | `EMB_EMPTY_ROW_SKIPPED` | `emb.dw_seed`, then `emb.dw` | **any gate that does not POISON the output buffer** | 4.3, the store is required |
 | `EMB_EMPTY_ROW_NEG_ZERO` | `emb.dw_seed` | **`emb.dw`** on any fixture where every row has a contributor (F-NODUP), while `emb.dw_seed` moves on every fixture | 4.3, `+0.0` and not `-0.0` |
 | `EMB_SEED_SEEDLESS` | `emb.dw` | **the same mask as the bypass**, which is why both are needed | 7.2(c) |
 | `EMB_SORT_TIE_REVERSED` | `emb.perm`, then `emb.dw` | every stage on a fixture with no duplicate ids; **`emb.dw` only** on one whose duplicates carry bitwise equal `dY` rows (F-DUPSAME moves `emb.perm`) | 5.5(a) |
-| `EMB_SORT_KEY_ID_ONLY_UNSTABLE` | `emb.perm` (PLAN_SORT; clause (a) runs PLAN_SORT on that build) | a fixture with no duplicate ids (f_nodup, asserted). Measured on the M4: the bitonic network also leaves ties in place on f_order3, f_split and f_pad, and moves `emb.perm` but not `emb.dw` on f_dupsame and f_tree4 | 5.5(b) |
+| `EMB_SORT_KEY_ID_ONLY_UNSTABLE` | `emb.perm` (PLAN_SORT; clause (a) runs PLAN_SORT on that build) | a fixture with no duplicate ids (f_nodup, asserted) | 5.5(b) |
 | `EMB_RANK_BY_ARRIVAL` | `emb.perm` | no duplicates; a single-block launch, where arrival order IS position order | 5.5's third trap |
 | `EMB_PAD_ROW_CONTRIBUTES` | `emb.counts`, then `emb.run_begin` and `emb.perm` | **`emb.dw`, which it must NOT move**, plus any fixture with no `padding_idx` | section 6, and the proof the two spellings are bit-equal in `dW` |
 | `EMB_PAD_ROW_NEG_ZERO` | `emb.dw_seed` at row `padding_idx` (the `T = 0` store), then `emb.dw` | a fixture with no `padding_idx` | section 6 |
 | `EMB_NO_FLUSH_ACC` | `emb.dw` | no subnormal intermediate; **and on any device whose raw add flushes (Apple), ENTIRELY**, decided by a device probe | seam E3 |
 | `EMB_GATHER_NO_FLUSH` | `emb.fwd` | no subnormal WEIGHT; **not inert on Apple**, this lane's only single-column flush proof | G1, G2, DEVIATION 1310 |
 | `EMB_GATHER_CLAMP_OOR` | `emb.fwd` (the arm drops the device id refusal and clamps) | a fixture with no out-of-range id | section 6 |
-| `EMB_ACCUM_BY_ADD` | `emb.dw`, **in clause (e)'s gate only** | any split leaving every row's contributors on one side; any split where every straddling row has ONE contributor after the boundary; every exactly-representable fixture | 5.4 |
+| `EMB_ACCUM_BY_ADD` | `emb.dw`, **in clause (e)'s gate only** | any split leaving every row's contributors on one side; any split where every straddling row has ONE contributor after the boundary (F-SPLIT at `t0 = 3`, the asserted inert case; the witness is F-TREE4 split at `t0 = 2`); every exactly-representable fixture | 5.4 |
 | `EMB_ACCUM_REFILLS` | `emb.dw_seed` | a single-microbatch gate | 5.4's price |
 
 Each must move the stage its OWN clause writes and no earlier one.
 
-**Sabotage debt (updated 2026-09-15).** All eighteen rows have a switch.
-`EMB_SORT_KEY_ID_ONLY_UNSTABLE` lives in `embedding_sort.mojo`'s compare pass.
-`EMB_SORT_TIE_REVERSED` keeps its original PLAN_SCAN spelling.
-`MOJOLEARN_EMB_SORT_NEGATIVE_CONTROL` still reverses ties in the PLAN_SORT key
+**Where the switches live.** Every row has a `MOJOLEARN_EMB_SABOTAGE_*`
+switch. `EMB_SORT_KEY_ID_ONLY_UNSTABLE` lives in `embedding_sort.mojo`'s
+compare pass and makes it read only the id half of the key.
+`EMB_SORT_TIE_REVERSED` keeps its PLAN_SCAN spelling.
+`MOJOLEARN_EMB_SORT_NEGATIVE_CONTROL` reverses ties in the PLAN_SORT key
 stream as a separate control with its own script. `EMB_FOLD_VIA_GEMM_ONEHOT`
-closes DEVIATION 1505. `EMB_ACCUM_BY_ADD` is still falsifiable only through
-clause (e).
+routes the backward through `identical_gemm` (`op = OP_TN`, `m = V`, `n = d`,
+`k = T`) over a one-hot `[T, V]` matrix (DEVIATION 1505), and the check
+predicts every cell with the host GEMM oracle. `EMB_ACCUM_BY_ADD` is
+falsifiable only through clause (e). `EMB_GATHER_CLAMP_OOR` also drops the
+device id refusal, so the check's device refusal step is its witness: the clean
+build refuses F-OOR by name with nothing launched, the armed build accepts it
+and returns the clamped gather. `EMB_NO_FLUSH_ACC`'s inert prediction is
+decided by a device probe of whether the raw add flushes, not by the host.
+For `EMB_EMPTY_ROW_NEG_ZERO` and `EMB_SORT_TIE_REVERSED` the inert masks are
+exact: on their inert case one stage (`emb.dw_seed`, `emb.perm`) must move and
+the other eight, `emb.dw` included, must not.
 
 **Five pass by construction on the obvious fixture and are the ones most
 likely to be deleted as broken arms.** `EMB_FOLD_BALANCED_TREE` needs a run of
@@ -1010,17 +917,12 @@ result.**
 - **Not BF16, FP16, FP8, TF32 or any quantization.** Not FP64 on device.
 - **No optimizer, no weight update, no clipping, no loss scaling, no
   distributed all-reduce.**
-- **PLAN_SORT performance remains owed** (its three-column identity through the door is recorded 2026-09-15).
-- **No performance number.** Section 10 is derivation.
-- **TWO columns is not a cross-vendor claim, and this lane's two are exactly
-  the pair that has fooled this repository before.** Apple and AMD agreed bit
-  for bit through 302 GBDT stages while NVIDIA diverged at
-  `tree001.winners.scores`. **NVIDIA is the missing column and it is the one
-  that has broken every other lane.**
+- **No PLAN_SORT dispatch crossover**; the default plan stays `PLAN_SCAN`.
+- **No performance number.** Section 12 is derivation.
 
 ---
 
-## 14. Where the code goes, the deviation numbers, and what is OWED
+## 14. Where the code goes, the deviation numbers, and open design notes
 
 This lane owns 1300 through 1339.
 
@@ -1056,38 +958,18 @@ This lane owns 1300 through 1339.
 
 Cited from elsewhere and never redefined: 621, 1505, 1938.
 
-**OWED.**
+**Open design notes.**
 
-1. **The sabotage arms. CLOSED 2026-09-15.** All eighteen rows of 11.1 have
-   a switch, and all bite on the M4, the H100 and the MI325X
-   (`NO_FLUSH_ACC` is asserted inert on the M4). Evidence is in
-   `bench/results/embedding_owed_2026-09-15/`.
-2. **Clauses (b), (c) and (f) on every column. CLOSED 2026-09-15.** They run on
-   every clean build, and (d) and (e) run in the sabotage script's clean run.
-   All six passed on the three columns. Clause (f) holds the refusing device
-   entry points (DEVIATION 1506 is closed for them); the `_into` forms stay
-   caller-refused.
-3. **PLAN_SORT. The door is CLOSED 2026-09-15.** `Embedding(plan="sort")`
-   reaches it, `test_embedding_surface` holds it bit-identical to scan, and the
-   lane `embedding-sort` reads IDENTICAL x3. Still owed: a measured dispatch
-   crossover (the default stays `"scan"`) and the shipped shape on AMD.
-4. **A `pixi.toml` task, an `embedding/README.md`, a `NOT_IMPLEMENTED.tsv`.** Every other lane carries all four.
-5. **An `IDENTITY_PATHS.md` row**, DEVIATION 1300. It must record what the
-   rounds closed: clause (a) with the card byte-identical on Apple, NVIDIA and
-   AMD, and the sabotage arms of section 11.1 run on all three (2026-09-14).
-6. **`archive/plans/CARD_GAPS.md` and `archive/plans/UNWIRED.md` do not
-   mention `embedding/`.** `SUPPORT_MATRIX.md` carries the lane since
-   2026-09-14, with the Python door.
-7. **`refuse_nonfinite` is now a FOURTH copy**, after `mamba_oracle.mojo:57`,
+1. **`refuse_nonfinite` is a FOURTH copy**, after `mamba_oracle.mojo:57`,
    `optimizer_oracle.mojo:162` and `loss_oracle.mojo:167`. It belongs in
-   `checks/numerics.mojo` and **three lanes now want the same edit.**
-8. **The merge sort in `embedding_oracle.mojo` duplicates
+   `checks/numerics.mojo` and **three lanes want the same edit.**
+2. **The merge sort in `embedding_oracle.mojo` duplicates
    `hierarchy/impl/sparse/op/sort.mojo::merge_sort_u64_with_index_host`**, copied
    rather than imported because that module imports `max.gpu.host.DeviceBuffer`
    at module scope and a host-only oracle that drags the GPU host module in
    will not build without a device. A shared host utility is the right home
    and neither lane owns one.
-9. **A CROSS-LANE CORRECTION this lane cannot make.**
+3. **A CROSS-LANE CORRECTION this lane cannot make.**
    `transformer/IDENTICAL_TRANSFORMER_CONTRACT.md` 7.1 and the loss contract
    both assert "the seed forbids `-0.0`", and **the seed forbids reaching it
    by addition and does not forbid reaching it through `ftz` of a negative
@@ -1096,13 +978,13 @@ Cited from elsewhere and never redefined: 621, 1505, 1938.
    and unreachable in practice. For the loss lane's L12 it is probably
    unreachable because a row loss is non-negative, but "probably" is not what
    those sentences claim.
-10. **`core/pinned_reduce.mojo::pinned_block_max`'s combine step**, wanted by
-    three lanes now. That file owner's call.
-11. **`archive/plans/gemm/IDENTICAL_BACKWARD_PLAN.md`'s T10 recommends "sort by index, then
-    a segmented v1 fold"**, and this contract REFUSES the v1-fold half for
-    4.2's reasons. Its recommendation is not wrong about the SORT and is wrong
-    about the FOLD, and the difference is 5.3(i): **a run length is DATA and a
-    `k` is a SHAPE.**
-12. **`R2`'s prefix scan is a single-threaded serial scan over `V`.** Exact,
-    associative and therefore free to replace with
-    `gbdt/gpu_util/kernel/scan.mojo`. A scheduling debt, not a numerical one.
+4. **`core/pinned_reduce.mojo::pinned_block_max`'s combine step**, wanted by
+   three lanes. That file owner's call.
+5. **`archive/plans/gemm/IDENTICAL_BACKWARD_PLAN.md`'s T10 recommends "sort by index, then
+   a segmented v1 fold"**, and this contract REFUSES the v1-fold half for
+   5.3's reasons. Its recommendation is not wrong about the SORT and is wrong
+   about the FOLD, and the difference is 5.3(i): **a run length is DATA and a
+   `k` is a SHAPE.**
+6. **`R2`'s prefix scan is a single-threaded serial scan over `V`.** Exact,
+   associative and therefore free to replace with
+   `gbdt/gpu_util/kernel/scan.mojo`. A scheduling debt, not a numerical one.
