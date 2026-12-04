@@ -165,7 +165,7 @@ from core.cluster_centroid_fit_api import (
     CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest,
 )
 from core.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
-from core.member_abi import MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -626,7 +626,15 @@ def _meanshift_fit(slot: _Slot, call: _Call) raises:
     # (`meanshift_fit_stage`: a NaN or an infinity, then the feature count).
     var seeds = VariantsSpan(0, 0)
     var n_seeds = 0
-    if len(slot[].words) > _param_count(kind):
+    if (call[].flags & MEMBER_SEEDS_LENT) != 0:
+        # MEMBER_SEEDS_LENT: the caller's admitted seeds (finite, X's width: its refusals ran in the door's
+        # order), borrowed by pointer for this fit as the door passed them; no copy, no second scan.
+        if call[].y.rows > 0:
+            if not call[].y.dense_host(MEMBER_F32) or call[].y.cols != cols:
+                raise Error("TypeError: a MeanShift member reads lent seeds as dense host float32 rows of X's width")
+            n_seeds = call[].y.rows
+            seeds = VariantsSpan(call[].y.data, n_seeds * cols)
+    elif len(slot[].words) > _param_count(kind):
         n_seeds = Int(w[6])
         var seed_cols = Int(w[7])
         if not host_all_finite_f32(_data(slot, _MS_DATA), n_seeds * seed_cols):
