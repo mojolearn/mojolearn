@@ -244,6 +244,9 @@ from core.decomp_factor_api import (
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
+from x_decomp.fa_native_run import (
+    fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
+)
 from x_decomp.nmf import NmfArgs
 from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR, NMF_TRANSFORM
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
@@ -1091,23 +1094,22 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         member_unsupported(estimator, call[].fit_output)
     var n = held.n
     var d = call[].x.cols
-    var nc = Int(slot[].words[1]) if slot[].words[1] >= 0.5 else d
-    if nc < 0:
-        raise Error("ValueError: negative dimensions are not allowed")
     var max_iter = Int(slot[].words[2])
+    # RUN (x_decomp/fa_native_run.mojo): the door's plan and refusals.
+    var plan = fa_fit_plan(d, slot[].words[1] >= 0.5, Int(slot[].words[1]), max_iter)
+    var nc = plan.nc
+    fa_check_count(nc)
     var given = Int(slot[].words[5])
     var psi0 = List[Float32](length=max(d, 1), fill=Float32(1.0))
     if given >= 0:
-        if given != d:
-            raise Error("noise_variance_init dimension does not match the number of features : " + String(given)
-                        + " != " + String(d))
+        fa_check_noise_init(given, d)
         for j in range(d):  # driver-loop: over the features' initial noise variances (model structure)
-            psi0[j] = Float32(slot[].words[XDECOMP_FA_PARAM_COUNT + j])
+            psi0[j] = fa_psi_word(slot[].words[XDECOMP_FA_PARAM_COUNT + j])
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
-    var ll = List[Float64](length=max(max_iter, 1), fill=Float64(0))
+    var ll = List[Float64](length=plan.loglike, fill=Float64(0))
     var rotation = Int(slot[].words[3])
     var request = FAFitRequest(_host_x(held), Int(psi0.unsafe_ptr()), _address(slot, 0), _address(slot, 1),
         _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4], 0, _pool_of(held))
@@ -1116,8 +1118,7 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     if iterations == 0:
         # The door's `_fit_store` refusal with no fitted W.
         slot[].clear()
-        raise Error("AttributeError: 'NoneType' object has no attribute '"
-                    + (String("T") if rotation != 0 else String("out")) + "'")
+        fa_fit_refuse(iterations, rotation)
     var scalars = List[Float64](capacity=3 + iterations)
     scalars.append(Float64(nc))
     scalars.append(Float64(d))
@@ -1157,8 +1158,7 @@ def _query_fa_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
     var width = call[].x.cols
     var nc = slot[].count
     var d = slot[].features
-    if width != d:
-        raise Error("x_decomp: cannot broadcast 1x" + String(d) + " against " + String(n) + "x" + String(width))
+    fa_check_width(d, n, width)
     var dst = _address(slot, 0)
     if op != _FA_SCORE:
         _dense(call[].dst, "the output buffer", estimator)
