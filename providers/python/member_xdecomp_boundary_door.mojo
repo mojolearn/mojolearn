@@ -85,7 +85,7 @@ from core.xdecomp_member import (
     XDECOMP_ISOMAP_PARAM_COUNT, XDECOMP_KIND_LLE, XDECOMP_LLE_PARAM_COUNT, XDECOMP_ICA_PARAM_COUNT,
     XDECOMP_DL_INIT_WORD, XDECOMP_MBDL_INIT_WORD, XDECOMP_SPCA_INIT_WORD, XDECOMP_LLE_HELPER_WORD,
     XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT, XDECOMP_RP_PARAM_COUNT, XDECOMP_FA_PARAM_COUNT,
-    XDECOMP_NMF_PARAM_COUNT,
+    XDECOMP_NMF_PARAM_COUNT, XDECOMP_CODER_LENT,
 )
 from bindings.manifold_settings_native_door import ManifoldSettings
 from bindings.manifold_storage_native_unpack import ManifoldMatrix
@@ -107,10 +107,11 @@ from core.decomp_native_impl import decomp_f32_to_u8
 from bindings.dict_learning_native_unpack import (
     _check_algos as dl_check_algos, _algo_index as dl_algo_index, _fit_index as dl_fit_index,
     _dict_words as dl_dict_words, _coder_dictionary as dl_coder_dictionary, _is_str as dl_is_str,
-    DL_CALLBACK_WORDS, _check_fitted as dl_check_fitted, _is_a as dl_is_a,
+    DL_CALLBACK_WORDS, _check_fitted as dl_check_fitted, _is_a as dl_is_a, _coder_check as dl_coder_check,
 )
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any
 from bindings.dict_keys_unpack import dict_keys
-from bindings.dict_learning_run import dl_fit_components, dl_fit_split
+from bindings.dict_learning_run import dl_fit_components, dl_fit_split, dl_coder_check_width
 from bindings.py_lists import py_list_f64
 from bindings.decomp_inputs_unpack import decomp_input
 from bindings.family_common_unpack import family_str
@@ -119,7 +120,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.decomp_kit_native_door import (
     decomp_entries_routed, decomp_entries_ref, decomp_resident_binding, decomp_resident_drop,
     decomp_kit_unpack, decomp_seed as kit_seed, decomp_seed_word, XD_SPARSE_ALGOS, _repr as kit_repr,
-    decomp_mode as kit_mode,
+    decomp_mode as kit_mode, decomp_shape as kit_shape, decomp_resident_freeze,
 )
 from bindings.decomp_owner_common_unpack import (
     decomp_eq, decomp_int, decomp_float, decomp_seed, decomp_repr, decomp_f32, decomp_le,
@@ -2586,6 +2587,8 @@ def nmf_public_inverse(model: PythonObject, source: PythonObject, context: Pytho
 
 
 def _dl_count(kind: Int) -> Int:
+    if kind == XDECOMP_KIND_CODER:
+        return XDECOMP_CODER_PARAM_COUNT
     if kind == XDECOMP_KIND_SPCA:
         return XDECOMP_SPCA_PARAM_COUNT
     if kind == XDECOMP_KIND_MBSPCA:
@@ -2917,5 +2920,137 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
         _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
     _ = words[0]
     _ = x
+    _ = held.keeper
+    return out
+
+
+# ------------------------------------------------------------ SparseCoder (lane typed-core-L5, wave 4h)
+# The old door (bindings/dict_learning_native_pack.mojo `sparse_coder`, recoverable at cfff2e2677) read the
+# `dictionary` parameter per call: an exact owning Array (frozen at its first query on a resident image) had its
+# device copy and Gram kept in the model's record; any other storage was admitted (float32) and borrowed per call.
+# Here the held owner keeps one member state whose components_ is the admitted dictionary LENT in place
+# (XDECOMP_CODER_LENT: no copy at fit, none per call), pinned by the owner with the parameter object; the hold is
+# keyed on that object's identity (a set_params of a new dictionary misses and keeps a new state). A query on the
+# frozen owning Array of a resident image is served by the state (device copy and Gram kept, as the old record);
+# every other query admits the dictionary as the old door did and lends THAT call's words in `call.y`, so an
+# in-place edit is read, as before.
+
+
+def _coder_keep(model: PythonObject, fields: PythonObject, source: PythonObject, dictionary: PythonObject,
+    entries: PythonObject, mode: PythonObject, frozen: Float64, context: PythonObject) raises -> MemberHeldView:
+    """NEW + FIT a SparseCoder state over `dictionary` (the admitted parameter) lent in place, kept by a new held
+    owner pinning `source` (the parameter object) and `dictionary`. `frozen` 1: a query's keep of an owning Array:
+    it is frozen here on a resident image (the old door's first-query freeze), and the hold's word says so."""
+    var rows = Int(py=dictionary.shape[0])
+    var cols = Int(py=dictionary.shape[1])
+    var plan = _dl_public_plan(model, XDECOMP_KIND_CODER, entries, mode, context)
+    var words = List[Float64](length=XDECOMP_CODER_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_CODER)
+    var address = Int(py=classical_address(dictionary))
+    words[8] = Float64(address)
+    words[9] = Float64(rows)
+    words[10] = Float64(cols)
+    plan.params = words^
+    if frozen != 0.0 and (plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0:
+        _ = decomp_resident_freeze(source)
+    var call = member_new(plan)
+    call.flags = XDECOMP_CODER_LENT
+    call.x = MemberMatrix(address, rows, cols)  # not read under the lent flag
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [Int(source._obj_ptr)]
+    var held_words: List[Float64] = [frozen]
+    var owner = member_held_view_keep(model, entries, context, Python.tuple(entries, source, dictionary), plan,
+        call.state, views^, held_words^)
+    var held = MemberHeldView()
+    held.plan = plan^
+    held.state = call.state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def coder_public_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
+    """SparseCoder.fit: the old door's checks in its order (X's shape, the parameters and the dictionary admitted,
+    the width), numeric_mode_, then components_ a VIEW of the lent dictionary (was a copy), n_components_,
+    n_features_in_."""
+    var nk = dict_keys()
+    var fields = py_fields(model)
+    var shape = kit_shape(source, "X", context)
+    var dictionary = dl_coder_dictionary(fields, context)
+    var rows = Int(py=dictionary.shape[0])
+    var cols = Int(py=dictionary.shape[1])
+    dl_coder_check_width(rows, cols, shape[0], shape[1])
+    var param_mode = py_item(fields, nk[].k_numeric_mode)
+    py_setitem(fields, nk[].k_numeric_mode_, kit_mode(param_mode, context))
+    var parameter = py_item(fields, nk[].k_dictionary)
+    var entries = decomp_entries_routed(model, fields, param_mode, context)
+    var held = _coder_keep(model, fields, parameter, dictionary, entries, param_mode, 0.0, context)
+    var output = py_item(context, nk[].k_output_context)
+    var components = member_view_array(held.keeper, Int(py=classical_address(dictionary)), rows, cols, "<f4", output)
+    py_setitem(fields, nk[].k_components_, components)
+    py_setitem(fields, nk[].k_n_components_, PythonObject(rows))
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    return model
+
+
+def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """SparseCoder.transform / fit_transform (the old door's fit_transform is its transform) / inverse_transform,
+    RUN by the held state with the coding options read now (`call.params`)."""
+    var nk = dict_keys()
+    var fields = py_fields(model)
+    var parameter = py_item(fields, nk[].k_dictionary)
+    var owns = fitted_owns_store_any(parameter)
+    var dictionary = PythonObject(None)
+    if owns:
+        dl_coder_check(fields)
+    else:
+        dictionary = dl_coder_dictionary(fields, context)
+    var mode = py_item(fields, nk[].k_numeric_mode)
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var views: List[Int] = [Int(parameter._obj_ptr)]
+    var frozen = 1.0 if owns else 0.0
+    var held_words: List[Float64] = [frozen]
+    var held = member_held_view(model, entries, context, views, held_words)
+    var served = owns and (held.plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0
+    if owns and not (held.published and served):
+        # the old door's `_fitted_matrix` miss (or a host image): the owning Array admitted for this call
+        dictionary = decomp_input(parameter, "dictionary", context)
+    if not held.published:
+        held = _coder_keep(model, fields, parameter, dictionary, entries, mode, frozen, context)
+        served = owns and (held.plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0
+    var x = decomp_input(source, String("code") if inverse else String("X"), context)
+    var rows = Int(py=x.shape[0])
+    var width = Int(py=x.shape[1])
+    var atoms = Int(held.plan.params[9]) if served else Int(py=dictionary.shape[0])
+    var features = Int(held.plan.params[10]) if served else Int(py=dictionary.shape[1])
+    var words = InlineArray[Float64, XDECOMP_CODER_PARAM_COUNT](fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_CODER)
+    var cols = features if inverse else atoms
+    if inverse:
+        words[7] = 1.0 if Bool(py=py_item(fields, nk[].k_split_sign)) else 0.0
+    else:
+        _dl_coding_words(fields, _NMF_WORDS(unsafe_from_address=Int(words.unsafe_ptr())))
+        if words[7] != 0.0:
+            cols = 2 * atoms
+    var out = decomp_f32(Python.tuple(rows, cols), context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), rows, width)
+    call.dst = MemberMatrix(Int(py=classical_address(out)), rows, cols)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = XDECOMP_CODER_PARAM_COUNT
+    if not served:
+        call.flags = XDECOMP_CODER_LENT
+        call.y = MemberMatrix(Int(py=classical_address(dictionary)), atoms, features)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    _ = words[0]
+    _ = x
+    _ = dictionary
     _ = held.keeper
     return out

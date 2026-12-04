@@ -126,23 +126,6 @@ def _matrix(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: Str
     return decomp_door_input(door, kit, source, name, context)
 
 
-def _fitted_matrix(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: String,
-                   context: PythonObject) raises -> Int:
-    # UNPACK a fitted operand: on a query its device copy is kept across
-    # calls (the model's record), else borrowed as _matrix.
-    var hit = decomp_door_resident_hit(door, kit, source, name)  # frozen and resident: no re-admission
-    if hit >= 0:
-        return hit
-    var array = decomp_input(source, name, context)
-    var rows = Int(py=array.shape[0])
-    var cols = Int(py=array.shape[1])
-    var held = decomp_door_resident_input(door, kit, source, name, array, Int(py=classical_address(array)), array,
-                                          rows, cols)
-    if held >= 0:
-        return held
-    return decomp_door_borrow(door, kit, array, rows, cols)
-
-
 # The dictionary learners' refusal of a Python `callback` (sklearn calls it
 # on every iteration: serving it would call back into Python). One text for
 # the fit doors (bindings/dict_learning_native_pack.mojo) and the member
@@ -152,24 +135,8 @@ comptime DL_CALLBACK_WORDS = ("NotImplementedError: callback is not carried (a P
     + "back on every iteration); construct the estimator with callback=None: n_iter_ records the iterations run")
 
 
-comptime _GRAM_NAME = "components_#gram"
-
-
-def _gram(mut door: DecompDoor, mut kit: DKit, gram_source: PythonObject, words: EncodeWords) raises -> Gram:
-    # UNPACK the Gram G = D D^T of a query's fitted components (N339, N333):
-    # served from the model's resident record while `gram_source` (the
-    # fitted components_ Array D was read from; None on every other call)
-    # is the same frozen object at the same generation. -1 on a miss, a
-    # host binding, or an algorithm that needs no Gram (threshold).
-    if gram_source is None or not dl_needs_gram(words):  # RUN: threshold reads no Gram
-        return Gram(-1)
-    return Gram(decomp_door_resident_derived(door, kit, gram_source, _GRAM_NAME))
-
-
-def _keep_gram(mut door: DecompDoor, mut kit: DKit, gram_source: PythonObject, gram: Gram) raises:
-    # PACK: a Gram RUN computed for a query goes to the model's record.
-    if gram_source is not None and gram.computed >= 0:
-        _ = decomp_door_resident_keep(door, kit, gram_source, _GRAM_NAME, gram.computed)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `_fitted_matrix`, `_gram`, `_keep_gram` (and `_GRAM_NAME`), and
+# `_coding_words` are gone with SparseCoder's old door (`sparse_coder`); recoverable at cfff2e2677.
 
 
 def _encode_words(m: Int, kc: Int, algorithm: PythonObject, alpha: PythonObject, nnz: PythonObject,
@@ -197,18 +164,6 @@ def _encode_words(m: Int, kc: Int, algorithm: PythonObject, alpha: PythonObject,
         iterations = decomp_int(max_iter)
         positive_word = decomp_int(positive)
     return EncodeWords(index, count, reg, iterations, positive_word, positive_flag, split_sign)
-
-
-def _coding_words(m: Int, kc: Int, fields: PythonObject) raises -> EncodeWords:
-    var nk = dict_keys()
-    # UNPACK `_SparseCoding._encode`'s options.
-    var alpha = py_get(fields, nk[].k_transform_alpha)
-    if alpha is None:
-        alpha = py_get(fields, nk[].k_alpha, PythonObject(1.0))
-    var words = _encode_words(m, kc, py_item(fields, nk[].k_transform_algorithm), alpha, py_item(fields, nk[].k_transform_n_nonzero_coefs),
-                              py_item(fields, nk[].k_transform_max_iter), py_item(fields, nk[].k_positive_code), False)
-    words.split_sign = Bool(py=py_item(fields, nk[].k_split_sign))
-    return words^
 
 
 def _dict_words(nc: Int, alpha: PythonObject, max_iter: PythonObject, tol: PythonObject, method: Int,

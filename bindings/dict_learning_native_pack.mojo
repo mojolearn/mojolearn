@@ -41,9 +41,8 @@ from bindings.dict_learning_run import (
     dl_fit_components, dl_fit_split, dl_minibatch_iters, dl_coder_check_width,
 )
 from bindings.py_lists import py_list_f64
-from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any
 from std.python._cpython import GILReleased
-from providers.python.member_xdecomp_boundary_door import dl_public_fit, dl_public_query
+from providers.python.member_xdecomp_boundary_door import dl_public_fit, dl_public_query, coder_public_fit, coder_public_query
 from core.xdecomp_member import XDECOMP_KIND_DL, XDECOMP_KIND_MBDL, XDECOMP_KIND_SPCA
 from bindings.dict_keys_unpack import (
     dict_keys,
@@ -72,15 +71,9 @@ from bindings.py_balanced import py_item
 from bindings.dict_learning_native_unpack import (
     DL_CALLBACK_WORDS,
     _check_algos,
-    _coder_check,
-    _coder_dictionary,
-    _coding_words,
     _dict_words,
     _encode_words,
     _fit_index,
-    _fitted_matrix,
-    _gram,
-    _keep_gram,
     _is_a,
     _is_str,
     _matrix,
@@ -92,87 +85,16 @@ from bindings.dict_learning_native_unpack import (
 comptime _DICT_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
 
 
-def _copy_out(array: PythonObject, rows: Int, cols: Int, context: PythonObject) raises -> PythonObject:
-    var nk = dict_keys()
-    # `_M.out()` of a converted input: a fresh (rows, cols) float32 Array.
-    var result = classical_typed(Python.tuple(rows, cols), "<f4", py_item(context, nk[].k_output_context))
-    unsafe_memcpy(dest=DecompF32(unsafe_from_address=Int(py=classical_address(result))),
-           src=DecompF32(unsafe_from_address=Int(py=classical_address(array))), count=rows * cols)
-    _ = result  # keep the Python object alive through the native call above
-    return result
-
-
 # ------------------------------------------------------------ the estimators
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4g): `dictionary_learning_fit` and `minibatch_dictionary_fit` are gone:
 # DictionaryLearning / MiniBatchDictionaryLearning fit and fit_transform are the public door's `dl_public_fit`
 # over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo); recoverable at e027d87d4c.
 
 
-def sparse_coder(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = dict_keys()
-    # SparseCoder fit / transform (fit_transform) / inverse_transform.
-    var fields = py_fields(model)
-    if operation == DICT_OPN_CODER_FIT:
-        var shape = decomp_shape(args[0], "X", context)
-        var dictionary = _coder_dictionary(fields, context)
-        var rows = Int(py=dictionary.shape[0])
-        var cols = Int(py=dictionary.shape[1])
-        dl_coder_check_width(rows, cols, shape[0], shape[1])  # RUN
-        py_setitem(fields, nk[].k_numeric_mode_, decomp_mode(py_item(fields, nk[].k_numeric_mode), context))
-        py_setitem(fields, nk[].k_components_, _copy_out(dictionary, rows, cols, context))
-        py_setitem(fields, nk[].k_n_components_, PythonObject(rows))
-        py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
-        return model
-    # The dictionary is the coder's fitted operand (SparseCoder learns
-    # nothing). When it is an exact Array owning its words, its device copy
-    # and its Gram D D^T stay in the model's resident record across calls,
-    # as DictionaryLearning's components_ do (`coding_transform`) and as the
-    # member keeps them per state (core/xdecomp_member.mojo handles[0] /
-    # [2]): dropped when the dictionary object is replaced (set_params, a
-    # new fit) or the model's generation moves; the Array is made read-only
-    # at its first query (the read-only rule, decomp_resident_freeze). The
-    # door recomputed the Gram per call (lane ma-pub-transform round 9).
-    # Any other storage (NumPy, a view) keeps the per-call admission and
-    # Gram exactly as before: one type check added, no record lookup. Same
-    # RUN, same words: bits unchanged. The Gram entry's name is the one
-    # `_gram` uses; a SparseCoder record holds no components_ entry.
-    var source = py_item(fields, nk[].k_dictionary)
-    var held = fitted_owns_store_any(source)
-    var dictionary = PythonObject(None)
-    if held:
-        _coder_check(fields)
-    else:
-        dictionary = _coder_dictionary(fields, context)
-    var entries = decomp_entries_routed(model, fields, py_item(fields, nk[].k_numeric_mode), context)
-    var door = DecompDoor(entries, py_item(context, nk[].k_output_context))
-    if held:
-        door.owner = model
-    var gram_source = source if held else PythonObject(None)
-    var kit = decomp_kit_unpack(entries)
-    try:
-        var d = -1
-        if held:
-            d = _fitted_matrix(door, kit, source, "dictionary", context)
-        else:
-            d = decomp_door_borrow(door, kit, dictionary, Int(py=dictionary.shape[0]), Int(py=dictionary.shape[1]))
-        var py = Python()
-        var out = -1
-        if operation == DICT_OPN_CODER_INVERSE:
-            var c = _matrix(door, kit, args[0], "code", context)
-            var split = Bool(py=py_item(fields, nk[].k_split_sign))
-            with GILReleased(py):
-                out = dl_inverse_run(kit, c, d, split)
-            return decomp_kit_publish(door, kit, out)
-        var x = _matrix(door, kit, args[0], "X", context)
-        var words = _coding_words(kit.ncols(x), kit.nrows(d), fields)
-        var gram = _gram(door, kit, gram_source, words)
-        with GILReleased(py):
-            out = dl_encode_run(kit, x, d, words, gram)
-        _keep_gram(door, kit, gram_source, gram)
-        return decomp_kit_publish(door, kit, out)
-    finally:
-        kit.close()
-        door.keep_alive()  # the borrowed owners outlive every RUN read
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `sparse_coder` (and its `_copy_out`) is gone: SparseCoder fit is
+# `coder_public_fit`, transform / fit_transform / inverse_transform `coder_public_query` over the decomposition
+# member with the dictionary lent in place (providers/python/member_xdecomp_boundary_door.mojo); recoverable at
+# cfff2e2677.
 
 
 # TOMBSTONE-NOTE (lane typed-core-L5, wave 4g): `sparse_pca_fit` is gone: SparsePCA / MiniBatchSparsePCA fit and
@@ -188,7 +110,10 @@ def _dict_learning_dispatch(model: PythonObject, operation: Int, args: PythonObj
     elif operation == DICT_OPN_CODING_TRANSFORM or operation == DICT_OPN_CODING_INVERSE:
         result = dl_public_query(model, args[0], False, operation == DICT_OPN_CODING_INVERSE, context)
     elif operation == DICT_OPN_CODER_FIT or operation == DICT_OPN_CODER_TRANSFORM or operation == DICT_OPN_CODER_FIT_TRANSFORM or operation == DICT_OPN_CODER_INVERSE:
-        result = sparse_coder(model, operation, args, context)
+        if operation == DICT_OPN_CODER_FIT:
+            result = coder_public_fit(model, args[0], context)
+        else:
+            result = coder_public_query(model, args[0], operation == DICT_OPN_CODER_INVERSE, context)
     elif operation == DICT_OPN_SPCA_FIT or operation == DICT_OPN_SPCA_FIT_TRANSFORM:
         result = dl_public_fit(model, args[0], XDECOMP_KIND_SPCA, operation == DICT_OPN_SPCA_FIT_TRANSFORM, context)
     elif operation == DICT_OPN_SPCA_TRANSFORM or operation == DICT_OPN_SPCA_INVERSE:
