@@ -75,6 +75,10 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_NYSTROEM_COMPON
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_leased_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from kernel_methods.km_door_run import (
+    KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_nonnegative, km_check_features, km_gamma_default,
+    km_check_scale_cells, km_components_clamp, km_nys_fit_operation,
+)
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_nys_fit_call, km_nys_transform_call, km_rbf_fit_call, km_rbf_transform_call,
     km_scale_gamma_words, km_scale_gamma_value, KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_SCALE_GAMMA_LIMBS,
@@ -86,9 +90,6 @@ comptime _PARAMS = 9
 comptime _SCALARS = 12
 comptime _KIND_NYSTROEM = 0
 comptime _KIND_RBF = 1
-comptime _KERNEL_PRECOMPUTED = 4
-comptime _KERNEL_CHI2 = 7
-comptime _KERNEL_ADDITIVE_CHI2 = 8
 comptime _B_FIRST = MEMBER_BLOCK_FAMILY
 
 
@@ -281,9 +282,8 @@ def _x(slot: _Slot, call: _Call) raises:
     if not host_all_finite_f32(_f32p(call[].x.data), count):
         raise Error("ValueError: " + admitted_finite_wording(estimator, "X"))
     var kernel = Int(slot[].params[1])
-    if _nystroem(slot) and (kernel == _KERNEL_CHI2 or kernel == _KERNEL_ADDITIVE_CHI2):
-        if Float64(family_min_f32(_f32p(call[].x.data), count)) < 0.0:
-            raise Error("mojolearn Nystroem: X contains negative values (the chi2 kernels need x >= 0)")
+    if _nystroem(slot) and km_is_chi2(kernel):
+        km_check_nonnegative(Float64(family_min_f32(_f32p(call[].x.data), count)), "Nystroem")
 
 
 def _fit(slot: _Slot, call: _Call) raises:
@@ -302,13 +302,12 @@ def _fit(slot: _Slot, call: _Call) raises:
     var gamma = slot[].params[4]
     var fold_rbf = call[].x.data < 0 and not _nystroem(slot)
     if gamma_kind == 1:
-        gamma = 1.0 if kernel == _KERNEL_CHI2 else 1.0 / Float64(d)
+        gamma = km_gamma_default(kernel, d)
     elif gamma_kind == 2:
         # `_km_scale_gamma`: the provider's exact limbs of X's cells, the one
         # rounding in exact integer math.
         var cells = n * d
-        if cells == 0:
-            raise Error("gamma='scale' needs at least one cell of X")
+        km_check_scale_cells(cells)
         var words = _limbs(route.entry.call, call[].x.data, cells)
         if fold_rbf and words[SGX_BAD] != 0:
             # The fold's admission test in the host test's wording (`_x`).
@@ -330,16 +329,17 @@ def _fit(slot: _Slot, call: _Call) raises:
     if _nystroem(slot):
         # scikit-learn's rule: n_components above the rows becomes the rows,
         # with the estimator's UserWarning (a fit notice: the caller raises it).
-        if q > n:
+        var kept = km_components_clamp(q, n)
+        if kept != q:
             member_notice_add(slot[].notices, MEMBER_NOTICE_NYSTROEM_COMPONENTS, Float64(q), Float64(n))
-            q = n
+            q = kept
         var components = List[Float32](length=max(1, q * d), fill=Float32(0))
         var indices = List[Int32](length=max(1, q), fill=Int32(0))
         var normalization = List[Float32](length=max(1, q * q), fill=Float32(0))
         var eigenvalues = List[Float32](length=max(1, q), fill=Float32(0))
         var eigenvectors = List[Float32](length=max(1, q * q), fill=Float32(0))
         var scalars = List[Float64](length=1, fill=0.0)
-        var operation = KM_OP_NYS_FIT_PTR if (route.flags & 2) != 0 else KM_OP_NYS_FIT
+        var operation = km_nys_fit_operation(False, True, route.flags)
         var request = km_nys_fit_call(operation, call[].x.data, _f32(components), Int(indices.unsafe_ptr()),
             _f32(normalization), _f32(eigenvalues), _f32(eigenvectors), Int(scalars.unsafe_ptr()), n, d,
             _kernel(slot), q, _seed(slot))
@@ -429,9 +429,7 @@ def _transform(slot: _Slot, call: _Call) raises:
     var m = call[].x.rows
     var d = slot[].cols
     var q = slot[].components
-    if call[].x.cols != d:
-        raise Error("mojolearn " + estimator + ": X has " + String(call[].x.cols) + " features, the fit had "
-            + String(d))
+    km_check_features(call[].x.cols, d, estimator)
     if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != m or call[].dst.cols != q:
         raise Error("TypeError: a " + estimator + " member writes a dense host float32 rows x n_components buffer")
     if m == 0:
@@ -585,7 +583,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
             words[i] = source[i]
         if words[0] != 0.0 and words[0] != 1.0:
             raise Error("member ABI: unknown kernel approximation member kind")
-        if Int(words[1]) == _KERNEL_PRECOMPUTED:
+        if Int(words[1]) == KM_KERNEL_PRECOMPUTED:
             raise Error("member ABI: kernel='precomputed' is refused by name (Nystroem's own rule)")
         if Int(words[6]) < 1:
             raise Error("mojolearn: n_components must be positive, got " + String(Int(words[6])))

@@ -29,6 +29,7 @@ from providers.python.kernel_public_lifecycle_pyapi_unpack import (
     _km_remember,
 )
 from bindings.svm_keys_unpack import svm_keys
+from kernel_methods.km_door_run import km_feature_check
 from bindings.py_balanced import py_item
 
 
@@ -95,7 +96,7 @@ def kernel_public_admit(model: PythonObject, method: String, fitting: Bool,
                         " instance is not fitted yet. Call 'fit' with appropriate arguments before using " + method + ".")
         var kernel = py_get(fields, nk[].k_kernel)
         var precomputed = py_type(kernel) is py_type(PythonObject("")) and String(kernel) == "precomputed"
-        if Int(py=depth) == 0 and not precomputed:
+        if km_feature_check(Int(py=depth), precomputed):
             estimator_feature_check(model, fields, source, context)
     return fields
 

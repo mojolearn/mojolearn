@@ -31,6 +31,10 @@ from bindings.py_model_records import (
 )
 from bindings.gp_svm_records_door import gpsvm_key_value
 from bindings.svm_keys_unpack import svm_keys
+from kernel_methods.km_door_run import (
+    km_refusal_device, km_refusal_native_kind, km_refusal_input_nonfinite, km_refusal_message, KM_PENDING_NONE,
+    KM_PENDING_EXCEPTION, KM_PENDING_VALUE, KM_PENDING_ZERO_DIVISION,
+)
 from bindings.py_balanced import py_item
 
 
@@ -244,47 +248,39 @@ def kernel_public_ignored_target(source: PythonObject, rows: Int, context: Pytho
 
 def kernel_public_refusal(error: Error, fitting: Bool, nested: Bool, rows: Int,
                           columns: Int, model: PythonObject) raises -> Error:
-    # Preserve the old public decorator's nonfinite/single-shape error mapping.
+    # Preserve the old public decorator's nonfinite/single-shape error mapping. UNPACK names the pending Python
+    # exception's class and the model's class name; RUN (kernel_methods/km_door_run.mojo `km_refusal_*`) decides
+    # the text, in the old order.
     var text = String(error)
     var pending = text == PYTHON_ERROR_PENDING
-    var b = native_loaded_module("builtins")
-    var kind = _pending(0) if pending else PythonObject(None)
-    if pending and kind is not b.Exception and kind is not b.ValueError and kind is not b.ZeroDivisionError:
-        return Error(text)
+    var pending_kind = KM_PENDING_NONE
     if pending:
+        var b = native_loaded_module("builtins")
+        var kind = _pending(0)
+        if kind is b.Exception:
+            pending_kind = KM_PENDING_EXCEPTION
+        elif kind is b.ValueError:
+            pending_kind = KM_PENDING_VALUE
+        elif kind is b.ZeroDivisionError:
+            pending_kind = KM_PENDING_ZERO_DIVISION
+        else:
+            return Error(text)
         text = _pending_text(error)
-    for fault in ["device_context", "CUDA", "HIP", "hipError", "Metal", "MTL"]:  # small-loop(fixed prior device-error spellings)
-        if text.find(fault) >= 0:
-            return Error(String(error))
-    var native_kind = String("")
-    if not pending:
-        for label in ["ValueError", "TypeError", "ZeroDivisionError", "OverflowError", "NotImplementedError", "ImportError", "IndexError", "AttributeError", "RuntimeError", "InterruptedError", "NotFittedError", "DataConversionWarning", "HostInferenceWarning"]:  # small-loop(native boundary exception prefixes)
-            if text.startswith(label + ":"):
-                native_kind = label
-                break
+    if km_refusal_device(text):
+        return Error(String(error))
+    var native_kind = String("") if pending else km_refusal_native_kind(text)
     var native_untyped = not pending and native_kind.byte_length() == 0
     # admit_x's own refusal (admitted_finite_refuse / door_rows_refuse, the
     # one wording 'Input X contains NaN or infinity (<est>).', lane a8a) is
     # already the public text: raised as a ValueError, never rewrapped.
-    if native_untyped and text.startswith("Input ") and text.find(" contains NaN or infinity (") >= 0:
+    if native_untyped and km_refusal_input_nonfinite(text):
         return Error("ValueError: " + text)
-    var message = String("")
     var name = String(py_type(model).__name__)
     # A direct descriptor preserves the numerical owner's unprefixed Mojo
     # refusal; the old packed CPython door surfaced that as plain Exception.
     # Keep the same nonfinite-first mapping before one-row/one-column errors.
     # Explicitly typed native errors and device faults retain their meaning.
-    if not nested and ((pending and kind is b.Exception) or native_untyped):
-        for spelling in ["NaN", "infinity", "Infinity", "infinite", "Infinite", "nonfinite", "non-finite", "not finite", "requires finite", "must be finite"]:  # small-loop(fixed prior nonfinite spellings)
-            if text.find(spelling) >= 0:
-                message = (String("Input") if fitting else String("Input X")) + " contains NaN or infinity (" + name + ": " + text + ")"
-                break
-    if message.byte_length() == 0 and fitting and not nested:
-        var value_error = kind is b.ValueError or native_untyped or native_kind == "ValueError"
-        if rows == 1 and (value_error or kind is b.Exception or kind is b.ZeroDivisionError or native_kind == "ZeroDivisionError"):
-            message = name + " cannot be fit on n_samples=1: " + text
-        elif columns == 1 and value_error:
-            message = name + " cannot be fit on n_features=1: " + text
+    var message = km_refusal_message(text, pending_kind, native_kind, fitting, nested, rows, columns, name)
     if message.byte_length() == 0:
         return Error(String(error))
     if pending:
