@@ -62,8 +62,6 @@ from gemm.host.identical_gemm import (
     OP_TN,
     gemm_oracle,
 )
-from x_decomp.cells import F32Ptr
-from x_decomp.host import HostExec
 from decomposition.host.linalg_public import (
     host_qr_r,
     host_svdvals,

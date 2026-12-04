@@ -79,8 +79,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTIC
 comptime _DEVCTX_SLOT = "MojolearnLinalgContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnLinalgContextFastV3"
 
 
-from x_decomp.cells import F32Ptr
-from x_decomp.device import DevExec
 from decomposition.linalg_public_device import (
     device_qr_r,
     device_svdvals,
