@@ -231,7 +231,7 @@ struct IsolationForestMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV2", 2]
+comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV3", 3]
 
 
 def _slot_address(index: Int) raises -> Int:

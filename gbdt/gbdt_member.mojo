@@ -173,7 +173,7 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.metrics_entry_table import MR_R2
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV2"
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV3"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -369,7 +369,7 @@ comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
@@ -481,7 +481,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -522,7 +522,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused. A released slot's fitted state is dropped by the
     caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -2726,5 +2726,5 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])
