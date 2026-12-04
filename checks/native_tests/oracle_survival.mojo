@@ -22,7 +22,8 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
 from survival.run import (
-    KmFitRequest, LogrankRequest, MetricRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER, km_fit_host, logrank_host, metric_host,
+    KmFitRequest, LogrankRequest, MetricRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER, km_fit_host, logrank_host,
+    metric_host,
     KM_OUT_ROWS, KM_OUT_POINTS, KM_OUT_MEDIAN, KM_OUT_WORDS,
 )
 from survival.common import F64P, normal_quantile

@@ -30,8 +30,9 @@ The family's words:
   times, training events. Outputs as SURV_OP_PAIRS FORM 1.
 - SURV_OP_AUC: N, NTR, NT, COLS (1, or NT: one risk column per time), float TOL; slots test times, test events, risks
   (N x COLS), training times, training events, the evaluation times. Outputs: the AUC per time, the mean AUC.
-- SURV_OP_BRIER: N, NTR, NT, INTEGRATED (1: integrated_brier_score); slots test times, test events, survival probabilities (N x NT), training times, training
-  events, the evaluation times. Outputs: brier_score's (times, scores), or integrated_brier_score's one value.
+- SURV_OP_BRIER: N, NTR, NT, INTEGRATED (1: integrated_brier_score); slots test times, test events, survival
+  probabilities (N x NT), training times, training events, the evaluation times. Outputs: brier_score's (times,
+  scores), or integrated_brier_score's one value.
 """
 import os
 import pathlib
