@@ -303,18 +303,20 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288: other
+#: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
 #: MEMBER_OP_TRANSFORM to a `MEMBER_CAN_TEST_ROWS` kind: the caller already
 #: tested X's words finite (its admission cast X and tested the cast, as the
 #: estimator's public door does), so the kind skips its own test of X, as
 #: that door's entry did. 0 (the default, every other caller): the kind
 #: tests X as before.
-comptime MEMBER_X_TESTED = 8
+comptime MEMBER_X_TESTED = 65536
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_SCORE to a `MEMBER_CAN_TEST_ROWS`
 #: kind: the caller's admission already tested the host sample weights'
 #: words (the estimator's public door's weight admission), so the kind
 #: skips its own host scan of them. 0 (the default): the kind scans as before.
-comptime MEMBER_WEIGHTS_TESTED = 16
+comptime MEMBER_WEIGHTS_TESTED = 131072
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
