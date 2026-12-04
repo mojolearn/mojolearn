@@ -161,7 +161,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
     MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_HOST, MEMBER_X_F_ORDER,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
@@ -996,6 +996,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var fold = _FoldRows()
     var base_rows = call[].x.rows
     var rows = base_rows
+    # MEMBER_X_F_ORDER (wave 5 audit A3): X's words are already the column-major float32 copy the estimator's
+    # own fit door made (`_x_for` / `trees_forest_x`); the fit takes the column-major entry on them as given.
+    var x_f_order = (call[].flags & MEMBER_X_F_ORDER) != 0
+    if x_f_order and call[].row_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes a column-major X only without a row index")
     if call[].row_index.rows > 0:
         fold = _fold_rows(slot, call, estimator)
         rows = fold.n
@@ -1086,11 +1091,15 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # entry only for a matrix of more than one row and column (`trees_forest_x`), every other X goes as its
     # column-major copy to the column-major entry; the member now picks the same entry (the copy holds the
     # same bytes, so only the entry follows the door).
+    # A caller that hands X column-major (MEMBER_X_F_ORDER: the public door's own layout rule, which also sends a
+    # tree-ID shard and any X that is not C-order float32 column-major) gets the column-major entry on its words,
+    # no second copy.
     var thin = rows <= 1 or cols <= 1
-    var column_major = not on_device and (thin or (not slot[].et and (weighted or slot[].importances or slot[].oob)))
+    var column_major = x_f_order or (not on_device and (thin or (not slot[].et and (weighted or slot[].importances
+                                                                                    or slot[].oob))))
     var x_cols = List[Float32]()
     var x_addr = x_rows_addr
-    if column_major:
+    if column_major and not x_f_order:
         x_cols = List[Float32](length=rows * cols, fill=0.0)
         _column_major(x_rows_addr, Int(x_cols.unsafe_ptr()), rows, cols)
         x_addr = Int(x_cols.unsafe_ptr())
