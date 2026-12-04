@@ -35,7 +35,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_common_unpack import family_type_name
 from bindings.linalg_keys_unpack import linalg_keys
 from bindings.optimize_door import (
-    _opt_int, _opt_real, _opt_admit, OptBatch, _batched, _tail, _check_dim, _out_shape, _f32_at, _inf32,
+    _opt_int, _opt_real, _opt_admit, OptBatch, _batched, _tail, _check_dim, _out_shape, _inf32,
     _is_pair_seq, _python_error, _positive,
 )
 from core.function_device import function_device_default
@@ -44,8 +44,12 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_devi
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from portfolio.words import (
     PF_OPERATIONS, PF_OP_QP, PF_OP_RISK_PARITY, PORTFOLIO_NATIVE_ABI_NAME, PM_MIN_VARIANCE, PM_MEAN_VARIANCE,
-    PM_MAX_SHARPE, PI_STATUS, PI_ITER, PI_RETURN, PI_VARIANCE, PI_VOLATILITY, PI_SHARPE, PI_LEN,
-    PS_SOLVED, PS_MAX_ITER, PS_PRIMAL_INFEASIBLE, PS_DUAL_INFEASIBLE, PS_NON_CONVEX, PS_DEGENERATE, PS_INVALID,
+    PM_MAX_SHARPE, PI_RETURN, PI_VARIANCE, PI_VOLATILITY, PI_SHARPE, PI_LEN,
+)
+from portfolio.door_run import (
+    pf_check_eps, pf_check_iters, pf_check_tolerances, pf_needs_mu, pf_vec_stride, pf_cov_stride, pf_f32, pf_fill,
+    pf_target_batch, pf_batch_count, pf_check_words, pf_qp_ints, pf_qp_floats, pf_rp_ints, pf_rp_floats,
+    pf_status_text, pf_info_code, pf_info_iters, pf_info_word, pf_info_columns,
 )
 
 # The operation codes python/mojolearn/portfolio.py passes (literals there, in this order).
@@ -56,10 +60,7 @@ comptime PF_DOOR_RISK_PARITY = 4
 
 #: The portfolio binding (bindings/portfolio_binding_door.mojo, renamed _mojolearn_x_portfolio.mojo at registration).
 comptime PF_BINDING = "_mojolearn_x_portfolio"
-#: The bodies index with 32-bit plan words: a dimension or a batch beyond it is refused by name.
-comptime PF_MAX_WORD = 2147483647
-#: The most solver iterations a call may ask for.
-comptime PF_MAX_ITER = 16777216
+#: The 32-bit plan-word cap and the iteration cap: portfolio/door_run.mojo PF_MAX_WORD, PF_MAX_ITER.
 
 
 def _where(name: String) -> String:
@@ -103,9 +104,7 @@ struct PfVec(Movable):
 
 def _filled(n: Int, value: Float32, context: PythonObject) raises -> PfVec:
     var buf = admitted_unfilled([n], "<f4", context)
-    var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=buf.addr)
-    for j in range(n):  # driver-loop: over the assets (one shared word for each)
-        p[j] = value
+    pf_fill(buf.addr, n, value)  # RUN: one shared word for each asset
     return PfVec(buf^, 0)
 
 
@@ -116,11 +115,11 @@ def _pf_vec(v: PythonObject, n: Int, absent: Float32, mut batch: OptBatch, what:
     if v is None:
         return _filled(n, absent, context)
     if not _array_like(v, context):
-        return _filled(n, Float32(_opt_real(v, what, where, context)), context)
+        return _filled(n, pf_f32(_opt_real(v, what, where, context)), context)
     var a = _opt_admit(v, "<f4", what, where, context)
     var bt = _batched(a.shape, 1, batch, what, where)
     _check_dim(_tail(a.shape, 0, bt), n, what, where)
-    return PfVec(a^, n if bt else 0)
+    return PfVec(a^, pf_vec_stride(n, bt))
 
 
 struct PfCore(Movable):
@@ -159,44 +158,18 @@ def _pf_core(cov_v: PythonObject, mu_v: PythonObject, need_mu: Bool, mut batch: 
         mu = _opt_admit(mu_v, "<f4", "mu", where, context)
         var bm = _batched(mu.shape, 1, batch, "mu", where)
         _check_dim(_tail(mu.shape, 0, bm), n, "mu", where)
-        smu = n if bm else 0
+        smu = pf_vec_stride(n, bm)
     else:
         mu = admitted_unfilled([1], "<f4", context)
-    return PfCore(cov^, mu^, has_mu, n, n * n if bc else 0, smu)
+    return PfCore(cov^, mu^, has_mu, n, pf_cov_stride(n, bc), smu)
 
 
 def _eps(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var x = _opt_real(v, what, where, context)
-    if not (x >= Float64(0)):
-        raise Error("ValueError: " + where + ": " + what + " must be nonnegative, got " + String(x))
-    return x
+    return pf_check_eps(_opt_real(v, what, where, context), what, where)
 
 
 def _iters(v: PythonObject, where: String, context: PythonObject) raises -> Int:
-    var k = _opt_int(v, "max_iter", where, context)
-    if k < 1 or k > PF_MAX_ITER:
-        raise Error("ValueError: " + where + ": max_iter must be in [1, " + String(PF_MAX_ITER) + "], got "
-                    + String(k))
-    return k
-
-
-def _status_text(code: Int) -> String:
-    """OSQP's status strings, and the family's two."""
-    if code == PS_SOLVED:
-        return "solved"
-    if code == PS_MAX_ITER:
-        return "maximum iterations reached"
-    if code == PS_PRIMAL_INFEASIBLE:
-        return "primal infeasible"
-    if code == PS_DUAL_INFEASIBLE:
-        return "dual infeasible"
-    if code == PS_NON_CONVEX:
-        return "problem non convex"
-    if code == PS_DEGENERATE:
-        return "no portfolio with a positive excess return"
-    if code == PS_INVALID:
-        return "invalid input"
-    return "unsolved"
+    return pf_check_iters(_opt_int(v, "max_iter", where, context), where)
 
 
 def _pack(result: PythonObject, w: AdmittedBuf, rc: AdmittedBuf, info: AdmittedBuf, is_batch: Bool, B: Int,
@@ -205,14 +178,14 @@ def _pack(result: PythonObject, w: AdmittedBuf, rc: AdmittedBuf, info: AdmittedB
     py_setattr(result, "weights", w.keep)
     py_setattr(result, "risk_contributions", rc.keep)
     if not is_batch:
-        var code = Int(_f32_at(info.addr, PI_STATUS))
-        py_setattr(result, "status", PythonObject(_status_text(code)))
+        var code = pf_info_code(info.addr, 0)
+        py_setattr(result, "status", PythonObject(pf_status_text(code)))
         py_setattr(result, "status_val", PythonObject(code))
-        py_setattr(result, "iterations", PythonObject(Int(_f32_at(info.addr, PI_ITER))))
-        py_setattr(result, "expected_return", PythonObject(Float64(_f32_at(info.addr, PI_RETURN))))
-        py_setattr(result, "variance", PythonObject(Float64(_f32_at(info.addr, PI_VARIANCE))))
-        py_setattr(result, "volatility", PythonObject(Float64(_f32_at(info.addr, PI_VOLATILITY))))
-        py_setattr(result, "sharpe_ratio", PythonObject(Float64(_f32_at(info.addr, PI_SHARPE))))
+        py_setattr(result, "iterations", PythonObject(pf_info_iters(info.addr, 0)))
+        py_setattr(result, "expected_return", PythonObject(Float64(pf_info_word(info.addr, 0, PI_RETURN))))
+        py_setattr(result, "variance", PythonObject(Float64(pf_info_word(info.addr, 0, PI_VARIANCE))))
+        py_setattr(result, "volatility", PythonObject(Float64(pf_info_word(info.addr, 0, PI_VOLATILITY))))
+        py_setattr(result, "sharpe_ratio", PythonObject(Float64(pf_info_word(info.addr, 0, PI_SHARPE))))
         return result
     var texts = Python.list()
     var codes = admitted_unfilled([B], "<i4", context)
@@ -221,22 +194,10 @@ def _pack(result: PythonObject, w: AdmittedBuf, rc: AdmittedBuf, info: AdmittedB
     var vrs = admitted_unfilled([B], "<f4", context)
     var vols = admitted_unfilled([B], "<f4", context)
     var shs = admitted_unfilled([B], "<f4", context)
-    var ci = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes.addr)
-    var ii = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=iters.addr)
-    var rr = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rets.addr)
-    var vv = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=vrs.addr)
-    var oo = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=vols.addr)
-    var ss = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=shs.addr)
-    for t in range(B):  # driver-loop: over the portfolios of the batch (PACK of the info rows)
-        var row = t * PI_LEN
-        var code = Int(_f32_at(info.addr, row + PI_STATUS))
-        ci[t] = Int32(code)
-        ii[t] = Int32(Int(_f32_at(info.addr, row + PI_ITER)))
-        rr[t] = _f32_at(info.addr, row + PI_RETURN)
-        vv[t] = _f32_at(info.addr, row + PI_VARIANCE)
-        oo[t] = _f32_at(info.addr, row + PI_VOLATILITY)
-        ss[t] = _f32_at(info.addr, row + PI_SHARPE)
-        _ = py_call(texts.append, PythonObject(_status_text(code)))
+    # RUN: the info rows as columns; PACK wraps them and lists the status words
+    pf_info_columns(info.addr, B, codes.addr, iters.addr, rets.addr, vrs.addr, vols.addr, shs.addr)
+    for t in range(B):  # driver-loop: over the portfolios of the batch (the status words as Python strings)
+        _ = py_call(texts.append, PythonObject(pf_status_text(pf_info_code(info.addr, t))))
     py_setattr(result, "status", texts)
     py_setattr(result, "status_val", codes.keep)
     py_setattr(result, "iterations", iters.keep)
@@ -285,8 +246,7 @@ def _pf_qp(args: PythonObject, context: PythonObject, method: Int, name: String,
     var eps_abs = _eps(args[s.eps_abs], "eps_abs", where, context)
     var eps_rel = _eps(args[s.eps_abs + 1], "eps_rel", where, context)
     var max_iter = _iters(args[s.eps_abs + 2], where, context)
-    if eps_abs == Float64(0) and eps_rel == Float64(0):
-        raise Error("ValueError: " + where + ": eps_abs and eps_rel cannot both be zero")
+    pf_check_tolerances(eps_abs, eps_rel, where)
     var aversion = Float64(1)
     if s.aversion >= 0:
         aversion = _opt_real(args[s.aversion], "risk_aversion", where, context)
@@ -299,7 +259,7 @@ def _pf_qp(args: PythonObject, context: PythonObject, method: Int, name: String,
                     + family_type_name(bounds))
     var batch = OptBatch()
     var core = _pf_core(args[s.cov], args[s.mu] if s.mu >= 0 else PythonObject(None),
-                        method != PM_MIN_VARIANCE, batch, where, context)
+                        pf_needs_mu(method), batch, where, context)
     var n = core.n
     var lo = _pf_vec(bounds[0], n, -_inf32(), batch, "weight_bounds[0]", where, context)
     var hi = _pf_vec(bounds[1], n, _inf32(), batch, "weight_bounds[1]", where, context)
@@ -310,46 +270,19 @@ def _pf_qp(args: PythonObject, context: PythonObject, method: Int, name: String,
         var tv = args[s.target]
         if _array_like(tv, context):
             tgt = _opt_admit(tv, "<f4", "target_return", where, context)
-            if len(tgt.shape) != 1:
-                raise Error("ValueError: " + where + ": target_return must be a number or a 1-dimensional array "
-                            + "with one target per portfolio")
-            if batch.size < 0:
-                batch.size = tgt.shape[0]
-            elif batch.size != tgt.shape[0]:
-                raise Error("ValueError: " + where + ": target_return has " + String(tgt.shape[0])
-                            + " targets where another argument has a batch of " + String(batch.size))
+            batch.size = pf_target_batch(tgt.shape, batch.size, where)
             stgt = 1
         else:
             tgt = admitted_unfilled([1], "<f4", context)
-            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=tgt.addr)[0] = Float32(
-                _opt_real(tv, "target_return", where, context))
+            pf_fill(tgt.addr, 1, pf_f32(_opt_real(tv, "target_return", where, context)))
     else:
         tgt = admitted_unfilled([1], "<f4", context)
     var is_batch = batch.size >= 0
-    var B = batch.size if is_batch else 1
-    if B < 1:
-        raise Error("ValueError: " + where + ": the batch is empty")
-    if B * n * n > PF_MAX_WORD and core.scov != 0:
-        raise Error("ValueError: " + where + ": the batch's covariances hold more than " + String(PF_MAX_WORD)
-                    + " words; split the batch")
-    var ints = List[Int]()
-    ints.append(n)
-    ints.append(B)
-    ints.append(method)
-    ints.append(1 if core.has_mu else 0)
-    ints.append(1 if has_t else 0)
-    ints.append(core.smu)
-    ints.append(core.scov)
-    ints.append(lo.stride)
-    ints.append(hi.stride)
-    ints.append(stgt)
-    ints.append(max_iter)
-    var floats = List[Float64]()
-    floats.append(budget)
-    floats.append(aversion)
-    floats.append(rf)
-    floats.append(eps_abs)
-    floats.append(eps_rel)
+    var B = pf_batch_count(batch.size, where)
+    pf_check_words(B, n, core.scov, where)
+    var ints = pf_qp_ints(n, B, method, core.has_mu, has_t, core.smu, core.scov, lo.stride, hi.stride, stgt,
+                          max_iter)
+    var floats = pf_qp_floats(budget, aversion, rf, eps_abs, eps_rel)
     var w = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
     var rc = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
     var info = admitted_unfilled([B, PI_LEN], "<f4", context)
@@ -380,23 +313,10 @@ def _pf_rp(args: PythonObject, context: PythonObject) raises -> PythonObject:
     # None: equal budgets (any positive constant: the body normalizes them to sum 1)
     var bud = _pf_vec(args[2], n, Float32(1), batch, "risk_budget", where, context)
     var is_batch = batch.size >= 0
-    var B = batch.size if is_batch else 1
-    if B < 1:
-        raise Error("ValueError: " + where + ": the batch is empty")
-    if B * n * n > PF_MAX_WORD and core.scov != 0:
-        raise Error("ValueError: " + where + ": the batch's covariances hold more than " + String(PF_MAX_WORD)
-                    + " words; split the batch")
-    var ints = List[Int]()
-    ints.append(n)
-    ints.append(B)
-    ints.append(1 if core.has_mu else 0)
-    ints.append(core.scov)
-    ints.append(core.smu)
-    ints.append(bud.stride)
-    ints.append(max_iter)
-    var floats = List[Float64]()
-    floats.append(tol)
-    floats.append(rf)
+    var B = pf_batch_count(batch.size, where)
+    pf_check_words(B, n, core.scov, where)
+    var ints = pf_rp_ints(n, B, core.has_mu, core.scov, core.smu, bud.stride, max_iter)
+    var floats = pf_rp_floats(tol, rf)
     var w = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
     var rc = admitted_unfilled(_out_shape(is_batch, B, n), "<f4", context)
     var info = admitted_unfilled([B, PI_LEN], "<f4", context)

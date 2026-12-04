@@ -32,6 +32,7 @@ from portfolio.words import (
 from portfolio.host.native import portfolio_native_operation as host_operation
 from portfolio.native import portfolio_native_operation as device_operation
 from portfolio.rp_body import pf_rp_update
+from portfolio.door_run import pf_qp_ints, pf_qp_floats, pf_rp_ints, pf_rp_floats
 
 
 def _inf32() -> Float32:
@@ -93,9 +94,9 @@ struct QpCase(Movable):
 
 
 def _qp_on[host: Bool](c: QpCase) raises -> PfOut:
-    var ints: List[Int] = [c.n, c.batch, c.method, 1 if c.has_mu else 0, 1 if c.has_t else 0, c.smu, c.scov, 0, 0,
-                           0, 10000]
-    var floats: List[Float64] = [c.budget, c.aversion, c.rf, 1e-5, 1e-5]
+    # the door's plan words (portfolio/door_run.mojo, typed-core-L6 wave 2): the same functions the door calls
+    var ints = pf_qp_ints(c.n, c.batch, c.method, c.has_mu, c.has_t, c.smu, c.scov, 0, 0, 0, 10000)
+    var floats = pf_qp_floats(c.budget, c.aversion, c.rf, 1e-5, 1e-5)
     var y_out = PfOut(c.batch, c.n)
     var a: List[Int] = [Int(c.mu.unsafe_ptr()), Int(c.cov.unsafe_ptr()), Int(c.lo.unsafe_ptr()),
                         Int(c.hi.unsafe_ptr()), Int(c.target.unsafe_ptr()), Int(y_out.w.unsafe_ptr()),
@@ -122,8 +123,8 @@ def _qp(c: QpCase) raises -> PfOut:
 
 def _rp_on[host: Bool](n: Int, batch: Int, cov: List[Float32], budgets: List[Float32], sb: Int) raises -> PfOut:
     var stub: List[Float32] = [0.0]
-    var ints: List[Int] = [n, batch, 0, 0, 0, sb, 1000]
-    var floats: List[Float64] = [1e-6, 0.0]
+    var ints = pf_rp_ints(n, batch, False, 0, 0, sb, 1000)
+    var floats = pf_rp_floats(1e-6, 0.0)
     var y_out = PfOut(batch, n)
     var a: List[Int] = [Int(cov.unsafe_ptr()), Int(stub.unsafe_ptr()), Int(budgets.unsafe_ptr()),
                         Int(y_out.w.unsafe_ptr()), Int(y_out.rc.unsafe_ptr()), Int(y_out.info.unsafe_ptr())]
