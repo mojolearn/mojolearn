@@ -49,7 +49,7 @@ from portfolio.words import (
 from portfolio.door_run import (
     pf_check_eps, pf_check_iters, pf_check_tolerances, pf_needs_mu, pf_vec_stride, pf_cov_stride, pf_f32, pf_fill,
     pf_target_batch, pf_batch_count, pf_check_words, pf_qp_ints, pf_qp_floats, pf_rp_ints, pf_rp_floats,
-    pf_status_text, pf_info_code, pf_info_iters, pf_info_word, pf_info_columns,
+    pf_status_text, pf_info_code, pf_info_iters, pf_info_word, pf_info_row,
 )
 
 # The operation codes python/mojolearn/portfolio.py passes (literals there, in this order).
@@ -194,10 +194,10 @@ def _pack(result: PythonObject, w: AdmittedBuf, rc: AdmittedBuf, info: AdmittedB
     var vrs = admitted_unfilled([B], "<f4", context)
     var vols = admitted_unfilled([B], "<f4", context)
     var shs = admitted_unfilled([B], "<f4", context)
-    # RUN: the info rows as columns; PACK wraps them and lists the status words
-    pf_info_columns(info.addr, B, codes.addr, iters.addr, rets.addr, vrs.addr, vols.addr, shs.addr)
-    for t in range(B):  # driver-loop: over the portfolios of the batch (the status words as Python strings)
-        _ = py_call(texts.append, PythonObject(pf_status_text(pf_info_code(info.addr, t))))
+    for t in range(B):  # driver-loop: over the portfolios of the batch (PACK of the info rows)
+        # RUN: row t into the columns; its status code is read once and listed as the Python status word
+        var code = pf_info_row(info.addr, t, codes.addr, iters.addr, rets.addr, vrs.addr, vols.addr, shs.addr)
+        _ = py_call(texts.append, PythonObject(pf_status_text(code)))
     py_setattr(result, "status", texts)
     py_setattr(result, "status_val", codes.keep)
     py_setattr(result, "iterations", iters.keep)
