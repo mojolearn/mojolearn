@@ -257,7 +257,7 @@ from core.decomp_factor_api import (
     RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call,
     ICAFitRequest, ICAProjectRequest, ica_fit_call, ica_project_call,
     FAFitRequest, FAQueryRequest, fa_fit_call, fa_query_call,
-    LDARequest, lda_call, LDA_REFUSAL_FIT, LDA_REFUSAL_TRANSFORM,
+    LDARequest, lda_call, LDA_REFUSAL_FIT, LDA_REFUSAL_TRANSFORM, LDA_REFUSAL_PARTIAL_FIT,
 )
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
@@ -330,6 +330,25 @@ comptime XDECOMP_KIND_ENVELOPE = 14
 comptime XDECOMP_ENVELOPE_PARAM_COUNT = 6
 comptime XDECOMP_KIND_LDA = 15
 comptime XDECOMP_LDA_PARAM_COUNT = 15
+#: LatentDirichletAllocation THE CALL'S WORDS (lane typed-core-L5, wave 5; default off: `param_count` 0 keeps every
+#: existing caller on the state's NEW words and fitted scalars). A MEMBER_OP_TRANSFORM / MEMBER_OP_SCORE whose
+#: `call.params` holds these `XDECOMP_LDA_CALL_WORDS` words runs with them, as the public door read them from the
+#: estimator on every call (bindings/lda_native_door.mojo `_run`, recoverable at the parent of the switch commit):
+#: [0] kind, [1] unused, [2] doc_topic_prior_, [3] topic_word_prior_, [4] [5] unused, [6] max_iter,
+#: [7] max_doc_update_iter, [8] the seed (`_seed`), [9] evaluate_every, [10] learning_offset, [11] learning_decay,
+#: [12] mean_change_tol, [13] total_samples, [14] perp_tol, [15] `_draw`, [16] `n_batch_iter_`, [17] the flag
+#: (transform: normalize; perplexity: sub_sampling). Only X, the components and the flag differ per call.
+comptime XDECOMP_LDA_CALL_WORDS = 18
+#: A LatentDirichletAllocation MEMBER_OP_PARTIAL_FIT (wave 5; the kind refused the operation before) takes these
+#: words: the call's words above with [1] n_components (read by the first batch), [5] batch_size, [17] 1 for the
+#: first batch (no fitted state: `fresh`), [18] the PREVIOUS state's handle (0 for the first batch; read only, as
+#: the old door read the public components_ / exp_dirichlet_component_, which the public door publishes as that
+#: state's views). The batch is fitted into THIS (new) state.
+comptime XDECOMP_LDA_PARTIAL_WORDS = 19
+#: `call.flags` of a LatentDirichletAllocation MEMBER_OP_SCORE (wave 5; family-local in this member, noted in
+#: core/member_abi.mojo), default off: `perplexity(X, sub_sampling)` (the door's LDA op 4: the same LDARequest,
+#: its value in `call.value`) in place of the approximate bound `score(X)`.
+comptime XDECOMP_LDA_PERPLEXITY = 2251799813685248   # 2^51
 comptime XDECOMP_KIND_ISOMAP = 16
 comptime XDECOMP_ISOMAP_PARAM_COUNT = 12  # plus the radius text's byte words (lane mf-nbr6)
 comptime XDECOMP_KIND_LLE = 17
@@ -2060,8 +2079,22 @@ def _mcd_width(asked: Int, mut dtype: Int) raises -> Int:
 # 213-236), where the door allocates two fresh arrays per query.
 
 comptime _LDA_FIT = 0
+comptime _LDA_PARTIAL = 1
 comptime _LDA_TRANSFORM = 2
 comptime _LDA_SCORE = 3
+comptime _LDA_PERPLEXITY = 4
+
+
+def _lda_request_words(w: MutPointer[Float64, MutUntrackedOrigin], op: Int, comps_in: Int, exp_in: Int,
+                       comps_out: Int, exp_out: Int, dst: Int, nc: Int, fresh: Bool, flag: Bool, online: Bool,
+                       batch: Int, total: Float64, refusal: Int, draw: Int, n_batch_iter: Int, doc: Float64,
+                       topic: Float64, held: SeqRows) -> LDARequest:
+    """The LDARequest of `op` with the iteration and tolerance words read from `w` (the state's NEW words, or THE
+    CALL'S WORDS: the same positions [6] .. [14])."""
+    return LDARequest(op, _host_x(held), comps_in, exp_in, comps_out, exp_out, dst, held.n, held.d,
+                      nc, fresh, flag, Int(w[6]), online, batch, Int(w[7]),
+                      Int(w[8]), Int(w[9]), refusal, draw, n_batch_iter, doc, topic, w[10], w[11], w[12], total,
+                      w[14], _pool_of(held))
 
 
 def _lda_request(slot: _Slot, call: _Call, op: Int, comps_in: Int, exp_in: Int, comps_out: Int, exp_out: Int,
@@ -2069,10 +2102,8 @@ def _lda_request(slot: _Slot, call: _Call, op: Int, comps_in: Int, exp_in: Int, 
                  doc: Float64, topic: Float64, held: SeqRows) -> LDARequest:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var online = op == _LDA_FIT and w[4] != 0.0
-    return LDARequest(op, _host_x(held), comps_in, exp_in, comps_out, exp_out, dst, held.n, held.d,
-                      nc, fresh, op == _LDA_TRANSFORM, Int(w[6]), online, Int(w[5]) if online else 1, Int(w[7]),
-                      Int(w[8]), Int(w[9]), refusal, draw, n_batch_iter, doc, topic, w[10], w[11], w[12], total,
-                      w[14], _pool_of(held))
+    return _lda_request_words(w, op, comps_in, exp_in, comps_out, exp_out, dst, nc, fresh, op == _LDA_TRANSFORM,
+                              online, Int(w[5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held)
 
 
 def _fit_lda(slot: _Slot, call: _Call) raises:
@@ -2147,12 +2178,80 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
     elif call[].weights.rows > 0 or call[].y.rows > 0:
         raise Error("TypeError: LatentDirichletAllocation.score takes X only (no y, no sample_weight)")
     var spare = _address(slot, 0)
-    var request = _lda_request(slot, call, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,
+    var request: LDARequest
+    if call[].param_count == XDECOMP_LDA_CALL_WORDS and call[].params:
+        # THE CALL'S WORDS (the public door): the estimator's words of this call, as the old door's `_run` read
+        # them per call; the never-written slots as the door passed them (the components, exp_dirichlet).
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        request = _lda_request_words(w, op, _address(slot, 0), _address(slot, 1), spare, _address(slot, 1), dst, nc,
+                                     False, w[17] != 0.0, False, 1, w[13], LDA_REFUSAL_TRANSFORM, Int(w[15]),
+                                     Int(w[16]), w[2], w[3], held)
+    else:
+        request = _lda_request(slot, call, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,
                                slot[].words[13], LDA_REFUSAL_TRANSFORM, Int(slot[].scalars[3]),
                                Int(slot[].scalars[4]), slot[].scalars[6], slot[].scalars[7], held)
     var answer = lda_call(call[].route.entry, request)
-    if op == _LDA_SCORE:
+    if op == _LDA_SCORE or op == _LDA_PERPLEXITY:
         call[].value = answer.value
+
+
+def _partial_lda(slot: _Slot, call: _Call) raises:
+    """`LatentDirichletAllocation.partial_fit` (bindings/lda_native_door.mojo `lda_partial_fit` / `_run`,
+    recoverable at the parent of the switch commit): one online pass, the door's LDARequest (op 1, its refusal
+    word) over this call's X with the PREVIOUS state's components and exp_dirichlet_component_ (none for the first
+    batch) into this state's two new blocks, as the door wrote two new arrays per call. The previous state is read
+    only; n_iter_ and bound_ are carried from it (a partial_fit does not write them)."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].param_count != XDECOMP_LDA_PARTIAL_WORDS or not call[].params:
+        raise Error("member ABI: a LatentDirichletAllocation partial_fit takes nineteen words (the call's words, "
+            + "n_components, batch_size, the first-batch word and the previous state)")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var fresh = w[17] != 0.0
+    var previous_state = Int(w[18])
+    var held = _rows(call, estimator)
+    try:
+        var v = call[].x.cols
+        var nc = Int(w[1])
+        var iterations = Float64(0.0)
+        var bound = Float64(0.0)
+        var prior_c = 0
+        var prior_e = 0
+        if not fresh:
+            if previous_state == 0:
+                raise Error("member ABI: a LatentDirichletAllocation partial_fit after the first batch reads the "
+                    + "previous state")
+            var prior = _Slot(unsafe_from_address=_lookup(previous_state, False))
+            if not prior[].fitted or prior[].kind() != XDECOMP_KIND_LDA:
+                raise Error("NotFittedError: the previous LatentDirichletAllocation state is not fitted")
+            # the door's nc: the fitted components_' rows
+            nc = prior[].count
+            prior_c = _address(prior, 0)
+            prior_e = _address(prior, 1)
+            iterations = prior[].scalars[2]
+            bound = prior[].scalars[5]
+        # The door's two new (nc x v) arrays: this state's blocks.
+        var blocks = List[List[Float32]]()
+        blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
+        blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
+        var comps = Int(blocks[0].unsafe_ptr())
+        var exp_dir = Int(blocks[1].unsafe_ptr())
+        var request = _lda_request_words(w, _LDA_PARTIAL, comps if fresh else prior_c, comps if fresh else prior_e,
+                                         comps, exp_dir, comps, nc, fresh, False, False, Int(w[5]), w[13],
+                                         LDA_REFUSAL_PARTIAL_FIT, Int(w[15]), Int(w[16]), w[2], w[3], held)
+        var answer = lda_call(call[].route.entry, request)
+        slot[].clear()
+        slot[].blocks = blocks^
+        var scalars: List[Float64] = [Float64(nc), Float64(v), iterations, Float64(answer.draw),
+                                      Float64(answer.n_batch_iter), bound, w[2], w[3]]
+        slot[].scalars = scalars^
+        slot[].count = nc
+        slot[].features = v
+        slot[].fitted = True
+    finally:
+        seq_rows_close(call, held)
 
 
 def _export_lda(slot: _Slot, call: _Call) raises:
@@ -3356,7 +3455,12 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             or operation == MEMBER_OP_INVERSE_TRANSFORM):
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_LDA and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE):
-        _query_lda(slot, call, _LDA_TRANSFORM if operation == MEMBER_OP_TRANSFORM else _LDA_SCORE)
+        var lda_op = _LDA_TRANSFORM
+        if operation == MEMBER_OP_SCORE:
+            lda_op = _LDA_PERPLEXITY if (call[].flags & XDECOMP_LDA_PERPLEXITY) != 0 else _LDA_SCORE
+        _query_lda(slot, call, lda_op)
+    elif kind == XDECOMP_KIND_LDA and operation == MEMBER_OP_PARTIAL_FIT:
+        _partial_lda(slot, call)
     elif kind == XDECOMP_KIND_LDA and operation == MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_MDS and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
