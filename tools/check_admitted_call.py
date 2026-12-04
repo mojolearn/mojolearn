@@ -399,8 +399,9 @@ DEBT = {
     'bindings/qn_boundary_unpack.mojo': {'native_loaded_module': 2},
     'bindings/qn_native_door.mojo': {'native_loaded_module': 3},
     'bindings/radius_estimators_door.mojo': {'native_loaded_module': 4},
-    'bindings/robust_native_pack.mojo': {'native_loaded_module': 2},
-    'bindings/robust_native_unpack.mojo': {'native_loaded_module': 1},
+    # lane pyout-L6: the two builtins reads moved with `_quantiles` / `robust_range_refuse` from the RobustScaler door
+    # (now the adapter over the Prep member) to its UNPACK module; the total is unchanged.
+    'bindings/robust_native_unpack.mojo': {'native_loaded_module': 3},
     'bindings/runtime_sequential_forward_pack.mojo': {'cpython': 1},
     'bindings/samba_inference_native_door.mojo': {'native_loaded_module': 1},
     'bindings/schedule_device_unpack.mojo': {'native_loaded_module': 1},

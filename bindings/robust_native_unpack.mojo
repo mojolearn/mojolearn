@@ -11,7 +11,14 @@ from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.classical_warnings_unpack import classical_warning, _warning_fields
 from bindings.sequential_admission_door import _one_of
 from bindings.robust_keys_unpack import robust_keys
-from bindings.py_balanced import py_item
+from bindings.py_balanced import py_item, py_contains
+from bindings.robust_keys_unpack import RobustKeys
+from bindings.classical_arrays_door import classical_is_array, classical_input
+from bindings.sequential_admission_door import sequential_admit_value
+from gemm.f16_widen import f16_bits_to_f32
+from x_prep.robust_native_run import robust_select_route
+
+comptime _KEYS = UnsafePointer[RobustKeys, MutUntrackedOrigin]
 
 
 def _truth(value: PythonObject, context: PythonObject) raises -> Bool:
@@ -78,3 +85,89 @@ def _quantile_array(value: PythonObject, context: PythonObject) raises:
         raise Error("TypeError: RobustScaler quantiles require native numeric, string or object storage; custom and structured dtypes cannot execute")
     if Int(py=value.ndim) != 1:
         raise Error("TypeError: RobustScaler quantile_range requires one-dimensional scalar metadata")
+
+
+# The quantile_range admission and the quantile route's words (moved here from bindings/robust_native_pack.mojo by
+# lane pyout-L6: the Prep member boundary reads them, and the door now reaches that boundary through its public
+# adapter, so they live below both).
+
+def _quantiles(value: PythonObject, context: PythonObject, nk: _KEYS) raises -> PythonObject:
+    var b = native_loaded_module("builtins")
+    var cls = py_type(value)
+    var source = value
+    if classical_is_array(value,context):
+        var shape = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k_shape),value,py_item(context, nk[].k_array_class))
+        var dtype = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k_dtype),value,py_item(context, nk[].k_array_class))
+        var order = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k_order),value,py_item(context, nk[].k_array_class))
+        if py_type(dtype) is not b.str:
+            raise Error("TypeError: RobustScaler quantile Array dtype must be native metadata")
+        if py_type(shape) is not b.tuple or len(shape) != 1 or py_type(shape[0]) is not b.int or py_type(order) is not b.str or (String(order) != "C" and String(order) != "F"):
+            raise Error("TypeError: RobustScaler quantile Array shape and order must be native metadata")
+        var code = String(dtype)
+        if code != "<f2" and code != "<f4" and code != "<f8" and code != "<i1" and code != "<i4" and code != "<i8" and code != "<u1" and code != "<u2" and code != "<u4":
+            raise Error("TypeError: RobustScaler quantile Array requires supported numeric storage")
+        source = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k__mv),value,py_item(context, nk[].k_array_class))
+        if py_type(source) is not b.memoryview:
+            raise Error("TypeError: RobustScaler quantile Array requires a native memoryview")
+        sequential_admit_value(source,context)
+        if py_get(context,nk[].k_ndarray) is not None:
+            source = classical_input(value,context)
+        elif code == "<f2":
+            if String(source.format) != "H":
+                raise Error("TypeError: RobustScaler half quantile Array requires native half-word storage")
+            if len(source) != 2:
+                raise Error("RobustScaler quantile_range must contain two values")
+            return Python.tuple(Float64(f16_bits_to_f32(UInt16(Int(py=source[0])))),Float64(f16_bits_to_f32(UInt16(Int(py=source[1])))))
+    if py_type(source) is b.memoryview:
+        # Admission checks the exact exporter before any native buffer
+        # acquisition/release or element access. Object/structured formats
+        # are refused before they can produce callback-bearing scalars.
+        sequential_admit_value(source,context)
+        var format = String(source.format)
+        if format.byte_length() == 2 and (format.startswith("@") or format.startswith("=") or format.startswith("<") or format.startswith(">") or format.startswith("!")):
+            var scalar_format = String(format[byte=1:2])
+            format = scalar_format
+        if format != "?" and format != "b" and format != "B" and format != "h" and format != "H" and format != "i" and format != "I" and format != "l" and format != "L" and format != "q" and format != "Q" and format != "n" and format != "N" and format != "e" and format != "f" and format != "d":
+            raise Error("TypeError: RobustScaler quantile buffers require native numeric formats")
+        if Int(py=source.ndim) != 1:
+            raise Error("TypeError: RobustScaler quantile_range requires one-dimensional scalar metadata")
+        if py_get(context,nk[].k_ndarray) is not None:
+            # Native ndarray buffer access also preserves half and endian
+            # formats that CPython memoryview scalar indexing cannot read.
+            source = classical_input(source,context)
+    if py_type(source) is py_get(context,nk[].k_ndarray):
+        _quantile_array(source,context)
+    elif cls is not b.list and cls is not b.tuple and cls is not b.range and cls is not b.str and cls is not b.bytes and cls is not b.memoryview and cls is not py_get(context,nk[].k_ndarray):
+        if not classical_is_array(value,context):
+            raise Error("TypeError: RobustScaler quantile_range requires native sequence metadata")
+    if len(source) != 2:
+        raise Error("RobustScaler quantile_range must contain two values")
+    return Python.tuple(_number(source[0],context),_number(source[1],context))
+
+
+def robust_select_unpack(mode: PythonObject, entries: PythonObject, context: PythonObject, nk: _KEYS) raises -> Bool:
+    """The quantile route's four words, each read only when the ones before it hold (the door's order before the
+    conversion); RUN `robust_select_route` decides."""
+    var fast = String(mode) == "fast"
+    var qselect = fast and Bool(py=py_item(context, nk[].k_robust_qselect))
+    var host_column = qselect and py_contains(entries, nk[].k_x_prep_host_column)
+    var metal = False
+    if qselect and not host_column:
+        var vendor = py_get(entries, nk[].k_x_prep_vendor)
+        metal = vendor is not None and String(py_call(vendor)) == "metal"
+    return robust_select_route(fast, qselect, host_column, metal)
+
+
+def robust_range_refuse(given: PythonObject) raises:
+    """The refusal of a quantile_range outside [0, 100] (RUN `robust_range_valid` decided it). Only an exact builtin
+    sequence of builtin scalars is shown by repr on this error path; an ndarray repr would run NumPy's Python
+    formatting."""
+    var b = native_loaded_module("builtins")
+    if py_type(given) is b.tuple or py_type(given) is b.list:
+        var safe = True
+        for k in range(2):  # small-loop(params: the two admitted quantile metadata values)
+            var cls = py_type(given[k])
+            safe = safe and (cls is b.float or cls is b.int or cls is b.bool or cls is b.str or cls is b.bytes)
+        if safe:
+            raise Error("mojolearn: invalid quantile range " + String(py_call(b.repr,given)))
+    raise Error("mojolearn: invalid quantile range")

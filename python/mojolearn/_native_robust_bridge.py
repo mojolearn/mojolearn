@@ -55,7 +55,11 @@ def connect(scaler_class, qselect):
                    robust_fit_method=scaler_class.fit, robust_transform_method=scaler_class.transform,
                    scaler_bindings=connected, scaler_class=scaler_class, scaler_host_contexts={},
                    maxabs_rows_class=DeviceRows, maxabs_rows_owner=vars(DeviceRows)['_owner'].__get__, maxabs_gather_rows=gather,
-                   maxabs_finite_f32=finite32, maxabs_finite_f64=finite64, classical_getframe=sys._getframe)
+                   maxabs_finite_f32=finite32, maxabs_finite_f64=finite64, classical_getframe=sys._getframe,
+                   # glue: the class's member plan, the key of the fitted member state the estimator holds between
+                   # its public fit and transform (providers/python/prep_public_member_door.mojo; lane pyout-L6).
+                   # The CPU context of `device="cpu"` copies this dictionary, so both routes hold the same plan.
+                   prep_member_plan={"member": vars(scaler_class)["_mojolearn_member"]})
     descriptor = door.classical_attribute_descriptor(MethodType(attribute, context))
     scaler_class.__getattribute__ = descriptor
     context.update(classical_attribute_descriptor=descriptor, classical_public_layouts={},

@@ -27,7 +27,7 @@ in words.
     per call (read once here), and the parameter words with the door's own
     checks in its order.
   * `prep_member_pack` (PACK): the fitted attributes of the door's fit
-    (bindings/robust_native_pack.mojo `robust_fit`, bindings/maxabs_native_door.mojo
+    (the deleted bindings/robust_native_pack.mojo `robust_fit`, bindings/maxabs_native_door.mojo
     `maxabs_fit`), from the state's blocks.
   * `prep_member_state` (UNPACK): a member state from a fitted estimator.
 
@@ -71,12 +71,12 @@ from bindings.py_typed_call import py_call_typed
 from bindings.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
 from bindings.x_prep_native_owner_run import XprepCaps
 from bindings.scaler_route_unpack import (
-    scaler_route_held, scaler_held_caps,
+    scaler_route_held, scaler_held_caps, ScalerHeld,
 )
 from bindings.x_prep_native_owner_door import xprep_caps, xprep_storage, xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
-from bindings.robust_native_pack import _quantiles as robust_quantiles, robust_range_refuse, robust_select_unpack
+from bindings.robust_native_unpack import _quantiles as robust_quantiles, robust_range_refuse, robust_select_unpack
 from bindings.robust_keys_unpack import robust_keys
 from x_prep.robust_native_run import robust_range_valid, robust_unit_refuse
 from bindings.robust_native_unpack import _truth as robust_truth
@@ -105,8 +105,23 @@ from core.member_abi import (
 
 
 def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # A SERVING admission of a fitted estimator (bindings/member_held_door.mojo `member_held`: a transform on its
+    # fitted state) runs on the image of the mode it was FITTED in, as the public transform always did
+    # (`numeric_mode_`; lane pyout-L6): a `set_params(numeric_mode=...)` after the fit does not move it.
     var mode = scaler_requested_mode(fields, context)
+    if owner.serving:
+        var fitted = py_get(fields, "numeric_mode_")
+        if fitted is not None:
+            mode = fitted
     var entries = scaler_entries(model, mode, context)
+    prep_robust_fill(model, fields, mode, entries, scaler_route_held(model, entries), context, owner)
+
+
+def prep_robust_fill(model: PythonObject, fields: PythonObject, mode: PythonObject, entries: PythonObject,
+    held: ScalerHeld, context: PythonObject, mut owner: MemberOwner) raises:
+    """RobustScaler's admission over an image route the caller already resolved (`mode`, `entries` and the held
+    selection `held`: the public door resolves them once for its X admission, lane pyout-L6; `_robust_admit`
+    resolves them for every other caller). Fills `owner.plan.route`, `.params` and `.pins`."""
     # The door's UNPACK and RUN (bindings/robust_native_pack.mojo, x_prep/robust_native_run.mojo; lane typed-core-L1):
     # the same admission, refusals and quantile route, in the door's order.
     var nk = robust_keys()
@@ -132,7 +147,7 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     words[7] = 1.0
     words[8] = 1.0 if xprep_r3("work") else 0.0
-    _route_admit(model, entries, context, owner, scaler_held_caps(scaler_route_held(model, entries)), True)
+    _route_admit(model, entries, context, owner, scaler_held_caps(held), True)
     owner.plan.params = words^
 
 

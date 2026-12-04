@@ -6,10 +6,11 @@ NaN-ignoring percentile oracle.
 Ported from python/mojolearn/tests/test_robust_scaler_native_lifecycle.py
 (`test_public_fit_and_transform_keep_quantiles_nan_and_constant_columns`).
 The fit program is the typed RUN `x_prep.robust_native_run.robust_fit_plan` + `robust_fit_program`
-on the arena layout `bindings/robust_native_pack.mojo::robust_fit` builds for
+on the arena layout the Prep member's `_fit_robust` (core/prep_member.mojo, the public
+RobustScaler's one implementation since lane pyout-L6) builds for
 the host column in identical mode (no radix select, no unit variance,
 quantile_range (25, 75), fused fit_transform, no separate work region); the
-transform program is the affine stage 3 that `robust_transform` stages. Both
+transform program is the affine stage 3 that `_transform_robust` stages. Both
 run through the x_prep host program runner.
 
 Original shape and contract: 19 and 2049 rows (one and two 2048-row blocks),
