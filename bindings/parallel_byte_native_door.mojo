@@ -757,14 +757,20 @@ def parallel_byte_init(owner: PythonObject, state: PythonObject, devices: Python
     var pool_given = pool_optimizer is not None
     if pool_given and py_type(pool_optimizer) is not p[].bi.bool:
         raise Error("pool_optimizer must be bool or None")
-    var pooled = byte_pool_optimizer(schedule, pool_given, Bool(py=pool_optimizer) if pool_given else False)
+    var pool_value = False
+    if pool_given:  # read only when given (a raising call stays out of a conditional expression)
+        pool_value = Bool(py=pool_optimizer)
+    var pooled = byte_pool_optimizer(schedule, pool_given, pool_value)
     if py_type(state) is not p[].bi.dict:
         raise Error("Byte-LM state must be a dict")
     var shape = _parallel_shape(state)
     var admitted = _parallel_validate_state(state, shape)
     var nk = parallel_keys()
     # The layer count is read only for the model-pool schedule, as before.
-    byte_model_pool_admit(schedule, len(ids), Int(py=py_item(shape, nk[].k_dims)[7]) if schedule == PARALLEL_MODEL_POOL else 0)
+    var pool_layers = 0
+    if schedule == PARALLEL_MODEL_POOL:  # not a raising call inside a conditional expression (AGENTS.md part 6)
+        pool_layers = Int(py=py_item(shape, nk[].k_dims)[7])
+    byte_model_pool_admit(schedule, len(ids), pool_layers)
     var table = p[].modes[py_item(admitted, nk[].k_numeric_mode)]
     var owner_id = Int(py=py_call(p[].bi.id, owner))
     var record = PythonObject(alloc=ParallelByteOwner(owner_id, schedule, table, pooled, device_ids^, ids,
