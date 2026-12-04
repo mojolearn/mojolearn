@@ -54,6 +54,13 @@ FITTED-STATE BLOCKS, in index order:
     the head's weight (classes, flat) and bias (classes)).
 An import needs block 0 and every learned array; the two loss blocks are
 optional. A curve is empty when max_iter is 0.
+Under MEMBER_FIT_CHECKPOINT (FIT; lane typed-core-L7 wave 4d, the public
+fit's record moved from bindings/xcnn_classifier_native_door.mojo
+`cnnclf_fit`) the state also keeps the fit loop's record (`fit_loop_`), the
+words Program.fit writes once after its epoch loop (FIT_LOOP_MARK), as the
+EXPORT-only block `_BLOCK_LOOP` int64 1 x FIT_LOOP_WORDS (unwritten words
+when max_iter is 0, as the door published them). Without the flag nothing
+is kept and the block is refused, as before.
 
 RESIDENT PREDICT: the first predict of a fitted state opens one resident
 session (CNN_OPEN: every learned array uploaded once, the forward captured);
@@ -77,7 +84,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_STEPS,
+    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_STEPS, MEMBER_FIT_CHECKPOINT, MEMBER_I64,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -87,6 +94,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.neural_model_dispatch import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CLOSE
+from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
@@ -104,6 +112,8 @@ comptime _SCALAR_WORDS = 4
 comptime _BLOCK_CURVE = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_LOSSES = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_ARRAYS = MEMBER_BLOCK_FAMILY + 2
+# Past every learned array's id (a model has 2 (blocks + 1) arrays).
+comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _NAME = "CNNClassifier"
@@ -124,6 +134,8 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
     var curve: List[Float32]
     var losses: List[Float32]
     var scalars: List[Float64]
+    # The fit loop's record, kept under MEMBER_FIT_CHECKPOINT only.
+    var loop: List[Int64]
     # The resident predict session (0: none open): its id, the two scope
     # words CNN_OPEN wrote, and the entry it lives on.
     var sid: Int
@@ -143,6 +155,7 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
         self.curve = List[Float32]()
         self.losses = List[Float32]()
         self.scalars = List[Float64]()
+        self.loop = List[Int64]()
         self.sid = 0
         self.scope0 = 0
         self.scope1 = 0
@@ -328,6 +341,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].pools = layout.pools.copy()
     var max_iter = Int(w[7])
     var batch = Int(w[6])
+    var keep_loop = (call[].flags & MEMBER_FIT_CHECKPOINT) != 0
+    slot[].loop = fit_loop_words() if keep_loop else List[Int64]()
     if max_iter > 0:
         var nsteps = cnnclf_run_fit_steps(n, batch)
         slot[].curve = List[Float32](length=max_iter, fill=0.0)
@@ -348,8 +363,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         try:
             var addresses = cnnclf_run_fit_addresses(held.x, held.y, Int(slot[].curve.unsafe_ptr()),
                 Int(slot[].losses.unsafe_ptr()), params)
-            _ = xseq_neural_run_call(entry, CNN_FIT, addresses, cnnclf_run_fit_ints(_plan(slot, n), settings),
-                cnnclf_run_fit_floats(settings))
+            var ints = cnnclf_run_fit_ints(_plan(slot, n), settings)
+            if keep_loop:
+                # The record's address ends the addresses and FIT_LOOP_MARK
+                # the options, as the public fit passed them.
+                addresses.append(Int(slot[].loop.unsafe_ptr()))
+                ints.append(FIT_LOOP_MARK)
+            _ = xseq_neural_run_call(entry, CNN_FIT, addresses, ints^, cnnclf_run_fit_floats(settings))
         finally:
             seq_rows_close(call, held)
         _ = held^  # the gathered words live past the run
@@ -430,6 +450,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block >= _BLOCK_ARRAYS and block < _BLOCK_ARRAYS + count:
         var i = block - _BLOCK_ARRAYS
         call[].dst = MemberMatrix(Int(slot[].arrays[i].unsafe_ptr()), 1, len(slot[].arrays[i]))
+    elif block == _BLOCK_LOOP and len(slot[].loop) > 0:
+        call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
     else:
         raise Error("member ABI: a CNNClassifier member has no fitted block " + String(block))
     call[].block = block
@@ -450,10 +472,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].scalars = words^
+        slot[].loop = List[Int64]()  # an imported state has no fit record
         var arrays = Int(slot[].scalars[3])
         if arrays != 2 * (len(slot[].channels) + 1):
             raise Error("ValueError: the CNNClassifier fitted state does not have this model's layers")
         slot[].arrays = List[List[Float32]](length=arrays, fill=List[Float32]())
+    elif block == _BLOCK_LOOP:
+        raise Error("member ABI: the CNNClassifier fit loop record is not imported")
     elif block >= _BLOCK_CURVE:
         _dense(call[].x, MEMBER_F32, "a fitted block")
         var count = call[].x.rows * call[].x.cols

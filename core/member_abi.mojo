@@ -540,6 +540,58 @@ comptime MEMBER_DST_ARENA = 2048
 #: transpose and writes `dst` (or the output's words of a MEMBER_DST_ARENA
 #: arena) column-major, n x out_cols. 0 (the default): row-major.
 comptime MEMBER_DST_F_ORDER = 2147483648
+#: `call.flags` of MEMBER_OP_FIT of a kind that proves its caller's y (a
+#: META kind's nested finite proof; lane typed-core-L7, wave 4i): the
+#: caller has NOT tested a float `y` for non-finite values. Separate from
+#: MEMBER_X_UNTESTED so that each of X and y is scanned at most once per
+#: fit, exactly where the caller's old door scanned it (an X the caller
+#: holds proved is not scanned again for a regressor's y). 0 (the
+#: default): y is not scanned.
+comptime MEMBER_Y_UNTESTED = 68719476736
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST
+#: kind (lane typed-core-L7, wave 4): SERIES-MAJOR views. FIT: `y` is
+#: series x observations, kept BORROWED (the caller pins it for the state's
+#: life, as its public `_y`); PREDICT: `dst` is series x horizon. 0 (the
+#: default): observations x series, copied at FIT, as before.
+#: IMPORT (wave 4b): the series-major data blocks (a forecaster's series,
+#: regressors, parameters) are BORROWED, not copied (the caller pins them
+#: for the state's life); with MEMBER_IMPORT_DONE, `call.classes` 1 says the
+#: caller froze them read-only (a device-resident copy may be made once),
+#: 0 that they may change (every PREDICT reads them in place).
+comptime MEMBER_SERIES_MAJOR = 32
+#: `call.flags` of MEMBER_OP_FIT (lane typed-core-L7, wave 4b): the caller's
+#: own public fit already ran the kind's fit-time data checks on `y` (a
+#: forecaster: length, positivity scan, tiny data, parameter count) and
+#: kept their result, so the member runs none of them again; a forecaster
+#: takes the season letter that fit kept in `call.classes` (0 N, 1 A, 2 M).
+#: 0 (the default): the member runs its checks, as before.
+comptime MEMBER_FIT_CHECKED = 4096
+#: `call.flags` of MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST kind, with
+#: MEMBER_SERIES_MAJOR (lane typed-core-L7, wave 4b): a SPAN predict, the
+#: estimator's `predict(start, end)` (in-sample and beyond) through its
+#: predict kernels: `call.classes` is start, `dst` is series x (end - start);
+#: future regressors, when end passes the fitted length, in `x` as
+#: (series * (end - observations)) x n_exog. 0 (the default): PREDICT is
+#: the forecast form, as before.
+comptime MEMBER_PREDICT_SPAN = 8192
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PARTIAL_FIT of a trainer with
+#: an optimizer (lane typed-core-L7, wave 4c): KEEP THE CHECKPOINT, as the
+#: estimator's public fit does: the optimizer moments, the progress words,
+#: the saved shuffle order and the fit loop's record stay in the state as
+#: EXPORT blocks (the kind documents their ids), and PARTIAL_FIT continues
+#: from them (one epoch), a first PARTIAL_FIT starting fresh. 0 (the
+#: default): no checkpoint is kept and PARTIAL_FIT is refused, as before.
+comptime MEMBER_FIT_CHECKPOINT = 67108864
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PARTIAL_FIT / MEMBER_OP_PREDICT /
+#: MEMBER_OP_PREDICT_PROBA / MEMBER_OP_IMPORT of a kind whose estimator has
+#: fit and predict options beyond the NEW words (lane typed-core-L7, wave
+#: 4e): THE ESTIMATOR'S OPTIONS. `call.params` (`param_count` words) holds
+#: the kind's option words for this one call (the kind documents them:
+#: directions, per-step output, lent addresses of lengths, weights, initial
+#: states, validation data), read during the call only; FIT keeps the
+#: option-dependent blocks (validation curve, loop record) as EXPORT blocks.
+#: 0 (the default): `call.params` keeps its meaning (words to renew).
+comptime MEMBER_FIT_OPTIONS = 134217728
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0

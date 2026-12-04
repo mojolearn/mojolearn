@@ -736,8 +736,10 @@ def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: Py
     var split = _Split()
     var nested = _Nested()
     var base_needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
+    var fit_needs = MEMBER_CAN_FIT
     if classifier:
         base_needs |= MEMBER_CAN_CLASSIFIER
+        fit_needs |= MEMBER_CAN_CLASSIFIER
     if not _stack(kind):
         if kind == META_VOTE_CLASSIFIER:
             # 'hard' or 'soft' by the door's equality (`meta_voting_validate` refused anything else).
@@ -754,6 +756,12 @@ def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: Py
             late = String(e)
             weights = List[Float64](length=m, fill=1.0)
         var needs = base_needs | (MEMBER_CAN_PREDICT_PROBA if flag != 0.0 else 0)
+        if not owner.serving:
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission asks of each voting member only
+            # what the door's clone set asked (a native fit), so a member lacking predict / predict_proba
+            # is fitted here too; the META's kind-exact mask then drops the predict bits it lacks
+            # (core/ensemble_member.mojo `_kind_mask`), and its predict stays the door's.
+            needs = fit_needs
         for i in range(m):  # driver-loop: over the voting members (admission, once each)
             if not _admit_nested(done, nested, active.ests[i], classifier, needs, context, b, child):
                 return False
@@ -803,7 +811,10 @@ def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: Py
             final = py_get(defaults, "LogisticRegression" if classifier else "Ridge")
             if final is None:
                 return False
-        if not _admit_nested(done, nested, final, classifier, base_needs, context, b, child):
+        # The final estimator is only fitted by a fit (wave 4i): a fit admission asks its native fit, as
+        # the door's clone set did; a serving one its predict.
+        if not _admit_nested(done, nested, final, classifier, fit_needs if not owner.serving else base_needs,
+                             context, b, child):
             return False
     if not _finish(fields, context, b, owner, nested, kind, flag, folds, weights^, stack_kinds^, List[Float64](),
                    fold_train^, fold_test^):
@@ -1055,6 +1066,11 @@ struct _PackJobs(Movable):
     var contexts: PythonObject
     var plans: List[MemberPlan]
     var states: List[Int]
+    # THE NESTED ADOPTION (lane typed-core-L7, wave 4h): while `collect`
+    # (the outermost vote / stack state only), each leaf member packed is
+    # listed in `leaves` for the caller to adopt into its clone's hold.
+    var collect: Bool
+    var leaves: MetaPackLeaves
 
     def __init__(out self) raises:
         self.objs = Python.list()
@@ -1062,6 +1078,45 @@ struct _PackJobs(Movable):
         self.contexts = Python.list()
         self.plans = List[MemberPlan]()
         self.states = List[Int]()
+        self.collect = False
+        self.leaves = MetaPackLeaves()
+
+
+struct MetaPackLeaves(Movable):
+    """THE NESTED ADOPTION (lane typed-core-L7, wave 4h): the leaf members a
+    vote / stack PACK packed into their clones, in member order: the clone,
+    its entry plan object and context (as the public door's member set held
+    them, `set.class_plans` / `set.contexts`), the nested member plan, its
+    state (still owned by the META state) and its index in
+    `META_BLOCK_NESTED`. The caller adopts each (`member_held_adopt`) and
+    releases an adopted one from the META state (`META_EXPORT_RELEASE`)."""
+    var clones: PythonObject
+    var entry_plans: PythonObject
+    var contexts: PythonObject
+    var plans: List[MemberPlan]
+    var states: List[Int]
+    var indices: List[Int]
+    # The index of the nested admission's pins in the META owner's pins (a unit kind's units share the base's, 0).
+    var pin_slots: List[Int]
+
+    def __init__(out self) raises:
+        self.clones = Python.list()
+        self.entry_plans = Python.list()
+        self.contexts = Python.list()
+        self.plans = List[MemberPlan]()
+        self.states = List[Int]()
+        self.indices = List[Int]()
+        self.pin_slots = List[Int]()
+
+    def add(mut self, clone: PythonObject, entry_plan: PythonObject, context: PythonObject, plan: MemberPlan,
+            state: Int, index: Int, pin_slot: Int) raises:
+        self.pin_slots.append(pin_slot)
+        _ = py_call(self.clones.append, clone)
+        _ = py_call(self.entry_plans.append, entry_plan)
+        _ = py_call(self.contexts.append, context)
+        self.plans.append(plan.copy())
+        self.states.append(state)
+        self.indices.append(index)
 
 
 def _pack_into(clone: PythonObject, clone_fields: PythonObject, clone_context: PythonObject, b: PythonObject,
@@ -1092,6 +1147,29 @@ def ensemble_member_pack(model: PythonObject, fields: PythonObject, context: Pyt
     work-list `_PackJobs`, after its parent, never by recursion."""
     var jobs = _PackJobs()
     _pack_one(model, fields, context, b, plan, state, jobs)
+    _pack_queued(b, jobs)
+
+
+def ensemble_member_pack_leaves(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
+    plan: MemberPlan, state: Int) raises -> MetaPackLeaves:
+    """PACK as `ensemble_member_pack`, answering the outermost vote / stack
+    state's leaf members, or a OneVsRest / Calibrated state's units (THE
+    NESTED ADOPTION, wave 4h): the caller adopts
+    each into its clone's hold and releases it from the META state, as the
+    public door's member set adopted each fitted member (`set.adopt`), so the
+    first predict after the fit imports nothing."""
+    var jobs = _PackJobs()
+    jobs.collect = True
+    _pack_one(model, fields, context, b, plan, state, jobs)
+    jobs.collect = False
+    _pack_queued(b, jobs)
+    var leaves = MetaPackLeaves()
+    swap(leaves, jobs.leaves)
+    return leaves^
+
+
+def _pack_queued(b: PythonObject, mut jobs: _PackJobs) raises:
+    """The work-list of `ensemble_member_pack`: the nested META states queued, packed after their parent."""
     var next = 0
     while next < len(jobs.states):  # driver-loop: over the nested META states queued (the work-list)
         # Locals first: `jobs` is passed mutably below (it may grow).
@@ -1164,6 +1242,8 @@ def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, 
         var clone_context = clone_plan["context"]
         _pack_into(clone, clone_fields, clone_context, b, nested[u], handles[u],
                    codes if classifier else PythonObject(None), jobs)
+        if jobs.collect and nested[u].family != MEMBER_FAMILY_ENSEMBLE:
+            jobs.leaves.add(clone, clone_plan, clone_context, nested[u], handles[u], u, u)
         _ = py_call(fitted.append, clone)
         _ = py_call(contexts.append, clone_context)
     var named = Python.dict()
@@ -1191,6 +1271,8 @@ def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, 
         var final_context = final_plan["context"]
         _pack_into(final_, final_fields, final_context, b, nested[bases], handles[bases],
                    codes if classifier else PythonObject(None), jobs)
+        if jobs.collect and nested[bases].family != MEMBER_FAMILY_ENSEMBLE:
+            jobs.leaves.add(final_, final_plan, final_context, nested[bases], handles[bases], bases, bases)
         _ = py_call(contexts.append, final_context)
         py_setattr(model, "final_estimator_", final_)
         if classifier:
@@ -1737,6 +1819,10 @@ def _admit_unit(model: PythonObject, fields: PythonObject, kind: Int, context: P
         var base = py_get(fields, "estimator")
         var decision = prep_estimator_has(base, "decision_function", context)
         var needs = base_needs | (MEMBER_CAN_DECISION if decision else MEMBER_CAN_PREDICT_PROBA)
+        if not owner.serving:
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission asks of the base only its native
+            # fit, as the door's clone set did; the kind-exact mask drops what it lacks.
+            needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
         if not _admit_nested(done, nested, base, True, needs, context, b, labels):
             return False
         words.append(1.0 if decision else 0.0)
@@ -1899,9 +1985,11 @@ def _i32_array(words: MutPointer[Int32, MutUntrackedOrigin], start: Int, count: 
 
 
 def _pack_member(est: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan, state: Int,
-                 labels: PythonObject, seed: Int, mut jobs: _PackJobs) raises -> PythonObject:
+                 labels: PythonObject, seed: Int, mut jobs: _PackJobs, index: Int = -1) raises -> PythonObject:
     """One unit's public estimator: a clone of `est` (its `random_state` the
-    unit's seed when `seed` >= 0) with the unit's state packed into it."""
+    unit's seed when `seed` >= 0) with the unit's state packed into it.
+    `index` (>= 0): the unit's place in `META_BLOCK_NESTED`, listed for THE
+    NESTED ADOPTION while `jobs.collect` (wave 4h)."""
     var clone = prep_estimator_clone(est, context)
     if seed >= 0:
         py_setitem(py_fields(clone), PythonObject("random_state"), PythonObject(seed))
@@ -1909,6 +1997,8 @@ def _pack_member(est: PythonObject, context: PythonObject, b: PythonObject, plan
     var clone_fields = py_call(clone_plan["fields_get"], clone, py_type(clone))
     var clone_context = clone_plan["context"]
     _pack_into(clone, clone_fields, clone_context, b, plan, state, labels, jobs)
+    if jobs.collect and index >= 0 and plan.family != MEMBER_FAMILY_ENSEMBLE:
+        jobs.leaves.add(clone, clone_plan, clone_context, plan, state, index, 0)
     return clone
 
 
@@ -1929,7 +2019,7 @@ def _unit_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
         var two = py_call(b.list, py_call(b.range, PythonObject(2)))
         var fitted = Python.list()
         for u in range(len(handles)):  # driver-loop: over the units (one clone and one pack each)
-            var clone = _pack_member(base, context, b, nested[u], handles[u], two, -1, jobs)
+            var clone = _pack_member(base, context, b, nested[u], handles[u], two, -1, jobs, u)
             _ = py_call(fitted.append, clone)
             _ = py_call(contexts.append, prep_estimator_plan(clone, context)["context"])
         py_setattr(model, "classes_", labels)
@@ -1951,7 +2041,7 @@ def _unit_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
             for c in range(h):  # small-loop(a pair's held classes)
                 held.append(Int(w[at + c]))
             at += h
-            var clone = _pack_member(base, context, b, nested[u], handles[u], _codes_list(held, k, b), -1, jobs)
+            var clone = _pack_member(base, context, b, nested[u], handles[u], _codes_list(held, k, b), -1, jobs, u)
             _ = py_call(contexts.append, prep_estimator_plan(clone, context)["context"])
             var cals = Python.list()
             var n_cals = Int(w[at])

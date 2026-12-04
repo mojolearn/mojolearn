@@ -492,7 +492,7 @@ DEBT = {
     'bindings/xseq_forecast_native_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/xseq_native_common_door.mojo': {'cpython': 2, 'native_loaded_module': 7},
     'bindings/xseq_native_pack.mojo': {'cpython': 2},
-    'bindings/xseq_neural_native_door.mojo': {'native_loaded_module': 15},
+    'bindings/xseq_neural_native_door.mojo': {'native_loaded_module': 11},
     'bindings/xseq_prophet_native_door.mojo': {'native_loaded_module': 1},
     'providers/python/arima_lifecycle_pyapi_door.mojo': {'native_loaded_module': 2},
     'providers/python/array_layout_boundary_pack.mojo': {'cpython': 1},
@@ -540,6 +540,7 @@ DEBT = {
     'providers/python/member_kernel_svm_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
+    'providers/python/member_rnn_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
 <<<<<<< HEAD

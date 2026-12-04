@@ -46,7 +46,25 @@ FITTED-STATE BLOCKS, in index order:
     letter (ETS: the season the fit kept, 0 N, 1 A, 2 M; theta: 0)];
   1 `MEMBER_BLOCK_FAMILY` float32 series x observations: the series,
     series-major (the estimator's `_y`).
-An import needs both.
+An import needs both. By name only (EXPORT, lane typed-core-L7 wave 4):
+  `MEMBER_BLOCK_FAMILY + 1` float32 series x info words (theta 8, ETS 10):
+    the info rows of the fit the last PREDICT ran (0 rows before one).
+  `MEMBER_BLOCK_FAMILY + 2` float32 series x m (ETS only; m the season
+    length, 1 for season N): the seasonal states of the fit the last
+    PREDICT ran (0 rows before one), the estimator's `seasonal_states_`
+    (lane typed-core-L7, wave 4b).
+
+FIT WITH `MEMBER_FIT_CHECKED` (ETS, the public estimator's adapter): its own
+fit ran the length, positivity, tiny-data and parameter-count checks once on
+`_y` and kept the season letter; the member runs none of them again and
+takes that letter from `call.classes` (0 N, 1 A, 2 M).
+
+SERIES-MAJOR (`MEMBER_SERIES_MAJOR` in `call.flags`, the public estimator's
+adapter, bindings/xseq_forecast_native_door.mojo `_theta_predict`): FIT
+reads `y` as series x observations and BORROWS it (no copy: it is the
+estimator's own private `_y`, pinned by its held owner for the state's
+life); PREDICT writes `dst` as series x horizon (`dst.cols` is h). Without
+the flag (the meta-estimators) the forms above are unchanged.
 
 WHEN THE MODEL IS ESTIMATED: as in the estimator, the fit stores the series
 (one series-major copy: the estimator's own fit copies too) and checks its
@@ -73,7 +91,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR,
+    MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -101,6 +119,12 @@ comptime _ETS_INFO = 10
 comptime _SCALAR_WORDS = 4
 comptime _THETA_INFO = 8
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
+# The info rows of the last predict's fit (batch x 8 theta, x 10 ETS), by
+# name only (EXPORT, never by index or IMPORT): lane typed-core-L7, wave 4.
+comptime _BLOCK_INFO = MEMBER_BLOCK_FAMILY + 1
+# The seasonal states of the last predict's ETS fit (batch x m), by name
+# only (EXPORT): lane typed-core-L7, wave 4b.
+comptime _BLOCK_STATES = MEMBER_BLOCK_FAMILY + 2
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -117,9 +141,14 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     var n: Int
     # The season letter a fit keeps (ETS; theta 0).
     var letter: Int
+    # A BORROWED series-major series (FIT with MEMBER_SERIES_MAJOR: the
+    # public estimator's own `_y`, pinned by its held owner), 0: `series`.
+    var borrowed: Int
     # The fit's info rows (batch x info words), once a predict ran the fit.
     var info: List[Float32]
     var info_ready: Bool
+    # The ETS fit's seasonal states (batch x m), with the info rows.
+    var states: List[Float32]
     # The stored forecast (batch x forecast_h), -1: none.
     var forecast: List[Float32]
     var forecast_h: Int
@@ -136,8 +165,10 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
         self.batch = 0
         self.n = 0
         self.letter = 0
+        self.borrowed = 0
         self.info = List[Float32]()
         self.info_ready = False
+        self.states = List[Float32]()
         self.forecast = List[Float32]()
         self.forecast_h = -1
         self.scalars = List[Float64]()
@@ -175,8 +206,10 @@ def _clear(slot: _SlotP):
     slot[].batch = 0
     slot[].n = 0
     slot[].letter = 0
+    slot[].borrowed = 0
     slot[].info = List[Float32]()
     slot[].info_ready = False
+    slot[].states = List[Float32]()
     slot[].forecast = List[Float32]()
     slot[].forecast_h = -1
     slot[].scalars = List[Float64]()
@@ -232,6 +265,14 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         shared_slot_unlock(lock)
 
 
+def _series_addr(slot: _SlotP) -> Int:
+    """The series-major series the state reads: the borrowed public `_y`
+    (MEMBER_SERIES_MAJOR fit), else its own copy."""
+    if slot[].borrowed != 0:
+        return slot[].borrowed
+    return Int(slot[].series.unsafe_ptr())
+
+
 def _name(slot: _SlotP) -> String:
     return String("ETS") if slot[].kind == _KIND_ETS else String("Theta")
 
@@ -251,7 +292,7 @@ def _ets_checks(slot: _SlotP, call: _CallP, n: Int, size: Int) raises -> Int:
     var m = Int(w[1])
     var s = forecast_run_ets_season(spec, n, m)
     if forecast_run_ets_needs_positive(spec, s):
-        var words = _F32P(unsafe_from_address=Int(slot[].series.unsafe_ptr()))
+        var words = _F32P(unsafe_from_address=_series_addr(slot))
         var positive = host_all_finite_f32(words, size)
         if positive:
             positive = family_min_f32(words, size) > 0.0
@@ -303,6 +344,25 @@ def _transpose(src: Int, dst: Int, rows: Int, cols: Int):
     host_parallelize(task, tasks)
 
 
+def _copy_rows(src: Int, dst: Int, rows: Int, cols: Int):
+    """`dst` = `src` (rows x cols float32, both dense), split over the
+    rows across the host workers (as `_transpose`)."""
+    if rows <= 1 or cols == 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=src), count=rows * cols)
+        return
+    var tasks = host_predict_task_count_work(rows, rows * cols)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def task(unit: Int) {imm src, imm dst, imm chunk, imm rows, imm cols}:
+        var first = unit * chunk
+        var last = min((unit + 1) * chunk, rows)
+        if last > first:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=dst + first * cols * 4),
+                src=_F32P(unsafe_from_address=src + first * cols * 4), count=(last - first) * cols)
+
+    host_parallelize(task, tasks)
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
@@ -311,20 +371,36 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits without sample weights")
     _no_exog(call, estimator)
-    _dense(call[].y, MEMBER_F32, "the series y (observations x series)", estimator)
-    var n = call[].y.rows
-    var batch = call[].y.cols
+    var major = (call[].flags & MEMBER_SERIES_MAJOR) != 0
+    if major:
+        _dense(call[].y, MEMBER_F32, "the series y (series x observations)", estimator)
+    else:
+        _dense(call[].y, MEMBER_F32, "the series y (observations x series)", estimator)
+    var n = call[].y.cols if major else call[].y.rows
+    var batch = call[].y.rows if major else call[].y.cols
     _clear(slot)
     if slot[].kind == _KIND_THETA:
         forecast_run_theta_check_n(n)
-    # The estimator's own fit keeps a private series-major copy (`_y`).
-    var series = List[Float32](length=batch * n, fill=0.0)
-    _transpose(call[].y.data, Int(series.unsafe_ptr()), n, batch)
-    slot[].series = series^
+    if major:
+        # The public estimator's own fit made its private series-major copy
+        # (`_y`, the door's one cast copy); the state reads it in place and
+        # the caller's held owner pins it (no second copy).
+        slot[].borrowed = call[].y.data
+    else:
+        # The estimator's own fit keeps a private series-major copy (`_y`).
+        var series = List[Float32](length=batch * n, fill=0.0)
+        _transpose(call[].y.data, Int(series.unsafe_ptr()), n, batch)
+        slot[].series = series^
     slot[].batch = batch
     slot[].n = n
     if slot[].kind == _KIND_ETS:
-        slot[].letter = _ets_checks(slot, call, n, batch * n)
+        if (call[].flags & MEMBER_FIT_CHECKED) != 0:
+            # The public fit ran these checks once and kept the letter.
+            if call[].classes < 0 or call[].classes > 2:
+                raise Error("member ABI: an ETS fit's kept season letter is 0 N, 1 A or 2 M")
+            slot[].letter = call[].classes
+        else:
+            slot[].letter = _ets_checks(slot, call, n, batch * n)
     slot[].scalars = [Float64(slot[].kind), Float64(batch), Float64(n), Float64(slot[].letter)]
     slot[].fitted = True
 
@@ -338,12 +414,12 @@ def _theta_run(slot: _SlotP, call: _CallP, h: Int) raises:
     var season = Int(w[1])
     var forecast = List[Float32](length=batch * h, fill=0.0)
     if slot[].info_ready:
-        forecast_run_theta_forecast(call[].route.entry, Int(slot[].series.unsafe_ptr()),
+        forecast_run_theta_forecast(call[].route.entry, _series_addr(slot),
             Int(slot[].info.unsafe_ptr()), Int(forecast.unsafe_ptr()), batch, n, h, season)
     else:
         var info = List[Float32](length=batch * _THETA_INFO, fill=0.0)
         var settings: List[Float64] = [w[5], w[6], w[7]]
-        forecast_run_theta(call[].route.entry, Int(slot[].series.unsafe_ptr()), Int(forecast.unsafe_ptr()),
+        forecast_run_theta(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
             Int(info.unsafe_ptr()), batch, n, h, season, Int(w[2]), w[3] != 0.0, Int(w[4]), settings)
         slot[].info = info^
         slot[].info_ready = True
@@ -365,11 +441,11 @@ def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
         # The FAST stop's quality sweep, as the door's `_ets_predict` appends it.
         words.append(Int(w[12]))
         floats.append(w[13])
-    forecast_run_ets(call[].route.entry, Int(slot[].series.unsafe_ptr()), Int(forecast.unsafe_ptr()),
+    forecast_run_ets(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()),
         Int(info.unsafe_ptr()), Int(states.unsafe_ptr()), words, floats)
     slot[].info = info^
     slot[].info_ready = True
-    _ = states^
+    slot[].states = states^
     slot[].forecast = forecast^
     slot[].forecast_h = h
 
@@ -380,17 +456,32 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     _whole(call, estimator)
     _no_exog(call, estimator)
-    _dense(call[].dst, MEMBER_F32, "the forecast buffer (horizon x series)", estimator)
-    if call[].dst.cols != slot[].batch:
-        raise Error("ValueError: the forecast buffer holds one column per fitted series")
-    var h = call[].dst.rows
+    var major = (call[].flags & MEMBER_SERIES_MAJOR) != 0
+    if major:
+        # series x horizon (the public estimator's own forecast layout); a
+        # horizon of 0 is a series x 0 buffer, as the estimator's.
+        if (call[].dst.data == 0 or call[].dst.rows <= 0 or call[].dst.home != MEMBER_HOME_HOST
+                or call[].dst.dtype != MEMBER_F32 or call[].dst.stride != call[].dst.cols or call[].dst.offset != 0):
+            raise Error("TypeError: a " + estimator + " member writes the forecast buffer (series x horizon) "
+                + "as a dense host float32 view")
+        if call[].dst.rows != slot[].batch:
+            raise Error("ValueError: the forecast buffer holds one row per fitted series")
+    else:
+        _dense(call[].dst, MEMBER_F32, "the forecast buffer (horizon x series)", estimator)
+        if call[].dst.cols != slot[].batch:
+            raise Error("ValueError: the forecast buffer holds one column per fitted series")
+    var h = call[].dst.cols if major else call[].dst.rows
     if slot[].forecast_h != h:
         if slot[].kind == _KIND_ETS:
             _ets_run(slot, call, h)
         else:
             _theta_run(slot, call, h)
-    # batch x h -> h x batch (the caller's layout).
-    _transpose(Int(slot[].forecast.unsafe_ptr()), call[].dst.data, slot[].batch, h)
+    if major:
+        # batch x h, the stored layout: one copy split over the series.
+        _copy_rows(Int(slot[].forecast.unsafe_ptr()), call[].dst.data, slot[].batch, h)
+    else:
+        # batch x h -> h x batch (the caller's layout).
+        _transpose(Int(slot[].forecast.unsafe_ptr()), call[].dst.data, slot[].batch, h)
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -406,7 +497,18 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_SERIES:
-        call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), slot[].batch, slot[].n)
+        call[].dst = MemberMatrix(_series_addr(slot), slot[].batch, slot[].n)
+    elif block == _BLOCK_INFO:
+        # The fit's info rows (a predict ran the fit; rows 0 before), read
+        # by the public estimator's PACK (`info_`, `model_`); not a fitted
+        # block an IMPORT takes (the next predict re-derives it).
+        var words = _ETS_INFO if slot[].kind == _KIND_ETS else _THETA_INFO
+        call[].dst = MemberMatrix(Int(slot[].info.unsafe_ptr()), slot[].batch if slot[].info_ready else 0, words)
+    elif block == _BLOCK_STATES and slot[].kind == _KIND_ETS:
+        # The fit's seasonal states (`seasonal_states_`), by name only, as
+        # the info rows.
+        var m = Int(slot[].words[1]) if slot[].letter != 0 else 1
+        call[].dst = MemberMatrix(Int(slot[].states.unsafe_ptr()), slot[].batch if slot[].info_ready else 0, m)
     else:
         raise Error("member ABI: a forecaster member has no fitted block " + String(block))
     call[].block = block
