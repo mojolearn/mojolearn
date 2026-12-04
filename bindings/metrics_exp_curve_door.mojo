@@ -42,12 +42,15 @@ from bindings.family_common_pack import (
 )
 from bindings.classical_arrays_door import classical_address, classical_is_array, classical_dtype_str
 from bindings.classical_validate_unpack import classical_view
-from bindings.metrics_exp_common_run import MX_NONE, mx_nan, mx_isnan
-from bindings.metrics_program_pack import metric_arena_array
-from bindings.metrics_program_door import MetricDoorProg, metric_door_run, metric_entry_open
+from bindings.metrics_exp_common_run import mx_nan, mx_isnan
+from bindings.metrics_program_pack import metric_sized_store, metric_prefix_array
+from bindings.native_buffer_address_unpack import native_buffer_address
+from bindings.metrics_program_door import MetricDoorProg, metric_entry_open
 from bindings.metrics_exp_curve_run import (
-    CURVE_CF_OUT, CURVE_CF_CHUNK, top_k_threshold, top_k_reads_scores,
+    top_k_threshold, top_k_reads_scores,
     CV_AUC, CV_AP_BINARY, CV_AP_MICRO, CV_AP_OVR, CV_TOP_K, CV_RESULT_NOT_MONOTONIC, CV_RESULT_ZERO_DIVISION,
+    CV_ROC, CV_DET, CV_REPORT, CV_RESULT_ZERO_CLASS, CV_REPORT_ONE_CLASS, CV_REPORT_ZERO_DIVISION,
+    CV_REPORT_NO_POSITIVE,
 )
 from core.metrics_curve_entry import (
     metrics_curve_entry_v1, METRICS_CURVE_OP_ADMITTED, METRICS_CURVE_ADDRESSES, METRICS_CURVE_INTS,
@@ -64,18 +67,15 @@ from bindings.metrics_exp_common_unpack import (
 )
 from bindings.metric_resident_source_door import metric_exact_ndarray
 from bindings.metric_resident_labels_door import (
-    MetricResidentLabels, metric_resident_labels, metric_pin_codes, metric_put_codes,
+    MetricResidentLabels, metric_resident_labels, metric_pin_codes,
 )
 from bindings.metrics_exp_resident_labels_door import mx_resident_targets, mx_resident_codes, mx_resident_flags
 
 comptime _CO_ROC = 0
 comptime _CO_PR = 1
 comptime _CO_DET = 2
-comptime _CO_EMPTY = 1
-comptime _CO_ZERO_CLASS = 2
-comptime _RANK_CURVE_SCORE = 6
-comptime _RANK_AVERAGE = 7
-comptime _ROW_TOPK = 0
+# TOMBSTONE: _CO_EMPTY, _CO_ZERO_CLASS, _RANK_CURVE_SCORE (and the unused _RANK_AVERAGE, _ROW_TOPK) deleted
+# 2026-12-04 by lane typed-core-L8 wave 4d; now CV_CO_* / CV_RANK_CURVE_SCORE in bindings/metrics_exp_curve_run.mojo.
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
 
 
@@ -85,7 +85,11 @@ comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is
 def _curve_out(args: PythonObject, caller: String, kind: Int,
                context: PythonObject) raises -> Tuple[PythonObject, Float64, Float64, PythonObject]:
     """`_curve_out`; args = (y_true, y_score, pos_label, sample_weight,
-    drop_intermediate, mode): (the three arrays or None, F, T, classes)."""
+    drop_intermediate, mode): (the three arrays or None, F, T, classes).
+    UNPACK -> the curve entry (CV_ROC / CV_DET, lane typed-core-L8 wave 4d)
+    -> PACK: the entry writes the three rows into stores at the bound n + 1
+    and returns the length; each store is cut in place and wrapped (one copy
+    of the rows, as the old door's arena -> Array copy)."""
     var pos_label = args[2]
     var drop = args[4]
     var dev = metric_resident_labels(args[0], args[5], caller, context)  # lane vdf-xm-wire3
@@ -100,51 +104,44 @@ def _curve_out(args: PythonObject, caller: String, kind: Int,
     if n <= 0:
         raise Error("mojolearn metrics: an empty curve has no thresholds")
     var prog = MetricDoorProg()
-    var S = prog.put_arg(s.a, args, 1)
+    # the inputs of `curve_sized_run` (S, POS, W) pinned in that order; the entry builds the program
+    prog.pin_arg(s.a, args, 1)
     # this call's flags: never kept resident (lane vdf-xm-wire2), or the device flags read in place (vdf-xm-wire3)
-    var POS = metric_put_codes(prog, flags, args[0], n)
-    var W = MX_NONE
+    metric_pin_codes(prog, flags, args[0])
     if w is not None:
-        W = prog.put_arg(w, args, 3)
-    var order = prog.scratch(n)
-    var cnt = prog.scratch(1)
-    var fps = prog.scratch(n)
-    var tps = prog.scratch(n)
-    var thr = prog.scratch(n)
-    var roc_drop = kind == _CO_ROC and mx_truthy(drop)
-    var keep = MX_NONE
-    var CF = 0
-    var CM = 0
-    if roc_drop:
-        keep = prog.scratch(n)
-        CF = prog.scratch(3 * n)
-        CM = prog.scratch(1)
-    prog.stage("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, keep, 1 if roc_drop else 0, CF, CM])
-    var LEN = prog.want(prog.alloc(6), 6)
-    var OUT = prog.alloc(6 * (n + 1))
-    for b in range(3):  # small-loop(3: the three output arrays): fixed
-        _ = prog.want_count(OUT + 2 * b * (n + 1), 2 * (n + 1), LEN, 2)
-    var drop_flag = 1 if (mx_truthy(drop) and kind != _CO_ROC) else 0
-    if roc_drop:
-        prog.stage("curve_out", 1, [kind, n, CF, CF + n, CF + 2 * n, CM, drop_flag, OUT, LEN])
-    else:
-        prog.stage("curve_out", 1, [kind, n, fps, tps, thr, cnt, drop_flag, OUT, LEN])
-    var arena = metric_door_run(prog, args[5], context)
+        prog.pin_arg(w, args, 3)
+    var bound = n + 1
+    var rows = Python.tuple(metric_sized_store(bound), metric_sized_store(bound), metric_sized_store(bound))
+    var outs: Array[Int, 6] = [
+        native_buffer_address(rows[0]), native_buffer_address(rows[1]), native_buffer_address(rows[2]), 0, 0, 0,
+    ]
+    var totals: Array[Float64, 2] = [0.0, 0.0]
+    var counts: Array[Int, 2] = [0, 0]
+    var word = 0
+    try:
+        word = _curve_run(CV_ROC if kind == _CO_ROC else CV_DET, prog, True, n, 1, 1 if mx_truthy(drop) else 0, 0,
+                          False, Float32(0.0), args[5], context, 0, 0, Int(counts.unsafe_ptr()),
+                          Int(totals.unsafe_ptr()), Int(outs.unsafe_ptr()))
+    except error:
+        dev.close()
+        raise error
     dev.close()  # the device flags outlive the run above
-    var m = arena.i32(LEN)
-    var status = arena.i32(LEN + 1)
-    if status == _CO_EMPTY:
-        raise Error("mojolearn metrics: an empty curve has no thresholds")
-    var F = arena.f64(LEN + 2)
-    var T = arena.f64(LEN + 4)
-    if status == _CO_ZERO_CLASS:
+    _ = outs  # the request's addresses, alive past the call
+    var F = totals[0]
+    var T = totals[1]
+    if word == CV_RESULT_ZERO_CLASS:
         return (PythonObject(None), F, T, true.classes)
-    var arrays = Python.list()
-    for b in range(3):  # small-loop(3: the three output arrays): fixed
-        var length = m - 1 if (kind == _CO_PR and b == 2) else m
-        _ = py_call(arrays.append, metric_arena_array(arena, OUT + 2 * b * (n + 1), 2 * length, Python.tuple(PythonObject(length)),
-                                               "<f8", context))
-    return (py_call(mx_b().tuple, arrays), F, T, true.classes)
+    var m = counts[0]
+    var empty = metric_sized_store(0)
+    var arrays = Python.tuple(metric_prefix_array(rows[0], bound, m, empty, context),
+                              metric_prefix_array(rows[1], bound, m, empty, context),
+                              metric_prefix_array(rows[2], bound, m - 1 if kind == _CO_PR else m, empty, context))
+    return (arrays, F, T, true.classes)
+
+
+# TOMBSTONE: _curve_out's door-built program (bin_curve / curve_out on MetricDoorProg, metric_door_run,
+# metric_arena_array copies) deleted 2026-12-04 by lane typed-core-L8 wave 4d; code recoverable at 3845062d17.
+# Now bindings/metrics_exp_curve_run.mojo `curve_sized_run` on core/metrics_curve_entry.mojo (CV_ROC, CV_DET).
 
 
 def _roc_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -173,12 +170,14 @@ def _det_curve(args: PythonObject, context: PythonObject) raises -> PythonObject
 
 def _curve_run(program: Int, prog: MetricDoorProg, first: Bool, n: Int, k: Int, form: Int, topk: Int,
                normalize: Bool, threshold: Float32, mode: PythonObject, context: PythonObject,
-               host0: Int, host1: Int, per_class: Int, value: Int) raises -> Int:
+               host0: Int, host1: Int, per_class: Int, value: Int, curves: Int = 0) raises -> Int:
     """UNPACK of the route and the pinned inputs (`metric_entry_open`, the
     reads `metric_door_run` made), one entry call with the GIL released, the
     slots released. `first`: the first input is pinned (top-k's unread
     scores are not); auc's program words come from `host0` / `host1` (no
-    pins). The binary64 score at `value`; the entry's result word."""
+    pins). The binary64 score at `value`; the entry's result word.
+    `curves`: the sized curves' six output addresses (CV_ROC / CV_DET /
+    CV_REPORT; 0: none); `per_class` carries their counts."""
     var pin = metric_entry_open(prog, mode, context)
     var call = pin.route.route.program
     # the encoders' flags and codes and the admitted values (mx_scores / mx_weights): no second scan
@@ -204,8 +203,11 @@ def _curve_run(program: Int, prog: MetricDoorProg, first: Bool, n: Int, k: Int, 
     if has_1:
         a1 = pin.inputs.addresses[i1]
         s1 = pin.inputs.slots[i1] if any_slot else -1
+    var o = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=curves)
     var a: Array[Int, METRICS_CURVE_ADDRESSES] = [
         a0, a1, pin.inputs.addresses[i1 + 1] if has_w else 0, value, per_class, Int(MutPointer(to=call)),
+        o[0] if curves else 0, o[1] if curves else 0, o[2] if curves else 0,
+        o[3] if curves else 0, o[4] if curves else 0, o[5] if curves else 0,
     ]
     var q: Array[Int, METRICS_CURVE_INTS] = [
         n, k, form, topk, 1 if normalize else 0, words, s0, s1,
@@ -497,65 +499,58 @@ def _ranking_report(args: PythonObject, context: PythonObject) raises -> PythonO
     var weights = mx_weights(args[3], n, "ranking_report", context)
     var flags = mx_resident_flags(dev, true, pos, context)
     var prog = MetricDoorProg()
-    var S = prog.put_arg(scores.a, args, 1)
+    # the inputs of `curve_sized_run` (S, POS, W) pinned in that order; the entry builds the program
+    prog.pin_arg(scores.a, args, 1)
     # this call's flags: never kept resident (lane vdf-xm-wire2), or the device flags in place (vdf-xm-wire3)
-    var POS = metric_put_codes(prog, flags, args[0], n)
-    var W = MX_NONE
+    metric_pin_codes(prog, flags, args[0])
     if weights is not None:
-        W = prog.put_arg(weights, args, 3)
-    var curves = List[Int]()
-    for _ in range(2):  # driver-loop: the report's fixed ROC/AP pair
-        var order = prog.scratch(n)
-        var fps = prog.scratch(n)
-        var tps = prog.scratch(n)
-        var thr = prog.scratch(n)
-        var count = prog.scratch(1)
-        curves.extend([fps, tps, thr, count])
-        prog.stage("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, count, MX_NONE, 0, 0, 0])
-    var outputs = List[Int]()
-    var totals = List[Int]()
-    var curve_outputs = List[Int]()
-    for fold in range(2):  # driver-loop: fixed ROC/AP scalar and optional curve outputs
-        var fps = curves[4 * fold]
-        var tps = curves[4 * fold + 1]
-        var thr = curves[4 * fold + 2]
-        var count = curves[4 * fold + 3]
-        var folded = prog.alloc(CURVE_CF_OUT)
-        totals.append(prog.want(folded + 2, 2))
-        var result = prog.want(prog.alloc(2), 2)
-        var status = prog.want(prog.alloc(1), 1)
-        prog.stage("curve_fold", 1, [n, fps, tps, count, folded, fold, 0, 0, CURVE_CF_CHUNK])
-        prog.stage("rank_epi", 1, [_RANK_CURVE_SCORE, folded, 1, fold, result, status, MX_NONE, 0, 0])
-        outputs.extend([result, status])
-        if include_curves:
-            var lengths = prog.want(prog.alloc(6), 6)
-            var output = prog.alloc(6 * (n + 1))
-            for channel in range(3):  # driver-loop: three curve output channels
-                _ = prog.want_count(output + 2 * channel * (n + 1), 2 * (n + 1), lengths, 2)
-            prog.stage("curve_out", 1, [_CO_ROC if fold == 0 else _CO_PR, n, fps, tps, thr, count, 0, output, lengths])
-            curve_outputs.extend([output, lengths])
-    var arena = metric_door_run(prog, args[5], context)
+        prog.pin_arg(weights, args, 3)
+    var bound = n + 1
+    # the six curve rows at the bound n + 1 (wave 4d sized outputs), made only with the curves
+    var rows = PythonObject(None)
+    var outs: Array[Int, 6] = [0, 0, 0, 0, 0, 0]
+    if include_curves:
+        rows = Python.tuple(metric_sized_store(bound), metric_sized_store(bound), metric_sized_store(bound),
+                            metric_sized_store(bound), metric_sized_store(bound), metric_sized_store(bound))
+        for channel in range(6):  # small-loop(6: the two curves' fixed rows)
+            outs[channel] = native_buffer_address(rows[channel])
+    var values: Array[Float64, 2] = [0.0, 0.0]
+    var counts: Array[Int, 2] = [0, 0]
+    var word = 0
+    try:
+        word = _curve_run(CV_REPORT, prog, True, n, 1, 1 if include_curves else 0, 0, False, Float32(0.0), args[5],
+                          context, 0, 0, Int(counts.unsafe_ptr()), Int(values.unsafe_ptr()),
+                          Int(outs.unsafe_ptr()) if include_curves else 0)
+    except error:
+        dev.close()
+        raise error
     dev.close()  # the device flags outlive the run above
-    if arena.i32(outputs[1]) == 1:
+    _ = outs  # the request's addresses, alive past the call
+    if (word & CV_REPORT_ONE_CLASS) != 0:
         mx_undefined(String(_ROC_ONE_CLASS), context)
-    if arena.i32(outputs[3]) == 2:
+    if (word & CV_REPORT_ZERO_DIVISION) != 0:
         mx_zero_division("float division by zero")
-    if arena.f32(totals[1] + 1) == 0:
+    if (word & CV_REPORT_NO_POSITIVE) != 0:
         mx_warn("No positive class found in y_true, recall is set to one for all thresholds.", b.UserWarning, 2, context)
     var result = Python.dict()
     var nk = metrics_keys()
-    py_setitem(result, nk[].k_roc_auc, PythonObject(arena.f64(outputs[0])))
-    py_setitem(result, nk[].k_average_precision, PythonObject(arena.f64(outputs[2])))
+    py_setitem(result, nk[].k_roc_auc, PythonObject(values[0]))
+    py_setitem(result, nk[].k_average_precision, PythonObject(values[1]))
     if include_curves:
+        var empty = metric_sized_store(0)
         for kind in range(2):  # driver-loop: fixed ROC/PR result tuples
-            var output = curve_outputs[2 * kind]
-            var length = arena.i32(curve_outputs[2 * kind + 1])
-            var arrays = Python.list()
-            for channel in range(3):  # driver-loop: fixed curve channels with their reported lengths
-                var size = length - 1 if kind == 1 and channel == 2 else length
-                py_call(arrays.append, metric_arena_array(arena, output + 2 * channel * (n + 1), 2 * size, Python.tuple(size), "<f8", context))
-            py_setitem(result, "roc_curve" if kind == 0 else "precision_recall_curve", py_call(b.tuple, arrays))
+            var m = counts[kind]
+            var arrays = Python.tuple(
+                metric_prefix_array(rows[3 * kind], bound, m, empty, context),
+                metric_prefix_array(rows[3 * kind + 1], bound, m, empty, context),
+                metric_prefix_array(rows[3 * kind + 2], bound, m - 1 if kind == 1 else m, empty, context))
+            py_setitem(result, "roc_curve" if kind == 0 else "precision_recall_curve", arrays)
     return result
+
+
+# TOMBSTONE: _ranking_report's door-built program (two bin_curve / curve_fold / rank_epi / curve_out on
+# MetricDoorProg, metric_door_run, metric_arena_array copies) deleted 2026-12-04 by lane typed-core-L8 wave 4d;
+# code recoverable at 3845062d17. Now bindings/metrics_exp_curve_run.mojo `curve_sized_run` (CV_REPORT).
 
 
 def metrics_exp_curve_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:

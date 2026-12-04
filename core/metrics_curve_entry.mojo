@@ -5,13 +5,19 @@ typed-core-L8, wave 4c, after core/metrics_rank_entry.mojo).
 
 auc, average_precision_score (binary, micro, one-vs-rest) and
 top_k_accuracy_score build and run their program here
-(bindings/metrics_exp_curve_run.mojo `curve_request_run`). The Python adapter
+(bindings/metrics_exp_curve_run.mojo `curve_request_run`); roc_curve,
+det_curve and ranking_report too (`curve_sized_run`, wave 4d). The Python adapter
 (bindings/metrics_exp_curve_door.mojo) is UNPACK (argument refusals, the
 values, classes, flags and codes on the host or the device, the weights,
 top-k's binary threshold) -> `entry_ref_call` -> PACK (the float, the
 per-class Array, auc's and the fold's refusals in their Python words).
-roc_curve, det_curve and ranking_report are not here yet: their outputs'
-lengths are known only after the run (see the RESULT's remaining list).
+
+SIZED OUTPUTS (CV_ROC, CV_DET, CV_REPORT; the rule for every output whose
+length is known only after the run): the caller passes each output buffer at
+its upper bound (here n + 1 binary64, the old door's arena row), the entry
+writes the first `count` items and returns `count` in the counts word(s);
+the caller's PACK keeps the first `count` items without a second copy (the
+Python door cuts its array.array store in place and wraps it).
 
 THE OPERATION WORD: the program (`CV_*`, 0 .. METRICS_CURVE_OPERATION_COUNT -
 1), plus `METRICS_CURVE_OP_ADMITTED` when the caller's UNPACK already refused
@@ -25,12 +31,20 @@ THE REQUEST (all words borrowed until return; the caller keeps the buffers):
       codes (n int32)
     2 sample weights, n float32 (0: none, unless its slot word is a slot)
     3 the score out: one binary64
-    4 CV_AP_OVR with average None: the k per-class binary64 scores out (else 0)
+    4 CV_AP_OVR with average None: the k per-class binary64 scores out (else 0);
+      CV_ROC / CV_DET / CV_REPORT: the counts out, Int words (the curve's
+      length; CV_REPORT the ROC and the PR lengths, 0 without curves)
     5 the x_metrics program entry: the address of a `NativeDescriptorCall`
+    6 .. 11 CV_ROC / CV_DET / CV_REPORT with curves: six output buffers, each
+      n + 1 binary64 (the first curve's three rows; CV_REPORT's PR curve in
+      9 .. 11; else 0). CV_ROC / CV_DET / CV_REPORT's score out (3) holds two
+      binary64: the negative and positive totals F, T, or roc_auc and the
+      average precision
   ints (METRICS_CURVE_INTS):
     0 n, 1 k (score columns or classes), 2 the form (CV_AUC: 1 the two inputs
     are caller buffers read in place, 0 copied into program words; CV_AP_OVR:
-    0 average None, 1 macro, 2 weighted; CV_TOP_K: 1 binary), 3 top-k's k,
+    0 average None, 1 macro, 2 weighted; CV_TOP_K: 1 binary; CV_ROC / CV_DET:
+    1 drop_intermediate; CV_REPORT: 1 include the curves), 3 top-k's k,
     4 top-k's normalize, 5 flags (METRICS_CURVE_FLAG_*), 6 7 8 resident store
     slots of the three inputs (-1: host)
   floats (METRICS_CURVE_FLOATS): 0 top-k's binary threshold (binary, k = 1;
@@ -47,6 +61,9 @@ program (auc's x and y are not scanned: the door does not).
 THE RESULT: the result word is 0, CV_RESULT_NOT_MONOTONIC (auc: x is neither
 increasing nor decreasing) or CV_RESULT_ZERO_DIVISION (an average precision's
 fold divides by zero); the score or the per-class scores hold the answer.
+CV_ROC / CV_DET: 0, or CV_RESULT_ZERO_CLASS (a zero total: no curve, count 0).
+CV_REPORT: the CV_REPORT_* bits (ROC one class, the AP fold's zero division,
+no positive class).
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -58,14 +75,15 @@ from core.admitted_values import admitted_values_finite, admitted_weights_word, 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_exp_curve_run import (
-    curve_request_run, top_k_threshold, top_k_reads_scores, CV_PROGRAMS, CV_AUC, CV_AP_BINARY, CV_AP_OVR, CV_TOP_K,
+    curve_request_run, curve_sized_run, top_k_threshold, top_k_reads_scores, CV_PROGRAMS, CV_AUC, CV_AP_BINARY,
+    CV_AP_OVR, CV_TOP_K, CV_ROC, CV_DET, CV_REPORT,
 )
 
 comptime METRICS_CURVE_ABI = "mojolearn.metrics.curves.v1"
 comptime METRICS_CURVE_OPERATION_COUNT = CV_PROGRAMS
 #: Bit 20 of the operation word: the caller admitted the request.
 comptime METRICS_CURVE_OP_ADMITTED = 1048576
-comptime METRICS_CURVE_ADDRESSES = 6
+comptime METRICS_CURVE_ADDRESSES = 12
 comptime METRICS_CURVE_INTS = 9
 comptime METRICS_CURVE_FLOATS = 1
 comptime METRICS_CURVE_FLAG_RANGES = 4
@@ -77,7 +95,7 @@ comptime METRICS_CURVE_FLAG_CODES_ADMITTED = 32
 comptime METRICS_CURVE_FLAG_VALUES_ADMITTED = 64
 
 #: The operation list a later tool reads to generate adapters.
-comptime METRICS_CURVE_OPERATIONS = "0 auc -;1 average_precision_score -;2 average_precision_score -;3 average_precision_score -;4 top_k_accuracy_score threshold"
+comptime METRICS_CURVE_OPERATIONS = "0 auc -;1 average_precision_score -;2 average_precision_score -;3 average_precision_score -;4 top_k_accuracy_score threshold;5 roc_curve -;6 det_curve -;7 ranking_report -"
 
 
 def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -98,8 +116,12 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var form = q[2]
         var topk = q[3]
         var flags = q[5]
+        var sized = program == CV_ROC or program == CV_DET or program == CV_REPORT
+        var outputs = sized and (program != CV_REPORT or form != 0)
         if (n < 0 or k < 0 or not a[3] or not a[5]
-                or (program == CV_AP_OVR and form == 0 and not a[4])):
+                or (program == CV_AP_OVR and form == 0 and not a[4]) or (sized and not a[4])
+                or (outputs and (not a[6] or not a[7] or not a[8]))
+                or (outputs and program == CV_REPORT and (not a[9] or not a[10] or not a[11]))):
             raise Error("RuntimeError: metrics curve entry: the request layout differs")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         var threshold = Float32(f[0])
@@ -119,19 +141,21 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                     if q[6] >= 0 or (n > 0 and not a[0]):
                         raise Error("RuntimeError: metrics curve entry: binary top-k scores must be a host buffer")
                     threshold = top_k_threshold(a[0], n)
+            if sized and n <= 0:
+                raise Error("mojolearn metrics: an empty curve has no thresholds")
         if program != CV_AUC and (flags & METRICS_CURVE_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's flags or codes: a host buffer, range-checked
             # once here (the door's encoders guarantee the range and set the flag).
             if q[7] >= 0 or (n > 0 and not a[1]):
                 raise Error("RuntimeError: metrics curve entry: unadmitted codes must be a host buffer")
-            var hi = 2 if (program == CV_AP_BINARY or (program == CV_TOP_K and form != 0)) else k
+            var hi = 2 if (program == CV_AP_BINARY or sized or (program == CV_TOP_K and form != 0)) else k
             if not admitted_codes_in_range(a[1], n, 0, hi):
                 raise Error("ValueError: metrics curve entry: a label code lies outside [0, " + String(hi) + ")")
         if program != CV_AUC and (flags & METRICS_CURVE_FLAG_VALUES_ADMITTED) == 0:
             # An outside caller's values: host buffers, scanned once here, in
             # parallel (the door admitted them at UNPACK and sets the flag).
             var reads = program != CV_TOP_K or top_k_reads_scores(form != 0, topk)
-            var one = program == CV_AP_BINARY or (program == CV_TOP_K and form != 0)
+            var one = program == CV_AP_BINARY or sized or (program == CV_TOP_K and form != 0)
             if (reads and (q[6] >= 0 or (n > 0 and not a[0]))) or q[8] >= 0:
                 raise Error("RuntimeError: metrics curve entry: unadmitted values must be host buffers")
             if reads and not admitted_values_finite(a[0], n if one else n * k):
@@ -160,7 +184,12 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 slots.append(q[7])
             if has_w:
                 slots.append(q[8])
-        var word = curve_request_run(route, program, a[0], a[1], w, n, k, form, topk, q[4] != 0, threshold, slots,
+        var word: Int
+        if sized:
+            # the counts at a[4]; the six output addresses are words 6 .. 11 of the request
+            word = curve_sized_run(route, program, a[0], a[1], w, n, form, slots, a[3], a[4], aa + 6 * 8)
+        else:
+            word = curve_request_run(route, program, a[0], a[1], w, n, k, form, topk, q[4] != 0, threshold, slots,
                                      a[3], a[4])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         _ = call

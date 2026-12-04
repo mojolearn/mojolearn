@@ -7,7 +7,11 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.arena_prog_run import MetricArenaOwner
 from bindings.family_common_pack import family_array
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_wrap_array
+from bindings.native_array_storage_door import native_array_unfilled
+from bindings.py_cpython_table import cpython_table
+from bindings.py_balanced import py_setitem
+from bindings.optimizer_public_words_unpack import stash_python_error
 
 
 def metric_arena_array(arena: MetricArenaOwner, off: Int, words: Int, shape: PythonObject, typestr: String,
@@ -31,3 +35,42 @@ def metric_f64_array(values: List[Float64], context: PythonObject) raises -> Pyt
                       count=len(values))
         _ = result  # keep the Python object alive through the native copy above
     return result
+
+
+# ---------------------------------------------------------------- sized outputs
+# Lane typed-core-L8, wave 4d (2026-12-04): the rule for an entry output whose
+# length is known only after the run (core/metrics_curve_entry.mojo "SIZED
+# OUTPUTS"). The door allocates each output at its bound with
+# `metric_sized_store` (no fill: the entry writes every kept item), the entry
+# writes the first `count` items and returns `count`, and `metric_prefix_array`
+# keeps those items without copying them again.
+
+
+def metric_sized_store(bound: Int) raises -> PythonObject:
+    """A binary64 array.array of `bound` items for an entry to write (its
+    contents are not initialised; `bound` 0: an empty store)."""
+    return native_array_unfilled("d", bound)
+
+
+def metric_prefix_array(store: PythonObject, bound: Int, count: Int, empty: PythonObject,
+                        context: PythonObject) raises -> PythonObject:
+    """PACK of a sized output: the first `count` of the `bound` binary64
+    items an entry wrote into `store` (`metric_sized_store`), as an owning
+    1-D `<f8` Array. The store is cut in place (CPython's own slice
+    deletion, `store[count:] = empty` with `empty` an empty binary64
+    array.array: the kept items are not copied; the array resizes its block
+    by its own rule) and wrapped, as `metric_arena_array` wrapped its copy."""
+    if count < 0 or count > bound:
+        raise Error("RuntimeError: a sized output's count exceeds its bound")
+    if count < bound:
+        var start = PythonObject(count)
+        var stop = PythonObject(None)
+        var raw = cpython_table()[].PySlice_New(start._obj_ptr, stop._obj_ptr, stop._obj_ptr)
+        _ = start  # alive through the native call above
+        _ = stop
+        if not raw:
+            var failure = stash_python_error()
+            raise failure^
+        var bounds = PythonObject(from_owned=raw)
+        py_setitem(store, bounds, empty)
+    return classical_wrap_array(store, Python.tuple(PythonObject(count)), "<f8", "C", context)
