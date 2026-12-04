@@ -1,43 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
-# UNPACK part of the x_cluster query door (python/mojolearn/_expansion_cluster.py:
-# `_CentersMixin.predict`, `transform` and `score` of MiniBatchKMeans and
-# BisectingKMeans, MeanShift `predict`, BisectingKMeans `predict` (the
-# bisection tree descent) and AffinityPropagation `predict`): the Python
-# reads. The fitted fields and X are read here, once per operation and in the
-# order the Python methods refused them, into the typed stages `CentersQuery`
-# and `BisectQuery`; the resident centers lease and the typed provider calls
-# under GIL release are here too. The number refusals and the request words
-# are RUN's (cluster/cluster_door_run.mojo). PACK and the operator are
-# bindings/cluster_public_native_pack.mojo. Same entry, same inputs: the bits
-# do not move.
+# UNPACK helpers of the x_cluster query door (python/mojolearn/_expansion_cluster.py):
+# `_XCluster._check_fitted` and `_input_like_fit`, the fitted check and the X
+# admission every centers estimator's query makes first, in the order the
+# Python methods refused them. The queries themselves run through the held
+# x_cluster member state (providers/python/member_xcluster_public_door.mojo,
+# lane typed-core-L4 waves 4e and 4f). PACK and the operator are
+# bindings/cluster_public_native_pack.mojo.
 from std.python import Python, PythonObject
-from bindings.py_scalars import builtin_types
-from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family
-from bindings.py_balanced import py_type, py_get, py_fields, py_item
+from bindings.py_balanced import py_type, py_get, py_item
 from bindings.classical_arrays_door import (
-    classical_address, classical_c_bytes, classical_is_f32, classical_c_order,
+    classical_address, classical_is_f32, classical_c_order,
 )
 from core.host_finite_scan import host_all_finite_f32
 from bindings.native_loaded_module_door import NativeModules
 from bindings.perf2_shared_fitted_field_pack import native_fitted_get
-from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable, fitted_freeze
-from bindings.py_cluster_resident import (
-    cres_variant_lookup, cres_variant_store,
-)
-from bindings.kmeans_variants_boundary_door import variants_connection, variants_span
-from bindings.kmeans_variants_resident_boundary_unpack import (
-    VariantsResidentLease, variants_resident_prepare, variants_resident_retire,
-)
-from bindings.native_buffer_address_unpack import native_buffer_address
-from core.kmeans_variants_api import VariantsResultSlot, VARIANTS_CAP_RESIDENT
 from bindings.family_common_unpack import FAMILY_F32P, family_nonfinite
 from bindings.cluster_keys_unpack import cluster_keys
-from cluster.cluster_door_run import (
-    XC_RES_TRANSFORM,
-    cluster_features_text, cluster_query_request,
-    cluster_resident_bytes,
-)
+from cluster.cluster_door_run import cluster_features_text
 
 
 # ------------------------------------------------------------------ helpers
@@ -100,95 +80,10 @@ def _xc_input(mut mods: NativeModules, model: PythonObject, source: PythonObject
 
 
 # ------------------------------------------------------------ centers query
-@fieldwise_init
-struct CentersQuery(Movable):
-    """One centers query as typed values. `x` is the admitted float32 X and
-    `centers` the fitted `cluster_centers_` field, both pinned through the
-    call; `kind` is the XC_RES_* query kind. `empty`: AffinityPropagation
-    fitted no exemplar, so every label is -1 and no entry runs."""
-    var x: PythonObject
-    var centers: PythonObject
-    var n: Int
-    var d: Int
-    var kind: Int
-    var empty: Bool
-
-
-def centers_query_stage(mut mods: NativeModules, model: PythonObject, source: PythonObject, kind: Int,
-                        context: PythonObject, admitted: Bool) raises -> CentersQuery:
-    """`_CentersMixin.predict` / `transform` / `score` and MeanShift
-    `predict`: the fitted check, then X."""
-    var centers = _xc_fitted(mods, model, "cluster_centers_")
-    var x = _xc_input(mods, model, source, context, admitted)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    return CentersQuery(x=x, centers=centers, n=n, d=d, kind=kind, empty=False)
-
-
-# TOMBSTONE: affinity_query_stage (AffinityPropagation predict's door reads) deleted by lane typed-core-L4 wave 4e:
-# providers/python/member_xcluster_public_door.mojo `affinity_public_predict`; recoverable at its parent commit.
-
-
-def centers_resident(model: PythonObject, binding: PythonObject, centers: PythonObject,
-                     features: Int, context: PythonObject) raises -> Optional[VariantsResidentLease]:
-    """The model's resident device copy of `centers` for this binding, minted
-    on the first query when the provider keeps one; None otherwise."""
-    if not fitted_is_freezable(centers, context):
-        return None
-    if not _xc_f32_ready(centers, context) or Int(py=centers.shape[1]) != features:
-        return None
-    var clusters = Int(py=centers.shape[0])
-    var dims: List[Int] = [clusters, features]
-    var connection = variants_connection(binding)
-    var held = cres_variant_lookup(model, binding, centers, connection.provider, dims)
-    if held:
-        return held^
-    if (connection.capabilities & VARIANTS_CAP_RESIDENT) == 0:
-        return None
-    _ = fitted_freeze(centers, context)
-    var lease = variants_resident_prepare(connection.driver, connection.provider, centers,
-        Int(py=classical_address(centers)), clusters, features)
-    # Table and caller each own a lease. Eviction or concurrent replacement
-    # retires only the table's reference, never this active query's handle.
-    cres_variant_store(model, binding, dims^, lease.copy(), cluster_resident_bytes(clusters, features))
-    return lease^
-
-
-def centers_resident_call(mut held: Optional[VariantsResidentLease], stage: CentersQuery, k: Int,
-                          address: Int, mut result: VariantsResultSlot) raises -> Float64:
-    """The resident query on the typed transport: X against the device copy
-    of the centers; labels or distances are written at `address` (0 for
-    score). Returns the inertia sum. The lease is retired here."""
-    var source = variants_span(stage.x)
-    var total = Float64(0)
-    try:
-        with GILReleased(Python()):
-            total = held.value().native[].driver.resident_query(held.value().native[].handle,
-                stage.kind, source.address, stage.n, k, stage.d, address, result)
-    finally:
-        variants_resident_retire(held.take())
-        _ = stage.x
-    return total
-
-
-def centers_query_call(binding: PythonObject, stage: CentersQuery, context: PythonObject,
-                       mut result: VariantsResultSlot) raises -> Int:
-    """The centers query on the typed transport with the centers handed over
-    per call. Returns the cluster count."""
-    var centers = admit_family(stage.centers, 2, "cluster_centers_", context).array
-    var k = Int(py=centers.shape[0])
-    var connection = variants_connection(binding)
-    var center_span = variants_span(centers)
-    var source_span = variants_span(stage.x)
-    var request = cluster_query_request(source_span, center_span, stage.n, k, stage.d, stage.kind)
-    try:
-        with GILReleased(Python()):
-            connection.driver.query(request, stage.kind == XC_RES_TRANSFORM, result)
-    finally:
-        _ = connection.provider
-        _ = centers
-        _ = stage.x
-    return k
+# TOMBSTONE: CentersQuery, centers_query_stage, centers_resident, centers_resident_call, centers_query_call (the
+# `_CentersMixin` door's per-call centers reads, connection, resident-table lookup and typed query) deleted by lane
+# typed-core-L4 wave 4f: providers/python/member_xcluster_public_door.mojo `bisect_public_query` (the held
+# x_cluster member state, its resident centers minted once per state); recoverable at its parent commit.
 
 
 # ------------------------------------------------------- bisection descent

@@ -1,23 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-# RUN part of the x_cluster query door (MiniBatchKMeans / BisectingKMeans
-# predict, transform, score; MeanShift predict; the bisection tree descent;
-# AffinityPropagation predict): typed Mojo only (no Python imports). UNPACK is
-# bindings/cluster_public_native_unpack.mojo, PACK and the operator are
-# bindings/cluster_public_native_pack.mojo. The operation classification, the
-# refusals that compare numbers and the request words are here; UNPACK calls a
-# refusal at the place the compare stood, so the refusal order is unchanged.
-# The numerical work is the typed driver call of core/kmeans_variants_api.mojo
-# (KMeansVariantsDriver).
-from core.kmeans_variants_api import VariantsSpan, VariantsQueryRequest
-from bindings.operation_names_xc import (
-    XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM, XC_OPN_FAMILY_XC_VARIANTS_SCORE,
-)
-
-# The query kinds of the GPU binding's `x_cluster_resident_query`
-# (x_cluster/resident.mojo XC_RES_*).
-comptime XC_RES_PREDICT = 0
-comptime XC_RES_SCORE = 1
-comptime XC_RES_TRANSFORM = 2
+# RUN part of the x_cluster query door: typed Mojo only (no Python imports).
+# The operation classification and the refusals that compare numbers; the
+# queries (MiniBatchKMeans / BisectingKMeans predict, transform, score;
+# MeanShift and AffinityPropagation predict; the bisection tree descent) run
+# through the held x_cluster member state (providers/python/member_xcluster_public_door.mojo).
+# UNPACK helpers: bindings/cluster_public_native_unpack.mojo; PACK and the
+# operator: bindings/cluster_public_native_pack.mojo.
+from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_SCORE
 
 
 # ----------------------------------------------------------- classification
@@ -26,13 +15,10 @@ def cluster_query_variants(operation: Int) -> Bool:
     return operation >= XC_OPN_FAMILY_XC_VARIANTS_PREDICT and operation <= XC_OPN_FAMILY_XC_VARIANTS_SCORE
 
 
-def cluster_query_kind(operation: Int) -> Int:
-    """The query kind of a centers query's leaf code."""
-    if operation == XC_OPN_FAMILY_XC_VARIANTS_PREDICT:
-        return XC_RES_PREDICT
-    if operation == XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM:
-        return XC_RES_TRANSFORM
-    return XC_RES_SCORE
+# TOMBSTONE: XC_RES_PREDICT / XC_RES_SCORE / XC_RES_TRANSFORM (here), cluster_query_kind, cluster_query_request and
+# cluster_resident_bytes (the `_CentersMixin` door's query kind, request and resident-table size) deleted by lane
+# typed-core-L4 wave 4f: the x_cluster member builds VariantsQueryRequest itself and keeps its resident centers per
+# state (x_cluster/resident.mojo keeps its own XC_RES_*); recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- refusals
@@ -58,17 +44,5 @@ def cluster_unknown_code(operation: Int) raises:
     raise Error("RuntimeError: unknown x_cluster operation code " + String(operation))
 
 
-# ------------------------------------------------------------ request words
-def cluster_query_request(source: VariantsSpan, centers: VariantsSpan, n: Int, k: Int, d: Int,
-                          kind: Int) -> VariantsQueryRequest:
-    """The centers query's typed request (score asks for the inertia)."""
-    return VariantsQueryRequest(source, centers, n, k, d, kind == XC_RES_SCORE)
-
-
 # TOMBSTONE: cluster_bisect_request (the BisectingKMeans door's tree-descent request) deleted by lane typed-core-L4
 # wave 4e: the x_cluster member builds BisectPredictRequest itself; recoverable at its parent commit.
-
-
-def cluster_resident_bytes(clusters: Int, features: Int) -> Int:
-    """The float32 bytes a resident centers copy holds on the device."""
-    return clusters * features * 4

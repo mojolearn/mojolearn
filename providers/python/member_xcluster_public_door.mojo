@@ -22,6 +22,12 @@ estimator's x_cluster binding). THE VIEW HOLD (bindings/member_held_view_door.mo
   (`xcluster_member_state`, the old door's reads and refusals) and re-points
   the three fields to the new state's views.
 
+MiniBatchKMeans (lane typed-core-L4 wave 4f; kind 0) the same way: fit /
+fit_predict / fit_transform (`minibatch_public_fit`, the auxiliary words
+lent), partial_fit (`minibatch_public_partial_fit`, MEMBER_OP_PARTIAL_FIT,
+the stream state kept on the model as before), and the centers queries of
+both classes through one hold (`_centers_hold`, no class test).
+
 The plan (member entry, route) is resolved on the estimator's first fit and
 reused from the held owner after it. Bindings: the public lifecycle's
 x_cluster binding (`_mojolearn_x_cluster` or its host image).
@@ -55,7 +61,17 @@ from bindings.py_balanced import py_type
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call
 from bindings.cluster_fit_public_native_unpack import _truthy
-from core.kmeans_variants_api import VARIANTS_CAP_RESIDENT
+from core.kmeans_variants_api import VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN
+from bindings.admitted_family_door import admit_family
+from bindings.kmeans_variants_boundary_door import VariantsAuxiliaryPins
+from bindings.cluster_fit_public_native_unpack import _init_array, _attr_or_none
+from bindings.family_common_unpack import family_is_str
+from bindings.family_common_pack import family_call
+from cluster.cluster_fit_door_run import (
+    minibatch_auto_n_init, minibatch_partial_batch, minibatch_partial_init_size, minibatch_seed_high,
+    minibatch_seed_low,
+)
+from core.member_abi import MEMBER_OP_PARTIAL_FIT
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_EXPORT,
@@ -73,6 +89,13 @@ comptime BISECT_PUBLIC_FIT_TRANSFORM = 2
 comptime BISECT_PUBLIC_PREDICT = 0
 comptime BISECT_PUBLIC_TRANSFORM = 1
 comptime BISECT_PUBLIC_SCORE = 2
+# `_CentersMixin.predict` (MiniBatchKMeans: the nearest center), lane typed-core-L4 wave 4f.
+comptime CENTERS_PUBLIC_PREDICT = 3
+comptime _KIND_MINIBATCH = 0
+# What `_minibatch_pack_views` publishes: a fit's attributes, a partial step's, or (an import) cluster_centers_ only.
+comptime _MB_PACK_FIT = 0
+comptime _MB_PACK_PARTIAL = 1
+comptime _MB_PACK_IMPORT = 2
 
 
 def _xc_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject, kind: Int, centroid: Bool,
@@ -231,28 +254,51 @@ def bisect_public_fit(model: PythonObject, binding: PythonObject, source: Python
     return model
 
 
-def _bisect_hold(model: PythonObject, binding: PythonObject, context: PythonObject) raises -> MemberHeldView:
-    """UNPACK of THE VIEW HOLD: the held state while cluster_centers_,
-    _tree_centers and tree_nodes_ are still its views; else the fields
-    imported ONCE into a new state (`xcluster_member_state`: the old door's
-    reads of the three fields, with their refusals), kept, and the three
-    fields re-pointed to its views."""
+def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObject,
+    tree_predict: Bool) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD shared by the centers estimators' queries
+    (MiniBatchKMeans predict / transform / score, BisectingKMeans predict /
+    transform / score; lane typed-core-L4 wave 4f): the held state while
+    cluster_centers_, _tree_centers and tree_nodes_ are still its views (a
+    MiniBatchKMeans state holds -1 for the two tree fields it does not
+    have); else the fields imported ONCE into a new state, kept, and
+    re-pointed to its views. The import is the BisectingKMeans tree state
+    (kind 1, `xcluster_member_state`: the old door's reads of the three
+    fields, with their refusals) when both tree fields are there or the
+    query is the tree descent (`tree_predict`: a missing tree is refused
+    there, as before, and never answered by a centers-only state); else a
+    centers state (kind 0, the old `_CentersMixin` door's one read of
+    cluster_centers_), so a BisectingKMeans' transform and score do not need
+    the tree, as the old door did not."""
     var fields = py_fields(model)
     var centers = py_get(fields, PythonObject("cluster_centers_"), PythonObject(None))
     var views: List[Int] = [_xc_field_address(centers),
         _xc_field_address(py_get(fields, PythonObject("_tree_centers"), PythonObject(None))),
         _xc_field_address(py_get(fields, PythonObject("tree_nodes_"), PythonObject(None)))]
-    var held = member_held_view(model, binding, context, views, List[Float64]())
-    if held.published:
-        return held^
+    var has_tree = views[1] >= 0 and views[2] >= 0
+    if has_tree or not tree_predict:
+        var hit = member_held_view(model, binding, context, views, List[Float64]())
+        if hit.published:
+            return hit^
+    var held = MemberHeldView()
+    var kind = _KIND_BISECT if (has_tree or tree_predict) else _KIND_MINIBATCH
     var pins = PythonObject(None)
-    var plan = _xc_public_plan(model, binding, context, _KIND_BISECT, False, pins)
+    var plan = _xc_public_plan(model, binding, context, kind, False, pins)
     # A query reads n_clusters (the centers' rows) only; the other words are NEW's admissible defaults.
     var clusters = Int(py=centers.shape[0]) if centers is not None else 1
-    var params: List[Float64] = [Float64(_KIND_BISECT), Float64(clusters), 1.0, 1.0, 1.0, 0.0, 0.0, 0.0]
-    plan.params = params^
+    if kind == _KIND_BISECT:
+        var params: List[Float64] = [Float64(_KIND_BISECT), Float64(clusters), 1.0, 1.0, 1.0, 0.0, 0.0, 0.0]
+        plan.params = params^
+    else:
+        var params: List[Float64] = [Float64(_KIND_MINIBATCH), Float64(clusters), 0.0, 1.0, 1.0, 0.0, 0.0, 1.0,
+            -1.0, 0.0, 0.0]
+        plan.params = params^
     var state = xcluster_member_state(model, fields, context, PythonObject(None), plan)
-    var owner = _bisect_pack_views(model, context, plan, state, binding, pins, False)
+    var owner: PythonObject
+    if kind == _KIND_BISECT:
+        owner = _bisect_pack_views(model, context, plan, state, binding, pins, False)
+    else:
+        owner = _minibatch_pack_views(model, context, plan, state, binding, pins, _MB_PACK_IMPORT)
     held.plan = plan^
     held.state = state
     held.keeper = owner
@@ -262,17 +308,20 @@ def _bisect_hold(model: PythonObject, binding: PythonObject, context: PythonObje
 
 def bisect_public_query(model: PythonObject, binding: PythonObject, source: PythonObject, query: Int,
     context: PythonObject, admitted: Bool) raises -> PythonObject:
-    """`BisectingKMeans.predict` (int32 labels by the tree descent),
-    `transform` (float32 distances to the leaf centers) or `score` (minus the
-    inertia, a Python float), RUN by the held member state. The old door's
-    fitted check and X admission first (`admitted`: X is the public
-    lifecycle's admitted float32 snapshot, no second scan)."""
+    """`BisectingKMeans.predict` (int32 labels by the tree descent,
+    BISECT_PUBLIC_PREDICT) and the centers queries of both centers estimators
+    (`_CentersMixin.predict` of MiniBatchKMeans, `transform`: float32
+    distances to the (leaf) centers, `score`: minus the inertia, a Python
+    float), RUN by the held member state: no class test, the hold tells the
+    states apart. The old door's fitted check and X admission first
+    (`admitted`: X is the public lifecycle's admitted float32 snapshot, no
+    second scan)."""
     var mods = NativeModules()
     _ = _xc_fitted(mods, model, "cluster_centers_")
     var x = _xc_input(mods, model, source, context, admitted)
     var n = Int(py=x.shape[0])
     var d = Int(py=x.shape[1])
-    var held = _bisect_hold(model, binding, context)
+    var held = _centers_hold(model, binding, context, query == BISECT_PUBLIC_PREDICT)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
     var destination = PythonObject(None)
@@ -297,6 +346,302 @@ def bisect_public_query(model: PythonObject, binding: PythonObject, source: Pyth
     if query == BISECT_PUBLIC_SCORE:
         return PythonObject(call.value)
     return destination
+
+
+# ---------------------------------------------------------------- MiniBatchKMeans
+def _minibatch_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, pins: PythonObject, mode: Int) raises -> PythonObject:
+    """PACK AS VIEWS (lane typed-core-L4 wave 4f): hand `state` to the
+    estimator's held owner (one record write) and point cluster_centers_ at a
+    view of its centers block (frozen on an image that keeps the centers
+    resident, as the old door froze it at its first resident query).
+    `_MB_PACK_FIT`: also counts_ and labels_ (views), inertia_, n_steps_,
+    n_iter_, fit_loop_ and n_features_in_ in `minibatch_fit`'s order;
+    `_MB_PACK_PARTIAL`: counts_, labels_, inertia_, _partial_state, n_steps_
+    (the previous + 1) and n_features_in_ in `minibatch_partial_fit`'s order;
+    `_MB_PACK_IMPORT`: cluster_centers_ only. Returns the owner."""
+    var call = MemberCall(plan.route, state)
+    var centers_address = 0
+    var k = 0
+    var d = 0
+    var counts_address = 0
+    var m = 0
+    var labels_address = 0
+    var n = 0
+    var inertia = Float64(0)
+    var steps = 0
+    var iterations = 0
+    var step0 = Float64(0)
+    var step1 = Float64(0)
+    var step2 = Float64(0)
+    try:
+        _xc_export(plan, call, MEMBER_BLOCK_FAMILY)
+        centers_address = call.dst.data
+        k = call.dst.rows
+        d = call.dst.cols
+        if mode != _MB_PACK_IMPORT:
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 4)
+            counts_address = call.dst.data
+            m = call.dst.cols
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 1)
+            labels_address = call.dst.data
+            n = call.dst.cols
+            _xc_export(plan, call, MEMBER_BLOCK_SCALARS)
+            var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+            inertia = scalars[0]
+            steps = Int(scalars[1])
+            iterations = Int(scalars[2])
+            # The step block (x_cluster/xcluster_member.mojo FAMILY + 45): fit [loop steps, loop ms]; a partial
+            # step [stream high word, low word, steps since the last reassignment].
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 45)
+            var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+            step0 = words[0]
+            step1 = words[1]
+            if mode == _MB_PACK_PARTIAL:
+                step2 = words[2]
+    except error:
+        member_free(plan, call)
+        raise error^
+    # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict, transform and score read it): a view, compared; the two
+    # tree fields a MiniBatchKMeans does not have are compared as -1 (`_centers_hold`). counts_ -> FAMILY + 4 and
+    # labels_ -> FAMILY + 1: views no query reads, not compared (partial_fit reads counts_ from the field, as the
+    # old door did). The scalars and the step words: copied attributes no query reads.
+    var views: List[Int] = [centers_address, -1, -1]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
+    _set(model, "cluster_centers_", member_family_view(owner, centers_address, k, d, "<f4", frozen, context))
+    if mode == _MB_PACK_IMPORT:
+        return owner
+    _set(model, "counts_", member_family_view(owner, counts_address, m, 0, "<f4", False, context))
+    _set(model, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context))
+    _set(model, "inertia_", PythonObject(inertia))
+    if mode == _MB_PACK_FIT:
+        _set(model, "n_steps_", PythonObject(steps))
+        _set(model, "n_iter_", PythonObject(iterations))
+        # `fit_loop_` (lane ab-loop-mode): (mini-batch steps, step loop milliseconds); not saved in the archive.
+        _set(model, "fit_loop_", Python.tuple(PythonObject(Int(step0)), PythonObject(step1)))
+    else:
+        _set(model, "_partial_state", Python.tuple(Python.tuple(PythonObject(Int(step0)), PythonObject(Int(step1))),
+            PythonObject(Int(step2))))
+        var before = family_call(native_loaded_module("builtins").getattr, model, PythonObject("n_steps_"),
+                             PythonObject(0))
+        _set(model, "n_steps_", family_call(native_loaded_module("operator").add, before, PythonObject(1)))
+    _set(model, "n_features_in_", PythonObject(d))
+    return owner
+
+
+def minibatch_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject, sample_weight: PythonObject,
+    output: Int, context: PythonObject) raises -> PythonObject:
+    """`MiniBatchKMeans.fit(X, sample_weight)` (`output` BISECT_PUBLIC_FIT:
+    the model), `fit_predict` (the labels_ view) or `fit_transform` (the
+    fitted rows' distances to the centers, written by the fit call: no
+    second admission of X). UNPACK in `minibatch_fit_stage`'s order and words
+    (the plan first: its capabilities decide who refuses a non-finite X, as
+    the old door connected first; X, n_clusters, sample_weight, init,
+    n_init, max_no_improvement, max_iter, batch_size, init_size,
+    random_state, the auxiliary words, tol, reassignment_ratio); the
+    auxiliary words (explicit starting centers, then the weights; a single
+    part borrowed) LENT to the fit (MEMBER_SEEDS_LENT: no copy into the
+    words); a NEW member state fitted with the GIL released; PACK as views."""
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_MINIBATCH, False, pins)
+    var x: PythonObject
+    if (plan.route.flags & VARIANTS_CAP_DEVSCAN) != 0:
+        x = admit_family(source, 2, "X", context).array
+    else:
+        x = _f32(source, "X", context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var k = Int(py=_int(_attr(model, "n_clusters")))
+    cluster_rows_cover(k, n)
+    var weights = _weights(sample_weight, n, context)
+    var has_weights = weights is not None
+    var init = _attr(model, "init")
+    var init_arr = PythonObject(None)
+    var has_init = False
+    var init_random = False
+    if family_is_str(init):
+        if not _one_of(init, "k-means++", "random"):
+            raise Error("init must be 'k-means++', 'random' or an array, got " + family_repr(init))
+        init_random = _eq(init, PythonObject("random"))
+    else:
+        init_arr = _init_array(init, k, d, context)
+        has_init = True
+    var n_init_field = _attr(model, "n_init")
+    var n_init: Int
+    if _eq(n_init_field, PythonObject("auto")):
+        n_init = minibatch_auto_n_init(has_init, init_random)
+    else:
+        n_init = Int(py=_int(n_init_field))
+    cluster_n_init_positive(n_init)
+    var mni_field = _attr(model, "max_no_improvement")
+    var mni = PythonObject(-1) if mni_field is None else _int(mni_field)
+    var max_iter = _int(_attr(model, "max_iter"))
+    var batch_size = _int(_attr(model, "batch_size"))
+    var init_size_field = _attr(model, "init_size")
+    var init_size = PythonObject(0) if init_size_field is None else _int(init_size_field)
+    var seed = _seed(_attr(model, "random_state"))
+    var parts: List[PythonObject] = [init_arr, weights]
+    var auxiliary = VariantsAuxiliaryPins(parts, context)
+    var tolerance = Float64(py=_float(_attr(model, "tol")))
+    var ratio = Float64(py=_float(_attr(model, "reassignment_ratio")))
+    # Word [2]: 2 explicit starting centers (lent in the auxiliary words), 1 'random', 0 'k-means++'.
+    var init_word = 2.0 if has_init else (1.0 if init_random else 0.0)
+    var words: List[Float64] = [Float64(_KIND_MINIBATCH), Float64(k), init_word, Float64(n_init),
+        Float64(Int(py=max_iter)), tolerance, bitcast[DType.float64](Int64(seed)), Float64(Int(py=batch_size)),
+        Float64(Int(py=mni)), Float64(Int(py=init_size)), ratio]
+    plan.params = words^
+    var distances = PythonObject(None)
+    if output == BISECT_PUBLIC_FIT_TRANSFORM:
+        distances = family_array(Python.tuple(n, k), "<f4", context)
+    var weight_span = variants_span(weights)
+    var aux = auxiliary.plan.span()
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        if has_weights:
+            call.weights = MemberMatrix(weight_span.address, n, 1)
+        if aux.count > 0:
+            call.y = MemberMatrix(aux.address, 1, aux.count)
+        call.flags = MEMBER_SEEDS_LENT
+        if output == BISECT_PUBLIC_FIT_TRANSFORM:
+            call.dst = MemberMatrix(Int(py=classical_address(distances)), n, k)
+            call.fit_output = MEMBER_OP_TRANSFORM
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X, weights, starting centers and auxiliary words stay alive through the fit above.
+    _ = x
+    _ = weights
+    _ = init_arr
+    _ = len(auxiliary.owners)
+    _ = _minibatch_pack_views(model, context, plan, call.state, binding, pins, _MB_PACK_FIT)
+    if output == BISECT_PUBLIC_FIT_TRANSFORM:
+        return distances
+    if output == BISECT_PUBLIC_FIT_PREDICT:
+        return _attr(model, "labels_")
+    return model
+
+
+def minibatch_public_partial_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
+    sample_weight: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`MiniBatchKMeans.partial_fit(X, sample_weight)`: one step on all of
+    X; the random stream and the reassignment counter carry over on the
+    model. UNPACK is the old door's `minibatch_partial_stage`, read for read
+    (the stream state a first step, or the first step after `fit`, starts
+    from is written to the model between the reads, where the Python method
+    wrote it; the auxiliary words are the first step's starting centers or
+    the model's current cluster_centers_ and counts_, then the weights, laid
+    out as before). The plan is the held one (the old door connected per
+    call); a NEW member state takes the step (MEMBER_OP_PARTIAL_FIT, the
+    auxiliary words LENT, nine step words) with the GIL released; PACK as
+    views (the old door copied centers, counts and labels into new arrays)."""
+    var x = _f32(source, "X", context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var k = Int(py=_int(_attr(model, "n_clusters")))
+    var first = _attr_or_none(model, "cluster_centers_") is None
+    if not first and not Bool(py=family_call(native_loaded_module("builtins").hasattr, model,
+                                         PythonObject("_partial_state"))):
+        # a model from fit(): continue from its centers and counts, as sklearn
+        var n0 = minibatch_partial_batch(Int(py=_int(_attr(model, "batch_size"))), n)
+        _set(model, "_partial_batch", PythonObject(n0))
+        _set(model, "_partial_init", Python.tuple(PythonObject(0), PythonObject(0)))
+        var seed0 = _seed(_attr(model, "random_state"))
+        _set(model, "_partial_state",
+             Python.tuple(Python.tuple(PythonObject(minibatch_seed_high(seed0)),
+                                       PythonObject(minibatch_seed_low(seed0))), PythonObject(0)))
+    if not first:
+        var fitted = _attr(model, "n_features_in_")
+        if _truthy(family_call(native_loaded_module("operator").ne, PythonObject(d), fitted)):
+            raise Error("X has " + String(d) + " features, MiniBatchKMeans was fitted with " + family_str(fitted))
+    var parts = List[PythonObject]()
+    var mode = PythonObject(0)
+    var init_size = PythonObject(0)
+    var batch = PythonObject(0)
+    var state0 = PythonObject(0)
+    var state1 = PythonObject(0)
+    var since = PythonObject(0)
+    if first:
+        cluster_rows_cover(k, n)
+        var batch_eff = minibatch_partial_batch(Int(py=_int(_attr(model, "batch_size"))), n)
+        var size_field = _attr(model, "init_size")
+        var explicit = size_field is not None
+        var size = minibatch_partial_init_size(explicit, Int(py=_int(size_field)) if explicit else 0,
+                                               batch_eff, k, n)
+        var init = _attr(model, "init")
+        var code: Int
+        if family_is_str(init):
+            if not _one_of(init, "k-means++", "random"):
+                raise Error("init must be 'k-means++', 'random' or an array, got " + family_repr(init))
+            code = 0 if _eq(init, PythonObject("k-means++")) else 1
+        else:
+            parts.append(_init_array(init, k, d, context))
+            code = 2
+        var seed = _seed(_attr(model, "random_state"))
+        state0 = PythonObject(minibatch_seed_high(seed))
+        state1 = PythonObject(minibatch_seed_low(seed))
+        since = PythonObject(0)
+        mode = PythonObject(code)
+        init_size = PythonObject(size)
+        batch = PythonObject(batch_eff)
+        _set(model, "_partial_batch", batch)
+        _set(model, "_partial_init", Python.tuple(mode, init_size))
+        _set(model, "n_steps_", PythonObject(0))
+    else:
+        var pinit = _attr(model, "_partial_init")
+        mode = pinit[0]
+        init_size = pinit[1]
+        batch = _attr(model, "_partial_batch")
+        var pstate = _attr(model, "_partial_state")
+        var stream = pstate[0]
+        since = pstate[1]
+        state0 = stream[0]
+        state1 = stream[1]
+        parts.append(_attr(model, "cluster_centers_"))
+        parts.append(_attr(model, "counts_"))
+    parts.append(_weights(sample_weight, n, context))
+    # Builtin int admission keeps the old order; native narrowing remains after the auxiliary and float reads.
+    var init_mode_word = _int(mode)
+    var init_size_word = _int(init_size)
+    var batch_word = _int(batch)
+    var since_word = _int(since)
+    var hi_word = _int(state0)
+    var lo_word = _int(state1)
+    var auxiliary = VariantsAuxiliaryPins(parts, context)
+    var ratio = Float64(py=_float(_attr(model, "reassignment_ratio")))
+    var step: List[Float64] = [1.0 if first else 0.0, Float64(Int(py=init_mode_word)), Float64(Int(py=init_size_word)),
+        Float64(Int(py=batch_word)), Float64(Int(py=since_word)), Float64(Int(py=hi_word)), Float64(Int(py=lo_word)),
+        1.0 if sample_weight is not None else 0.0, ratio]
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_MINIBATCH, False, pins)
+    # A step reads n_clusters (word [1]) only; the other words are NEW's admissible defaults.
+    var words: List[Float64] = [Float64(_KIND_MINIBATCH), Float64(k), 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, -1.0, 0.0, 0.0]
+    plan.params = words^
+    var aux = auxiliary.plan.span()
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        if aux.count > 0:
+            call.y = MemberMatrix(aux.address, 1, aux.count)
+        call.params = Int(step.unsafe_ptr())
+        call.param_count = len(step)
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_PARTIAL_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X, auxiliary words, their arrays and the step words stay alive through the step above.
+    _ = x
+    _ = len(parts)
+    _ = len(auxiliary.owners)
+    _ = len(step)
+    _ = _minibatch_pack_views(model, context, plan, call.state, binding, pins, _MB_PACK_PARTIAL)
+    return model
 
 
 # ---------------------------------------------------------------- MeanShift

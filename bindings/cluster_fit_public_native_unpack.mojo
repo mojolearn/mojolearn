@@ -12,7 +12,6 @@
 # same order: the bits do not move.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family, admit_family_weights
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.native_loaded_module_door import native_loaded_module
@@ -21,33 +20,14 @@ from bindings.py_balanced import py_call, py_type, py_contains, py_setattr, py_i
 from bindings.family_common_unpack import (
     family_repr,
     family_str,
-    family_is_str,
-    family_isinstance,
     family_nonfinite,
     family_shape_repr,
 )
 from bindings.family_common_pack import family_call
-from bindings.py_cluster_resident import CRES_X_CLUSTER, cres_forget
-from core.kmeans_variants_api import VariantsSpan, VariantsResultSlot, VARIANTS_CAP_DEVSCAN
-from core.kmeans_variants_plan import MiniBatchStreamState
-from core.cluster_centroid_fit_api import CentroidFitResultSlot
 from core.optics_fit_api import OpticsMetric
-from core.affinity_preference_plan import AffinityPreferencePlan
-from bindings.affinity_preference_boundary_door import affinity_preference_prepare
 from bindings.cluster_keys_unpack import cluster_keys
-from bindings.cluster_centroid_fit_boundary_door import centroid_fit_connection
-from bindings.kmeans_variants_boundary_door import (
-    KMeansVariantsConnection, VariantsAuxiliaryPins, variants_connection, variants_span,
-)
-from bindings.cluster_pending_error_unpack import _pending_text, _drop_pending
 from cluster.cluster_fit_door_run import (
-    cluster_rows_cover, cluster_n_init_positive,
-    minibatch_auto_n_init, minibatch_fit_request, minibatch_partial_batch, minibatch_partial_init_size,
-    minibatch_seed_high, minibatch_seed_low, minibatch_partial_request,
-    meanshift_seed_features, meanshift_bandwidth_refused,
     optics_minkowski_refused, optics_minkowski_metric, optics_euclidean_metric,
-    affinity_damping_refused, affinity_iterations_positive, affinity_similarity_square,
-    affinity_preference_rows,
 )
 
 
@@ -92,12 +72,10 @@ def _set(model: PythonObject, var name: String, value: PythonObject) raises:
     """`setattr(model, name, value)`: PACK's publication of one fitted
     attribute. It is defined here because `partial_fit` writes its stream
     state between its reads (minibatch_partial_stage), exactly where the
-    Python method did. A fit storing new `cluster_centers_`
-    releases the model's resident device copy of the old ones at once
-    (bindings/cluster_resident_table_run.mojo, N024); the next query uploads
-    the new object once."""
-    if name == "cluster_centers_":
-        cres_forget(model, CRES_X_CLUSTER)
+    Python method did. (lane typed-core-L4 wave 4f: the resident-table
+    forget of a new `cluster_centers_` is gone with the table's x_cluster
+    entries: each member state releases its own resident centers when the
+    held owner lets it go; no per-set name compare or table lookup.)"""
     py_setattr(model, name^, value)
 
 
@@ -197,236 +175,8 @@ def _optics_metric(model: PythonObject, context: PythonObject) raises -> OpticsM
 
 
 # ---------------------------------------------------------------- MiniBatchKMeans
-@fieldwise_init
-struct MiniBatchFit(Movable):
-    """`MiniBatchKMeans.fit(X, sample_weight)` as typed values. `x` is the
-    admitted float32 X; `auxiliary` owns the explicit initial centers and the
-    sample weights as float32 words and pins their admitted arrays; `init`
-    and `weights` are those arrays (None when absent), pinned through the
-    fit. `scan_input`: the entry refuses a non-finite X on the device."""
-    var x: PythonObject
-    var init: PythonObject
-    var weights: PythonObject
-    var auxiliary: VariantsAuxiliaryPins
-    var n: Int
-    var d: Int
-    var k: Int
-    var max_iter: Int
-    var batch_size: Int
-    var max_no_improvement: Int
-    var init_size: Int
-    var n_init: Int
-    var has_init: Bool
-    var seed: Int
-    var init_random: Bool
-    var has_weights: Bool
-    var scan_input: Bool
-    var tolerance: Float64
-    var reassignment_ratio: Float64
-
-
-def minibatch_fit_stage(model: PythonObject, source: PythonObject, sample_weight: PythonObject,
-                        capabilities: Int, context: PythonObject) raises -> MiniBatchFit:
-    """The reads of `MiniBatchKMeans.fit`, in its order: X, n_clusters,
-    sample_weight, init, n_init, max_no_improvement, max_iter, batch_size,
-    init_size, random_state, the auxiliary words, tol, reassignment_ratio.
-    `capabilities` is the connected provider's: with VARIANTS_CAP_DEVSCAN the
-    finite refusal of X is the entry's."""
-    var devscan = (capabilities & VARIANTS_CAP_DEVSCAN) != 0
-    var x: PythonObject
-    if devscan:
-        x = admit_family(source, 2, "X", context).array
-    else:
-        x = _f32(source, "X", context)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var k = Int(py=_int(_attr(model, "n_clusters")))
-    cluster_rows_cover(k, n)
-    var weights = _weights(sample_weight, n, context)
-    var has_weights = weights is not None
-    var init = _attr(model, "init")
-    var init_arr = PythonObject(None)
-    var has_init = False
-    var init_random = False
-    if family_is_str(init):
-        if not _one_of(init, "k-means++", "random"):
-            raise Error("init must be 'k-means++', 'random' or an array, got " + family_repr(init))
-        init_random = _eq(init, PythonObject("random"))
-    else:
-        init_arr = _init_array(init, k, d, context)
-        has_init = True
-    var n_init_field = _attr(model, "n_init")
-    var n_init: Int
-    if _eq(n_init_field, PythonObject("auto")):
-        n_init = minibatch_auto_n_init(has_init, init_random)
-    else:
-        n_init = Int(py=_int(n_init_field))
-    cluster_n_init_positive(n_init)
-    var mni_field = _attr(model, "max_no_improvement")
-    var mni = PythonObject(-1) if mni_field is None else _int(mni_field)
-    var max_iter = _int(_attr(model, "max_iter"))
-    var batch_size = _int(_attr(model, "batch_size"))
-    var init_size_field = _attr(model, "init_size")
-    var init_size = PythonObject(0) if init_size_field is None else _int(init_size_field)
-    var seed = _seed(_attr(model, "random_state"))
-    var parts: List[PythonObject] = [init_arr, weights]
-    var auxiliary = VariantsAuxiliaryPins(parts, context)
-    var tolerance = _float(_attr(model, "tol"))
-    var ratio = _float(_attr(model, "reassignment_ratio"))
-    # Preserve native-word narrowing after auxiliary and float admission.
-    return MiniBatchFit(x=x, init=init_arr, weights=weights, auxiliary=auxiliary^, n=n, d=d, k=k,
-                        max_iter=Int(py=max_iter), batch_size=Int(py=batch_size),
-                        max_no_improvement=Int(py=mni), init_size=Int(py=init_size), n_init=n_init,
-                        has_init=has_init, seed=seed, init_random=init_random, has_weights=has_weights,
-                        scan_input=devscan, tolerance=Float64(py=tolerance),
-                        reassignment_ratio=Float64(py=ratio))
-
-
-def minibatch_fit_call(connection: KMeansVariantsConnection, stage: MiniBatchFit,
-                       mut result: VariantsResultSlot) raises:
-    """The mini-batch entry on the typed transport, the GIL released around
-    it. The entry's own non-finite refusal of X (`scan_input`) is restated
-    in the public wording."""
-    var source_span = variants_span(stage.x)
-    var request = minibatch_fit_request(source_span, stage.auxiliary.plan.span(), stage.n, stage.d, stage.k,
-        stage.max_iter, stage.batch_size, stage.max_no_improvement, stage.init_size, stage.n_init,
-        stage.has_init, stage.seed, stage.init_random, stage.has_weights, stage.scan_input, stage.tolerance,
-        stage.reassignment_ratio)
-    try:
-        with GILReleased(Python()):
-            connection.driver.minibatch_fit(request, result)
-    except error:
-        if stage.scan_input and _pending_text(error).find("contains NaN or infinity") >= 0:
-            _drop_pending()
-            raise Error("mojolearn: X contains NaN or infinity")
-        raise Error(String(error))
-    finally:
-        _ = connection.provider
-        _ = len(stage.auxiliary.owners)  # the auxiliary words and their arrays outlive the entry
-        _ = stage.x
-        _ = stage.init
-        _ = stage.weights
-
-
-@fieldwise_init
-struct MiniBatchPartial(Movable):
-    """One `MiniBatchKMeans.partial_fit(X, sample_weight)` step as typed
-    values. `x` is the admitted float32 X; `auxiliary` owns the centers,
-    counts and weights as float32 words; `parts` are their arrays, pinned
-    through the step; `state` is the carried random stream and reassignment
-    counter."""
-    var x: PythonObject
-    var parts: List[PythonObject]
-    var auxiliary: VariantsAuxiliaryPins
-    var n: Int
-    var d: Int
-    var k: Int
-    var first: Bool
-    var state: MiniBatchStreamState
-    var has_weights: Bool
-    var reassignment_ratio: Float64
-
-
-def minibatch_partial_stage(model: PythonObject, source: PythonObject, sample_weight: PythonObject,
-                            context: PythonObject) raises -> MiniBatchPartial:
-    """The reads of `partial_fit`, in its order. The stream state a first
-    step (or the first step after `fit`) starts from is written to the model
-    between the reads, where the Python method wrote it."""
-    var x = _f32(source, "X", context)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var k = Int(py=_int(_attr(model, "n_clusters")))
-    var first = _attr_or_none(model, "cluster_centers_") is None
-    if not first and not Bool(py=family_call(native_loaded_module("builtins").hasattr, model,
-                                             PythonObject("_partial_state"))):
-        # a model from fit(): continue from its centers and counts, as sklearn
-        var n0 = minibatch_partial_batch(Int(py=_int(_attr(model, "batch_size"))), n)
-        _set(model, "_partial_batch", PythonObject(n0))
-        _set(model, "_partial_init", Python.tuple(PythonObject(0), PythonObject(0)))
-        var seed0 = _seed(_attr(model, "random_state"))
-        _set(model, "_partial_state",
-             Python.tuple(Python.tuple(PythonObject(minibatch_seed_high(seed0)),
-                                       PythonObject(minibatch_seed_low(seed0))), PythonObject(0)))
-    if not first:
-        var fitted = _attr(model, "n_features_in_")
-        if _truthy(family_call(native_loaded_module("operator").ne, PythonObject(d), fitted)):
-            raise Error("X has " + String(d) + " features, MiniBatchKMeans was fitted with " + family_str(fitted))
-    var parts = List[PythonObject]()
-    var mode = PythonObject(0)
-    var init_size = PythonObject(0)
-    var batch = PythonObject(0)
-    var state0 = PythonObject(0)
-    var state1 = PythonObject(0)
-    var since = PythonObject(0)
-    if first:
-        cluster_rows_cover(k, n)
-        var batch_eff = minibatch_partial_batch(Int(py=_int(_attr(model, "batch_size"))), n)
-        var size_field = _attr(model, "init_size")
-        var explicit = size_field is not None
-        var size = minibatch_partial_init_size(explicit, Int(py=_int(size_field)) if explicit else 0,
-                                               batch_eff, k, n)
-        var init = _attr(model, "init")
-        var code: Int
-        if family_is_str(init):
-            if not _one_of(init, "k-means++", "random"):
-                raise Error("init must be 'k-means++', 'random' or an array, got " + family_repr(init))
-            code = 0 if _eq(init, PythonObject("k-means++")) else 1
-        else:
-            parts.append(_init_array(init, k, d, context))
-            code = 2
-        var seed = _seed(_attr(model, "random_state"))
-        state0 = PythonObject(minibatch_seed_high(seed))
-        state1 = PythonObject(minibatch_seed_low(seed))
-        since = PythonObject(0)
-        mode = PythonObject(code)
-        init_size = PythonObject(size)
-        batch = PythonObject(batch_eff)
-        _set(model, "_partial_batch", batch)
-        _set(model, "_partial_init", Python.tuple(mode, init_size))
-        _set(model, "n_steps_", PythonObject(0))
-    else:
-        var pinit = _attr(model, "_partial_init")
-        mode = pinit[0]
-        init_size = pinit[1]
-        batch = _attr(model, "_partial_batch")
-        var pstate = _attr(model, "_partial_state")
-        var words = pstate[0]
-        since = pstate[1]
-        state0 = words[0]
-        state1 = words[1]
-        parts.append(_attr(model, "cluster_centers_"))
-        parts.append(_attr(model, "counts_"))
-    parts.append(_weights(sample_weight, n, context))
-    # Builtin int admission keeps the old order; native narrowing remains
-    # after auxiliary/float preparation, as in the former compiled binding.
-    var init_mode_word = _int(mode)
-    var init_size_word = _int(init_size)
-    var batch_word = _int(batch)
-    var since_word = _int(since)
-    var hi_word = _int(state0)
-    var lo_word = _int(state1)
-    var auxiliary = VariantsAuxiliaryPins(parts, context)
-    var ratio = _float(_attr(model, "reassignment_ratio"))
-    var state = MiniBatchStreamState(Int(py=init_mode_word), Int(py=init_size_word), Int(py=batch_word),
-        Int(py=since_word), Int(py=hi_word), Int(py=lo_word))
-    return MiniBatchPartial(x=x, parts=parts^, auxiliary=auxiliary^, n=n, d=d, k=k, first=first,
-                            state=state.copy(), has_weights=sample_weight is not None,
-                            reassignment_ratio=Float64(py=ratio))
-
-
-def minibatch_partial_call(binding: PythonObject, stage: MiniBatchPartial,
-                           mut result: VariantsResultSlot) raises:
-    """One mini-batch step on the typed transport, the GIL released around
-    it."""
-    var connection = variants_connection(binding)
-    var source_span = variants_span(stage.x)
-    var request = minibatch_partial_request(source_span, stage.auxiliary.plan.span(), stage.n, stage.d,
-        stage.k, stage.first, stage.state, stage.has_weights, stage.reassignment_ratio)
-    try:
-        with GILReleased(Python()):
-            connection.driver.minibatch_partial(request, result)
-    finally:
-        _ = connection.provider
-        _ = len(stage.auxiliary.owners)  # the auxiliary words and their arrays outlive the entry
-        _ = len(stage.parts)
-        _ = stage.x
+# TOMBSTONE: MiniBatchFit, minibatch_fit_stage, minibatch_fit_call, MiniBatchPartial, minibatch_partial_stage,
+# minibatch_partial_call (the MiniBatchKMeans door's fit and partial_fit UNPACK and typed calls) deleted by lane
+# typed-core-L4 wave 4f: providers/python/member_xcluster_public_door.mojo `minibatch_public_fit` and
+# `minibatch_public_partial_fit` read in this order and run through the x_cluster member (kind 0); recoverable at its
+# parent commit.
