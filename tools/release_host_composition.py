@@ -377,7 +377,13 @@ def inspect_build(root, lenders=()):
                     matches = [p for p in matches if len(restored) == 1 and any(
                         len(r) == 2 and r[0] == cache['key'] and r[1] == restored[0]
                         for r in _tsv(witness(p.parent/'hot_sha256.tsv')))]
-            require(len(matches) == 1, 'Missing or ambiguous original host shard')
+            # the detail names the group, key and every receipt found: on e53f127be5 the owner leg's records lacked
+            # the shard (its tree held 100 of 131 shards; release_github_build.complete_shard_records)
+            require(len(matches) == 1, f'Missing or ambiguous original host shard for {f} (key {cache["key"][:16]}, '
+                    f'{leg}): {len(matches)} shard receipts compiled it'
+                    + (': ' + ', '.join(str(p.parent) for p in matches) if matches else
+                       '; a leg whose records lack a successful shard is completed by '
+                       '`tools/release_github_build.py shard-records --out <leg>`'))
             shard = matches[0].parent
             origins[f] = {name:witness(path) for name,path in dict(shard=shard/'shard.tsv',
                 provenance=shard/'bincache/provenance.tsv', key=shard/'bincache/keys'/(cache['key']+'.json'),

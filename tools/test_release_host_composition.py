@@ -633,3 +633,134 @@ def test_two_lenders_without_exactly_one_restored_archive_are_refused(tmp_path, 
     source, builds, _f, _s = _borrowing(tmp_path, lent, restored)
     with pytest.raises(ValueError, match='Missing or ambiguous original host shard'):
         hc.prepare(builds, 'cuda/sm_89', COMPILER, None, source)
+
+
+# ---------------------------------------------------------------- 2026-12-04: the owner leg's records lacked its shard
+# e53f127be5: actions/download-artifact listed only the owner run's 100 newest artifacts, so the cuda-sm_89 assemble
+# job compiled kernel_host again (its own bytes) while sm_80 and gfx942 restored shard 11's archive (other bytes), and
+# the owner's records held no shard 11: linux-wait refused 'Missing or ambiguous original host shard'.
+import release_github_build as rgb  # noqa: E402
+
+OWNER_RUN, SHARD = 47273848153, '11'
+
+
+def _owner_lost_its_shard(tmp_path, outcome_owner='miss+built-uploaded', outcome_borrower='hot-hit',
+                          compiled_from=COMMIT):
+    """Three release legs (LEGS, sm_89 owner): the owner's HOST_FILES[0] is OUTCOME_OWNER with its own bytes, the
+    borrowers' is OUTCOME_BORROWER with the shard's bytes; returns (release, source, legs, key, key_text)."""
+    release = _release()
+    source = _source(tmp_path)
+    legs, filename = [], HOST_FILES[0]
+    for vendor, arch in LEGS:
+        leg = _Leg(tmp_path / 'legs', vendor, arch)
+        root = leg.release_build / 'build'
+        build(root, vendor, arch, b'host-assemble' if arch == 'sm_89' else b'host-shard', source, code_format=None)
+        path = root / 'build-provenance.json'
+        proof = json.loads(path.read_text())
+        cache = proof['bincache'][f'mojolearn/{vendor}/{arch}/host/{filename}']
+        cache['outcome'] = outcome_owner if arch == 'sm_89' else outcome_borrower
+        cache['compiled_from_commit'] = compiled_from
+        write(path, proof)
+        gha = tmp_path / 'legs' / leg.name / 'GHA'
+        (gha / 'shards/device-0').mkdir(parents=True)
+        (gha / 'shards/device-0/shard.tsv').write_text(
+            f"identical:merged_build.sh:device\tok\tmiss+built-uploaded\t1.0\t{'f' * 64}\n")
+        (gha / 'assemble').mkdir()
+        (gha / 'assemble/hot_sha256.tsv').write_text('' if arch == 'sm_89' else f"{cache['key']}\t{ARCHIVE_A}\n")
+        legs.append(leg)
+    key = cache['key']
+    key_text = (legs[-1].release_build / 'build/bincache/keys' / (key + '.json')).read_text()
+    return release, source, legs, key, key_text
+
+
+def _fake_download(filename, key, key_text):
+    """rgb.gh_read for `run download <run> --name shard-sm_89-11 --dir D`: shard 11's artifact layout."""
+    calls = []
+
+    def gh_read(*args, **_kw):
+        calls.append(args)
+        assert args[:2] == ('run', 'download') and args[2] == str(OWNER_RUN)
+        dest = Path(args[args.index('--dir') + 1])
+        n = args[args.index('--name') + 1].rsplit('-', 1)[1]
+        made = _lend_shard(dest / 'tmp', filename, key_text, key, ARCHIVE_A)
+        report = dest / 'shard' / n / 'report'
+        report.parent.mkdir(parents=True)
+        made.rename(report)
+        return ''
+    return gh_read, calls
+
+
+def _jobs(gha, rows):
+    gha.mkdir(parents=True, exist_ok=True)
+    (gha / 'jobs.tsv').write_text(''.join('\t'.join(r) + '\n' for r in rows))
+
+
+def test_owner_records_completed_from_the_shard_artifact_compose_the_owners_bytes(tmp_path, monkeypatch):
+    release, source, legs, key, key_text = _owner_lost_its_shard(tmp_path)
+    filename = HOST_FILES[0]
+    mismatch = release.host_digest_mismatches(legs)
+    assert set(mismatch) == set(HOST_FILES)
+    with pytest.raises(release.StepFailed, match='Missing or ambiguous original host shard for ' + filename):
+        release.compose_host_mismatch(legs, mismatch, source, tmp_path / 'comp')
+    assert not (tmp_path / 'comp').exists()
+    # the collector (or `shard-records --out legs/cuda-sm_89` for a collected leg) takes shard 11's records
+    owner_gha = tmp_path / 'legs/cuda-sm_89/GHA'
+    _jobs(owner_gha, [('shard cuda-sm_89 11 host-merged_build-kernel_host', 'success'),
+                      ('shard cuda-sm_89 12 identical-merged_build-x', 'failure'),
+                      ('shard cuda-sm_80 13 identical-merged_build-x', 'success'),
+                      ('assemble sm_89', 'success')])
+    gh_read, calls = _fake_download(filename, key, key_text)
+    monkeypatch.setattr(rgb, 'gh_read', gh_read)
+    assert rgb.complete_shard_records(OWNER_RUN, 'sm_89', owner_gha) == [SHARD]
+    assert len(calls) == 1 and 'shard-sm_89-11' in calls[0]
+    assert (owner_gha / 'shards' / SHARD / 'shard.tsv').read_text().startswith('host:merged_build.sh:' + filename[:-3])
+    receipt = json.loads((owner_gha / 'shard-records.json').read_text())
+    assert receipt['run'] == str(OWNER_RUN) and receipt['shards'] == [SHARD]
+    assert rgb.complete_shard_records(OWNER_RUN, 'sm_89', owner_gha) == [] and len(calls) == 1
+    rec = release.compose_host_mismatch(legs, mismatch, source, tmp_path / 'comp')
+    owner = legs[0].release_build / 'build/sets/cuda/sm_89/host'
+    for f, row in rec['taken'].items():
+        assert row['from_leg'] == 'cuda-sm_89' and row['sha256'] == hc.file_sha(owner / f)
+        for vendor, arch in LEGS:
+            assert hc.file_sha(tmp_path / 'comp/sets' / vendor / arch / 'host' / f) == row['sha256']
+    row = rec['taken'][filename]
+    assert row['cache_key'] == key and row['compiled_from_commit'] == COMMIT
+    assert row['origins']['cuda-sm_89']['outcome'] == 'miss+built-uploaded'
+    assert {row['origins'][leg]['outcome'] for leg in ('cuda-sm_80', 'hip-gfx942')} == {'hot-hit'}
+    assert {o['key'] for o in row['origins'].values()} == {key}
+    doc = json.loads(Path(rec['receipt']).read_text())
+    lent = [s for s in doc['sources'] if s['leg'] != 'cuda/sm_89']
+    assert all(s['host_shard_origins'][filename]['shard']['utf8'] ==
+               (owner_gha / 'shards' / SHARD / 'shard.tsv').read_text() for s in lent)
+
+
+def test_host_groups_from_the_binding_cache_compose_with_their_origin_named(tmp_path):
+    # every leg placed the host group from an earlier commit's cache entry ('hit'): no shard receipt is needed,
+    # the owner's bytes ship in every set and the receipt names the key and the commit that compiled them
+    release, source, legs, key, _t = _owner_lost_its_shard(tmp_path, 'hit', 'hit', 'f' * 40)
+    rec = release.compose_host_mismatch(legs, release.host_digest_mismatches(legs), source, tmp_path / 'comp')
+    row = rec['taken'][HOST_FILES[0]]
+    assert row['from_leg'] == 'cuda-sm_89' and row['cache_key'] == key and row['compiled_from_commit'] == 'f' * 40
+    assert {o['outcome'] for o in row['origins'].values()} == {'hit'}
+    for vendor, arch in LEGS:
+        assert hc.file_sha(tmp_path / 'comp/sets' / vendor / arch / 'host' / HOST_FILES[0]) == row['sha256']
+
+
+def test_a_shard_artifact_without_its_report_is_refused(tmp_path, monkeypatch):
+    gha = tmp_path / 'GHA'
+    _jobs(gha, [('shard cuda-sm_89 4 identical-merged_build-x', 'success')])
+    monkeypatch.setattr(rgb, 'gh_read', lambda *a, **k: '')
+    with pytest.raises(SystemExit, match='holds no shard/4/report/shard.tsv'):
+        rgb.complete_shard_records(OWNER_RUN, 'sm_89', gha)
+    assert not (gha / 'shards/4').exists() and not (gha / 'shard-records.json').exists()
+
+
+def test_the_assemble_job_downloads_every_shard_artifact_and_holds_the_count():
+    linux = (ROOT / '.github/workflows/release-linux-build.yml').read_text()
+    ptx = (ROOT / '.github/workflows/release-ptx-assembly.yml').read_text()
+    assemble = linux[linux.index('\n  assemble:'):linux.index('\n  host:')]
+    # actions/download-artifact with run-id lists only a run's 100 newest artifacts
+    assert 'pattern: shard-' not in assemble and 'pattern: shard-' not in ptx
+    assert 'gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern "shard-$ARCH-*"' in assemble
+    assert '[ "$got" -ge "$want" ] ||' in assemble
+    assert "gh run download \"$SHARDS\" --repo \"$GITHUB_REPOSITORY\" --pattern 'shard-sm_80-*'" in ptx

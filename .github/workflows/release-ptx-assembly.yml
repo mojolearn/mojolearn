@@ -60,12 +60,16 @@ jobs:
           HOST_SOURCE: ${{ inputs.host_commit }}
           DONOR_SOURCE: ${{ inputs.donor_commit }}
         run: git -C src fetch --depth=1 origin "$ORIGINAL" "$HOST_SOURCE" "$DONOR_SOURCE"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: shard-sm_80-*
-          run-id: ${{ inputs.shard_run }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/ptx/compiled-shards/shard-artifacts
+      # gh run download, not actions/download-artifact with run-id: that lists only a run's 100 newest artifacts
+      # (2026-12-04: the e53f127be5 cuda-sm_89 leg lost 29 of its 131 shard artifacts in its assemble job)
+      - name: The shard run's artifacts, every one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARDS: ${{ inputs.shard_run }}
+        run: |
+          set -euo pipefail
+          gh run download "$SHARDS" --repo "$GITHUB_REPOSITORY" --pattern 'shard-sm_80-*' \
+            --dir "$RUNNER_TEMP/ptx/compiled-shards/shard-artifacts"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: host-build

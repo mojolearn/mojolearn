@@ -1629,6 +1629,71 @@ def run_artifacts(run_id):
     return [x.strip() for x in out.splitlines() if x.strip()]
 
 
+#: GHA/shard-records.json: the shard records a collector took from the run's shard artifacts
+SHARD_RECORDS_SCHEMA = "mojolearn.leg-shard-records.v1"
+
+
+def successful_shards(gha, arch):
+    """The shard numbers (str) of ARCH's successful shard jobs in GHA/jobs.tsv (job name `shard <vendor>-<arch>
+    <n> <units>`)."""
+    path = Path(gha) / "jobs.tsv"
+    found = set()
+    for line in path.read_text().splitlines() if path.is_file() else []:
+        cells = line.split("\t")
+        m = re.match(rf"shard [a-z]+-{re.escape(arch)} (\d+) ", cells[0])
+        if m and len(cells) > 1 and cells[1] == "success":
+            found.add(m.group(1))
+    return found
+
+
+def complete_shard_records(run_id, arch, gha):
+    """EVERY SUCCESSFUL SHARD'S RECORDS IN THE LEG (2026-12-04, lane fix-host-compose). The assemble job's tree
+    carries GHA/shards/<n>/ for the shard artifacts that job downloaded; actions/download-artifact with run-id
+    listed only the run's 100 newest artifacts, so the cuda-sm_89 leg of e53f127be5 (131 shard jobs) recorded 100
+    shards, and the pack's host composition (release_host_composition.inspect_build) found no lender shard for the
+    kernel_host group the borrowing legs restored from shard 11. A successful shard job without a GHA/shards/<n>/
+    is taken here from its own artifact (shard-<arch>-<n>: shard/<n>/report/, the directory the workflow's leg
+    tree copies) and written beside the others, with a receipt GHA/shard-records.json naming the run and shards.
+    Records only: the archives stay where the assemble job placed them; nothing is promoted or rebuilt. Returns
+    the shard numbers taken."""
+    gha = Path(gha)
+    shards = gha / "shards"
+    have = {p.name for p in shards.iterdir() if p.is_dir()} if shards.is_dir() else set()
+    missing = sorted(successful_shards(gha, arch) - have, key=int)
+    if not missing:
+        return []
+    with tempfile.TemporaryDirectory() as td:
+        for n in missing:
+            name = f"shard-{arch}-{n}"
+            dest = Path(td) / name
+            gh_read("run", "download", str(run_id), "--name", name, "--dir", str(dest))
+            report = dest / "shard" / n / "report"
+            if not (report / "shard.tsv").is_file():
+                raise SystemExit(f"artifact {name} of run {run_id} holds no shard/{n}/report/shard.tsv")
+            shutil.copytree(report, shards / n)
+    receipt = gha / "shard-records.json"
+    doc = read_doc(receipt)
+    taken = sorted(set(doc.get("shards") or []) | set(missing), key=int)
+    receipt.write_text(json.dumps(dict(schema=SHARD_RECORDS_SCHEMA, run=str(run_id), arch=arch, shards=taken,
+        why="the assemble job's tree lacked these successful shards' records (artifact listing cut at 100)",
+        collected_at=dt.datetime.now(dt.timezone.utc).isoformat()), indent=1) + "\n")
+    return missing
+
+
+def cmd_shard_records(a):
+    """`shard-records --out <leg dir>`: complete_shard_records for a leg already collected (its GHA/run-id.json
+    and GHA/dispatch.json name the run and the set), e.g. before resuming a measurement build's pack."""
+    gha = Path(a.out).resolve() / "GHA"
+    run = a.run_id or int(read_doc(gha / "run-id.json").get("databaseId") or 0)
+    arch = a.arch or read_doc(gha / "dispatch.json").get("arch") or ""
+    if not run or not arch:
+        raise SystemExit(f"no run id or set under {gha} (pass --run-id and --arch)")
+    taken = complete_shard_records(run, arch, gha)
+    say(f"shard records: {len(taken)} taken from run {run} ({', '.join(taken) or 'none missing'}); "
+        f"{len(successful_shards(gha, arch))} successful shard jobs of {arch}")
+    return 0
+
+
 def records_only_ok(out, commit, defines=""):
     """(ok, why) of a --records-only leg at OUT (tools/release.py RemoteLeg): its GHA/records-only.json names a run
     of COMMIT with DEFINES that concluded success and whose records artifact was collected. The set's tree stays on
@@ -1929,6 +1994,13 @@ def cmd_run(a):
                 schema=RECORDS_ONLY_SCHEMA, run=str(a.run_id), source_commit=a.commit, defines=defines or None,
                 conclusion=view.get("conclusion"), artifact=f"release-{name}", tree=f"release-{name}",
                 collected_at=dt.datetime.now(dt.timezone.utc).isoformat()), indent=1) + "\n")
+    if a.arch and view.get("conclusion") == "success" and not failed:
+        # the leg's records hold every successful shard (the host composition binds a borrowed host group to the
+        # owner's shard by these records); a run of a workflow ref before 2026-12-04 may lack some
+        taken = complete_shard_records(a.run_id, a.arch, gha)
+        if taken:
+            lines.append(f"SHARD RECORDS: {len(taken)} shards the assemble job's tree lacked, taken from their "
+                         f"artifacts ({', '.join(taken)})")
     if a.host:
         download(a.run_id, "host-build", out / "host-build", failed, view.get("conclusion"))
         good, why = verify_host(out / "host-build", a.commit)
@@ -2105,6 +2177,12 @@ def main(argv=None):
     p.add_argument("--timeout-min", type=int, default=420)
     p.add_argument("--poll", type=int, default=60)
     p.set_defaults(fn=cmd_run)
+    p = sub.add_parser("shard-records", help="take the successful shards' records a collected leg lacks from "
+                       "their artifacts (read-only on GitHub)")
+    p.add_argument("--out", required=True, help="the leg's --out (holds GHA/)")
+    p.add_argument("--run-id", type=int, default=0, help="default: GHA/run-id.json")
+    p.add_argument("--arch", default="", help="default: GHA/dispatch.json")
+    p.set_defaults(fn=cmd_shard_records)
     a = ap.parse_args(argv)
     return a.fn(a)
 
