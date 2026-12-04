@@ -197,9 +197,11 @@ class Pipelines(Base):
         # e1f7f8e24: every publish, the Mac's included, waits for both candidate gates
         # 2026-10-24: and for the Apple installed-wheel adapter smoke
         # 2026-11-06: and the TestPyPI rehearsal of its bytes, which needs both gates
+        # 2026-12-04: and the full native checks of the frozen commit (release.NATIVE_CHECKS_STEP)
         self.assertEqual(release.NEEDS["publish-macos"], ["macos-smoke", "gate-apple", "gate-nvidia", "gate-amd",
-                                                          release.REHEARSAL_STEP])
-        self.assertEqual(release.NEEDS[release.REHEARSAL_STEP], ["gate-nvidia", "gate-amd"])
+                                                          release.NATIVE_CHECKS_STEP, release.REHEARSAL_STEP])
+        self.assertEqual(release.NEEDS[release.REHEARSAL_STEP], ["gate-nvidia", "gate-amd",
+                                                                 release.NATIVE_CHECKS_STEP])
         for gone in ("release-check", "macos-self-test", "linux-joint-diff"):
             self.assertNotIn(gone, release.Release.STEPS)
 
