@@ -28,6 +28,11 @@ THE REQUEST (all words borrowed until return; the caller keeps the buffers):
     1 geometric, 2 arithmetic, 3 max), 5 flags (METRICS_CLUSTER_FLAG_*),
     6 7 resident store slots of the two code vectors (-1: host)
   floats (METRICS_CLUSTER_FLOATS): 0 eps
+THE CODES: the first clustering's in [0, ka), the second's in [0, kb). A
+caller whose encoder already guarantees that (the Python door's) sets
+METRICS_CLUSTER_FLAG_CODES_ADMITTED; any other caller passes host codes and
+the entry checks their range once, before the program is built (a resident
+code slot without the flag is refused).
 THE RESULT: the result word is 0; the score or the matrix holds the answer.
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -36,6 +41,7 @@ from core.native_resolve import (
     native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_CLUSTERING, NATIVE_RESOLVE_UNKNOWN,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.admitted_ids import admitted_codes_in_range
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_exp_common_run import (
     cluster_request_run, CLU_PROGRAMS, CLU_NMI, CLU_AMI, CLU_MAX_CELLS,
@@ -51,6 +57,8 @@ comptime METRICS_CLUSTER_FLOATS = 1
 comptime METRICS_CLUSTER_FLAG_RANGES = 4
 comptime METRICS_CLUSTER_FLAG_OUTPUT_RANGES = 8
 comptime METRICS_CLUSTER_FLAG_STORE = 16
+#: The caller's encoder guarantees the codes' range: the entry does not scan them.
+comptime METRICS_CLUSTER_FLAG_CODES_ADMITTED = 32
 
 #: The operation list a later tool reads to generate adapters.
 comptime METRICS_CLUSTER_OPERATIONS = "0 contingency_matrix eps;1 pair_confusion_matrix -;2 normalized_mutual_info_score -;3 adjusted_mutual_info_score -"
@@ -90,6 +98,13 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 return 0
             if ka * kb > CLU_MAX_CELLS:
                 raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+        if (flags & METRICS_CLUSTER_FLAG_CODES_ADMITTED) == 0:
+            # An outside caller's codes: host buffers, range-checked once here
+            # (the door's encoders guarantee the range and set the flag).
+            if q[6] >= 0 or q[7] >= 0 or (n > 0 and (not a[0] or not a[1])):
+                raise Error("RuntimeError: metrics clustering entry: unadmitted codes must be host buffers")
+            if not admitted_codes_in_range(a[0], n, 0, ka) or not admitted_codes_in_range(a[1], n, 0, kb):
+                raise Error("ValueError: metrics clustering entry: a cluster code lies outside its class count")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[3])[0]
         var route = MetricRoute(call, (flags & METRICS_CLUSTER_FLAG_RANGES) != 0,
                                 (flags & METRICS_CLUSTER_FLAG_OUTPUT_RANGES) != 0,

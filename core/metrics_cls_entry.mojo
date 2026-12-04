@@ -37,6 +37,11 @@ THE REQUEST (all words borrowed until return; the caller keeps the buffers):
     5 FMODE, 6 kappa's weighting (0 none, 1 linear, 2 quadratic),
     7 flags (METRICS_CLS_FLAG_*), 8 9 10 resident store slots of the true
     codes, the predicted codes and the weights (-1: host)
+THE CODES: in [0, ints 1) for the sums programs; in [-1, k) for CLS_KAPPA and
+CLS_CLR (-1: a label outside the chosen ones). A caller whose encoder already
+guarantees that (the Python door's) sets METRICS_CLS_FLAG_CODES_ADMITTED; any
+other caller passes host codes, and the entry checks their range once, before
+the program is built (a resident code slot without the flag is refused).
   floats (METRICS_CLS_FLOATS): 0 beta^2 (FMODE 2)
 THE RESULT: the result word is 0; the head and the arrays hold the answer.
 A refusal is the native error sink's text, the public words.
@@ -47,6 +52,7 @@ from core.native_resolve import (
     native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_CLASSIFICATION, NATIVE_RESOLVE_UNKNOWN,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.admitted_ids import admitted_codes_in_range
 from bindings.arena_prog_run import MetricRoute
 from bindings.mcls_classify_run import (
     cls_request_run, CLS_PROGRAMS, CLS_HEAD_WORDS, CLS_CLR, CLS_KAPPA,
@@ -63,6 +69,8 @@ comptime METRICS_CLS_HEAD_WORDS = CLS_HEAD_WORDS
 comptime METRICS_CLS_FLAG_RANGES = 4
 comptime METRICS_CLS_FLAG_OUTPUT_RANGES = 8
 comptime METRICS_CLS_FLAG_STORE = 16
+#: The caller's encoder guarantees the codes' range: the entry does not scan them.
+comptime METRICS_CLS_FLAG_CODES_ADMITTED = 32
 
 #: The operation list a later tool reads to generate adapters (one row per
 #: operation: code, the public names it answers, the float word's parameter).
@@ -97,6 +105,16 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("class_likelihood_ratios needs a 2 x 2 confusion matrix")
             if program != CLS_KAPPA and program != CLS_CLR and k > labels:
                 raise Error("RuntimeError: metrics classification entry: more reported labels than codes")
+        if (flags & METRICS_CLS_FLAG_CODES_ADMITTED) == 0:
+            # An outside caller's codes: host buffers, range-checked once here
+            # (the door's encoders guarantee the range and set the flag).
+            if q[8] >= 0 or q[9] >= 0 or (n > 0 and (not a[0] or not a[1])):
+                raise Error("RuntimeError: metrics classification entry: unadmitted codes must be host buffers")
+            var lo = -1 if (program == CLS_KAPPA or program == CLS_CLR) else 0
+            var hi = k if (program == CLS_KAPPA or program == CLS_CLR) else labels
+            if not admitted_codes_in_range(a[0], n, lo, hi) or not admitted_codes_in_range(a[1], n, lo, hi):
+                raise Error("ValueError: metrics classification entry: a label code lies outside ["
+                            + String(lo) + ", " + String(hi) + ")")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
         var route = MetricRoute(call, (flags & METRICS_CLS_FLAG_RANGES) != 0,
                                 (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_CLS_FLAG_STORE) != 0)
