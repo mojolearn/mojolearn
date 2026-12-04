@@ -18,7 +18,7 @@ from bindings.native_instance_item_pack import native_instance_item
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from std.math import isfinite
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from core.trees_gbdt_metadata import gbdt_tree_metadata
 from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_address
 from bindings.trees_public_inputs_run import trees_finite_f32
@@ -29,7 +29,8 @@ from bindings.py_cpython_table import cpython_table
 from bindings.cpython_utf8_unpack import cpython_utf8
 from core.trees_entry_table import TreesEntryKey
 from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
-from gbdt.fit_calls import xg_ref, xg_resident, xg_ordered_fit, xg_feature_freq_fit, xg_importances
+from gbdt.fit_calls import xg_ref, xg_resident
+from gbdt.gbdt_member import GB_FLAG_TEXT_FIT_REQUEST
 from bindings.gbdt_importances_pack import gbdt_importances_store
 from bindings.trees_keys_unpack import trees_keys
 from bindings.host_tree_native_door import host_tree_key
@@ -38,7 +39,10 @@ from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.gbdt_config_run import GbdtConfig, gbdt_config_words
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.member_families import MEMBER_FAMILY_GBDT
-from core.member_abi import MemberPlan, MemberCall, member_free, member_resolve_family
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_free, member_new, member_call, member_resolve_family, MEMBER_OP_FIT,
+    MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_I64,
+)
 from core.shared_slot import SharedSlot
 from bindings.py_balanced import py_item
 # TOMBSTONE: trees_f32 / trees_forest_layout / trees_all_finite / TreesMatrix / trees_view / trees_check_rank / trees_vector / trees_empty uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
@@ -476,6 +480,8 @@ struct GbdtTextFit(Movable):
     var held_extra: PythonObject
     # OrderedRMSE (lane mf-hostent5): the uint32 order `gbdt_ordered_order` built (`extra` is its address).
     var held_order: List[UInt32]
+    # The gbdt table of the run context (wave 4h: the member hold's plan key and context).
+    var table: PythonObject
 
     def __init__(out self, entry: EntryRef, weights: Int, n_weights: Int, extra: Int, n_extra: Int,
                  var held_x: AdmittedX, var held_y: AdmittedX, var held_weights: Optional[AdmittedX],
@@ -500,6 +506,7 @@ struct GbdtTextFit(Movable):
         self.held_weights = held_weights^
         self.held_extra = held_extra
         self.held_order = List[UInt32]()
+        self.table = PythonObject(None)
 
 
 def _real_setting(fields: PythonObject, model: PythonObject, key: PythonObject, name: String) raises -> Float64:
@@ -512,26 +519,76 @@ def ordered_rmse_fit(model: PythonObject, args: PythonObject, context: PythonObj
     (`ordered_rmse_unpack`: every check in the former order and words), RUN
     (the fit in the gbdt image of the estimator's run context, through its
     native entry: plain words, no Python object), PACK (the model text and
-    the fitted attributes)."""
+    the fitted attributes). RUN and PACK are the Gbdt member's (wave 4h, `_text_fit_member`)."""
     var call = ordered_rmse_unpack(model, args, context)
-    var text = xg_ordered_fit(call.entry, call.x, call.y, call.weights, call.extra, call.n_rows, call.n_features,
-                              call.n_weights, call.n_estimators, call.max_depth, call.border_count,
-                              call.learning_rate, call.l2_leaf_reg)
-    var importances = _text_fit_importances(call, text)
-    var fields = py_fields(model)
-    var nk = trees_keys()
-    py_setitem(fields, nk[].k_model_, PythonObject(text))
-    _fitted_text(fields, model, call.n_features, PythonObject(None))
-    gbdt_importances_store(fields, importances, context)
+    _text_fit_member(model, call, False, PythonObject(None), context)
     return model
 
 
-def _text_fit_importances(call: GbdtTextFit, text: String) raises -> List[Float32]:
-    """RUN (lane mf-imp6): `feature_importances_` of an OrderedRMSE or
-    FeatureFreq model on the fit's own column-major X and weights, on the
-    image's column (`xg_importances`)."""
-    return xg_importances(call.entry, text, call.x, call.n_rows, call.n_features, False, call.weights,
-                          call.n_weights)
+def _text_fit_member(model: PythonObject, call: GbdtTextFit, feature_freq: Bool, iteration: PythonObject,
+    context: PythonObject) raises:
+    """RUN and PACK of an OrderedRMSE or FeatureFreq fit on the Gbdt member (wave 4h): NEW (the booster's public
+    plan, `gbdt_public_plan`), FIT with GB_FLAG_TEXT_FIT_REQUEST (the member runs the door's former RUN on this
+    request's words: `xg_ordered_fit` / `xg_feature_freq_fit`, then `xg_importances` on the fit's column-major
+    X, as `_text_fit_importances` did; the GIL held, as the door held it), then PACK from the state's blocks (the
+    model text, the door's `_fitted_text` attributes, `feature_importances_`) and the state handed to the model's
+    held owner (keyed by the new `model_` str), so the next predict is a hit instead of an import. Per fit,
+    against the door: one member NEW and FIT call, fifteen request words, three block exports; the model text is
+    copied once into Python, as before."""
+    var fields = py_fields(model)
+    var nk = trees_keys()
+    var plan = gbdt_public_plan(model, fields, call.entry)
+    var mcall = member_new(plan)
+    var state = mcall.state
+    var words = List[Int64](length=15, fill=0)
+    words[0] = 1 if feature_freq else 0
+    words[1] = Int64(call.x)
+    words[2] = Int64(call.y)
+    words[3] = Int64(call.weights)
+    words[4] = Int64(call.extra)
+    words[5] = Int64(call.n_rows)
+    words[6] = Int64(call.n_features)
+    words[7] = Int64(call.n_weights)
+    words[8] = Int64(call.n_extra)
+    words[9] = Int64(call.n_estimators)
+    words[10] = Int64(call.max_depth)
+    words[11] = Int64(call.border_count)
+    words[12] = Int64(call.random_seed)
+    words[13] = bitcast[DType.int64](call.learning_rate)
+    words[14] = bitcast[DType.int64](call.l2_leaf_reg)
+    mcall.dst = MemberMatrix(Int(words.unsafe_ptr()), 1, 15, MEMBER_I64)
+    mcall.flags = GB_FLAG_TEXT_FIT_REQUEST
+    var text: PythonObject
+    var pins: PythonObject
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, mcall)
+        _ = len(words)  # read through its address by the fit above (`call` keeps the request's buffers alive)
+        var scalars = _text_export(plan, state, MEMBER_BLOCK_SCALARS)
+        var nbytes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)[7])
+        var block = _text_export(plan, state, MEMBER_BLOCK_FAMILY)
+        var view = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=block.data), length=nbytes)
+        text = PythonObject(StringSlice(unsafe_from_utf8=view))
+        py_setitem(fields, nk[].k_model_, text)
+        _fitted_text(fields, model, call.n_features, iteration)
+        var imp = _text_export(plan, state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+        var n = imp.rows * imp.cols
+        var importances = List[Float32](length=n, fill=Float32(0.0))
+        if n > 0:
+            unsafe_memcpy(dest=importances.unsafe_ptr(),
+                          src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=imp.data), count=n)
+        gbdt_importances_store(fields, importances, context)
+        pins = gbdt_public_route(plan, text, PythonObject(None), call.table)
+    except error:
+        member_free(plan, mcall)
+        raise error^
+    _ = gbdt_public_keep(model, plan, state, text, PythonObject(None), pins, call.table)
+
+
+def _text_export(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    var call = MemberCall(plan.route, state)
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
 
 
 def ordered_rmse_unpack(model: PythonObject, args: PythonObject, context: PythonObject) raises -> GbdtTextFit:
@@ -578,7 +635,8 @@ def ordered_rmse_unpack(model: PythonObject, args: PythonObject, context: Python
         weights = _checked_weights(args[3], n, True, context)
         w_addr = weights.value().address
         n_weights = n
-    var entry = gbdt_entry_of(gbdt_table(fields, context))
+    var table = gbdt_table(fields, context)
+    var entry = gbdt_entry_of(table)
     var n_estimators = _int(_field(fields, model, nk[].k_n_estimators, "n_estimators"))
     var max_depth = _int(_field(fields, model, nk[].k_max_depth, "max_depth"))
     var border_count = _int(_field(fields, model, nk[].k_border_count, "border_count"))
@@ -588,6 +646,7 @@ def ordered_rmse_unpack(model: PythonObject, args: PythonObject, context: Python
     # UInt32 order stay alive in the request until PACK returns.
     var call = GbdtTextFit(entry, w_addr, n_weights, 0, n, x^, y^, weights^, PythonObject(None))
     call.held_order = order^
+    call.table = table
     call.extra = Int(call.held_order.unsafe_ptr())
     call.n_estimators = n_estimators
     call.max_depth = max_depth
@@ -668,15 +727,7 @@ def feature_freq_fit(model: PythonObject, args: PythonObject, context: PythonObj
     estimator's run context, through its native entry), PACK (the model
     text and the fitted attributes)."""
     var call = feature_freq_unpack(model, args, context)
-    var text = xg_feature_freq_fit(call.entry, call.x, call.y, call.weights, call.extra, call.n_rows,
-                                   call.n_features, call.n_weights, call.n_extra, call.learning_rate,
-                                   call.l2_leaf_reg, call.random_seed)
-    var importances = _text_fit_importances(call, text)
-    var fields = py_fields(model)
-    var nk = trees_keys()
-    py_setitem(fields, nk[].k_model_, PythonObject(text))
-    _fitted_text(fields, model, call.n_features, PythonObject(0))
-    gbdt_importances_store(fields, importances, context)
+    _text_fit_member(model, call, True, PythonObject(0), context)
     return model
 
 
@@ -719,7 +770,8 @@ def feature_freq_unpack(model: PythonObject, args: PythonObject, context: Python
     for i in range(k):  # driver-loop: over the named source columns
         sp[i] = UInt32(sources[i])
         _ = source_array  # keep the Python object alive through the native call above
-    var entry = gbdt_entry_of(gbdt_table(fields, context))
+    var table = gbdt_table(fields, context)
+    var entry = gbdt_entry_of(table)
     var learning_rate = _real_setting(fields, model, nk[].k_learning_rate, "learning_rate")
     var l2_leaf_reg = _real_setting(fields, model, nk[].k_l2_leaf_reg, "l2_leaf_reg")
     var random_seed = _int(_field(fields, model, nk[].k_random_state, "random_state"))
@@ -729,4 +781,5 @@ def feature_freq_unpack(model: PythonObject, args: PythonObject, context: Python
     call.learning_rate = learning_rate
     call.l2_leaf_reg = l2_leaf_reg
     call.random_seed = random_seed
+    call.table = table
     return call^
