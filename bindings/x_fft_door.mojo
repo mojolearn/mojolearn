@@ -48,10 +48,6 @@ from bindings.admitted_input_run import admitted_view_kind
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
-from x_fft.fft_plan import (
-    FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_MAX_N,
-    FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE,
-)
 from x_fft.sht_plan import (
     sht_table, vsht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_LOBATTO, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI,
     SHT_NORM_SCHMIDT,
@@ -62,6 +58,8 @@ from x_fft.fft_door_plan import (
     FFT_DOOR_FFTFREQ, FFT_DOOR_RFFTFREQ, FFT_DOOR_FFTSHIFT, FFT_DOOR_IFFTSHIFT, FFT_DOOR_SHT_INIT, FFT_DOOR_SHT_APPLY,
     FFT_DOOR_VSHT_INIT, FFT_DOOR_VSHT_APPLY, FFT_NORM_BACKWARD, FFT_NORM_ORTHO, FFT_NORM_FORWARD, FftPlanWords,
     fft_op_name, fft_axis, fft_plan_one_axis, fft_plan_many_axes, fft_freq_words, fft_shift_words,
+    fft_sht_extent_admit, fft_sht_sizes, fft_sht_table_admit, fft_sht_name, fft_sht_op, fft_sht_scale,
+    fft_sht_output_shape,
 )
 # The operation codes and norm words live with the typed decisions (x_fft/fft_door_plan.mojo, lane oracle-G3).
 comptime _NORM_BACKWARD = FFT_NORM_BACKWARD
@@ -533,39 +531,21 @@ def _sht_init(args: PythonObject, context: PythonObject, vector: Bool = False) r
     var obj = args[0]
     var nlat = _index(args[1], "nlat")
     var nlon = _index(args[2], "nlon")
-    if nlat < 1 or nlon < 1:
-        raise Error("ValueError: mojolearn.fft: nlat and nlon must be positive, got " + String(nlat) + " and "
-                    + String(nlon))
+    fft_sht_extent_admit(nlat, nlon)
     var grid = _sht_grid(args[5])
-    # torch_harmonics' defaults (torch_harmonics/sht.py:92,97,103,111 and :197-215): `lmax or nlat`, but
-    # `lmax or nlat - 1` on the Lobatto grid (its quadrature is exact to degree 2 * nlat - 3); `mmax or nlon // 2 + 1`.
-    # 0 takes the default, as `or` does there.
-    var lmax = 0 if args[3] is None else _index(args[3], "lmax")
-    var mmax = 0 if args[4] is None else _index(args[4], "mmax")
-    if lmax == 0:
-        lmax = nlat - 1 if grid == SHT_GRID_LOBATTO else nlat
-    if mmax == 0:
-        mmax = nlon // 2 + 1
-    if lmax < 1:
-        raise Error("ValueError: mojolearn.fft: lmax must be positive, got " + String(lmax))
-    if mmax < 1 or mmax > nlon // 2 + 1:
-        raise Error("ValueError: mojolearn.fft: mmax must be between 1 and nlon // 2 + 1 = " + String(nlon // 2 + 1)
-                    + ", got " + String(mmax))
+    # The defaults and the range refusals are RUN's (x_fft/fft_door_plan.mojo `fft_sht_sizes`); an absent word is 0.
+    var sizes = fft_sht_sizes(nlat, nlon, 0 if args[3] is None else _index(args[3], "lmax"),
+                              0 if args[4] is None else _index(args[4], "mmax"), grid)
+    var lmax = sizes.lmax
+    var mmax = sizes.mmax
     var norm = _sht_norm(args[6])
     if py_type(args[7]) is not b.bool:
         raise Error("TypeError: mojolearn.fft: csphase must be True or False")
     var csphase = Bool(py=args[7])
     var inverse = Bool(py=args[8])
     # the device word is admitted here (refused in the shared words before any table is made) and again per call
-    var name = String("InverseRealSHT") if inverse else String("RealSHT")
-    if vector:
-        name = String("InverseRealVectorSHT") if inverse else String("RealVectorSHT")
-    var route = _route(args[9], name, context)
-    if (grid == SHT_GRID_EQUIANGULAR or grid == SHT_GRID_LOBATTO) and nlat < 2:
-        raise Error("ValueError: mojolearn.fft: an equiangular or Lobatto grid needs at least 2 latitudes")
-    var planes = 2 if vector else 1
-    if planes * mmax * lmax * nlat > FFT_MAX_N:
-        raise Error("ValueError: mojolearn.fft: the transform's table of mmax x lmax x nlat words is above 2**30")
+    var route = _route(args[9], fft_sht_name(inverse, vector), context)
+    fft_sht_table_admit(grid, nlat, vector, lmax, mmax)
     var words = List[Float32]()
     with GILReleased(Python()):
         if vector:
@@ -629,9 +609,7 @@ def _sht_apply(args: PythonObject, context: PythonObject, vector: Bool = False) 
     var lmax = Int(py=plan[2])
     var mmax = Int(py=plan[3])
     var inverse = Bool(py=plan[4])
-    var fname =String("InverseRealSHT") if inverse else String("RealSHT")
-    if vector:
-        fname = String("InverseRealVectorSHT") if inverse else String("RealVectorSHT")
+    var fname = fft_sht_name(inverse, vector)
     var pairs = _pairs(args[2])
     var route = _route(plan[6], fname,context)
     var input = _admit_input(args[1], _WANT_COMPLEX_ONLY if inverse else _WANT_REAL, pairs, fname,context)
@@ -649,22 +627,12 @@ def _sht_apply(args: PythonObject, context: PythonObject, vector: Bool = False) 
                     + String(tail1) + "), got shape " + shape_text(input.dims)
                     + (" (complex values)" if inverse else ""))
     var batch = 1
-    var shape = List[Int]()
+    var leading = List[Int]()
     for i in range(rank - lead):  # driver-loop: over the leading (batch) axes
         batch *= input.dims[i]
-        shape.append(input.dims[i])
-    if vector:
-        shape.append(2)
-    if inverse:
-        shape.append(nlat)
-        shape.append(nlon)
-    else:
-        shape.append(lmax)
-        shape.append(mmax)
-    var scale = Float32(1)
-    if not inverse:
-        # torch-harmonics' 2 pi rfft(norm="forward"): one factor 2 pi / nlon, formed in float64 and rounded once
-        scale = Float32(Float64(6.283185307179586) / Float64(nlon))
+        leading.append(input.dims[i])
+    var shape = fft_sht_output_shape(leading, vector, inverse, nlat, nlon, lmax, mmax)
+    var scale = fft_sht_scale(inverse, nlon)
     # the object's kept device copy, named only in the image and numeric mode that took the lease
     var lease = 0
     var resident = py_attr(args[0], "_sht_resident")
@@ -674,10 +642,7 @@ def _sht_apply(args: PythonObject, context: PythonObject, vector: Bool = False) 
     var table_hold = AdmittedTypedPin()
     var table_view = admit_view(plan[5], "table", context, table_hold)
     var words = List[Int64]()
-    if vector:
-        words.append(Int64(FFT_OP_VSHT_INVERSE if inverse else FFT_OP_VSHT_FORWARD))
-    else:
-        words.append(Int64(FFT_OP_SHT_INVERSE if inverse else FFT_OP_SHT_FORWARD))
+    words.append(Int64(fft_sht_op(inverse, vector)))
     words.append(0)
     words.append(0)
     words.append(Int64(table_view.addr))

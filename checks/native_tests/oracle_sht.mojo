@@ -19,7 +19,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
-from x_fft.fft_plan import FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE, fft_program_read
+from x_fft.fft_plan import fft_program_read
+from x_fft.fft_door_plan import fft_sht_op, fft_sht_scale
 from x_fft.host.fft_host import fft_run_host
 from x_fft.sht_plan import sht_table, vsht_table
 
@@ -35,19 +36,12 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
     var norm = c.word("NORM", 0)
     var csphase = c.word("CSPHASE", 1) != 0
     var batch = c.word("BATCH", 1)
-    var op: Int
+    if c.op != "SHT_FORWARD" and c.op != "SHT_INVERSE" and c.op != "VSHT_FORWARD" and c.op != "VSHT_INVERSE":
+        raise Error("unknown sht operation " + c.op)
     var vector = c.op == "VSHT_FORWARD" or c.op == "VSHT_INVERSE"
     var inverse = c.op == "SHT_INVERSE" or c.op == "VSHT_INVERSE"
-    if c.op == "SHT_FORWARD":
-        op = FFT_OP_SHT_FORWARD
-    elif c.op == "SHT_INVERSE":
-        op = FFT_OP_SHT_INVERSE
-    elif c.op == "VSHT_FORWARD":
-        op = FFT_OP_VSHT_FORWARD
-    elif c.op == "VSHT_INVERSE":
-        op = FFT_OP_VSHT_INVERSE
-    else:
-        raise Error("unknown sht operation " + c.op)
+    # The door's RUN words (x_fft/fft_door_plan.mojo), not a copy of them (typed-core L6b).
+    var op = fft_sht_op(inverse, vector)
     var table: List[Float32]
     if vector:
         table = vsht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
@@ -55,9 +49,7 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
         table = sht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
     var planes = 2 if vector else 1
     var out_count = batch * planes * (nlat * nlon if inverse else 2 * lmax * mmax)
-    var scale = Float32(1)
-    if not inverse:
-        scale = Float32(Float64(6.283185307179586) / Float64(nlon))
+    var scale = fft_sht_scale(inverse, nlon)
     var x = c.ins[0].words.copy()
     var out = List[Float32](length=out_count, fill=Float32(-7))
     var words: List[Int64] = [Int64(op), Int64(Int(x.unsafe_ptr())), Int64(Int(out.unsafe_ptr())),
