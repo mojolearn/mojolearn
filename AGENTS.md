@@ -548,16 +548,14 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ## 4. Releases
 
-### Evidence summaries state numbers, never bare verdicts (Andrew, 2026-12-04)
+### No maintained documentation of verify success or failure (Andrew, 2026-12-04)
 
-- A written summary (the release evidence `SUMMARY.md`, a report, a status line) never states a bare yes/no or
-  PASS/FAIL. Agreement is the count of parts that differ between columns that both ran them; a part a column
-  did not run is a coverage gap, reported on its own line with per-column counts, never as disagreement. Every
-  PASS or FAIL carries the counts it stands on, and a failed step carries the tool's own reason (the verifier's
-  `RESULT:` line, not "failed").
-- A real failure is never reworded away: name it, with its count and reason.
-- Enforced by `tools/test_release_evidence_set.py::test_every_verdict_in_the_summary_states_its_numbers`; a new
-  summary line that fails it is fixed in the writer, never by loosening the test.
+- We run the checks. We maintain NO documentation of whether they passed or failed: no summary, README, status
+  page, table, badge, changelog line or doc sentence saying verify, a release check, a gate or a column passed,
+  failed, agreed or did not. Such text goes out of date and is wrong the day after it is written.
+- The tools' own machine records (JSON, logs) may be kept as raw records. Nothing is written from them for people
+  to read as a verdict, and no doc is updated to say a check passed or failed.
+- A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
 
 ### Fix everything before a release (Andrew, 2026-11-08)
 

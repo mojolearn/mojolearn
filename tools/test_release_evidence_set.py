@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """tools/release_evidence_set.py: the one committed release evidence set (no network, no box)."""
 import json
-import re
 from pathlib import Path
 import subprocess
 import sys
@@ -503,24 +502,3 @@ def test_summary_reads_device_driver_box_and_times_from_the_records_run_block(tm
     assert [i["path"] for i in manifest["items"]].count("SUMMARY.md") == 1
     assert "## Soft failures (fix lanes owed)" in lines and E.audit(root / E.EVIDENCE_DIR) == []
 
-
-VERDICT = re.compile(r"\*\*(yes|no|FAIL[^*]*|FAILED|PASS)\*\*", re.I)
-
-
-def _verdict_lines_without_numbers(text):
-    """Lines that state a bold verdict but give no count to back it: the wording a reader cannot check."""
-    return [ln for ln in text.splitlines() if VERDICT.search(ln) and not re.search(r"\d", VERDICT.sub("", ln))]
-
-
-@pytest.mark.parametrize("release", ["0.9.3", "0.9.4"])
-def test_every_verdict_in_the_summary_states_its_numbers(tmp_path, release):
-    # A bare yes/no/FAIL reads as a verdict on the whole release; every one must carry the counts it stands on,
-    # and agreement is never a yes/no: it is the count of parts that differ.
-    ctx = make_release(tmp_path, release)
-    if release == "0.9.4":
-        ctx.table.write_text(json.dumps(dict(cells={"knn/base": {"fit": dict(ref="a", cols={"nvidia": 1, "amd": 2}),
-                                                                 "predict": dict(ref="b", cols={"nvidia": 1})}})))
-    E.write_set(ctx, tmp_path / "repo")
-    text = (tmp_path / "repo" / E.EVIDENCE_DIR / "SUMMARY.md").read_text()
-    assert _verdict_lines_without_numbers(text) == []
-    assert "agree: **" not in text
