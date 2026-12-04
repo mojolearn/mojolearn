@@ -321,6 +321,11 @@ comptime PREP_KBINS_ORDINAL = 2
 # holds one weight per row of the fold (`call.row_index`), as the public door's sample_weight did, not the whole X's.
 # Default off: a native caller's weights are the whole X's and are gathered by the fold's rows.
 comptime PREP_WEIGHTS_OF_ROWS = 140737488355328
+# Call flag (KBinsDiscretizer TRANSFORM / INVERSE_TRANSFORM; lane pyout-w4i-L6, the shared value 2^48 as a Prep-family
+# word): `call.params` holds the kind's words with `words[8]` = m and then the caller's CURRENT m n_bins_ entries (the
+# public door read n_bins_ per call for the one-hot widths and the inverse's code bounds, so a user edit behaves as
+# before). Default off: the widths are the fitted edge counts less one (the state's).
+comptime PREP_KBINS_WIDTHS_GIVEN = 281474976710656
 comptime PREP_KIND_SPLINE = 9
 #: SplineTransformer's fixed words; `words[12] * words[13]` given knot words follow.
 comptime PREP_SPLINE_HEADER = 14
@@ -519,13 +524,14 @@ def prep_imputer_dst_arena(n: Int, d: Int, mark: Bool, fill_words: Int, kept: In
 
 
 def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, onehot: Bool, total: Int,
-    route_flags: Int) -> PrepDstArena:
+    route_flags: Int, blocks: Int = -1) -> PrepDstArena:
     """The door's arena of one KBinsDiscretizer transform (its `_kbins_transform`, before lane pyout-w4h-L6): the
     words `kbins_transform_stage` lays out on an EncProgram, in its order: X, the fitted edges, the fitted edge
     counts (an empty one: no words), the n x d codes (ordinal: the output) and, one-hot, the block starts (one word
     at least) and the n x `total` one-hot output (the image's output region when large: `words` 0, `out` 0, the
     caller hands the door's output store). Past the Int32 bound `out` is -1 (the member refuses in the door's words
-    before it touches dst). Pure arithmetic."""
+    before it touches dst). `blocks`: the one-hot widths' entries (the n_bins_ the door read; -1: d). Pure
+    arithmetic."""
     var host = n * d + max(edges_words, 0) + max(counts_words, 0)
     var codes = host
     host += n * d
@@ -533,7 +539,7 @@ def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, on
         if host > _INT32_BOUND:
             return PrepDstArena(0, -1)
         return PrepDstArena(host, codes)
-    host += max(d, 1)
+    host += max(d if blocks < 0 else blocks, 1)
     var words = n * total
     if words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0:
         if host + words > _INT32_BOUND:
@@ -1817,6 +1823,24 @@ def _kbins_method(strategy: Int) -> String:
     return String("normal_unbiased")
 
 
+def _kbins_given_widths(call: _Call, mut widths: List[Int]) raises -> Bool:
+    """Under PREP_KBINS_WIDTHS_GIVEN: `widths` = the caller's current n_bins_
+    entries (`call.params` past the kind's words; the public door read them
+    per call) and True; else False and `widths` untouched."""
+    if (call[].flags & PREP_KBINS_WIDTHS_GIVEN) == 0:
+        return False
+    if call[].params == 0 or call[].param_count < PREP_KBINS_HEADER:
+        raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and the n_bins_ entries")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var m = Int(w[8])
+    if w[0] != Float64(PREP_KIND_KBINS) or m < 0 or call[].param_count != PREP_KBINS_HEADER + m:
+        raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and words[8] n_bins_ entries")
+    widths = List[Int](capacity=m)
+    for j in range(m):  # driver-loop: over the given per-column bin counts (feature metadata)
+        widths.append(Int(w[PREP_KBINS_HEADER + j]))
+    return True
+
+
 def _kbins_widths(slot: _Slot) -> List[Int]:
     # n_bins_: each column's edge count less one.
     var widths = List[Int](capacity=len(slot[].scale))
@@ -1910,7 +1934,10 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
     MEMBER_DST_ARENA in the caller's arena (lane pyout-w4h-L6: the door's
     layout, `prep_kbins_dst_arena`; no copy). The encode word is the caller's
     current one (`call.params` [1] when it passes the kind's words: the public
-    door read `encode` per transform), else the state's."""
+    door read `encode` per transform), else the state's. The one-hot widths
+    are the caller's current n_bins_ under PREP_KBINS_WIDTHS_GIVEN (lane
+    pyout-w4i-L6: the door read them per transform; all of them are summed
+    and laid out as its program did), else the fitted edge counts less one."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
@@ -1920,7 +1947,17 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
         if given_words[0] == Float64(PREP_KIND_KBINS):
             onehot = given_words[1] != Float64(PREP_KBINS_ORDINAL)
     var d = slot[].features
-    var widths = _kbins_widths(slot) if onehot else List[Int]()
+    var widths = List[Int]()
+    var blocks = -1
+    if onehot:
+        if _kbins_given_widths(call, widths):
+            blocks = len(widths)
+            if blocks < d:
+                # The door's block starts held one word per entry and its one-hot stage read d of them.
+                raise Error("mojolearn: n_bins_ holds " + String(blocks) + " entries; " + estimator
+                            + " was fitted with " + String(d) + " features")
+        else:
+            widths = _kbins_widths(slot)
     var cols = d
     if onehot:
         cols = 0
@@ -1933,7 +1970,8 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
-    var layout = prep_kbins_dst_arena(n, d, len(slot[].center), len(slot[].scale), onehot, cols, call[].route.flags)
+    var layout = prep_kbins_dst_arena(n, d, len(slot[].center), len(slot[].scale), onehot, cols, call[].route.flags,
+        blocks)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
     if given:
         if call[].dst.rows != 1 or call[].dst.cols != layout.words:
@@ -1963,7 +2001,9 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     centers stay there, no copy; the refusal reads the bad rows there). The
     encode word is the caller's current one (`call.params` [1] when it passes
     the kind's words: the public door read `encode` per call), else the
-    state's."""
+    state's. Under PREP_KBINS_WIDTHS_GIVEN the code bounds / one-hot widths
+    and the output's columns are the caller's current n_bins_ entries (the
+    door's `d = len(n_bins_)`), else the fitted edge counts less one."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
@@ -1975,15 +2015,24 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if given_words[0] == Float64(PREP_KIND_KBINS):
             ordinal = given_words[1] == Float64(PREP_KBINS_ORDINAL)
-    var widths = _kbins_widths(slot)
+    var widths = List[Int]()
     var d = slot[].features
+    if _kbins_given_widths(call, widths):
+        # The door's columns are the n_bins_ entries it read (lane pyout-w4i-L6); more than the fitted features
+        # made its kernel read past `_edges`.
+        if len(widths) > d:
+            raise Error("mojolearn: n_bins_ holds " + String(len(widths)) + " entries; " + estimator
+                        + " was fitted with " + String(d) + " features")
+        d = len(widths)
+    else:
+        widths = _kbins_widths(slot)
     var n = _rows(call)
     var cols = call[].x.cols
     var why = String("hold codes that name no bin")
     if ordinal:
-        if cols != d:
+        if cols != slot[].features:
             raise Error("mojolearn: X has " + String(cols) + " features, " + estimator + " was fitted with "
-                        + String(d))
+                        + String(slot[].features))
     else:
         var total = 0
         for j in range(len(widths)):  # driver-loop: over the per-column bin counts (feature metadata)
