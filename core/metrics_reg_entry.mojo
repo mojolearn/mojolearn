@@ -42,6 +42,10 @@ one binary64 (d with 'raw_values'); regression_report three such results
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.native_resolve import (
+    native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_REGRESSION, NATIVE_RESOLVE_UNKNOWN,
+)
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_reg_run import (
     reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM,
@@ -139,3 +143,18 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
+
+
+def metrics_reg_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int, image_vendor: Int) -> Int:
+    """The family's row of an image's exported C resolver (core/native_resolve.mojo):
+    `metrics_reg_entry_v1` as a pointer word for NATIVE_FAMILY_METRICS_REGRESSION
+    at this image's tier and `image_vendor`, a refusal word for that family
+    otherwise, NATIVE_RESOLVE_UNKNOWN for another family. The entry runs the
+    program on the x_metrics program entry its caller names (address 5)."""
+    if family != NATIVE_FAMILY_METRICS_REGRESSION:
+        return NATIVE_RESOLVE_UNKNOWN
+    var admitted = native_resolve_check(abi, mode, vendor, operations, Int(GLOBAL_NUMERIC_MODE), image_vendor,
+                                        METRICS_REG_OPERATION_COUNT)
+    if admitted != 1:
+        return admitted
+    return native_resolve_word(metrics_reg_entry_v1)
