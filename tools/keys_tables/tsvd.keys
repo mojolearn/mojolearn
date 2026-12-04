@@ -27,7 +27,6 @@ key     power_iteration_normalizer
 key     random_state
 key     singular_values_
 key     tsvd_class
-key     tsvd_fold_factory
 key     tsvd_host_factory
 key     vendor
 op      fit
