@@ -32,7 +32,7 @@ from core.entry_table import entry_ref_unresolved
 from core.device_route import device_mode_code, device_vendor_code
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from x_linear.door_run import (
-    ALGO_ENETCV, ALGO_LOGCV, xl_run_parts, xl_parts_total, xl_lbfgs_work, XlSplitWords, xl_cv_fold_ids_run,
+    ALGO_ENETCV, ALGO_LOGCV, xl_enetcv_sizes, xl_run_parts, xl_parts_total, xl_lbfgs_work, XlSplitWords, xl_cv_fold_ids_run,
     xl_cv_roles_limit, xl_cv_roles_run, XlClassPrepRequest, XlRidgeCvRequest, xl_ridge_out,
     XlRidgeSplitsOut,
 )
@@ -541,9 +541,9 @@ def _xl_enetcv_unpack(model: PythonObject, fields: PythonObject, args: PythonObj
     var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, grid, folds, L,
                          1 if explicit else 0, 1 if _truth(py_item(fields, nk[].k_positive)) else 0, weighted]
     # the parts were copied into `yy`: X and `yy` are what the fit reads
+    var sz = xl_enetcv_sizes(d, grid, folds, L)
     var fit = xl_fit_build(entries, ALGO_ENETCV, x.address, n * d, n, d, x.array, labels_address(yy),
-                           Int(py=yy.size), yy, ip^, fp^, d + 4 + L * grid + L * grid * folds,
-                           d * d + 4 * d + 3 + grid * (d + 2), 1, context)
+                           Int(py=yy.size), yy, ip^, fp^, sz.out, sz.fw, sz.iw, context)
     return XlEnetCvFit(fit^, l1_ratios, L, grid, folds)
 
 

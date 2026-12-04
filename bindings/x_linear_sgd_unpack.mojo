@@ -15,12 +15,11 @@
 # call before the fit (x_linear/door_run.mojo `xl_class_fit_run`): SGD takes
 # the k class weights as its last float parameters, RidgeClassifier reads
 # the row weights behind its class codes. No native call is made here.
-from x_linear.sgd_loop_words import sgd_result_words
 from bindings.x_linear_common_unpack import XlFit, xl_fit_build, xl_fit_build_x, xl_class_weights_unpack, _xl_scope
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from x_linear.door_run import (
-    ALGO_SGD, ALGO_RIDGE, xl_seed_halves, XlClassPrepRequest, xl_class_prep_none, xl_class_fit_run, xl_run_join,
+    ALGO_SGD, ALGO_RIDGE, xl_sgd_sizes, xl_ridge_class_sizes, xl_seed_halves, XlClassPrepRequest, xl_class_prep_none, xl_class_fit_run, xl_run_join,
 )
 from bindings.device_rows_door import door_rows_refuse
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
@@ -180,8 +179,9 @@ def _xl_sgd_build(model: PythonObject, entries: XLinearOps, x: AdmittedXView, x_
     ip.append(has_cw)
     ip.append(batch)
     ip.append(1 if batch_sum else 0)
+    var sz = xl_sgd_sizes(problems, n, d)
     return xl_fit_build(entries, ALGO_SGD, x.address, n * d, n, d, x_keep, yy.address, yy.rows, yy.array, ip^, fp^,
-                        sgd_result_words(problems, d), problems * (n + d + 1), problems * n, context)
+                        sz.out, sz.fw, sz.iw, context)
 
 
 def xl_fit_sgd_regressor_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, passive: Bool,
@@ -337,8 +337,9 @@ def xl_fit_ridge_classifier_unpack(model: PythonObject, fields: PythonObject, ar
     var sample_weight = args[2]
     var ip: List[Int] = [T, 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, 1, 0, 1]
     var fp: List[Float64] = [_float(alpha)]
-    var n_out = T * d + T + 2 + 1 + 1
-    var n_fw = 3 * d * d + 3 * d + T + d * T + 2 * n
+    var sz = xl_ridge_class_sizes(T, n, d)
+    var n_out = sz.out
+    var n_fw = sz.fw
     if py_item(fields, nk[].k_class_weight) is not None:
         # theirs: sample_weight * compute_sample_weight(class_weight, y),
         # 'balanced' from the unweighted class counts. The targets are the

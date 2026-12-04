@@ -378,8 +378,339 @@ def gen_isotonic():
     return f
 
 
+# ------------------------------------------------------------------------------------------------- SGD family
+
+SGD_CLF_LOSS = {"hinge": 0, "log_loss": 1, "modified_huber": 2, "squared_hinge": 3, "perceptron": 4}
+SGD_REG_LOSS = {"squared_error": 10, "huber": 11, "epsilon_insensitive": 12, "squared_epsilon_insensitive": 13}
+SGD_PENALTY = {None: 0, "l2": 1, "l1": 2, "elasticnet": 3}
+SGD_LR = {"constant": 0, "optimal": 1, "invscaling": 2, "adaptive": 3, "pa1": 5, "pa2": 6}
+SGD_WHY = ("the per-sample SGD (batch_size=0, shuffle=False, tol=None: a fixed number of epochs in row order, "
+           "scikit-learn's _plain_sgd schedule) in float32 against scikit-learn's float64: the same updates, so "
+           "1e-3 covers the float32 rounding over a few hundred steps")
+
+
+def sgd_case(f, name, X, y, n_classes, loss_code, penalty, lr, alpha, l1_ratio, eta0, power_t, epsilon, fi, epochs,
+             ref, sw=None, one_class=False):
+    """The door's words (bindings/x_linear_sgd_unpack.mojo `_xl_sgd_build`) and the reference's coef / intercept
+    (offset_ for the one-class model: our intercept word is 1 - offset_)."""
+    c = f.case(name)
+    X, y, sw = head(c, "SGD", X, y, sw, fi)
+    d = X.shape[1]
+    problems = n_classes if n_classes > 2 else 1
+    c.word("PROBLEMS", problems)
+    for k, v in (("N_CLASSES", n_classes), ("LOSS", loss_code), ("PENALTY", SGD_PENALTY[penalty]), ("LR", SGD_LR[lr]),
+                 ("FIT_INTERCEPT", 1 if fi else 0), ("MAX_ITER", epochs), ("N_ITER_NO_CHANGE", 5), ("SHUFFLE", 0),
+                 ("SEED_LO", 0), ("SEED_HI", 0), ("SW", 0 if sw is None else 1), ("CW", 0), ("BATCH", 0),
+                 ("BATCH_SUM", 0)):
+        c.word("IP_" + k, v)
+    for k, v in (("ALPHA", alpha), ("L1_RATIO", l1_ratio), ("ETA0", eta0), ("POWER_T", power_t),
+                 ("EPSILON", epsilon), ("TOL", -3.0e38)):
+        c.float("FP_" + k, v)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if one_class:
+            ref.fit(X)
+        elif sw is None:
+            ref.fit(X, y)
+        else:
+            ref.fit(X, y, sample_weight=sw)
+    out(c, 0, 0, np.asarray(ref.coef_).ravel(), 1e-3, 1e-3)
+    if one_class:
+        out(c, 1, problems * d, 1.0 - np.asarray(ref.offset_).ravel(), 1e-3, 1e-3)
+    elif fi:
+        out(c, 1, problems * d, np.asarray(ref.intercept_).ravel(), 1e-3, 1e-3)
+    c.why(SGD_WHY)
+
+
+def clf_data(r, n, d, k):
+    X = r.normal(size=(n, d))
+    W = r.normal(size=(k, d))
+    y = np.argmax(X @ W.T + 0.5 * r.normal(size=(n, k)), axis=1) if k > 2 else (X @ W[0] + 0.3 * r.normal(size=n) > 0)
+    return X, y.astype(np.float64)
+
+
+def gen_sgd_regressor():
+    f = fx("SGDRegressor", "sklearn.linear_model.SGDRegressor shuffle=False tol=None (per sample)",
+           "mojolearn.SGDRegressor(batch_size=0, shuffle=False, tol=None, ...).fit(X, y, sample_weight)")
+    r = rng("sgdreg")
+    X, y = regression(r, 120, 4, noise=0.2)
+    for name, loss, pen, lr, eta0, sw in (("squared_l2_invscaling", "squared_error", "l2", "invscaling", 0.01, None),
+                                          ("huber_constant", "huber", "l2", "constant", 0.005, None),
+                                          ("eps_insensitive_l1", "epsilon_insensitive", "l1", "invscaling", 0.02, None),
+                                          ("elasticnet_weighted", "squared_error", "elasticnet", "invscaling", 0.01,
+                                           r.uniform(0.5, 1.5, size=120)),
+                                          ("optimal_rate", "squared_error", "l2", "optimal", 0.01, None)):
+        ref = lm.SGDRegressor(loss=loss, penalty=pen, alpha=1e-3, l1_ratio=0.15, learning_rate=lr, eta0=eta0,
+                              power_t=0.25, epsilon=0.1, max_iter=5, tol=None, shuffle=False)
+        sgd_case(f, name, X, y, 0, SGD_REG_LOSS[loss], pen, lr, 1e-3, 0.15, eta0, 0.25, 0.1, True, 5, ref, sw=sw)
+    return f
+
+
+def gen_sgd_classifier():
+    f = fx("SGDClassifier", "sklearn.linear_model.SGDClassifier shuffle=False tol=None (per sample, one-vs-rest)",
+           "mojolearn.SGDClassifier(batch_size=0, shuffle=False, tol=None, ...).fit(X, y, sample_weight)")
+    r = rng("sgdclf")
+    Xb, yb = clf_data(r, 100, 3, 2)
+    Xm, ym = clf_data(r, 120, 3, 3)
+    for name, X, y, k, loss, lr in (("hinge_binary_optimal", Xb, yb, 2, "hinge", "optimal"),
+                                    ("log_binary_constant", Xb, yb, 2, "log_loss", "constant"),
+                                    ("modified_huber_multiclass", Xm, ym, 3, "modified_huber", "invscaling"),
+                                    ("squared_hinge_multiclass", Xm, ym, 3, "squared_hinge", "constant")):
+        ref = lm.SGDClassifier(loss=loss, penalty="l2", alpha=1e-3, learning_rate=lr, eta0=0.01, power_t=0.5,
+                               max_iter=4, tol=None, shuffle=False)
+        sgd_case(f, name, X, y, k, SGD_CLF_LOSS[loss], "l2", lr, 1e-3, 0.15, 0.01, 0.5, 0.1, True, 4, ref)
+    return f
+
+
+def gen_perceptron():
+    f = fx("Perceptron", "sklearn.linear_model.Perceptron shuffle=False tol=None",
+           "mojolearn.Perceptron(batch_size=0, shuffle=False, tol=None, ...).fit(X, y)")
+    r = rng("perceptron")
+    Xb, yb = clf_data(r, 80, 3, 2)
+    Xm, ym = clf_data(r, 90, 3, 3)
+    for name, X, y, k, pen in (("binary", Xb, yb, 2, None), ("multiclass_l2", Xm, ym, 3, "l2")):
+        ref = lm.Perceptron(penalty=pen, alpha=1e-4, eta0=1.0, max_iter=3, tol=None, shuffle=False)
+        sgd_case(f, name, X, y, k, SGD_CLF_LOSS["perceptron"], pen, "constant", 1e-4, 0.15, 1.0, 0.5, 0.1, True, 3,
+                 ref)
+    return f
+
+
+def gen_pa_classifier():
+    f = fx("PassiveAggressiveClassifier", "sklearn.linear_model.PassiveAggressiveClassifier shuffle=False tol=None",
+           "mojolearn.PassiveAggressiveClassifier(batch_size=0, shuffle=False, tol=None, ...).fit(X, y)")
+    r = rng("pa_clf")
+    Xb, yb = clf_data(r, 80, 3, 2)
+    Xm, ym = clf_data(r, 90, 3, 3)
+    for name, X, y, k, loss in (("pa1_binary", Xb, yb, 2, "hinge"), ("pa2_multiclass", Xm, ym, 3, "squared_hinge")):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ref = lm.PassiveAggressiveClassifier(C=0.5, loss=loss, max_iter=3, tol=None, shuffle=False)
+        sgd_case(f, name, X, y, k, SGD_CLF_LOSS["hinge"], None, "pa1" if loss == "hinge" else "pa2", 1.0, 0.0, 0.5,
+                 0.5, 0.1, True, 3, ref)
+    return f
+
+
+def gen_pa_regressor():
+    f = fx("PassiveAggressiveRegressor", "sklearn.linear_model.PassiveAggressiveRegressor shuffle=False tol=None",
+           "mojolearn.PassiveAggressiveRegressor(batch_size=0, shuffle=False, tol=None, ...).fit(X, y)")
+    r = rng("pa_reg")
+    X, y = regression(r, 100, 3, noise=0.2)
+    for name, loss in (("pa1", "epsilon_insensitive"), ("pa2", "squared_epsilon_insensitive")):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ref = lm.PassiveAggressiveRegressor(C=0.5, loss=loss, epsilon=0.1, max_iter=3, tol=None, shuffle=False)
+        sgd_case(f, name, X, y, 0, SGD_REG_LOSS["epsilon_insensitive"], None, "pa1" if name == "pa1" else "pa2", 1.0,
+                 0.0, 0.5, 0.5, 0.1, True, 3, ref)
+    return f
+
+
+def gen_one_class():
+    f = fx("SGDOneClassSVM", "sklearn.linear_model.SGDOneClassSVM shuffle=False tol=None",
+           "mojolearn.SGDOneClassSVM(batch_size=0, shuffle=False, tol=None, ...).fit(X)")
+    r = rng("ocsvm")
+    X = r.normal(size=(100, 3)) + 1.0
+    for name, lr, nu in (("optimal", "optimal", 0.5), ("constant_nu_0_2", "constant", 0.2)):
+        ref = lm.SGDOneClassSVM(nu=nu, learning_rate=lr, eta0=0.01, power_t=0.5, max_iter=3, tol=None,
+                                shuffle=False)
+        sgd_case(f, name, X, np.zeros(len(X)), 1, SGD_CLF_LOSS["hinge"], "l2", lr, nu, 0.0, 0.01, 0.5, 0.1, True, 3,
+                 ref, one_class=True)
+    return f
+
+
+# ------------------------------------------------------------------------------------------------- ridge routes
+
+
+def codes_as_words(codes):
+    """int32 class codes as the float32 words of their bits (the door's 32-bit code words)."""
+    return np.asarray(codes, dtype=np.int32).view(np.float32).astype(np.float64)
+
+
+def gen_ridge_classifier():
+    f = fx("RidgeClassifier", "sklearn.linear_model.RidgeClassifier", "mojolearn.RidgeClassifier(...).fit(X, y, "
+           "sample_weight)")
+    r = rng("ridgeclf")
+    why = ("a closed-form ridge solve of the +-1 targets in float32 (float-float refinement) against float64: "
+           "1e-4 relative")
+
+    def case(name, X, y, k, alpha, fi, sw=None):
+        c = f.case(name)
+        X = f32(X)
+        n, d = X.shape
+        t = 1 if k == 2 else k
+        c.items(n).op("RIDGE").word("D", d).word("FIT_INTERCEPT", 1 if fi else 0).word("TARGETS", t)
+        c.input(X, d)
+        yw = codes_as_words(y)
+        if sw is not None:
+            sw = f32(sw)
+            yw = np.concatenate([yw, sw])
+        c.input(yw, 1)
+        for kk, v in (("T", t), ("FIT_INTERCEPT", 1 if fi else 0), ("GRID", 1), ("SW", 0 if sw is None else 1),
+                      ("CODES", 1)):
+            c.word("IP_" + kk, v)
+        c.float("FP_ALPHA", alpha)
+        ref = lm.RidgeClassifier(alpha=alpha, fit_intercept=fi, solver="cholesky").fit(X, y.astype(int),
+                                                                                       sample_weight=sw)
+        out(c, 0, 0, ref.coef_.ravel(), 1e-4, 1e-5)
+        out(c, 1, t * d, np.atleast_1d(ref.intercept_), 1e-4, 1e-5)
+        c.why(why)
+
+    Xb, yb = clf_data(r, 80, 4, 2)
+    Xm, ym = clf_data(r, 90, 4, 3)
+    case("binary", Xb, yb, 2, 1.0, True)
+    case("multiclass", Xm, ym, 3, 0.5, True)
+    case("no_intercept", Xm, ym, 3, 2.0, False)
+    case("sample_weight", Xb, yb, 2, 1.0, True, sw=r.uniform(0.5, 2.0, size=80))
+    return f
+
+
+def gen_ridge_cv():
+    f = fx("RidgeCV", "sklearn.linear_model.RidgeCV cv=None (the efficient leave-one-out / GCV)",
+           "mojolearn.RidgeCV(alphas, cv=None).fit(X, y, sample_weight)")
+    r = rng("ridgecv")
+    why = ("each alpha's ridge solve and leave-one-out errors in float32 against float64; the chosen alpha is "
+           "exact (the grid is spread so the errors differ by far more than float32 rounding); coef 1e-4")
+
+    def case(name, X, y, alphas, fi, sw=None):
+        c = f.case(name)
+        X, y, sw = head(c, "RIDGE", X, y, sw, fi)
+        n, d = X.shape
+        c.word("TARGETS", 1)
+        for kk, v in (("T", 1), ("FIT_INTERCEPT", 1 if fi else 0), ("GRID", len(alphas)),
+                      ("SW", 0 if sw is None else 1)):
+            c.word("IP_" + kk, v)
+        for i, a in enumerate(alphas):
+            c.float(f"FP_ALPHA{i}", a)
+        ref = lm.RidgeCV(alphas=alphas, fit_intercept=fi).fit(X, y, sample_weight=sw)
+        out(c, 0, 0, ref.coef_, 1e-4, 1e-5)
+        out(c, 1, d, ref.intercept_, 1e-4, 1e-5)
+        out(c, 2, d + 1, ref.alpha_, 1e-6, 0.0)
+        c.why(why)
+
+    X, y = regression(r, 60, 5, noise=1.0)
+    case("default_grid", X, y, [0.1, 1.0, 10.0], True)
+    case("wide_grid", X, y, [1e-3, 0.3, 30.0, 3000.0], True)
+    case("no_intercept", X, y, [0.1, 1.0, 10.0], False)
+    case("sample_weight", X, y, [0.1, 1.0, 10.0], True, sw=r.uniform(0.5, 2.0, size=60))
+    return f
+
+
+# ------------------------------------------------------------------------------------------------- coordinate descent
+
+
+def gen_cd(name, l1_default):
+    f = fx(name, f"sklearn.linear_model.{name} tol=1e-12 max_iter=100000",
+           f"mojolearn.{name}(..., tol, max_iter).fit(X, y, sample_weight)")
+    r = rng(name)
+    why = ("cyclic coordinate descent in float32 at tol 1e-7 against float64 at 1e-12 (the optimum): 1e-3 covers the "
+           "float32 coordinate updates' stop")
+
+    def case(cname, X, y, alpha, l1, fi, sw=None):
+        c = f.case(cname)
+        X = f32(X)
+        y = f32(y)
+        n, d = X.shape
+        row_major = n > 1 and d > 1
+        c.items(n).op("CD").word("D", d).word("FIT_INTERCEPT", 1 if fi else 0).word("ROW_MAJOR", 1 if row_major else 0)
+        c.word("EPOCHS", 100000).word("SW", 0 if sw is None else 1)
+        c.float("ALPHA", alpha).float("L1_RATIO", l1).float("TOL", 1e-7)
+        c.input(X if row_major else X.T, d if row_major else n)
+        c.input(y, 1)
+        if sw is not None:
+            sw = f32(sw)
+            c.input(sw, 1)
+        ref = (lm.Lasso(alpha=alpha, fit_intercept=fi, tol=1e-12, max_iter=100000) if l1_default == 1.0 else
+               lm.ElasticNet(alpha=alpha, l1_ratio=l1, fit_intercept=fi, tol=1e-12, max_iter=100000))
+        ref.fit(X, y, sample_weight=sw)
+        out(c, 0, 0, ref.coef_, 1e-3, 1e-3)
+        out(c, 1, d, ref.intercept_, 1e-3, 1e-3)
+        c.why(why)
+
+    X = r.normal(size=(150, 6))
+    y = X @ np.array([1.5, -2.0, 0.0, 0.0, 0.7, 0.0]) + 0.5 + 0.3 * r.normal(size=150)
+    l1 = l1_default
+    case("alpha_0_1", X, y, 0.1, l1, True)
+    case("alpha_0_01", X, y, 0.01, l1, True)
+    case("no_intercept", X, y, 0.1, l1, False)
+    case("sample_weight", X, y, 0.1, l1, True, sw=r.uniform(0.5, 2.0, size=150))
+    case("one_feature", X[:, :1], y, 0.05, l1, True)
+    case("all_zero", X, y, 10.0, l1, True)
+    if l1_default != 1.0:
+        case("l1_ratio_0_9", X, y, 0.1, 0.9, True)
+    return f
+
+
+def gen_lasso():
+    return gen_cd("Lasso", 1.0)
+
+
+def gen_elasticnet():
+    return gen_cd("ElasticNet", 0.5)
+
+
+def gen_enetcv(name, l1s):
+    f = fx(name, f"sklearn.linear_model.{name} cv=KFold(5) tol=1e-12 (explicit alphas)",
+           f"mojolearn.{name}(alphas=..., cv=5).fit(X, y)")
+    r = rng(name)
+    why = ("the coordinate-descent path per fold in float32 against float64: the fold errors (mse path) to 1e-3, the "
+           "chosen alpha exact (the grid's errors differ by far more), the refit coefficients to 1e-3")
+    from sklearn.model_selection import KFold
+
+    def case(cname, X, y, alphas, fi):
+        c = f.case(cname)
+        X = f32(X)
+        y = f32(y)
+        n, d = X.shape
+        folds = 5
+        ids = np.zeros(n)
+        for k, (_, test) in enumerate(KFold(folds).split(X)):
+            ids[test] = k
+        c.items(n).op("ENETCV").word("D", d).word("FIT_INTERCEPT", 1 if fi else 0)
+        c.word("GRID", len(alphas)).word("FOLDS", folds).word("L1S", len(l1s))
+        c.input(X, d).input(np.concatenate([y, ids]), 1)
+        for kk, v in (("MAX_ITER", 100000), ("FIT_INTERCEPT", 1 if fi else 0), ("GRID", len(alphas)),
+                      ("FOLDS", folds), ("L", len(l1s)), ("EXPLICIT", 1), ("POSITIVE", 0), ("WEIGHTED", 0)):
+            c.word("IP_" + kk, v)
+        c.float("FP_EPS", 1e-3).float("FP_TOL", 1e-7)
+        for i, v in enumerate(l1s):
+            c.float(f"FP_L1_{i}", v)
+        desc = sorted(alphas, reverse=True)
+        for i, v in enumerate(desc):
+            c.float(f"FP_ALPHA_{i}", v)
+        if name == "LassoCV":
+            ref = lm.LassoCV(alphas=desc, cv=KFold(folds), fit_intercept=fi, tol=1e-12, max_iter=100000).fit(X, y)
+            mse = np.asarray(ref.mse_path_)[None]
+            l1_ = 1.0
+        else:
+            ref = lm.ElasticNetCV(alphas=desc, l1_ratio=l1s, cv=KFold(folds), fit_intercept=fi, tol=1e-12,
+                                  max_iter=100000).fit(X, y)
+            mse = np.asarray(ref.mse_path_).reshape(len(l1s), len(desc), folds)
+            l1_ = ref.l1_ratio_
+        out(c, 0, 0, ref.coef_, 1e-3, 1e-3)
+        out(c, 1, d, ref.intercept_, 1e-3, 1e-3)
+        out(c, 2, d + 1, ref.alpha_, 1e-6, 0.0)
+        out(c, 3, d + 2, l1_, 1e-6, 0.0)
+        out(c, 4, d + 4 + len(l1s) * len(desc), mse.ravel(), 1e-3, 1e-5)
+        c.why(why)
+
+    X = r.normal(size=(100, 5))
+    y = X @ np.array([1.0, -0.5, 0.0, 0.3, 0.0]) + 0.2 + 0.5 * r.normal(size=100)
+    case("grid4", X, y, [0.001, 0.03, 0.3, 3.0], True)
+    case("no_intercept", X, y, [0.001, 0.03, 0.3, 3.0], False)
+    return f
+
+
+def gen_lassocv():
+    return gen_enetcv("LassoCV", [1.0])
+
+
+def gen_elasticnetcv():
+    return gen_enetcv("ElasticNetCV", [0.2, 0.9])
+
+
 BUILDERS = [gen_poisson, gen_gamma, gen_tweedie, gen_huber, gen_bayes, gen_ard, gen_lars, gen_lassolars,
-            gen_quantile, gen_isotonic]
+            gen_quantile, gen_isotonic, gen_sgd_regressor, gen_sgd_classifier, gen_perceptron, gen_pa_classifier,
+            gen_pa_regressor, gen_one_class, gen_ridge_classifier, gen_ridge_cv, gen_lasso, gen_elasticnet,
+            gen_lassocv, gen_elasticnetcv]
 
 
 def build(unit):
