@@ -412,7 +412,10 @@ def test_lightgbm_linear_trees() raises:
     var zeros: List[String] = ["0", "0", "0"]
     var lmeta = _meta(_lgb_leaves("objective=multiclass num_class:3", 3, zeros))
     require(Int(lmeta[IMP_META_CLASSES]) == 3 and Int(lmeta[IMP_META_LINEAR]) == 0, "multiclass: three classes")
-    var bad = String(LGB_LINEAR).replace("leaf_features=1  ", "leaf_features=5  ")
+    # the fixture's line is "leaf_features=1" with no trailing blanks (the old needle "leaf_features=1  " matched
+    # nothing, so the model loaded unchanged and was not refused)
+    var bad = String(LGB_LINEAR).replace("\nleaf_features=1\n", "\nleaf_features=5\n")
+    require(bad != String(LGB_LINEAR), "the feature-5 fixture differs from the linear fixture")
     _refused(bad, "names feature 5")
 
 
