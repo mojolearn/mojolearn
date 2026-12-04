@@ -1843,8 +1843,13 @@ def _xl_regressor_import(model: PythonObject, fields: PythonObject, link: Int, e
     it), kept, and its views re-pointed. The old door read coef_,
     intercept_ and _link (and, for return_std, the posterior) on every call;
     the imported state holds the same values."""
-    var held = MemberHeldView()
     var plan = _xl_public_plan(model, entries, context)
+    if plan.family == MEMBER_FAMILY_SGD:
+        # an SGDRegressor / PassiveAggressiveRegressor whose fields hold no
+        # `_link` mark (lane typed-core-L1 wave 4h: the old door's decision
+        # served it): its own Sgd member hold (miss path only)
+        return _xl_sgd_hold(model, fields, False, entries, context)
+    var held = MemberHeldView()
     plan.params = _xl_import_words(model, fields, plan.kind, link)
     var state = xlinear_member_state(model, fields, context, PythonObject(None), plan)
     var owner = _xl_regressor_pack_views(model, fields, context, plan, state, entries.owner, False)

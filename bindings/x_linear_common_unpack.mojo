@@ -206,21 +206,12 @@ def _xl_matrix(source: PythonObject, est: String, context: PythonObject) raises 
     return admit_x_unrecorded(source, est, context, defer_finite=True)
 
 
-def _xl_status(x: AdmittedXView, context: PythonObject) raises -> Tuple[PythonObject, Int]:
-    """The deferred finite status word of `x` for a decision entry: a fresh
-    int32 word and its address, the request's status word (None and 0 when
-    admit_x already tested X)."""
-    if x.finite:
-        return (PythonObject(None), 0)
-    var word = admitted_vector(1, "<i4", context)
-    return (word, labels_address(word))
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_status` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_status_refuse(word: PythonObject, model: PythonObject) raises:
-    """Refuse a non-finite X the decision entry found (scikit-learn's wording)."""
-    if word is not None:
-        xl_run_status_refuse(labels_address(word), _name(model))
-        _ = word  # keep the Python object alive through the native read above
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_status_refuse` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 def _xl_vector(source: PythonObject, n: Int, context: PythonObject) raises -> AdmittedX:
@@ -285,62 +276,20 @@ def _xl_width(x: AdmittedXView, fields: PythonObject, model: PythonObject) raise
                     + _str(fitted))
 
 
-struct XlDecision(Movable):
-    """One admitted decision call: the typed request RUN reads
-    (x_linear/door_run.mojo `xl_decision_run`) and the objects whose words
-    it addresses, kept alive until PACK returns: X, the [coef | intercept]
-    block, the deferred finite status word (None when X was tested at
-    admission) and the result."""
-    var request: XlDecisionRequest
-    var x: PythonObject
-    var block: PythonObject
-    var status: PythonObject
-    var result: PythonObject
-
-    def __init__(out self, var request: XlDecisionRequest, var x: PythonObject, var block: PythonObject,
-                 var status: PythonObject, var result: PythonObject):
-        self.request = request^
-        self.x = x^
-        self.block = block^
-        self.status = status^
-        self.result = result^
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `XlDecision` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def xl_decision_build(operation: Int, x: AdmittedXView, x_keep: PythonObject, coef: PythonObject,
-                      intercept: PythonObject, link: Int, squeeze: Bool, strict: Bool, below: Int, above: Int,
-                      rows_mode: Int, ops: XLinearOps, context: PythonObject) raises -> XlDecision:
-    """UNPACK of one decision over an X already read: the coefficient
-    block, the result (XL_OP_DECISION: (n, k) float32, or (n,) when
-    `squeeze` and k == 1; XL_OP_DECISION_CODES: (n,) int32;
-    XL_OP_DECISION_ROWS: (n, 2 if k == 1 else k) float32) and the status
-    word. `x_keep` owns X's words (None when the caller keeps them)."""
-    var block = _xl_block(coef, intercept, context)
-    var wb = block[0]
-    var k = block[1]
-    var result: PythonObject
-    if operation == XL_OP_DECISION_CODES:
-        result = admitted_vector(x.rows, "<i4", context)
-    elif operation == XL_OP_DECISION_ROWS:
-        result = admitted_array(Python.tuple(x.rows, 2 if k == 1 else k), "<f4", context)
-    else:
-        result = admitted_array(Python.tuple(x.rows) if squeeze and k == 1 else Python.tuple(x.rows, k), "<f4",
-                                context)
-    var status = _xl_status(x, context)
-    var request = XlDecisionRequest(ops.entry, operation, x.address, labels_address(wb), labels_address(result),
-                                    x.rows, x.cols, k, link, strict, below, above, rows_mode, status[1])
-    return XlDecision(request^, x_keep, wb, status[0], result)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_decision_build` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def xl_decision_released(call: XlDecision) raises:
-    """RUN of one decision request with the GIL released."""
-    var py = Python()
-    with GILReleased(py):
-        xl_decision_run(call.request)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_decision_released` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def xl_decision_refuse(call: XlDecision, model: PythonObject) raises:
-    """Refuse a non-finite X the decision entry found (after RUN)."""
-    _xl_status_refuse(call.status, model)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_decision_refuse` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 def _xl_fold_matrix(source: PythonObject, est: String, ops: XLinearOps, context: PythonObject) raises -> AdmittedX:
