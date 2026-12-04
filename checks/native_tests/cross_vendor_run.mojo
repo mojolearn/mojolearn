@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# oracle-invariant: mojolearn.cross_vendor.BatchFeed
+# oracle-invariant: mojolearn.cross_vendor.LearningRateTable
 """Native state contracts of the typed cross-vendor run
 (bindings/cross_vendor_native_run.mojo): the `losses` header field, the
 batch feed and the rate table, the coordinator's admission of a group and its

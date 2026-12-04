@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
+# oracle-invariant: mojolearn.cross_vendor.Coordinator
+# oracle-invariant: mojolearn.cross_vendor.Worker
 """Loopback contracts of the typed cross-vendor run
 (bindings/cross_vendor_native_run.mojo): one gathered step and one chained
 step of a real coordinator and real workers over local socket pairs.

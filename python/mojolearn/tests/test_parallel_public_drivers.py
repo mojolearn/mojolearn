@@ -1,4 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
+# The oracle invariant of every driver of MODULES (tools/oracle/build_endpoint_map.py reads these lines): the driver
+# returns the bytes of the one-device estimator (test_driver_equals_the_one_device_estimator; every exported name has
+# a case, test_every_public_driver_has_a_real_path_case).
+# oracle-invariant: mojolearn.parallel_classical.*
+# oracle-invariant: mojolearn.parallel_ensemble.*
+# oracle-invariant: mojolearn.parallel_graph.*
+# oracle-invariant: mojolearn.parallel_neighbors.*
+# oracle-invariant: mojolearn.parallel_neighbors_reference.*
+# oracle-invariant: mojolearn.parallel_preprocessing.*
+# oracle-invariant: mojolearn.parallel_forecasting.*
+# oracle-invariant: mojolearn.parallel_gaussian_process.*
 """The public multi-GPU driver modules, called the way a user calls them.
 
 parallel_classical, parallel_ensemble, parallel_graph, parallel_neighbors,
