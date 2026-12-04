@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The public AdditiveChi2Sampler and SkewedChi2Sampler methods
+"""The public LocalOutlierFactor methods (the section of that name below:
+fit, fit_predict, score_samples, decision_function, predict over kind
+XNEIGHBORS_KIND_LOF) and the public AdditiveChi2Sampler and SkewedChi2Sampler methods
 (python/mojolearn/_neighbors_chi2_samplers.py `fit`, `transform`,
 `fit_transform`) as adapters over the XNEIGHBORS member, kinds
 XNEIGHBORS_KIND_ACHI2 (core/xneighbors_member.mojo `_ac_fit`, `_ac_transform`)
@@ -69,6 +71,22 @@ from providers.python.family_public_lifecycle_run import family_lifecycle_spec
 from providers.python.member_xneighbors_boundary_door import _route_of
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_finish
+from providers.python.member_xneighbors_boundary_door import _lof_state
+from bindings.neighbors_local_native_door import (
+    neighbors_local_admit, _lof_check, _f32 as _loc_f32, _flag as _loc_flag, _truth as _loc_truth,
+    _int_word as _loc_int, _eq as _loc_eq, _b as _loc_b,
+)
+from bindings.admitted_input_unpack import admitted_storage_native
+from bindings.py_balanced import py_type
+from neighbors.neighbors_local_run import (
+    LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, lof_check_novelty, lof_refuse_fit_predict_novelty,
+)
+from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_I64, MEMBER_F32
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_LOF, LOF_BLOCK_ROWS, LOF_BLOCK_DISTANCES, LOF_BLOCK_DENSITIES, LOF_BLOCK_SCORES,
+    LOF_BLOCK_OFFSET,
+)
 
 
 # The one view word of an AdditiveChi2Sampler hold (no fitted block exists;
@@ -385,6 +403,305 @@ def _schi2_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
     if transformed:
         return _schi2_public_transform(model, args, context)
     return model
+
+
+# ---------------------------------------------------------------- LocalOutlierFactor
+#
+# LocalOutlierFactor (wave 4i, lane typed-core-L4) is an adapter over the
+# XNEIGHBORS member, kind 1 (core/xneighbors_member.mojo `_lof_fit`,
+# `_lof_query`: neighbors/lof_run.mojo `lof_fit_run`, `lof_fit_labels_run`,
+# `lof_query_run`, the kernels the deleted door ran, same requests, same
+# order). THE VIEW HOLD: `_fit_X` is the admitted fit X itself (the member
+# BORROWS it, MEMBER_BORROWS_FIT: the owner pins it, no copy, as the old door
+# kept it), `_fit_dist`, `_lrd` and `negative_outlier_factor_` are views of
+# the state's blocks 65, 66 and 67. Compared per query (what the old door
+# read by address per call): `_fit_X`, `_fit_dist`, `_lrd`; words
+# n_neighbors_, n_samples_fit_, offset_ and the current novelty (the member
+# refuses on its fitted novelty; the old door read the field per call). A
+# miss (load, unpickle, clone, an assigned field, set_params(novelty=...))
+# imports the fields ONCE (`_lof_state`) and re-points the four arrays.
+
+comptime _LOF_F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def _lof_refuse(error: Error, name: String) -> Error:
+    """Failure path only: the member names the class LocalOutlierFactor; the
+    old door named the model's own class (a subclass's name)."""
+    if name == "LocalOutlierFactor":
+        return Error(String(error))
+    return Error(String(error).replace("LocalOutlierFactor", name))
+
+
+def _lof_plan(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan, resolved ONCE per estimator: the held one on a refit
+    or a re-import, else the binding's route and the member entry. `pins`:
+    the route's (an owner keeps (route pins, the borrowed fit X))."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published:
+        var kept = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        pins = kept[0]
+        return prior.plan.copy()
+    var owner = MemberOwner()
+    _route_of(binding, b, owner)
+    owner.plan.family = MEMBER_FAMILY_XNEIGHBORS
+    owner.plan.kind = XNEIGHBORS_KIND_LOF
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_XNEIGHBORS, owner.plan.route)
+    pins = owner.pins
+    return owner.plan.copy()
+
+
+def _lof_offset_word(fields: PythonObject, strict: Bool) raises -> Float64:
+    """offset_ as the state's word (the member negates it: the old door's
+    shift). `strict` (decision_function, predict): the old door's reads and
+    refusals (an exact float read directly, else float(-offset_)).
+    score_samples never read offset_: an unreadable value is a NaN word (a
+    miss; its import raises where the value cannot be used)."""
+    if strict:
+        return _lof_offset_value(fields)
+    try:
+        return _lof_offset_value(fields)
+    except:
+        var unread = Float64(0.0)
+        return unread / unread
+
+
+def _lof_offset_value(fields: PythonObject) raises -> Float64:
+    var b = _loc_b()
+    var offset = family_field(fields, "offset_")
+    if py_type(offset) is b.float:
+        return Float64(py=offset)
+    # The old door's scalar negation (native integer / NumPy semantics), then float.
+    var op = native_loaded_module("operator")
+    return -Float64(py=family_call(b.float, family_call(op.neg, offset)))
+
+
+def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, fit_x: PythonObject, var words: List[Float64],
+    fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    publish `_fit_dist`, `_lrd`, `negative_outlier_factor_` as views of its
+    blocks. `fit`: `_fit_X` is `fit_x` (borrowed, pinned) and the scalars are
+    written, in the old `_lof_fit_pack` order, `words` filled here (novelty in
+    words[3] from the caller); else (the re-point after an import) `_fit_X`
+    is a view of the imported rows block and `words` are the caller's."""
+    var call = MemberCall(plan.route, state)
+    var rows_address = 0
+    var rows = 0
+    var features = 0
+    var dist_address = 0
+    var k = 0
+    var lrd_address = 0
+    var score_address = 0
+    var offset = Float64(0.0)
+    try:
+        if fit:
+            rows_address = Int(py=classical_address(fit_x))
+            rows = Int(py=fit_x.shape[0])
+            features = Int(py=fit_x.shape[1])
+        else:
+            call.block = LOF_BLOCK_ROWS
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            rows_address = call.dst.data
+            rows = call.dst.rows
+            features = call.dst.cols
+        call.block = LOF_BLOCK_DISTANCES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        dist_address = call.dst.data
+        k = call.dst.cols
+        call.block = LOF_BLOCK_DENSITIES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        lrd_address = call.dst.data
+        call.block = LOF_BLOCK_SCORES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        score_address = call.dst.data
+        call.block = LOF_BLOCK_OFFSET
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        offset = _LOF_F64P(unsafe_from_address=call.dst.data)[0]
+    except error:
+        member_free(plan, call)
+        raise error^
+    if fit:
+        var novelty = words[3]
+        words = [Float64(k), Float64(rows), offset, novelty]
+    var views: List[Int] = [rows_address, dist_address, lrd_address]
+    var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    if fit:
+        py_setitem(fields, "_fit_X", fit_x)
+    else:
+        py_setitem(fields, "_fit_X", member_view_array(owner, rows_address, rows, features, "<f4", context))
+    py_setitem(fields, "_fit_dist", member_view_array(owner, dist_address, rows, k, "<f4", context))
+    py_setitem(fields, "_lrd", member_view_array(owner, lrd_address, rows, 0, "<f4", context))
+    if fit:
+        py_setitem(fields, "n_neighbors_", PythonObject(k))
+        py_setitem(fields, "n_features_in_", PythonObject(features))
+        py_setitem(fields, "n_samples_fit_", PythonObject(rows))
+    py_setitem(fields, "negative_outlier_factor_", member_view_array(owner, score_address, rows, 0, "<f4",
+        context))
+    if fit:
+        py_setitem(fields, "offset_", PythonObject(offset))
+    return owner
+
+
+def _lof_public_fit(model: PythonObject, args: PythonObject, context: PythonObject,
+    labels: Bool) raises -> PythonObject:
+    """`LocalOutlierFactor.fit(X)` (`labels` False: the model) or
+    `fit_predict(X)` (the fit rows' int64 labels, fused into the fit), in
+    the old door's order: fit_predict's novelty refusal, `_check_params`, X;
+    the member checks the rows, picks k and refuses non-finite distances
+    where the old RUN did. args: (binding, X, y)."""
+    var fields = py_fields(model)
+    var name = String(py_type(model).__name__)
+    var novelty = Float64(0.0)
+    if labels:
+        if _loc_truth(family_field(fields, "novelty")):
+            lof_refuse_fit_predict_novelty()
+    else:
+        # The old fit never read novelty: the word only (an unreadable value is
+        # 0, and the next query's own read refuses it where the old one did).
+        try:
+            novelty = 1.0 if _loc_truth(family_field(fields, "novelty")) else 0.0
+        except:
+            novelty = 0.0
+    var b = _loc_b()
+    _lof_check(fields, context)
+    var binding = args[0]
+    var x = _loc_f32(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var contamination = family_field(fields, "contamination")
+    var auto = _loc_eq(contamination, PythonObject("auto"))
+    var c = 0.0 if auto else Float64(py=family_call(b.float, contamination))
+    var k = Int(py=family_call(b.int, family_field(fields, "n_neighbors")))
+    var unfused = _loc_flag(context, "unfused_knn")
+    var pins = PythonObject(None)
+    var plan = _lof_plan(model, binding, context, b, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOF), Float64(k), novelty, 1.0 if auto else 0.0, c,
+        1.0 if unfused else 0.0, 0.0]
+    plan.params = params^
+    var dst = PythonObject(None)
+    if labels:
+        dst = admitted_storage_native([n], "<i8", context, as_array=True)
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        if labels:
+            call.dst = MemberMatrix(Int(py=classical_address(dst)), n, 1, MEMBER_I64)
+            call.fit_output = MEMBER_OP_PREDICT
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        var failure = _lof_refuse(error, name)
+        raise failure^
+    var words: List[Float64] = [0.0, 0.0, 0.0, novelty]
+    _ = _lof_pack_views(model, fields, binding, context, pins, plan, call.state, x, words^, True)
+    _ = x  # pinned by the owner from here on
+    if labels:
+        return dst
+    return model
+
+
+def _lof_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    fit_x: PythonObject, fit_dist: PythonObject, fit_lrd: PythonObject, words: List[Float64]) raises -> MemberHeldView:
+    """THE VIEW HOLD of a query: the held state while `_fit_X`, `_fit_dist`
+    and `_lrd` are its blocks and `words` (n_neighbors_, n_samples_fit_,
+    offset_, novelty) the ones it was kept with; else the fields imported
+    ONCE (the member's float32 import), kept with these words, and the four
+    arrays re-pointed."""
+    var views: List[Int] = [_field_address(fit_x), _field_address(fit_dist), _field_address(fit_lrd)]
+    var held = member_held_view(model, binding, context, views, words)
+    if held.published:
+        return held^
+    var b = _loc_b()
+    var pins = PythonObject(None)
+    var plan = _lof_plan(model, binding, context, b, pins)
+    # Fit-only words ([3], [4]: contamination) are not read by a query.
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOF), words[0], words[3], 1.0, 0.0,
+        1.0 if _loc_flag(context, "unfused_knn") else 0.0, 0.0]
+    plan.params = params^
+    var state = _lof_state(fields, context, b, plan)
+    var owner = _lof_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None),
+        words.copy(), False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonObject, operation: Int,
+    kind: Int, what: String) raises -> PythonObject:
+    """`score_samples(X)`, `decision_function(X)` or `predict(X)` (`kind`
+    LOF_RESULT_SCORES / _DECISION / _LABELS), in the old door's order: the
+    novelty refusal, X, n_neighbors_, n_samples_fit_, _fit_X, _fit_dist,
+    _lrd, offset_ (decision and labels), the result buffer; then the hold
+    and one member call with the GIL released. args: (binding, X)."""
+    var fields = py_fields(model)
+    var novelty = _loc_truth(family_field(fields, "novelty"))
+    lof_check_novelty(novelty, what)
+    var name = String(py_type(model).__name__)
+    var binding = args[0]
+    var q = _loc_f32(args[1], context)
+    var k = _loc_int(family_field(fields, "n_neighbors_"))
+    var nf = _loc_int(family_field(fields, "n_samples_fit_"))
+    var fit_x = family_field(fields, "_fit_X")
+    var nq = Int(py=q.shape[0])
+    var d = Int(py=q.shape[1])
+    var fit_dist = family_field(fields, "_fit_dist")
+    var fit_lrd = family_field(fields, "_lrd")
+    var offset = _lof_offset_word(fields, kind != LOF_RESULT_SCORES)
+    var labels = kind == LOF_RESULT_LABELS
+    var dst = admitted_storage_native([nq], "<i8" if labels else "<f4", context, as_array=True)
+    var words: List[Float64] = [Float64(k), Float64(nf), offset, 1.0 if novelty else 0.0]
+    var held = _lof_hold(model, fields, binding, context, fit_x, fit_dist, fit_lrd, words)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, d)
+    call.dst = MemberMatrix(Int(py=classical_address(dst)), nq, 1, MEMBER_I64 if labels else MEMBER_F32)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, operation, call)
+    except error:
+        var failure = _lof_refuse(error, name)
+        raise failure^
+    _ = held.keeper  # the held owner (its state, blocks and pinned rows) through the member call above
+    _ = q
+    return dst
+
+
+def _lof_public_route(model: PythonObject, operation: String, var args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    _ = neighbors_local_admit(model, operation, args, context)
+    if operation == "family_xn_loc_lof_fit":
+        return _lof_public_fit(model, args, context, False)
+    if operation == "family_xn_loc_lof_fit_predict":
+        return _lof_public_fit(model, args, context, True)
+    if operation == "family_xn_loc_lof_score_samples":
+        return _lof_public_query(model, args, context, MEMBER_OP_SCORE_SAMPLES, LOF_RESULT_SCORES, "score_samples")
+    if operation == "family_xn_loc_lof_decision_function":
+        return _lof_public_query(model, args, context, MEMBER_OP_DECISION, LOF_RESULT_DECISION,
+            "decision_function")
+    if operation == "family_xn_loc_lof_predict":
+        return _lof_public_query(model, args, context, MEMBER_OP_PREDICT, LOF_RESULT_LABELS, "predict")
+    raise Error("RuntimeError: unknown neighbors operation " + operation)
+
+
+def xn_lof_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """A LocalOutlierFactor public operation inside the lifecycle the old
+    door's `neighbors_local_operation` ran (begin, refusal translation, end,
+    finish)."""
+    var call = neighbors_public_begin(model, operation, args, context)
+    var result = PythonObject(None)
+    try:
+        result = _lof_public_route(model, operation, call.args, context)
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return neighbors_public_finish(model, operation, result, call, context)
 
 
 # ---------------------------------------------------------------- dispatch

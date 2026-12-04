@@ -47,7 +47,7 @@ An import needs all four; `MEMBER_IMPORT_DONE` reads `call.classes`.
 
 LocalOutlierFactor (kind 1). RUN: neighbors/lof_run.mojo (`lof_fit_run`,
 `lof_fit_labels_run`, `lof_query_run`), as the estimator's door
-(bindings/neighbors_local_native_door.mojo `_lof_fit`, `_lof_query`) runs
+(the deleted bindings/neighbors_local_native_door.mojo `_lof_fit`, `_lof_query`) ran
 them. MEMBER_OP_NEW parameters (count 7): [0] kind 1, [1] n_neighbors, [2]
 novelty (0 / 1), [3] contamination 'auto' (0 / 1), [4] contamination (when
 not auto), [5] the unfused-kNN switch (the context flag the door reads),
