@@ -3,6 +3,7 @@
 from bindings.embedding_layer_native_door import emblayer_operation, emblayer_unknown_operation
 from std.os import getenv
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_c_entry import c_entry_args
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -413,8 +414,8 @@ def optimizer_device_host(device: PythonObject, params: PythonObject, mode: Pyth
         return False
     var nk = optimizer_keys()
     var device_class = py_item(context, nk[].k_device_class)
-    var b = native_loaded_module("builtins")
-    if py_type(params) is b.list or py_type(params) is b.tuple:
+    var b = builtin_types()
+    if py_type(params) is b[].t_list or py_type(params) is b[].t_tuple:
         for i in range(len(params)):  # driver-loop: over the public parameter buffers (refusal before any work)
             if py_type(params[i]) is device_class:
                 raise Error("ValueError: mojolearn." + where + " was given device='cpu' but parameter " + String(i)
@@ -818,11 +819,11 @@ def optimizer_refuse_device_grads(grads: PythonObject, context: PythonObject) ra
     GPU (`TrainDeviceArray`) in words before any work (lane vdf-seq)."""
     var nk = optimizer_keys()
     var device_class = py_item(context, nk[].k_device_class)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if py_type(grads) is device_class:
         raise Error("ValueError: an optimizer constructed with device='cpu' was given a TrainDeviceArray gradient, "
             + "which lives on the GPU; copy it to the host first")
-    if py_type(grads) is b.list or py_type(grads) is b.tuple:
+    if py_type(grads) is b[].t_list or py_type(grads) is b[].t_tuple:
         for i in range(len(grads)):  # driver-loop: over the step's gradient buffers (device='cpu' owners only)
             if py_type(grads[i]) is device_class:
                 raise Error("ValueError: an optimizer constructed with device='cpu' was given a TrainDeviceArray "
@@ -1080,7 +1081,7 @@ def _pg_clip(member: PythonObject, provider: PythonObject, grads: PythonObject, 
         var envelope = Python.list()
         for item in [grads, max_norm, PythonObject(2.0), PythonObject(True), Python.dict(), PythonObject(None)]:  # driver-loop: over the clip envelope's six fields
             _ = py_call(envelope.append, item)
-        return clip_device(py_call(native_loaded_module("builtins").tuple, envelope), _pg_entries(member, context),
+        return clip_device(py_call(builtin_types()[].t_tuple, envelope), _pg_entries(member, context),
                            context)
     return door_clip(provider, grads, max_norm, PythonObject(2.0), PythonObject(True), Python.dict())
 

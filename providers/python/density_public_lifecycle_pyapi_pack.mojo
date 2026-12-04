@@ -5,8 +5,8 @@
 # The PACK half of the former `providers/python/density_public_lifecycle_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/density_public_lifecycle_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.cluster_side_records_unpack import cluster_is_subclass, cluster_refuse_fit_callbacks
@@ -75,7 +75,7 @@ def _state(model: PythonObject, args: PythonObject, dbscan: Bool, restore: Bool,
     var fields = py_fields(model)
     var resident_name = String("_resident_holder") if dbscan else String("_resident")
     if not restore:
-        var state = py_call(native_loaded_module("builtins").dict, fields)
+        var state = py_call(builtin_types()[].t_dict, fields)
         _ = py_call(state.pop, resident_name, PythonObject(None))
         return state
     var state = args[0]
@@ -145,8 +145,8 @@ def density_public_operation(model: PythonObject, operation: Int, args: PythonOb
     per call). DBSCAN 0-5, KernelDensity 6-13: each block's initialize,
     getstate and setstate first, then the fits and queries."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
-    if py_type(args) is not b.tuple:
+    var b = builtin_types()
+    if py_type(args) is not b[].t_tuple:
         raise Error("TypeError: density public arguments require an exact tuple")
     var dbscan = operation <= DENSITY_OPN_FAMILY_DENSITY_DBSCAN_PREDICT
     var nk = cluster_keys()
@@ -217,7 +217,7 @@ def density_public_operation(model: PythonObject, operation: Int, args: PythonOb
             _target(args[1], rows, name, context)
         else:
             var width = py_get(fields, nk[].k_n_features_in_)
-            if py_type(width) is b.int:
+            if py_type(width) is b[].t_int:
                 classical_check_width(columns, Int(py=width), name)
             estimator_feature_check(model, fields, source, context)
     # The fourth element tells bindings/cfb_dbscan.mojo that `x` is this

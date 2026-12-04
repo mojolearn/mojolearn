@@ -92,14 +92,12 @@ from bindings.x_linear_cv_pack import (
     xl_ridge_cv_splits_finish,
     xl_fit_lasso_cv_pack, xl_fit_elastic_net_cv_pack, xl_fit_logistic_cv_pack,
 )
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_attributes_door import _type_mro
 from bindings.mode_metadata_native_door import _class_fields
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.classical_error_boundary_pack import classical_python_error
@@ -806,10 +804,10 @@ def xl_fit_logistic_cv(model: PythonObject, args: PythonObject, entries: XLinear
 def x_linear_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var call = PythonObject(from_borrowed=args_ptr)
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         if len(call) != 4:
             raise Error("TypeError: x_linear_native_call requires model, operation, arguments and connected context")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple or py_type(call[3]) is not b.dict:
+        if py_type(call[1]) is not b[].t_str or py_type(call[2]) is not b[].t_tuple or py_type(call[3]) is not b[].t_dict:
             raise Error("TypeError: x_linear_native_call requires an operation name, an argument tuple and its context")
         var model = call[0]
         var nk = x_linear_keys()
@@ -825,9 +823,7 @@ def x_linear_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
     except error:
         if String(error).startswith("NotFittedError:"):
             return classical_python_error(error^, args_ptr)
-        if String(error).startswith("ZeroDivisionError:"):
-            return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME)
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME | ERR_ZERO_DIVISION)
 
 
 def _xl_method(operation: Int) -> Int:
@@ -1113,15 +1109,15 @@ def _xl_public_operation(model: PythonObject, operation: Int, name: PythonObject
     if (method == _XL_M_SCORE or operation == X_LINEAR_OPN_REGRESSOR_PREDICT_SCORE
             or py_get(context, nk[].k_ndarray) is None or (not predicting and not estimator_outside())):
         return result
-    var b = native_loaded_module("builtins")
-    if py_type(result) is b.tuple:
+    var b = builtin_types()
+    if py_type(result) is b[].t_tuple:
         # predict(X, return_std=True): each Array member as a NumPy view.
         var members = Python.list()
         for i in range(len(result)):  # driver-loop: over the members of a result tuple
             var member = result[i]
             _ = py_call(members.append, native_array_ndarray_view(member, context)
                         if py_type(member) is py_item(context, nk[].k_array_class) else member)
-        return py_call(b.tuple, members)
+        return py_call(b[].t_tuple, members)
     if py_type(result) is not py_item(context, nk[].k_array_class):
         return result
     if operation == X_LINEAR_OPN_ONE_CLASS_DECISION_FUNCTION or operation == X_LINEAR_OPN_ONE_CLASS_SCORE_SAMPLES:

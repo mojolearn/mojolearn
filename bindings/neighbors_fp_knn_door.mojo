@@ -143,7 +143,7 @@ def _fp_report(fields: PythonObject) raises:
     as after a ball cover search; set in the resident holder, never in
     `__dict__`."""
     var holder = py_get(fields, "_resident_holder")
-    if holder is not None and py_type(holder) is native_loaded_module("builtins").dict:
+    if holder is not None and py_type(holder) is builtin_types()[].t_dict:
         py_setitem(holder, "used_query_tile_", PythonObject(None))
 
 

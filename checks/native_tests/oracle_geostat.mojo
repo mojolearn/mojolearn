@@ -5,7 +5,7 @@
 `VariogramModel` (variogram / covariance), `vario_estimate`, and (lane oracle-G2b, 2026-12-04) `standard_bins` and
 the four kriging classes, one file each under checks/oracle_fixtures/geostat/ (written once, offline, by
 tools/oracle/gen_geostat.py; each file names its reference). A case writes the requests the door writes, in the
-door's order (geostat/run.mojo `EvalRequest`, `VarioRequest`, `BinsRequest` with `standard_bin_count`; a kriging
+door's order (geostat/run.mojo `EvalRequest`, `VarioRequest`, `BinsRequest` with geostat/door_run.mojo `geo_bin_count`; a kriging
 object's `PrepRequest` of the data, `ExpFitRequest`, `PrepRequest` of the targets, then `FactorRequest` +
 `PredictRequest` or `LocalRequest`) and runs them on the host column (`run_host`). The files are independent units
 across the host cores (`check_cases`).
@@ -20,9 +20,13 @@ from checks.native_tests.oracle_fixture import (
 from std.math import exp, sqrt
 from geostat.run import (
     Words, EvalRequest, ModelWords, VarioRequest, BinsRequest, ExpFitRequest, PrepRequest, FactorRequest, PredictRequest,
-    LocalRequest, run_host, standard_bin_count,
+    LocalRequest, run_host,
 )
 from geostat.fit import GEO_W_ONES, GEO_LOSS_SOFT_L1
+from geostat.door_run import (
+    geo_bin_count, geo_bins_points, geo_drift_m, geo_drift_width, geo_krige_uses_mean, geo_krige_needs_prep,
+    geo_exec_needs_prep, geo_exec_check_local_status, geo_factor_rhs,
+)
 
 #: One file per public name of the family covered here.
 comptime GEOSTAT_ORACLE_FILES = 7
@@ -46,13 +50,11 @@ def _gamma64(kind: Int, psill: Float64, rng: Float64, nugget: Float64, h: Float6
 def _bins(c: OracleCase) raises -> List[List[Float64]]:
     var n = c.word("N", 0)
     var d = c.word("D", 2)
-    var nb = c.word("NB", 0)
-    if nb < 1:
-        nb = standard_bin_count(n)
+    var nb = geo_bin_count(c.word("NB", 0), n)  # the door's RUN (geostat/door_run.mojo)
     var md = Float32(c.real("MAX_DIST", -1.0)) if c.word("HAS_MAX", 0) != 0 else Float32(-1.0)
     var pos = c.ins[0].words.copy()
     var edges = List[Float32](length=nb + 1, fill=Float32(0))
-    _run_words(BinsRequest(n if md < Float32(0.0) else 0, d, Int(pos.unsafe_ptr()), nb, md,
+    _run_words(BinsRequest(geo_bins_points(n, md), d, Int(pos.unsafe_ptr()), nb, md,
                            Int(edges.unsafe_ptr())).write())
     _ = len(pos)
     var res = List[List[Float64]]()
@@ -115,27 +117,25 @@ def _krige(c: OracleCase) raises -> List[List[Float64]]:
                            Float32(c.real("RANGE", 1.0)), Float32(c.real("NUGGET", 0.0)))
     var scaling = Float32(c.real("SCALING", 1.0))
     var angle = Float32(c.real("ANGLE", 0.0))
-    var offset = Float32(c.real("MEAN", 0.0)) if kind == 0 else Float32(0.0)
+    var offset = Float32(c.real("MEAN", 0.0)) if geo_krige_uses_mean(kind) else Float32(0.0)
     var pos = c.ins[0].words.copy()
     var z = c.ins[1].words.copy()
     var tg = c.ins[2].words.copy()
     var spec = c.ins[3].words.copy()
     var spec_t = c.ins[4].words.copy()
-    var m = 0
-    if kind != 0:
-        m = 1 + (d if linear != 0 else 0) + nspec
+    var m = geo_drift_m(kind, linear != 0, nspec, d)  # the door's RUN (geostat/door_run.mojo)
     var cxy = List[Float32](length=2, fill=Float32(0))
-    var fm = List[Float32](length=n * max(m, 1), fill=Float32(0))
+    var fm = List[Float32](length=n * geo_drift_width(m), fill=Float32(0))
     var none_fm = List[Float32](length=1, fill=Float32(0))
     if aniso != 0:
         _run_words(PrepRequest(n, d, Int(pos.unsafe_ptr()), 1, 0, Int(cxy.unsafe_ptr()), scaling, angle, 0, 0, 0,
                                Int(spec.unsafe_ptr()), Int(none_fm.unsafe_ptr()), 0, Float32(0.0)).write())
-    if m > 0 or kind == 0:
+    if geo_krige_needs_prep(m, kind):
         _run_words(PrepRequest(n, d, Int(pos.unsafe_ptr()), 0, 0, Int(cxy.unsafe_ptr()), scaling, angle, m, linear,
                                nspec, Int(spec.unsafe_ptr()), Int(fm.unsafe_ptr()),
-                               Int(z.unsafe_ptr()) if kind == 0 else 0, offset).write())
-    var f0 = List[Float32](length=nt * max(m, 1), fill=Float32(0))
-    if aniso != 0 or m > 0:
+                               Int(z.unsafe_ptr()) if geo_krige_uses_mean(kind) else 0, offset).write())
+    var f0 = List[Float32](length=nt * geo_drift_width(m), fill=Float32(0))
+    if geo_exec_needs_prep(aniso != 0, m):
         _run_words(PrepRequest(nt, d, Int(tg.unsafe_ptr()), aniso, 1, Int(cxy.unsafe_ptr()), scaling, angle, m,
                                linear, nspec, Int(spec_t.unsafe_ptr()), Int(f0.unsafe_ptr()), 0, Float32(0.0)).write())
     var mean = List[Float32](length=nt, fill=Float32(0))
@@ -145,18 +145,13 @@ def _krige(c: OracleCase) raises -> List[List[Float64]]:
         _run_words(LocalRequest(n, d, Int(pos.unsafe_ptr()), m, Int(fm.unsafe_ptr()), Int(z.unsafe_ptr()), model.copy(),
                                 exact, offset, k, nt, Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()),
                                 Int(mean.unsafe_ptr()), Int(var_.unsafe_ptr()), Int(status.unsafe_ptr())).write())
-        for t in range(nt):  # driver-loop: over the targets' status words
-            if status[t] != 0:
-                raise Error("the local system of point " + String(t) + " is not positive definite")
+        geo_exec_check_local_status(status, nt, "oracle")
     else:
         var w1 = m + 1
         var gr = List[Float32](length=n * w1, fill=Float32(0))
-        for i in range(n):  # driver-loop: over the data rows ([F | z], the door's copy)
-            for a in range(m):
-                gr[i * w1 + a] = fm[i * max(m, 1) + a]
-            gr[i * w1 + m] = z[i]
+        geo_factor_rhs(Int(gr.unsafe_ptr()), Int(fm.unsafe_ptr()), Int(z.unsafe_ptr()), n, m)  # the door's RUN
         var lmat = List[Float32](length=n * n, fill=Float32(0))
-        var beta = List[Float32](length=max(m, 1), fill=Float32(0))
+        var beta = List[Float32](length=geo_drift_width(m), fill=Float32(0))
         var la = List[Float32](length=max(m * m, 1), fill=Float32(0))
         var info = List[Int64](length=1, fill=Int64(0))
         _run_words(FactorRequest(n, d, Int(pos.unsafe_ptr()), m, Int(gr.unsafe_ptr()), model.copy(),

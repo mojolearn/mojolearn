@@ -3,10 +3,11 @@
 # deliberately separate from the constructor/reset semantics of ParamsMixin.
 from std.python import Python, PythonObject
 from bindings.py_c_entry import c_entry_args
+from bindings.py_error_raise import (
+    native_error_raise, ERR_PENDING, ERR_RUNTIME, ERR_VALUE, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE,
+)
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.native_error_class import error_without_class
 from bindings.native_instance_item_pack import native_instance_item
 from bindings.native_owner_lifetime_door import native_release_admit, native_release_weakrefs
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -14,7 +15,6 @@ from bindings.mode_metadata_native_door import _fields
 from bindings.params_metadata_native_door import _plan, _connected_plan, _resolved
 from bindings.params_setter_native_door import _constructor_layout
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
-from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from providers.python.device_route_boundary_door import device_admit_class, device_route_clear
 
 
@@ -144,12 +144,5 @@ def declared_params_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
         var result = _assign(args[0], args[1], args[2])
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        # The one ladder (B3): the same classes; the fallthrough stays TypeError (ERR_DEFAULT_TYPE).
+        return native_error_raise(error, ERR_PENDING | ERR_RUNTIME | ERR_VALUE | ERR_ATTRIBUTE | ERR_DEFAULT_TYPE)

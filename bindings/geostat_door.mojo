@@ -17,7 +17,6 @@ No module state.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
-from checks.numerics import identical_cos, identical_sin
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_contains
 from bindings.py_attr import py_attr
@@ -27,16 +26,28 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.admitted_family_door import admit_family
 from bindings.family_common_pack import family_array
 from providers.python.function_device_boundary_door import function_device_admit
-from geostat.items import (
-    FP, gadd, gsub, gmul, gdiv, gsqrt, gfma, model_gamma, model_cov, MODEL_NUGGET, MODEL_SPHERICAL,
-    MODEL_EXPONENTIAL, MODEL_GAUSSIAN, MODEL_MATERN, NU_HALF, NU_THREE_HALVES, NU_FIVE_HALVES,
-)
-from geostat.fit import (
-    GEO_LOSS_LINEAR, GEO_LOSS_SOFT_L1, GEO_W_ONES, GEO_W_LOGISTIC, GEO_W_GIVEN, GEO_FIT_NO_LAG, GEO_FIT_NO_POSITIVE_LAG,
-)
+from geostat.items import MODEL_NUGGET, NU_THREE_HALVES
+from geostat.fit import GEO_LOSS_SOFT_L1
 from geostat.run import (
-    Words, ModelWords, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest,
-    EvalRequest, FitRequest, ExpFitRequest, PrepRequest, run_host, standard_bin_count,
+    Words, ModelWords, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest,
+    EvalRequest, FitRequest, ExpFitRequest, PrepRequest, run_host,
+)
+from geostat.door_run import (
+    GEO_UNIVERSAL, GEO_DRIFT_REGIONAL_LINEAR, GEO_DRIFT_SPECIFIED, geo_refuse_if, geo_f32, geo_words,
+    geo_list_head, geo_store_words, geo_pos_rows, geo_coords_length, geo_interleave_axis, geo_model_kind, geo_nu_code,
+    geo_check_params, geo_fit_status_check, geo_sill, geo_bins_check_max_dist, geo_bins_check_bin_no,
+    geo_bins_need_pos, geo_bin_count, geo_bins_points, geo_vario_check_no_data, geo_vario_estimator,
+    geo_vario_check_points, geo_vario_check_field, geo_vario_check_edges, geo_vario_check_angles_dim,
+    geo_vario_dirs_from_angles, geo_vario_direction_count, geo_vario_direction_width, geo_vario_dirs_normalised,
+    geo_vario_check_tol, geo_vario_cos_tol, geo_vario_bandwidth2, geo_bin_centers, geo_fit_loss,
+    geo_fit_check_lengths, geo_fit_weight_mode, geo_fit_check_weight_count, geo_fit_check_weights,
+    geo_eval_check_distances, geo_krige_check_aniso3, geo_krige_check_points, geo_krige_check_values, geo_aniso,
+    geo_krige_check_aniso, geo_krige_check_nlags, geo_krige_weight_mode, geo_krige_fits, geo_vparams_check_keys,
+    geo_vparams_check_count, geo_psill_from_sill, geo_drift_term, geo_check_drift_values, geo_drift_m,
+    geo_drift_width, geo_krige_uses_mean, geo_krige_needs_prep, geo_spec_copy, geo_exec_style,
+    geo_exec_check_backend, geo_exec_check_axes, geo_exec_targets, geo_exec_rank, geo_exec_dim, geo_target_rows,
+    geo_exec_check_spec_count, geo_exec_check_spec_size, geo_exec_needs_prep, geo_exec_check_closest,
+    geo_exec_check_local_status, geo_factor_rhs, geo_exec_check_factor,
 )
 
 #: The operation words of `x_geostat_call(op, args, context)`; python/mojolearn/_geostat_door.py spells the same.
@@ -47,10 +58,7 @@ comptime GEO_OP_MODEL_EVAL = 3
 comptime GEO_OP_KRIGE_INIT = 4
 comptime GEO_OP_KRIGE_EXEC = 5
 
-#: the kriging kinds of GEO_OP_KRIGE_INIT
-comptime GEO_SIMPLE = 0
-comptime GEO_ORDINARY = 1
-comptime GEO_UNIVERSAL = 2
+#: the kriging kinds of GEO_OP_KRIGE_INIT: geostat/door_run.mojo GEO_SIMPLE, GEO_ORDINARY, GEO_UNIVERSAL
 
 #: every operation with a pair pass or a kriging system runs on the host cores and on the device
 comptime _GEO_HAS_GPU = True
@@ -103,11 +111,6 @@ def _run(image: PythonObject, words: Words) raises:
 # ================================================================ UNPACK helpers
 
 
-@always_inline
-def _fp(address: Int) -> FP:
-    return FP(unsafe_from_address=address)
-
-
 def _addr(array: PythonObject) raises -> Int:
     return Int(py=classical_address(array))
 
@@ -118,8 +121,13 @@ def _text(value: PythonObject, b: PythonObject) raises -> String:
     return String(value)
 
 
+def _f64(value: PythonObject, b: PythonObject) raises -> Float64:
+    """A Python real as Float64 (`float(value)`); RUN's `geo_f32` is the named conversion to the float32 word."""
+    return Float64(py=py_call(b.float, value))
+
+
 def _f32(value: PythonObject, b: PythonObject) raises -> Float32:
-    return Float64(py=py_call(b.float, value)).cast[DType.float32]()
+    return geo_f32(_f64(value, b))
 
 
 def _vec(source: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
@@ -138,74 +146,33 @@ def _out(count: Int, context: PythonObject) raises -> PythonObject:
 def _store_list(values: List[Float32], context: PythonObject) raises -> PythonObject:
     """A float32 Array holding `values`."""
     var arr = _out(len(values), context)
-    var p = _fp(_addr(arr))
-    for i in range(len(values)):  # PACK: the words of a short result
-        p.unsafe_store(i, values[i])
+    geo_store_words(_addr(arr), values, len(values))
     return arr
 
 
 def _list(array: PythonObject, count: Int) raises -> List[Float32]:
-    var p = _fp(_addr(array))
-    var out_values = List[Float32](length=count, fill=Float32(0.0))
-    for i in range(count):  # UNPACK: the words of a short admitted input
-        out_values[i] = p.unsafe_load(i)
-    return out_values^
-
-
-def _model_kind(word: String, who: String) raises -> Int:
-    if word == "nugget":
-        return MODEL_NUGGET
-    if word == "spherical":
-        return MODEL_SPHERICAL
-    if word == "exponential":
-        return MODEL_EXPONENTIAL
-    if word == "gaussian":
-        return MODEL_GAUSSIAN
-    if word == "matern":
-        return MODEL_MATERN
-    if word == "linear" or word == "power" or word == "hole-effect":
-        raise Error("ValueError: " + who + ": variogram_model '" + word + "' is unbounded or periodic and has no "
-                    + "covariance; kriging here solves the covariance form. Use 'spherical', 'exponential', "
-                    + "'gaussian', 'matern' or 'nugget'")
-    if word == "custom":
-        raise Error("ValueError: " + who + ": variogram_model 'custom' calls a Python function during the "
-                    + "computation, which is not available. Use one of 'spherical', 'exponential', 'gaussian', "
-                    + "'matern' or 'nugget'")
-    raise Error("ValueError: " + who + ": unknown variogram_model '" + word + "'; use 'spherical', 'exponential', "
-                + "'gaussian', 'matern' or 'nugget'")
+    return geo_words(_addr(array), count)  # the caller holds `array` (its words) through the copy
 
 
 def _nu_code(value: PythonObject, b: PythonObject, who: String) raises -> Int:
-    var nu = Float64(py=py_call(b.float, value))
-    if nu == 0.5:
-        return NU_HALF
-    if nu == 1.5:
-        return NU_THREE_HALVES
-    if nu == 2.5:
-        return NU_FIVE_HALVES
-    raise Error("ValueError: " + who + ": nu must be 0.5, 1.5 or 2.5 (the Matern closed forms), got " + String(nu))
+    return geo_nu_code(_f64(value, b), who)
 
 
 def _refuse_if(cond: Bool, who: String, text: String) raises:
-    if cond:
-        raise Error("ValueError: " + who + ": " + text)
+    geo_refuse_if(cond, who, text)
 
 
 def _pos_rows(source: PythonObject, who: String, context: PythonObject, mut n: Int, mut d: Int) raises -> List[Float32]:
     """GSTools' `pos`: an array of shape (dim, n) (or one coordinate array of shape (n,) for dim 1), as n x dim
     row-major float32 words."""
     var ax = admit_family(source, -1, "pos", context, finite=True)
-    var p = _fp(ax.address)
     if ax.ndim <= 1:
         d = 1
         n = ax.rows
     else:
         d = ax.rows
         n = ax.cols
-    var rows = List[Float32](length=n * d, fill=Float32(0.0))
-    for f in range(d):  # UNPACK: (dim, n) -> (n, dim), a copy of the admitted words
-        for i in range(n):
-            rows[i * d + f] = p.unsafe_load(f * n + i)
+    var rows = geo_pos_rows(ax.address, n, d)
     _ = ax.array
     return rows^
 
@@ -219,26 +186,18 @@ def _coords(coords: PythonObject, who: String, context: PythonObject, b: PythonO
     for f in range(d):  # driver-loop: over the coordinate axes
         var name = String("x") if f == 0 else (String("y") if f == 1 else String("z"))
         var arr = _vec(coords[f], name, context)
-        var len_f = _len(arr)
-        if n < 0:
-            n = len_f
-        elif len_f != n:
-            raise Error("ValueError: " + who + ": the coordinate arrays must have one length, got " + String(n)
-                        + " and " + String(len_f))
+        n = geo_coords_length(n, _len(arr), who)
         arrays.append(arr)
     var rows = List[Float32](length=n * d, fill=Float32(0.0))
-    for f in range(d):  # UNPACK: the coordinate arrays interleaved into rows
-        var p = _fp(_addr(arrays[f]))
-        for i in range(n):
-            rows[i * d + f] = p.unsafe_load(i)
+    for f in range(d):  # driver-loop: over the coordinate axes (each address read once)
+        geo_interleave_axis(rows, f, _addr(arrays[f]), n, d)
+    _ = len(arrays)  # the admitted arrays own the words the copy reads: keep them alive past it
     return rows^
 
 
 def _f32_array(rows: List[Float32], r: Int, c: Int, context: PythonObject) raises -> PythonObject:
     var arr = family_array(Python.tuple(r, c), "<f4", context)
-    var p = _fp(_addr(arr))
-    for i in range(r * c):  # PACK: the words of a kept input
-        p.unsafe_store(i, rows[i])
+    geo_store_words(_addr(arr), rows, r * c)
     return arr
 
 
@@ -251,11 +210,9 @@ def _bins(image: PythonObject, rows: List[Float32], n: Int, d: Int, bin_no: Int,
     the diagonal of the points' bounding box (computed by the request), bin_no < 1 GSTools' Sturges rule over the
     pairs, ceil(2 log2 n + 1) (geostat/run.mojo `standard_bin_count`, exact in integers, from the count only).
     Lane oracle-G2b, 2026-12-04: was ceil(log2 n) + 1, which is not GSTools 1.5's `_sturges`."""
-    var nb = bin_no
-    if nb < 1:
-        nb = standard_bin_count(n)
+    var nb = geo_bin_count(bin_no, n)
     var edges = List[Float32](length=nb + 1, fill=Float32(0.0))
-    var req = BinsRequest(n if max_dist < Float32(0.0) else 0, d, Int(rows.unsafe_ptr()), nb, max_dist,
+    var req = BinsRequest(geo_bins_points(n, max_dist), d, Int(rows.unsafe_ptr()), nb, max_dist,
                           Int(edges.unsafe_ptr()))
     var words = req.write()
     _run(image, words)
@@ -278,15 +235,15 @@ def geo_standard_bins(args: PythonObject, context: PythonObject) raises -> Pytho
     var md = Float32(-1.0)
     if args[5] is not None:
         md = _f32(args[5], b)
-        _refuse_if(not (md > Float32(0.0)), who, "max_dist must be positive")
+        geo_bins_check_max_dist(md, who)
     var nb = -1
     if args[6] is not None:
         nb = Int(py=py_call(b.int, args[6]))
-        _refuse_if(nb < 1, who, "bin_no must be at least 1")
+        geo_bins_check_bin_no(nb, who)
     var n = 0
     var d = 0
     var rows = List[Float32]()
-    if md < Float32(0.0) or nb < 1:
+    if geo_bins_need_pos(md, nb):
         _refuse_if(args[0] is None, who, "pos is needed unless max_dist and bin_no are both given")
         rows = _pos_rows(args[0], who, context, n, d)
     var edges = _bins(image, rows, n, d, nb, md)
@@ -306,26 +263,20 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
                + "points to use")
     _refuse_if(args[12] is not None and Bool(py=py_call(b.bool, args[12])), who,
                "latlon=True (great-circle distances) is not available; pass projected coordinates")
-    var no_data = Float64(py=py_call(b.float, args[13]))
-    _refuse_if(no_data == no_data, who, "no_data must be NaN; the field must be finite (a NaN is refused)")
+    geo_vario_check_no_data(_f64(args[13], b), who)
     _refuse_if(args[14] is not None, who, "mask is not available; pass the unmasked points")
     _refuse_if(_text(args[15], b) != "unstructured", who, "mesh_type must be 'unstructured'")
     _refuse_if(args[16] is not None or args[17] is not None or args[18] is not None, who,
                "mean, normalizer and trend are not available; pass the residual field")
     _refuse_if(Bool(py=py_call(b.bool, args[19])), who, "fit_normalizer is not available")
-    var estimator = _text(args[3], b)
-    var cressie = 0
-    if estimator == "cressie":
-        cressie = 1
-    elif estimator != "matheron":
-        raise Error("ValueError: vario_estimate: estimator must be 'matheron' or 'cressie'")
+    var cressie = geo_vario_estimator(_text(args[3], b))
     var image = _image(args[9], "mojolearn." + who, context, b)
     var n = 0
     var d = 0
     var rows = _pos_rows(args[0], who, context, n, d)
-    _refuse_if(n < 2, who, "pos must hold at least two points")
+    geo_vario_check_points(n, who)
     var field = _vec(args[1], "field", context)
-    _refuse_if(_len(field) != n, who, "field has " + String(_len(field)) + " values for " + String(n) + " points")
+    geo_vario_check_field(_len(field), n, who)
     var edges = List[Float32]()
     if args[2] is None:
         edges = _bins(image, rows, n, d, -1, Float32(-1.0))
@@ -333,55 +284,34 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
     else:
         var ea = _vec(args[2], "bin_edges", context)
         edges = _list(ea, _len(ea))
-    var nb = len(edges) - 1
-    _refuse_if(nb < 1, who, "bin_edges must hold at least two edges")
-    for k in range(nb):
-        _refuse_if(not (edges[k] < edges[k + 1]), who, "bin_edges must be strictly increasing")
+    var nb = geo_vario_check_edges(edges, who)
     # directions: unit vectors (groups x d); none is the isotropic variogram (one group that takes every pair)
     _refuse_if(args[4] is not None and args[5] is not None, who, "give direction or angles, not both")
     var iso = 1
     var groups = 1
     var dirs = List[Float32](length=d, fill=Float32(0.0))
     if args[5] is not None:
-        _refuse_if(d != 2, who, "angles describe a direction in two dimensions; give direction vectors in "
-                   + String(d))
+        geo_vario_check_angles_dim(d, who)
         var aa = admit_family(args[5], -1, "angles", context, finite=True).array
         var na = Int(py=aa.size)
-        var ap = _fp(_addr(aa))
         iso = 0
         groups = na
-        dirs = List[Float32](length=na * 2, fill=Float32(0.0))
-        for g in range(na):
-            dirs[g * 2] = identical_cos(ap.unsafe_load(g))
-            dirs[g * 2 + 1] = identical_sin(ap.unsafe_load(g))
-        _ = aa^  # keep the admitted angles alive past ap's last read (Mojo frees a local at its last named use)
+        dirs = geo_vario_dirs_from_angles(_addr(aa), na)
+        _ = aa^  # keep the admitted angles alive past the copy's last read (Mojo frees a local at its last named use)
     elif args[4] is not None:
         var da = admit_family(args[4], -1, "direction", context, finite=True)
-        var nd = 1 if da.ndim <= 1 else da.rows
-        var dw = da.rows if da.ndim <= 1 else da.cols
-        _refuse_if(dw != d, who, "each direction must have " + String(d) + " components")
-        var dp = _fp(da.address)
+        var nd = geo_vario_direction_count(da.ndim, da.rows)
+        var dw = geo_vario_direction_width(da.ndim, da.rows, da.cols)
         iso = 0
         groups = nd
-        dirs = List[Float32](length=nd * d, fill=Float32(0.0))
-        for g in range(nd):
-            var nrm2 = Float32(0.0)
-            for f in range(d):
-                var v = dp.unsafe_load(g * d + f)
-                nrm2 = gfma(v, v, nrm2)
-            _refuse_if(not (nrm2 > Float32(0.0)), who, "a direction vector must not be zero")
-            var nrm = gsqrt(nrm2)
-            for f in range(d):
-                dirs[g * d + f] = gdiv(dp.unsafe_load(g * d + f), nrm)
+        dirs = geo_vario_dirs_normalised(da.address, nd, dw, d, who)
         _ = da.array
     var tol = _f32(args[6], b)
-    _refuse_if(not (tol > Float32(0.0)), who, "angles_tol must be positive")
+    geo_vario_check_tol(tol, who)
     var bw2 = Float32(0.0)
     var use_bw = 0
     if args[7] is not None:
-        var bw = _f32(args[7], b)
-        _refuse_if(not (bw > Float32(0.0)), who, "bandwidth must be positive")
-        bw2 = gmul(bw, bw)
+        bw2 = geo_vario_bandwidth2(_f32(args[7], b), who)
         use_bw = 1
     var cells = groups * nb
     var gshape = Python.tuple(cells) if iso != 0 else Python.tuple(groups, nb)
@@ -389,7 +319,7 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var mean_h = _out(cells, context)
     var counts = family_array(gshape, "<i8", context)
     var req = VarioRequest(n, d, Int(rows.unsafe_ptr()), _addr(field), nb, Int(edges.unsafe_ptr()), groups, iso,
-                           Int(dirs.unsafe_ptr()), identical_cos(tol), bw2, use_bw, cressie, _addr(gamma),
+                           Int(dirs.unsafe_ptr()), geo_vario_cos_tol(tol), bw2, use_bw, cressie, _addr(gamma),
                            _addr(mean_h), _addr(counts))
     var words = req.write()
     _run(image, words)
@@ -400,10 +330,7 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = field
     _ = mean_h^  # the request names mean_h's words; the run writes them, so it lives past _run
     b = mods.module("builtins")
-    var centers = List[Float32](length=nb, fill=Float32(0.0))
-    for k in range(nb):
-        centers[k] = gmul(Float32(0.5), gadd(edges[k], edges[k + 1]))
-    var bc = _store_list(centers, context)
+    var bc = _store_list(geo_bin_centers(edges, nb), context)
     if Bool(py=py_call(b.bool, args[8])):
         return Python.tuple(bc, gamma, counts)
     return Python.tuple(bc, gamma)
@@ -415,7 +342,7 @@ def geo_vario(args: PythonObject, context: PythonObject) raises -> PythonObject:
 def _model_params(model: PythonObject, b: PythonObject) raises -> ModelWords:
     """The parameters of a VariogramModel: the fitted ones when fit has run, else the constructor's."""
     var who = String("VariogramModel")
-    var kind = _model_kind(_text(family_raw_get(model, "model"), b), who)
+    var kind = geo_model_kind(_text(family_raw_get(model, "model"), b), who)
     var nu = _nu_code(family_raw_get(model, "nu"), b, who)
     var fitted = family_raw_get_or(model, "psill_", PythonObject(None))
     var psill: Float32
@@ -429,22 +356,14 @@ def _model_params(model: PythonObject, b: PythonObject) raises -> ModelWords:
         psill = _f32(family_raw_get(model, "psill"), b)
         rng = _f32(family_raw_get(model, "range"), b)
         nugget = _f32(family_raw_get(model, "nugget"), b)
-    _check_params(kind, psill, rng, nugget, who)
+    geo_check_params(kind, psill, rng, nugget, who)
     return ModelWords(kind, nu, psill, rng, nugget)
 
 
-def _check_params(kind: Int, psill: Float32, rng: Float32, nugget: Float32, who: String) raises:
-    _refuse_if(not (psill >= Float32(0.0)) or not (nugget >= Float32(0.0)), who,
-               "psill and nugget must be finite and non-negative")
-    _refuse_if(kind != MODEL_NUGGET and not (rng > Float32(0.0)), who, "range must be positive")
-    _refuse_if(psill > Float32(3.0e38) or rng > Float32(3.0e38) or nugget > Float32(3.0e38), who,
-               "psill, range and nugget must be finite")
-
-
 def _fit_status(stat: List[Int64], model: PythonObject, who: String) raises:
-    """The fit's status words: a refusal in words, else `n_iter_` and `converged_` on `model`."""
-    _refuse_if(stat[0] == Int64(GEO_FIT_NO_LAG), who, "no pair falls in a lag bin; give variogram_parameters")
-    _refuse_if(stat[0] == Int64(GEO_FIT_NO_POSITIVE_LAG), who, "the variogram fit needs a lag above 0")
+    """The fit's status words: a refusal in words (RUN `geo_fit_status_check`), else `n_iter_` and `converged_` on
+    `model`."""
+    geo_fit_status_check(stat[0], who)
     py_setattr(model, "n_iter_", PythonObject(Int(stat[1])))
     py_setattr(model, "converged_", PythonObject(stat[2] != Int64(0)))
 
@@ -457,34 +376,23 @@ def geo_model_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var who = String("VariogramModel.fit")
     var model = args[0]
     var image = _image(family_raw_get_or(model, "device", PythonObject(None)), "mojolearn." + who, context, b)
-    var kind = _model_kind(_text(family_raw_get(model, "model"), b), who)
+    var kind = geo_model_kind(_text(family_raw_get(model, "model"), b), who)
     var nu = _nu_code(family_raw_get(model, "nu"), b, who)
-    var loss_word = _text(family_raw_get(model, "loss"), b)
-    var loss = GEO_LOSS_SOFT_L1
-    if loss_word == "linear":
-        loss = GEO_LOSS_LINEAR
-    elif loss_word != "soft_l1":
-        raise Error("ValueError: " + who + ": loss must be 'soft_l1' or 'linear'")
+    var loss = geo_fit_loss(_text(family_raw_get(model, "loss"), b), who)
     var weight = Bool(py=py_call(b.bool, family_raw_get(model, "weight")))
     var la = _vec(args[1], "lags", context)
     var sa = _vec(args[2], "semivariance", context)
     var nl = _len(la)
-    _refuse_if(_len(sa) != nl, who, "lags and semivariance must have one length")
-    _refuse_if(nl < 1, who, "lags must hold at least one value")
+    geo_fit_check_lengths(nl, _len(sa), who)
     var lags = _list(la, nl)
     var sv = _list(sa, nl)
     var weights = List[Float32](length=nl, fill=Float32(1.0))
-    var wmode = GEO_W_ONES
+    var wmode = geo_fit_weight_mode(args[3] is not None, weight, who)
     if args[3] is not None:
-        _refuse_if(weight, who, "give weights or weight=True, not both")
         var wa = _vec(args[3], "weights", context)
-        _refuse_if(_len(wa) != nl, who, "weights must have one value per lag")
+        geo_fit_check_weight_count(_len(wa), nl, who)
         weights = _list(wa, nl)
-        for i in range(nl):
-            _refuse_if(not (weights[i] >= Float32(0.0)), who, "weights must be non-negative")
-        wmode = GEO_W_GIVEN
-    elif weight:
-        wmode = GEO_W_LOGISTIC
+        geo_fit_check_weights(weights, who)
     var theta = List[Float32](length=3, fill=Float32(0.0))
     var stat = List[Int64](length=3, fill=Int64(0))
     var req = FitRequest(kind, nu, nl, Int(lags.unsafe_ptr()), Int(sv.unsafe_ptr()), Int(weights.unsafe_ptr()), wmode,
@@ -500,7 +408,7 @@ def geo_model_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     py_setattr(model, "psill_", PythonObject(theta[0].cast[DType.float64]()))
     py_setattr(model, "range_", PythonObject(theta[1].cast[DType.float64]()))
     py_setattr(model, "nugget_", PythonObject(theta[2].cast[DType.float64]()))
-    py_setattr(model, "sill_", PythonObject(gadd(theta[0], theta[2]).cast[DType.float64]()))
+    py_setattr(model, "sill_", PythonObject(geo_sill(theta).cast[DType.float64]()))
     py_setattr(model, "variogram_model_parameters_", _store_list(theta, context))
     return model
 
@@ -515,9 +423,7 @@ def geo_model_eval(args: PythonObject, context: PythonObject) raises -> PythonOb
     var which = Int(py=py_call(b.int, args[2]))
     var ha = admit_family(args[1], -1, "h", context, finite=True).array
     var count = Int(py=ha.size)
-    var hp = _fp(_addr(ha))
-    for i in range(count):  # UNPACK: the refusal of a negative distance, before any work
-        _refuse_if(hp.unsafe_load(i) < Float32(0.0), "VariogramModel", "distances must be non-negative")
+    geo_eval_check_distances(_addr(ha), count)  # RUN: the refusal of a negative distance, before any work
     var res = family_array(ha.shape, "<f4", context)
     # RUN: one EvalRequest (geostat/items.mojo `eval_item`, one distance per device thread or host item)
     var req = EvalRequest(mw.copy(), which, count, _addr(ha), _addr(res))
@@ -538,31 +444,29 @@ def _variogram_parameters(value: PythonObject, kind: Int, b: PythonObject, who: 
     entry nu for Matern), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu')."""
     var out_p: List[Float32] = [Float32(0.0), Float32(1.0), Float32(0.0)]
     if py_type(value) is b.dict:
-        if kind == MODEL_NUGGET:
-            _refuse_if(not py_contains(value, PythonObject("nugget")), who, "variogram_parameters needs 'nugget'")
-            out_p[2] = _f32(value[PythonObject("nugget")], b)
-            return out_p^
-        _refuse_if(not py_contains(value, PythonObject("range")) or not py_contains(value, PythonObject("nugget")),
-                   who, "variogram_parameters needs 'range' and 'nugget'")
+        # a dict holds exactly these keys' presence: read once, judged by RUN `geo_vparams_check_keys`
+        var has_nugget = py_contains(value, PythonObject("nugget"))
+        var has_range = py_contains(value, PythonObject("range"))
         var has_psill = py_contains(value, PythonObject("psill"))
         var has_sill = py_contains(value, PythonObject("sill"))
-        _refuse_if(has_psill == has_sill, who, "variogram_parameters needs one of 'psill' and 'sill'")
+        geo_vparams_check_keys(kind, has_nugget, has_range, has_psill, has_sill, who)
+        if kind == MODEL_NUGGET:
+            out_p[2] = _f32(value[PythonObject("nugget")], b)
+            return out_p^
         out_p[1] = _f32(value[PythonObject("range")], b)
         out_p[2] = _f32(value[PythonObject("nugget")], b)
         if has_psill:
             out_p[0] = _f32(value[PythonObject("psill")], b)
         else:
-            out_p[0] = gsub(_f32(value[PythonObject("sill")], b), out_p[2])
+            out_p[0] = geo_psill_from_sill(_f32(value[PythonObject("sill")], b), out_p[2])
         if py_contains(value, PythonObject("nu")):
             nu = _nu_code(value[PythonObject("nu")], b, who)
         return out_p^
     var count = Int(py=py_call(b.len, value))
+    geo_vparams_check_count(count, kind, who)
     if kind == MODEL_NUGGET:
-        _refuse_if(count != 1, who, "variogram_parameters for 'nugget' is [nugget]")
         out_p[2] = _f32(value[0], b)
         return out_p^
-    _refuse_if(count != 3 and not (count == 4 and kind == MODEL_MATERN), who,
-               "variogram_parameters is [psill, range, nugget] (and nu for 'matern')")
     out_p[0] = _f32(value[0], b)
     out_p[1] = _f32(value[1], b)
     out_p[2] = _f32(value[2], b)
@@ -575,9 +479,7 @@ def _spec_words(spec: List[PythonObject], n: Int) raises -> List[Float32]:
     """The specified drifts' admitted words stacked (len(spec) rows of n), for the preparation request."""
     var words = List[Float32](length=max(len(spec) * n, 1), fill=Float32(0.0))
     for s in range(len(spec)):  # driver-loop: over the specified drifts (each address read once)
-        var p = _fp(_addr(spec[s]))
-        for i in range(n):  # UNPACK: a copy of the admitted words
-            words[s * n + i] = p.unsafe_load(i)
+        geo_spec_copy(words, s, _addr(spec[s]), n)
     return words^
 
 
@@ -599,15 +501,6 @@ def _prep(image: PythonObject, mut pos: List[Float32], n: Int, d: Int, aniso: Bo
     _ = len(cxy)
     _ = len(fm)
     _ = len(z)
-
-
-def _drift_m(kind: Int, linear: Bool, n_spec: Int, d: Int) -> Int:
-    if kind == GEO_SIMPLE:
-        return 0
-    var m = 1
-    if linear:
-        m += d
-    return m + n_spec
 
 
 def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -643,27 +536,24 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     for u in range(len(aniso3)):  # driver-loop: over the three-dimensional anisotropy parameters
         var v = family_raw_get_or(obj, aniso3[u], PythonObject(None))
         if v is not None:
-            var want = Float64(1.0) if u < 2 else Float64(0.0)
-            _refuse_if(Float64(py=py_call(b.float, v)) != want, who, "three-dimensional anisotropy is not "
-                       + "available; transform the coordinates before kriging")
-    var vkind = _model_kind(_text(family_raw_get(obj, "variogram_model"), b), who)
+            geo_krige_check_aniso3(u, _f64(v, b), who)
+    var vkind = geo_model_kind(_text(family_raw_get(obj, "variogram_model"), b), who)
     var image = _image(family_raw_get(obj, "device"), "mojolearn." + who, context, b)
     var n = 0
     var d = 0
     var pos = _coords(args[2], who, context, b, n, d)
-    _refuse_if(n < 2, who, "at least two data points are needed")
+    geo_krige_check_points(n, who)
     var za = _vec(args[3], "z" if d == 2 else "val", context)
-    _refuse_if(_len(za) != n, who, "the values have " + String(_len(za)) + " entries for " + String(n) + " points")
+    geo_krige_check_values(_len(za), n, who)
     var z = _list(za, n)
     # anisotropy (two dimensions; the three-dimensional angles are not available)
     var scaling = _f32(family_raw_get_or(obj, "anisotropy_scaling", PythonObject(1.0)), b)
     var angle = _f32(family_raw_get_or(obj, "anisotropy_angle", PythonObject(0.0)), b)
     var cxy = List[Float32](length=2, fill=Float32(0.0))
-    var aniso = not (scaling == Float32(1.0) and angle == Float32(0.0))
+    var aniso = geo_aniso(scaling, angle)
     var none_fm = List[Float32](length=1, fill=Float32(0.0))
     if aniso:
-        _refuse_if(d != 2, who, "anisotropy is available in two dimensions only")
-        _refuse_if(not (scaling > Float32(0.0)), who, "anisotropy_scaling must be positive")
+        geo_krige_check_aniso(d, scaling, who)
         # the centre and the transform: a request on the image (RUN_PREP), before the variogram reads pos
         _prep(image, pos, n, d, True, False, cxy, scaling, angle, 0, False, List[PythonObject](), none_fm, z, False,
               Float32(0.0))
@@ -672,21 +562,19 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     # the experimental variogram (PyKrige's bins: nlags even bins from the smallest to the largest pair distance,
     # the last edge 0.001 past it; the lags are the mean distances of the bins that hold pairs)
     var nlags = Int(py=py_call(b.int, family_raw_get_or(obj, "nlags", PythonObject(6))))
-    _refuse_if(nlags < 1, who, "nlags must be at least 1")
+    geo_krige_check_nlags(nlags, who)
     # the experimental variogram and, without variogram_parameters, the model fit: ONE request on the image
     # (geostat/run.mojo `expfit_host`, geostat/device.mojo `expfit_device`: the pair range, PyKrige's bins, the pair
     # pass, the bins that hold pairs and the fit, with no host step between; lane cov-nf-d, 2026-12-01)
     var nu = NU_THREE_HALVES
     var given = family_raw_get_or(obj, "variogram_parameters", PythonObject(None))
-    var wmode = GEO_W_ONES
-    if Bool(py=py_call(b.bool, family_raw_get_or(obj, "weight", PythonObject(False)))):
-        wmode = GEO_W_LOGISTIC
+    var wmode = geo_krige_weight_mode(Bool(py=py_call(b.bool, family_raw_get_or(obj, "weight", PythonObject(False)))))
     var lagbuf = List[Float32](length=nlags, fill=Float32(0.0))
     var svbuf = List[Float32](length=nlags, fill=Float32(0.0))
     var fitted = List[Float32](length=3, fill=Float32(0.0))
     var stat = List[Int64](length=4, fill=Int64(0))
     var eq = ExpFitRequest(n, d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), nlags, vkind, nu,
-                           1 if given is None else 0, wmode, GEO_LOSS_SOFT_L1, Int(lagbuf.unsafe_ptr()),
+                           geo_krige_fits(given is not None), wmode, GEO_LOSS_SOFT_L1, Int(lagbuf.unsafe_ptr()),
                            Int(svbuf.unsafe_ptr()), Int(fitted.unsafe_ptr()), Int(stat.unsafe_ptr()))
     var ewords = eq.write()
     _run(image, ewords)
@@ -694,18 +582,16 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     b = mods.module("builtins")
     _ = ewords^
     var nl = Int(stat[3])
-    var lags = List[Float32](length=nl, fill=Float32(0.0))
-    var sv = List[Float32](length=nl, fill=Float32(0.0))
-    for k in range(nl):  # PACK: the bins that hold pairs (PyKrige's lags), copies of the request's words
-        lags[k] = lagbuf[k]
-        sv[k] = svbuf[k]
+    # the bins that hold pairs (PyKrige's lags), copies of the request's words
+    var lags = geo_list_head(lagbuf, nl)
+    var sv = geo_list_head(svbuf, nl)
     var theta: List[Float32]
     if given is not None:
         theta = _variogram_parameters(given, vkind, b, who, nu)
     else:
         _fit_status(stat, obj, who)
         theta = fitted.copy()
-    _check_params(vkind, theta[0], theta[1], theta[2], who)
+    geo_check_params(vkind, theta[0], theta[1], theta[2], who)
     # drift (universal kriging)
     var linear = False
     var spec = List[PythonObject]()
@@ -714,33 +600,26 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
         if terms is not None:
             var nterms = Int(py=py_call(b.len, terms))
             for t in range(nterms):  # driver-loop: over the named drift terms
-                var term = _text(terms[t], b)
-                if term == "regional_linear":
+                var term = geo_drift_term(_text(terms[t], b), who)
+                if term == GEO_DRIFT_REGIONAL_LINEAR:
                     linear = True
-                elif term == "specified":
+                elif term == GEO_DRIFT_SPECIFIED:
                     var sd = args[6]
                     _refuse_if(sd is None, who, "drift term 'specified' needs specified_drift")
                     var ns = Int(py=py_call(b.len, sd))
-                    for s in range(ns):
+                    for s in range(ns):  # driver-loop: over the specified drifts
                         var arr = _vec(sd[s], "specified_drift", context)
-                        _refuse_if(_len(arr) != n, who, "each specified drift needs one value per data point")
+                        geo_check_drift_values(_len(arr), n, who)
                         spec.append(arr)
-                elif term == "point_log" or term == "external_Z":
-                    raise Error("ValueError: " + who + ": drift term '" + term + "' is not available; give its "
-                                + "values at the data and the targets as a 'specified' drift")
-                elif term == "functional":
-                    raise Error("ValueError: " + who + ": drift term 'functional' calls Python functions during "
-                                + "the computation, which is not available; give its values as a 'specified' drift")
-                else:
-                    raise Error("ValueError: " + who + ": unknown drift term '" + term + "'")
-    var m = _drift_m(kind, linear, len(spec), d)
-    var fm = List[Float32](length=n * max(m, 1), fill=Float32(0.0))
+    var m = geo_drift_m(kind, linear, len(spec), d)
+    var fm = List[Float32](length=n * geo_drift_width(m), fill=Float32(0.0))
     var offset = Float32(0.0)
-    if kind == GEO_SIMPLE:
+    var uses_mean = geo_krige_uses_mean(kind)
+    if uses_mean:
         offset = _f32(args[4], b)
-    if m > 0 or kind == GEO_SIMPLE:
+    if geo_krige_needs_prep(m, kind):
         # the drift rows and simple kriging's z - mean: a request on the image (RUN_PREP)
-        _prep(image, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, fm, z, kind == GEO_SIMPLE, offset)
+        _prep(image, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, fm, z, uses_mean, offset)
     # PACK: PyKrige's attributes, then the words every execute reads
     py_setattr(obj, "lags", _store_list(lags, context))
     py_setattr(obj, "semivariance", _store_list(sv, context))
@@ -749,7 +628,7 @@ def geo_krige_init(args: PythonObject, context: PythonObject) raises -> PythonOb
     py_setattr(obj, "YCENTER", PythonObject(cy.cast[DType.float64]()))
     py_setattr(obj, "_geo_pos", _f32_array(pos, n, d, context))
     py_setattr(obj, "_geo_z", _store_list(z, context))
-    py_setattr(obj, "_geo_fm", _f32_array(fm, n, max(m, 1), context))
+    py_setattr(obj, "_geo_fm", _f32_array(fm, n, geo_drift_width(m), context))
     py_setattr(obj, "_geo_words", Python.tuple(kind, vkind, nu, m, Int(linear), len(spec), offset.cast[DType.float64](),
                                               scaling.cast[DType.float64](), angle.cast[DType.float64](), Int(aniso)))
     py_setattr(obj, "_geo_factor", PythonObject(None))
@@ -776,18 +655,13 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
     var m = Int(py=w[3])
     var linear = Int(py=w[4]) != 0
     var n_spec = Int(py=w[5])
-    var offset = Float64(py=w[6]).cast[DType.float32]()
-    var scaling = Float64(py=w[7]).cast[DType.float32]()
-    var angle = Float64(py=w[8]).cast[DType.float32]()
+    var offset = geo_f32(Float64(py=w[6]))
+    var scaling = geo_f32(Float64(py=w[7]))
+    var angle = geo_f32(Float64(py=w[8]))
     var aniso = Int(py=w[9]) != 0
-    var style = _text(args[1], b)
-    _refuse_if(style == "masked", who, "style 'masked' returns masked arrays, which are not available; use 'grid' "
-               + "or 'points' and mask the result")
-    _refuse_if(style != "grid" and style != "points", who, "style must be 'grid' or 'points'")
+    var grid = geo_exec_style(_text(args[1], b), who)
     _refuse_if(args[3] is not None, who, "mask belongs to style 'masked', which is not available")
-    var backend = _text(args[4], b)
-    _refuse_if(backend != "vectorized" and backend != "loop" and backend != "C", who,
-               "backend must be 'vectorized', 'loop' or 'C'")
+    geo_exec_check_backend(_text(args[4], b), who)
     var image = _image(family_raw_get(obj, "device"), "mojolearn." + who, context, b)
     var posa = family_raw_get(obj, "_geo_pos")
     var n = Int(py=posa.shape[0])
@@ -797,7 +671,7 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
     var exact = 1 if Bool(py=py_call(b.bool, family_raw_get_or(obj, "exact_values", PythonObject(True)))) else 0
     # the targets
     var pts = args[2]
-    _refuse_if(Int(py=py_call(b.len, pts)) != d, who, "give " + String(d) + " coordinate arrays of points")
+    geo_exec_check_axes(Int(py=py_call(b.len, pts)), d, who)
     var axes = List[PythonObject]()
     var lens = List[Int]()
     for f in range(d):  # driver-loop: over the coordinate axes
@@ -805,35 +679,21 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
         var arr = _vec(pts[f], name, context)
         lens.append(_len(arr))
         axes.append(arr)
-    var nt = 1
+    var nt = geo_exec_targets(lens, d, grid, who)
+    # PACK's shape: the rank and axes RUN names (geo_exec_rank, geo_exec_dim)
+    var rank = geo_exec_rank(d, grid)
     var shape = PythonObject(None)
-    if style == "grid":
-        for f in range(d):
-            nt *= lens[f]
-        if d == 2:
-            shape = Python.tuple(lens[1], lens[0])
-        elif d == 3:
-            shape = Python.tuple(lens[2], lens[1], lens[0])
-        else:
-            shape = Python.tuple(lens[0])
+    if rank == 3:
+        shape = Python.tuple(geo_exec_dim(lens, rank, grid, nt, 0), geo_exec_dim(lens, rank, grid, nt, 1),
+                             geo_exec_dim(lens, rank, grid, nt, 2))
+    elif rank == 2:
+        shape = Python.tuple(geo_exec_dim(lens, rank, grid, nt, 0), geo_exec_dim(lens, rank, grid, nt, 1))
     else:
-        nt = lens[0]
-        for f in range(d):
-            _refuse_if(lens[f] != nt, who, "the point arrays must have one length")
-        shape = Python.tuple(nt)
-    _refuse_if(nt < 1, who, "there must be at least one point")
-    var grid = style == "grid"
+        shape = Python.tuple(geo_exec_dim(lens, rank, grid, nt, 0))
     var axes_p = List[Int]()
     for f in range(d):  # driver-loop: over the coordinate axes (each address read once)
         axes_p.append(_addr(axes[f]))
-    var tg = List[Float32](length=nt * d, fill=Float32(0.0))
-    for t in range(nt):  # UNPACK: the target rows (grid: x fastest), copies of admitted words
-        var rest = t
-        for f in range(d):
-            var ix = rest % lens[f] if grid else t
-            if grid:
-                rest = rest // lens[f]
-            tg[t * d + f] = _fp(axes_p[f]).unsafe_load(ix)
+    var tg = geo_target_rows(axes_p, lens, d, nt, grid)  # RUN: the target rows (grid: x fastest)
     _ = len(axes)  # the admitted axes own the words axes_p names: keep them alive past the copy
     var cxy = List[Float32](length=2, fill=Float32(0.0))
     if aniso:
@@ -843,15 +703,14 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
     var spec = List[PythonObject]()
     if n_spec > 0:
         var sa = args[6]
-        _refuse_if(sa is None or Int(py=py_call(b.len, sa)) != n_spec, who, "give one specified_drift_arrays "
-                   + "entry per specified drift (" + String(n_spec) + ")")
-        for s in range(n_spec):
+        geo_exec_check_spec_count(-1 if sa is None else Int(py=py_call(b.len, sa)), n_spec, who)
+        for s in range(n_spec):  # driver-loop: over the specified drifts
             var arr = admit_family(sa[s], -1, "specified_drift_arrays", context, finite=True).array
-            _refuse_if(Int(py=arr.size) != nt, who, "each specified drift array needs one value per point")
+            geo_exec_check_spec_size(Int(py=arr.size), nt, who)
             spec.append(arr)
     # the targets' anisotropy transform and drift rows: a request on the image (RUN_PREP)
-    var f0 = List[Float32](length=nt * max(m, 1), fill=Float32(0.0))
-    if aniso or m > 0:
+    var f0 = List[Float32](length=nt * geo_drift_width(m), fill=Float32(0.0))
+    if geo_exec_needs_prep(aniso, m):
         var none_z = List[Float32](length=1, fill=Float32(0.0))
         _prep(image, tg, nt, d, aniso, True, cxy, scaling, angle, m, linear, spec, f0, none_z, False, Float32(0.0))
     var zvals = family_array(shape, "<f4", context)
@@ -861,8 +720,7 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
     var k_word = args[5]
     if k_word is not None:
         var k = Int(py=py_call(b.int, k_word))
-        _refuse_if(k < max(m + 1, 1) or k > n, who, "n_closest_points must be between " + String(max(m + 1, 1))
-                   + " and the number of data points (" + String(n) + ")")
+        geo_exec_check_closest(k, m, n, who)
         var status = List[Int32](length=nt, fill=Int32(0))
         var lq = LocalRequest(n, d, _addr(posa), m, _addr(fma_), _addr(za), model.copy(), exact, offset, k, nt,
                               Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), _addr(zvals), _addr(sig),
@@ -877,28 +735,18 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
         _ = za
         _ = len(tg)
         _ = len(f0)
-        for t in range(nt):  # the status words of the targets' systems
-            if status[t] != 0:
-                raise Error("ValueError: " + who + ": the local system of point " + String(t) + " is not positive "
-                            + "definite (coincident data points need a nugget, or the drift terms are dependent "
-                            + "among its neighbours)")
+        geo_exec_check_local_status(status, nt, who)
         return Python.tuple(zvals, sig)
     # global kriging: the factor of the data covariance, computed once per estimator and kept
     var factor = family_raw_get_or(obj, "_geo_factor", PythonObject(None))
     if factor is None:
         var w1 = m + 1
         var gr = family_array(Python.tuple(n, w1), "<f4", context)
-        var grp = _fp(_addr(gr))
-        var fp_ = _fp(_addr(fma_))
-        var zp = _fp(_addr(za))
-        for i in range(n):  # UNPACK: [F | z], a copy of the kept words the solve overwrites
-            for a in range(m):
-                grp.unsafe_store(i * w1 + a, fp_.unsafe_load(i * max(m, 1) + a))
-            grp.unsafe_store(i * w1 + m, zp.unsafe_load(i))
-        _ = fma_  # fp_ and zp read these words: keep them alive past the copy
+        geo_factor_rhs(_addr(gr), _addr(fma_), _addr(za), n, m)  # RUN: [F | z], the words the solve overwrites
+        _ = fma_  # the copy read these words: keep them alive past it
         _ = za
         var la = family_array(Python.tuple(max(m * m, 1)), "<f4", context)
-        var beta = family_array(Python.tuple(max(m, 1)), "<f4", context)
+        var beta = family_array(Python.tuple(geo_drift_width(m)), "<f4", context)
         var lmat = family_array(Python.tuple(n, n), "<f4", context)
         var info = List[Int64](length=1, fill=Int64(0))
         var fq = FactorRequest(n, d, _addr(posa), m, _addr(gr), model.copy(), _addr(lmat), _addr(beta), _addr(la),
@@ -908,12 +756,7 @@ def geo_krige_exec(args: PythonObject, context: PythonObject) raises -> PythonOb
         mods.released()
         b = mods.module("builtins")
         _ = fwords^
-        if info[0] > 0:
-            raise Error("ValueError: " + who + ": the covariance matrix of the data is not positive definite (order "
-                        + String(info[0]) + "): coincident data points need a nugget, or the model is numerically "
-                        + "singular at this range (add a nugget)")
-        if info[0] < 0:
-            raise Error("ValueError: " + who + ": the drift terms are linearly dependent at the data points")
+        geo_exec_check_factor(info[0], who)
         factor = Python.tuple(lmat, gr, beta, la)
         py_setattr(obj, "_geo_factor", factor)
     var pq = PredictRequest(n, d, _addr(posa), m, _addr(factor[0]), _addr(factor[1]), _addr(factor[2]),

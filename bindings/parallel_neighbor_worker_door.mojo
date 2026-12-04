@@ -337,8 +337,8 @@ def neighbor_radius_rows(triple: PythonObject, context: PythonObject) raises -> 
     ragged rows the worker used to return, `(distance rows, id rows)` with
     `return_distance`, else the id rows. The same copies of the same words:
     one output Array per query row (the ragged radius contract)."""
-    var b = native_loaded_module("builtins")
-    if py_type(triple) is not b.tuple or len(triple) != 4:
+    var b = builtin_types()
+    if py_type(triple) is not b[].t_tuple or len(triple) != 4:
         raise Error("RuntimeError: radius worker returned an invalid result")
     var ptr = triple[0]
     var wide = triple[1]
@@ -510,7 +510,7 @@ def _ivf_partial(model: PythonObject, source: PythonObject, tables: PythonObject
 
 def parallel_neighbor_worker(operation: Int, args: PythonObject, tables: PythonObject,
                              context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = parallel_keys()
     if operation == PARALLEL_SHARD_WORKER_OPN_REFERENCE_SHARD:
         var model = shard_model(py_item(tables, nk[].k_nearest_class), args[0])
@@ -561,12 +561,12 @@ def parallel_neighbor_worker(operation: Int, args: PythonObject, tables: PythonO
         raise Error("ValueError: unsupported native neighbor shard operation")
     var method = String(args[2])
     var kwargs = args[3]
-    if py_type(kwargs) is not b.dict:
+    if py_type(kwargs) is not b[].t_dict:
         raise Error("TypeError: query keywords require an ordinary dict")
     var code = neighbor_method_code(method)
-    var keys = py_call(b.list, kwargs)
+    var keys = py_call(b[].t_list, kwargs)
     for i in range(len(keys)):  # driver-loop: explicit query keyword admission
-        var exact = py_type(keys[i]) is b.str
+        var exact = py_type(keys[i]) is b[].t_str
         neighbor_keyword_admit(code, method, exact, String(keys[i]) if exact else String(""))
     var binding = PythonObject(None)
     if code != NEIGHBOR_METHOD_SCORE_SAMPLES:

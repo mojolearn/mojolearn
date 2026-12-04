@@ -63,11 +63,11 @@ def xprep_storage(words: Int, context: PythonObject) raises -> PythonObject:
     var profile = xprep_profile_on()
     var start = Int(perf_counter_ns()) if profile else 0
     var n = max(words,1)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var storage = PythonObject(None)
     var mapped = n >= 262144 and xprep_r3("mapped")
     if mapped:
-        storage = py_call(py_call(b.memoryview,py_call(context["arena_mmap"],-1,4*n)).cast,"f")
+        storage = py_call(py_call(b[].t_memoryview,py_call(context["arena_mmap"],-1,4*n)).cast,"f")
     else:
         storage = native_array_zeros(String("f"), n)
     var address = xprep_address(storage)

@@ -2,6 +2,7 @@
 # Public embedding input preparation and ownership; numerical entries unchanged.
 from bindings.training_layers_device_unpack import embedding_device
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import GILReleased, PyObjectPtr
@@ -177,15 +178,15 @@ def embedding_int_list(value: PythonObject) raises -> PythonObject:
     is exactly what that cast produced; anything else (bool, float, a NumPy
     scalar, out of range, ragged, deeper nesting, empty) takes the general
     path and its refusals."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is not b.list and cls is not b.tuple:
+    if cls is not b[].t_list and cls is not b[].t_tuple:
         return PythonObject(None)
     var rows = len(value)
     if rows == 0:
         return PythonObject(None)
     var first = value[0]
-    var nested = py_type(first) is b.list or py_type(first) is b.tuple
+    var nested = py_type(first) is b[].t_list or py_type(first) is b[].t_tuple
     var width = len(first) if nested else 1
     if width == 0:
         return PythonObject(None)
@@ -197,14 +198,14 @@ def embedding_int_list(value: PythonObject) raises -> PythonObject:
         for i in range(rows):  # driver-loop: rows of the caller's index list
             var row = value[i]
             var row_cls = py_type(row)
-            if (row_cls is not b.list and row_cls is not b.tuple) or len(row) != width:
+            if (row_cls is not b[].t_list and row_cls is not b[].t_tuple) or len(row) != width:
                 return PythonObject(None)
             for j in range(width):  # driver-loop: one native read per index of the row
-                if not _int32_leaf(row[j], b.int, codes):
+                if not _int32_leaf(row[j], b[].t_int, codes):
                     return PythonObject(None)
     else:
         for i in range(rows):  # driver-loop: one native read per index
-            if not _int32_leaf(value[i], b.int, codes):
+            if not _int32_leaf(value[i], b[].t_int, codes):
                 return PythonObject(None)
     var count = len(codes)
     var out = new_array([count], "<i4")

@@ -3,8 +3,8 @@
 # Python submits the original arguments once; this owner selects native entries,
 # admits metadata, tracks fitting and publishes the completed public result.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.cluster_side_records_unpack import cluster_is_subclass, cluster_refuse_fit_callbacks
 from bindings.classical_pandas_door import classical_admit_value
@@ -18,12 +18,12 @@ from bindings.py_balanced import py_item
 
 
 def _keys(value: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.dict:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_dict:
         raise Error("TypeError: density state requires an exact dictionary")
-    var keys = py_call(b.list, value)
+    var keys = py_call(b[].t_list, value)
     for i in range(len(keys)):  # driver-loop: reject hashing/equality hooks before field reads
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: density state requires exact string keys")
     return keys
 
@@ -42,7 +42,7 @@ def _admit(model: PythonObject, names: PythonObject, dbscan: Bool, fitting: Bool
     every setting, fitted field and the residency holder; the flag checks and
     the callback refusal (its ancestry walk once per class state) run on
     every call. Returns whether the record matched."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var recorded = False
     if not fitting:
@@ -53,9 +53,9 @@ def _admit(model: PythonObject, names: PythonObject, dbscan: Bool, fitting: Bool
             var value = family_raw_get_or(model, name, PythonObject(None)) if name == "numeric_mode" else family_raw_get(model, name)
             if name == "metric_params":
                 if value is not None:
-                    if py_type(value) is not b.dict:
+                    if py_type(value) is not b[].t_dict:
                         raise Error("TypeError: KernelDensity metric_params requires an exact dictionary")
-                    var pairs = py_call(b.list, value.items())
+                    var pairs = py_call(b[].t_list, value.items())
                     for k in range(len(pairs)):  # driver-loop: KDE reads values only; native keys remain safe in diagnostic repr
                         host_inference_scalar(pairs[k][0], context)
                         host_inference_scalar(pairs[k][1], context)
@@ -77,9 +77,9 @@ def _admit(model: PythonObject, names: PythonObject, dbscan: Bool, fitting: Bool
     if fitting and py_contains(fields, nk[].k_feature_names_in_):
         native_release_admit(py_item(fields, nk[].k_feature_names_in_), context)
     var flag = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(flag) is not b.bool and py_type(flag) is not b.int:
+    if py_type(flag) is not b[].t_bool and py_type(flag) is not b[].t_int:
         raise Error("TypeError: native fitted flags require exact booleans or integers")
-    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b.int:
+    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b[].t_int:
         raise Error("TypeError: native fitting depth requires an exact integer")
     cluster_refuse_fit_callbacks(py_type(model), "TypeError: density execution cannot invoke Python fit callbacks")
     if py_contains(fields, nk[].k__mojolearn_after_fit):

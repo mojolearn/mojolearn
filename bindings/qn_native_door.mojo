@@ -136,12 +136,12 @@ def _entry_table(entries: PythonObject, metrics: Bool) raises:
 
 def _qn_schema(context: PythonObject) raises -> PythonObject:
     var nk = qn_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = py_item(context, nk[].k_qn_parameters)
-    if py_type(names) is not b.tuple:
+    if py_type(names) is not b[].t_tuple:
         raise Error("TypeError: QN parameter schema requires its native tuple")
     for i in range(len(names)):  # driver-loop: exact constructor parameter names
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: QN parameter names require exact strings")
     return names
 
@@ -232,8 +232,8 @@ def _qn_admit(model: PythonObject, context: PythonObject, fitting: Bool) raises 
 def qn_public_operation(model: PythonObject, operation: Int, operation_name: PythonObject, args: PythonObject,
                         context: PythonObject) raises -> PythonObject:
     var nk = qn_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(args) is not b.tuple:
+    var b = builtin_types()
+    if py_type(args) is not b[].t_tuple:
         raise Error("TypeError: QN arguments require a native tuple")
     # Whether the model's class descends from the connected owner depends on
     # the class rows only: kept per class state, with the owner it matched
@@ -284,7 +284,7 @@ def qn_public_operation(model: PythonObject, operation: Int, operation_name: Pyt
             result = qn_regressor_predict(model, x, context)
         elif operation == QN_OPN_SCORE:
             var metric = py_item(context, nk[].k_classical_metrics)[py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)]
-            if py_type(metric) is not b.str:
+            if py_type(metric) is not b[].t_str:
                 _metric_table(metric, context)
             result = classical_r2_score(qn_regressor_predict(model, x, context), args[1], context)
         else:

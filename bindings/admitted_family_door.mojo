@@ -44,7 +44,6 @@
 # the finiteness and sign tests are predicates.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_setattr
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.native_array_storage_door import native_scratch_bytes, native_scratch_address
@@ -81,7 +80,7 @@ def _shape_tuple(shape: List[Int]) raises -> PythonObject:
     var shape_words = Python.list()
     for word in shape:  # small-loop(admitted rank for an error message)
         _ = py_call(shape_words.append, word)
-    return py_call(native_loaded_module("builtins").tuple, shape_words)
+    return py_call(builtin_types()[].t_tuple, shape_words)
 
 
 def admitted_array(shape: PythonObject, typestr: String, context: PythonObject) raises -> PythonObject:
@@ -96,7 +95,7 @@ def admitted_array(shape: PythonObject, typestr: String, context: PythonObject) 
     # Regression audit R6 / REGRESSIONS C3: family_array zero-filled every
     # destination (native_array_zeros) that the cast or copy then overwrote
     # in full, a second pass over X.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var rank = len(shape)
     var count = 1
     for k in range(rank):  # driver-loop: over array rank metadata
@@ -121,13 +120,13 @@ def admitted_array(shape: PythonObject, typestr: String, context: PythonObject) 
     py_setattr(array, "_mv", view)
     py_setattr(array, "_addr", PythonObject(native_scratch_address(store)))
     py_setattr(array, "_readonly", PythonObject(False))
-    py_setattr(array, "shape", py_call(b.tuple, shape))
+    py_setattr(array, "shape", py_call(b[].t_tuple, shape))
     py_setattr(array, "dtype", PythonObject(typestr))
     py_setattr(array, "ndim", PythonObject(rank))
     py_setattr(array, "size", PythonObject(count))
     py_setattr(array, "nbytes", PythonObject(count * item))
     py_setattr(array, "itemsize", PythonObject(item))
-    py_setattr(array, "strides", py_call(b.tuple, strides))
+    py_setattr(array, "strides", py_call(b[].t_tuple, strides))
     py_setattr(array, "order", PythonObject("C"))
     return array
 
@@ -295,9 +294,9 @@ def admit_family_copied(snapshot: ArrayMetadata, source: PythonObject) raises ->
     """The `input_copied_` flag of a fitted SVM: the admission copied the
     words, or the input was a Python list, tuple or range (always built
     anew)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
-    return snapshot.copied or cls is b.list or cls is b.tuple or cls is b.range
+    return snapshot.copied or cls is b[].t_list or cls is b[].t_tuple or cls is b[].t_range
 
 
 def admit_family_f64(view: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
@@ -312,7 +311,7 @@ def admit_family_f64(view: PythonObject, name: String, context: PythonObject) ra
         raise Error("TypeError: " + name + " must be in native byte order")
     if classical_dtype_str(view, context) == "<f8" and classical_c_order(view, context):
         return view
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var shape = view.shape
     var rows = 1 if nd == 0 else Int(py=shape[0])
     var cols = 1 if nd < 2 else Int(py=shape[1])
@@ -321,7 +320,7 @@ def admit_family_f64(view: PythonObject, name: String, context: PythonObject) ra
     var strides = view.strides if nd > 0 else PythonObject(None)
     var s0 = 0 if nd == 0 else Int(py=strides[0])
     var s1 = 0 if nd < 2 else Int(py=strides[1])
-    var result = admitted_array(py_call(b.tuple, shape), "<f8", context)
+    var result = admitted_array(py_call(b[].t_tuple, shape), "<f8", context)
     admitted_cast_f64(Int(py=classical_address(view)), s0, s1, rows, cols, item, kind,
                       _AF_F64P(unsafe_from_address=Int(py=classical_address(result))))
     _ = result  # keep the Python object alive through the native call above
@@ -386,8 +385,8 @@ def admit_family_owned(value: PythonObject, context: PythonObject) raises -> Pyt
     array itself when it is one the owner made, else one parallel copy."""
     if classical_is_array(value, context) and value._base is None and not Bool(py=value._readonly):
         return value
-    var b = native_loaded_module("builtins")
-    var result = admitted_array(py_call(b.tuple, value.shape), "<f4", context)
+    var b = builtin_types()
+    var result = admitted_array(py_call(b[].t_tuple, value.shape), "<f4", context)
     # parallel: the owned float32 copy across host cores (0.8.66 regression C3).
     host_parallel_copy_bytes(Int(py=classical_address(result)), Int(py=classical_address(value)),
                              Int(py=value.size) * 4)

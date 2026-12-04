@@ -75,10 +75,10 @@ def _target(source: PythonObject, rows: Int, name: String, classifier: Bool, req
         if required:
             raise Error(name + " requires y to be passed, but the target y is None.")
         return source
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if host_sparse_format(source).byte_length() > 0:
         var shape = _sparse_fields(source)["_shape"]
-        if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int:
+        if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int:
             raise Error("TypeError: sparse target shape requires native dimensions")
         if Int(py=shape[0]) != rows:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(Int(py=shape[0])) + "]")
@@ -142,7 +142,7 @@ def _target(source: PythonObject, rows: Int, name: String, classifier: Bool, req
     var flat = _flatten_labels(source, context)
     classical_admit_value(flat, context)
     for i in range(len(flat)):  # driver-loop: admitted label words, never Python element protocols
-        if py_type(flat[i]) is b.complex:
+        if py_type(flat[i]) is b[].t_complex:
             raise Error("Complex data not supported: " + name + " got a complex y.")
         host_inference_scalar(flat[i], context)
         if metric_is_real(flat[i], context) and not metric_is_integral(flat[i], context):
@@ -151,8 +151,8 @@ def _target(source: PythonObject, rows: Int, name: String, classifier: Bool, req
                 raise Error(admitted_finite_wording(name, "y"))
             if classifier and floor(number) != number:
                 raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
-    if (not multioutput and len(shape) == 2 and shape[1] == 1 and py_type(source) is not b.list
-            and py_type(source) is not b.tuple and py_type(source) is not b.memoryview):
+    if (not multioutput and len(shape) == 2 and shape[1] == 1 and py_type(source) is not b[].t_list
+            and py_type(source) is not b[].t_tuple and py_type(source) is not b[].t_memoryview):
         classical_warn_column(context)
         return flat
     return source
@@ -197,8 +197,8 @@ def _knn_admit_x(source: PythonObject, operation: String, fields: PythonObject, 
 def neighbors_public_begin(model: PythonObject, operation: String, args: PythonObject,
                            context: PythonObject) raises -> NeighborPublicCall:
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
-    if py_type(py_type(model)) is not b.type:
+    var b = builtin_types()
+    if py_type(py_type(model)) is not b[].t_type:
         raise Error("TypeError: native neighbor operations refuse Python metaclass hooks")
     # _fields admits the actual native dictionary descriptor and every key;
     # object.__getattribute__(model, '__dict__') could invoke a replaced property.
@@ -206,10 +206,10 @@ def neighbors_public_begin(model: PythonObject, operation: String, args: PythonO
     var method = _method(operation)
     var fitting = method == "fit" or method == "fit_predict" or method == "fit_transform"
     var depth = py_get(fields, "_mojolearn_fitting", PythonObject(0))
-    if py_type(depth) is not b.int:
+    if py_type(depth) is not b[].t_int:
         raise Error("TypeError: native neighbor fit depth must be an exact integer")
     var fitted = py_get(fields, "_mojolearn_fitted", PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not b[].t_bool and py_type(fitted) is not b[].t_int:
         raise Error("TypeError: native fitted flags cannot invoke Python boolean hooks")
     if not fitting and not Bool(py=_fitted(model)):
         _ = classical_not_fitted_class(context)
@@ -343,12 +343,12 @@ def neighbors_public_end(model: PythonObject, call: NeighborPublicCall) raises:
 
 
 def _public_result(value: PythonObject, widen: Bool, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.list or py_type(value) is b.tuple:
+    var b = builtin_types()
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
         var output = Python.list()
         for i in range(len(value)):  # driver-loop: finished public multioutput result containers
             _ = py_call(output.append, _public_result(value[i], widen, context))
-        return py_call(b.tuple, output) if py_type(value) is b.tuple else output
+        return py_call(b[].t_tuple, output) if py_type(value) is b[].t_tuple else output
     if py_type(value) is not context["array_class"]:
         return value
     var result = value

@@ -6,7 +6,7 @@
 # SciPy sparse container is densified from its storage, as the Python shells
 # densified it before converting. No cast or scan of its own.
 from std.python import PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_get, py_type
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import AdmittedX, admit_x, admit_x_unrecorded
@@ -50,12 +50,12 @@ def decomp_input_copied(x: AdmittedX, context: PythonObject) raises -> Bool:
     Sequences, pandas and Torch inputs count as copied (they are
     materialized); a densified sparse X counts as the dense array its storage
     holds (copied unless that is already float32)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if host_sparse_format(x.source).byte_length() > 0:
         return not x.borrowed
     var t = py_type(x.source)
     # NumPy's keys are in the context only once NumPy is loaded
     var ndarray = py_get(context, "ndarray")
-    var direct = ((ndarray is not None and t is ndarray) or t is context["array_class"] or t is b.memoryview or t is context["array_type"]
-                  or t is b.bytearray)
+    var direct = ((ndarray is not None and t is ndarray) or t is context["array_class"] or t is b[].t_memoryview or t is context["array_type"]
+                  or t is b[].t_bytearray)
     return not direct or not x.borrowed

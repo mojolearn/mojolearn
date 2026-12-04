@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Shared native scaler admission and typed row-snapshot ownership.
 from bindings.native_array_storage_door import native_array_from_bytes, native_array_unfilled
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.arena_owner_door import ArenaRows, arena_rows, arena_rows_publish_host
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_fields
 from bindings.classical_arrays_door import classical_input, classical_address, classical_typed, classical_is_array, classical_c_order, classical_kind, classical_wrap_array, _store_code
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, native_pandas_f32, _pd_class, _pd_fields, _pd_get
@@ -138,7 +138,7 @@ def _target_finite(view: PythonObject, context: PythonObject) raises:
     if item != 2 and item != 4 and item != 8:
         raise Error("TypeError: MaxAbsScaler targets require Float16, Float32 or Float64 storage")
     var native = classical_is_array(view,context) or Bool(py=view.dtype.isnative)
-    var storage = view._mv if classical_is_array(view,context) else py_call(native_loaded_module("builtins").memoryview,view)
+    var storage = view._mv if classical_is_array(view,context) else py_call(builtin_types()[].t_memoryview,view)
     var size = Int(py=view.size)
     if native:
         # A native-order C-contiguous export of exactly `size` words is
@@ -178,11 +178,11 @@ def _target_finite(view: PythonObject, context: PythonObject) raises:
 
 def _target_pandas(value: PythonObject, context: PythonObject) raises -> Int:
     var nk = x_prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var manager = py_get(_pd_fields(value),nk[].k__mgr)
     var series = py_type(value) is _pd_class("pandas.core.series","Series")
     var blocks = py_get(_pd_fields(manager),nk[].k_blocks) if series else _pd_get("pandas._libs.internals","BlockManager","blocks",manager)
-    if py_type(blocks) is not b.tuple or len(blocks) == 0:
+    if py_type(blocks) is not b[].t_tuple or len(blocks) == 0:
         raise Error("TypeError: target requires native pandas block storage")
     var rows = -1
     var cols = 0
@@ -226,13 +226,13 @@ def _target_view(value: PythonObject, context: PythonObject) raises -> PythonObj
 
 def _target(value: PythonObject, rows: Int, context: PythonObject) raises:
     var nk = x_prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if value is None or cls is b.int or cls is b.float or cls is b.bool or cls is b.str or cls is b.bytes or cls is b.dict:
+    if value is None or cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool or cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_dict:
         return
-    if cls is b.complex:
+    if cls is b[].t_complex:
         raise Error("Complex data not supported: MaxAbsScaler got a complex y.")
-    var sequence = cls is b.list or cls is b.tuple
+    var sequence = cls is b[].t_list or cls is b[].t_tuple
     var length = -1
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var view = Optional[PythonObject]()
@@ -242,16 +242,16 @@ def _target(value: PythonObject, rows: Int, context: PythonObject) raises:
     elif sequence:
         length = len(value)
         var first = value
-        while py_type(first) is b.list or py_type(first) is b.tuple:  # driver-loop: over target nesting rank metadata
+        while py_type(first) is b[].t_list or py_type(first) is b[].t_tuple:  # driver-loop: over target nesting rank metadata
             if len(first) == 0:
                 examine = False
                 break
             first = first[0]
         var atom = py_type(first)
-        if atom is b.complex:
+        if atom is b[].t_complex:
             raise Error("Complex data not supported: MaxAbsScaler got a complex y.")
         classical_admit_value(value,context)
-        examine = examine and (atom is b.float or _one_of(atom,py_item(context, nk[].k_scalar_types)))
+        examine = examine and (atom is b[].t_float or _one_of(atom,py_item(context, nk[].k_scalar_types)))
         if examine:
             view = classical_input(value,context,"y")
     else:
@@ -263,7 +263,7 @@ def _target(value: PythonObject, rows: Int, context: PythonObject) raises:
         var kind = classical_kind(view.value(),context)
         if kind == "c":
             raise Error("Complex data not supported: MaxAbsScaler got a complex y.")
-        if not sequence and Int(py=view.value().ndim) == 2 and Int(py=view.value().shape[1]) == 1 and cls is not b.memoryview:
+        if not sequence and Int(py=view.value().ndim) == 2 and Int(py=view.value().shape[1]) == 1 and cls is not b[].t_memoryview:
             classical_warn_column(context)
         if kind == "f":
             _target_finite(view.value(),context)
@@ -291,14 +291,14 @@ def _rows_snapshot(base: PythonObject, indices: PythonObject, context: PythonObj
     var nk = x_prep_keys()
     # DeviceRows' host materialization is stored before the estimator casts
     # its inputs. Preserve original f64/integer words for later consumers.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     classical_admit_value(base,context)
     if not classical_is_array(base,context):
         raise Error("TypeError: native DeviceRows requires an ordinary numeric Array base")
     var shape = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k_shape),base,py_item(context, nk[].k_array_class))
     var dtype_value = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k_dtype),base,py_item(context, nk[].k_array_class))
     var order = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k_order),base,py_item(context, nk[].k_array_class))
-    if py_type(dtype_value) is not b.str or py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int or py_type(shape[1]) is not b.int or py_type(order) is not b.str:
+    if py_type(dtype_value) is not b[].t_str or py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int or py_type(shape[1]) is not b[].t_int or py_type(order) is not b[].t_str:
         raise Error("TypeError: native DeviceRows requires native numeric Array metadata")
     var dtype = String(dtype_value)
     var code = _store_code(dtype)
@@ -308,7 +308,7 @@ def _rows_snapshot(base: PythonObject, indices: PythonObject, context: PythonObj
     if nr < 1 or d < 1 or n < 1 or nr > 2147483647//d or n > 2147483647//d:
         raise Error("MaxAbsScaler requires a nonempty row selection within native indexing bounds")
     var view = py_call(py_item(py_item(context, nk[].k_array_fields), nk[].k__mv),base,py_item(context, nk[].k_array_class))
-    if py_type(view) is not b.memoryview:
+    if py_type(view) is not b[].t_memoryview:
         raise Error("TypeError: native row selection requires a native backing memoryview")
     classical_admit_value(view,context)
     var item = 8 if dtype == "<f8" or dtype == "<i8" else (1 if dtype == "<u1" or dtype == "<i1" else (2 if dtype == "<f2" or dtype == "<u2" else 4))

@@ -3,7 +3,7 @@
 # UNPACK and PACK only: the widening rules and the cast are typed, in
 # bindings/parallel_public_result_run.mojo.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array, classical_typed, classical_address
@@ -16,7 +16,7 @@ from bindings.sequential_inputs_door import sequential_input
 
 
 def _output(value: PythonObject, widen: Bool, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if py_type(value) is py_get(context, "ndarray"):
         # UNPACK reads the dtype words only for a widening driver, as before; RUN decides.
         if widen and parallel_result_widen_ndarray(widen, String(value.dtype.kind), Int(py=value.dtype.itemsize)):
@@ -34,11 +34,11 @@ def _output(value: PythonObject, widen: Bool, context: PythonObject) raises -> P
             _ = result
             result = wide
         return sequential_input(result, context)
-    if py_type(value) is b.tuple or (py_type(value) is b.list and len(value) > 0 and classical_is_array(value[0], context)):
+    if py_type(value) is b[].t_tuple or (py_type(value) is b[].t_list and len(value) > 0 and classical_is_array(value[0], context)):
         var result = Python.list()
         for i in range(len(value)):  # driver-loop: completed multi-output buffers
             _ = py_call(result.append, _output(value[i], False, context))
-        return py_call(b.tuple, result) if py_type(value) is b.tuple else result
+        return py_call(b[].t_tuple, result) if py_type(value) is b[].t_tuple else result
     return value
 
 

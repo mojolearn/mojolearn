@@ -72,13 +72,13 @@ def msel_parallel_initialize(context: PythonObject) raises:
 
 
 def _devices(value: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.tuple and py_type(value) is not b.list:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_tuple and py_type(value) is not b[].t_list:
         raise Error("TypeError: devices must be an explicit list or tuple of distinct nonnegative integers")
-    var selected = py_call(b.tuple, value)
+    var selected = py_call(b[].t_tuple, value)
     var indices = List[Int](capacity=len(selected))
     for i in range(len(selected)):  # driver-loop: exact explicit worker indices, before spawn
-        indices.append(Int(py=selected[i]) if py_type(selected[i]) is b.int else CV_DEVICE_NOT_AN_INDEX)
+        indices.append(Int(py=selected[i]) if py_type(selected[i]) is b[].t_int else CV_DEVICE_NOT_AN_INDEX)
     cv_devices_admit(indices)
     var nk = parallel_keys()
     var metadata = py_item(context, nk[].k_family_msel_parallel)
@@ -110,17 +110,17 @@ def _worker_error(error: Error, context: PythonObject) raises -> String:
         for i in range(3):  # small-loop(release the three original references even if packaging fails)
             if words[i] != 0:
                 cpy.lib.get_function[NoneType]("Py_DecRef")(words[i])
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var name = String("native worker exception")
     var nk = parallel_keys()
-    if owned[0] is not None and py_type(owned[0]) is b.type:
-        name = String(py_call(py_item(b.type.__dict__, nk[].k___name__).__get__, owned[0]))
+    if owned[0] is not None and py_type(owned[0]) is b[].t_type:
+        name = String(py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, owned[0]))
     var value = owned[1]
-    if py_type(value) is b.str:
+    if py_type(value) is b[].t_str:
         return name + ": " + String(value)
     if value is not None:
         var args = py_call(py_item(py_item(context, nk[].k_family_msel_parallel), nk[].k_exception_args), value, py_type(value))
-        if py_type(args) is b.tuple and len(args) > 0 and py_type(args[0]) is b.str:
+        if py_type(args) is b[].t_tuple and len(args) > 0 and py_type(args[0]) is b[].t_str:
             return name + ": " + String(args[0])
     return name + ": native fold failed (non-string exception payload retained by its native boundary)"
 
@@ -199,8 +199,8 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
 def _worker_data(request: PythonObject, mut rows: MselFoldRows, context: PythonObject) raises:
     # The data request's payload (X, y): this run's X and y, kept for every
     # later fold request.
-    var b = native_loaded_module("builtins")
-    if py_type(request) is not b.tuple or len(request) != 2 or request[0] is None or request[1] is None:
+    var b = builtin_types()
+    if py_type(request) is not b[].t_tuple or len(request) != 2 or request[0] is None or request[1] is None:
         raise Error("ValueError: malformed native CV data request")
     rows.close(context)
     rows = MselFoldRows(request[0], request[1], Python.list(), False, context)
@@ -263,20 +263,20 @@ def msel_parallel_worker(argv: PythonObject, context: PythonObject) raises:
 
 
 def msel_parallel_require_batch(result: PythonObject, start: Int, count: Int) raises:
-    var b = native_loaded_module("builtins")
-    var listed = py_type(result) is b.list
+    var b = builtin_types()
+    var listed = py_type(result) is b[].t_list
     cv_batch_count_admit(listed, len(result) if listed else 0, count)
     for i in range(len(result)):  # driver-loop: validate all reply envelopes before consuming any score
         var reply = result[i]
-        var shaped = py_type(reply) is b.tuple and len(reply) == 4 and py_type(reply[0]) is b.int
+        var shaped = py_type(reply) is b[].t_tuple and len(reply) == 4 and py_type(reply[0]) is b[].t_int
         cv_reply_order_admit(shaped, Int(py=reply[0]) if shaped else -1, start + i)
-        if py_type(reply[1]) is not b.float:
+        if py_type(reply[1]) is not b[].t_float:
             raise Error("TypeError: cross-validation worker score must be a native real scalar")
-        if reply[2] is not None and py_type(reply[2]) is not b.dict:
+        if reply[2] is not None and py_type(reply[2]) is not b[].t_dict:
             raise Error("TypeError: cross-validation worker capture must be native metadata")
         var failure = reply[3]
-        if failure is not None and (py_type(failure) is not b.tuple or len(failure) != 2
-                                    or py_type(failure[0]) is not b.int or py_type(failure[1]) is not b.str):
+        if failure is not None and (py_type(failure) is not b[].t_tuple or len(failure) != 2
+                                    or py_type(failure[0]) is not b[].t_int or py_type(failure[1]) is not b[].t_str):
             raise Error("TypeError: cross-validation worker failure must be a (kind, words) pair")
 
 

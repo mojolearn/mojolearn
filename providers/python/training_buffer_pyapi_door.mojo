@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Shared strict float32 / int32 training-buffer admission into a native buffer.
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_arrays_door import classical_input, classical_address, classical_dtype_str
 from training.training_input_copy import training_copy_f32, training_copy_words32
@@ -17,9 +17,9 @@ def training_words32_into(source: PythonObject, dims: List[Int], name: String,
     (`training_f32_owned`, `training_i32_owned`) had no other caller and were
     removed with the Python-held state (lane byte-state, 2026-11-21)."""
     classical_admit_value(source, context)
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var kind = String("int32" if integer else "float32")
-    if py_type(source) is bi.list or py_type(source) is bi.tuple:
+    if py_type(source) is bi[].t_list or py_type(source) is bi[].t_tuple:
         raise Error("TypeError: " + name + " must be a " + kind + " buffer")
     var value = classical_input(source, context, name)
     var shape = value.shape
