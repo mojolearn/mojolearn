@@ -1,12 +1,12 @@
 diff --git a/mixedmodels/gee_words.mojo b/mixedmodels/gee_words.mojo
+index 50e5c267d8..f9dbdc2531 100644
 --- a/mixedmodels/gee_words.mojo
 +++ b/mixedmodels/gee_words.mojo
-@@ -321,7 +321,7 @@
-     if not dgt(denom, D64_ZERO) or not dgt(phi, D64_ZERO):
-         state[GEE_ST_ALPHA] = D64_ZERO
-         return
--    var a = ddiv(ddiv(sums[1], phi), denom)
-+    var a = dmul(UInt64(0x3FECCCCCCCCCCCCD), ddiv(ddiv(sums[1], phi), denom))  # SABOTAGE (coverage-mixed-gee-alpha)
+@@ -341,6 +341,7 @@ def gee_alpha_w(sums: WP, n: Int, ddof: Int, cov: Int, max_size: Int, state: WP)
+             state[GEE_ST_ALPHA] = D64_ZERO
+             return
+         a = ddiv(ddiv(sums[1], phi), denom)
++    a = dmul(UInt64(0x3FECCCCCCCCCCCCD), a)  # SABOTAGE (coverage-mixed-gee-alpha)
      if disnan(a):
          state[GEE_ST_ALPHA] = D64_ZERO
          return
