@@ -1,18 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""KMeans and DBSCAN against their pinned scikit-learn fixtures (lane oracle-G4, 2026-12-04).
+"""The clustering estimators against their pinned fixtures (lanes oracle-G4 and oracle-G4b, 2026-12-04).
 
 checks/oracle_fixtures/cluster/ holds one file per estimator (written once, offline, by tools/oracle/gen_cluster.py;
 each file names its reference and version). This check runs each case through the estimator's native driver on the
-host column, the RUN its member hands the admitted words to: KMeans through `KMeansNativeDriver(kmeans_host_native_v1)`
-with the request core/kmeans_member.mojo `_fit` builds (init from the given array, one restart, no weights), DBSCAN
-through `DBSCANNativeDriver(dbscan_native_v1[DBSCANHostKernels])` with cluster/dbscan_door_run.mojo's checks and
-`dbscan_fit_request` (the brute neighbourhood). DBSCAN's labels are compared after the fixture's canonical
-renumbering (each cluster by its first row in index order, noise -1). The files are independent units across the
-host cores (`check_cases`).
+host column, the RUN its door hands the admitted words to, with the public defaults the fixture does not name:
+  * KMeans: `KMeansNativeDriver(kmeans_host_native_v1)` with the request core/kmeans_member.mojo `_fit` builds (init
+    from the given array, one restart, no weights); DBSCAN: `DBSCANNativeDriver(dbscan_native_v1[DBSCANHostKernels])`
+    with cluster/dbscan_door_run.mojo's checks and `dbscan_fit_request` (the brute neighbourhood);
+  * MeanShift and AffinityPropagation: `CentroidFitDriver(cluster_centroid_fit_host_v1)` (no seeds, cluster_all,
+    max_iter 300, min_bin_freq 1; damping and the median or scalar preference, max_iter 200, convergence_iter 15,
+    seed 0);
+  * MiniBatchKMeans and BisectingKMeans: `KMeansVariantsDriver(kmeans_variants_host_v1)` (the given init, one
+    restart, max_no_improvement 10, init_size default, tol 0, reassignment_ratio 0.01, seed 0; bisecting: random
+    init, max_iter 300, biggest_inertia, tol 1e-4);
+  * OPTICS: `OpticsFitDriver(optics_fit_host_v1)` (minkowski p = 2, xi, min_cluster_size = min_samples,
+    max_eps = eps = inf, predecessor correction);
+  * GaussianMixture and BayesianGaussianMixture: `BgmmDriver(bgmm_native_host_v1)` with mixture/mixture_door_run.mojo's
+    entry words (GaussianMixture: plain mode with means_init, the door's ext route; BGMM: the Dirichlet process,
+    no priors given, kmeans init, reg_covar 1e-6);
+  * HDBSCAN: `HdbscanFitDriver(hdbscan_fit_host_v1)` (euclidean, eom, alpha 1, epsilon 0, min_samples None =
+    min_cluster_size);
+  * AgglomerativeClustering: single linkage on the Boruvka solver `AggloSolverDriver(hierarchy_solver_host_v1)`, the
+    other linkages on the tree `AggloClusterDriver(hierarchy_cluster_host_v1)` (the door's two routes);
+  * SpectralClustering: `SpectralDriver(spectral_native_v1[SpectralHostKernels])` on the RBF route (n_init 10,
+    n_neighbors 10, eigen_tol 1e-5, seed 0, kmeans assignment);
+  * Louvain: x_neighbors/graph_host.mojo `op_louvain` on the dense float32 adjacency (max_level None, threshold 1e-7).
+Labels whose numbering is arbitrary are compared after the fixture's canonical renumbering (each cluster by its first
+row in index order, noise -1); centers the fixture sorts are sorted here the same way (rows lexicographically). The
+files are independent units across the host cores (`check_cases`).
 
     pixi run mojo run -I . checks/native_tests/oracle_cluster.mojo
 """
+from std.math import inf
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
@@ -25,9 +45,35 @@ from dbscan.dbscan_native_host import DBSCANHostKernels
 from cluster.dbscan_door_run import (
     dbscan_fit_request, dbscan_check_x, dbscan_check_eps, dbscan_check_min_samples, DBSCAN_EPS_NN_BRUTE_FORCE,
 )
+from core.kmeans_variants_api import (
+    KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, MiniBatchFitRequest, BisectFitRequest,
+)
+from x_cluster.variants_host import kmeans_variants_host_v1
+from core.cluster_centroid_fit_api import CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest
+from x_cluster.centroid_fit_host import cluster_centroid_fit_host_v1
+from core.optics_fit_api import OpticsFitDriver, OpticsFitRequest, OpticsFitResultSlot
+from cluster.cluster_fit_door_run import optics_minkowski_metric
+from x_cluster.optics_fit_host import optics_fit_host_v1
+from core.bgmm_native_api import BgmmDriver, BgmmFitRequest, BgmmResultSlot
+from mixture.mixture_door_run import bgmm_entry_ints, bgmm_entry_floats
+from x_cluster.bgmm_native_host import bgmm_native_host_v1
+from core.hdbscan_fit_api import HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan
+from hdbscan.native_fit_host import hdbscan_fit_host_v1
+from core.agglo_native_api import (
+    AggloSolverDriver, AggloClusterDriver, AggloSolverRequest, AggloClusterRequest, AggloSolverScratch,
+    AggloClusterScratch,
+)
+from hierarchy.solver_descriptor_host import hierarchy_solver_host_v1
+from hierarchy.cluster_descriptor_host import hierarchy_cluster_host_v1
+from core.spectral_native_api import (
+    SpectralDriver, SpectralInput, SpectralStateView, SpectralFitOptions, SpectralFitRequest, SPECTRAL_RBF,
+)
+from spectral.spectral_native_host import SpectralHostKernels
+from spectral.spectral_native_provider import spectral_native_v1
+from x_neighbors.graph_host import op_louvain
 
-#: KMeans and DBSCAN (the other estimators' fixtures wait in cluster_owed/ for their checks).
-comptime CLUSTER_ORACLE_FILES = 2
+#: one file per estimator (tools/oracle/gen_cluster.py BUILDERS)
+comptime CLUSTER_ORACLE_FILES = 13
 #: core/kmeans_member.mojo `_INIT_START`: the starting centers are the given array
 comptime _KMEANS_INIT_ARRAY = 2
 
@@ -105,11 +151,303 @@ def _dbscan(c: OracleCase) raises -> List[List[Float64]]:
     return out^
 
 
+def _span(values: List[Float32]) -> VariantsSpan:
+    return VariantsSpan(Int(values.unsafe_ptr()) if len(values) else 0, len(values))
+
+
+def _narrow(wide: List[Float64]) -> List[Float32]:
+    """A float64 fixture input (initial centers) as the float32 words the door admits."""
+    var out = List[Float32](length=len(wide), fill=0)
+    for i in range(len(wide)):  # driver-loop: over the input's words (admission)
+        out[i] = Float32(wide[i])
+    return out^
+
+
+def _f32_out(values: List[Float32], count: Int) -> List[Float64]:
+    var out = List[Float64](length=count, fill=0.0)
+    for i in range(count):  # driver-loop: over one output's words (a widening copy)
+        out[i] = Float64(values[i])
+    return out^
+
+
+def _sorted_rows(values: List[Float32], rows: Int, cols: Int) -> List[Float64]:
+    """The rows sorted lexicographically (first column first), the fixture's `np.lexsort(c.T[::-1])` order."""
+    var order = List[Int](length=rows, fill=0)
+    for r in range(rows):  # small-loop(the centers)
+        order[r] = r
+    for i in range(rows):  # small-loop(the centers: a selection sort)
+        var best = i
+        for j in range(i + 1, rows):  # small-loop(the centers)
+            var less = False
+            for k in range(cols):  # small-loop(the features)
+                var a = values[order[j] * cols + k]
+                var b = values[order[best] * cols + k]
+                if a != b:
+                    less = a < b
+                    break
+            if less:
+                best = j
+        var t = order[i]
+        order[i] = order[best]
+        order[best] = t
+    var out = List[Float64](length=rows * cols, fill=0.0)
+    for r in range(rows):  # small-loop(the centers)
+        for k in range(cols):  # small-loop(the features)
+            out[r * cols + k] = Float64(values[order[r] * cols + k])
+    return out^
+
+
+def _labels(labels: List[Int32], n: Int, canonical: Bool) -> List[Float64]:
+    if canonical:
+        return _canonical(labels)
+    var out = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # driver-loop: over the labels
+        out[i] = Float64(Int(labels[i]))
+    return out^
+
+
+def _meanshift(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var x = c.ins[0].words.copy()
+    var result = CentroidFitResultSlot()
+    CentroidFitDriver(cluster_centroid_fit_host_v1).meanshift(MeanShiftFitRequest(_span(x), VariantsSpan(0, 0),
+        rows, cols, 0, True, 300, False, 1, c.real("BANDWIDTH", 0.0)), result)
+    _ = len(x)
+    var k = result.storage[0].clusters
+    var out = List[List[Float64]]()
+    out.append(_sorted_rows(result.storage[0].centers, k, cols))
+    out.append(_labels(result.storage[0].labels, rows, True))
+    return out^
+
+
+def _affinity(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var x = c.ins[0].words.copy()
+    var preference = List[Float32]()
+    var result = CentroidFitResultSlot()
+    # preference mode: 0 the median similarity, 1 the scalar (cluster/cluster_fit_door_run.mojo affinity_fit_request)
+    CentroidFitDriver(cluster_centroid_fit_host_v1).affinity(AffinityFitRequest(_span(x), _span(preference), rows,
+        cols, False, 1 if c.word("HAS_PREF", 0) != 0 else 0, 200, 15, 0, c.real("DAMPING", 0.5),
+        c.real("PREFERENCE", 0.0)), result)
+    _ = len(x) + len(preference)
+    var m = len(result.storage[0].center_indices)
+    var idx = List[Float32](length=m, fill=0)
+    for i in range(m):  # small-loop(the exemplars)
+        idx[i] = Float32(Int(result.storage[0].center_indices[i]))
+    var out = List[List[Float64]]()
+    out.append(_sorted_rows(idx, m, 1))
+    out.append(_labels(result.storage[0].labels, rows, True))
+    return out^
+
+
+def _minibatch(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var k = c.word("K", 1)
+    var x = c.ins[0].words.copy()
+    var init = _narrow(c.ins[1].wide)
+    var output = VariantsResultSlot()
+    KMeansVariantsDriver(kmeans_variants_host_v1).minibatch_fit(MiniBatchFitRequest(_span(x), _span(init), rows,
+        cols, k, c.word("MAX_ITER", 100), c.word("BATCH", 1024), 10, 0, 1, True, 0, False, False, False, 0.0, 0.01),
+        output)
+    _ = len(x) + len(init)
+    var out = List[List[Float64]]()
+    out.append(_labels(output.storage[0].labels, rows, True))
+    out.append(_f32_out(output.storage[0].centers, k * cols))
+    return out^
+
+
+def _bisecting(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var k = c.word("K", 1)
+    var x = c.ins[0].words.copy()
+    var output = VariantsResultSlot()
+    KMeansVariantsDriver(kmeans_variants_host_v1).bisect_fit(BisectFitRequest(_span(x), VariantsSpan(0, 0), rows,
+        cols, k, 1, True, 300, 0, False, 1e-4), output)
+    _ = len(x)
+    var out = List[List[Float64]]()
+    out.append(_labels(output.storage[0].labels, rows, True))
+    out.append(_sorted_rows(output.storage[0].centers, k, cols))
+    return out^
+
+
+def _optics(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var ms = c.word("MIN_SAMPLES", 5)
+    var x = c.ins[0].words.copy()
+    var unbounded = inf[DType.float64]()
+    var result = OpticsFitResultSlot()
+    # method 0: xi (cluster/cluster_fit_door_run.mojo); min_cluster_size None = min_samples; eps None = max_eps
+    OpticsFitDriver(optics_fit_host_v1).fit(OpticsFitRequest(_span(x), rows, cols, ms, ms, 0, True,
+        optics_minkowski_metric(2.0), unbounded, c.real("XI", 0.05), unbounded), result)
+    _ = len(x)
+    var ordering = List[Float64](length=rows, fill=0.0)
+    for i in range(rows):  # driver-loop: over the ordering
+        ordering[i] = Float64(Int(result.storage[0].ordering[i]))
+    var out = List[List[Float64]]()
+    out.append(ordering^)
+    out.append(_f32_out(result.storage[0].reachability, rows))
+    out.append(_f32_out(result.storage[0].core_distances, rows))
+    out.append(_labels(result.storage[0].labels, rows, True))
+    return out^
+
+
+def _mixture(c: OracleCase, bayesian: Bool) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var k = c.word("K", 1)
+    var ct = c.word("COV", 0)
+    var x = c.ins[0].words.copy()
+    var aux = List[Float32]()
+    var ints: List[Int]
+    var floats: List[Float64]
+    if bayesian:
+        # BayesianGaussianMixture(n_components, random_state=0, max_iter=1000, tol=1e-8): the Dirichlet process,
+        # no prior given (-1), kmeans init (code 0), full covariances
+        ints = bgmm_entry_ints(rows, cols, k, True, 1000, 1, 0, 0, False, 0, 0, False, False, 0, 0, 0)
+        floats = bgmm_entry_floats(-1.0, -1.0, -1.0, 1e-6, 1e-8, 0.0)
+    else:
+        # GaussianMixture(covariance_type, means_init, tol, max_iter): plain mode, the means flag
+        aux = _narrow(c.ins[1].wide)
+        ints = bgmm_entry_ints(rows, cols, k, False, c.word("MAX_ITER", 100), 1, 0, 0, False, 0, ct, False, True,
+                               0, 1, 0)
+        floats = bgmm_entry_floats(-1.0, -1.0, -1.0, 1e-6, c.real("TOL", 1e-3), 0.0)
+    var result = BgmmResultSlot()
+    BgmmDriver(bgmm_native_host_v1).fit(BgmmFitRequest(_span(x), _span(aux), ints^, floats^), result)
+    _ = len(x) + len(aux)
+    ref f = result.storage[0].f
+    var out = List[List[Float64]]()
+    if bayesian:
+        out.append(_labels(result.storage[0].i[0], rows, True))
+        out.append(_sorted_rows(f[1], k, cols))
+        return out^
+    out.append(_f32_out(f[0], k))
+    out.append(_f32_out(f[1], k * cols))
+    out.append(_f32_out(f[13], len(f[13])))  # the by-type covariances (full k d d, tied d d, diag k d, spherical k)
+    out.append(_labels(result.storage[0].i[0], rows, False))
+    var lower: List[Float64] = [result.storage[0].s[0]]
+    out.append(lower^)
+    return out^
+
+
+def _hdbscan(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var mcs = c.word("MIN_CLUSTER_SIZE", 5)
+    var ms = c.word("MIN_SAMPLES", -1)
+    if ms < 0:
+        ms = mcs  # min_samples None (bindings/hdbscan_fit_boundary_unpack.mojo)
+    var x = c.ins[0].words.copy()
+    var labels = List[Int32](length=rows, fill=Int32(-9))
+    var core = List[Float32](length=rows, fill=0)
+    var probabilities = List[Float32](length=rows, fill=0)
+    # euclidean (metric 1), eom (method 0), alpha 1, epsilon 0, no maximum size, no single cluster
+    var options = HdbscanFitOptions(rows, cols, ms, mcs, 0, False, 0, 1, False, 1.0, 0.0)
+    var request = HdbscanFitRequest(_span(x), VariantsSpan(Int(labels.unsafe_ptr()), rows),
+        VariantsSpan(Int(core.unsafe_ptr()), rows), VariantsSpan(Int(probabilities.unsafe_ptr()), rows), options^)
+    var plan = HdbscanFitPlan(False)
+    _ = HdbscanFitDriver(hdbscan_fit_host_v1).fit(request, plan)
+    _ = len(x) + len(core)
+    var out = List[List[Float64]]()
+    out.append(_labels(labels, rows, True))
+    out.append(_f32_out(probabilities, rows))
+    return out^
+
+
+def _agglomerative(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var k = c.word("K", 2)
+    var linkage = c.word("LINKAGE", 0)  # core/agglo_native_state.mojo agglo_linkage_code: ward, complete, average, single
+    var x = c.ins[0].words.copy()
+    var children = List[Int32](length=2 * (rows - 1), fill=Int32(0))
+    var labels = List[Int32](length=rows, fill=Int32(-9))
+    if linkage == 3:
+        # single linkage with the euclidean metric: the door's Boruvka solver route (agglo_predicts)
+        var info = AggloSolverScratch()
+        _ = AggloSolverDriver(hierarchy_solver_host_v1).fit(AggloSolverRequest(Int(x.unsafe_ptr()),
+            Int(children.unsafe_ptr()), Int(labels.unsafe_ptr()), info.address(), rows, cols, k, 1, False))
+        _ = info^
+    else:
+        var distances = List[Float32](length=rows - 1, fill=0)
+        var scalars = AggloClusterScratch()
+        # the dense full tree cut at k clusters (euclidean metric -1, no connectivity)
+        AggloClusterDriver(hierarchy_cluster_host_v1).fit(AggloClusterRequest(Int(x.unsafe_ptr()), 0,
+            Int(children.unsafe_ptr()), Int(labels.unsafe_ptr()), Int(distances.unsafe_ptr()), scalars.address(),
+            rows * cols, 0, rows, cols, linkage, -1, -1, rows - 1, 0, k, False, 2.0, 0.0))
+        _ = len(distances)
+        _ = scalars^
+    _ = len(x) + len(children)
+    var out = List[List[Float64]]()
+    out.append(_labels(labels, rows, True))
+    return out^
+
+
+def _spectral(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 1)
+    var cols = c.word("COLS", 1)
+    var k = c.word("K", 8)
+    var x = c.ins[0].words.copy()
+    var labels = List[Int32](length=rows, fill=Int32(-9))
+    var embedding = List[Float32](length=rows * k, fill=0)
+    # n_components = n_clusters, n_init 10, n_neighbors 10, eigen_tol 1e-5, seed 0, no prediction state
+    var request = SpectralFitRequest(SpectralInput(Int(x.unsafe_ptr()), 0, 0, 0, SPECTRAL_RBF, rows, cols, 0, 0, 0,
+        c.real("GAMMA", 1.0)), Int(labels.unsafe_ptr()), Int(embedding.unsafe_ptr()), SpectralStateView(0, 0, 0, 0),
+        SpectralFitOptions(k, k, 10, 10, 1e-5, 0, False))
+    var columns = SpectralDriver(spectral_native_v1[SpectralHostKernels]).fit(request)
+    _ = len(x) + len(embedding)
+    require(columns == k, c.label() + ": " + String(columns) + " embedding columns")
+    var out = List[List[Float64]]()
+    out.append(_labels(labels, rows, True))
+    return out^
+
+
+def _louvain(c: OracleCase) raises -> List[List[Float64]]:
+    var n = c.word("N", 1)
+    var a = c.ins[0].words.copy()
+    var labels = List[Int32](length=n, fill=Int32(-9))
+    var info = List[Float32](length=2, fill=0)  # [modularity, levels]
+    op_louvain(Int(a.unsafe_ptr()), Int(labels.unsafe_ptr()), Int(info.unsafe_ptr()), n, 0,
+               Float32(c.real("RESOLUTION", 1.0)), Float32(1e-7))
+    _ = len(a)
+    var out = List[List[Float64]]()
+    out.append(_labels(labels, n, True))
+    var modularity: List[Float64] = [Float64(info[0])]
+    out.append(modularity^)
+    return out^
+
+
 def _run(c: OracleCase) raises -> List[List[Float64]]:
     if c.op == "KMEANS_FIT":
         return _kmeans(c)
     if c.op == "DBSCAN_FIT":
         return _dbscan(c)
+    if c.op == "MEANSHIFT_FIT":
+        return _meanshift(c)
+    if c.op == "AFFINITY_FIT":
+        return _affinity(c)
+    if c.op == "MINIBATCH_FIT":
+        return _minibatch(c)
+    if c.op == "BISECTING_FIT":
+        return _bisecting(c)
+    if c.op == "OPTICS_FIT":
+        return _optics(c)
+    if c.op == "GMM_FIT":
+        return _mixture(c, False)
+    if c.op == "BGMM_FIT":
+        return _mixture(c, True)
+    if c.op == "HDBSCAN_FIT":
+        return _hdbscan(c)
+    if c.op == "AGGLOMERATIVE_FIT":
+        return _agglomerative(c)
+    if c.op == "SPECTRAL_FIT":
+        return _spectral(c)
+    if c.op == "LOUVAIN_FIT":
+        return _louvain(c)
     raise Error("unknown clustering operation " + c.op)
 
 

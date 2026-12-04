@@ -1,2 +1,13 @@
+AffinityPropagation.oracle
+AgglomerativeClustering.oracle
+BayesianGaussianMixture.oracle
+BisectingKMeans.oracle
 DBSCAN.oracle
+GaussianMixture.oracle
+HDBSCAN.oracle
 KMeans.oracle
+Louvain.oracle
+MeanShift.oracle
+MiniBatchKMeans.oracle
+OPTICS.oracle
+SpectralClustering.oracle
