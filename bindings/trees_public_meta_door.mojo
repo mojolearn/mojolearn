@@ -1350,9 +1350,6 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var nk = trees_keys()
     # The voting value, then n_jobs / verbose: one body with the META kind's admission (lane mf-refuse5).
     var jobs = meta_voting_validate(model, classifier)
-    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`).
-    var mx = _meta_x_fit(X, context)
-    var n = mx.n
     var target = y
     if classifier:
         var labels = trees_encode_labels(y, labels_scope(model, context))
@@ -1364,14 +1361,21 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var device = py_get(fields, "device")
     var origin = meta_device_origin(model, device)
     meta_members_device(device, active.ests, owner, origin, context, trees_builtins())
-    var weights = _member_weights(active.names, active.ests, sample_weight, n, context)
-    # THE META ROUTE (lane typed-core-L7, wave 4h): one META member admission,
-    # NEW, FIT and PACK (every nested member fitted by its own member in the
-    # META's nested set, each adopted into its clone's hold); the clone-set
-    # route below only where the META admission answers False (G3).
+    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted.
     var classes_of = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
-    if _meta_member_fit(model, fields, classifier, mx, target if classifier else PythonObject(None), y, weights,
-                        classes_of, active, context):
+    var adm = _meta_fit_admit(model, fields, classes_of, context)
+    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`). Read
+    # once, handed to the route that runs.
+    var mx = _meta_x_fit(X, context)
+    var n = mx.n
+    var weights = _member_weights(active.names, active.ests, sample_weight, n, context)
+    # THE META ROUTE (lane typed-core-L7, wave 4h): one META member NEW, FIT
+    # and PACK (every nested member fitted by its own member in the META's
+    # nested set, each adopted into its clone's hold); the clone-set route
+    # below only where the META admission answered False (G3).
+    if adm.owner.published:
+        _meta_member_fit(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
+                         weights, classes_of, active, context)
         if classifier:
             _ = _voting_weights(model)
         _ = fields
@@ -1409,41 +1413,64 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     return model
 
 
-def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool, mx: _MetaX, codes: PythonObject,
-                    y: PythonObject, weights: PythonObject, classes: PythonObject, active: Active,
-                    context: PythonObject) raises -> Bool:
-    """THE META ROUTE of a vote / stack fit (lane typed-core-L7, wave 4h):
-    UNPACK (the META admission with the labels, X as `mx`: a fold's whole
-    base with its rows as the row index, the targets and weights at the
-    base rows, THE GIVEN y of a regressor), RUN (one META FIT, the GIL
-    released when every nested kind allows it), PACK
-    (`ensemble_member_pack_leaves`: the door's attribute names) and THE
-    NESTED ADOPTION (each leaf state into its clone's hold, released from
-    the META state, as the door's set adopted them). False, nothing
-    written: the META admission does not serve this configuration (kept,
-    `meta_member_refused_keep`), and the caller takes its clone-set route.
+struct _MetaAdmitted(Movable):
+    """THE META ADMISSION of a public fit (wave 4i): `owner` (published: the META member serves this
+    configuration) and `context`, the META family context its PACK reads (`plan["context"]`)."""
+    var owner: MemberOwner
+    var context: PythonObject
 
-    Per site: loop = one public fit; old = m clone admissions in one member
-    set, a host finite scan of X / y when a member does not test its rows,
-    m packs and m adoptions; new = one META admission walking the same m
-    members, the same scan inside the META FIT (G1: only when a nested kind
-    does not test its rows), m packs, m adoptions; no added call, copy or
-    scan."""
-    if meta_member_refused(model):
-        return False
+    def __init__(out self, var owner: MemberOwner, context: PythonObject):
+        self.owner = owner^
+        self.context = context
+
+
+def _meta_fit_admit(model: PythonObject, fields: PythonObject, classes: PythonObject,
+                    context: PythonObject) raises -> _MetaAdmitted:
+    """THE META ADMISSION of a vote / stack / unit fit from the estimator's configuration alone (wave 4i):
+    no X, y or weights are read, so it runs BEFORE X is admitted and the one admitted X is handed to the
+    route that runs. `classes`: the labels the codes stand for (None: a regressor). An answer it does not
+    serve is kept (`meta_member_refused_keep`, on the configuration's generation stamp and its identity
+    record), so a later fit of the same configuration makes no second admission: a side read, then the
+    door's route. An admission that raises answers unpublished (not kept: the caller raises the words).
+
+    Per site: loop = one public fit; old = the clone admissions of the door's member set; new = one META
+    admission walking the same members (then cached when refused); no added X read."""
     var b = trees_builtins()
+    if meta_member_refused(model):
+        return _MetaAdmitted(MemberOwner(), PythonObject(None))
     var plan = prep_estimator_plan(model, context)
     if plan is None or py_get(plan, "member") is None:
-        return False
+        return _MetaAdmitted(MemberOwner(), PythonObject(None))
     var meta_context = plan["context"]
     var owner = MemberOwner()
     try:
         owner = member_admit_labeled(model, fields, plan, meta_context, b, classes)
     except:
-        return False  # the clone-set route raises its own words for what the admission refused
+        return _MetaAdmitted(MemberOwner(), meta_context)
     if not owner.published:
-        meta_member_refused_keep(model)
-        return False
+        meta_member_refused_keep(model, context)
+    return _MetaAdmitted(owner^, meta_context)
+
+
+def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool, mx: _MetaX,
+                    codes: PythonObject, y: PythonObject, weights: PythonObject, classes: PythonObject,
+                    active: Active, context: PythonObject) raises:
+    """THE META ROUTE of a vote / stack / unit fit (lane typed-core-L7, wave 4h; wave 4i: the admission
+    is the caller's `_meta_fit_admit`, made before X was admitted, published):
+    UNPACK (X as `mx`: a fold's whole base with its rows as the row index,
+    the targets and weights at the base rows, THE GIVEN y of a regressor),
+    RUN (one META FIT, the GIL released when every nested kind allows it),
+    PACK (`ensemble_member_pack_leaves`: the door's attribute names) and THE
+    NESTED ADOPTION (each leaf state into its clone's hold, released from
+    the META state, as the door's set adopted them).
+
+    Per site: loop = one public fit; old = a host finite scan of X / y when
+    a member does not test its rows, m packs and m adoptions; new = the
+    same scan inside the META FIT (G1: only when a nested kind does not test
+    its rows; X only when not held proved, y only for a regressor), m packs,
+    m adoptions; no added call, copy or scan."""
+    var b = trees_builtins()
+    var meta_context = adm.context
     var n = mx.base_rows
     var targets = codes
     if not classifier:
@@ -1457,7 +1484,7 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
     var pin = 0
     var y_pin = 0
     var w_pin = 0
-    var call = member_new(owner.plan)
+    var call = member_new(adm.owner.plan)
     try:
         call.x = MemberMatrix(trees_address(mx.x), n, mx.d)
         call.y = MemberMatrix(trees_address(yt), n, 1, MEMBER_I32 if classifier else MEMBER_F32)
@@ -1498,13 +1525,13 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
             call.flags = MEMBER_X_UNTESTED
         if not classifier:
             call.flags = call.flags | MEMBER_Y_UNTESTED
-        var mask = member_call(owner.plan.member, MEMBER_OP_CAPABILITIES, call)
+        var mask = member_call(adm.owner.plan.member, MEMBER_OP_CAPABILITIES, call)
         try:
             if (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
                 with GILReleased(Python()):
-                    _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+                    _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
             else:
-                _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+                _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
         except error:
             _meta_pins_settle(call, pin, y_pin, w_pin)
             pin = 0
@@ -1521,20 +1548,19 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
         call.flags = 0
         if classifier:
             member_labels_hold(fields, classes)
-        var leaves = ensemble_member_pack_leaves(model, fields, meta_context, b, owner.plan, call.state)
-        _meta_adopt(owner, call.state, leaves)
+        var leaves = ensemble_member_pack_leaves(model, fields, meta_context, b, adm.owner.plan, call.state)
+        _meta_adopt(adm.owner, call.state, leaves)
     finally:
         if pin != 0 or y_pin != 0 or w_pin != 0:
             _meta_pins_settle(call, pin, y_pin, w_pin)
-        member_free(owner.plan, call)
+        member_free(adm.owner.plan, call)
     _ = mx.x  # every view above was read through its address until the pack and the adoptions
     _ = mx.draw
     _ = yt
     _ = wt
     _ = y
     _ = len(given_store)
-    _ = owner.published  # the owner's pins keep the images loaded through the calls above
-    return True
+    _ = adm.owner.published  # the owner's pins keep the images loaded through the calls above
 
 
 def _meta_pins_settle(mut call: MemberCall, pin: Int, y_pin: Int, w_pin: Int):
@@ -2566,8 +2592,9 @@ def _stacking_transform(model: PythonObject, X: PythonObject, context: PythonObj
     return trees_reshape(meta, Python.tuple(n, width), context)
 
 
-def _stacking_member_fit(model: PythonObject, X: PythonObject, codes: PythonObject, y: PythonObject,
-                         sample_weight: PythonObject, classifier: Bool, context: PythonObject) raises -> Bool:
+def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, X: PythonObject, codes: PythonObject,
+                         y: PythonObject, sample_weight: PythonObject, classifier: Bool,
+                         context: PythonObject) raises:
     """THE META ROUTE of a Stacking fit (lane typed-core-L7, wave 4h): the
     door's checks before any fit (the final estimator is a member, the
     ensemble's device, every member and the final take the weights), X
@@ -2576,14 +2603,14 @@ def _stacking_member_fit(model: PythonObject, X: PythonObject, codes: PythonObje
     every base on every row and on each fold's train rows, the meta features
     and the final estimator, core/ensemble_member.mojo `_fit_stack`). The cv
     folds are the META's (THE SPLITTER CV): the door's `_splits` is not run.
-    False: the clone-set route (`_stacking_fit`), nothing written.
+    `adm`: the caller's published META admission (`_meta_fit_admit`, wave
+    4i: made before X was admitted; an unpublished one takes the clone-set
+    route `_stacking_fit`, which then reads X once itself).
 
     Per site: loop = one public fit; old = one splitter run, (folds + 1) member
     sets of the bases plus one of the final, each admitting its clones; new =
     one META admission walking the same members, the same folds inside the
     META FIT; no added call, copy or scan."""
-    if meta_member_refused(model):
-        return False
     var owner = _owner(model)
     var nk = trees_keys()
     var active = _active(_attr(model, nk[].k_estimators, PythonObject(None)), owner, context)
@@ -2608,13 +2635,11 @@ def _stacking_member_fit(model: PythonObject, X: PythonObject, codes: PythonObje
         if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
             scope = _cal_scope_open(mctx)
     var classes = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
-    var done = False
     try:
-        done = _meta_member_fit(model, py_fields(model), classifier, mx, codes, y, sw, classes, active, context)
+        _meta_member_fit(adm, model, py_fields(model), classifier, mx, codes, y, sw, classes, active, context)
     finally:
         if scope is not None:
             _cal_scope_close(scope, mctx)
-    return done
 
 
 def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
@@ -2624,7 +2649,10 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
     _set(model, "_binary", PythonObject(k == 2))
-    if _stacking_member_fit(model, X, labels.codes, y, sample_weight, True, context):
+    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted by either route.
+    var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
+    if adm.owner.published:
+        _stacking_member_fit(adm, model, X, labels.codes, y, sample_weight, True, context)
         return model
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()
@@ -2638,7 +2666,10 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
 def _stacking_regressor_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                             context: PythonObject) raises -> PythonObject:
     _stacking_validate(model, context)
-    if _stacking_member_fit(model, X, PythonObject(None), y, sample_weight, False, context):
+    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted by either route.
+    var adm = _meta_fit_admit(model, py_fields(model), PythonObject(None), context)
+    if adm.owner.published:
+        _stacking_member_fit(adm, model, X, PythonObject(None), y, sample_weight, False, context)
         return model
     var y32 = _f32_array(y, 1, "y", context)
     var xt = _xt(py_fields(model), context)
@@ -3641,8 +3672,6 @@ def _indicator(xt: PythonObject, codes: PythonObject, j: Int, context: PythonObj
 def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: PythonObject) raises -> PythonObject:
     var jobs = _jobs(model, True)
     var xt = _xt(py_fields(model), context)
-    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`).
-    var mx = _meta_x_fit(X, context)
     var labels = trees_encode_labels(y, labels_scope(model, context))
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
@@ -3655,13 +3684,19 @@ def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: Pyt
     var device = py_get(py_fields(model), "device")
     var origin = meta_device_origin(model, device)
     meta_members_device(device, Python.list(est), _owner(model), origin, context, trees_builtins())
+    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted.
+    var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
+    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`). Read
+    # once, handed to the route that runs.
+    var mx = _meta_x_fit(X, context)
     # THE META ROUTE (lane typed-core-L7, wave 4h): one META_OVR member (core/ensemble_member.mojo `_fit_ovr`:
     # the same units on the codes or the class indicators), each unit adopted into its clone's hold; the
     # clone-set route below where the META admission answers False (G3). Per site: loop = one public fit;
     # old = k indicator Arrays and k clone admissions in one set; new = one META admission (its base once),
     # the indicators inside the META FIT; no added call, copy or scan.
-    if _meta_member_fit(model, py_fields(model), True, mx, labels.codes, y, PythonObject(None), labels.classes,
-                        Active(Python.list(PythonObject(None)), Python.list(est)), context):
+    if adm.owner.published:
+        _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
+                         labels.classes, Active(Python.list(PythonObject(None)), Python.list(est)), context)
         return model
     var targets = Python.list()
     if k == 2:

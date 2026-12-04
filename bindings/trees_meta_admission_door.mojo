@@ -292,6 +292,11 @@ def _stamp_into(mut rec: ContentRecord, value: PythonObject, context: PythonObje
 
 def _stamp(model: PythonObject, context: PythonObject) raises:
     """Stamp `model`'s admitted configuration (see `_stamp_into`)."""
+    _stamp_as(model, context, _STAMP_SLOT)
+
+
+def _stamp_as(model: PythonObject, context: PythonObject, slot: String) raises:
+    """Stamp `model`'s current configuration under `slot` (see `_stamp_into`)."""
     if not records_stampable(model):
         return
     var plan = prep_estimator_plan(model, context)
@@ -305,7 +310,7 @@ def _stamp(model: PythonObject, context: PythonObject) raises:
     var names = py_item(plan, nk[].k_parameters)
     for k in range(len(names)):  # driver-loop: the meta-estimator's fixed constructor parameters (once per stamp)
         _stamp_into(rec, py_get(fields, names[k]), context, 1)
-    _ = records_stamped_put(RECORDS_TREES, model, _STAMP_SLOT, rec^, PythonObject(True))
+    _ = records_stamped_put(RECORDS_TREES, model, slot, rec^, PythonObject(True))
 
 
 def meta_admit_configuration(model: PythonObject, context: PythonObject) raises:
@@ -326,23 +331,29 @@ def meta_admit_configuration(model: PythonObject, context: PythonObject) raises:
         _stamp(model, context)
 
 
-# THE META ROUTE'S CACHED ANSWER (lane typed-core-L7, wave 4h, gap G3). A
-# public meta fit first asks the META member's admission; where it answers
-# False (a nested kind it does not serve, where the door's clone set still
-# fits that member) the fit takes the door's clone-set route. The False is
-# kept beside the configuration record above (the SAME record object: a
-# changed configuration replaces that record, so the identity no longer
-# matches), so the next fit of the same configuration goes straight to the
-# clone-set route and admits its members once, not twice. Two side reads,
-# no walk: the configuration walk already ran for this call
-# (`meta_admit_configuration`). No record (a configuration the walk cannot
-# prove): nothing kept, the META admission is asked each fit.
+# THE META ROUTE'S CACHED ANSWER (lane typed-core-L7, wave 4h, gap G3; wave
+# 4i: also on the generation stamp). A public meta fit first asks the META
+# member's admission, from its configuration alone; where it answers False
+# (a nested kind it does not serve, where the door's route still fits that
+# member) the fit takes the door's route. The False is kept on the
+# configuration's GENERATION STAMP (`_stamp_as`, `_REFUSED_STAMP_SLOT`: a
+# `set_params`, a member assignment or an in-place edit of a parameter
+# changes it) and beside the configuration record above (the SAME record
+# object: a changed configuration replaces that record), so the next fit of
+# the same configuration goes straight to the door's route and admits its
+# members once, not twice. A configuration the walk cannot prove keeps its
+# answer on the stamp alone; with neither (Python 3.10 / 3.11 and an
+# unprovable walk) the META admission is asked each fit. Reads: one stamp
+# read, else two side reads; no walk.
 comptime _REFUSED_SLOT = "trees_meta_member_refused_v1"
+comptime _REFUSED_STAMP_SLOT = "trees_meta_member_refused_stamp_v1"
 
 
 def meta_member_refused(model: PythonObject) raises -> Bool:
     """True when the META member's admission answered False for `model`'s
     current configuration (`meta_member_refused_keep`)."""
+    if records_stamped_get(RECORDS_TREES, model, _REFUSED_STAMP_SLOT) is not None:
+        return True
     var held = trees_side_get(_RECORD_SLOT, model)
     if held is None:
         return False
@@ -350,8 +361,10 @@ def meta_member_refused(model: PythonObject) raises -> Bool:
     return refused is not None and refused is held
 
 
-def meta_member_refused_keep(model: PythonObject) raises:
-    """Keep the META admission's False for `model`'s current configuration."""
+def meta_member_refused_keep(model: PythonObject, context: PythonObject) raises:
+    """Keep the META admission's False for `model`'s current configuration: on its generation stamp, and
+    beside its identity record when it has one."""
+    _stamp_as(model, context, _REFUSED_STAMP_SLOT)
     var held = trees_side_get(_RECORD_SLOT, model)
     if held is not None:
         _ = trees_side_put(_REFUSED_SLOT, model, held)
