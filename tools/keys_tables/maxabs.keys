@@ -14,7 +14,6 @@ key     numeric_mode
 key     numeric_mode_
 key     output_context
 key     scale_
-key     x_prep_maxabs_fit_direct
 op      init
 op      get_params
 op      vendor_used
