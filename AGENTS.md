@@ -514,13 +514,12 @@ every rebuild; the paper and mojolearn.org only read its marks.
   one opponent arm is broken, exclude that arm and show the race against the rest.
 - Keep measurements with sufficient evidence; exclude pairings with missing or bad evidence; do not rerun
   everything. Audits never rerun anything. No host is excluded for being slow.
-- **What a measurement keeps (Andrew, 2026-11-20).** A race that scores an opponent keeps source bytes before
-  execution and full logs after (`tools/bench_board_evidence.py`); a retention failure stops the next race; retry the
-  upload without rerunning completed measurements. A job with only our own arms keeps the measurement and nothing
-  bulky: each row's times, quality, settings and flags, the box probe, the busy-cores record, the commit and wheel
-  identity, and a short log per row. It writes no source archive (the commit is the record of the source), no fitted
-  model, input or output arrays after quality and hash are computed, and no binaries; a failed row keeps its full
-  log. The same holds on the Mac and in R2: results are kept, archives of what git or a rebuild already holds are not.
+- **What a run keeps (Andrew, 2026-12-04; replaces 2026-11-20).** Every measurement, race (ours or an opponent's) and
+  box job keeps only its results: each row's times, quality, settings and flags, the box probe, the busy-cores record,
+  the commit and wheel identity, the command, and a short log tail per row (a failed row keeps its error block). No
+  full logs, no source archives (the commit is the record), no build trees, wheels, binaries, fitted models or
+  arrays, locally or in R2. Box-job uploads to R2 expire after 30 days unless a board, the paper or a release record
+  pins them. Caches are never removed ("Keep caches").
 - A new harness-written arm is recorded in the registry `HARNESS_ARMS`. Every race-code fix from an audit carries
   a `FAIRNESS FIX (<date> audit)` comment saying what was wrong before.
 
@@ -787,7 +786,8 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   `tools/nvidia_central.sh submit`, `tools/do_amd_steward.sh run` or `tools/dev_pod.sh run`; each wraps it in
   `tools/box_persist_run.sh`, which uploads the results dir to R2 from the box. `--no-persist` is refused unless
   `MOJOLEARN_ALLOW_UNPERSISTED=1`. Read results with `tools/box_persist.py fetch --tag <tag>`.
-- **Results leave the box (Andrew, 2026-10-18).** Every run keeps its logs and results on the Mac and in R2. Key
+- **Results leave the box (Andrew, 2026-10-18; what is kept: "What a run keeps").** Every run keeps its results on the
+  Mac and in R2. Key
   results go to the repo or `~/mojolearn-evidence/<run>/` as they land. `down` commands archive before the delete
   and refuse to delete a reachable box whose archive fails. A box rented any other way gets a state file so
   retention and teardown can find it (`~/mojolearn-evidence/devpods/<key>/state.env`).
