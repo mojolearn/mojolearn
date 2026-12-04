@@ -286,6 +286,12 @@ def _reg_call(metric: Int, req: _RegIn, flags: Int, param: Float64, shown: Strin
     call with the GIL released (`metric_entry_run`), the slots released;
     the warning word. `values`: the caller's binary64 words, `capacity` of
     them."""
+    # The custom weights' address (a Python read) BEFORE the inputs are opened: `metric_entry_open` may put
+    # resident slots that only `metric_entry_run` releases, so nothing that can raise sits between the two
+    # (audit lane A1, wave 5; the old door read these words at UNPACK, before its run).
+    var custom = 0
+    if req.mo == REG_MO_CUSTOM:
+        custom = Int(py=classical_address(req.custom))
     var pin = metric_entry_open(req.pins, UInt64(0), _reg_src(), args, mode, context)
     var program = pin.route.route.program
     var words = flags
@@ -297,9 +303,6 @@ def _reg_call(metric: Int, req: _RegIn, flags: Int, param: Float64, shown: Strin
         words |= METRICS_REG_FLAG_STORE
     var has_w = len(req.pins) == 3
     var any_slot = len(pin.inputs.slots) > 0
-    var custom = 0
-    if req.mo == REG_MO_CUSTOM:
-        custom = Int(py=classical_address(req.custom))
     var shown_bytes = shown.as_bytes()
     var shown_at = Int(shown_bytes.unsafe_ptr()) if len(shown_bytes) > 0 else 0
     var a: Array[Int, METRICS_REG_ADDRESSES] = [
