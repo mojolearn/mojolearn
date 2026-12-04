@@ -2,7 +2,7 @@
 # The native owner door of the decomposition expansion's estimators
 # (FastICA, ...): every public operation of those classes is one call into
 # decomp_c, which admits the model by its connected class and dispatches the
-# operation to the class's native file (bindings/ica_native.mojo, ...).
+# operation to the class's native file (FastICA, the random projections: the XDecomp member's public door).
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_c_entry import c_entry_args
@@ -12,7 +12,6 @@ from std.python._cpython import PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 from bindings.py_balanced import py_call, py_get, py_type, py_fields
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.ica_native_unpack import ica_fit, ica_project
 from bindings.fa_native_unpack import fa_fit, fa_query
 from bindings.kpca_native_door import kpca_fit, kpca_fit_transform, kpca_transform, kpca_route_vendor, kpca_route_numeric_mode
 from bindings.classical_error_boundary_pack import classical_python_error
@@ -21,6 +20,7 @@ from providers.python.family_public_lifecycle_run import kpca_lifecycle_spec
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from providers.python.member_xdecomp_boundary_door import (
     rp_public_fit, rp_public_query, rp_public_components, rp_public_set_components, rp_public_getstate,
+    ica_public_fit, ica_public_query,
 )
 from core.xdecomp_member import XDECOMP_KIND_GRP, XDECOMP_KIND_SRP
 from bindings.lda_native_door import lda_fit, lda_partial_fit, lda_project, lda_query
@@ -115,12 +115,14 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         # names (`cpu` for a `device="cpu"` estimator).
         return decomp_kit_device_operation(model, False, args, context)
     if family == "FastICA":
+        # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4b,
+        # providers/python/member_xdecomp_boundary_door.mojo `ica_public_*`).
         if operation == "fit":
-            result = ica_fit(model, args[0], False, context)
+            result = ica_public_fit(model, args[0], False, context)
         elif operation == "fit_transform":
-            result = ica_fit(model, args[0], True, context)
+            result = ica_public_fit(model, args[0], True, context)
         elif operation == "transform" or operation == "inverse_transform":
-            result = ica_project(model, args[0], operation == "inverse_transform", context)
+            result = ica_public_query(model, args[0], operation == "inverse_transform", context)
         elif operation == "numeric_mode_used":
             # lane mode-readback-2: the tier of the x_decomp image the route
             # names (the image vendor_used reads); after every older operation

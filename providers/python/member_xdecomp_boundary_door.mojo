@@ -75,7 +75,7 @@ from core.xdecomp_member import (
     XDECOMP_ENVELOPE_PARAM_COUNT, XDECOMP_KIND_LDA, XDECOMP_LDA_PARAM_COUNT, XDECOMP_KIND_ISOMAP,
     XDECOMP_ISOMAP_PARAM_COUNT, XDECOMP_KIND_LLE, XDECOMP_LLE_PARAM_COUNT, XDECOMP_ICA_PARAM_COUNT,
     XDECOMP_DL_INIT_WORD, XDECOMP_MBDL_INIT_WORD, XDECOMP_SPCA_INIT_WORD, XDECOMP_LLE_HELPER_WORD,
-    XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT,
+    XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT, XDECOMP_RP_PARAM_COUNT, XDECOMP_FA_PARAM_COUNT,
 )
 from bindings.manifold_settings_native_door import ManifoldSettings
 from bindings.manifold_storage_native_unpack import ManifoldMatrix
@@ -100,7 +100,6 @@ from bindings.dict_learning_native_unpack import (
     DL_CALLBACK_WORDS,
 )
 from bindings.py_lists import py_list_f64
-from bindings.ica_native_unpack import _whiten_code as ica_whiten_code
 from bindings.decomp_inputs_unpack import decomp_input
 from bindings.family_common_unpack import family_str
 from core.cluster_member_words import member_words_append_text
@@ -133,6 +132,9 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
 from bindings.member_view_array_pack import member_view_array
+from bindings.decomp_owner_common_unpack import decomp_check
+from x_decomp.decomp_owner_common_run import decomp_min_samples
+from core.fit_loop_clock import FitLoop
 
 
 def _ipca_mode_object(fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -315,19 +317,42 @@ def _store_route(entries: PythonObject, mut route: DeviceRoute) raises:
     route.flags |= SEQ_ROUTE_STORE
 
 
+def _ica_whiten_code(whiten: PythonObject) raises -> Int:
+    # False -> 0, 'unit-variance' -> 1, 'arbitrary-variance' -> 2, by the
+    # shell's `in` / `==` / truthiness tests (moved from the deleted old door
+    # bindings/ica_native_unpack.mojo `_whiten_code`, wave 4b).
+    var allowed = Python.tuple(False, "unit-variance", "arbitrary-variance")
+    if not Bool(py=py_call(native_loaded_module("operator").contains, allowed, whiten)):
+        raise Error("whiten=" + decomp_repr(whiten) + " is not supported")
+    if not Bool(py=whiten):
+        return 0
+    return 1 if decomp_eq(whiten, PythonObject("unit-variance")) else 2
+
+
 def _ica_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     mut owner: MemberOwner) raises -> Bool:
-    # bindings/ica_native_unpack.mojo `ica_fit`: its data-independent checks
-    # in its words; nc = min(n_components, rows, features) in RUN. A given
-    # w_init (lane mf-nbr6) is admitted here as the door admits it
-    # (`decomp_input`), pinned with the plan, words [9 .. 11] (address, rows,
-    # columns); its (nc, nc) shape is checked at fit in the door's words.
+    # The old door's (`ica_fit`, deleted wave 4b; now `ica_public_fit`)
+    # data-independent checks in its words; nc = min(n_components, rows,
+    # features) in RUN. A given w_init (lane mf-nbr6) is admitted as the door
+    # admits it (`decomp_input`), pinned with the plan.
     var entries = _table_route(model, fields, context, owner)
+    var start = PythonObject(None)
+    owner.plan.params = _ica_words(fields, context, start)
+    if start is not None:
+        owner.pins = Python.tuple(entries, start)
+    return True
+
+
+def _ica_words(fields: PythonObject, context: PythonObject, mut start: PythonObject) raises -> List[Float64]:
+    """FastICA's twelve NEW words, read with the old door's checks in its order (algorithm, whiten,
+    n_components, fun / alpha, then w_init or the seed, then max_iter and tol). A given w_init is admitted
+    here (`decomp_input`) into `start` (the caller keeps it alive through the fit), words [9 .. 11] (address,
+    rows, columns); its (nc, nc) shape is checked at fit in the door's words."""
     var operator = native_loaded_module("operator")
     var algorithm = fields["algorithm"]
     if not Bool(py=py_call(operator.contains, Python.tuple("parallel", "deflation"), algorithm)):
         raise Error("algorithm must be 'parallel' or 'deflation'")
-    var code = ica_whiten_code(fields["whiten"])
+    var code = _ica_whiten_code(fields["whiten"])
     var words = List[Float64](length=XDECOMP_ICA_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_ICA)
     var requested = fields["n_components"]
@@ -350,20 +375,18 @@ def _ica_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     else:
         raise Error("fun must be 'logcosh', 'exp' or 'cube' (a callable is not carried)")
     words[5] = decomp_float(alpha)
-    words[6] = Float64(decomp_int(fields["max_iter"]))
-    words[7] = decomp_float(fields["tol"])
     var given = py_get(fields, "w_init")
     if given is None:
         words[8] = Float64(decomp_seed(fields["random_state"]))
     else:
         # The door reads no seed with a given w_init (word [8] stays 0).
-        var start = decomp_input(given, "FastICA", context)
+        start = decomp_input(given, "FastICA", context)
         words[9] = Float64(Int(py=classical_address(start)))
         words[10] = Float64(Int(py=start.shape[0]))
         words[11] = Float64(Int(py=start.shape[1]))
-        owner.pins = Python.tuple(entries, start)
-    owner.plan.params = words^
-    return True
+    words[6] = Float64(decomp_int(fields["max_iter"]))
+    words[7] = decomp_float(fields["tol"])
+    return words^
 
 
 def xdecomp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -1650,11 +1673,12 @@ def _rp_field_address(value: PythonObject) -> Int:
         return -1
 
 
-def _rp_public_plan(model: PythonObject, fields: PythonObject, kind: Int, entries: PythonObject,
-    mode: PythonObject, context: PythonObject) raises -> MemberPlan:
-    """The member plan of this estimator's route (`entries`, the table its resolver returned: a changed device
-    or mode is a new table): the one its held state was made with (a refit resolves nothing), else resolved
-    ONCE here. `params` is the held fit's words, or the kind alone (an import reads no parameter word)."""
+def _table_public_plan(model: PythonObject, kind: Int, count: Int, entries: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberPlan:
+    """The member plan of a table-entry kind's route (`entries`, the table its resolver returned: a changed
+    device or mode is a new table): the one its held state was made with (a refit resolves nothing), else
+    resolved ONCE here. `params` is the held fit's words, or `count` words holding the kind alone (an import
+    reads no parameter word; word [5] -1 so a FactorAnalysis NEW counts no noise_variance_init words)."""
     var prior = member_held_route_plan(model, entries, context)
     if prior.published:
         return prior.plan.copy()
@@ -1664,10 +1688,18 @@ def _rp_public_plan(model: PythonObject, fields: PythonObject, kind: Int, entrie
     plan.family = MEMBER_FAMILY_XDECOMP
     plan.kind = kind
     plan.member = member_resolve_family(MEMBER_FAMILY_XDECOMP, plan.route)
-    var words = List[Float64](length=6, fill=0.0)
+    var words = List[Float64](length=count, fill=0.0)
     words[0] = Float64(kind)
+    if kind == XDECOMP_KIND_FA:
+        words[5] = -1.0
     plan.params = words^
     return plan^
+
+
+def _rp_public_plan(model: PythonObject, fields: PythonObject, kind: Int, entries: PythonObject,
+    mode: PythonObject, context: PythonObject) raises -> MemberPlan:
+    """`_table_public_plan` of a random projection (six NEW words)."""
+    return _table_public_plan(model, kind, XDECOMP_RP_PARAM_COUNT, entries, mode, context)
 
 
 def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
@@ -1855,3 +1887,185 @@ def rp_public_getstate(model: PythonObject) raises -> PythonObject:
     """`__getstate__`: a shallow copy of the instance fields."""
     var fields = py_fields(model)
     return py_call(fields.copy)
+
+
+# ================================================================ THE PUBLIC DOOR: FastICA
+# (lane typed-core-L5, wave 4b, 2026-12-04: Python out of the core.) The public FastICA operations of
+# bindings/decomp_native_door.mojo are UNPACK -> member_call -> PACK over this family's member (core/xdecomp_member.mojo
+# kind 7) with THE VIEW HOLD, as the random projections above. UNPACK keeps the old door's admissions, refusals
+# and their order (bindings/ica_native_unpack.mojo `ica_fit` / `ica_project`, deleted; recoverable at f934134960);
+# RUN is the member (the same ICAFitRequest / ICAProjectRequest through the same x_decomp table entry, the sources
+# of fit_transform written by the fit call itself as the door's `project`).
+#
+# THE BLOCK LIST: components_ -> XDECOMP_BLOCK_COMPONENTS (view, compared: transform reads it); mixing_ ->
+# XDECOMP_BLOCK_COMPONENTS + 1 (view, compared: inverse_transform reads it); mean_ -> XDECOMP_BLOCK_COMPONENTS + 3
+# (1-D view, compared, whitening only: both queries read it); whitening_ -> XDECOMP_BLOCK_COMPONENTS + 2 (view,
+# not compared: no query reads it); the word `_whiten` (0 / 1, its truth: the old door read it per call, compared).
+# n_iter_, fit_loop_, n_features_in_ are written once at fit and read by no query.
+
+
+def _ica_whiten_word(fields: PythonObject) raises -> Float64:
+    """The hold word of `_whiten`: its truth as the old door's query read it, -1 when absent (a miss)."""
+    var value = py_get(fields, "_whiten")
+    if value is None:
+        return -1.0
+    return 1.0 if Bool(py=value) else 0.0
+
+
+def _ica_views(fields: PythonObject, whiten: Bool) -> List[Int]:
+    """The compared view addresses, in the block list's order."""
+    var views: List[Int] = [_rp_field_address(py_get(fields, "components_")),
+        _rp_field_address(py_get(fields, "mixing_"))]
+    if whiten:
+        views.append(_rp_field_address(py_get(fields, "mean_")))
+    return views^
+
+
+def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point components_,
+    mixing_, whitening_ and mean_ at views of its blocks; `fit`: also n_iter_, fit_loop_, `_whiten` and
+    n_features_in_, in the old door's order. Returns the owner. Used by fit and by the hold's import fallback
+    (which re-points whitening_ only when the model has it)."""
+    var call = MemberCall(plan.route, state)
+    var count = 0
+    var features = 0
+    var cols = 0
+    var iterations = 0
+    var loop_ns = 0
+    var whiten = False
+    var components_address = 0
+    var mixing_address = 0
+    var whitening_address = 0
+    var mean_address = 0
+    var whitening = fit or py_get(fields, "whitening_") is not None
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        count = Int(scalars[0])
+        features = Int(scalars[1])
+        iterations = Int(scalars[2])
+        whiten = scalars[3] != 0.0
+        cols = Int(scalars[4])
+        loop_ns = Int(scalars[5])
+        components_address = _export(plan, call, XDECOMP_BLOCK_COMPONENTS).data
+        mixing_address = _export(plan, call, XDECOMP_BLOCK_COMPONENTS + 1).data
+        if whiten:
+            if whitening:
+                whitening_address = _export(plan, call, XDECOMP_BLOCK_COMPONENTS + 2).data
+            mean_address = _export(plan, call, XDECOMP_BLOCK_COMPONENTS + 3).data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [components_address, mixing_address]
+    if whiten:
+        views.append(mean_address)
+    var words: List[Float64] = [1.0 if whiten else 0.0]
+    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, words^)
+    var output = context["output_context"]
+    if fit:
+        py_setitem(fields, "n_iter_", PythonObject(iterations))
+        # `fit_loop_`: (n_iter_, the fixed-point loop's milliseconds), Mojo values packed once per fit
+        var loop = FitLoop(iterations, loop_ns, True)
+        py_setitem(fields, "fit_loop_", Python.tuple(PythonObject(loop.iterations), PythonObject(loop.milliseconds())))
+    if whiten:
+        if whitening:
+            py_setitem(fields, "whitening_", member_view_array(owner, whitening_address, count, features, "<f4",
+                output))
+        py_setitem(fields, "mean_", member_view_array(owner, mean_address, features, 0, "<f4", output))
+    py_setitem(fields, "components_", member_view_array(owner, components_address, count, cols, "<f4", output))
+    py_setitem(fields, "mixing_", member_view_array(owner, mixing_address, cols, count, "<f4", output))
+    if fit:
+        py_setitem(fields, "_whiten", fields["whiten"])
+        py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def ica_public_fit(model: PythonObject, source: PythonObject, project: Bool, context: PythonObject) raises -> PythonObject:
+    """`FastICA._fit(X, project)`: self, or the sources with `project` (fit_transform: written by the fit call
+    itself, as the old door's `project`). UNPACK as the old door, a NEW member state fitted, PACK as views."""
+    var fields = py_fields(model)
+    decomp_set_mode(fields, context)
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var x = decomp_input(source, "FastICA", context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    # the old door's first data check, before its parameter reads (the member's fit repeats this one integer
+    # compare for its other callers)
+    decomp_min_samples(n, d, "FastICA")
+    var plan = _table_public_plan(model, XDECOMP_KIND_ICA, XDECOMP_ICA_PARAM_COUNT, entries, mode, context)
+    var start = PythonObject(None)
+    plan.params = _ica_words(fields, context, start)
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    var sources = PythonObject(None)
+    if project:
+        # the sources' width, as the member's fit computes nc (the door allocated them before its fit)
+        var smaller = min(n, d)
+        var nc = smaller
+        if plan.params[2] != 0.0 and plan.params[1] >= -0.5:
+            nc = min(Int(plan.params[1]), smaller)
+        sources = decomp_f32(Python.tuple(n, max(nc, 0)), context)
+        call.dst = MemberMatrix(Int(py=classical_address(sources)), n, max(nc, 0))
+        call.fit_output = MEMBER_OP_TRANSFORM
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x
+    _ = start
+    var owner = _ica_pack_views(model, fields, context, plan, call.state, entries, True)
+    _ = owner
+    return sources if project else model
+
+
+def _ica_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when components_, mixing_ (and mean_) are still its views and
+    `_whiten` its truth; else (load, unpickle, clone, an assigned array, a changed device or mode) the fields
+    imported ONCE into a new state, kept, and re-pointed to its views (`_ica_pack_views`)."""
+    var word = _ica_whiten_word(fields)
+    var words: List[Float64] = [word]
+    var held = member_held_view(model, entries, context, _ica_views(fields, word > 0.5), words)
+    if held.published:
+        return held^
+    # THE FALLBACK: the old door admitted these fields on every call; the imported state holds the same words
+    # (`_ica_state`, its NotFittedError when one is missing), and the re-pointed fields are its views.
+    var plan = _table_public_plan(model, XDECOMP_KIND_ICA, XDECOMP_ICA_PARAM_COUNT, entries, mode, context)
+    var state = _ica_state(fields, context, plan)
+    var owner = _ica_pack_views(model, fields, context, plan, state, entries, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def ica_public_query(model: PythonObject, source: PythonObject, inverse: Bool, context: PythonObject) raises -> PythonObject:
+    """transform: (X - mean_) components_^T; inverse_transform: X mixing_^T (+ mean_), RUN by the held state
+    (the member's `_query_ica`: the door's inner-dimension refusal, the same ICAProjectRequest)."""
+    var fields = py_fields(model)
+    decomp_check(model, fields, "components_")
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var x = decomp_input(source, "FastICA", context)
+    var n = Int(py=x.shape[0])
+    var width = Int(py=x.shape[1])
+    var held = _ica_hold(model, fields, entries, mode, context)
+    # The output's width: the held matrix's rows (components_ n_components_ x cols, mixing_ cols x n_components_).
+    var matrix_key = String("mixing_") if inverse else String("components_")
+    var rows = Int(py=py_get(fields, PythonObject(matrix_key)).shape[0])
+    var out = decomp_f32(Python.tuple(n, rows), context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, width)
+    call.dst = MemberMatrix(Int(py=classical_address(out)), n, rows)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    _ = x
+    _ = held.keeper
+    return out

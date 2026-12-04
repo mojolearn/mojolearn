@@ -216,7 +216,6 @@ DEBT = {
     'bindings/host_solver_index_unpack.mojo': {'native_loaded_module': 1},
     'bindings/host_sparse_native_door.mojo': {'cpython': 4, 'native_loaded_module': 1},
     'bindings/host_tree_native_door.mojo': {'cpython': 1, 'import_module': 2},
-    'bindings/ica_native_unpack.mojo': {'native_loaded_module': 2},
     'bindings/jl_native_pack.mojo': {'cpython': 1},
     'bindings/kernel_methods_boundary_pack.mojo': {'native_loaded_module': 1},
     'bindings/kernel_methods_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
@@ -528,7 +527,7 @@ DEBT = {
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
-    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 5},
+    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 6},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b)
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/neighbors_public_lifecycle_pyapi_door.mojo': {'native_loaded_module': 1},

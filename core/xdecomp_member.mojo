@@ -29,7 +29,7 @@ MEMBER_OP_NEW parameters, random projections (6):
       (Sparse only; 0 for Gaussian)
   [4] compute_inverse_components 0 / 1
   [5] seed: random_state & 0xFFFFFFFF, 0 for None
-FastICA (kind 7; bindings/ica_native_unpack.mojo `ica_fit` / `ica_project`,
+FastICA (kind 7; the public door providers/python/member_xdecomp_boundary_door.mojo `ica_public_*`,
 the same x_decomp table entry): MEMBER_OP_NEW parameters (9):
   [0] kind 7   [1] n_components: -1 None, else the count (min(count, rows,
   features) when whitening; ignored without whitening, as the door)
@@ -41,7 +41,8 @@ the same x_decomp table entry): MEMBER_OP_NEW parameters (9):
       the plan; 0 none) [10] its rows [11] its columns (lane mf-nbr6; the
       fit refuses a shape other than (nc, nc) in the door's words)
 Blocks: 0 scalars float64 [n_components_, n_features_in_, n_iter_, whiten
-code, cols (n_features_in_ when whitening, else n_components_)]; 1
+code, cols (n_features_in_ when whitening, else n_components_), the fit's
+fixed-point loop nanoseconds (`fit_loop_`; 0 when imported without it)]; 1
 components_ (n_components_ x cols); 2 mixing_ (cols x n_components_); 3
 whitening_ (n_components_ x n_features_in_, whitening only); 4 mean_ (1 x
 n_features_in_, whitening only). `fit_output = MEMBER_OP_TRANSFORM` writes
@@ -917,7 +918,7 @@ def _fit_ica(slot: _Slot, call: _Call) raises:
 
 
 def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
-    """bindings/ica_native_unpack.mojo `ica_fit` (`FastICA._fit`): one
+    """`FastICA._fit` (the old door bindings/ica_native_unpack.mojo `ica_fit`, deleted wave 4b): one
     ICAFitRequest through the route's operations table; with
     `fit_output = MEMBER_OP_TRANSFORM` the sources go to `dst` in the fit
     call (the door's `project`)."""
@@ -956,15 +957,18 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].blocks.append(List[Float32](length=(nc * d) if code != 0 else 0, fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=d if code != 0 else 0, fill=Float32(0)))
     var spare = _address(slot, 0)
+    # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
+    # only receives it): scalars word 5
+    var loop_ns = List[Int](length=1, fill=0)
     var request = ICAFitRequest(_host_x(held), start, spare, _address(slot, 1),
         _address(slot, 2) if code != 0 else spare, _address(slot, 3) if code != 0 else spare,
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
-        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], 0, _pool_of(held))
+        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held))
     var iterations = ica_fit_call(call[].route.entry, request)
     slot[].count = nc
     slot[].features = d
-    slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols)]
+    slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols), Float64(loop_ns[0])]
     slot[].fitted = True
 
 
@@ -1037,11 +1041,13 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         for _ in range(4):  # driver-loop: four fitted blocks
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _ICA_SCALARS:
-            raise Error("member ABI: the FastICA scalars block is five host float64 words")
+        var given = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or (given != _ICA_SCALARS and given != _ICA_SCALARS + 1):
+            raise Error("member ABI: the FastICA scalars block is five (or six) host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        slot[].scalars = List[Float64](length=_ICA_SCALARS, fill=0.0)
-        for index in range(_ICA_SCALARS):  # driver-loop: five fitted scalars
+        # word 5, the fit's loop nanoseconds, is 0 when not given
+        slot[].scalars = List[Float64](length=_ICA_SCALARS + 1, fill=0.0)
+        for index in range(given):  # driver-loop: five or six fitted scalars
             slot[].scalars[index] = source[index]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 3:
         var size = call[].x.rows * call[].x.cols
@@ -1054,7 +1060,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a FastICA member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != _ICA_SCALARS:
+    if len(slot[].scalars) != _ICA_SCALARS + 1:
         raise Error("member ABI: a fitted FastICA state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
