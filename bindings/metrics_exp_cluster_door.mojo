@@ -12,6 +12,12 @@
 # each clustering into its own sorted classes are the encoder's codes
 # themselves (the Python `_codes(a, ca)` gathered the identity table). Same
 # kernels: the bits do not move.
+#
+# contingency_matrix, pair_confusion_matrix, normalized_mutual_info_score and
+# adjusted_mutual_info_score are UNPACK -> entry -> PACK (lane typed-core-L8,
+# wave 4b): the entry core/metrics_cluster_entry.mojo builds and runs the
+# contingency program and the NMI / AMI finish; calinski_harabasz_score and
+# davies_bouldin_score still build their program here (the next wave's).
 from bindings.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_CLUSTER_AMI,
     MEXP_OPN_FAMILY_MEXP_CLUSTER_CALINSKI_HARABASZ,
@@ -20,7 +26,15 @@ from bindings.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_CLUSTER_NMI,
     MEXP_OPN_FAMILY_MEXP_CLUSTER_PAIR_CONFUSION,
 )
-from bindings.metrics_exp_common_run import nmi_finish, ami_finish, contingency_dtype_code, contingency_stages
+from bindings.metrics_exp_common_run import (
+    contingency_dtype_code, CLU_CONTINGENCY, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_MAX_CELLS,
+)
+from core.metrics_cluster_entry import (
+    metrics_cluster_entry_v1, METRICS_CLUSTER_OP_ADMITTED, METRICS_CLUSTER_ADDRESSES, METRICS_CLUSTER_INTS,
+    METRICS_CLUSTER_FLOATS, METRICS_CLUSTER_FLAG_RANGES, METRICS_CLUSTER_FLAG_OUTPUT_RANGES, METRICS_CLUSTER_FLAG_STORE,
+)
+from core.entry_table import EntryRef
+from bindings.arena_prog_native_door import metric_entry_run
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.py_balanced import py_call
@@ -30,9 +44,8 @@ from bindings.classical_arrays_door import classical_address
 from core.host_finite_scan import host_all_finite_f32
 from core.metrics_exp_impl import mexp_cast_i64
 from bindings.metrics_exp_common_run import MX_NONE
-from bindings.metrics_program_pack import metric_arena_array
 from bindings.metrics_program_door import (
-    MetricDoorProg, metric_door_run, MetricRowsSlot, metric_door_rows_slot, metric_slot_first_nonfinite,
+    MetricDoorProg, metric_door_run, metric_entry_open, MetricRowsSlot, metric_door_rows_slot, metric_slot_first_nonfinite,
     metric_slot_release,
 )
 from bindings.arena_prog_run import MetricArenaOwner
@@ -104,47 +117,63 @@ def _clusterings(labels_true: PythonObject, labels_pred: PythonObject, mode: Pyt
     return _Clusterings(a^, b^, da^, db^, labels_true, labels_pred)
 
 
-struct _Cont(Movable):
-    """`_contingency`'s program offsets and arena."""
-    var arena: MetricArenaOwner
-    var ka: Int
-    var kb: Int
-    var C: Int
-    var F: Int
-    var R: Int
-    var K: Int
-    var P: Int
-    var E: Int
-    var MI: Int
-    var EMI: Int
-
-    def __init__(out self, var arena: MetricArenaOwner, ka: Int, kb: Int, C: Int, F: Int, R: Int, K: Int, P: Int, E: Int,
-                 MI: Int, EMI: Int):
-        self.arena = arena^
-        self.ka = ka
-        self.kb = kb
-        self.C = C
-        self.F = F
-        self.R = R
-        self.K = K
-        self.P = P
-        self.E = E
-        self.MI = MI
-        self.EMI = EMI
+# TOMBSTONE: `_Cont` and `_contingency` (the door's contingency program and its `metric_door_run`) deleted
+# 2026-12-04 by lane typed-core-L8 (wave 4b): the entry core/metrics_cluster_entry.mojo builds and runs the same
+# `contingency_stages` program (bindings/metrics_exp_common_run.mojo `cluster_request_run`); code recoverable at
+# the lane's merge base f2ed0dbf1e.
 
 
-def _contingency(mut c: _Clusterings, mode: PythonObject, has_eps: Bool, eps: Float64, mi: Bool, emi: Bool,
-                 context: PythonObject) raises -> _Cont:
+def _cluster_run(program: Int, mut c: _Clusterings, mode: PythonObject, has_eps: Bool, eps: Float64, method: Int,
+                 context: PythonObject, value: Int, array: Int) raises:
+    """UNPACK of the route and the pinned codes (A, B in that order, as
+    `_contingency` pinned them), one entry call with the GIL released, the
+    slots released, then the device codes freed. The cell cap of
+    `contingency_stages` is refused first, before any input is opened (it was
+    raised while the program was built, before the run's uploads)."""
     var ka = mx_len(c.a.classes)
     var kb = mx_len(c.b.classes)
+    if ka * kb > CLU_MAX_CELLS:
+        raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var prog = MetricDoorProg()
-    # the typed builder (bindings/metrics_exp_common_run.mojo
-    # `contingency_stages`, lane mf-score5): its inputs A, B pinned in that order
-    var r = contingency_stages(prog.plan, c.a.n, ka, kb, has_eps, eps, mi, emi)
     c.pin(prog)
-    var arena = metric_door_run(prog, mode, context)
+    var pin = metric_entry_open(prog, mode, context)
+    var call = pin.route.route.program
+    var words = 0
+    if pin.route.route.ranges:
+        words |= METRICS_CLUSTER_FLAG_RANGES
+    if pin.route.route.output_ranges:
+        words |= METRICS_CLUSTER_FLAG_OUTPUT_RANGES
+    if pin.route.route.store:
+        words |= METRICS_CLUSTER_FLAG_STORE
+    var any_slot = len(pin.inputs.slots) > 0
+    var a: Array[Int, METRICS_CLUSTER_ADDRESSES] = [
+        pin.inputs.addresses[0], pin.inputs.addresses[1], value, Int(MutPointer(to=call)), array,
+    ]
+    var q: Array[Int, METRICS_CLUSTER_INTS] = [
+        c.a.n, ka, kb, 1 if has_eps else 0, method, words,
+        pin.inputs.slots[0] if any_slot else -1, pin.inputs.slots[1] if any_slot else -1,
+    ]
+    var f: Array[Float64, METRICS_CLUSTER_FLOATS] = [eps]
+    _ = metric_entry_run(pin.inputs, EntryRef(metrics_cluster_entry_v1, 0), program + METRICS_CLUSTER_OP_ADMITTED,
+                         Int(a.unsafe_ptr()), METRICS_CLUSTER_ADDRESSES, Int(q.unsafe_ptr()), METRICS_CLUSTER_INTS,
+                         Int(f.unsafe_ptr()), METRICS_CLUSTER_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = call
+    _ = pin^
     c.close()  # the device codes outlive the run above
-    return _Cont(arena^, ka, kb, r.C, r.F, r.R, r.K, r.P, r.E, r.MI, r.EMI)
+
+
+def _cluster_score_of(program: Int, mut c: _Clusterings, mode: PythonObject, method: Int,
+                      context: PythonObject) raises -> PythonObject:
+    """NMI / AMI: the entry's score as a float."""
+    var score: Array[Float64, 1] = [0.0]
+    _cluster_run(program, c, mode, False, 0.0, method, context, Int(score.unsafe_ptr()), 0)
+    var value = score[0]
+    _ = score
+    return PythonObject(value)
 
 
 def _contingency_matrix(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -159,12 +188,21 @@ def _contingency_matrix(args: PythonObject, context: PythonObject) raises -> Pyt
                     + "package has no sparse matrix type (metrics/NOT_IMPLEMENTED.tsv)")
     var c = _clusterings(args[0], args[1], args[5], "contingency_matrix", context)
     var has_eps = eps is not None
-    var r = _contingency(c, args[5], has_eps, mx_float(eps, context) if has_eps else 0.0, False, False, context)
-    var shape = Python.tuple(PythonObject(r.ka), PythonObject(r.kb))
-    var cells = r.ka * r.kb
+    var eps_value = 0.0
     if has_eps:
-        return metric_arena_array(r.arena, r.F, 2 * cells, shape, "<f8", context)
-    var counts = metric_arena_array(r.arena, r.C, 2 * cells, shape, "<i8", context)
+        eps_value = mx_float(eps, context)
+    var ka = mx_len(c.a.classes)
+    var kb = mx_len(c.b.classes)
+    var shape = Python.tuple(PythonObject(ka), PythonObject(kb))
+    var cells = ka * kb
+    if cells > CLU_MAX_CELLS:
+        # contingency_stages' cap, before the matrix is allocated or any input opened
+        raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+    # The matrix the entry writes in place (was copied out of the arena after the run).
+    var counts = family_array(shape, "<f8" if has_eps else "<i8", context)
+    _cluster_run(CLU_CONTINGENCY, c, args[5], has_eps, eps_value, 0, context, 0, Int(py=classical_address(counts)))
+    if has_eps:
+        return counts
     # the dtype's name: a string, or a type's __name__, or its str()
     var dtype = args[4]
     var name: String
@@ -188,8 +226,9 @@ def _contingency_matrix(args: PythonObject, context: PythonObject) raises -> Pyt
 def _pair_confusion(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (labels_true, labels_pred, mode)."""
     var c = _clusterings(args[0], args[1], args[2], "pair_confusion_matrix", context)
-    var r = _contingency(c, args[2], False, 0.0, False, False, context)
-    return metric_arena_array(r.arena, r.P, 8, Python.tuple(PythonObject(2), PythonObject(2)), "<i8", context)
+    var matrix = family_array(Python.tuple(PythonObject(2), PythonObject(2)), "<i8", context)
+    _cluster_run(CLU_PAIR, c, args[2], False, 0.0, 0, context, 0, Int(py=classical_address(matrix)))
+    return matrix
 
 
 def _average_method(method: PythonObject) raises -> Int:
@@ -215,8 +254,7 @@ def _nmi(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var kb = mx_len(c.b.classes)
     if (ka == kb and kb == 1) or (ka == kb and kb == 0):
         return PythonObject(1.0)
-    var r = _contingency(c, args[3], False, 0.0, True, False, context)
-    return PythonObject(nmi_finish(r.arena.f64(r.MI), r.arena.f64(r.E), r.arena.f64(r.E + 2), method))
+    return _cluster_score_of(CLU_NMI, c, args[3], method, context)
 
 
 def _ami(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -229,9 +267,7 @@ def _ami(args: PythonObject, context: PythonObject) raises -> PythonObject:
         return PythonObject(1.0)
     if ka == 1 or kb == 1:
         return PythonObject(0.0)
-    var r = _contingency(c, args[3], False, 0.0, True, True, context)
-    return PythonObject(ami_finish(r.arena.f64(r.MI), r.arena.f64(r.EMI), r.arena.f64(r.E), r.arena.f64(r.E + 2),
-                                   method))
+    return _cluster_score_of(CLU_AMI, c, args[3], method, context)
 
 
 def _cluster_score(args: PythonObject, caller: String, db: Bool, context: PythonObject) raises -> PythonObject:

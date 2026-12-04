@@ -208,7 +208,8 @@ def PyInit_{name}() abi("C") -> PythonObject:
 # keyed with this script. One CPU image is wired today.
 NATIVE_RESOLVERS = {
     "_mojolearn_runtime_metrics_host": (0, (("core.metrics_reg_entry", "metrics_reg_resolve"),
-                                            ("core.metrics_cls_entry", "metrics_cls_resolve"))),
+                                            ("core.metrics_cls_entry", "metrics_cls_resolve"),
+                                            ("core.metrics_cluster_entry", "metrics_cluster_resolve"))),
 }
 
 RESOLVER = '''

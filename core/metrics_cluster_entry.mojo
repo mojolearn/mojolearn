@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The clustering comparisons' function entry: one Python-free
+`NativeDescriptorCall` (docs/plans/PYTHON_OUT_OF_CORE.md, "Functions, models
+and training"; lane typed-core-L8, wave 4b, after core/metrics_reg_entry.mojo).
+
+contingency_matrix, pair_confusion_matrix, normalized_mutual_info_score and
+adjusted_mutual_info_score build and run their program here
+(bindings/metrics_exp_common_run.mojo `cluster_request_run`). The Python
+adapter (bindings/metrics_exp_cluster_door.mojo) is UNPACK (argument refusals,
+each clustering's classes and codes, on the host or encoded on the device, the
+trivial answers) -> `entry_ref_call` -> PACK (the Array, its dtype, the float).
+
+THE OPERATION WORD: the program (`CLU_*`, 0 .. METRICS_CLUSTER_OPERATION_COUNT
+- 1), plus `METRICS_CLUSTER_OP_ADMITTED` when the caller's UNPACK already
+refused the cell cap and the average method and answered the trivial scores;
+an outside caller leaves it clear and they run here, before any program.
+
+THE REQUEST (all words borrowed until return; the caller keeps the buffers):
+  addresses (METRICS_CLUSTER_ADDRESSES):
+    0 the first clustering's codes, n int32 (ignored where its slot word is a slot)
+    1 the second clustering's codes, n int32
+    2 the score out: one binary64 (CLU_NMI, CLU_AMI)
+    3 the x_metrics program entry: the address of a `NativeDescriptorCall`
+    4 the matrix out: ka x kb int64 (binary64 with eps; CLU_CONTINGENCY), or
+      2 x 2 int64 (CLU_PAIR)
+  ints (METRICS_CLUSTER_INTS):
+    0 n, 1 ka, 2 kb, 3 eps given (0/1), 4 the average method (0 min,
+    1 geometric, 2 arithmetic, 3 max), 5 flags (METRICS_CLUSTER_FLAG_*),
+    6 7 resident store slots of the two code vectors (-1: host)
+  floats (METRICS_CLUSTER_FLOATS): 0 eps
+THE RESULT: the result word is 0; the score or the matrix holds the answer.
+"""
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.native_resolve import (
+    native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_CLUSTERING, NATIVE_RESOLVE_UNKNOWN,
+)
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.arena_prog_run import MetricRoute
+from bindings.metrics_exp_common_run import (
+    cluster_request_run, CLU_PROGRAMS, CLU_NMI, CLU_AMI, CLU_MAX_CELLS,
+)
+
+comptime METRICS_CLUSTER_ABI = "mojolearn.metrics.clustering.v1"
+comptime METRICS_CLUSTER_OPERATION_COUNT = CLU_PROGRAMS
+#: Bit 20 of the operation word: the caller admitted the request.
+comptime METRICS_CLUSTER_OP_ADMITTED = 1048576
+comptime METRICS_CLUSTER_ADDRESSES = 5
+comptime METRICS_CLUSTER_INTS = 8
+comptime METRICS_CLUSTER_FLOATS = 1
+comptime METRICS_CLUSTER_FLAG_RANGES = 4
+comptime METRICS_CLUSTER_FLAG_OUTPUT_RANGES = 8
+comptime METRICS_CLUSTER_FLAG_STORE = 16
+
+#: The operation list a later tool reads to generate adapters.
+comptime METRICS_CLUSTER_OPERATIONS = "0 contingency_matrix eps;1 pair_confusion_matrix -;2 normalized_mutual_info_score -;3 adjusted_mutual_info_score -"
+
+
+def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != METRICS_CLUSTER_ADDRESSES or np != METRICS_CLUSTER_INTS or nf != METRICS_CLUSTER_FLOATS
+                or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: metrics clustering entry: the request layout differs")
+        var admitted = operation >= METRICS_CLUSTER_OP_ADMITTED
+        var program = operation - METRICS_CLUSTER_OP_ADMITTED if admitted else operation
+        if program < 0 or program >= METRICS_CLUSTER_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown clustering metric " + String(program))
+        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+        var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+        var n = q[0]
+        var ka = q[1]
+        var kb = q[2]
+        var method = q[4]
+        var flags = q[5]
+        var scored = program == CLU_NMI or program == CLU_AMI
+        if n < 0 or ka < 0 or kb < 0 or not a[3] or (scored and not a[2]) or (not scored and not a[4]):
+            raise Error("RuntimeError: metrics clustering entry: the request layout differs")
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        if not admitted:
+            # The door's UNPACK decisions, in its order and words.
+            if scored and (method < 0 or method > 3):
+                raise Error("'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'")
+            if scored and ka == kb and (kb == 1 or kb == 0):
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 1.0
+                return 0
+            if program == CLU_AMI and (ka == 1 or kb == 1):
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 0.0
+                return 0
+            if ka * kb > CLU_MAX_CELLS:
+                raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[3])[0]
+        var route = MetricRoute(call, (flags & METRICS_CLUSTER_FLAG_RANGES) != 0,
+                                (flags & METRICS_CLUSTER_FLAG_OUTPUT_RANGES) != 0,
+                                (flags & METRICS_CLUSTER_FLAG_STORE) != 0)
+        # The resident slots: empty (no allocation) unless one is given.
+        var slots = List[Int]()
+        if q[6] >= 0 or q[7] >= 0:
+            slots = List[Int](capacity=2)
+            slots.append(q[6])
+            slots.append(q[7])
+        cluster_request_run(route, program, a[0], a[1], n, ka, kb, q[3] != 0, f[0], method, slots, a[2], a[4])
+        _ = call
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+def metrics_cluster_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int,
+                            image_vendor: Int) -> Int:
+    """The family's row of an image's exported C resolver (core/native_resolve.mojo):
+    `metrics_cluster_entry_v1` as a pointer word for NATIVE_FAMILY_METRICS_CLUSTERING
+    at this image's tier and `image_vendor`, a refusal word for that family
+    otherwise, NATIVE_RESOLVE_UNKNOWN for another family."""
+    if family != NATIVE_FAMILY_METRICS_CLUSTERING:
+        return NATIVE_RESOLVE_UNKNOWN
+    var admitted = native_resolve_check(abi, mode, vendor, operations, Int(GLOBAL_NUMERIC_MODE), image_vendor,
+                                        METRICS_CLUSTER_OPERATION_COUNT)
+    if admitted != 1:
+        return admitted
+    return native_resolve_word(metrics_cluster_entry_v1)

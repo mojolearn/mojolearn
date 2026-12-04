@@ -36,6 +36,7 @@ comptime NATIVE_VENDOR_HIP = 3
 #: Family codes: appended, never reused or renumbered.
 comptime NATIVE_FAMILY_METRICS_REGRESSION = 1
 comptime NATIVE_FAMILY_METRICS_CLASSIFICATION = 2
+comptime NATIVE_FAMILY_METRICS_CLUSTERING = 3
 
 
 def native_resolve_word(call: NativeDescriptorCall) -> Int:

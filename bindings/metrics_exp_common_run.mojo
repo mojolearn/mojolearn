@@ -5,7 +5,8 @@
 from std.memory import bitcast
 from std.math import sqrt
 from core.metrics_program_plan import MetricProgramPlan
-from bindings.arena_prog_run import MetricRoute, metric_inputs_run
+from bindings.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run
+from std.memory import unsafe_memcpy
 
 comptime MX_NONE = -1
 
@@ -208,3 +209,54 @@ def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n:
     if adjusted:
         return ami_finish(arena.f64(r.MI), arena.f64(r.EMI), arena.f64(r.E), arena.f64(r.E + 2), method)
     return nmi_finish(arena.f64(r.MI), arena.f64(r.E), arena.f64(r.E + 2), method)
+
+
+# ---------------------------------------------------------------- the public clustering comparisons' RUN
+# (lane typed-core-L8, wave 4b, 2026-12-04.) THE ONE BODY of contingency_matrix,
+# pair_confusion_matrix, normalized_mutual_info_score and
+# adjusted_mutual_info_score (bindings/metrics_exp_cluster_door.mojo, whose
+# `_contingency` built and ran this program): `contingency_stages` over the
+# two clusterings' codes, run for the entry core/metrics_cluster_entry.mojo,
+# then the door's PACK words: the counts (or the eps matrix), the pair
+# confusion, or the NMI / AMI finish. Same stages, same words: no value change.
+
+comptime CLU_CONTINGENCY = 0   # contingency_matrix: C (int64) or, with eps, F (binary64), ka x kb
+comptime CLU_PAIR = 1          # pair_confusion_matrix: P, 2 x 2 int64
+comptime CLU_NMI = 2           # normalized_mutual_info_score
+comptime CLU_AMI = 3           # adjusted_mutual_info_score
+comptime CLU_PROGRAMS = 4
+#: contingency_stages' cell cap, in its words (the door refuses it before any input is opened).
+comptime CLU_MAX_CELLS = 16777216
+
+
+def _clu_words(arena: MetricArenaOwner, off: Int, words: Int, dst: Int):
+    """`words` raw arena words from `off` to `dst` (`metric_arena_array`'s copy)."""
+    if words > 0 and dst:
+        unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst),
+                      src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * off),
+                      count=words)
+
+
+def cluster_request_run(route: MetricRoute, program: Int, a: Int, b: Int, n: Int, ka: Int, kb: Int, has_eps: Bool,
+                        eps: Float64, method: Int, slots: List[Int], value: Int, array: Int) raises:
+    """One clustering comparison over the codes `a` and `b` (n int32 each,
+    into ka and kb sorted classes; ignored where `slots` names a resident
+    slot): CLU_CONTINGENCY / CLU_PAIR write their matrix's raw words to
+    `array`; CLU_NMI / CLU_AMI the score (`method` the average: 0 min,
+    1 geometric, 2 arithmetic, 3 max) as one binary64 at `value`."""
+    var plan = MetricProgramPlan()
+    var mi = program == CLU_NMI or program == CLU_AMI
+    var r = contingency_stages(plan, n, ka, kb, has_eps, eps, mi, program == CLU_AMI)
+    var addresses: List[Int] = [a, b]
+    var sizes: List[Int] = [n, n]
+    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    if program == CLU_CONTINGENCY:
+        _clu_words(arena, r.F if has_eps else r.C, 2 * ka * kb, array)
+    elif program == CLU_PAIR:
+        _clu_words(arena, r.P, 8, array)
+    else:
+        var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)
+        if program == CLU_AMI:
+            out[] = ami_finish(arena.f64(r.MI), arena.f64(r.EMI), arena.f64(r.E), arena.f64(r.E + 2), method)
+        else:
+            out[] = nmi_finish(arena.f64(r.MI), arena.f64(r.E), arena.f64(r.E + 2), method)
