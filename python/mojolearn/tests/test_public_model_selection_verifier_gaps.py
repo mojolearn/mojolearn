@@ -126,3 +126,31 @@ def test_randomized_search_transform_delegates_to_refitted_native_scaler():
                                    scoring=reconstruction, n_iter=2, random_state=7, cv=3,
                                    n_jobs=1, error_score="raise").fit(x, x)
     np.testing.assert_array_equal(np.asarray(search.transform(x)), np.asarray(search.best_estimator_.transform(x)))
+
+
+# oracle (lane oracle-G7b, 2026-12-04): scikit-learn 1.9.1 `sklearn.metrics.get_scorer_names()`, pinned offline, less
+# its four multilabel 'samples' averages (f1_samples, jaccard_samples, precision_samples, recall_samples), which
+# `get_scorer_names` documents as not available.
+SKLEARN_191_SCORER_NAMES = [
+    'accuracy', 'adjusted_mutual_info_score', 'adjusted_rand_score', 'average_precision', 'balanced_accuracy',
+    'completeness_score', 'd2_absolute_error_score', 'd2_brier_score', 'd2_log_loss_score', 'explained_variance',
+    'f1', 'f1_macro', 'f1_micro', 'f1_weighted', 'fowlkes_mallows_score', 'homogeneity_score', 'jaccard',
+    'jaccard_macro', 'jaccard_micro', 'jaccard_weighted', 'matthews_corrcoef', 'mutual_info_score',
+    'neg_brier_score', 'neg_log_loss', 'neg_max_error', 'neg_mean_absolute_error',
+    'neg_mean_absolute_percentage_error', 'neg_mean_gamma_deviance', 'neg_mean_poisson_deviance',
+    'neg_mean_squared_error', 'neg_mean_squared_log_error', 'neg_median_absolute_error',
+    'neg_negative_likelihood_ratio', 'neg_root_mean_squared_error', 'neg_root_mean_squared_log_error',
+    'normalized_mutual_info_score', 'positive_likelihood_ratio', 'precision', 'precision_macro', 'precision_micro',
+    'precision_weighted', 'r2', 'rand_score', 'recall', 'recall_macro', 'recall_micro', 'recall_weighted', 'roc_auc',
+    'roc_auc_ovo', 'roc_auc_ovo_weighted', 'roc_auc_ovr', 'roc_auc_ovr_weighted', 'top_k_accuracy',
+    'v_measure_score',
+]
+
+
+def test_scorer_names_are_scikit_learns_without_the_samples_averages():
+    assert ms.get_scorer_names() == SKLEARN_191_SCORER_NAMES
+    for name in SKLEARN_191_SCORER_NAMES:
+        assert ms.get_scorer(name) is not None
+    for name in ('f1_samples', 'jaccard_samples', 'precision_samples', 'recall_samples'):
+        with pytest.raises(ValueError):
+            ms.get_scorer(name)

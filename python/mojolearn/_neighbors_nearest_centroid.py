@@ -114,7 +114,9 @@ class NearestCentroid(_XNeighbors):
         """Predict the class of each sample.
 
         With uniform priors this is the class of the nearest centroid;
-        otherwise the class with the largest :meth:`decision_function` value.
+        otherwise the class with the largest discriminant score (the
+        :meth:`decision_function` value; for ``metric='manhattan'`` the same
+        score with the Manhattan distance, as scikit-learn computes it).
 
         Parameters
         ----------
