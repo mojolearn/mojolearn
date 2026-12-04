@@ -205,6 +205,11 @@ comptime FM_FLAG_ONE_CLASS = 2097152
 #: state then keeps no copy of either (MEMBER_BLOCK_FEATURE_IMPORTANCES and FM_BLOCK_OOB are not exported);
 #: `oob_score_` stays FM_BLOCK_OOB_SCORE. Family-local flag; off (every older caller), nothing changes.
 comptime FM_FLAG_FIT_DST = 137438953472
+#: THE TREE START (lane typed-core-L3, wave 4h): a FIT whose `call.flags` has `FM_FLAG_TREE_START` is a tree-ID
+#: shard (`_fit_with_tree_start`): `call.value` holds the first global tree ID, an integer, passed to the image
+#: as the shard door's ForestFit `tree_start` (the trees' seeds and ids start there). Family-local flag; off (every
+#: older caller), a fit starts at tree 0 as before.
+comptime FM_FLAG_TREE_START = 274877906944
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -1130,6 +1135,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                         score=Int(oob_score.unsafe_ptr()) if slot[].oob else 0,
                         importance=imp_addr, weight_max=w_max,
                         loop=Int(loop_words.unsafe_ptr()) if asks_loop else 0)
+    if (call[].flags & FM_FLAG_TREE_START) != 0:
+        fit.tree_start = Int(call[].value)
     var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
     config.criterion = slot[].criterion
     config.features.form = slot[].form
