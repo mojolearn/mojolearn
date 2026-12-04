@@ -30,7 +30,7 @@ normalisation, the table read by mode word, the provider admission and the
 connection scan (twice per fit, up to three times per predict), the compiled
 tier compare, the fold entry's host-class and mode tests.
 """
-from std.python import Python, PythonObject
+from std.python import PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_item
 from bindings.logistic_keys_unpack import logistic_keys
 from bindings.logistic_descriptor_boundary_door import logistic_connection

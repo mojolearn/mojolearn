@@ -188,7 +188,7 @@ from core.member_abi import MEMBER_CODES_ADMITTED
 from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
-    XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, XlRidgeSplitsOut, xl_ridge_cv_splits_run,
+    XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, xl_ridge_cv_splits_run,
     xl_ridge_cv_choose_run, XL_RIDGE_SPLITS_EMPTY, XL_RIDGE_SPLITS_SINGULAR, XL_RIDGE_SPLITS_ERROR,
 )
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_R2_FEW, MEMBER_NOTICE_SPLIT_LEAST

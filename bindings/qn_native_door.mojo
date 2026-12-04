@@ -23,7 +23,9 @@ from bindings.classical_attributes_door import _type_mro
 from bindings.mode_metadata_native_door import _class_fields
 from bindings.family_raw_attr_pack import family_raw_get_or
 from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry, _neural_descriptor_module_fields, _neural_descriptor_function_owner
+from providers.python.neural_descriptor_pyapi_door import (
+    _neural_descriptor_module_fields, _neural_descriptor_function_owner,
+)
 from bindings.native_array_view_pack import native_array_ndarray_view
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end, estimator_fit_complete, estimator_feature_check
 from providers.python.estimator_tabular_boundary_pyapi_unpack import _refusal

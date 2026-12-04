@@ -130,7 +130,7 @@ candidates, bagged members) on its own workers, one `MemberCall` per worker.
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.member_families import (
-    MEMBER_ABI, MEMBER_OPERATION_COUNT, MEMBER_FAMILY_COUNT, member_table, member_table_resolve, member_family_name,
+    MEMBER_OPERATION_COUNT, MEMBER_FAMILY_COUNT, member_table, member_table_resolve, member_family_name,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
 

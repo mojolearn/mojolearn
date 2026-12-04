@@ -35,9 +35,9 @@ from std.python._cpython import PyObjectPtr
 from std.python.bindings import raise_python_exception
 from bindings.causal_exception_unpack import causal_set_exception
 from bindings.native_error_class import error_without_class
-from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
+from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type, py_get, py_contains
+from bindings.py_balanced import py_call, py_type, py_get
 from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.classical_caller_unpack import classical_caller_outside
 from bindings.host_inference_state_unpack import host_inference_state
@@ -82,7 +82,7 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_exceptions_door import classical_require_fitted, classical_not_fitted_class
 from providers.python.linear_metadata_boundary_door import classical_is_fitted, linear_fitted_unpack
 from bindings.logistic_admission_unpack import logistic_storage, logistic_fields, logistic_fit_replacements_admit
-from bindings.logistic_admission_pack import logistic_initialize, logistic_get_params, logistic_set_params
+from bindings.logistic_admission_pack import logistic_initialize, logistic_set_params
 from bindings.prep_lda_admission_door import lda_native_context, lda_native_labels
 from bindings.classifier_public_lifecycle_door import classifier_after_fit, classifier_label_list
 from bindings.public_result_door import _public_result, _predict_result

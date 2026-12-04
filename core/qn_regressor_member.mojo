@@ -49,7 +49,6 @@ bookkeeping is serial by nature (the linear member's form).
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from core.host_finite_scan import host_all_finite_f32
 from core.logistic_native_api import QnFitRequest, QnQueryRequest, QnFoldStore
 from glm.qn_door_run import QnDoorFitRequest, QnDoorPredictRequest, qn_door_fit_run, qn_door_predict_run
 from core.member_abi import (
@@ -66,8 +65,6 @@ from core.member_abi import MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.linear_score_run import member_r2_score
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.native_descriptor_abi import NativeDescriptorCall
-from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _CHUNK = 256

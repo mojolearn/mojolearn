@@ -30,7 +30,7 @@ from std.python._cpython import PyObjectPtr
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_array, classical_address
 from bindings.member_owner_unpack import MemberOwner, member_labels_take
-from bindings.member_class_weight_unpack import member_cw_kind, member_cw_invalid_message, member_cw_kind_accepted
+from bindings.member_class_weight_unpack import member_cw_kind_accepted
 from core.member_class_weight import (
     MEMBER_CW_BALANCED, MEMBER_CW_DICT, MEMBER_CW_INVALID, member_cw_balanced_words, member_cw_pending_words,
     member_cw_invalid_words,
@@ -42,7 +42,7 @@ from bindings.py_lists import py_list_int
 from bindings.py_balanced import py_call, py_type
 from bindings.py_balanced import py_get, py_item, py_contains, py_setitem
 from bindings.x_linear_common_unpack import _truth, _ge, _float, _int, _name, _class_attr, _attr, _lt, _b, _xl_bayes_refuse, _xl_or
-from bindings.x_linear_common_unpack import _eq, _is_int, _isinstance, _repr
+from bindings.x_linear_common_unpack import _eq, _is_int, _repr
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.x_linear_regressors_unpack import _xl_tweedie_link
 from bindings.x_linear_cv_unpack import (
@@ -102,9 +102,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES
 from core.sgd_member import (
-    SGD_MEMBER_REGRESSOR, SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PERCEPTRON,
-    SGD_MEMBER_PA_CLASSIFIER, SGD_MEMBER_ONE_CLASS, SGD_MEMBER_PARAMS, SGD_MEMBER_BLOCK_FIT_LOOP,
-    SGD_MEMBER_PROBA_ASKED,
+    SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PA_CLASSIFIER, SGD_MEMBER_ONE_CLASS,
+    SGD_MEMBER_PARAMS, SGD_MEMBER_BLOCK_FIT_LOOP, SGD_MEMBER_PROBA_ASKED,
 )
 from providers.python.member_sgd_boundary_door import sgd_member_words, sgd_member_state
 from bindings.x_linear_sgd_unpack import _xl_class_codes

@@ -6,8 +6,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
 from core.logistic_native_api import (
-    LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QnFitRequest, QnQueryRequest,
-    LOGISTIC_FOLD_ABI, QN_FOLD_COUNT,
+    LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QnQueryRequest, LOGISTIC_FOLD_ABI, QN_FOLD_COUNT,
 )
 from core.entry_table import EntryRef
 from glm.logistic_descriptor_boundary_run import (

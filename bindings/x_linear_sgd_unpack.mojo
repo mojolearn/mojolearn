@@ -15,26 +15,13 @@
 # call before the fit (x_linear/door_run.mojo `xl_class_fit_run`): SGD takes
 # the k class weights as its last float parameters, RidgeClassifier reads
 # the row weights behind its class codes. No native call is made here.
-from bindings.x_linear_common_unpack import XlFit, xl_fit_build, xl_class_weights_unpack, _xl_scope
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
-from x_linear.door_run import (
-    ALGO_SGD, xl_sgd_sizes, xl_seed_halves, XlClassPrepRequest, xl_class_prep_none, xl_class_fit_run,
-)
-from bindings.device_rows_door import door_rows_refuse
-from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
-from bindings.x_linear_common_unpack import (
-    _b, _op, _truth, _float, _int, _repr, _gt, _lt, _le, _eq, _isinstance, _is_int, _name,
-    _sorted_repr, _xl_matrix, _xl_vector, _xl_with_weights,
-)
+from x_linear.door_run import xl_seed_halves
+from bindings.x_linear_common_unpack import _b, _op, _truth, _lt, _eq, _isinstance, _is_int, _name
 from bindings.py_balanced import py_call, py_contains
-from bindings.admitted_input_unpack import admitted_words, admitted_vector
-from bindings.admitted_input_run import AdmittedXView
-from bindings.x_linear_keys_unpack import (
-    x_linear_keys, X_LINEAR_OPN_FIT_PA_CLASSIFIER, X_LINEAR_OPN_FIT_PERCEPTRON, X_LINEAR_OPN_FIT_SGD_CLASSIFIER,
-)
+from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.py_balanced import py_item
-from bindings.classical_labels_door import ClassicalLabels, labels_address, labels_cast, classical_encode_labels
+from bindings.classical_labels_door import ClassicalLabels, classical_encode_labels
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4g, 2026-12-04): `XlClassFit` and

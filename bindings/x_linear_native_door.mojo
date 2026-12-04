@@ -49,12 +49,8 @@ from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
 from x_linear.door_run import LINK_IDENTITY
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
-from bindings.x_linear_common_unpack import (
-    _attr, _int, _name, _xl_check_fitted, _xl_matrix,
-    _xl_width, _xl_words, _xl_vector,
-)
+from bindings.x_linear_common_unpack import _attr, _int, _name, _xl_matrix, _xl_words, _xl_vector
 from bindings.py_balanced import py_fields, py_get, py_item
-from bindings.admitted_input_unpack import AdmittedX
 from bindings.x_linear_keys_unpack import (
     x_linear_keys, X_LINEAR_OPN_ONE_CLASS_DECISION_FUNCTION, X_LINEAR_OPN_ONE_CLASS_PREDICT,
 )
