@@ -74,7 +74,7 @@ from core.xlinear_member import (
     XL_MEMBER_BLOCK_OUTLIERS, XL_MEMBER_BLOCK_LAMBDA,
     XL_MEMBER_BLOCK_ACTIVE, XL_MEMBER_LASSO_CV, XL_MEMBER_ELASTIC_NET_CV, XL_MEMBER_LOGISTIC_CV, XL_MEMBER_ISOTONIC,
     XL_MEMBER_BLOCK_ALPHAS, XL_MEMBER_BLOCK_MSE_PATH, XL_MEMBER_BLOCK_SCORES, XL_MEMBER_BLOCK_THRESHOLDS,
-    XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR,
+    XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR, xl_member_param_count,
 )
 from bindings.classical_labels_door import labels_full_f32
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_OP_COUNT
@@ -598,6 +598,15 @@ def _xl_isotonic_param_words(fields: PythonObject) raises -> List[Float64]:
     var oob = _xl_isotonic_oob(fields)
     return [Float64(XL_MEMBER_ISOTONIC), direction, 0.0 if y_min is None else 1.0, _xl_or(y_min, 0.0),
         0.0 if y_max is None else 1.0, _xl_or(y_max, 0.0), oob]
+
+
+def _xl_isotonic_import_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 14's words for an import of a fitted model: the kind and the
+    out-of-bounds word only (the member's transform reads word 6 alone; the
+    old transform read out_of_bounds, never increasing / y_min / y_max, so a
+    value set there after fit does not refuse a transform; lane typed-core-L1
+    audit, 2026-12-04)."""
+    return [Float64(XL_MEMBER_ISOTONIC), 0.0, 0.0, 0.0, 0.0, 0.0, _xl_isotonic_oob(fields)]
 
 
 def _intercept_word(fields: PythonObject) raises -> Float64:
@@ -1203,19 +1212,25 @@ def _xl_plan_link(plan: MemberPlan) -> Int:
 
 def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link: Int) raises -> List[Float64]:
     """The NEW words of a fitted model's import (no fit checks: the old
-    predict made none): a GLM with its stored link."""
-    if kind <= 2:
-        return _xl_glm_param_words(model, fields, kind, 1 if link == LINK_EXP else 0)
-    if kind == XL_MEMBER_QUANTILE:
-        return _xl_quantile_param_words(fields)
-    if kind == XL_MEMBER_HUBER:
-        return _xl_huber_param_words(fields)
-    if kind == XL_MEMBER_LARS or kind == XL_MEMBER_LASSO_LARS:
-        return _xl_lars_param_words(model, fields, kind == XL_MEMBER_LASSO_LARS)
-    if kind == XL_MEMBER_BAYES:
-        return _xl_bayes_param_words(fields)
-    if kind == XL_MEMBER_ARD:
-        return _xl_ard_param_words(fields)
+    predict made none): a GLM with its stored link.
+
+    Outside FIT the member reads only word 0 (the kind), a GLM's word 3 (the
+    link), ARDRegression's word 8 (threshold_lambda: the kept columns of
+    predict(return_std), which the old door read on that call) and
+    IsotonicRegression's word 6 (out_of_bounds) (core/xlinear_member.mojo
+    `_predict_into`, `_ard_kept`, `_isotonic_into`). The old predict read no
+    other fit parameter, so an import reads no other field: a parameter set
+    after fit to a value the fit would refuse never refuses a predict (lane
+    typed-core-L1 audit, 2026-12-04; the other words are zero)."""
+    if (kind <= 2 or kind == XL_MEMBER_QUANTILE or kind == XL_MEMBER_HUBER or kind == XL_MEMBER_LARS
+            or kind == XL_MEMBER_LASSO_LARS or kind == XL_MEMBER_BAYES or kind == XL_MEMBER_ARD):
+        var words = List[Float64](length=xl_member_param_count(kind), fill=0.0)
+        words[0] = Float64(kind)
+        if kind <= 2:
+            words[3] = 1.0 if link == LINK_EXP else 0.0
+        elif kind == XL_MEMBER_ARD:
+            words[8] = _float(py_item(fields, x_linear_keys()[].k_threshold_lambda))
+        return words^
     if kind == XL_MEMBER_RIDGE_CV:
         # cv=None and no grid: the import reads coef_, intercept_, alpha_ and
         # best_score_ only (no spec is minted, nothing is checked)
@@ -1234,7 +1249,7 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         # typed-core-L1 wave 4g)
         return [Float64(XL_MEMBER_LOGISTIC_CV), _intercept_word(fields), 100.0, 1.0e-4, 5.0, 0.0, 1.0, 1.0]
     if kind == XL_MEMBER_ISOTONIC:
-        return _xl_isotonic_param_words(fields)
+        return _xl_isotonic_import_words(fields)
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
 
 
@@ -2642,7 +2657,7 @@ def _xl_isotonic_hold(model: PythonObject, fields: PythonObject, entries: XLinea
         return held^
     var fresh = MemberHeldView()
     var plan = _xl_public_plan(model, entries, context)
-    plan.params = _xl_isotonic_param_words(fields)
+    plan.params = _xl_isotonic_import_words(fields)
     var state = _xl_isotonic_state(fields, context, plan)
     var owner = _xl_isotonic_pack_views(model, fields, context, plan, state, entries.owner, False)
     fresh.plan = plan^
