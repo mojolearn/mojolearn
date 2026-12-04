@@ -33,6 +33,18 @@ comptime DIST_NORMAL = 0
 comptime DIST_T = 1
 
 
+def mc_tail_count(n: Int, confidence: Float64, where: String) raises -> Int:
+    """k = max(1, floor(n (1 - confidence) + 1e-9)): the tail's scenario count, once, in float64 on the host (the door
+    calls it; the oracle check checks/native_tests/oracle_mcrisk.mojo calls it too). An empty sample has no tail and is
+    refused: k = 1 of n = 0 scenarios would select a word that does not exist (lane oracle-G7, 2026-12-04)."""
+    if not (confidence > 0.0 and confidence < 1.0):
+        raise Error("ValueError: " + where + ": confidence must be in (0, 1)")
+    if n < 1:
+        raise Error("ValueError: " + where + ": pnl has no scenario")
+    var k = Int(Float64(n) * (1.0 - confidence) + 1e-9)
+    return k if k >= 1 else 1
+
+
 @always_inline
 def risk_finish_unit(state: UPtr, less: IPtr, tail: FPtr, tb: Int, k: Int, var_out: FPtr, es_out: FPtr, c: Int):
     """Column c: VaR and ES from the selected key, the count below it and the tree sum of the words below it."""

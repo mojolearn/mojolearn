@@ -76,6 +76,21 @@ comptime DEBYE_NODES = 2000
 comptime MC_PI = Float32(3.141592653589793)
 
 
+def copula_check_theta(family: Int, task: Int, theta: Float64, where: String) raises:
+    """The Archimedean parameter's domain, once per call on the host (the door calls it; so does the oracle check
+    checks/native_tests/oracle_mcrisk.mojo): Clayton theta > 0, Gumbel theta >= 1, Frank any nonzero theta for the
+    density and the distribution function (statsmodels' FrankCopula; negative is negative dependence) and theta > 0
+    for sampling (Marshall and Olkin's logarithmic mixing). Lane oracle-G7, 2026-12-04."""
+    if family == COP_GUMBEL and not (theta >= 1.0):
+        raise Error("ValueError: " + where + ": theta must be at least 1")
+    if family == COP_CLAYTON and not (theta > 0.0):
+        raise Error("ValueError: " + where + ": theta must be positive")
+    if family == COP_FRANK and not (theta != 0.0):
+        raise Error("ValueError: " + where + ": theta must be nonzero")
+    if family == COP_FRANK and task == COP_RVS and not (theta > 0.0):
+        raise Error("ValueError: " + where + ": sampling needs theta > 0")
+
+
 @always_inline
 def cop_param_words(family: Int, d: Int) -> Int:
     if family == COP_GAUSS:
@@ -333,7 +348,9 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
             y_out = -mc_q(mc_log(mc_a(Float32(1), mc_q(mc_m(gu, gv), em1))), theta)
         else:
             var den = mc_s(-em1, mc_m(gu, gv))  # (1 - e^-th) - (1 - e^-th u)(1 - e^-th v)
-            y_out = mc_a(mc_log(theta), mc_log(-em1))
+            # log |theta| + log |e^-theta - 1|: theta (1 - e^-theta) > 0 for either sign of theta, so a negative
+            # theta (negative dependence, statsmodels' FrankCopula accepts it) has its density too (lane oracle-G7)
+            y_out = mc_a(mc_log(abs(theta)), mc_log(abs(em1)))
             y_out = mc_s(y_out, mc_m(theta, mc_a(u, v)))
             y_out = mc_s(y_out, mc_m(Float32(2), mc_log(abs(den))))
     if task == COP_PDF:

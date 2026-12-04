@@ -1,0 +1,14 @@
+GroupKFold.oracle
+GroupShuffleSplit.oracle
+KFold.oracle
+LeaveOneGroupOut.oracle
+LeaveOneOut.oracle
+LeavePGroupsOut.oracle
+LeavePOut.oracle
+PredefinedSplit.oracle
+ShuffleSplit.oracle
+StratifiedGroupKFold.oracle
+StratifiedKFold.oracle
+StratifiedShuffleSplit.oracle
+TimeSeriesSplit.oracle
+train_test_split.oracle
