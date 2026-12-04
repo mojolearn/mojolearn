@@ -42,6 +42,7 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_rout
 from providers.python.x_neighbors_admission_pyapi_door import xn_module
 from bindings.radius_estimators_door import radius_estimator_query
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_RUNTIME, ERR_TYPE
+from bindings.py_scalars import builtin_types
 
 
 def _query_kind(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -712,10 +713,10 @@ def _ivf_clone(model: PythonObject, kind: PythonObject, context: PythonObject) r
     var device = py_contains(fields, "_device_list_data")
     if device:
         _ivf_materialize(fields, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var counts = Python.tuple("n_features_in_", "n_rows_", "n_lists_", "metric_code_")
     for i in range(len(counts)):  # small-loop(four fitted integer parameters)
-        if py_type(py_get(fields, counts[i])) is not b.int:
+        if py_type(py_get(fields, counts[i])) is not b[].t_int:
             raise Error("TypeError: " + String(counts[i]) + " must be an exact native integer")
     var fitted = List[Int]([Int(py=fields["n_rows_"]), Int(py=fields["n_features_in_"]),
                            Int(py=fields["n_lists_"]), Int(py=fields["metric_code_"])])
@@ -844,7 +845,7 @@ def neighbor_query_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi(
         var kind = py_get(context["neighbor_query_classes"], py_type(model))
         if kind is None:
             kind = _query_kind(model, context)
-        if py_type(name) is not native_loaded_module("builtins").str:
+        if py_type(name) is not builtin_types()[].t_str:
             raise Error("TypeError: attribute name must be a string")
         var text = String(name)
         var family = String(kind[0])

@@ -7,6 +7,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.prep_keys_unpack import prep_keys
 from bindings.py_balanced import py_item
+from bindings.py_scalars import builtin_types
 
 
 def _process_mode(context: PythonObject) raises -> PythonObject:
@@ -23,10 +24,10 @@ def _process_mode(context: PythonObject) raises -> PythonObject:
 
 
 def _publication(state: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    var keys = py_call(b.list, state)
+    var b = builtin_types()
+    var keys = py_call(b[].t_list, state)
     for i in range(len(keys)):  # driver-loop: refuse concurrent destination-key hooks before publication
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: native Normalizer state keys must remain exact strings")
 
 

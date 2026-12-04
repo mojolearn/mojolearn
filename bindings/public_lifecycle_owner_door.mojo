@@ -25,6 +25,7 @@ from providers.python.estimator_lifecycle_pyapi_unpack import (
 )
 from bindings.public_lifecycle_owner_run import lifecycle_fitting, lifecycle_needs_fit
 from bindings.public_keys_unpack import public_keys
+from bindings.py_scalars import builtin_types
 
 
 def lifecycle_not_fitted(model: PythonObject, method: String, context: PythonObject) raises:
@@ -85,7 +86,7 @@ def _check_x_values(model: PythonObject, source: PythonObject, sparse_ok: Bool,
         kind = _x_kind(source, context)
     else:
         var module = native_type_module(cls)
-        if (not sparse_ok and py_type(module) is native_loaded_module("builtins").str
+        if (not sparse_ok and py_type(module) is builtin_types()[].t_str
                 and Bool(py=py_call(module.startswith, "scipy.sparse"))):
             raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to "
                         + "convert to a dense numpy array. (" + classical_estimator_name(model) + " takes dense X only.)")
@@ -111,7 +112,7 @@ def _check_width_shape(model: PythonObject, fields: PythonObject, source: Python
                        context: PythonObject) raises:
     var nk = public_keys()
     var fitted = py_get(fields, nk[].k_n_features_in_)
-    if shape is not None and len(shape) == 2 and py_type(fitted) is native_loaded_module("builtins").int:
+    if shape is not None and len(shape) == 2 and py_type(fitted) is builtin_types()[].t_int:
         if Int(py=shape[1]) != Int(py=fitted):
             raise Error("X has " + String(Int(py=shape[1])) + " features, but " + classical_estimator_name(model)
                         + " is expecting " + String(Int(py=fitted)) + " features as input.")
@@ -156,7 +157,7 @@ def lifecycle_depth_value(fields: PythonObject) raises -> PythonObject:
     lifecycle_admit_fields(fields)
     var nk = public_keys()
     var value = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
-    if py_type(value) is not native_loaded_module("builtins").int:
+    if py_type(value) is not builtin_types()[].t_int:
         raise Error("TypeError: native fitting depth requires an exact integer")
     return value
 

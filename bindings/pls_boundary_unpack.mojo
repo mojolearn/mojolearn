@@ -39,6 +39,7 @@ from bindings.pls_keys_unpack import (
     PLS_OPN_SCORE,
     PLS_OPN_INVERSE_TRANSFORM,
 )
+from bindings.py_scalars import builtin_types
 
 def _name(model: PythonObject) raises -> String:
     return String(py=py_type(model).__name__)
@@ -70,7 +71,7 @@ def _pls_scalar(value: PythonObject, name: String, context: PythonObject) raises
 def _pls_settings(model: PythonObject, state: PythonObject, operation: Int, operation_name: PythonObject,
                   context: PythonObject) raises -> PythonObject:
     var nk = pls_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # Exact-dict copy captures references atomically while admission holds the
     # GIL. Keep model writes separate; no later numerical stage reads live
     # instance settings or invokes a scalar conversion protocol.
@@ -97,17 +98,17 @@ def _pls_settings(model: PythonObject, state: PythonObject, operation: Int, oper
             if not default_mode:
                 default_mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
             mode = default_mode.value()
-        if py_type(mode) is not b.str:
+        if py_type(mode) is not b[].t_str:
             raise Error("numeric_mode must be fast, identical or None")
         py_setitem(fields, modes[index], mode)
     if fitting:
         var algorithm = py_get(fields, nk[].k_algorithm, PythonObject("nipals"))
-        if py_type(algorithm) is not b.str:
+        if py_type(algorithm) is not b[].t_str:
             raise Error("PLSCanonical: algorithm must be 'nipals' or 'svd'")
         py_setitem(fields, nk[].k_algorithm, algorithm)
         for key in ["_deflation", "_pmode"]:  # small-loop(fixed class algorithm constants)
             var value = decomp_class_attr(model, key)
-            if py_type(value) is not b.str:
+            if py_type(value) is not b[].t_str:
                 raise Error("TypeError: PLS algorithm constants must remain native strings")
             py_setitem(fields, key, value)
     return fields
@@ -117,7 +118,7 @@ def _pls_require_fitted(fields: PythonObject, operation_name: PythonObject, cont
     var nk = pls_keys()
     var fitted = Bool(py=py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))) or Bool(py=py_get(fields, nk[].k__mojolearn_fitting, PythonObject(False)))
     if not fitted:
-        var keys = py_call(native_loaded_module("builtins").list, fields)
+        var keys = py_call(builtin_types()[].t_list, fields)
         for index in range(len(keys)):  # driver-loop: existing fitted-public-attribute compatibility rule
             var key = String(keys[index])
             if key.endswith("_") and not key.startswith("_") and fields[key] is not None:
@@ -381,7 +382,7 @@ def pls_public_unpack(model: PythonObject, operation: Int, operation_name: Pytho
     var nk = pls_keys()
     var state = classical_family_admit(model)
     var fields = _pls_settings(model, state, operation, operation_name, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fitting = operation == PLS_OPN_FIT or operation == PLS_OPN_FIT_TRANSFORM
     var name = String(py_item(fields, nk[].k__pls_name))
     var sparse = Bool(py=py_item(fields, nk[].k__pls_regression))
@@ -405,7 +406,7 @@ def pls_public_unpack(model: PythonObject, operation: Int, operation_name: Pytho
     elif operation != PLS_OPN_INVERSE_TRANSFORM:
         var features = py_get(fields, nk[].k_n_features_in_)
         if features is not None:
-            if py_type(features) is not b.int:
+            if py_type(features) is not b[].t_int:
                 raise Error("TypeError: native PLS feature count must be an exact integer")
             classical_check_width(x.shape[1], Int(py=features), name)
         estimator_feature_check(model, fields, args[0], context)
@@ -527,10 +528,10 @@ def pls_score_binding(model: PythonObject, fields: PythonObject, context: Python
     `_decomp_pls.py` connected at import for this score alone, so a metric edit re-recorded every PLS lane."""
     var nk = pls_keys()
     var mode = py_get(fields, nk[].k_numeric_mode)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var expected = String("")
     if mode is not None:
-        if py_type(mode) is not b.str:
+        if py_type(mode) is not b[].t_str:
             raise Error("numeric_mode must be 'fast' or 'identical'")
         # One spelling normalization, reused below (it was computed twice).
         expected = String(py=py_call(py_call(mode.strip).lower))
@@ -538,7 +539,7 @@ def pls_score_binding(model: PythonObject, fields: PythonObject, context: Python
             raise Error("numeric_mode must be 'fast' or 'identical'")
     else:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-        if py_type(mode) is not b.str:
+        if py_type(mode) is not b[].t_str:
             raise Error("numeric_mode must be 'fast' or 'identical'")
         expected = String(py=py_call(py_call(mode.strip).lower))
     answer_mode_word(expected, MODE_FAMILY_PLS)

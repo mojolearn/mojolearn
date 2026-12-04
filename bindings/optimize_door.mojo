@@ -72,6 +72,7 @@ from optimize.words import MIN_SLSQP, MIN_INFEASIBLE  # lane nf-leftovers-2: the
 from bindings.optimize_usermodel_door import optimize_usermodel_is, optimize_usermodel_buf, optimize_usermodel_scratch
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 from bindings.py_c_entry import c_entry_args
+from bindings.py_scalars import builtin_types
 
 # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
 comptime OPT_DOOR_QP = 1
@@ -94,16 +95,16 @@ def _where(name: String) -> String:
 
 
 def _opt_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or py_type(v) is b[].t_float or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Int(py=v)
 
 
 def _opt_real(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be a real number, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Float64(py=v)
@@ -700,8 +701,8 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
         raise Error("NotImplementedError: " + where + ": x0 is not available; the methods start from their own "
                     + "first iterate")
     if args[11] is not None:
-        var b = native_loaded_module("builtins")
-        if py_type(args[11]) is b.bool or py_type(args[11]) is not b.int or Int(py=args[11]) != 0:
+        var b = builtin_types()
+        if py_type(args[11]) is b[].t_bool or py_type(args[11]) is not b[].t_int or Int(py=args[11]) != 0:
             raise Error("NotImplementedError: " + where + ": integrality must be None or 0: integer programming"
                         + " is not available")
     var opts = _lp_options(args[9], simplex, where, context)
@@ -1143,8 +1144,8 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
                     + "'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'")
     var jac = args[5]
     if jac is not None:
-        var b = native_loaded_module("builtins")
-        if py_type(jac) is not b.bool or not Bool(py=jac) or not lbfgs:
+        var b = builtin_types()
+        if py_type(jac) is not b[].t_bool or not Bool(py=jac) or not lbfgs:
             raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B, SLSQP): the objectives' "
                         + "analytic gradients are used; a Python function is never called during the solve")
     var cons = args[11] if len(args) > 11 else PythonObject(None)

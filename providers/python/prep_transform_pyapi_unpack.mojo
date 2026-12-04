@@ -21,6 +21,7 @@ from core.prep_boundary_impl import prep_float_finite, prep_gather_rows, prep_ma
 from core.classical_pandas_impl import pd_scatter_numeric
 from bindings.prep_keys_unpack import prep_keys
 from bindings.py_balanced import py_item
+from bindings.py_scalars import builtin_types
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -250,7 +251,7 @@ def _pandas_snapshot(source: PythonObject, name: String, validate: Bool, scan: B
 
 def _rows_snapshot(source: PythonObject, context: PythonObject, mut pin: ArrayPin) raises -> ArrayMetadata:
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = _rows_fields(source, context)
     # The base's dtype string (empty when the base names its dtype with
     # another object: the former `py_type(dtype) is not str` refusal).

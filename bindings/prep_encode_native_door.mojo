@@ -71,6 +71,7 @@ from core.hotpath_impl import check_indices_i64
 from core.hotpath_impl_rows import assign_fold_i64, count_fold_hits_i64
 from bindings.py_optional import py_or_none, py_present
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
+from bindings.py_scalars import builtin_types
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -291,11 +292,11 @@ def _bad_rows(ran: PythonObject, staged: Tuple[Int, Int], limit: Int) raises -> 
 
 def _seed64(value: PythonObject) raises -> Tuple[Int, Int]:
     # (0 if None else int(value)) & 0xFFFFFFFFFFFFFFFF as its (low, high) words.
-    var b = native_loaded_module("builtins")
-    var seed = PythonObject(0) if value is None else py_call_typed(b.int, value)
+    var b = builtin_types()
+    var seed = PythonObject(0) if value is None else py_call_typed(b[].t_int, value)
     var mask = PythonObject(0xFFFFFFFF)
-    var lo = Int(py=py_call(b.int.__dict__["__and__"], seed, mask))
-    var hi = Int(py=py_call(b.int.__dict__["__and__"], py_call(b.int.__dict__["__rshift__"], seed, PythonObject(32)), mask))
+    var lo = Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask))
+    var hi = Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed, PythonObject(32)), mask))
     return (lo, hi)
 
 
@@ -306,7 +307,7 @@ def _seed_words(lo: Int, hi: Int) -> List[Int]:
 
 # ---------------------------------------------------------------- shared checks
 def _truth(value: PythonObject) raises -> Bool:
-    return Bool(py=py_call(native_loaded_module("builtins").bool, value))
+    return Bool(py=py_call(builtin_types()[].t_bool, value))
 
 
 def _is_str(value: PythonObject) raises -> Bool:
@@ -341,11 +342,11 @@ def _real_like(value: PythonObject, context: PythonObject) raises -> Bool:
 
 
 def _float(value: PythonObject) raises -> Float64:
-    return Float64(py=py_call_typed(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call_typed(builtin_types()[].t_float, value))
 
 
 def _str_text(value: PythonObject) raises -> String:
-    return String(py_call(native_loaded_module("builtins").str, value))
+    return String(py_call(builtin_types()[].t_str, value))
 
 
 def _fitted(model: PythonObject) raises:
@@ -357,7 +358,7 @@ def _fitted(model: PythonObject) raises:
 def _check_width(model: PythonObject, d: Int) raises:
     # `_check_width`.
     var fitted = py_fields(model)["n_features_in_"]
-    if py_type(fitted) is not native_loaded_module("builtins").int or Int(py=fitted) != d:
+    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
         raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + _str_text(fitted))
 
 
@@ -400,7 +401,7 @@ def _qselect(mode: PythonObject, entries: PythonObject, context: PythonObject) r
     # import) on the FAST tier of a Metal device binding.
     if not Bool(py=context["prep_encode_qselect"]):
         return False
-    var text = py_call(native_loaded_module("builtins").str, mode)
+    var text = py_call(builtin_types()[].t_str, mode)
     if String(py_call(py_call(text.strip).lower)) != "fast":
         return False
     if py_get(entries, "x_prep_host_column") is not None:
@@ -478,11 +479,11 @@ def _imputer_fit(model: PythonObject, values: PythonObject, context: PythonObjec
 
 def _index_list(value: PythonObject) raises -> List[Int]:
     # A fitted list of Python ints (`_keep`, `_indicator`).
-    var b = native_loaded_module("builtins")
-    var items = py_call(b.list, value)
+    var b = builtin_types()
+    var items = py_call(b[].t_list, value)
     var out = List[Int]()
     for i in range(len(items)):  # driver-loop: over fitted column indices (feature metadata)
-        out.append(Int(py=py_call(b.int, items[i])))
+        out.append(Int(py=py_call(b[].t_int, items[i])))
     return out^
 
 
@@ -540,14 +541,14 @@ def kbins_sample_words(fields: PythonObject, context: PythonObject) raises -> Kb
     KBinsDiscretizer._parameter_constraints: "subsample":
     [Interval(Integral, 1, None, closed="left"), None], "random_state":
     ["random_state"]): refused here in its InvalidParameterError words."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var subsample = fields["subsample"]
     if subsample is None:
         return KbinsSample(-1, 0, 0, False)
-    if not _int_like(subsample, context) or Int(py=py_call_typed(b.int, subsample)) < 1:
+    if not _int_like(subsample, context) or Int(py=py_call_typed(b[].t_int, subsample)) < 1:
         raise Error("ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range "
                     + "[1, inf) or None. Got " + _repr(subsample) + " instead.")
-    var rows = Int(py=py_call_typed(b.int, subsample))
+    var rows = Int(py=py_call_typed(b[].t_int, subsample))
     var state = fields["random_state"]
     if state is not None and not _int_like(state, context):
         if String(py=py_type(state).__name__) == "RandomState":
@@ -637,7 +638,7 @@ def _kbins_finite(values: PythonObject) raises:
 def _kbins_fit(model: PythonObject, values: PythonObject, weight_source: PythonObject, context: PythonObject) raises:
     # UNPACK: the parameters, read once into the typed request; the route's
     # image and capabilities; X and the weights as owners of the program.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var encode = fields["encode"]
     var encode_text = String(encode) if _is_str(encode) else String("")
@@ -676,13 +677,13 @@ def _kbins_fit(model: PythonObject, values: PythonObject, weight_source: PythonO
     var nb = List[Int]()
     var n_bins = fields["n_bins"]
     if _int_like(n_bins, context):
-        var k = Int(py=py_call_typed(b.int, n_bins))
+        var k = Int(py=py_call_typed(b[].t_int, n_bins))
         for _ in range(d):  # driver-loop: over the per-column n_bins argument
             nb.append(k)
     else:
-        var items = py_call_typed(b.list, n_bins)
+        var items = py_call_typed(b[].t_list, n_bins)
         for i in range(len(items)):  # driver-loop: over the per-column n_bins argument
-            nb.append(Int(py=py_call_typed(b.int, items[i])))
+            nb.append(Int(py=py_call_typed(b[].t_int, items[i])))
     var smallest = nb[0] if len(nb) > 0 else 0
     var nbmax = 0
     for i in range(len(nb)):  # driver-loop: over the per-column n_bins argument
@@ -1168,7 +1169,7 @@ def encode_min_frequency(min_frequency: PythonObject, context: PythonObject) rai
     if min_frequency is None:
         return (Int(CAT_MF_NONE), Float64(0.0))
     if _integral(min_frequency, context):
-        return (Int(CAT_MF_COUNT), Float64(Int(py=py_call(native_loaded_module("builtins").int, min_frequency))))
+        return (Int(CAT_MF_COUNT), Float64(Int(py=py_call(builtin_types()[].t_int, min_frequency))))
     return (Int(CAT_MF_FRACTION), _float(min_frequency))
 
 
@@ -1203,9 +1204,9 @@ def _given_categories(categories: PythonObject, values: PythonObject, entries: P
     """`_given_categories`: one numeric list per column, sorted ascending with
     at most a NaN last, stored as float32; with check_unknown a training
     value outside its column's list is refused."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var d = Int(py=values[4])
-    var lists = py_call(b.list, categories)
+    var lists = py_call(b[].t_list, categories)
     if len(lists) != d:
         raise Error("mojolearn: " + who + " categories has " + String(len(lists)) + " lists; X has " + String(d) + " features")
     var out = Python.list()
@@ -1279,7 +1280,7 @@ def _fit_infrequent(model: PythonObject, values: PythonObject, entries: PythonOb
     # the Prep member (bindings/prep_encode_cats_run.mojo, lane mf-enc6).
     var ks = cat_infrequent_ks(sizes, missing, ignore_missing)
     var max_categories = fields["max_categories"]
-    var maxc = -1 if max_categories is None else Int(py=py_call(native_loaded_module("builtins").int, max_categories))
+    var maxc = -1 if max_categories is None else Int(py=py_call(builtin_types()[].t_int, max_categories))
     var mf = encode_min_frequency(fields["min_frequency"], context)
     var threshold = cat_infrequent_threshold(n, mf[0], mf[1])
     var p = EncProg()
@@ -1761,7 +1762,7 @@ def _onehot_caller_location() raises -> PythonObject:
     var code = PythonObject(from_owned=pointer)
     var line = cpy.lib.get_function[Int32]("PyFrame_GetLineNumber")(frame._obj_ptr)
     var module = py_get(native_frame_globals(frame), "__name__", "")
-    if py_type(module) is not native_loaded_module("builtins").str:
+    if py_type(module) is not builtin_types()[].t_str:
         module = PythonObject("")
     return Python.tuple(code.co_filename, Int(line), module)
 
@@ -1923,7 +1924,7 @@ def _target_transform(model: PythonObject, values: PythonObject, context: Python
 def _spline_fused(mode: PythonObject, entries: PythonObject) raises -> Bool:
     # `_spline_fused`: the FAST Apple build with -D MOJOLEARN_SPLINE_FAST_FUSED
     # (it alone exports x_prep_spline_fused).
-    var text = py_call(native_loaded_module("builtins").str, mode)
+    var text = py_call(builtin_types()[].t_str, mode)
     if String(py_call(py_call(text.strip).lower)) != "fast":
         return False
     return py_get(entries, "x_prep_spline_fused") is not None
@@ -1956,7 +1957,7 @@ def _spline_checks(fields: PythonObject) raises:
     if _truth(fields["sparse_output"]):
         raise Error("NotImplementedError: mojolearn: SplineTransformer sparse_output is not implemented "
                     + "(there is no sparse Array)")
-    var k = Int(py=py_call_typed(native_loaded_module("builtins").int, fields["degree"]))
+    var k = Int(py=py_call_typed(builtin_types()[].t_int, fields["degree"]))
     if k < 0 or k > 7:
         raise Error("mojolearn: SplineTransformer needs 0 <= degree <= 7")
 
@@ -1976,7 +1977,7 @@ def _no_nan(fields: PythonObject, ran: PythonObject, st: Int, d: Int, n: Int) ra
 
 def _knot_rows(knots: PythonObject, context: PythonObject) raises -> PythonObject:
     # The user knots argument's rows, each a Python list of numbers.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if py_type(knots) is context["array_class"] and Int(py=knots.ndim) == 2:
         var rows = Python.list()
         var r = Int(py=knots.shape[0])
@@ -2009,11 +2010,11 @@ def _spline_fit(model: PythonObject, values: PythonObject, weight_source: Python
     spline_apply of X in the same program; returns the output or None."""
     # UNPACK: the parameters, read once into the typed request; the route's
     # image and capabilities; X and the weights as owners of the program.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     _spline_checks(fields)
     var extrap = _extrapolation(fields["extrapolation"])
-    var k = Int(py=py_call_typed(b.int, fields["degree"]))
+    var k = Int(py=py_call_typed(b[].t_int, fields["degree"]))
     var n = Int(py=values[3])
     var d = Int(py=values[4])
     if n < 2:
@@ -2057,7 +2058,7 @@ def _spline_fit(model: PythonObject, values: PythonObject, weight_source: Python
             for i in range(nk):  # driver-loop: over one knots column
                 cols.append(Float64(table[i][c]))
     else:
-        nk = Int(py=py_call_typed(b.int, fields["n_knots"]))
+        nk = Int(py=py_call_typed(b[].t_int, fields["n_knots"]))
         if nk < 2:
             raise Error("mojolearn: SplineTransformer needs n_knots >= 2")
     var periodic = extrap == 3
@@ -2554,14 +2555,14 @@ def _target_fit_transform(model: PythonObject, values: PythonObject, y: PythonOb
     """TargetEncoder.fit_transform: `splits` (fold int32 Array, n_splits)
     from a user cv splitter, or None: cv an integer, the folds staged on the
     device in the fit's own program."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var n = Int(py=values[3])
     var tt = String(fields["target_type"])
     if splits is not None:
         var info = _target_info(model, y, tt, context)
         return _target_run(model, values, info, splits[0], Int(py=splits[1]), 0, 0, False, True, context)
-    var cv = 5 if fields["cv"] is None else Int(py=py_call_typed(b.int, fields["cv"]))
+    var cv = 5 if fields["cv"] is None else Int(py=py_call_typed(b[].t_int, fields["cv"]))
     if n < cv:
         raise Error("mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
     var seed = _seed64(fields["random_state"])

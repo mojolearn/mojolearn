@@ -2,7 +2,6 @@
 # Native Arrow target description only: Normalizer does not consume labels.
 # Preserve original chunk/buffer owners; do not invoke pandas __array__.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type
 from bindings.classical_pandas_door import _pd_class
 from bindings.pandas_arrow_native_unpack import _chunked, _arrow_typestr
@@ -10,11 +9,12 @@ from bindings.pandas_arrow_run import _itemsize
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from providers.python.prep_metadata_pyapi_unpack import _description
 from core.prep_boundary_impl import prep_arrow_finite
+from bindings.py_scalars import builtin_types
 
 
 def prep_arrow_target(raw: PythonObject, series: Bool, context: PythonObject,
                       mut pin: ArrayPin) raises -> Tuple[ArrayMetadata, Int, Int, Bool]:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var chunked = _chunked(raw)
     var rows = len(chunked)
     var count = Int(py=chunked.num_chunks)
@@ -58,7 +58,7 @@ def prep_arrow_target(raw: PythonObject, series: Bool, context: PythonObject,
                 objects = True
         if number == 11 or number == 12:
             var buffers = py_call(chunk.buffers)
-            if py_type(buffers) is not b.list or len(buffers) != 2:
+            if py_type(buffers) is not b[].t_list or len(buffers) != 2:
                 raise Error("TypeError: Arrow floating target requires validity and data buffers")
             var buffer = buffers[1]
             if length > 0:

@@ -9,6 +9,7 @@ from bindings.xseq_native_common_door import xseq_input, xseq_refuse_f64, xseq_z
 from bindings.admitted_sequence_door import admit_nd_f32
 from providers.python.xseq_public_lifecycle_pyapi_door import xseq_public_owner
 from sequence.recurrent_state_run import recurrent_state_layout
+from bindings.py_scalars import builtin_types
 
 
 def _state_fields(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -21,7 +22,7 @@ def _state_fields(model: PythonObject, context: PythonObject) raises -> PythonOb
     # module loaded during package import, so it refused every untouched model
     # (census d95f805cce: 12 state_dict / load_state_dict units). A replaced
     # hook is still refused, by the owner contract.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
     var layouts = context["xseq_rnn_state_layouts"]
     for i in range(len(layouts)):  # small-loop(connected recurrent classes)
@@ -29,9 +30,9 @@ def _state_fields(model: PythonObject, context: PythonObject) raises -> PythonOb
         if cls is not layout[0]:
             continue
         var fields = xseq_public_owner(model, context, False)
-        var keys = py_call(b.list, fields)
+        var keys = py_call(b[].t_list, fields)
         for j in range(len(keys)):  # small-loop(instance metadata keys)
-            if py_type(keys[j]) is not b.str:
+            if py_type(keys[j]) is not b[].t_str:
                 raise Error("TypeError: recurrent state fields require exact string keys")
         return Python.tuple(fields, layout[1])
     raise Error("TypeError: recurrent state requires a connected native recurrent model")
