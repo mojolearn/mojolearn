@@ -94,9 +94,11 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var colid = RI32(unsafe_from_address=a[3])
     var quesval = RF32(unsafe_from_address=a[4])
     var left = RI32(unsafe_from_address=a[5])
-    offsets[0] = Int32(0)
-    for t in range(n_trees):  # driver-loop: over the fitted trees (the builder's end offsets)
-        offsets[t + 1] = forest.offsets[t]
+    # RfHostForest.offsets is n_trees + 1 words, the start of every tree then the total (ensemble/host/rf_oracle.mojo
+    # appends 0, then each tree's end): word t + 1 is tree t's end. Reading word t wrote the starts shifted by one, so
+    # offsets[n_trees] was the last tree's start, not the node count (survx_rsf_check: "rsf fit: node count 61").
+    for t in range(n_trees + 1):  # driver-loop: over the fitted trees' boundaries
+        offsets[t] = forest.offsets[t]
     for k in range(total):  # driver-loop: over the forest's nodes (structure copies)
         colid[k] = forest.colid[k]
         quesval[k] = forest.quesval[k]
