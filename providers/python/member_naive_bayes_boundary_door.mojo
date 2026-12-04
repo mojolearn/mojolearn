@@ -100,6 +100,14 @@ def _route(model: PythonObject, mode: PythonObject, context: PythonObject,
     owner.pins = entries
 
 
+def naive_bayes_member_route(model: PythonObject, mode: PythonObject, context: PythonObject,
+    mut owner: MemberOwner) raises:
+    """`_route` for a caller that holds its own words: the public GaussianNB
+    door (providers/python/gnb_member_public_door.mojo), whose queries select
+    the image of the fitted `numeric_mode_` and whose fit the requested one."""
+    _route(model, mode, context, owner)
+
+
 def _kind_name(kind: Int) -> String:
     if kind == NB_KIND_MULTINOMIAL:
         return String("MultinomialNB")

@@ -38,17 +38,20 @@ from bindings.msel_fixed_owner_pack import fixed_owner_set_params
 from bindings.public_result_door import _public_result, _predict_result
 from bindings.scaler_route_unpack import scaler_route_context, scaler_route_clear
 from bindings.classical_labels_door import classical_encode_labels, classical_decode_labels, classical_score_from_codes
-from bindings.admitted_input_unpack import admit_weight_words
+from providers.python.gnb_member_public_door import (
+    nb_weights, gnb_public_fit, gnb_public_partial_fit, gnb_public_query,
+    GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE,
+)
 from bindings.x_prep_native_inputs_door import _values, _rows_fields
 from bindings.arena_cache_release_door import arena_cache_release_operation
 from bindings.prep_classify_prog_door import ClsProg, NONE, f32_array, i32_array, f32_input
 from bindings.prep_classify_prog_run import (
-    cls_gnb_fit_program, cls_score_program, cls_tail_stages,
+    cls_score_program, cls_tail_stages,
     ClsDaMode, cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program,
     cls_qda_fit_program,
-    ClsScore, CLS_KIND_GNB, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB, CLS_KIND_CAT, CLS_KIND_LDA, CLS_KIND_QDA,
+    ClsScore, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB, CLS_KIND_CAT, CLS_KIND_LDA, CLS_KIND_QDA,
     ClsCounts, cls_dnb_counts, cls_dnb_params, cls_prior_stages, CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
-    cls_gnb_partial_program, cls_dnb_partial_program, cls_cat_count_program, cls_cat_categories, cls_cat_bounds,
+    cls_dnb_partial_program, cls_cat_count_program, cls_cat_categories, cls_cat_bounds,
     cls_cat_table_program,
 )
 from bindings.prep_classify_common_door import (
@@ -87,20 +90,6 @@ comptime W_LOG = 4
 def _n_classes(fields: PythonObject) raises -> Int:
     var nk = prep_keys()
     return len(py_item(fields, nk[].k_classes_))
-
-
-def _weights(sample_weight: PythonObject, n: Int, context: PythonObject) raises -> PythonObject:
-    """`check_sample_weight(sample_weight, n)` as a float32 Array (None when
-    not given): the words `_nb_weights` put."""
-    if sample_weight is None:
-        return PythonObject(None)
-    var m = admit_weight_words(sample_weight, n, context)
-    var w = f32_array(n, context)
-    unsafe_memcpy(dest=F32P(unsafe_from_address=Int(py=classical_address(w))), src=F32P(unsafe_from_address=m.address), count=n)
-    _ = w  # keep the Python object alive through the native call above
-    _ = m  # keep the Python object alive through the native call above
-    _ = m^
-    return w
 
 
 def _set(fields: PythonObject, name: String, value: PythonObject) raises:
@@ -156,12 +145,6 @@ def _score_attrs(kind: String, fields: PythonObject, K: Int, context: PythonObje
     """The subclass's fitted blocks for its `_jll_stages`, read once per
     scoring operation."""
     var nk = prep_keys()
-    if kind == "gnb":
-        var attrs = ScoreAttrs(CLS_KIND_GNB)
-        attrs.a = _attr(fields, "theta_", context)
-        attrs.b = _attr(fields, "var_", context)
-        attrs.c = _attr(fields, "_const", context)
-        return attrs^
     if kind == "mnb":
         var attrs = ScoreAttrs(CLS_KIND_MNB)
         attrs.a = _attr(fields, "feature_log_prob_", context)
@@ -452,52 +435,6 @@ def _decision_function(model: PythonObject, fields: PythonObject, kind: String, 
 # ---------------------------------------------------------------- GaussianNB
 
 
-def _gnb_publish(pr: ClsProg, fields: PythonObject, mode: PythonObject, K: Int, d: Int, theta: Int, var_: Int,
-                 cnt: Int, prior: Int, eps: Int, cst: Int, raw: Int, context: PythonObject) raises:
-    _set(fields, "theta_", pr.get(theta, K, d, context))
-    _set(fields, "var_", pr.get(var_, K, d, context))
-    _set(fields, "class_count_", pr.get(cnt, K, 0, context))
-    _set(fields, "class_prior_", pr.get(prior, K, 0, context))
-    _set(fields, "epsilon_", PythonObject(pr.value(eps)))
-    _set(fields, "_const", pr.get(cst, K, 0, context))
-    _set(fields, "_raw_var", pr.get(raw, K, d, context))
-    _set(fields, "numeric_mode_", mode)
-    _set(fields, "n_features_in_", PythonObject(d))
-
-
-def _gnb_fit(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """GaussianNB.fit. UNPACK: X, the class codes, the weights, the checked
-    parameters, the image's mode words. RUN: the typed fit program
-    (`cls_gnb_fit_program`) through `ClsProg.run`. PACK: `_gnb_publish`."""
-    var nk = prep_keys()
-    gnb_refuse(fields, context)
-    var arr = cls_x2d(args[0], context)
-    var n = arr.n
-    var d = arr.d
-    var codes = encode_y(model, fields, args[1], n, context)
-    var K = _n_classes(fields)
-    var mode = cls_requested_mode(fields, context)
-    var var_smoothing = cls_float(py_item(fields, nk[].k_var_smoothing))
-    var w = _weights(args[2], n, context)
-    var has_priors = py_item(fields, nk[].k_priors) is not None
-    var priors = List[Float64]()
-    if has_priors:
-        priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
-    var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
-    var pr = ClsProg(model)
-    var o = cls_gnb_fit_program(pr.program, n, d, K, w is not None, var_smoothing, has_priors, priors,
-                                onepass)
-    pr.own(arr.value)
-    pr.own(codes)
-    if w is not None:
-        pr.own(w)
-    pr.run(mode, context)
-    _gnb_publish(pr, fields, mode, K, d, o.theta, o.var_, o.cnt, o.prior, o.eps, o.cst, o.raw, context)
-    return model
-
-
 def _prev_block(fields: PythonObject, name: String, mut words: List[Int], mut owners: List[PythonObject],
                 context: PythonObject) raises:
     """UNPACK of one stored fitted block a partial_fit merges into: its
@@ -508,52 +445,10 @@ def _prev_block(fields: PythonObject, name: String, mut words: List[Int], mut ow
     owners.append(value)
 
 
-def _gnb_partial_fit(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """GaussianNB.partial_fit. UNPACK: X, the batch's labels, the weights,
-    the checked parameters, the previous fitted blocks, the image's mode
-    words. RUN: the typed program (`cls_gnb_partial_program`) through
-    `ClsProg.run`. PACK: the label refusal and `_gnb_publish`."""
-    var nk = prep_keys()
-    gnb_refuse(fields, context)
-    var arr = cls_x2d(args[0], context)
-    var n = arr.n
-    var d = arr.d
-    var pc = partial_codes(model, fields, args[1], args[2], n, context)
-    var K = _n_classes(fields)
-    var mode = cls_requested_mode(fields, context)
-    if not pc.first:
-        check_width(model, fields, d)
-        mode = py_item(fields, nk[].k_numeric_mode_)
-    var labels = partial_labels(pc)
-    var var_smoothing = cls_float(py_item(fields, nk[].k_var_smoothing))
-    var w = _weights(args[3], n, context)
-    var prev = List[Int]()
-    var prev_owners = List[PythonObject]()
-    if not pc.first:
-        _prev_block(fields, "class_count_", prev, prev_owners, context)
-        _prev_block(fields, "theta_", prev, prev_owners, context)
-        _prev_block(fields, "_raw_var", prev, prev_owners, context)
-    var has_priors = py_item(fields, nk[].k_priors) is not None
-    var priors = List[Float64]()
-    if has_priors:
-        priors = given_priors(py_item(fields, nk[].k_priors), K, "GaussianNB", True, context)
-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
-    var onepass = (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0
-    var pr = ClsProg(model)
-    var o = cls_gnb_partial_program(pr.program, n, d, K, labels, var_smoothing, w is not None, prev, has_priors,
-                                    priors, onepass)
-    pr.own(arr.value)
-    own_partial_labels(pr, pc)
-    if w is not None:
-        pr.own(w)
-    for i in range(len(prev_owners)):  # driver-loop: over the three fitted blocks merged into
-        pr.own(prev_owners[i])
-    pr.run(mode, context)
-    partial_refuse(pr, o.neg, fields, pc, context)
-    var f = o.fit
-    _gnb_publish(pr, fields, mode, K, d, f.theta, f.var_, f.cnt, f.prior, f.eps, f.cst, f.raw, context)
-    return model
+# Moved (not an experiment, no tombstone): GaussianNB's fit, partial_fit and scoring run over its member,
+# providers/python/gnb_member_public_door.mojo (lane typed-core-L2, wave 4h). The door's `_gnb_publish`,
+# `_gnb_fit`, `_gnb_partial_fit` and the "gnb" fitted-block read of `_score_attrs` are recoverable at the parent
+# of the commit that removed them.
 
 
 # ---------------------------------------------------------------- discrete naive Bayes
@@ -639,7 +534,7 @@ def _fit_counts(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind
         x_owner = arr.value
     var codes = encode_y(model, fields, y, n, context)
     var K = _n_classes(fields)
-    var w = _weights(sample_weight, n, context)
+    var w = nb_weights(sample_weight, n, context)
     var has_threshold = binarize is not None
     var threshold = cls_float(binarize) if has_threshold else 0.0
     var prior = _dnb_prior(fields, K, cls_name(model), context)
@@ -785,7 +680,7 @@ def _dnb_partial_fit(model: PythonObject, fields: PythonObject, kind: String, ar
     if not pc.first:
         check_width(model, fields, d)
         mode = py_item(fields, nk[].k_numeric_mode_)
-    var w = _weights(args[3], n, context)
+    var w = nb_weights(args[3], n, context)
     var onepass = nb_onepass(mode, context)
     var binarize = _binarize(kind, fields)
     var has_threshold = binarize is not None
@@ -954,7 +849,7 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
 
 def _cat_fit(model: PythonObject, fields: PythonObject, arr: XIn, pc: PartialCodes, sample_weight: PythonObject,
              mode: PythonObject, merge: Bool, context: PythonObject) raises -> PythonObject:
-    var w = _weights(sample_weight, arr.n, context)
+    var w = nb_weights(sample_weight, arr.n, context)
     var scope = _resident_enter(context)
     try:
         var result = _cat_fit_programs(model, fields, arr, pc, w, mode, merge, context)
@@ -1331,6 +1226,23 @@ def _dispatch(model: PythonObject, op: Int, operation: String, var args: PythonO
         fields = given.value()
     else:
         fields = py_fields(model)
+    if kind == "gnb":
+        # GaussianNB over its member with the view hold (the public door and
+        # the fixed owner's fold calls alike).
+        if op == PREP_OPN_FIT:
+            return gnb_public_fit(model, fields, args, context)
+        if op == PREP_OPN_PARTIAL_FIT:
+            return gnb_public_partial_fit(model, fields, args, context)
+        if op == PREP_OPN_PREDICT:
+            return gnb_public_query(model, fields, args[0], PythonObject(None), GNB_PREDICT, context)
+        if op == PREP_OPN_PREDICT_PROBA:
+            return gnb_public_query(model, fields, args[0], PythonObject(None), GNB_PROBA, context)
+        if op == PREP_OPN_PREDICT_LOG_PROBA:
+            return gnb_public_query(model, fields, args[0], PythonObject(None), GNB_LOG_PROBA, context)
+        if op == PREP_OPN_PREDICT_JOINT_LOG_PROBA:
+            return gnb_public_query(model, fields, args[0], PythonObject(None), GNB_JOINT, context)
+        if op == PREP_OPN_SCORE:
+            return gnb_public_query(model, fields, args[0], args[1], GNB_SCORE, context)
     if op == PREP_OPN_PREDICT:
         return _predict(model, fields, kind, args[0], context)
     if op == PREP_OPN_PREDICT_PROBA:
@@ -1344,8 +1256,6 @@ def _dispatch(model: PythonObject, op: Int, operation: String, var args: PythonO
     if op == PREP_OPN_DECISION_FUNCTION and (kind == "lda" or kind == "qda"):
         return _decision_function(model, fields, kind, args[0], context)
     if op == PREP_OPN_FIT:
-        if kind == "gnb":
-            return _gnb_fit(model, fields, args, context)
         if kind == "mnb" or kind == "bnb" or kind == "cnb":
             return _dnb_fit(model, fields, kind, args, context)
         if kind == "cat":
@@ -1355,8 +1265,6 @@ def _dispatch(model: PythonObject, op: Int, operation: String, var args: PythonO
             return model
         return _qda_fit(model, fields, args[0], args[1], context)
     if op == PREP_OPN_PARTIAL_FIT:
-        if kind == "gnb":
-            return _gnb_partial_fit(model, fields, args, context)
         if kind == "mnb" or kind == "bnb" or kind == "cnb":
             return _dnb_partial_fit(model, fields, kind, args, context)
         if kind == "cat":
