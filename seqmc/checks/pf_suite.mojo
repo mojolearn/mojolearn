@@ -71,6 +71,13 @@ struct _Run(Movable):
         w.put(Int(self.vars_.unsafe_ptr()))
         w.put(Int(self.xs.unsafe_ptr()))
         w.put(Int(self.lws.unsafe_ptr()))
+        # the user-model words the door writes after the outputs (PfRequest.read): no user transition, no user
+        # observation, no user weight
+        w.put(0)
+        w.put(0)
+        w.put(0)
+        w.put(0)
+        w.put(0)
         run_host(w.address(), w.count())
         _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
