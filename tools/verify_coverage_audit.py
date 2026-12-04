@@ -1907,15 +1907,15 @@ ANNOTATIONS_BY_SRC.update({
     ("forest_host_rf_predict_proba", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostForest.predict / predict_proba on the lane's saved RandomForestClassifier "
-        "(sequential engine) take it in host_tree_vote"),
+        "(sequential engine) take it in the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_groves_predict", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostForest.predict on the lane's parallel_groves RandomForestRegressor takes it in "
-        "host_tree_vote"),
+        "the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_groves_release", _FOREST): (
         "covered", ["saved-model-host-infer"],
-        _HOST_TREE + "the groves HostForest's finalizer (host_archive_finalize_call, installed as the "
-        "class's __del__ at import) releases its prepared groves through it when the lane drops the model"),
+        _HOST_TREE + "the Forest member's saved-model host route releases the groves state's snapshot through "
+        "it (FH_GROVES_RELEASE, _release_snapshot) when the lane drops the model"),
     ("forest_host_gbdt_predict", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostGBDT.predict / predict_proba on the lane's saved GradientBoosting take it in "
@@ -1926,11 +1926,11 @@ ANNOTATIONS_BY_SRC.update({
     ("forest_host_et_predict", _FOREST): (
         "covered (new lane)", ["saved-model-host-infer-trees"],
         _HOST_TREE + "HostForest.predict / predict_proba on the lane's saved ExtraTreesClassifier and "
-        "ExtraTreesRegressor take it in host_tree_vote"),
+        "ExtraTreesRegressor take it in the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_rf_predict_reg", _FOREST): (
         "covered (new lane)", ["saved-model-host-infer-trees"],
         _HOST_TREE + "HostForest.predict and host_predict on the lane's saved RandomForestRegressor "
-        "(default engine) take it in host_tree_vote"),
+        "(default engine) take it in the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_gbdt_expand_ctr", _FOREST): (
         "covered", ["gbdt-categorical-ctr-tables", "gbdt-tensor-ctr-tables"],
         _HOST_TREE + "on a CPU column the lanes predict through HostGBDT of the GPU-saved CTR model "

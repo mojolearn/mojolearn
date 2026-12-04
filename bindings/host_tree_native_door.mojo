@@ -3,35 +3,32 @@
 # validation, buffer ownership, kernel calls and completed output publication.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import PyObjectPtr, GILReleased
+from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import NativeModules
 from bindings.trees_side_records_unpack import trees_side_get, trees_side_put, trees_key_value, trees_key_same
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.sequential_description_unpack import sequential_fields
-from bindings.sequential_admission_door import _ordinary_torch, _one_of
+from bindings.sequential_admission_door import _one_of
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_is_f32, classical_cast_kind, classical_c_order, classical_wrap_array
-from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, native_pandas_f32
-from bindings.native_torch_admission_door import native_torch_numpy
+from bindings.classical_arrays_door import classical_address
+from bindings.classical_pandas_door import classical_admit_value
 # Lane family-host-split-1 (2026-11-28): read from the modules that define them, not through
 # bindings/host_archive_native_door.mojo (the loader of every family's saved model), which this door no longer imports.
 from bindings.host_input_native_door import host_archive_check_layout, host_archive_class_values
 from bindings.host_array_native_pack import host_archive_typed
 from bindings.host_archive_helpers_door import host_archive_gbdt_state, host_archive_category_map
-from bindings.host_archive_lifetime_door import host_archive_finalize
+from bindings.member_held_view_door import member_held_drop
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
-from core.scaler_fit_impl import scaler_cast
-from bindings.admitted_input_run import RESHAPE_HINT
 from core.host_tree_impl import host_label_first_unconverted, host_label_gather_i64, host_label_gather_f64, host_tree_widen, host_tree_argmax
 from core.sha256 import Sha256
-from core.host_entry_table import HostEntryKey, FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
+from core.host_entry_table import HostEntryKey
 from core.entry_table import EntryRef
-from core.host_entry_table_calls import fh_ref, fh_vote, fh_groves_prepare, fh_groves_predict
+from core.host_entry_table_calls import fh_ref
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.py_balanced import py_item
 from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, gbdt_importances_read
-from bindings.host_input_native_door import host_tree_input, host_tree_cast, host_tree_constructor_fields, host_tree_scalar
+from bindings.host_input_native_door import host_tree_constructor_fields, host_tree_scalar
 
 
 def host_tree_key(context: PythonObject) raises -> EntryRef:
@@ -108,78 +105,11 @@ def host_tree_fields(model: PythonObject, context: PythonObject) raises -> Pytho
     return fields
 
 
-def host_tree_groves(fields: PythonObject, addresses: List[Int], context: PythonObject) raises -> PythonObject:
-    var nk = host_tree_archive_keys()
-    var b = builtin_types()
-    var cached = py_item(fields, nk[].k__groves)
-    if cached is not None:
-        if py_type(cached) is not b[].t_tuple or len(cached) != 2 or py_type(cached[0]) is not b[].t_int or cached[1] is not None:
-            raise Error("TypeError: CPU groves require a native lifetime handle")
-        return cached[0]
-    var family = 0 if String(py_item(fields, nk[].k_family)) == "rf" else 1
-    # The grove operations hold the GIL: a handle is never released under a
-    # running prediction (the binding's contract).
-    var token = PythonObject(fh_groves_prepare(host_tree_key(context), addresses, Int(py=py_item(fields, nk[].k__n_trees)),
-        Int(py=py_item(fields, nk[].k_n_features_in_)), Int(py=py_item(fields, nk[].k__num_outputs)), Int(py=py_item(fields, nk[].k__colid).size), family))
-    py_setitem(fields, nk[].k__groves, Python.tuple(token, PythonObject(None)))
-    return token
-
-
-def host_tree_vote(fields: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = host_tree_archive_keys()
-    var model_owner = fields
-    var x = host_tree_input(source, context)
-    var rows = Int(py=x.shape[0])
-    var features = Int(py=x.shape[1])
-    if features != Int(py=py_item(fields, nk[].k_n_features_in_)):
-        raise Error("X feature count differs from the fitted model")
-    var outputs = Int(py=py_item(fields, nk[].k__num_outputs))
-    if outputs < 1:
-        raise Error("stored forest output count must be positive")
-    var key = host_tree_key(context)
-    var addresses = List[Int](capacity=7)
-    var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
-    for i in range(5):  # driver-loop: the five fixed forest model buffers
-        var array = host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", context)
-        addresses.append(Int(py=classical_address(array)))
-    # edge-hunt-trees round 2 (2026-12-02): the vote and the groves read the five arrays through bare addresses with
-    # the tree count from `_n_trees` and the node count from `_colid`. The constructor checks their sizes against each
-    # other, but a restored state (`host_tree_setstate` updates the fields as given) or a reassigned array did not, and
-    # a short `_offsets`, `_quesval`, `_left_child` or `_leaves` was read past its end. The constructor's check, here
-    # per predict: five size words and one offset word, no per-row work.
-    var n_trees = Int(py=py_item(fields, nk[].k__n_trees))
-    var n_nodes = Int(py=py_item(fields, nk[].k__colid).size)
-    if (n_trees < 1 or Int(py=py_item(fields, nk[].k__offsets).size) != n_trees + 1 or n_nodes < n_trees
-            or Int(py=py_item(fields, nk[].k__quesval).size) != n_nodes
-            or Int(py=py_item(fields, nk[].k__left_child).size) != n_nodes
-            or Int(py=py_item(fields, nk[].k__leaves).size) != n_nodes * outputs
-            or Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addresses[0])[n_trees]) != n_nodes):
-        raise Error("forest model array shapes do not match metadata")
-    var out = host_archive_typed(Python.tuple(rows, outputs), "<f4", py_item(context, nk[].k_output_context))
-    var x_addr = Int(py=classical_address(x))
-    var out_addr = Int(py=classical_address(out))
-    var family = 0 if String(py_item(fields, nk[].k_family)) == "rf" else 1
-    var wrote = 0
-    if String(py_item(fields, nk[].k__inference_engine)) == "parallel_groves":
-        var token = Int(py=host_tree_groves(fields, addresses, context))
-        wrote = fh_groves_predict(key, token, x_addr, out_addr, rows, features, outputs, family)
-    else:
-        var op = FH_ET_PREDICT
-        if family == 0:
-            op = FH_RF_PREDICT_PROBA if Bool(py=py_item(fields, nk[].k_is_classifier)) else FH_RF_PREDICT_REG
-        addresses.append(x_addr)
-        addresses.append(out_addr)
-        with GILReleased(Python()):
-            wrote = fh_vote(key, op, addresses, rows, features, n_trees, outputs, n_nodes)
-    # Pointer lists do not retain the buffers they name. In particular, x
-    # can be the sole owner of a native cast/copy, rather than a caller's
-    # ndarray. Its lifetime must include the consuming native call.
-    _ = x^
-    _ = model_owner^
-    _ = addresses^
-    if wrote != rows:
-        raise Error("RuntimeError: forest prediction did not write every input row")
-    return out
+# TOMBSTONE (wave 4h, lane typed-core-L3): `host_tree_groves` and `host_tree_vote` (HostForest's predict RUN:
+# the five-array checks, fh_vote / the grove snapshot cached in `_groves`) are deleted: HostForest's predicts run
+# the Forest member's predict-only kind on THE SAVED-MODEL HOST ROUTE (core/forest_member_run.mojo `_host_vote`,
+# the same kernels, the snapshot owned by the state) through providers/python/member_forest_host_public_door.mojo.
+# Code recoverable at the parent of the commit that removed it.
 
 
 def host_tree_wide(value: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -335,8 +265,9 @@ def host_tree_initialize_forest(model: PythonObject, args: PythonObject, context
         raise Error("ImportError: " + String(py_item(context, nk[].k_host_archive_forest_binding_error)))
     if String(engine) == "parallel_groves" and not Bool(py=py_item(context, nk[].k_host_archive_forest_has_groves)):
         raise Error("RuntimeError: forest host binding predates the parallel_groves engine")
-    # Reinitialization drops a previous native grove snapshot exactly once.
-    host_archive_finalize(model, context)
+    # Reinitialization drops the held member state (wave 4h: it owns the grove snapshot the door kept in
+    # `_groves` and dropped here through the finalizer); the next predict imports the new arrays once.
+    member_held_drop(model)
     py_setitem(fields, nk[].k_estimator, estimator)
     py_setitem(fields, nk[].k_family, metadata[0])
     py_setitem(fields, nk[].k_is_classifier, classifier)
@@ -465,9 +396,8 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
 
 def host_tree_fitted_operation(model: PythonObject, fields: PythonObject, gbdt: Bool, operation: String,
     args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The operations of a constructed host tree model on its admitted `fields` (`host_tree_fields`); `gbdt`:
-    a HostGBDT (its `_arrays` held). A HostGBDT's predicts are the Gbdt member's (wave 4g,
-    providers/python/member_gbdt_host_public_door.mojo): this door serves only a HostForest's."""
+    """The metadata operations of a constructed host tree model on its admitted `fields` (`host_tree_fields`);
+    `gbdt`: a HostGBDT (its `_arrays` held). The predicts are the members' (waves 4g / 4h)."""
     var nk = host_tree_archive_keys()
     if operation == "host_tree_getstate":
         var state = py_call(builtin_types()[].t_dict, fields)
@@ -506,26 +436,8 @@ def host_tree_fitted_operation(model: PythonObject, fields: PythonObject, gbdt: 
                 var value = host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", context)
                 hash.update(Int(py=classical_address(value)), Int(py=value.nbytes))
         return PythonObject(hash.hexdigest())
-    var probability = operation == "host_tree_proba"
-    # TOMBSTONE (wave 4g, lane typed-core-L3): HostGBDT's predict / predict_proba branch here (`host_gbdt_predict`,
-    # the multiclass and has_proba refusals, `host_tree_wide` + FH_GBDT_SIGMOID_PAIR) moved onto the Gbdt member
-    # (providers/python/member_gbdt_host_public_door.mojo; gbdt/gbdt_member.mojo kind 5, THE CPU CTR APPLY).
-    # Code recoverable at the parent of the commit that removed it.
-    if gbdt:
-        raise Error("TypeError: a HostGBDT predict is served by the Gbdt member")
-    if probability and not Bool(py=py_item(fields, nk[].k_is_classifier)):
-        raise Error("AttributeError: this forest regressor has no predict_proba")
-    var vote = host_tree_vote(fields, args[0], context)
-    if operation == "host_tree_vote":
-        return vote
-    if probability:
-        return vote if String(py_item(fields, nk[].k_family)) == "rf" else host_tree_wide(vote, context)
-    # predict returns what the saving estimator's predict returns, for every
-    # caller (Andrew, 2026-11-22, lane predict-dtype): the labels, or the
-    # forest's float32 mean vote for both families with no float64 widening
-    # pass, as a NumPy view when NumPy is loaded.
-    if Bool(py=py_item(fields, nk[].k_is_classifier)):
-        var labels = host_tree_labels(py_item(fields, nk[].k_classes_), vote, context)
-        return classical_input(labels, context, "prediction") if classical_is_array(labels, context) else labels
-    var flat = classical_wrap_array(vote._store, Python.tuple(vote.shape[0]), "<f4", "C", py_item(context, nk[].k_output_context))
-    return classical_input(flat, context, "prediction")
+    # TOMBSTONE (wave 4g, wave 4h; lane typed-core-L3): the predict / predict_proba / vote tail (HostGBDT's in
+    # wave 4g, HostForest's in wave 4h) moved onto the members (providers/python/member_gbdt_host_public_door.mojo,
+    # providers/python/member_forest_host_public_door.mojo); bindings/classical_trees_door.mojo routes the three
+    # names there. Code recoverable at the parent of the commit that removed it.
+    raise Error("TypeError: mojolearn: unknown host tree operation " + operation)

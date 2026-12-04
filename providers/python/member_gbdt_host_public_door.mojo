@@ -15,14 +15,15 @@ The parse is made once per state (the door held it in `_arrays`). PACK: the door
 rows or rows x approx_dim; float64 rows x 2), allocated as it allocated them.
 
 THE HOLD: one state per saved model, keyed by the identities of its `model_` str and `category_map_` (both
-pinned by the owner), plan key and context the host tree context (one per process). A HostForest's operations
-go to the door (`host_tree_fitted_operation`) after the same admission.
+pinned by the owner), plan key and context the host tree context (one per process). A HostForest's predicts
+go to the Forest member (providers/python/member_forest_host_public_door.mojo, wave 4h) after the same admission.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_get, py_item, py_contains
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
-from bindings.host_tree_native_door import host_tree_prepare, host_tree_fields, host_tree_fitted_operation, host_tree_key
+from bindings.host_tree_native_door import host_tree_prepare, host_tree_fields, host_tree_key
+from providers.python.member_forest_host_public_door import host_forest_public_operation
 from bindings.host_input_native_door import host_tree_input
 from bindings.host_array_native_pack import host_archive_typed
 from bindings.classical_arrays_door import classical_input, classical_address
@@ -63,12 +64,13 @@ def _host_hold(model: PythonObject, fields: PythonObject, text: PythonObject, ca
 def host_gbdt_public_operation(model: PythonObject, operation: String, args: PythonObject, host: PythonObject,
     context: PythonObject) raises -> PythonObject:
     """`host_tree_predict` / `host_tree_proba` / `host_tree_vote` of a host tree model (`host` the host tree
-    context, `context` the connection context): a HostGBDT's on the Gbdt member, a HostForest's on the door."""
+    context, `context` the connection context): a HostGBDT's on the Gbdt member, a HostForest's on the Forest
+    member (wave 4h)."""
     host_tree_prepare(args, host)
     var fields = host_tree_fields(model, host)
     var nk = host_tree_archive_keys()
     if not py_contains(fields, nk[].k__arrays):
-        return host_tree_fitted_operation(model, fields, False, operation, args, host)
+        return host_forest_public_operation(model, fields, operation, args, host, context)
     var probability = operation == "host_tree_proba"
     var flags = 0
     if probability:
