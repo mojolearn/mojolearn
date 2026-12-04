@@ -50,15 +50,16 @@ from x_prep.robust_native_run import robust_check_features
 from bindings.scaler_lifecycle_native_door import scaler_entries, scaler_requested_mode
 from bindings.scaler_route_unpack import scaler_route_held
 from bindings.x_prep_native_inputs_door import _target
-from bindings.x_prep_native_owner_door import xprep_values, xprep_storage, xprep_take, _scope_word
+from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_own,
     member_pin_settle, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_GIL_DOOR, MEMBER_GIL_FREE,
-    MEMBER_I64, MEMBER_SCOPE_NONE, MEMBER_BORROWS_FIT, MEMBER_BLOCK_SCALARS,
+    MEMBER_SCOPE_NONE, MEMBER_BORROWS_FIT, MEMBER_BLOCK_SCALARS,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import PREP_KIND_ROBUST, PREP_ROUTE_RANGES, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE
+from providers.python.prep_public_x_unpack import PrepPublicX, prep_public_x  # re-export: importers keep this path
 from providers.python.member_prep_boundary_door import (
     prep_member_admit, prep_robust_fill, prep_robust_route, prep_member_pack, prep_member_state,
 )
@@ -66,42 +67,8 @@ from providers.python.member_prep_boundary_door import (
 comptime _KEYS = UnsafePointer[RobustKeys, MutUntrackedOrigin]
 
 
-struct PrepPublicX(Movable):
-    """X of one public operation as member views: `record` is the door's x_prep record (it owns X's admitted
-    words: keep it named past the RUN), `x` the whole X (a fold's base), `row_index` a fold's int64 row numbers
-    (rows 0: X is whole), `rows` x `cols` the rows the operation reads."""
-    var record: PythonObject
-    var x: MemberMatrix
-    var row_index: MemberMatrix
-    var rows: Int
-    var cols: Int
-
-    def __init__(out self, var record: PythonObject, x: MemberMatrix, row_index: MemberMatrix, rows: Int, cols: Int):
-        self.record = record^
-        self.x = x
-        self.row_index = row_index
-        self.rows = rows
-        self.cols = cols
-
-
-def prep_public_x(source: PythonObject, entries: PythonObject, run: PythonObject) raises -> PrepPublicX:
-    """UNPACK: X through the door's admission (`xprep_values`, unchanged: the same conversion, refusals and the
-    DeviceRows device test). A fold kept on the device (record kind 1) is handed as its whole base and its int64
-    row numbers (MEMBER_CAN_ROW_INDEX: the member gathers it on the device where the door's transport did)."""
-    var record = xprep_values(source, entries, run)
-    var rows = Int(py=record[3])
-    var cols = Int(py=record[4])
-    var base = record[1]
-    var address = Int(py=classical_address(base))
-    var index = MemberMatrix()
-    var whole = rows
-    if Int(py=record[0]) == 1:
-        var indices = record[2]
-        index = MemberMatrix(Int(py=classical_address(indices)), rows, 1, MEMBER_I64)
-        _ = indices  # the record keeps the row numbers alive
-        whole = Int(py=base.shape[0])
-    _ = base  # the record keeps X's words alive
-    return PrepPublicX(record^, MemberMatrix(address, whole, cols), index, rows, cols)
+# PrepPublicX / prep_public_x moved to providers/python/prep_public_x_unpack.mojo (a leaf: no prep door, no
+# adapter; lane typed-core-L8 wave 4e, the ask of lanes 4 and 6); re-exported by the import above.
 
 
 def _prep_public_call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: PrepPublicX,
