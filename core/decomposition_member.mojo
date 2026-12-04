@@ -79,6 +79,7 @@ from bindings.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
 from x_decomp.tsvd_run import (
     tsvd_component_count, tsvd_randomized_refuse, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_exact_route,
+    tsvd_check_features,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
@@ -803,8 +804,85 @@ def _pca_fit(driver: PCANativeDriver, request: PCAFitRequest, randomized: Bool) 
         raise failure^
 
 
+def _fit_tsvd_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR FIT of TruncatedSVD (bindings/tsvd_native_door.mojo `_csr_fit` and bindings/decomp_csr_door.mojo
+    `decomp_csr_fit`, moved here by lane typed-core-L5 wave 4f): algorithm='randomized' on the caller's CSR,
+    never densified, the uncentred randomized solver of the decomposition image's TSVD entry (`route.second`,
+    the door's `route.extra` connection); the same request, words and order. The caller keeps the door's
+    decisions: the route (`tsvd_csr_fit_route` and `decomp_csr_capable`) and the rows-ascending test (a row
+    storing a column twice or out of order is densified by the caller, never sent here). With fit_output
+    TRANSFORM the solver writes the projection X components_^T into `dst` itself (no second pass)."""
+    var estimator = String("TruncatedSVD")
+    _csr_route(call, estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(estimator, call[].fit_output)
+    if Int(slot[].words[4]) != 2:
+        raise Error("TypeError: a TruncatedSVD member fits a CSR X with algorithm='randomized' only "
+                    + "(the caller densifies)")
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    if rows < 2 or cols < 2:
+        raise Error(tsvd_too_small(rows, cols))
+    var given = not (slot[].words[1] < 0.0)
+    var nc = tsvd_component_count(given, Int(slot[].words[1]) if given else 0, rows, cols)  # RUN, as the door
+    var projection = 0
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _dense(call[].dst, "the projection buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != nc:
+            raise Error("ValueError: the projection buffer holds n_components values per row of X")
+        projection = call[].dst.data
+    _drop_lease(slot)
+    slot[].clear()
+    slot[].components = List[Float32](length=nc * cols, fill=0.0)
+    slot[].variance = List[Float32](length=nc, fill=0.0)
+    slot[].ratio = List[Float32](length=nc, fill=0.0)
+    slot[].singular = List[Float32](length=nc, fill=0.0)
+    var noise = List[Float64](length=1, fill=0.0)
+    var iterations = Int(slot[].words[7])
+    # the door's request_block(center=False, mean=0, projection, noise)
+    var block = _csr_block(call, False, 0, projection, Int(noise.unsafe_ptr()))
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
+        Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), rows, cols, nc,
+        Int(slot[].words[6]), max(iterations, 0), iterations < 0, Int(slot[].words[8]), True, TSVD_CSR_FIT,
+        PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    # audit-9: the densified fit this route replaces refused a non-finite sparse X in admit_x's plain words
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+    _ = noise^  # the solver wrote the noise word through the block
+    slot[].keep = nc
+    slot[].features = cols
+    slot[].fit_rows = rows
+    slot[].scalars = [Float64(nc), Float64(cols)]
+    slot[].fitted = True
+
+
+def _query_tsvd_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR TRANSFORM of TruncatedSVD (bindings/tsvd_native_door.mojo `_csr_transform` and
+    bindings/decomp_csr_door.mojo `decomp_csr_project`, moved here): X components_^T on `route.second`, never
+    densified; the door's feature-count words."""
+    var estimator = String("TruncatedSVD")
+    _csr_route(call, estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var rows = call[].x.rows
+    tsvd_check_features(slot[].features, call[].x.cols)  # RUN, the door's words
+    if call[].dst.rows != rows or call[].dst.cols != slot[].keep:
+        raise Error("ValueError: the output buffer holds " + String(slot[].keep) + " values per row of X")
+    var block = _csr_block(call, False, 0, call[].dst.data, 0)
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), 0, 0, 0, rows, call[].x.cols,
+        slot[].keep, 0, 0, False, 0, True, TSVD_CSR_PROJECT, PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+
+
 def _fit_tsvd(slot: _Slot, call: _Call) raises:
     var estimator = String("TruncatedSVD")
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        _fit_tsvd_csr(slot, call)
+        return
     _fit_checks(call, estimator)
     var route = call[].route
     var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
@@ -894,9 +972,12 @@ def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     if (call[].flags & MEMBER_X_CSR) != 0:
-        if inverse or slot[].kind() != DECOMP_KIND_PCA:
-            raise Error("TypeError: a " + estimator + " member reads a CSR X in a PCA transform only")
-        _query_pca_csr(slot, call)
+        if inverse:
+            raise Error("TypeError: a " + estimator + " member reads a CSR X in a transform only")
+        if slot[].kind() == DECOMP_KIND_PCA:
+            _query_pca_csr(slot, call)
+        else:
+            _query_tsvd_csr(slot, call)
         return
     _whole(call, estimator)
     if call[].x.home != MEMBER_HOME_DEVICE:  # a device-home X is a resident fold (`_rows_device`)
