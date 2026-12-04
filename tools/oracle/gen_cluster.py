@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Oracle fixtures of the clustering family (lane oracle-G4, 2026-12-04).
+"""Oracle fixtures of the clustering family (lanes oracle-G4 and oracle-G4b, 2026-12-04).
 
     ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_cluster.py [--write] [--jobs N]
 
@@ -8,11 +8,8 @@ Without --write it reports which files differ from what it would write (exit 1 w
 rewrites them. scikit-learn (its version on each file's `reference` line) and networkx are called here, offline,
 ONCE per regeneration; nothing here is imported by a test or by the product.
 
-Two directories. checks/oracle_fixtures/cluster/ holds the estimators whose native check exists
-(checks/native_tests/oracle_cluster.mojo: KMeans and DBSCAN through their native drivers). The other estimators'
-pinned references are in checks/oracle_fixtures/cluster_owed/, whose family check is not written yet
-(tools/oracle/build_endpoint_map.py marks them `owed ... check owed` until checks/native_tests/oracle_cluster_owed.mojo
-exists, or their files move to cluster/ with a check).
+checks/oracle_fixtures/cluster/ holds every estimator's file; checks/native_tests/oracle_cluster.mojo runs each case
+through the estimator's host native driver.
 
 Words: ROWS, COLS (X is float32, C order, rows x cols, input slot 0); K the cluster count; MAX_ITER; floats TOL, EPS;
 MIN_SAMPLES; METRIC 0 euclidean (KMeans: squared distances, its 'euclidean'). Labels are compared after
@@ -149,9 +146,9 @@ def gen_dbscan():
     return fix
 
 
-# ---------------------------------------------------------------------------------------------------- check owed
+# ---------------------------------------------------------------------------------------------------- the rest
 
-OWED = "cluster_owed"
+OWED = "cluster"
 
 
 def sep_blobs(tag, centers, per, spread):
@@ -330,9 +327,9 @@ def gen_louvain():
                 labels[v] = k
         mod = nx.community.modularity(g, comms, weight="weight", resolution=res)
         c = fix.case(name).op("LOUVAIN_FIT").word("N", n).float("RESOLUTION", res).input(a, 0)
-        c.output(canonical(labels).astype(float), 1, 0.0, 0.0).output([mod], 1, 1e-6, 1e-7)
+        c.output(canonical(labels).astype(float), 1, 0.0, 0.0).output([mod], 1, 1e-5, 1e-6)
         c.why("planted groups far denser inside than between: the partition is unique, canonical labels exact;"
-              " modularity rtol 1e-6")
+              " modularity rtol 1e-5 (Mojolearn sums it in float32)")
     return fix
 
 
@@ -361,8 +358,7 @@ def main():
     with ProcessPoolExecutor(max_workers=max(1, jobs)) as pool:
         fixtures = list(pool.map(build, BUILDERS))
     differ = 0
-    for family in ("cluster", OWED):
-        differ += write_family(family, [f for f in fixtures if f.family == family], write)
+    differ += write_family("cluster", fixtures, write)
     sys.exit(1 if differ and not write else 0)
 
 

@@ -106,8 +106,10 @@ def mmw_variance(family: Int, mu: D64) -> D64:
 @always_inline
 def gee_resid_body_w(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int, beta: WP, acc: WP,
                      aat: Int):
-    """One group's residual sums at beta added into acc[aat] (sum r~^2), acc[aat + 1] (the pair sum) and acc[aat + 2]
-    (the pair count, an integer word)."""
+    """One group's residual sums at beta added into acc[aat] (sum r~^2), acc[aat + 1] and acc[aat + 2]: for the
+    exchangeable structure the pair sum and the pair count (an integer word); for AR(1) statsmodels'
+    `Autoregressive(grid=True)` moments, the group's lag-1 mean sum_j r~_j r~_j+1 / (m - 1) and its lag-0 mean
+    sum r~^2 / m (groups of one row add nothing)."""
     var ss = D64_ZERO
     var sr = D64_ZERO
     var adj = D64_ZERO
@@ -129,8 +131,17 @@ def gee_resid_body_w(family: Int, cov: Int, y: WP, x: WP, off: WP, p: Int, r0: I
         pairs = dmul(D64_HALF, dsub(dmul(sr, sr), ss))
         count = (m * (m - 1)) // 2
     elif cov == MMW_COV_AR1:
-        pairs = adj
-        count = m - 1 if m > 0 else 0
+        # ORACLE FIX (2026-12-04, lane oracle-G4b): statsmodels' moment estimator of the AR(1) parameter
+        # (`Autoregressive._update_grid`) averages within each group before pooling: lag1 = sum_i mean_j
+        # r~_j r~_j+1, lag0 = sum_i mean_j r~_j^2, alpha = lag1 / lag0 (the scale cancels). The old pooled form
+        # sum r~_j r~_j+1 / phi / (N - groups - ddof) matched neither of statsmodels' estimators.
+        if m > 1:
+            acc[aat] = dadd(acc[aat], ss)
+            acc[aat + 1] = dadd(acc[aat + 1], ddiv(adj, dfrom_int(m - 1)))
+            acc[aat + 2] = dadd(acc[aat + 2], ddiv(ss, dfrom_int(m)))
+        else:
+            acc[aat] = dadd(acc[aat], ss)
+        return
     acc[aat] = dadd(acc[aat], ss)
     acc[aat + 1] = dadd(acc[aat + 1], pairs)
     acc[aat + 2] = dadd(acc[aat + 2], dfrom_int(count))
@@ -315,13 +326,21 @@ def mmw_ltsolve(l: WP, lat: Int, n: Int, b: WP, bat: Int):
 @always_inline
 def gee_alpha_w(sums: WP, n: Int, ddof: Int, cov: Int, max_size: Int, state: WP):
     """gee_alpha: the working correlation's parameter from the residual sums into state[GEE_ST_ALPHA] (clamps
-    PINNED; a zero or negative denominator, or a non-positive phi, gives 0)."""
-    var phi = ddiv(sums[0], dfrom_int(n - ddof))
-    var denom = dsub(sums[2], dfrom_int(ddof))
-    if not dgt(denom, D64_ZERO) or not dgt(phi, D64_ZERO):
-        state[GEE_ST_ALPHA] = D64_ZERO
-        return
-    var a = ddiv(ddiv(sums[1], phi), denom)
+    PINNED; a zero or negative denominator, or a non-positive phi, gives 0). AR(1): lag1 / lag0 of the grouped
+    means (gee_resid_body_w), statsmodels `Autoregressive(grid=True)`; ddof does not enter."""
+    var a: D64
+    if cov == MMW_COV_AR1:
+        if not dgt(sums[2], D64_ZERO):
+            state[GEE_ST_ALPHA] = D64_ZERO
+            return
+        a = ddiv(sums[1], sums[2])
+    else:
+        var phi = ddiv(sums[0], dfrom_int(n - ddof))
+        var denom = dsub(sums[2], dfrom_int(ddof))
+        if not dgt(denom, D64_ZERO) or not dgt(phi, D64_ZERO):
+            state[GEE_ST_ALPHA] = D64_ZERO
+            return
+        a = ddiv(ddiv(sums[1], phi), denom)
     if disnan(a):
         state[GEE_ST_ALPHA] = D64_ZERO
         return

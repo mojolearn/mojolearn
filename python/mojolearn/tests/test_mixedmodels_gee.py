@@ -77,7 +77,7 @@ def test_refusals():
     with pytest.raises(ValueError, match="cov_struct"):
         mm.GEE(LINE, EXOG, GROUPS, cov_struct="nested").fit()
     with pytest.raises(ValueError, match="grid"):
-        mm.GEE(LINE, EXOG, GROUPS, cov_struct=mm.Autoregressive(grid=True)).fit()
+        mm.GEE(LINE, EXOG, GROUPS, cov_struct=mm.Autoregressive(grid=False)).fit()
     with pytest.raises(ValueError, match="binomial"):
         mm.GEE(LINE, EXOG, GROUPS, family=mm.Binomial()).fit()
     with pytest.raises(ValueError, match="bias_reduced"):

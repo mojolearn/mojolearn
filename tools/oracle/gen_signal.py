@@ -13,7 +13,8 @@ References: scipy.signal (the version on each file's `reference` line) for the f
 densities; PyWavelets (pywt, its version on the line) for dwt / idwt / wavedec / waverec / WaveletPacket / cwt.
 Three have no library in the environment, and their reference is the documented algorithm transcribed below in
 float64 numpy: `cusum` (Page's two-sided tabular CUSUM, the formula in the public docstring), `Pelt` (ruptures 1.1
-`Pelt._seg` with CostL2, transcribed line for line: ruptures is not installed) and `online_changepoint_detection`
+`Pelt._seg` with CostL2, transcribed line for line and asserted equal to ruptures itself, which decides the
+expectation) and `online_changepoint_detection`
 (the bayesian_changepoint_detection package's online_changepoint_detection with constant_hazard(lam) and
 StudentT(alpha, beta, kappa, mu), transcribed with scipy.stats.t.pdf: the package is not installed).
 
@@ -51,6 +52,8 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
+import importlib.metadata
+import ruptures as rpt
 import pywt
 import scipy
 import scipy.signal as ss
@@ -838,6 +841,9 @@ def gen_cusum():
     return fix
 
 
+RUPTURES = importlib.metadata.version("ruptures")
+
+
 def ref_pelt(signal, min_size, jump, pen):
     """ruptures 1.1 Pelt._seg with CostL2 (error = var(axis=0).sum() * len), transcribed; returns the breakpoints
     (predict's sorted list, the last n)."""
@@ -871,8 +877,7 @@ def ref_pelt(signal, min_size, jump, pen):
 
 
 def gen_pelt():
-    fix = fx("Pelt", "ruptures 1.1 Pelt(model='l2', min_size, jump).fit(signal).predict(pen), Pelt._seg and CostL2"
-             " transcribed in float64 numpy (ruptures is not in the environment)",
+    fix = fx("Pelt", f"ruptures {RUPTURES} Pelt(model='l2', min_size, jump).fit(signal).predict(pen)",
              "mojolearn.signal.Pelt(model='l2', min_size, jump).fit(signal).predict(pen)")
     r = rng("pelt")
     rows = [("two_steps", 150, 1, 2, 5, 3.0, [50, 100], 1.0), ("defaults_d3", 200, 3, 2, 5, 10.0, [60, 130], 1.0),
@@ -884,7 +889,10 @@ def gen_pelt():
         for k, s in enumerate(steps):
             level += 4.0 * (1 if k % 2 == 0 else -1.5)
             x[s:] += level
-        bkps = ref_pelt(x, min_size, jump, pen)
+        bkps = [int(b) for b in rpt.Pelt(model="l2", min_size=min_size, jump=jump).fit(x).predict(pen=pen)]
+        # the transcription above must agree with the library it was written from (it is kept as the documented
+        # algorithm the check names; ruptures decides the expectation)
+        assert bkps == ref_pelt(x, min_size, jump, pen), name
         c = fix.case(name).op("SIG_PELT").word("N", n).word("D", d).word("MIN_SIZE", min_size).word("JUMP", jump)
         c.float("PEN", pen).input64(x, 0)
         c.output([len(bkps)] + bkps, 1, 0.0, 0.0)
