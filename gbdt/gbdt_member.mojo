@@ -144,8 +144,9 @@ from gbdt.data.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
     category_block_feature, category_apply_column,
 )
-from core.host_archive_gbdt import host_archive_gbdt_text
-from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict
+from std.collections import Optional
+from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
 from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
 from bindings.gbdt_config_run import (
@@ -215,7 +216,14 @@ comptime GB_FLAG_BINARY_OUT = 2199023255552
 #: (core/host_entry_table_calls.mojo; set by GradientBoosting's public predict only for a model with CTR
 #: records on the host image, vendor 0): a raw predict with no resident model runs `_apply_host_ctr`, the
 #: door's `host_tree_ctr_predict` (bindings/host_tree_native_door.mojo `_host_gbdt_run`), moved unchanged.
-#: No other caller sets the slot: their routes are unchanged.
+#: (wave 4g) HostGBDT's public predict and predict_proba (kind 5) set the slot for every saved model: its
+#: door ran `_host_gbdt_run` for every model, CTR records or not, and its binary predict_proba widened the raw
+#: scores and paired them with the forest host image's FH_GBDT_SIGMOID_PAIR (`_sigmoid_pair`, kind 5 only).
+#: The parse is made once per state (`host_parsed`, as HostGBDT held its parsed `_arrays`). No other caller
+#: sets the slot: their routes are unchanged.
+#: HOST ADMITTED (wave 4g; PREDICT_PROBA of kind 5): the caller ran HostGBDT's predict_proba refusals before
+#: its X admission, as the door did (`_host_proba_refusal` is not run a second time).
+comptime GB_FLAG_HOST_ADMITTED = 8796093022208
 #: FIT REQUEST (wave 4f; FIT): GradientBoosting's own fit door hands its typed request (its UNPACK, unchanged)
 #: and the member runs the door's RUN (`_fit_request`): `call.dst` MEMBER_I64 words [row_major, ints address,
 #: ints count, floats address, floats count, address-word count, address words address (`xg_fit_addresses`),
@@ -292,6 +300,9 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     # Export forms, built at export.
     var x_text: List[Int32]
     var x_scalars: List[Float64]
+    # THE CPU CTR APPLY's parse of `text` (wave 4g), made at its first apply and kept with the text (HostGBDT
+    # held its parsed `_arrays` from construction); None after any change of `text`.
+    var host_parsed: Optional[HostArchiveGBDT]
 
     def __init__(out self):
         self.generation = 0
@@ -327,6 +338,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.od_l2 = 0.0
         self.x_text = List[Int32]()
         self.x_scalars = List[Float64]()
+        self.host_parsed = None
 
 
 struct GbdtMemberStore(Defaultable, Movable):
@@ -363,6 +375,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
             pass
     slot[].fitted = False
     slot[].text = String("")
+    slot[].host_parsed = None
     slot[].learn = List[Float64]()
     slot[].x_text = List[Int32]()
     slot[].x_scalars = List[Float64]()
@@ -1793,7 +1806,10 @@ def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool,
     NATURE here: the parse is one pass over the text; the two kernels are the forest host image's."""
     var rows = call[].x.rows
     var cols = call[].x.cols
-    var parsed = host_archive_gbdt_text(slot[].text)
+    if not slot[].host_parsed:
+        # Once per state (wave 4g): GradientBoosting's door parsed per call, HostGBDT's at construction.
+        slot[].host_parsed = host_archive_gbdt_text(slot[].text)
+    ref parsed = slot[].host_parsed.value()
     # `host_tree_initialize_gbdt`'s agreement checks, in its words.
     if slot[].features != parsed.metadata["n_input_features"]:
         raise Error("archive feature count disagrees with model text")
@@ -1921,7 +1937,12 @@ def _sigmoid_pair(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
     _ = _apply(slot, call, _PREDICT_RAW, Int(raw32.unsafe_ptr()))
     var raw = List[Float64](length=max(rows, 1), fill=0.0)
     _widen(Int(raw32.unsafe_ptr()), Int(raw.unsafe_ptr()), rows)
-    var wrote = xg_sigmoid_pair(entry, Int(raw.unsafe_ptr()), dst, rows)
+    var wrote: Int
+    if slot[].kind == _KIND_HOST and call[].route.has_fourth:
+        # HostGBDT (wave 4g): its door's FH_GBDT_SIGMOID_PAIR on the forest host image (module flag note).
+        wrote = fh_gbdt_sigmoid_pair(call[].route.fourth, Int(raw.unsafe_ptr()), dst, rows)
+    else:
+        wrote = xg_sigmoid_pair(entry, Int(raw.unsafe_ptr()), dst, rows)
     _ = len(raw)
     _ = len(raw32)
     if wrote != rows:
@@ -2264,7 +2285,7 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
         member_unsupported(_name(slot[].kind), MEMBER_OP_PREDICT_PROBA)
     ref loss = slot[].config.loss
     var rows = call[].x.rows
-    if slot[].kind == _KIND_HOST:
+    if slot[].kind == _KIND_HOST and (call[].flags & GB_FLAG_HOST_ADMITTED) == 0:
         _host_proba_refusal(loss)
     if _multi_output(loss):
         _require_fitted(slot, "predict_proba()")
@@ -2411,6 +2432,7 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if nbytes < 1 or nbytes > len(slot[].x_text) * 4:
         raise Error("member ABI: the Gbdt model text block is shorter than its byte count")
     slot[].text = gbdt_string_at(Int(slot[].x_text.unsafe_ptr()), nbytes)
+    slot[].host_parsed = None
     slot[].features = Int(slot[].x_scalars[0])
     slot[].dim = Int(slot[].x_scalars[1])
     slot[].classes = Int(slot[].x_scalars[2])
