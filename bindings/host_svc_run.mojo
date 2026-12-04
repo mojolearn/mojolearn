@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The explicit host SVC's RUN decisions (lane typed-core-L4, 2026-12-04; docs/plans/TYPED_CORE.md): the operation,
-the kernel code, the native index bounds, the class and pair checks, the epilogue mode of each operation and the
-epilogue's output layout. Typed words in, typed words out; the door (bindings/host_svc_native_door.mojo) reads the
-fitted words and wraps the outputs. Every function is the expression the door wrote inline before (no value changes).
+"""The explicit host SVC's and SVR's RUN decisions (lane typed-core-L4, 2026-12-04; docs/plans/TYPED_CORE.md): the
+operation, the kernel code, the native index bounds, the class and pair checks, the epilogue mode of each operation and
+the epilogue's output layout. Typed words in, typed words out; the doors (bindings/host_svc_native_door.mojo,
+bindings/host_svr_native_door.mojo) read the fitted words and wrap the outputs. Every function is the expression the
+door wrote inline before (no value changes).
 """
 
 comptime HOST_SVC_OP_OTHER = 0
@@ -42,13 +43,51 @@ def host_svc_probability(op: Int) -> Bool:
     return op == HOST_SVC_OP_PROBA or op == HOST_SVC_OP_LOG_PROBA
 
 
-def host_svc_kernel_code(kernel: String) raises -> Int:
-    """`svc_predict`'s kernel code. Was: door `_svc_machine`'s nested conditional."""
-    var code = 0 if kernel == "linear" else (1 if kernel == "poly" else (2 if kernel == "rbf" else (
+@always_inline
+def _kernel_code(kernel: String) -> Int:
+    """`svc_predict`'s kernel code, -1 for another name: the SVC and SVR doors' one nested conditional."""
+    return 0 if kernel == "linear" else (1 if kernel == "poly" else (2 if kernel == "rbf" else (
         3 if kernel == "sigmoid" else (4 if kernel == "precomputed" else -1))))
+
+
+def host_svc_kernel_code(kernel: String) raises -> Int:
+    """Was: door `_svc_machine`."""
+    var code = _kernel_code(kernel)
     if code < 0:
         raise Error("SVC kernel name is not recognized")
     return code
+
+
+def host_svr_kernel_code(kernel: String) raises -> Int:
+    """Was: door `host_svr_predict`."""
+    var code = _kernel_code(kernel)
+    if code < 0:
+        raise Error("SVR kernel name is not recognized")
+    return code
+
+
+def host_svr_check_machine(features: Int, count: Int, rows: Int) raises:
+    """Was: door `host_svr_predict` (it tests no `features < 1`: the width check before it compares X's width)."""
+    if count < 0 or count > _INDEX_BOUND // features or rows > _INDEX_BOUND // max(count, 1):
+        raise Error("SVR support dimensions exceed native indexing")
+
+
+def host_svr_check_coefficients(features: Int, count: Int) raises:
+    """Was: door `_svr_coefficients`."""
+    if features < 1 or count < 0 or count > _INDEX_BOUND // features:
+        raise Error("SVR support dimensions exceed native indexing")
+
+
+def host_svc_check_coefficients(features: Int, rows: Int) raises:
+    """coef_: (machines, features) fits the native indexing. Was: door `_svc_coefficients`."""
+    if features < 1 or rows < 1 or rows > _INDEX_BOUND // features:
+        raise Error("SVC coefficient dimensions exceed native indexing")
+
+
+def host_svc_check_support(features: Int, count: Int) raises:
+    """coef_: one machine's support block. Was: door `_svc_coefficients`'s per-machine test."""
+    if count < 0 or count > _INDEX_BOUND // features:
+        raise Error("SVC support dimensions exceed native indexing")
 
 
 def host_svc_check_machine(features: Int, count: Int, rows: Int) raises:

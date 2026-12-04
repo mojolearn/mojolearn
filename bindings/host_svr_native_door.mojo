@@ -25,6 +25,7 @@ from core.host_archive_impl import host_archive_support_bound
 from core.host_sparse_impl import host_sparse_uint64_bound
 from core.host_svr_impl import host_svr_bias, host_svr_indices
 from bindings.host_rest_keys_unpack import host_rest_keys
+from bindings.host_svc_run import host_svr_kernel_code, host_svr_check_machine, host_svr_check_coefficients
 from bindings.py_balanced import py_item
 
 
@@ -128,14 +129,10 @@ def host_svr_predict(model: PythonObject, fields: PythonObject, source: PythonOb
     var count = Int(py=py_item(fields, nk[].k_n_support_))
     if Int(py=x.shape[1]) != features:
         raise Error("SVR input width differs from fitted dimensions")
-    if count < 0 or count > 2147483647 // features or rows > 2147483647 // max(count, 1):
-        raise Error("SVR support dimensions exceed native indexing")
+    host_svr_check_machine(features, count, rows)  # RUN (bindings/host_svc_run.mojo)
     if not fitting:
         host_inference_feature_names(model, fields, context)
-    var kernel = String(py_item(fields, nk[].k__hp_kernel))
-    var code = 0 if kernel == "linear" else (1 if kernel == "poly" else (2 if kernel == "rbf" else (3 if kernel == "sigmoid" else (4 if kernel == "precomputed" else -1))))
-    if code < 0:
-        raise Error("SVR kernel name is not recognized")
+    var code = host_svr_kernel_code(String(py_item(fields, nk[].k__hp_kernel)))  # RUN
     var dual = PythonObject(None)
     var support = PythonObject(None)
     var columns = PythonObject(None)
@@ -181,8 +178,7 @@ def _svr_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
         raise Error("AttributeError: SVR coef_ is available only for kernel='linear'")
     var features = Int(py=py_item(fields, nk[].k_n_features_in_))
     var count = Int(py=py_item(fields, nk[].k_n_support_))
-    if features < 1 or count < 0 or count > 2147483647 // features:
-        raise Error("SVR support dimensions exceed native indexing")
+    host_svr_check_coefficients(features, count)  # RUN
     var out = host_archive_typed(Python.tuple(1, features), "<f4", py_item(context, nk[].k_output_context))
     if count > 0:
         var mode = py_get(fields, nk[].k_numeric_mode)

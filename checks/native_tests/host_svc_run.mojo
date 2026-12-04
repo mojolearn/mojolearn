@@ -7,7 +7,8 @@ from checks.native_tests.testsuite_cases import require
 from bindings.host_svc_run import (
     host_svc_op, host_svc_probability, host_svc_kernel_code, host_svc_check_machine, host_svc_check_classes,
     host_svc_check_decisions, host_svc_check_pair, host_svc_proba_mode, host_svc_decision_mode, host_svc_predict_mode,
-    host_svc_epilogue_plan, HOST_SVC_OP_OTHER, HOST_SVC_OP_PREDICT, HOST_SVC_OP_DECISION, HOST_SVC_OP_PROBA,
+    host_svc_epilogue_plan, host_svr_kernel_code, host_svr_check_machine, host_svr_check_coefficients,
+    host_svc_check_coefficients, host_svc_check_support, HOST_SVC_OP_OTHER, HOST_SVC_OP_PREDICT, HOST_SVC_OP_DECISION, HOST_SVC_OP_PROBA,
     HOST_SVC_OP_LOG_PROBA, HOST_SVC_I8, HOST_SVC_F4, HOST_SVC_F8,
 )
 
@@ -71,6 +72,32 @@ def test_bounds() raises:
     except error:
         refused = String(error) == "SVC pair class index exceeds fitted classes"
     require(refused, "host SVC refuses a pair past the classes")
+
+
+def test_svr_and_coefficients() raises:
+    require(host_svr_kernel_code("rbf") == 2 and host_svr_kernel_code("precomputed") == 4, "host SVR kernel codes")
+    var refused = False
+    try:
+        _ = host_svr_kernel_code("cosine")
+    except error:
+        refused = String(error) == "SVR kernel name is not recognized"
+    require(refused, "host SVR refuses an unknown kernel in its own words")
+    host_svr_check_machine(3, 0, 2147483647)
+    refused = False
+    try:
+        host_svr_check_machine(2, -1, 1)
+    except error:
+        refused = _refused_with("SVR support dimensions", String(error))
+    require(refused, "host SVR refuses a negative support count")
+    host_svr_check_coefficients(3, 4)
+    host_svc_check_coefficients(3, 2)
+    host_svc_check_support(3, 0)
+    refused = False
+    try:
+        host_svc_check_coefficients(3, 0)
+    except error:
+        refused = _refused_with("SVC coefficient dimensions", String(error))
+    require(refused, "host SVC coef_ refuses no machine")
 
 
 def test_epilogue_layouts() raises:

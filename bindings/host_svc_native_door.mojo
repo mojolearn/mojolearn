@@ -30,7 +30,7 @@ from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.host_svc_run import (
     host_svc_op, host_svc_probability, host_svc_kernel_code, host_svc_check_machine, host_svc_check_classes,
     host_svc_check_decisions, host_svc_check_pair, host_svc_proba_mode, host_svc_decision_mode, host_svc_predict_mode,
-    host_svc_epilogue_plan, HOST_SVC_OP_PREDICT, HOST_SVC_OP_DECISION, HOST_SVC_KERNEL_PRECOMPUTED, HOST_SVC_I8,
+    host_svc_epilogue_plan, host_svc_check_coefficients, host_svc_check_support, HOST_SVC_OP_PREDICT, HOST_SVC_OP_DECISION, HOST_SVC_KERNEL_PRECOMPUTED, HOST_SVC_I8,
     HOST_SVC_F4,
 )
 from bindings.py_balanced import py_item
@@ -339,13 +339,11 @@ def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var features = Int(py=py_item(fields, nk[].k_n_features_in_))
     var pairs = py_get(fields, nk[].k__pairs)
     var rows = 1 if pairs is None else len(pairs)
-    if features < 1 or rows < 1 or rows > 2147483647 // features:
-        raise Error("SVC coefficient dimensions exceed native indexing")
+    host_svc_check_coefficients(features, rows)  # RUN
     var out = host_archive_typed(Python.tuple(rows, features), "<f4", py_item(context, nk[].k_output_context))
     for i in range(rows):  # driver-loop: pair coefficient orientation matches the existing public property
         var count = Int(py=py_item(fields, nk[].k_n_support_)) if pairs is None else _svc_pair_count(pairs[i], context)
-        if count < 0 or count > 2147483647 // features:
-            raise Error("SVC support dimensions exceed native indexing")
+        host_svc_check_support(features, count)  # RUN
         if count == 0:
             continue
         # svc_dual_gemv_host_binding releases the GIL between rows. Fields
