@@ -112,9 +112,9 @@ def standard_bins(pos=None, dim=2, latlon=False, mesh_type="unstructured", field
     field_shape : None
         Must be None.
     max_dist : float or None, default None
-        Largest edge; None is half the diagonal of the points' bounding box.
+        Largest edge; None is a third of the diagonal of the points' bounding box.
     bin_no : int or None, default None
-        Number of bins; None is Sturges' rule ``ceil(log2(n_points)) + 1``.
+        Number of bins; None is GSTools' Sturges rule ``ceil(2 log2(n_points) + 1)``.
     device : {None, 'gpu', 'cpu'}, default None
         Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every
         device returns the same float32 edges.

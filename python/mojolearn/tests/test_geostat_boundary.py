@@ -51,10 +51,10 @@ def test_vario_estimate_refuses_nan_and_lengths():
 
 def test_standard_bins_hand_values():
     assert list(np.asarray(mojolearn.standard_bins(max_dist=2.0, bin_no=2))) == [0.0, 1.0, 2.0]
-    # 8 points: Sturges' rule ceil(log2 8) + 1 = 4 bins; half the box diagonal of a 3 x 4 box is 2.5
+    # 8 points: GSTools' Sturges rule ceil(2 log2 8 + 1) = 7 bins; a third of the 3 x 4 box's diagonal is 5 / 3
     pos = [[0.0, 3.0, 0.0, 3.0, 1.0, 1.0, 2.0, 2.0], [0.0, 4.0, 4.0, 0.0, 1.0, 2.0, 1.0, 2.0]]
     edges = np.asarray(mojolearn.standard_bins(pos))
-    assert edges.shape == (5,) and edges[-1] == 2.5
+    assert edges.shape == (8,) and edges[-1] == np.float32(5.0 / 3.0)
 
 
 def test_variogram_model_defaults_and_eval():

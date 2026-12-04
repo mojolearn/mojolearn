@@ -1744,6 +1744,8 @@ LANE_REVISIONS = {
     "fn-statespace-kf": "statespace-sqrt-filter-1",
     "fn-statespace-nl": "statespace-sqrt-filter-1",
     "fn-statespace-uc": "statespace-sqrt-filter-1",
+    # lane oracle-G2b (2026-12-04): standard_bins follows GSTools 1.5 (a third of the box diagonal, Sturges over pairs)
+    "fn-geostat-variogram": "oracle-gstools-bins-1",
     # lane oracle-framework (2026-12-04): the Earth rotation angle keeps the half turn of a half-whole jd_day
     # (before: lane astro-precision, geodetic -> local from angle differences, ENU -> geodetic corrected)
     "fn-astro-frames": "oracle-era-half-day-1",
@@ -2189,6 +2191,10 @@ NON_SIZE_REVISIONS = {
     "fn-statespace-uc": ("2026-12-04 (lane fix-statespace-sqrt, orchestrator): the structural smoother's filter and "
                          "RTS pass carry the Cholesky factor (square-root form, statespace/kalman.mojo) from the 1e6 "
                          "approximate diffuse start; the smoothed states and covariances move"),
+    "fn-geostat-variogram": ("2026-12-04 (lane oracle-G2b): standard_bins follows GSTools 1.5's standard_bins: "
+                             "max_dist defaults to a third of the bounding-box diagonal (was half) and bin_no to "
+                             "ceil(2 log2 n + 1) (was ceil(log2 n) + 1); the bins part and the default-binned iso "
+                             "part move (geostat/items.mojo bins_finish_item, bindings/geostat_door.mojo _bins)"),
     "fn-astro-frames": ("2026-12-04 (lane oracle-framework): earth_rotation_angle adds the half turn a half-whole "
                         "jd_day leaves (1.00273781191135448 d = d + rate d; the angle was pi off at every midnight "
                         "day, astro/geodesy.mojo earth_rotation_angle); the era part and the eci part (it rotates by "
