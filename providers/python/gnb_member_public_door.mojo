@@ -168,7 +168,7 @@ def _gnb_same_words(held: List[Float64], words: List[Float64]) -> Bool:
 
 
 def _gnb_plan(model: PythonObject, mode: PythonObject, context: PythonObject, var words: List[Float64],
-    mut route_pins: PythonObject) raises -> MemberPlan:
+    mut route_pins: PythonObject, kind: Int = NB_KIND_GAUSSIAN) raises -> MemberPlan:
     """The member plan of the image `mode` selects: the held state's plan
     when it was made in this route context for the same mode (a refit or an
     import resolves nothing), else resolved ONCE here (`cls_selection` and the
@@ -184,7 +184,7 @@ def _gnb_plan(model: PythonObject, mode: PythonObject, context: PythonObject, va
         naive_bayes_member_route(model, mode, context, owner)
         plan = owner.plan.copy()
         plan.family = MEMBER_FAMILY_NAIVE_BAYES
-        plan.kind = NB_KIND_GAUSSIAN
+        plan.kind = kind
         plan.member = member_resolve_family(MEMBER_FAMILY_NAIVE_BAYES, plan.route)
         route_pins = owner.pins
     plan.params = words^

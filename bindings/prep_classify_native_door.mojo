@@ -19,9 +19,8 @@ from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
-from bindings.py_typed_call import py_call_typed
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_address, classical_wrap_array, classical_typed, classical_dtype_str, classical_c_order
+from bindings.classical_arrays_door import classical_address, classical_wrap_array, classical_typed
 from bindings.prep_lda_admission_door import (
     lda_native_fields, lda_native_labels, lda_native_context, lda_native_initialize,
     lda_native_get_params, lda_native_set_params, lda_require_fitted,
@@ -38,29 +37,28 @@ from bindings.msel_fixed_owner_pack import fixed_owner_set_params
 from bindings.public_result_door import _public_result, _predict_result
 from bindings.scaler_route_unpack import scaler_route_context, scaler_route_clear
 from bindings.classical_labels_door import classical_encode_labels, classical_decode_labels, classical_score_from_codes
+from providers.python.dnb_member_public_door import dnb_public_fit, dnb_public_partial_fit, dnb_public_query
+from providers.python.cat_member_public_door import cat_public_fit, cat_public_partial_fit, cat_public_query
 from providers.python.gnb_member_public_door import (
-    nb_weights, gnb_public_fit, gnb_public_partial_fit, gnb_public_query,
+    gnb_public_fit, gnb_public_partial_fit, gnb_public_query,
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE,
 )
 from bindings.x_prep_native_inputs_door import _values, _rows_fields
 from bindings.arena_cache_release_door import arena_cache_release_operation
-from bindings.prep_classify_prog_door import ClsProg, NONE, f32_array, i32_array, f32_input
+from bindings.prep_classify_prog_door import ClsProg, NONE, f32_array, f32_input
 from bindings.prep_classify_prog_run import (
-    cls_score_program, cls_tail_stages,
+    cls_score_program,
     ClsDaMode, cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program,
     cls_qda_fit_program,
-    ClsScore, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB, CLS_KIND_CAT, CLS_KIND_LDA, CLS_KIND_QDA,
-    ClsCounts, cls_dnb_counts, cls_dnb_params, cls_prior_stages, CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
-    cls_dnb_partial_program, cls_cat_count_program, cls_cat_categories, cls_cat_bounds,
-    cls_cat_table_program,
+    ClsScore, CLS_KIND_LDA, CLS_KIND_QDA,
 )
 from bindings.prep_classify_common_door import (
-    XIn, CsrIn, PartialCodes, cls_builtins, cls_name, cls_repr, cls_str, cls_kind, cls_mode, cls_requested_mode, cls_entry,
+    XIn, cls_builtins, cls_repr, cls_kind, cls_mode, cls_requested_mode, cls_entry,
     cls_vendor_used, cls_numeric_mode_used,
-    idn_int, classical_shared, check_fitted, check_width, cls_x2d, is_sparse, csr_input, csr_dense_x,
-    float_list, given_priors, cls_float, cls_da_mode, nb_alpha,
+    idn_int, classical_shared, check_fitted, check_width, cls_x2d, is_sparse,
+    given_priors, cls_float, cls_da_mode,
     da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
-    nb_onepass, encode_y, partial_codes, partial_labels, own_partial_labels, partial_refuse,
+    encode_y,
     IDN_NB_CSR, idn_fam, IDN_CLASS_ONEPASS, gnb_refuse,
 )
 from bindings.prep_keys_unpack import (
@@ -75,11 +73,8 @@ from bindings.py_balanced import py_item
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
-comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 # x_prep stage codes (_expansion_prep._OPS).
-comptime OP_ADD_ARRAYS = 90
 comptime OP_P2M_RGATHER = 204
 # What a scoring program reads back.
 comptime W_PREDICT = 1
@@ -143,33 +138,9 @@ def _attr(fields: PythonObject, name: String, context: PythonObject) raises -> P
 
 def _score_attrs(kind: String, fields: PythonObject, K: Int, context: PythonObject) raises -> ScoreAttrs:
     """The subclass's fitted blocks for its `_jll_stages`, read once per
-    scoring operation."""
+    scoring operation (CategoricalNB and the discriminant analyses)."""
     var nk = prep_keys()
-    if kind == "mnb":
-        var attrs = ScoreAttrs(CLS_KIND_MNB)
-        attrs.a = _attr(fields, "feature_log_prob_", context)
-        attrs.b = _attr(fields, "class_log_prior_", context)
-        return attrs^
-    if kind == "bnb":
-        var attrs = ScoreAttrs(CLS_KIND_BNB)
-        if py_item(fields, nk[].k_binarize) is not None:
-            attrs.has_threshold = True
-            attrs.threshold = cls_float(py_item(fields, nk[].k_binarize))
-        attrs.a = _attr(fields, "_w", context)
-        attrs.b = _attr(fields, "_bias", context)
-        return attrs^
-    if kind == "cnb":
-        var attrs = ScoreAttrs(CLS_KIND_CNB)
-        attrs.a = _attr(fields, "feature_log_prob_", context)
-        if K == 1:
-            attrs.b = _attr(fields, "class_log_prior_", context)
-        return attrs^
-    if kind == "cat":
-        var attrs = ScoreAttrs(CLS_KIND_CAT)
-        attrs.a = _attr(fields, "_flp", context)
-        attrs.b = _attr(fields, "class_log_prior_", context)
-        attrs.cmax = Int(py=py_item(fields, nk[].k__cmax))
-        return attrs^
+    # The naive Bayes kinds score over their member (waves 4h-4j).
     if kind == "lda":
         var attrs = ScoreAttrs(CLS_KIND_LDA)
         attrs.a = _attr(fields, "_coef", context)
@@ -185,55 +156,6 @@ def _score_attrs(kind: String, fields: PythonObject, K: Int, context: PythonObje
 def _proba64_on(mode: PythonObject, context: PythonObject) raises -> Bool:
     """`_proba64_on`: the binding exports x_prep_proba64."""
     return cls_entry(mode, "x_prep_proba64", context) is not None
-
-
-def _tail(mut pr: ClsProg, fields: PythonObject, kind: String, mode: PythonObject, n: Int, d: Int, K: Int,
-          jll: Int, want: Int, chk: Int, context: PythonObject) raises -> ClsScore:
-    """`_score_tail` over scores the caller staged at `jll` (the CSR
-    route): the typed tail stages, the run, the input refusals."""
-    var p64 = (want & W_PROBA) != 0 and _proba64_on(mode, context)
-    var o = cls_tail_stages(pr.program, n, d, K, jll, want, p64, False, chk)
-    pr.run(mode, context)
-    _score_refusals(pr, fields, kind, d, chk, context)
-    return o
-
-
-def _ncat_address(fields: PythonObject, d: Int, mut store: List[Int64], context: PythonObject) raises -> Int:
-    """The address of the fitted n_categories_ as `d` int64 words: the field's own words when it is a C-order int64
-    vector of `d` entries (every fit's and load's), else `store` filled with its values once (an assigned or restored
-    field of another integer dtype, a strided view or a list). Before (edge-hunt-classical round 2, 2026-12-02) the
-    field's address was read as int64 words whatever its dtype, layout or length: an int32 or strided n_categories_
-    was misread, a short one read past its end."""
-    var nk = prep_keys()
-    var value = py_item(fields, nk[].k_n_categories_)
-    if py_type(value) is not cls_builtins().list and py_type(value) is not cls_builtins().tuple:
-        if (classical_dtype_str(value, context) == "<i8" and Int(py=value.ndim) == 1 and Int(py=value.size) == d
-                and classical_c_order(value, context)):
-            return Int(py=classical_address(value))
-    var counts = _int_list(value, context)
-    if len(counts) != d:
-        raise Error("ValueError: mojolearn: CategoricalNB n_categories_ has " + String(len(counts)) + " entries for "
-                    + String(d) + " features")
-    store = List[Int64](length=d, fill=Int64(0))
-    for j in range(d):  # driver-loop: over the feature columns (model structure)
-        store[j] = Int64(counts[j])
-    return Int(store.unsafe_ptr())
-
-
-def _score_refusals(pr: ClsProg, fields: PythonObject, kind: String, d: Int, st: Int, context: PythonObject) raises:
-    """CategoricalNB's `_score_refusals`: a category index outside the fitted range."""
-    var nk = prep_keys()
-    if kind != "cat" or st == NONE:
-        return
-    var ncat_store = List[Int64]()
-    var ncat = I64P(unsafe_from_address=_ncat_address(fields, d, ncat_store, context))
-    for j in range(d):  # driver-loop: over the feature columns' fitted category counts
-        if pr.value(st + 3 * d + j) < 0:
-            raise Error("IndexError: mojolearn: CategoricalNB got a category index outside the fitted range")
-    for j in range(d):  # driver-loop: over the feature columns' fitted category counts
-        if Int(pr.value(st + 4 * d + j)) >= Int(ncat[j]):
-            raise Error("IndexError: mojolearn: CategoricalNB got a category index outside the fitted range")
-    _ = ncat_store^  # the words `ncat` reads when the field was copied: alive past the last read
 
 
 def _csr_ready(kind: String, context: PythonObject) raises -> Bool:
@@ -268,92 +190,36 @@ def _csr_route_ready(context: PythonObject) raises -> Bool:
 
 
 def _base_scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind: String, X: PythonObject,
-                 want: Int, csr: CsrIn, has_csr: Bool, context: PythonObject, pair: Bool = False) raises -> ClsScore:
-    """`_Classifier._scores` (`csr`: the IDENTICAL CSR scoring's fallback).
-    UNPACK: X, the fitted blocks, the image's float64-probability word. The
-    program is the typed `cls_score_program`. `pair`:
-    QuadraticDiscriminantAnalysis' two-class decision function, the second
-    score minus the first, staged over the scores in this program."""
+                 want: Int, context: PythonObject, pair: Bool = False) raises -> ClsScore:
+    """`_Classifier._scores`. UNPACK: X, the fitted blocks, the image's
+    float64-probability word. The program is the typed `cls_score_program`.
+    `pair`: QuadraticDiscriminantAnalysis' two-class decision function, the
+    second score minus the first, staged over the scores in this program.
+    (The discrete naive Bayes CSR route and its dense fallback moved into
+    the NaiveBayes member, lane typed-core-L2 wave 4i.)"""
     var nk = prep_keys()
     var mode = py_item(fields, nk[].k_numeric_mode_)
-    var xo = csr_dense_x(pr, csr, mode, context) if has_csr else NONE
-    var n = csr.n
-    var d = csr.d
-    var x_owner = PythonObject(None)
-    if xo == NONE:
-        var arr = cls_x2d(py_call(X.toarray) if has_csr else X, context)
-        check_width(model, fields, arr.d)
-        n = arr.n
-        d = arr.d
-        x_owner = arr.value
+    var arr = cls_x2d(X, context)
+    check_width(model, fields, arr.d)
+    var n = arr.n
+    var d = arr.d
     var K = _n_classes(fields)
     var attrs = _score_attrs(kind, fields, K, context)
     var p64 = (want & W_PROBA) != 0 and _proba64_on(mode, context)
-    var o = cls_score_program(pr.program, attrs.kind, xo, n, d, K, attrs.words(0), attrs.words(1), attrs.words(2),
+    var o = cls_score_program(pr.program, attrs.kind, NONE, n, d, K, attrs.words(0), attrs.words(1), attrs.words(2),
                               want, p64, pair, attrs.has_threshold,
                               attrs.threshold, attrs.cmax)
-    if xo == NONE:
-        pr.own(x_owner)
+    pr.own(arr.value)
     attrs.own(pr)
     pr.run(mode, context)
-    _score_refusals(pr, fields, kind, d, o.chk, context)
     return o
-
-
-def _no_csr(context: PythonObject) raises -> CsrIn:
-    return CsrIn(PythonObject(None), PythonObject(None), PythonObject(None), 0, 0, 0)
 
 
 def _scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, want: Int,
             context: PythonObject) raises -> ClsScore:
-    """`_scores` with `_DiscreteNB._scores`' CSR route."""
-    var nk = prep_keys()
+    """`_scores` of CategoricalNB and the discriminant analyses."""
     check_fitted(model, fields)
-    if not (is_sparse(X) and _csr_ready(kind, context)):
-        return _base_scores(pr, model, fields, kind, X, want, _no_csr(context), False, context)
-    var csr = csr_input(X, context)
-    var n = csr.n
-    var d = csr.d
-    if py_type(py_item(fields, nk[].k_n_features_in_)) is not cls_builtins().int or d != Int(py=py_item(fields, nk[].k_n_features_in_)):
-        raise Error("mojolearn: X has " + String(d) + " features, but " + cls_name(model) + " was fitted with " + cls_str(py_item(fields, nk[].k_n_features_in_)))
-    var K = _n_classes(fields)
-    var mode = py_item(fields, nk[].k_numeric_mode_)
-    var jll_csr = cls_entry(mode, "x_prep_nb_csr_jll", context)
-    if jll_csr is None:
-        raise Error("RuntimeError: the numeric mode's binding has no x_prep_nb_csr_jll")
-    var jll_h = classical_typed(Python.tuple(n, K), "<f4", py_item(context, nk[].k_output_context))
-    var flp = f32_input(py_item(fields, nk[].k_feature_log_prob_), context)
-    var bias = PythonObject(0)
-    var bias_keep = PythonObject(None)
-    if kind == "mnb" or K == 1:
-        bias_keep = f32_input(py_item(fields, nk[].k_class_log_prior_), context)
-        bias = classical_address(bias_keep)
-        _ = bias_keep  # keep the Python object alive through the native call above
-    var dims = Python.list(n, d, K, csr.nnz)
-    if String(mode) == "identical":
-        # the dense chain without its zero terms; a row whose columns do not
-        # ascend strictly takes the dense program, its block built on the device
-        var flag = i32_array(1, context)
-        _ = py_call_typed(jll_csr, classical_address(csr.indptr), classical_address(csr.indices), classical_address(csr.data),
-                          classical_address(flp), bias, dims, classical_address(jll_h), classical_address(flag))
-        _ = flag  # keep the Python object alive through the native call above
-        _ = flp  # keep the Python object alive through the native call above
-        _ = jll_h  # keep the Python object alive through the native call above
-        if Int(I32P(unsafe_from_address=Int(py=classical_address(flag)))[0]) != 0:
-            return _base_scores(pr, model, fields, kind, X, want, csr, True, context)
-        _ = flag  # keep the Python object alive through the native calls above
-    else:
-        _ = py_call_typed(jll_csr, classical_address(csr.indptr), classical_address(csr.indices), classical_address(csr.data),
-                          classical_address(flp), bias, dims, classical_address(jll_h))
-        _ = csr  # read by address inside the call above: named again so it outlives it (lane lastuse-addr-arg)
-        _ = flp  # keep the Python object alive through the native call above
-        _ = jll_h  # keep the Python object alive through the native call above
-    _ = bias_keep^
-    var z = pr.alloc(n * K)
-    var jll = pr.alloc(n * K)
-    var h = pr.put(jll_h)
-    pr.stage(OP_ADD_ARRAYS, n * K, h, z, jll)
-    return _tail(pr, fields, kind, mode, n, d, K, jll, want, NONE, context)
+    return _base_scores(pr, model, fields, kind, X, want, context)
 
 
 def _predict(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -428,21 +294,11 @@ def _decision_function(model: PythonObject, fields: PythonObject, kind: String, 
     # QDA's two-class answer: the difference of the two scores, staged over
     # the scores where they are in the scoring program (the matmul stage and
     # the words the second program used to run over a downloaded block).
-    var o = _base_scores(pr, model, fields, kind, X, 0, _no_csr(context), False, context, True)
+    var o = _base_scores(pr, model, fields, kind, X, 0, context, True)
     return pr.get(o.am, o.n, 0, context)
 
 
 # ---------------------------------------------------------------- GaussianNB
-
-
-def _prev_block(fields: PythonObject, name: String, mut words: List[Int], mut owners: List[PythonObject],
-                context: PythonObject) raises:
-    """UNPACK of one stored fitted block a partial_fit merges into: its
-    admitted float32 buffer (`_Prog.put`'s admission) appended to `owners`
-    and its word count to `words`."""
-    var value = f32_input(fields[PythonObject(name)], context)
-    words.append(Int(py=value.size))
-    owners.append(value)
 
 
 # Moved (not an experiment, no tombstone): GaussianNB's fit, partial_fit and scoring run over its member,
@@ -452,267 +308,11 @@ def _prev_block(fields: PythonObject, name: String, mut words: List[Int], mut ow
 
 
 # ---------------------------------------------------------------- discrete naive Bayes
-
-
-@fieldwise_init
-struct Counts(Copyable, Movable):
-    """`_fit_counts`' program offsets (pr, mode, n, d, K, st, cnt, fc, clp)."""
-    var mode: PythonObject
-    var n: Int
-    var d: Int
-    var K: Int
-    var st: Int
-    var cnt: Int
-    var fc: Int
-    var clp: Int
-
-
-def _check_alpha(model: PythonObject, fields: PythonObject, context: PythonObject) raises:
-    _ = nb_alpha(fields, cls_name(model), context)
-
-
-struct DnbPrior(Movable):
-    """UNPACK of the class prior of a discrete naive Bayes fit: the typed
-    choice word and the checked `class_prior` list (empty unless given)."""
-    var choice: Int
-    var priors: List[Float64]
-
-    def __init__(out self, choice: Int, var priors: List[Float64]):
-        self.choice = choice
-        self.priors = priors^
-
-
-def _dnb_prior(fields: PythonObject, K: Int, who: String, context: PythonObject) raises -> DnbPrior:
-    var nk = prep_keys()
-    var given = py_get(fields, nk[].k_class_prior)
-    if given is not None:
-        return DnbPrior(CLS_PRIOR_GIVEN, given_priors(given, K, who, False, context))
-    if Bool(py=py_item(fields, nk[].k_fit_prior)):
-        return DnbPrior(CLS_PRIOR_FIT, List[Float64]())
-    return DnbPrior(CLS_PRIOR_UNIFORM, List[Float64]())
-
-
-def _prior_stages(mut pr: ClsProg, model: PythonObject, fields: PythonObject, K: Int, cnt: Int, clp: Int,
-                  context: PythonObject) raises:
-    """`_DiscreteNB._prior_stages`: UNPACK of the prior, the typed stages
-    (`cls_prior_stages`)."""
-    var prior = _dnb_prior(fields, K, cls_name(model), context)
-    cls_prior_stages(pr.program, prior.choice, prior.priors, K, cnt, clp)
-
-
-def _kind_word(kind: String) -> Int:
-    if kind == "mnb":
-        return CLS_KIND_MNB
-    if kind == "bnb":
-        return CLS_KIND_BNB
-    return CLS_KIND_CNB
-
-
-def _binarize(kind: String, fields: PythonObject) raises -> PythonObject:
-    var nk = prep_keys()
-    if kind != "bnb":
-        return PythonObject(None)
-    return py_item(fields, nk[].k_binarize)
-
-
-def _fit_counts(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind: String, X: PythonObject,
-                y: PythonObject, binarize: PythonObject, sample_weight: PythonObject, csr: CsrIn, has_csr: Bool,
-                context: PythonObject) raises -> Counts:
-    """`_DiscreteNB._fit_counts`. UNPACK: X (or the block the CSR arrays
-    build on the device), the class codes, the weights, the threshold, the
-    prior, the image's one-pass word. The stages are the typed
-    `cls_dnb_counts`; the owners follow in its record order."""
-    var mode = cls_mode(context)
-    var xo = csr_dense_x(pr, csr, mode, context) if has_csr else NONE
-    var n = csr.n
-    var d = csr.d
-    var x_owner = PythonObject(None)
-    if xo == NONE:
-        var arr = cls_x2d(py_call(X.toarray) if has_csr else X, context)
-        n = arr.n
-        d = arr.d
-        x_owner = arr.value
-    var codes = encode_y(model, fields, y, n, context)
-    var K = _n_classes(fields)
-    var w = nb_weights(sample_weight, n, context)
-    var has_threshold = binarize is not None
-    var threshold = cls_float(binarize) if has_threshold else 0.0
-    var prior = _dnb_prior(fields, K, cls_name(model), context)
-    var c = cls_dnb_counts(pr.program, _kind_word(kind), xo, n, d, K, w is not None, has_threshold, threshold,
-                           nb_onepass(mode, context), prior.choice, prior.priors)
-    if xo == NONE:
-        pr.own(x_owner)
-    if w is not None:
-        pr.own(w)
-    pr.own(codes)
-    return Counts(mode, n, d, K, c.st, c.cnt, c.fc, c.clp)
-
-
-def _fit_counts_csr(mut pr: ClsProg, model: PythonObject, fields: PythonObject, csr: CsrIn, y: PythonObject,
-                    mut done: Bool, context: PythonObject) raises -> Counts:
-    """`_DiscreteNB._fit_counts_csr`; `done` False: IDENTICAL refused the
-    rows (the caller runs the dense program)."""
-    var nk = prep_keys()
-    var n = csr.n
-    var d = csr.d
-    var codes = encode_y(model, fields, y, n, context)
-    var K = _n_classes(fields)
-    var mode = cls_mode(context)
-    var fit_csr = cls_entry(mode, "x_prep_nb_csr_fit", context)
-    if fit_csr is None:
-        raise Error("RuntimeError: the numeric mode's binding has no x_prep_nb_csr_fit")
-    var fc = classical_typed(Python.tuple(K, d), "<f4", py_item(context, nk[].k_output_context))
-    var cnt = classical_typed(Python.tuple(K), "<f4", py_item(context, nk[].k_output_context))
-    var flag = i32_array(1, context)
-    _ = py_call_typed(fit_csr, classical_address(csr.indptr), classical_address(csr.indices), classical_address(csr.data),
-                      classical_address(codes), Python.list(n, d, K, csr.nnz),
-                      classical_address(fc), classical_address(cnt), classical_address(flag))
-    _ = codes  # keep the Python object alive through the native call above
-    _ = flag  # keep the Python object alive through the native call above
-    _ = cnt  # keep the Python object alive through the native call above
-    _ = fc  # keep the Python object alive through the native call above
-    var level = Int(I32P(unsafe_from_address=Int(py=classical_address(flag)))[0])
-    _ = flag  # keep the Python object alive through the native call above
-    if String(mode) == "identical":
-        # x_prep/fastnb_csr.mojo: 2 a negative value; 1 a value the CSR route
-        # does not take (the caller runs the dense program)
-        if level == 1:
-            done = False
-            return Counts(mode, n, d, K, 0, 0, 0, 0)
-        _ = flag  # keep the Python object alive through the native calls above
-        level = 1 if level == 2 else 0
-        _ = flag  # keep the Python object alive through the native call above
-    if level != 0:
-        raise Error("mojolearn: Negative values in data passed to " + cls_name(model) + " (input X)")
-    _ = flag  # keep the Python object alive through the native calls above
-    var st = pr.alloc(6 * d)
-    var z = pr.alloc(K * d)
-    var cnt_o = pr.alloc(K)
-    var fc_o = pr.alloc(K * d)
-    var clp = pr.alloc(K)
-    var co = pr.put(cnt)
-    pr.stage(OP_ADD_ARRAYS, K, co, z, cnt_o)
-    var fo = pr.put(fc)
-    pr.stage(OP_ADD_ARRAYS, K * d, fo, z, fc_o)
-    _prior_stages(pr, model, fields, K, cnt_o, clp, context)
-    done = True
-    return Counts(mode, n, d, K, st, cnt_o, fc_o, clp)
-
-
-def _check_nonnegative(pr: ClsProg, st: Int, d: Int, who: String) raises:
-    for j in range(d):  # driver-loop: over the per-column minimum statistics (feature count)
-        if pr.value(st + 3 * d + j) < 0:
-            raise Error("mojolearn: Negative values in data passed to " + who)
-
-
-def _params(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind: String, c: Counts, neg: Int,
-            pc: PartialCodes, context: PythonObject) raises -> PythonObject:
-    """The subclass's `_params`: its parameter stage, the run, the refusals,
-    the fitted attributes (`_finish_counts`)."""
-    var nk = prep_keys()
-    var K = c.K
-    var d = c.d
-    var norm = kind == "cnb" and Bool(py=py_item(fields, nk[].k_norm))
-    var o = cls_dnb_params(pr.program, _kind_word(kind), ClsCounts(c.n, d, K, c.st, c.cnt, c.fc, c.clp),
-                           nb_alpha(fields, cls_name(model), context), norm)
-    var flp = o.flp
-    var w = o.w
-    var bias = o.bias
-    pr.run(c.mode, context)
-    partial_refuse(pr, neg, fields, pc, context)
-    if kind == "mnb":
-        _check_nonnegative(pr, c.st, d, "MultinomialNB (input X)")
-    elif kind == "cnb":
-        _check_nonnegative(pr, c.st, d, "ComplementNB (input X)")
-    _set(fields, "class_count_", pr.get(c.cnt, K, 0, context))
-    _set(fields, "feature_count_", pr.get(c.fc, K, d, context))
-    _set(fields, "class_log_prior_", pr.get(c.clp, K, 0, context))
-    _set(fields, "numeric_mode_", c.mode)
-    _set(fields, "n_features_in_", PythonObject(d))
-    _set(fields, "feature_log_prob_", pr.get(flp, K, d, context))
-    if kind == "bnb":
-        _set(fields, "_w", pr.get(w, K, d, context))
-        _set(fields, "_bias", pr.get(bias, K, 0, context))
-    return model
-
-
-def _no_partial() -> PartialCodes:
-    return PartialCodes(False, False, PythonObject(None), PythonObject(None), 0, 0, PythonObject(None), PythonObject(None))
-
-
-def _dnb_fit(model: PythonObject, fields: PythonObject, kind: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_DiscreteNB.fit`."""
-    _check_alpha(model, fields, context)
-    var X = args[0]
-    var y = args[1]
-    var sample_weight = args[2]
-    var binarize = _binarize(kind, fields)
-    if sample_weight is None and is_sparse(X) and _csr_ready(kind, context):
-        var csr = csr_input(X, context)
-        var pc_ = ClsProg(model)
-        var done = False
-        var cc = _fit_counts_csr(pc_, model, fields, csr, y, done, context)
-        if done:
-            return _params(pc_, model, fields, kind, cc, NONE, _no_partial(), context)
-        # IDENTICAL only: the dense program, its block built on the device
-        # from the CSR arrays (lane idn-all)
-        var q = ClsProg(model)
-        var cq = _fit_counts(q, model, fields, kind, X, y, binarize, PythonObject(None), csr, True, context)
-        return _params(q, model, fields, kind, cq, NONE, _no_partial(), context)
-    var pr = ClsProg(model)
-    var c = _fit_counts(pr, model, fields, kind, X, y, binarize, sample_weight, _no_csr(context), False, context)
-    return _params(pr, model, fields, kind, c, NONE, _no_partial(), context)
-
-
-def _dnb_partial_fit(model: PythonObject, fields: PythonObject, kind: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_DiscreteNB.partial_fit`. UNPACK: X, the batch's labels, the weights,
-    the threshold, the previous counts, the prior, the image's one-pass
-    word. RUN: the typed counts (`cls_dnb_partial_program`) and parameter
-    stage through `ClsProg.run`. PACK: `_params`' refusals and attributes."""
-    var nk = prep_keys()
-    _check_alpha(model, fields, context)
-    var arr = cls_x2d(args[0], context)
-    var n = arr.n
-    var d = arr.d
-    var pc = partial_codes(model, fields, args[1], args[2], n, context)
-    var K = _n_classes(fields)
-    var mode = cls_mode(context)
-    if not pc.first:
-        check_width(model, fields, d)
-        mode = py_item(fields, nk[].k_numeric_mode_)
-    var w = nb_weights(args[3], n, context)
-    var onepass = nb_onepass(mode, context)
-    var binarize = _binarize(kind, fields)
-    var has_threshold = binarize is not None
-    var threshold = cls_float(binarize) if has_threshold else 0.0
-    var labels = partial_labels(pc)
-    var prev = List[Int]()
-    var prev_owners = List[PythonObject]()
-    if not pc.first:
-        _prev_block(fields, "class_count_", prev, prev_owners, context)
-        _prev_block(fields, "feature_count_", prev, prev_owners, context)
-    var prior = _dnb_prior(fields, K, cls_name(model), context)
-    var pr = ClsProg(model)
-    var o = cls_dnb_partial_program(pr.program, _kind_word(kind), n, d, K, labels, w is not None, has_threshold,
-                                    threshold, onepass, prev, prior.choice, prior.priors)
-    pr.own(arr.value)
-    if w is not None:
-        pr.own(w)
-    own_partial_labels(pr, pc)
-    for i in range(len(prev_owners)):  # driver-loop: over the two count blocks added to
-        pr.own(prev_owners[i])
-    var c = o.counts
-    return _params(pr, model, fields, kind, Counts(mode, n, d, K, c.st, c.cnt, c.fc, c.clp), o.neg, pc, context)
-
-
-# ---------------------------------------------------------------- CategoricalNB
-
-
-def _resident_enter(context: PythonObject) raises -> PythonObject:
-    """`with _arena_io.resident():` entered natively (the scope's own native
-    enter): the two programs share their big inputs' device copies."""
-    var nk = prep_keys()
-    return resident_enter_min(context, py_item(context, nk[].k_resident_min_words))
+# Moved (not an experiment, no tombstone): MultinomialNB / BernoulliNB / ComplementNB fit, partial_fit, scoring
+# and their CSR route run over the NaiveBayes member, providers/python/dnb_member_public_door.mojo (lane
+# typed-core-L2, wave 4i). The door's Counts, _prior_stages, _kind_word, _binarize, _fit_counts, _fit_counts_csr,
+# _check_nonnegative, _params, _no_partial, _dnb_fit, _dnb_partial_fit, _tail, _no_csr, the CSR branch of _scores
+# and the mnb / bnb / cnb reads of _score_attrs are recoverable at the parent of the commit that removed them.
 
 
 def resident_enter_min(context: PythonObject, min_words: PythonObject) raises -> PythonObject:
@@ -734,152 +334,11 @@ def _resident_exit(scope: PythonObject, context: PythonObject) raises:
     _ = arena_cache_release_operation(scope, "scope_exit", Python.tuple(PythonObject(None), PythonObject(None), PythonObject(None)), py_item(py_item(context, nk[].k_arena_io_fields), nk[].k__ROWS_CONTEXT))
 
 
-def _int_list(values: PythonObject, context: PythonObject) raises -> List[Int]:
-    var out = List[Int]()
-    var floats = float_list(values, context)
-    for i in range(len(floats)):  # driver-loop: over a user parameter list (feature-count sized)
-        out.append(Int(floats[i]))
-    return out^
-
-
-def _cat_blocks(pr: ClsProg, off: Int, d: Int, K: Int, cmax: Int, ncat: List[Int], context: PythonObject) raises -> PythonObject:
-    """Per feature j, the (K, ncat[j]) float32 block of the (d, K, cmax) table."""
-    var nk = prep_keys()
-    var out = Python.list()
-    for j in range(d):  # driver-loop: over the feature columns (model structure)
-        var block = classical_typed(Python.tuple(K, ncat[j]), "<f4", py_item(context, nk[].k_output_context)) if ncat[j] > 0 else classical_wrap_array(native_array_empty("f"), Python.tuple(K, 0), "<f4", "C", py_item(context, nk[].k_output_context))
-        if ncat[j] > 0:
-            var dest = F32P(unsafe_from_address=Int(py=classical_address(block)))
-            _ = block  # keep the Python object alive through the native call above
-            for k in range(K):  # driver-loop: over the classes (model structure)
-                unsafe_memcpy(dest=dest + k * ncat[j], src=F32P(unsafe_from_address=pr.base) + off + (j * K + k) * cmax, count=ncat[j])
-                _ = block  # keep the Python object alive through the native call above
-        _ = py_call(out.append, block)
-    return out
-
-
-def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: PartialCodes, w: PythonObject,
-                      mode: PythonObject, merge: Bool, context: PythonObject) raises -> PythonObject:
-    """CategoricalNB's fit (`merge`: partial_fit after the first call).
-    UNPACK: the labels, the prior, the previous class_count_. RUN: the typed
-    first program (`cls_cat_count_program`) through `ClsProg.run`; the typed
-    category counts (`cls_cat_categories`, `cls_cat_bounds`, after the
-    UNPACK of `min_categories` and the previous n_categories_); the typed
-    second program (`cls_cat_table_program`). PACK: the fitted attributes."""
-    var nk = prep_keys()
-    var n = arr.n
-    var d = arr.d
-    var K = _n_classes(fields)
-    var labels = partial_labels(pc)
-    var weighted = w is not None
-    var prev_words = List[Int]()
-    var prev_owners = List[PythonObject]()
-    if merge:
-        _prev_block(fields, "class_count_", prev_words, prev_owners, context)
-    var prior = _dnb_prior(fields, K, "CategoricalNB", context)
-    # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
-    var pr = ClsProg(model)
-    var o = cls_cat_count_program(pr.program, n, d, K, labels, weighted, prev_words[0] if merge else 0, merge,
-                                  prior.choice, prior.priors)
-    pr.own(arr.value)
-    own_partial_labels(pr, pc)
-    if weighted:
-        pr.own(w)
-    if merge:
-        pr.own(prev_owners[0])
-    pr.run(mode, context)
-    partial_refuse(pr, o.neg, fields, pc, context)
-    var ncat = cls_cat_categories(pr.base, o.st, d)
-    var mc = py_item(fields, nk[].k_min_categories)
-    var has_min = mc is not None
-    var mins = List[Int]()
-    if has_min:
-        if Bool(py=py_call(cls_builtins().isinstance, mc, py_item(context, nk[].k_integral_type))):
-            mins = List[Int](length=d, fill=Int(py=py_call(cls_builtins().int, mc)))
-        else:
-            mins = _int_list(mc, context)
-    var prev_ncat = List[Int]()
-    if merge:
-        var old_store = List[Int64]()
-        var old = I64P(unsafe_from_address=_ncat_address(fields, d, old_store, context))
-        for j in range(d):  # driver-loop: over the feature columns (model structure)
-            prev_ncat.append(Int(old[j]))
-        _ = old_store^  # alive past the last read of `old`
-    var cmax = cls_cat_bounds(ncat, has_min, mins, prev_ncat)
-    var class_count = pr.get(o.cnt, K, 0, context)
-    var prev_cmax = 0
-    var table_words = List[Int]()
-    var table_owners = List[PythonObject]()
-    if merge:
-        prev_cmax = Int(py=py_item(fields, nk[].k__cmax))
-        if prev_cmax > 0:
-            _prev_block(fields, "_cc", table_words, table_owners, context)
-    var q = ClsProg(model)
-    var t = cls_cat_table_program(q.program, n, d, K, labels, ncat, cmax, nb_alpha(fields, cls_name(model), context),
-                                  weighted, merge, prev_cmax, table_words[0] if len(table_words) > 0 else 0)
-    q.own(arr.value)
-    own_partial_labels(q, pc)
-    q.own(class_count)
-    if weighted:
-        q.own(w)
-    if len(table_owners) > 0:
-        q.own(table_owners[0])
-    q.run(mode, context)
-    partial_refuse(q, t.neg, fields, pc, context)
-    var words = d * K * cmax
-    _set(fields, "_cc", q.get(t.cc, words, 0, context))
-    _set(fields, "category_count_", _cat_blocks(q, t.cc, d, K, cmax, ncat, context))
-    var counts = classical_typed(Python.tuple(d), "<i8", py_item(context, nk[].k_output_context))
-    var cp = I64P(unsafe_from_address=Int(py=classical_address(counts)))
-    _ = counts  # keep the Python object alive through the native call above
-    for j in range(d):  # driver-loop: over the feature columns (model structure)
-        cp[j] = Int64(ncat[j])
-        _ = counts  # keep the Python object alive through the native call above
-    _set(fields, "n_categories_", counts)
-    _set(fields, "_flp", q.get(t.flp, words, 0, context))
-    _set(fields, "_cmax", PythonObject(cmax))
-    _set(fields, "feature_log_prob_", _cat_blocks(q, t.flp, d, K, cmax, ncat, context))
-    _set(fields, "class_count_", class_count)
-    _set(fields, "class_log_prior_", pr.get(o.clp, K, 0, context))
-    _set(fields, "numeric_mode_", mode)
-    _set(fields, "n_features_in_", PythonObject(d))
-    return model
-
-
-def _cat_fit(model: PythonObject, fields: PythonObject, arr: XIn, pc: PartialCodes, sample_weight: PythonObject,
-             mode: PythonObject, merge: Bool, context: PythonObject) raises -> PythonObject:
-    var w = nb_weights(sample_weight, arr.n, context)
-    var scope = _resident_enter(context)
-    try:
-        var result = _cat_fit_programs(model, fields, arr, pc, w, mode, merge, context)
-        _resident_exit(scope, context)
-        return result
-    except error:
-        try:
-            _resident_exit(scope, context)
-        except ignored:
-            _ = ignored^
-        raise error^
-
-
-def _cat_fit_op(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    _check_alpha(model, fields, context)
-    var arr = cls_x2d(args[0], context)
-    var codes = encode_y(model, fields, args[1], arr.n, context)
-    var pc = PartialCodes(True, False, codes, PythonObject(None), 0, arr.n, PythonObject(None), PythonObject(None))
-    return _cat_fit(model, fields, arr, pc, args[2], cls_mode(context), False, context)
-
-
-def _cat_partial_fit(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = prep_keys()
-    _check_alpha(model, fields, context)
-    var arr = cls_x2d(args[0], context)
-    var pc = partial_codes(model, fields, args[1], args[2], arr.n, context)
-    if pc.first:
-        return _cat_fit(model, fields, arr, pc, args[3], cls_mode(context), False, context)
-    check_width(model, fields, arr.d)
-    return _cat_fit(model, fields, arr, pc, args[3], py_item(fields, nk[].k_numeric_mode_), True, context)
+# Moved (not an experiment, no tombstone): CategoricalNB fit, partial_fit and scoring run over the NaiveBayes member,
+# providers/python/cat_member_public_door.mojo (lane typed-core-L2, wave 4j). The door's _prev_block, _check_alpha,
+# DnbPrior, _dnb_prior, _resident_enter, _int_list, _cat_blocks, _cat_fit_programs, _cat_fit, _cat_fit_op,
+# _cat_partial_fit, _ncat_address, _score_refusals and the "cat" read of _score_attrs are recoverable at the parent
+# of the commit that removed them.
 
 
 # ---------------------------------------------------------------- discriminant analysis
@@ -1243,6 +702,42 @@ def _dispatch(model: PythonObject, op: Int, operation: String, var args: PythonO
             return gnb_public_query(model, fields, args[0], PythonObject(None), GNB_JOINT, context)
         if op == PREP_OPN_SCORE:
             return gnb_public_query(model, fields, args[0], args[1], GNB_SCORE, context)
+    if kind == "mnb" or kind == "bnb" or kind == "cnb":
+        # MultinomialNB / BernoulliNB / ComplementNB over their member with the
+        # view hold; the CSR route decided as the old `_dnb_fit` / `_scores` did.
+        if op == PREP_OPN_FIT:
+            return dnb_public_fit(model, fields, kind, args,
+                                  args[2] is None and is_sparse(args[0]) and _csr_ready(kind, context), context)
+        if op == PREP_OPN_PARTIAL_FIT:
+            return dnb_public_partial_fit(model, fields, kind, args, context)
+        if (op == PREP_OPN_PREDICT or op == PREP_OPN_PREDICT_PROBA or op == PREP_OPN_PREDICT_LOG_PROBA
+                or op == PREP_OPN_PREDICT_JOINT_LOG_PROBA or op == PREP_OPN_SCORE):
+            var csr = is_sparse(args[0]) and _csr_ready(kind, context)
+            if op == PREP_OPN_PREDICT:
+                return dnb_public_query(model, fields, kind, args[0], PythonObject(None), GNB_PREDICT, csr, context)
+            if op == PREP_OPN_PREDICT_PROBA:
+                return dnb_public_query(model, fields, kind, args[0], PythonObject(None), GNB_PROBA, csr, context)
+            if op == PREP_OPN_PREDICT_LOG_PROBA:
+                return dnb_public_query(model, fields, kind, args[0], PythonObject(None), GNB_LOG_PROBA, csr, context)
+            if op == PREP_OPN_PREDICT_JOINT_LOG_PROBA:
+                return dnb_public_query(model, fields, kind, args[0], PythonObject(None), GNB_JOINT, csr, context)
+            return dnb_public_query(model, fields, kind, args[0], args[1], GNB_SCORE, csr, context)
+    if kind == "cat":
+        # CategoricalNB over its member with the view hold (lane typed-core-L2, wave 4j).
+        if op == PREP_OPN_FIT:
+            return cat_public_fit(model, fields, args, context)
+        if op == PREP_OPN_PARTIAL_FIT:
+            return cat_public_partial_fit(model, fields, args, context)
+        if op == PREP_OPN_PREDICT:
+            return cat_public_query(model, fields, args[0], PythonObject(None), GNB_PREDICT, context)
+        if op == PREP_OPN_PREDICT_PROBA:
+            return cat_public_query(model, fields, args[0], PythonObject(None), GNB_PROBA, context)
+        if op == PREP_OPN_PREDICT_LOG_PROBA:
+            return cat_public_query(model, fields, args[0], PythonObject(None), GNB_LOG_PROBA, context)
+        if op == PREP_OPN_PREDICT_JOINT_LOG_PROBA:
+            return cat_public_query(model, fields, args[0], PythonObject(None), GNB_JOINT, context)
+        if op == PREP_OPN_SCORE:
+            return cat_public_query(model, fields, args[0], args[1], GNB_SCORE, context)
     if op == PREP_OPN_PREDICT:
         return _predict(model, fields, kind, args[0], context)
     if op == PREP_OPN_PREDICT_PROBA:
@@ -1256,19 +751,10 @@ def _dispatch(model: PythonObject, op: Int, operation: String, var args: PythonO
     if op == PREP_OPN_DECISION_FUNCTION and (kind == "lda" or kind == "qda"):
         return _decision_function(model, fields, kind, args[0], context)
     if op == PREP_OPN_FIT:
-        if kind == "mnb" or kind == "bnb" or kind == "cnb":
-            return _dnb_fit(model, fields, kind, args, context)
-        if kind == "cat":
-            return _cat_fit_op(model, fields, args, context)
         if kind == "lda":
             _ = _lda_fit(model, fields, args[0], args[1], context)
             return model
         return _qda_fit(model, fields, args[0], args[1], context)
-    if op == PREP_OPN_PARTIAL_FIT:
-        if kind == "mnb" or kind == "bnb" or kind == "cnb":
-            return _dnb_partial_fit(model, fields, kind, args, context)
-        if kind == "cat":
-            return _cat_partial_fit(model, fields, args, context)
     if kind == "lda" and op == PREP_OPN_TRANSFORM:
         check_fitted(model, fields)
         return _lda_transform(model, fields, cls_x2d(args[0], context), context)

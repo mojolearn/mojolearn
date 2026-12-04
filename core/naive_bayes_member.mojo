@@ -262,6 +262,11 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
     #: CategoricalNB: n_categories_ per feature (its `_flp` and `_cc` are
     #: `log_prob` and `feature_count`, (features x classes) x cmax).
     var categories: List[Float64]
+    #: Blocks a partial_fit replaced while public views may still read them
+    #: (CategoricalNB's `_cc` / `_flp` when the category count grows): retired,
+    #: never freed before the state; `clear` (a refit, an import, the state's
+    #: release) frees them with the rest.
+    var retired: List[List[Float32]]
 
     def __init__(out self):
         self.generation = 0
@@ -284,6 +289,7 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
         self.w = List[Float32]()
         self.bias = List[Float32]()
         self.categories = List[Float64]()
+        self.retired = List[List[Float32]]()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -305,6 +311,7 @@ struct NaiveBayesMemberSlot(Copyable, Movable, Defaultable):
         self.w = List[Float32]()
         self.bias = List[Float32]()
         self.categories = List[Float64]()
+        self.retired = List[List[Float32]]()
 
 
 struct NaiveBayesMemberStore(Defaultable, Movable):
@@ -692,6 +699,19 @@ def _keep_into(mut block: List[Float32], source: _F32P, count: Int):
         unsafe_memcpy(dest=block.unsafe_ptr(), src=source, count=count)
 
 
+def _keep_retiring(mut block: List[Float32], mut retired: List[List[Float32]], source: _F32P, count: Int):
+    """`_keep_into` for a block a public view may read whose size can grow
+    between partial_fit calls (CategoricalNB's `_cc` / `_flp` under a grown
+    category count): the old words are moved to the state's retired list
+    (no copy; freed with the state), then one new block. Same size: copied
+    over in place, as `_keep_into`."""
+    if len(block) != count and len(block) > 0:
+        var old = List[Float32]()
+        swap(old, block)
+        retired.append(old^)
+    _keep_into(block, source, count)
+
+
 def _partial_labels(call: _Call, n: Int, estimator: String) raises -> ClsLabels:
     """The batch's labels of a PARTIAL_FIT (call.block, NB_PARTIAL_CODES or
     1 + a lab_load kind; the door's `partial_labels`): the walk's int32 codes
@@ -1040,7 +1060,8 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
     (either program's count): call.value = their count and the state is left
     as it was (the door names them). The blocks are copied over the state's
     words when their size is unchanged (`_keep_into`), else one new block
-    (the first call, or a grown cmax: the caller re-points its views)."""
+    (the first call; or a grown cmax: the old `_cc` / `_flp` retired, not
+    freed, so a view of them stays readable until the caller re-points it)."""
     var estimator = String("CategoricalNB")
     if call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member's partial_fit takes no row index")
@@ -1136,14 +1157,21 @@ def _partial_categorical(slot: _Slot, call: _Call) raises:
     _keep_into(slot[].class_count, done.arena.f32(o.cnt), K)
     _keep_into(slot[].log_prior, done.arena.f32(o.clp), K)
     _ = done^  # the first arena is read by the second run and the copies above
-    _keep_into(slot[].feature_count, table.arena.f32(t.cc), words)
-    _keep_into(slot[].log_prob, table.arena.f32(t.flp), words)
+    _keep_retiring(slot[].feature_count, slot[].retired, table.arena.f32(t.cc), words)
+    _keep_retiring(slot[].log_prob, slot[].retired, table.arena.f32(t.flp), words)
     _ = table^
-    var categories = List[Float64](capacity=d)
-    for j in range(d):  # driver-loop: over the feature columns (model structure)
-        categories.append(Float64(ncat[j]))
-    slot[].categories = categories^
-    slot[].scalars = [Float64(d), Float64(K), Float64(cmax)]
+    # n_categories_ and the scalars in place once fitted (same d, same count:
+    # a view of either stays the state's); the first call builds them.
+    if merge:
+        for j in range(d):  # driver-loop: over the feature columns (model structure)
+            slot[].categories[j] = Float64(ncat[j])
+        slot[].scalars[2] = Float64(cmax)
+    else:
+        var categories = List[Float64](capacity=d)
+        for j in range(d):  # driver-loop: over the feature columns (model structure)
+            categories.append(Float64(ncat[j]))
+        slot[].categories = categories^
+        slot[].scalars = [Float64(d), Float64(K), Float64(cmax)]
     slot[].features = d
     slot[].classes = K
     slot[].label_dtype = MEMBER_I32 if not merge else slot[].label_dtype

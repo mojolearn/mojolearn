@@ -119,6 +119,26 @@ struct PrepKeys(Defaultable, Movable):
     var k_gnb_class_prior_: PythonObject
     var k_gnb__raw_var: PythonObject
     var k_gnb_epsilon_: PythonObject
+    var k_nb_feature_count_: PythonObject
+    var k_nb__w: PythonObject
+    var k_nb__bias: PythonObject
+    var k_nb__flp: PythonObject
+    var k_nb__cc: PythonObject
+    var k_nb_category_count_: PythonObject
+    var k_da__coef: PythonObject
+    var k_da__inter: PythonObject
+    var k_da_coef_: PythonObject
+    var k_da_intercept_: PythonObject
+    var k_da_xbar_: PythonObject
+    var k_da__scal_full: PythonObject
+    var k_da_means_: PythonObject
+    var k_da__rot: PythonObject
+    var k_da__logc: PythonObject
+    var k_da_priors_: PythonObject
+    var k_da_covariance_: PythonObject
+    var k_da_scalings_: PythonObject
+    var k_da_rotations_: PythonObject
+    var k_da_explained_variance_ratio_: PythonObject
     var k_classifier_labels_class: PythonObject
     var k_classifier_labels_namespace: PythonObject
     var k_cls_bindings: PythonObject
@@ -264,6 +284,26 @@ struct PrepKeys(Defaultable, Movable):
         self.k_gnb_class_prior_ = PythonObject(None)
         self.k_gnb__raw_var = PythonObject(None)
         self.k_gnb_epsilon_ = PythonObject(None)
+        self.k_nb_feature_count_ = PythonObject(None)
+        self.k_nb__w = PythonObject(None)
+        self.k_nb__bias = PythonObject(None)
+        self.k_nb__flp = PythonObject(None)
+        self.k_nb__cc = PythonObject(None)
+        self.k_nb_category_count_ = PythonObject(None)
+        self.k_da__coef = PythonObject(None)
+        self.k_da__inter = PythonObject(None)
+        self.k_da_coef_ = PythonObject(None)
+        self.k_da_intercept_ = PythonObject(None)
+        self.k_da_xbar_ = PythonObject(None)
+        self.k_da__scal_full = PythonObject(None)
+        self.k_da_means_ = PythonObject(None)
+        self.k_da__rot = PythonObject(None)
+        self.k_da__logc = PythonObject(None)
+        self.k_da_priors_ = PythonObject(None)
+        self.k_da_covariance_ = PythonObject(None)
+        self.k_da_scalings_ = PythonObject(None)
+        self.k_da_rotations_ = PythonObject(None)
+        self.k_da_explained_variance_ratio_ = PythonObject(None)
         self.k_classifier_labels_class = PythonObject(None)
         self.k_classifier_labels_namespace = PythonObject(None)
         self.k_cls_bindings = PythonObject(None)
@@ -415,6 +455,26 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     nk[].k_gnb_class_prior_ = py_key("class_prior_")
     nk[].k_gnb__raw_var = py_key("_raw_var")
     nk[].k_gnb_epsilon_ = py_key("epsilon_")
+    nk[].k_nb_feature_count_ = py_key("feature_count_")
+    nk[].k_nb__w = py_key("_w")
+    nk[].k_nb__bias = py_key("_bias")
+    nk[].k_nb__flp = py_key("_flp")
+    nk[].k_nb__cc = py_key("_cc")
+    nk[].k_nb_category_count_ = py_key("category_count_")
+    nk[].k_da__coef = py_key("_coef")
+    nk[].k_da__inter = py_key("_inter")
+    nk[].k_da_coef_ = py_key("coef_")
+    nk[].k_da_intercept_ = py_key("intercept_")
+    nk[].k_da_xbar_ = py_key("xbar_")
+    nk[].k_da__scal_full = py_key("_scal_full")
+    nk[].k_da_means_ = py_key("means_")
+    nk[].k_da__rot = py_key("_rot")
+    nk[].k_da__logc = py_key("_logc")
+    nk[].k_da_priors_ = py_key("priors_")
+    nk[].k_da_covariance_ = py_key("covariance_")
+    nk[].k_da_scalings_ = py_key("scalings_")
+    nk[].k_da_rotations_ = py_key("rotations_")
+    nk[].k_da_explained_variance_ratio_ = py_key("explained_variance_ratio_")
     nk[].k_classifier_labels_class = py_key("classifier_labels_class")
     nk[].k_classifier_labels_namespace = py_key("classifier_labels_namespace")
     nk[].k_cls_bindings = py_key("cls_bindings")

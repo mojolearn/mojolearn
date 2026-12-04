@@ -69,6 +69,20 @@ def discriminant_member_admit(model: PythonObject, fields: PythonObject, kind: I
     door's refusal in its words since lane mf-lin6)."""
     if not discriminant_kind_published(kind):
         return False
+    var mode = cls_mode(context)
+    var words = discriminant_member_words(model, fields, kind, mode, context)
+    _route(model, mode, context, owner)
+    owner.plan.params = words^
+    return True
+
+
+def discriminant_member_words(model: PythonObject, fields: PythonObject, kind: Int, mode: PythonObject,
+    context: PythonObject) raises -> List[Float64]:
+    """The estimator's own parameter checks in its fit door's words and the
+    parameter words of core/discriminant_member.mojo for the image of
+    `mode` (its mode words `cls_da_mode` and the C04 bit). Read per fit, as
+    the door read them (the public door, providers/python/da_member_public_door.mojo,
+    and `discriminant_member_admit`)."""
     var nk = prep_keys()
     var who = _kind_name(kind)
     var lda = kind == DA_KIND_LDA
@@ -105,8 +119,6 @@ def discriminant_member_admit(model: PythonObject, fields: PythonObject, kind: I
         if len(priors) == 0:
             raise Error("mojolearn: " + who + ": number of priors must match number of classes")
         check_priors(priors, who, False)
-    var mode = cls_mode(context)
-    _route(model, mode, context, owner)
     var da = cls_da_mode(mode, context)
     var words = List[Float64](length=DA_PARAM_HEAD + len(priors), fill=0.0)
     words[0] = Float64(kind)
@@ -125,8 +137,7 @@ def discriminant_member_admit(model: PythonObject, fields: PythonObject, kind: I
     words[12] = Float64(len(priors))
     for i in range(len(priors)):  # driver-loop: over the user prior list (class-count sized)
         words[DA_PARAM_HEAD + i] = priors[i]
-    owner.plan.params = words^
-    return True
+    return words^
 
 
 def _piece(address: Int, rows: Int, cols: Int, matrix: Bool, context: PythonObject) raises -> PythonObject:
@@ -282,8 +293,10 @@ def discriminant_member_state(model: PythonObject, fields: PythonObject, context
             if K == 2:
                 _import(plan, call, fields, "coef_", DA_BLOCK_PAIR_COEF, 1, d, context)
                 _import(plan, call, fields, "intercept_", DA_BLOCK_PAIR_INTER, 1, 1, context)
+            # xbar_ for every solver (each fit publishes it; the public door's view hold
+            # compares it, lane typed-core-L2 wave 4j), the scalings where the fit has them
+            _import(plan, call, fields, "xbar_", DA_BLOCK_XBAR, 1, d, context)
             if solver != CLS_LDA_LSQR:
-                _import(plan, call, fields, "xbar_", DA_BLOCK_XBAR, 1, d, context)
                 _import(plan, call, fields, "_scal_full", DA_BLOCK_SCAL, d, d, context)
         else:
             _import(plan, call, fields, "means_", DA_BLOCK_MEANS, K, d, context)
