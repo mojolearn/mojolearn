@@ -152,6 +152,10 @@ NMF calls (wave 4c): `MEMBER_X_FINITE` on FIT / TRANSFORM skips the entry's
 finite test (the caller's admission found X finite); a TRANSFORM with
 `call.param_count` 12 runs with `call.params` (the caller's current settings,
 read per call as the public door reads them) instead of the NEW words.
+Dictionary-learning queries (wave 4g, kinds 9 .. 13): a TRANSFORM or
+INVERSE_TRANSFORM with `call.param_count` equal to the kind's NEW word count
+reads the coding words [1 .. 7] / ridge_alpha from `call.params` (the public
+door's per-call read of the transform options); 0: the NEW words, as before.
 
 Route slots read (IncrementalPCA): `entry` the x_decomp image's
 IncrementalPCA entry; `flags` bit XDECOMP_ROUTE_RESIDENT (the entry keeps
@@ -1397,16 +1401,35 @@ def _kit_keep_gram(slot: _Slot, call: _Call, mut kit: DKit, gram: Gram):
         slot[].handle_entry = call[].route.entry
 
 
-def _encode(slot: _Slot, m: Int, kc: Int) -> EncodeWords:
+def _encode(slot: _Slot, m: Int, kc: Int) raises -> EncodeWords:
     """bindings/dict_learning_native_unpack.mojo `_encode_words` from the
     coding words [1 .. 7]; the lars / omp budget defaults to
     int(min(max(m / 10, 1), kc)) for the input width m and kc atoms."""
-    var index = Int(slot[].words[1])
+    return _encode_at(_F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr())), m, kc)
+
+
+def _encode_at(words: _F64P, m: Int, kc: Int) raises -> EncodeWords:
+    """`_encode` over the coding words at `words` (the state's NEW words or a
+    query's `call.params`, lane typed-core-L5 wave 4g)."""
+    var index = Int(words[1])
     var count = 0
     if index == 2 or index == 3:
-        count = dl_encode_budget(slot[].words[2] >= 0.0, Int(slot[].words[2]) if slot[].words[2] >= 0.0 else 0, m, kc)
-    return EncodeWords(index, count, slot[].words[3], Int(slot[].words[4]), Int(slot[].words[5]),
-                       slot[].words[6] != 0.0, slot[].words[7] != 0.0)
+        count = dl_encode_budget(words[2] >= 0.0, Int(words[2]) if words[2] >= 0.0 else 0, m, kc)
+    return EncodeWords(index, count, words[3], Int(words[4]), Int(words[5]), words[6] != 0.0, words[7] != 0.0)
+
+
+def _kit_words(slot: _Slot, call: _Call) raises -> _F64P:
+    """The settings a dictionary-learning query reads (wave 4g): the caller's
+    current words in `call.params` when given (the public door reads the
+    transform options per call, as the old door did: a set_params between
+    calls takes effect with no import), else the state's NEW words. A given
+    block has the kind's NEW word count."""
+    if call[].param_count != 0:
+        if call[].param_count != len(slot[].words) or not call[].params:
+            raise Error("member ABI: a " + _name(slot) + " query takes its kind's "
+                        + String(len(slot[].words)) + " parameter words")
+        return _F64P(unsafe_from_address=call[].params)
+    return _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
 
 
 def _fit_kit_begin(slot: _Slot, call: _Call, estimator: String, rows_ok: Bool = False) raises:
@@ -1582,6 +1605,7 @@ def _query_kit(slot: _Slot, call: _Call, inverse: Bool) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     _dense(call[].x, "X", estimator)
+    var settings = _kit_words(slot, call)
     var held = _rows(call, estimator)
     var kind = slot[].kind()
     var kit = _kit(call)
@@ -1594,14 +1618,14 @@ def _query_kit(slot: _Slot, call: _Call, inverse: Bool) raises:
             if inverse:
                 out = dl_spca_inverse(kit, x, mean, comps)
             else:
-                var ridge = Float32(slot[].words[7] if kind == XDECOMP_KIND_SPCA else slot[].words[10])
+                var ridge = Float32(settings[7] if kind == XDECOMP_KIND_SPCA else settings[10])
                 var gram = _kit_gram(slot, kit, True)
                 out = dl_spca_project(kit, x, mean, comps, ridge, gram)
                 _kit_keep_gram(slot, call, kit, gram)
         elif inverse:
-            out = dl_inverse_run(kit, x, comps, slot[].words[7] != 0.0)
+            out = dl_inverse_run(kit, x, comps, settings[7] != 0.0)
         else:
-            var words = _encode(slot, call[].x.cols, slot[].count)
+            var words = _encode_at(settings, call[].x.cols, slot[].count)
             var gram = _kit_gram(slot, kit, dl_needs_gram(words))
             out = dl_encode_run(kit, x, comps, words, gram)
             _kit_keep_gram(slot, call, kit, gram)
