@@ -33,6 +33,7 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_item, py_get, py_call, py_setitem, py_contains
 from bindings.py_scalars import builtin_types, read_int_or
 from bindings.classical_arrays_door import classical_address
+from providers.python.member_held_field_unpack import held_field_address
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
@@ -233,7 +234,7 @@ def maxabs_public_transform(model: PythonObject, fields: PythonObject, source: P
     var entries = scaler_entries(model, py_item(fields, "numeric_mode_"), run)
     var x = prep_public_x(source, entries, run)
     var scale = py_item(fields, "scale_")
-    var views: List[Int] = [Int(py=classical_address(scale)) if scale is not None else 0]
+    var views: List[Int] = [held_field_address(scale)]
     var words: List[Float64] = [Float64(read_int_or(py_item(fields, "n_features_in_"), builtin_types(), -1))]
     _ = scale
     var held = member_held_view(model, entries, run, views, words)

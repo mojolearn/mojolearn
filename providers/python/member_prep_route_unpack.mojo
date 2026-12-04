@@ -286,26 +286,54 @@ def prep_int_field(fields: PythonObject, name: String) raises -> Int:
     return Int(py=fields[name])
 
 
+# How a fitted vector is imported (lane pyout-w4h-L6). EXACT: the boundary's import, its size must be `count`. The
+# public adapters' serving miss (a transform whose hold missed) imports what the old door's transform accepted:
+# READ, a vector the door's transform read `count` words of: fewer refuse (the door's kernel read past the vector),
+# more import the first `count` (the words the door read); UNREAD, a vector the door's transform never read: None, an
+# unconvertible value or fewer than `count` words import an empty block (never a refusal), else the first `count`.
+comptime PREP_IMPORT_EXACT = 0
+comptime PREP_IMPORT_READ = 1
+comptime PREP_IMPORT_UNREAD = 2
+
+
 def prep_import_vector(plan: MemberPlan, mut call: MemberCall, source: PythonObject, block: Int, count: Int,
-    context: PythonObject) raises:
-    # One fitted vector (None: an empty block), its size checked.
+    context: PythonObject, how: Int = PREP_IMPORT_EXACT) raises:
+    # One fitted vector (None: an empty block), its size checked as `how` says.
     call.block = block
     call.flags = 0
     if source is None:
         call.x = MemberMatrix(0, 1, 0)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         return
-    var vector = prep_fitted_vector(source, context)
-    if Int(py=vector.size) != count:
+    var vector = PythonObject(None)
+    if how == PREP_IMPORT_UNREAD:
+        var usable = True
+        try:
+            vector = prep_fitted_vector(source, context)
+            usable = Int(py=vector.size) >= count
+        except:
+            usable = False
+        if not usable:
+            call.x = MemberMatrix(0, 1, 0)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+            return
+    else:
+        vector = prep_fitted_vector(source, context)
+    var size = Int(py=vector.size)
+    if (how == PREP_IMPORT_EXACT and size != count) or size < count:
         raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
     call.x = MemberMatrix(Int(py=classical_address(vector)), 1, count)
     _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     _ = vector
 
 
-def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, serving: Bool = False,
+    standardize: Bool = True) raises -> Int:
     # QuantileTransformer / PowerTransformer: the attributes the stateless door's transform reads (the boundary's
-    # `_fitted_state` branches for these two kinds).
+    # `_fitted_state` branches for these two kinds). `serving` (the public adapter's transform miss; lane pyout-w4h-L6):
+    # PowerTransformer's vectors are imported as the door's `_power_apply` read them: lambdas_ always, _mean / _scale
+    # when `standardize` (the caller's current word), _pt_anchor / _pt_anchor_kind when _pt_anchor is set (READ);
+    # the others UNREAD (an empty block where unusable, the member refuses standardize on a state without them).
     var d = prep_int_field(fields, "n_features_in_")
     var scalars: List[Float64] = [Float64(d)]
     if plan.kind == PREP_KIND_QUANTILE:
@@ -326,11 +354,22 @@ def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan:
             _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
             _ = quantiles
         else:
-            prep_import_vector(plan, call, fields["lambdas_"], PREP_BLOCK_EXTRA, d, context)
-            prep_import_vector(plan, call, fields["_mean"], PREP_BLOCK_CENTER, d, context)
-            prep_import_vector(plan, call, fields["_scale"], PREP_BLOCK_SCALE, d, context)
-            prep_import_vector(plan, call, py_get(fields, "_pt_anchor"), PREP_BLOCK_ANCHOR, d, context)
-            prep_import_vector(plan, call, py_get(fields, "_pt_anchor_kind"), PREP_BLOCK_ANCHOR_KIND, d, context)
+            if not serving:
+                prep_import_vector(plan, call, fields["lambdas_"], PREP_BLOCK_EXTRA, d, context)
+                prep_import_vector(plan, call, fields["_mean"], PREP_BLOCK_CENTER, d, context)
+                prep_import_vector(plan, call, fields["_scale"], PREP_BLOCK_SCALE, d, context)
+                prep_import_vector(plan, call, py_get(fields, "_pt_anchor"), PREP_BLOCK_ANCHOR, d, context)
+                prep_import_vector(plan, call, py_get(fields, "_pt_anchor_kind"), PREP_BLOCK_ANCHOR_KIND, d, context)
+            else:
+                var moments = PREP_IMPORT_READ if standardize else PREP_IMPORT_UNREAD
+                var anchor = py_get(fields, "_pt_anchor")
+                var anchored = PREP_IMPORT_READ if anchor is not None else PREP_IMPORT_UNREAD
+                prep_import_vector(plan, call, fields["lambdas_"], PREP_BLOCK_EXTRA, d, context, PREP_IMPORT_READ)
+                prep_import_vector(plan, call, py_get(fields, "_mean"), PREP_BLOCK_CENTER, d, context, moments)
+                prep_import_vector(plan, call, py_get(fields, "_scale"), PREP_BLOCK_SCALE, d, context, moments)
+                prep_import_vector(plan, call, anchor, PREP_BLOCK_ANCHOR, d, context, anchored)
+                prep_import_vector(plan, call, py_get(fields, "_pt_anchor_kind"), PREP_BLOCK_ANCHOR_KIND, d, context,
+                                   anchored)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -408,15 +447,21 @@ def prep_import_indices(plan: MemberPlan, mut call: MemberCall, value: PythonObj
     _ = len(words)
 
 
-def prep_imputer_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    # The attributes the encode door's `_imputer_transform` reads.
+def prep_imputer_state(fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    serving: Bool = False) raises -> Int:
+    # The attributes the encode door's `_imputer_transform` reads. `serving` (the public adapter's transform miss;
+    # lane pyout-w4h-L6): `_fill` READ (the door's kernel read d words of it), `statistics_` UNREAD (the door's
+    # transform never read it: an empty block where unusable, and the adapter's PACK leaves the field as it was).
     var d = prep_int_field(fields, "n_features_in_")
-    var shared = fields["statistics_"] is fields["_fill"]
+    var statistics = py_get(fields, "statistics_") if serving else fields["statistics_"]
+    var shared = statistics is fields["_fill"]
     var scalars: List[Float64] = [Float64(d), 1.0 if shared else 0.0]
     var call = member_new(plan)
     try:
-        prep_import_vector(plan, call, fields["statistics_"], PREP_BLOCK_CENTER, d, context)
-        prep_import_vector(plan, call, fields["_fill"], PREP_BLOCK_SCALE, d, context)
+        prep_import_vector(plan, call, statistics, PREP_BLOCK_CENTER, d, context,
+                           PREP_IMPORT_UNREAD if serving else PREP_IMPORT_EXACT)
+        prep_import_vector(plan, call, fields["_fill"], PREP_BLOCK_SCALE, d, context,
+                           PREP_IMPORT_READ if serving else PREP_IMPORT_EXACT)
         prep_import_indices(plan, call, fields["_keep"], PREP_BLOCK_EXTRA, d)
         prep_import_indices(plan, call, fields["_indicator"], PREP_BLOCK_ANCHOR, d)
         call.block = MEMBER_BLOCK_SCALARS

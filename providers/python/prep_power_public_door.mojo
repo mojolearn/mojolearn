@@ -43,6 +43,7 @@ from bindings.prep_stateless_route_unpack import stateless_entries, stateless_ca
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.x_prep_native_owner_door import xprep_take
 from bindings.classical_arrays_door import classical_address, classical_typed
+from providers.python.member_held_field_unpack import held_field_address
 from core.hostptr import f32_ptr
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_call_of, member_new, member_free, member_resolve_family,
@@ -88,10 +89,9 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
 
 
 def _address(value: PythonObject) raises -> Int:
-    # A fitted field's view address; None (not fitted for it) is 0 on both sides of the hold.
-    if value is None:
-        return 0
-    return Int(py=classical_address(value))
+    # A fitted field's view address; None (not fitted for it) is 0 on both sides of the hold; a field with no data
+    # address (the door converted it) misses, and the miss imports it as the door did (held_field_address).
+    return held_field_address(value)
 
 
 def _copy_words(address: Int, count: Int, run: PythonObject) raises -> PythonObject:
@@ -260,7 +260,7 @@ def power_public_transform(model: PythonObject, source: PythonObject, run: Pytho
         # A MISS: a serving admission on the fitted mode's image, the fields imported ONCE, then held and the
         # present fields re-pointed at the new state's views.
         plan = _plan(model, fields, mode, entries, run, True)
-        state = prep_quantile_power_state(fields, run, plan)
+        state = prep_quantile_power_state(fields, run, plan, True, standardize)
         if member_held_type_ready():
             _ = _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
         else:

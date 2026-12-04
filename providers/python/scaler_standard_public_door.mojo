@@ -42,6 +42,7 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_item, py_get, py_setitem, py_setattr, py_fields
 from bindings.py_scalars import builtin_types
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_layout
+from providers.python.member_held_field_unpack import held_field_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.native_array_storage_door import native_array_unfilled
@@ -282,14 +283,14 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var with_std = _bool(py_item(fields, nk[].k_with_std_), run)
     var mean = py_item(fields, nk[].k_mean_)
     var scale = py_item(fields, nk[].k_scale_)
-    var scale_address = Int(py=classical_address(scale)) if scale is not None else 0
-    var views: List[Int] = [Int(py=classical_address(mean)) if mean is not None else 0, scale_address]
+    var scale_address = held_field_address(scale)
+    var views: List[Int] = [held_field_address(mean), scale_address]
     var words: List[Float64] = [Float64(d), 1.0 if with_mean else 0.0, 1.0 if with_std else 0.0]
     var held = member_held_view(model, entries, run, views, words)
     if held.published and partial:
         var spread = py_item(fields, nk[].k_var_)
         if with_std:
-            if spread is None or Int(py=classical_address(spread)) != scale_address - 4 * d:
+            if spread is None or held_field_address(spread) != scale_address - 4 * d:
                 held.published = False
         elif spread is not None:
             held.published = False

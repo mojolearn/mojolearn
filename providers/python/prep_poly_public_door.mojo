@@ -43,6 +43,7 @@ from bindings.prep_stateless_route_unpack import stateless_entries, stateless_ca
 from bindings.prep_stateless_words_unpack import _take_f
 from bindings.x_prep_native_owner_door import xprep_take
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
+from providers.python.member_held_field_unpack import held_field_address
 from core.hostptr import f32_ptr
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_call_of, member_new, member_free, member_resolve_family,
@@ -260,7 +261,7 @@ def poly_public_transform(model: PythonObject, source: PythonObject, run: Python
         raise Error("RuntimeError: PolynomialFeatures term table does not match n_output_features_")
     var table = _PolyTable(x.cols, nout, Int(py=index.size), start_words)
     var fortran = String(fields["order"]) == "F"
-    var views: List[Int] = [Int(py=classical_address(index)), Int(py=classical_address(start))]
+    var views: List[Int] = [held_field_address(index), held_field_address(start)]
     var words: List[Float64] = [Float64(x.cols), Float64(nout)]
     _ = index
     _ = start

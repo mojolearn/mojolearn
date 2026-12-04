@@ -2751,8 +2751,10 @@ def _import(slot: _Slot, call: _Call) raises:
         complete = (complete and nq >= 1 and len(slot[].center) == nq * d and len(slot[].scale) == nq
                     and len(slot[].extra) == nq * d)
     elif kind == PREP_KIND_IMPUTER:
-        complete = (complete and len(slot[].center) == d and len(slot[].scale) == d and len(slot[].extra) <= d
-                    and len(slot[].anchor) <= d)
+        # statistics_ (center) is never read by the transform: a serving import of an unusable one is an empty
+        # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_).
+        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d
+                    and len(slot[].extra) <= d and len(slot[].anchor) <= d)
     elif kind == PREP_KIND_SPLINE:
         var nk = Int(slot[].scalars[1])
         var k = Int(slot[].scalars[2])

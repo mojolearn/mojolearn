@@ -45,6 +45,7 @@ from bindings.prep_encode_words_unpack import enc_caps, _missing_mark as enc_mis
 from bindings.x_prep_native_owner_door import xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
+from providers.python.member_held_field_unpack import held_field_address
 from core.hostptr import f32_ptr
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_call_of, member_new, member_free, member_resolve_family,
@@ -116,6 +117,7 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var d = 0
     var shared = False
     var stats_address = 0
+    var stats_kept = False
     var fill_address = 0
     var keep_address = 0
     var keep_count = 0
@@ -131,6 +133,9 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         call.block = PREP_BLOCK_CENTER
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         stats_address = call.dst.data
+        # An empty statistics_ block: a serving miss imported an unusable statistics_ (the door's transform never
+        # read it), and the field is left as it was.
+        stats_kept = call.dst.rows * call.dst.cols == 0
         call.block = PREP_BLOCK_SCALE
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         fill_address = stats_address if shared else call.dst.data
@@ -154,12 +159,15 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         var views: List[Int] = [fill_address, Int(keep._obj_ptr), Int(indicator._obj_ptr)]
         var words: List[Float64] = [Float64(d)]
         var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
-        statistics = member_view_array(owner, stats_address, d, 0, "<f4", output_context)
+        if not stats_kept:
+            statistics = member_view_array(owner, stats_address, d, 0, "<f4", output_context)
         fill = statistics if shared else member_view_array(owner, fill_address, d, 0, "<f4", output_context)
     else:
-        statistics = _copy_words(stats_address, d, run)
+        if not stats_kept:
+            statistics = _copy_words(stats_address, d, run)
         fill = statistics if shared else _copy_words(fill_address, d, run)
-    py_setitem(fields, "statistics_", statistics)
+    if not stats_kept:
+        py_setitem(fields, "statistics_", statistics)
     py_setitem(fields, "_fill", fill)
     if fit:
         py_setitem(fields, "_keep", keep)
@@ -215,7 +223,7 @@ def imputer_public_transform(model: PythonObject, values: PythonObject, run: Pyt
     var cols = kept + indicators
     var mark = enc_missing_mark(fields["missing_values"])
     var fill = fields["_fill"]
-    var views: List[Int] = [Int(py=classical_address(fill)), Int(keep._obj_ptr), Int(indicator._obj_ptr)]
+    var views: List[Int] = [held_field_address(fill), Int(keep._obj_ptr), Int(indicator._obj_ptr)]
     var words: List[Float64] = [Float64(x.cols)]
     _ = fill
     var held = member_held_view(model, entries, run, views, words)
@@ -227,7 +235,7 @@ def imputer_public_transform(model: PythonObject, values: PythonObject, run: Pyt
         # A MISS: a serving admission on the fitted mode's image, the fields imported ONCE, then held and
         # `statistics_` / `_fill` re-pointed at the new state's views.
         plan = _plan(model, fields, fields["numeric_mode_"], entries, run, True)
-        state = prep_imputer_state(fields, run, plan)
+        state = prep_imputer_state(fields, run, plan, True)
         if member_held_type_ready():
             _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
         else:

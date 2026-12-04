@@ -43,6 +43,8 @@ from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.x_prep_native_owner_door import xprep_take
 from bindings.classical_arrays_door import classical_address, classical_typed
+from bindings.p3_prep_fitted_unpack import prep_fitted_vector
+from providers.python.member_held_field_unpack import held_field_address, HELD_FIELD_MISS
 from core.hostptr import f32_ptr
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_call_of, member_new, member_free, member_resolve_family,
@@ -243,11 +245,18 @@ def quantile_public_transform(model: PythonObject, source: PythonObject, run: Py
     var nq = Int(py=fields["n_quantiles_"])
     var quantiles = fields["_q"]
     var references = fields["references_"]
-    if Int(py=quantiles.size) != nq * x.cols or Int(py=references.size) != nq:
+    # The hold's addresses; a field with no data address (the door converted it with prep_fitted_vector) misses,
+    # and its size is read on the door's conversion (the miss imports it the same way). An addressable field's
+    # size is its own, as the door's no-copy admission of an exact fitted Array read it.
+    var q_address = held_field_address(quantiles)
+    var r_address = held_field_address(references)
+    var q_size = Int(py=(quantiles if q_address != HELD_FIELD_MISS else prep_fitted_vector(quantiles, run)).size)
+    var r_size = Int(py=(references if r_address != HELD_FIELD_MISS else prep_fitted_vector(references, run)).size)
+    if q_size != nq * x.cols or r_size != nq:
         raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
     var normal = String(fields["output_distribution"]) == "normal"
     var table = _QuantileTable(x.cols, nq)
-    var views: List[Int] = [Int(py=classical_address(quantiles)), Int(py=classical_address(references))]
+    var views: List[Int] = [q_address, r_address]
     var words: List[Float64] = [Float64(x.cols), Float64(nq)]
     _ = quantiles
     _ = references

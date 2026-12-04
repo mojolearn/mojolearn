@@ -39,6 +39,7 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_item, py_get, py_setitem, py_setattr, py_type
 from bindings.py_scalars import builtin_types
 from bindings.classical_arrays_door import classical_address, classical_typed
+from providers.python.member_held_field_unpack import held_field_address
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
@@ -263,15 +264,15 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var nk = minmax_keys()
     var min_value = py_item(fields, nk[].k_min_)
     var scale_value = py_item(fields, nk[].k_scale_)
-    var min_address = Int(py=classical_address(min_value)) if min_value is not None else 0
-    var views: List[Int] = [min_address, Int(py=classical_address(scale_value)) if scale_value is not None else 0]
+    var min_address = held_field_address(min_value)
+    var views: List[Int] = [min_address, held_field_address(scale_value)]
     var words: List[Float64] = [Float64(d)]
     var held = member_held_view(model, entries, run, views, words)
     if held.published and partial:
         var low = py_item(fields, nk[].k_data_min_)
         var high = py_item(fields, nk[].k_data_max_)
-        if (low is None or high is None or Int(py=classical_address(low)) != min_address - 16 * d
-                or Int(py=classical_address(high)) != min_address - 12 * d):
+        if (low is None or high is None or held_field_address(low) != min_address - 16 * d
+                or held_field_address(high) != min_address - 12 * d):
             held.published = False
     if held.published:
         return _Held(held.plan.copy(), held.state, held.keeper, False, min_value, scale_value)
