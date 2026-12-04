@@ -16,7 +16,6 @@
 # public outputs, writes the fitted attributes with the names, shapes and
 # dtypes the Python set, and dispatches the operations. Same entries, same
 # inputs, same order: the bits do not move.
-from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
@@ -25,7 +24,6 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setat
 from bindings.family_raw_attr_unpack import family_raw_has
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.family_common_unpack import FAMILY_F32P
 from bindings.family_common_pack import family_array
 from bindings.classical_validate_unpack import classical_check_x, classical_estimator_name
 from bindings.classical_validate_run import classical_check_width
@@ -42,12 +40,10 @@ from bindings.cluster_side_records_unpack import (
 )
 from bindings.cluster_side_records_pack import cluster_record_get
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
-from core.bgmm_native_api import BgmmResultSlot
 from core.mixture_native_api import (
     MIXTURE_NATIVE_CAPABILITIES, MIXTURE_CAP_FIT_PREDICT,
     MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_NATIVE_PREDICT_PROBA, MIXTURE_NATIVE_PREDICT, MIXTURE_NATIVE_SCORE_BIC_AIC,
 )
-from bindings.boundary_read_door import pack_room
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
 from providers.python.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
 from bindings.py_optional import py_or_none
@@ -65,86 +61,23 @@ from bindings.operation_names_svm import SVM_OPN_FAMILY_SVM_GMM_SAMPLE
 from bindings.svm_keys_unpack import svm_keys
 from providers.python.device_route_boundary_door import device_route_clear
 from mixture.mixture_door_run import (
-    bgmm_entry_floats, bgmm_entry_ints, gmm_fit_request, mixture_by_type_shape, gmm_information,
+    gmm_fit_request, gmm_information,
     gmm_public_fitting, gmm_public_query, gmm_public_which, gmm_public_method, gmm_public_plain,
 )
 from bindings.mixture_public_native_unpack import (
-    _GMM_ADMIT_SLOT, _GMM_OPERANDS_SLOT, BgmmEntryFit,
-    _get, _get_or, _x_finite, _check_mode, _gmm_needs_ext, _gmm_connection, _gmm_score_call, _gmm_ext_score,
-    _bgmm_fit_call, _gmm_public_admit, bgmm_score_words,
-    gmm_default_refuse_options, gmm_fit_settings, gmm_fit_random_state, gmm_ext_fit_stage,
+    _GMM_ADMIT_SLOT, _GMM_OPERANDS_SLOT,
+    _get, _get_or, _x_finite, _check_mode, _gmm_needs_ext, _gmm_connection, _gmm_score_call, _gmm_public_admit,
+    gmm_default_refuse_options, gmm_fit_settings, gmm_fit_random_state,
 )
 from providers.python.member_xcluster_public_door import (
     bgmm_public_fit, bgmm_public_query, BGMM_PUBLIC_PREDICT, BGMM_PUBLIC_PREDICT_PROBA, BGMM_PUBLIC_SCORE_SAMPLES,
-    BGMM_PUBLIC_SCORE,
+    BGMM_PUBLIC_SCORE, gmm_ext_public_fit, gmm_ext_public_query, gmm_ext_public_score, GMM_EXT_PREDICT,
 )
 
 
-# ------------------------------------------------------------------ helpers
-def _pack_f(values: List[Float32], var shape: List[Int], context: PythonObject) raises -> PythonObject:
-    """A result block of the BGMM entry as an owned C-order float32 Array:
-    ONE allocation (`pack_room`) and one memcpy of the entry's words.
-    Replaces `_from_flat` over the CPython `x_cluster_call` result, which
-    copied each block twice (the exporter's array.array, then
-    `array.array(code, flat)`)."""
-    var room = pack_room("<f4", shape^, context)
-    if len(values):
-        unsafe_memcpy(dest=FAMILY_F32P(unsafe_from_address=room.address), src=values.unsafe_ptr(), count=len(values))
-    _ = values
-    var result = room.array
-    _ = room^
-    return result
-
-
-def _pack_i(values: List[Int32], var shape: List[Int], context: PythonObject) raises -> PythonObject:
-    """`_pack_f` for an int32 result block."""
-    var room = pack_room("<i4", shape^, context)
-    if len(values):
-        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=room.address),
-                      src=values.unsafe_ptr(), count=len(values))
-    _ = values
-    var result = room.array
-    _ = room^
-    return result
-
-
-def _state(blocks: List[List[Float32]], order: List[Int], zeros_at: Int, zeros: Int,
-           context: PythonObject) raises -> PythonObject:
-    """The warm-start state: the entry's float blocks `order` end to end
-    (with `zeros` zeros in place of block position `zeros_at` when that block
-    is empty, and for every -1 in `order`, an inserted block) as one float32
-    Array, the bytes the former `list(...) + ...` concatenation cast to
-    float32. ONE allocation of the final size, one memcpy per block (it was
-    an array.array grown block by block, then wrapped)."""
-    var total = 0
-    for j in range(len(order)):  # small-loop(blocks: the eight fitted parameter blocks)
-        if order[j] < 0 or (j == zeros_at and len(blocks[order[j]]) == 0):
-            total += zeros
-        else:
-            total += len(blocks[order[j]])
-    var room = pack_room("<f4", [total], context)  # zero-filled
-    var dst = room.address
-    var offset = 0
-    for j in range(len(order)):  # small-loop(blocks: the eight fitted parameter blocks)
-        if order[j] < 0 or (j == zeros_at and len(blocks[order[j]]) == 0):
-            offset += zeros  # pack_room is zero-filled
-        else:
-            var size = len(blocks[order[j]])
-            if size:
-                unsafe_memcpy(dest=FAMILY_F32P(unsafe_from_address=dst + 4 * offset),
-                              src=blocks[order[j]].unsafe_ptr(), count=size)
-            offset += size
-    _ = blocks
-    var result = room.array
-    _ = room^  # the Array stays alive through the copies above
-    return result
-
-
-def _by_type(flat: List[Float32], k: Int, d: Int, ct: Int, context: PythonObject) raises -> PythonObject:
-    """`BayesianGaussianMixture._by_type`: the entry's by-type values (full
-    k x d x d, tied d x d, diag k x d, spherical k) under the covariance
-    type's shape."""
-    return _pack_f(flat, mixture_by_type_shape(ct, k, d), context)
+# TOMBSTONE: _pack_f, _pack_i, _state, _by_type (the owned-Array copies of the BGMM entry's result blocks and the
+# warm-state concatenation) deleted by lane typed-core-L4 wave 4h: both mixture classes publish views of the
+# x_cluster member's blocks (providers/python/member_xcluster_public_door.mojo); recoverable at its parent commit.
 
 
 # ----------------------------------------------------- GaussianMixture, default
@@ -220,56 +153,10 @@ def _gmm_default_fit(model: PythonObject, binding: PythonObject, source: PythonO
 
 
 # ------------------------------------------- GaussianMixture, option parity
-def _gmm_ext_fit(model: PythonObject, xc_binding: PythonObject, source: PythonObject,
-                 context: PythonObject) raises -> PythonObject:
-    """`_expansion_cluster._gmm_ext_fit`: scikit-learn's GaussianMixture on
-    the cluster lane's mixture driver (ENTRY_BGMM, plain mode); returns the
-    float32 X it read."""
-    var stage = gmm_ext_fit_stage(model, source, context)
-    var result = _bgmm_entry_fit(xc_binding, stage)
-    var nk = svm_keys()
-    var x = stage.x
-    var key = stage.key
-    var d = stage.d
-    var k = stage.k
-    var ct = stage.ct
-    ref f = result.storage[0].f
-    ref s = result.storage[0].s
-    py_setattr(model, "n_features_in_", PythonObject(d))
-    py_setattr(model, "weights_", _pack_f(f[0], [k], context))
-    var means = _pack_f(f[1], [k, d], context)
-    py_setattr(model, "means_", means)
-    py_setattr(model, "covariances_", _by_type(f[13], k, d, ct, context))
-    py_setattr(model, "precisions_cholesky_", _by_type(f[14], k, d, ct, context))
-    py_setattr(model, "log_det_chol_", _pack_f(f[12], [k], context))   # x_cluster bgmm_entry
-    # int(), float() and bool() of the entry's float64 scalars, natively.
-    py_setattr(model, "n_iter_", PythonObject(Int(s[1])))
-    py_setattr(model, "converged_", PythonObject(s[2] != 0.0))
-    py_setattr(model, "lower_bound_", PythonObject(s[0]))
-    # The fit's own state: the full per-component Cholesky block and log
-    # constants, and the state a warm_start refit resumes from. The x_cluster
-    # image is not state: a query takes it from the estimator's binding route
-    # (its device and mode), so a fitted model handed to an estimator on the
-    # other device is scored by that estimator's own image, and the state
-    # holds arrays and scalars only (round 2, lane dw-neighbors-cluster: it
-    # stored the module, validated it against a retained-module list on every
-    # admission and kept that list alive in the import context).
-    var ext = Python.dict()
-    ext[nk[].k_key] = key
-    var pchol = _pack_f(f[3], [k, d, d], context)
-    var consts = _pack_f(f[8], [k], context)
-    ext[nk[].k_pchol] = pchol
-    ext[nk[].k_consts] = consts
-    # The score entry's model words (means_ || pchol || consts), laid out
-    # once for this fitted state, as the BayesianGaussianMixture door does
-    # (lane fx-leftovers item 8): `_gmm_ext_score` passes a view of them.
-    ext[nk[].k_score_words] = bgmm_score_words(means, pchol, consts, context)
-    var order: List[Int] = [11, 4, -1, 6, 1, 7, 2, 3]
-    ext[nk[].k_state] = _state(f, order, -1, k, context)
-    _ = result^
-    _ = stage^
-    py_setattr(model, "_ext", ext)
-    return x
+# TOMBSTONE: _gmm_ext_fit (the option-parity fit's ENTRY_BGMM call, its owned-Array copies of every entry block, the
+# `_ext` score-words and warm-state copies) deleted by lane typed-core-L4 wave 4h:
+# providers/python/member_xcluster_public_door.mojo `gmm_ext_public_fit` (the x_cluster member, kind 5 in plain mode,
+# views of its blocks); recoverable at its parent commit.
 
 
 def _gmm_bic_aic(model: PythonObject, binding: PythonObject, source: PythonObject,
@@ -285,9 +172,8 @@ def _gmm_bic_aic(model: PythonObject, binding: PythonObject, source: PythonObjec
         # over the rows divided by n.
         var x = source if admitted else _x_finite(source, "X", context)
         var n = Int(py=x.shape[0])
-        var got = _gmm_ext_score(model, x, context)
-        var score = got.storage[0].s[0] / Float64(n)
-        _ = got^
+        var score = gmm_ext_public_score(model, estimator_binding(model, "_mojolearn_x_cluster", context), x,
+                                         context)
         var means = _get(model, "means_")
         var k = Int(py=means.shape[0])
         var d = Int(py=means.shape[1])
@@ -313,20 +199,15 @@ def _gmm_infer(model: PythonObject, binding: PythonObject, source: PythonObject,
     var ext = _get_or(model, "_ext", PythonObject(None))
     if ext is not None:
         var xe = source if admitted else _x_finite(source, "X", context)
-        return _gmm_ext_labels(model, xe, which, context)
+        return gmm_ext_public_query(model, estimator_binding(model, "_mojolearn_x_cluster", context), xe, which,
+                                    context)
     var x = source if admitted else admit_family(source, 2, "X", context).array
     return _gmm_default_infer(model, binding, x, which, context, key)
 
 
-def _gmm_ext_labels(model: PythonObject, x: PythonObject, which: Int, context: PythonObject) raises -> PythonObject:
-    var n = Int(py=x.shape[0])
-    var got = _gmm_ext_score(model, x, context)
-    var k = Int(py=_get(model, "means_").shape[0])
-    if which == 0:
-        return _pack_f(got.storage[0].f[1], [n], context)
-    if which == 1:
-        return _pack_f(got.storage[0].f[2], [n, k], context)
-    return _pack_i(got.storage[0].i[0], [n], context)
+# TOMBSTONE: _gmm_ext_labels (the option-parity queries' owned-Array copies of the score entry's blocks) deleted by
+# lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `gmm_ext_public_query` (the member
+# writes the one result into the returned array); recoverable at its parent commit.
 
 
 def _gmm_default_infer(model: PythonObject, binding: PythonObject, x: PythonObject, which: Int,
@@ -358,20 +239,13 @@ def _gmm_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
     """`GaussianMixture.fit`: args (binding, x_cluster binding, X); returns
     the float32 X it read."""
     if _gmm_needs_ext(model):
-        return _gmm_ext_fit(model, args[1], args[2], context)
+        return gmm_ext_public_fit(model, args[1], args[2], context)
     return _gmm_default_fit(model, args[0], args[2], context, False)[0]
 
 
 # ------------------------------------------------- BayesianGaussianMixture
-def _bgmm_entry_fit(binding: PythonObject, stage: BgmmEntryFit) raises -> BgmmResultSlot:
-    """ENTRY_BGMM for one unpacked fit: RUN lays out the entry's words, the
-    typed provider runs them (GIL released inside `_bgmm_fit_call`)."""
-    var floats = bgmm_entry_floats(stage.prior_weight, stage.prior_mean_precision, stage.prior_freedom,
-                                   stage.reg_covar, stage.tol, stage.lower)
-    var ints = bgmm_entry_ints(stage.n, stage.d, stage.k, stage.process, stage.max_iter, stage.n_init,
-                               stage.init_code, stage.seed, stage.mean_prior, stage.cov_mode, stage.ct,
-                               stage.warm, stage.plain, stage.flag_w, stage.flag_m, stage.flag_p)
-    return _bgmm_fit_call(binding, stage.x, stage.aux, ints^, floats^)
+# TOMBSTONE: _bgmm_entry_fit (ENTRY_BGMM for one unpacked fit) deleted by lane typed-core-L4 wave 4h: the member's
+# lent fit (`_mixture_lent_fit`); recoverable at its parent commit.
 
 
 # TOMBSTONE: _bgmm_fit (BayesianGaussianMixture's ENTRY_BGMM fit and its owned-Array copies of every entry block,
@@ -406,7 +280,8 @@ def mixture_operation(model: PythonObject, operation: Int, args: PythonObject,
             return _gmm_default_infer(model, args[0], held[0], 2, context, PythonObject(None))
         var x = _gmm_fit(model, args, context)
         if _get_or(model, "_ext", PythonObject(None)) is not None:
-            return _gmm_ext_labels(model, x, 2, context)
+            return gmm_ext_public_query(model, estimator_binding(model, "_mojolearn_x_cluster", context), x,
+                                        GMM_EXT_PREDICT, context)
         return _gmm_default_infer(model, args[0], x, 2, context, PythonObject(None))
     if operation == MIX_OPN_FAMILY_MIX_GMM_SCORE_SAMPLES:
         return _gmm_infer(model, args[0], args[1], 0, context, False, PythonObject(None))

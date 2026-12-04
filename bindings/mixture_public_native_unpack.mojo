@@ -53,13 +53,11 @@ from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_entry, neural_descriptor_connect_factory_once,
 )
 from core.bgmm_native_api import (
-    BGMM_NATIVE_ABI, BGMM_NATIVE_COUNT, BgmmDriver, BgmmFitRequest, BgmmResultSlot,
+    BGMM_NATIVE_ABI, BGMM_NATIVE_COUNT, BgmmDriver,
 )
-from core.kmeans_variants_api import VariantsSpan
 from core.mixture_native_api import (
     MIXTURE_NATIVE_ABI, MIXTURE_NATIVE_COUNT, GmmDriver, GmmScoreRequest,
 )
-from bindings.kmeans_variants_boundary_door import variants_span
 from bindings.boundary_read_door import read_int_like, read_float_like, read_bool
 from bindings.mode_answer_door import fast_answers_compiled_code
 from core.mode_answer import MODE_FAMILY_MIXTURE
@@ -252,39 +250,10 @@ def _bgmm_connection(binding: PythonObject) raises -> _BgmmConnection:
     return _BgmmConnection(provider, driver^)
 
 
-def _bgmm_fit_call(binding: PythonObject, x: PythonObject, aux: List[Float32], var ints: List[Int],
-                   var floats: List[Float64]) raises -> BgmmResultSlot:
-    """ENTRY_BGMM on the typed transport: the words the former
-    `_XCluster._call(ENTRY_BGMM, x, aux, ints, floats)` packed into Python
-    lists, as Mojo values; the GIL is released around the entry as
-    `x_cluster_call` released it."""
-    var connection = _bgmm_connection(binding)
-    var request = BgmmFitRequest(variants_span(x), VariantsSpan(Int(aux.unsafe_ptr()), len(aux)), ints^, floats^)
-    var result = BgmmResultSlot()
-    try:
-        with GILReleased(Python()):
-            connection.driver.fit(request, result)
-    finally:
-        _ = connection.provider
-        _ = x
-        _ = aux
-    return result^
-
-
-def _bgmm_score_span(binding: PythonObject, x: PythonObject, aux: VariantsSpan, n: Int, d: Int, k: Int,
-                     flags: Int) raises -> BgmmResultSlot:
-    """ENTRY_BGMM_SCORE on the typed transport over model words the caller
-    keeps alive (`aux` is a view, never copied)."""
-    var connection = _bgmm_connection(binding)
-    var source = variants_span(x)
-    var result = BgmmResultSlot()
-    try:
-        with GILReleased(Python()):
-            connection.driver.score(source, aux, n, d, k, flags, result)
-    finally:
-        _ = connection.provider
-        _ = x
-    return result^
+# TOMBSTONE: _bgmm_fit_call, _bgmm_score_span (ENTRY_BGMM and ENTRY_BGMM_SCORE on the typed transport, the
+# descriptor looked up per call) deleted by lane typed-core-L4 wave 4h: both mixture classes run them in the
+# x_cluster member over the held route (providers/python/member_xcluster_public_door.mojo); recoverable at its
+# parent commit.
 
 
 def bgmm_score_words(means: PythonObject, pchol: PythonObject, consts: PythonObject,
@@ -654,32 +623,9 @@ def gmm_ext_fit_stage(model: PythonObject, source: PythonObject, context: Python
                         init_code=init_code, seed=seed)
 
 
-def _gmm_ext_score(model: PythonObject, x: PythonObject, context: PythonObject) raises -> BgmmResultSlot:
-    """`_expansion_cluster._gmm_ext_score` on a checked float32 X: (f, i, s)
-    of ENTRY_BGMM_SCORE with flags 1 | 2 (predict_proba's exp and score's
-    fold in the binding), on the typed transport."""
-    var ext = _get(model, "_ext")
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var fitted = _get(model, "n_features_in_")
-    if Bool(py=family_call(native_loaded_module("operator").ne, PythonObject(d), fitted)):
-        raise Error(MIX_GMM + "X has " + String(d) + " features, the fit had " + family_str(fitted))
-    var means = _get(model, "means_")
-    var k = Int(py=means.shape[0])
-    var nk = svm_keys()
-    # The model words laid out once per fitted state (`bgmm_score_words`, in
-    # `_ext` by the fit). Perf (lane fx-leftovers item 8): this ran `_aux`
-    # (three `_any_f32` reads + one allocation + three memcpy) on EVERY
-    # predict / predict_proba / score_samples / score / bic / aic; now one
-    # view of the held words, the same words in the same order (bits unchanged).
-    var words = py_get(ext, nk[].k_score_words)
-    if words is None:
-        raise Error("RuntimeError: this GaussianMixture is not fitted yet")
-    # The image of the estimator's binding route (its device and mode).
-    var result = _bgmm_score_span(estimator_binding(model, "_mojolearn_x_cluster", context), x,
-                                  VariantsSpan(Int(py=classical_address(words)), Int(py=words.size)), n, d, k, 3)
-    _ = words  # the held words stay alive through the entry above
-    return result^
+# TOMBSTONE: _gmm_ext_score (the option-parity queries' reads and ENTRY_BGMM_SCORE over `_ext`'s score words)
+# deleted by lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `_gmm_ext_run` (the held
+# x_cluster member state's score words); recoverable at its parent commit.
 
 
 # ------------------------------------------------- BayesianGaussianMixture

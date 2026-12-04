@@ -78,8 +78,12 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT,
 )
 from core.member_families import MEMBER_FAMILY_XCLUSTER
-from providers.python.member_xcluster_boundary_door import _variants_route_bound, xcluster_member_state
-from bindings.mixture_public_native_unpack import _bgmm_connection, _get, _x_finite, bgmm_fit_stage
+from providers.python.member_xcluster_boundary_door import _variants_route_bound, xcluster_member_state, _gmm_plain_state
+from bindings.mixture_public_native_unpack import (
+    _bgmm_connection, _get, _x_finite, bgmm_fit_stage, BgmmEntryFit, gmm_ext_fit_stage,
+)
+from bindings.svm_keys_unpack import svm_keys
+from mixture.mixture_door_run import MIX_GMM
 from bindings.member_family_view_pack import member_family_view_shape
 from bindings.py_balanced import py_setattr
 from core.entry_table import EntryRef, entry_ref_word
@@ -1104,6 +1108,24 @@ def bgmm_public_fit(model: PythonObject, binding: PythonObject, source: PythonOb
     var stage = bgmm_fit_stage(model, source, context)
     var pins = PythonObject(None)
     var plan = _xc_public_plan(model, binding, context, _KIND_BGMM, False, pins, True)
+    var labels = PythonObject(None)
+    if predict:
+        labels = family_array(Python.tuple(stage.n), "<i4", context)
+    var state = _mixture_lent_fit(plan, stage, labels)
+    _ = _bgmm_pack_views(model, context, plan, state, binding, pins, stage.key, True)
+    _ = stage^
+    if predict:
+        return labels
+    return model
+
+
+def _mixture_lent_fit(mut plan: MemberPlan, mut stage: BgmmEntryFit, labels: PythonObject) raises -> Int:
+    """NEW + FIT of a kind-5 state on an unpacked fit (`bgmm_fit_stage` or
+    `gmm_ext_fit_stage`): the 13 scalar words into `plan.params`, the stage's
+    auxiliary words LENT (MEMBER_SEEDS_LENT: call.y, no copy, no re-check)
+    with the eight fit words in call.params, the GIL released; `labels` (an
+    int32 (n,) Array, or None): the fit's labels written into it. Returns
+    the fitted state (the caller hands it to an owner)."""
     var words: List[Float64] = [Float64(_KIND_BGMM), Float64(stage.k), Float64(stage.ct), Float64(stage.init_code),
         1.0 if stage.process else 0.0, stage.prior_weight, stage.prior_mean_precision, stage.prior_freedom,
         stage.reg_covar, stage.tol, Float64(stage.max_iter), Float64(stage.n_init),
@@ -1112,9 +1134,6 @@ def bgmm_public_fit(model: PythonObject, binding: PythonObject, source: PythonOb
     var fit_words: List[Float64] = [1.0 if stage.mean_prior else 0.0, Float64(stage.cov_mode),
         1.0 if stage.warm else 0.0, stage.lower, 1.0 if stage.plain else 0.0, Float64(stage.flag_w),
         Float64(stage.flag_m), Float64(stage.flag_p)]
-    var labels = PythonObject(None)
-    if predict:
-        labels = family_array(Python.tuple(stage.n), "<i4", context)
     var call = member_new(plan)
     var py = Python()
     try:
@@ -1124,7 +1143,7 @@ def bgmm_public_fit(model: PythonObject, binding: PythonObject, source: PythonOb
         call.params = Int(fit_words.unsafe_ptr())
         call.param_count = len(fit_words)
         call.flags = MEMBER_SEEDS_LENT
-        if predict:
+        if labels is not None:
             call.dst = MemberMatrix(Int(py=classical_address(labels)), stage.n, 1, MEMBER_I32)
             call.fit_output = MEMBER_OP_PREDICT
         with GILReleased(py):
@@ -1132,13 +1151,10 @@ def bgmm_public_fit(model: PythonObject, binding: PythonObject, source: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    # The borrowed X, the lent auxiliary and fit words stay alive through the fit above.
+    # The borrowed X, the lent auxiliary and fit words and the labels stay alive through the fit above.
     _ = len(fit_words)
-    _ = _bgmm_pack_views(model, context, plan, call.state, binding, pins, stage.key, True)
-    _ = stage^
-    if predict:
-        return labels
-    return model
+    _ = labels
+    return call.state
 
 
 def _bgmm_hold(model: PythonObject, binding: PythonObject, context: PythonObject,
@@ -1222,3 +1238,208 @@ def bgmm_public_query(model: PythonObject, binding: PythonObject, source: Python
     if query == BGMM_PUBLIC_SCORE:
         return PythonObject(call.value)
     return destination
+
+
+# ---------------------------------------------------------------- GaussianMixture, option parity
+# Lane typed-core-L4 wave 4h: a GaussianMixture whose options need the option-parity fit (`_gmm_needs_ext`) is the
+# same x_cluster member, kind 5 in plain mode (the same ENTRY_BGMM fit, plain words, and ENTRY_BGMM_SCORE queries of
+# the estimator's x_cluster binding). Its fitted state stays under the `_ext` dictionary of the old door (key,
+# pchol, consts, score_words, state, in that order); pchol, consts, score_words and state are views of the state's
+# blocks, as are weights_, means_, covariances_, precisions_cholesky_ and log_det_chol_.
+comptime GMM_EXT_SCORE_SAMPLES = 0
+comptime GMM_EXT_PREDICT_PROBA = 1
+comptime GMM_EXT_PREDICT = 2
+
+
+def _gmm_ext_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, pins: PythonObject, key: PythonObject, ext: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write); `fit`: every attribute the old `_gmm_ext_fit` published, the
+    same names, shapes, dtypes and order (n_features_in_, weights_, means_,
+    covariances_, precisions_cholesky_, log_det_chol_, n_iter_, converged_,
+    lower_bound_, then `_ext` = {key, pchol, consts, score_words, state}),
+    as views of the state's blocks (the old door copied each entry block
+    into an owned Array and laid out the score and warm words in two more);
+    else (an import of `ext`) means_ is re-pointed and `_ext` is replaced by
+    a copy of `ext` whose pchol, consts and score_words are the new views.
+    THE BLOCK LIST (compared): means_, pchol, consts, score_words."""
+    var call = MemberCall(plan.route, state)
+    var means_address = 0
+    var k = 0
+    var d = 0
+    var pchol_address = 0
+    var consts_address = 0
+    var words_address = 0
+    var words_count = 0
+    try:
+        _xc_export(plan, call, _BGMM_BLOCK + 1)
+        means_address = call.dst.data
+        k = call.dst.rows
+        d = call.dst.cols
+        _xc_export(plan, call, _BGMM_BLOCK + 3)
+        pchol_address = call.dst.data
+        _xc_export(plan, call, _BGMM_BLOCK + 8)
+        consts_address = call.dst.data
+        _xc_export(plan, call, _BGMM_SCORE_WORDS)
+        words_address = call.dst.data
+        words_count = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [means_address, pchol_address, consts_address, words_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    var means = member_family_view(owner, means_address, k, d, "<f4", False, context)
+    var pchol = member_family_view_shape(owner, pchol_address, [k, d, d], "<f4", False, context)
+    var consts = member_family_view(owner, consts_address, k, 0, "<f4", False, context)
+    var words = member_family_view(owner, words_address, words_count, 0, "<f4", False, context)
+    var nk = svm_keys()
+    if not fit:
+        _set(model, "means_", means)
+        # A copy of the imported dictionary (its key, warm state and any other entry kept), the three blocks re-pointed.
+        var table = py_call(builtin_types()[].t_dict, ext)
+        table[nk[].k_pchol] = pchol
+        table[nk[].k_consts] = consts
+        table[nk[].k_score_words] = words
+        _set(model, "_ext", table)
+        return owner
+    var ct = Int(plan.params[2])
+    py_setattr(model, "n_features_in_", PythonObject(d))
+    py_setattr(model, "weights_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 0, [k], context))
+    py_setattr(model, "means_", means)
+    py_setattr(model, "covariances_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 13,
+        mixture_by_type_shape(ct, k, d), context))
+    py_setattr(model, "precisions_cholesky_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 14,
+        mixture_by_type_shape(ct, k, d), context))
+    py_setattr(model, "log_det_chol_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 12, [k], context))
+    _xc_export(plan, call, MEMBER_BLOCK_SCALARS)
+    var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    py_setattr(model, "n_iter_", PythonObject(Int(s[1])))
+    py_setattr(model, "converged_", PythonObject(s[2] != 0.0))
+    py_setattr(model, "lower_bound_", PythonObject(s[0]))
+    var table = Python.dict()
+    table[nk[].k_key] = key
+    table[nk[].k_pchol] = pchol
+    table[nk[].k_consts] = consts
+    table[nk[].k_score_words] = words
+    _xc_export(plan, call, _BGMM_WARM)
+    table[nk[].k_state] = member_family_view(owner, call.dst.data, call.dst.rows * call.dst.cols, 0, "<f4", False,
+        context)
+    py_setattr(model, "_ext", table)
+    return owner
+
+
+def gmm_ext_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`GaussianMixture.fit(X)` on the option-parity fit; returns the
+    float32 X it read. UNPACK is the old door's `gmm_ext_fit_stage` itself
+    (every read and refusal in its order; the warm state or the starts laid
+    out once by `_aux`), LENT to a NEW kind-5 state in plain mode, fitted
+    with the GIL released, PACK as views. The plan (member entry, the BGMM
+    entry in route.third) is the held one after the estimator's first fit
+    (the old door looked up the BGMM descriptor on every fit)."""
+    var stage = gmm_ext_fit_stage(model, source, context)
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_BGMM, False, pins, True)
+    var state = _mixture_lent_fit(plan, stage, PythonObject(None))
+    _ = _gmm_ext_pack_views(model, context, plan, state, binding, pins, stage.key, PythonObject(None), True)
+    var x = stage.x
+    _ = stage^
+    return x
+
+
+def _gmm_ext_hold(model: PythonObject, binding: PythonObject, context: PythonObject, fields: PythonObject,
+    ext: PythonObject, k: Int) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD for the option-parity queries: the held state
+    while means_ and `_ext`'s pchol, consts and score_words are still its
+    views; else imported ONCE (`_gmm_plain_state`: means_, pchol, consts and
+    the three fitted scalars, the score words laid out by the member as the
+    fit laid them out) into a kept state, and re-pointed to its views."""
+    var nk = svm_keys()
+    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("means_"), PythonObject(None))),
+        _xc_field_address(py_get(ext, nk[].k_pchol, PythonObject(None))),
+        _xc_field_address(py_get(ext, nk[].k_consts, PythonObject(None))),
+        _xc_field_address(py_get(ext, nk[].k_score_words, PythonObject(None)))]
+    var hit = member_held_view(model, binding, context, views, List[Float64]())
+    if hit.published:
+        return hit^
+    var held = MemberHeldView()
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_BGMM, False, pins, True)
+    # A query reads n_components (the means' rows) only; the other words are NEW's admissible defaults.
+    var params: List[Float64] = [Float64(_KIND_BGMM), Float64(k), 0.0, 0.0, 0.0, -1.0, -1.0, -1.0, 0.0, 0.0, 1.0,
+        1.0, 0.0]
+    plan.params = params^
+    var state = _gmm_plain_state(model, context, plan)
+    var owner = _gmm_ext_pack_views(model, context, plan, state, binding, pins, PythonObject(None), ext, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def _gmm_ext_run(model: PythonObject, binding: PythonObject, x: PythonObject, operation: Int,
+    context: PythonObject, mut value: Float64) raises -> PythonObject:
+    """One option-parity query on a checked float32 X, RUN by the held
+    member state (ENTRY_BGMM_SCORE on the state's score words). The old
+    `_gmm_ext_score`'s reads first, in its order: `_ext`, X's feature count
+    against n_features_in_ (its message), means_, then `_ext`'s
+    score_words. The old door ran the entry with flags 1 | 2 for every
+    query and kept one block; the member runs each query's own flags (the
+    same blocks; the unused exp and fold are not computed)."""
+    var ext = _get(model, "_ext")
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var fitted = _get(model, "n_features_in_")
+    if Bool(py=family_call(native_loaded_module("operator").ne, PythonObject(d), fitted)):
+        raise Error(MIX_GMM + "X has " + String(d) + " features, the fit had " + family_str(fitted))
+    var means = _get(model, "means_")
+    var k = Int(py=means.shape[0])
+    var nk = svm_keys()
+    if py_get(ext, nk[].k_score_words, PythonObject(None)) is None:
+        raise Error("RuntimeError: this GaussianMixture is not fitted yet")
+    var fields = py_fields(model)
+    var held = _gmm_ext_hold(model, binding, context, fields, ext, k)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    var destination = PythonObject(None)
+    if operation == MEMBER_OP_PREDICT:
+        destination = family_array(Python.tuple(n), "<i4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        destination = family_array(Python.tuple(n, k), "<f4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, k)
+    elif operation == MEMBER_OP_SCORE_SAMPLES:
+        destination = family_array(Python.tuple(n), "<f4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, operation, call)
+    # In-flight queries pin the held owner (its state and pins) and the admitted words.
+    _ = held.keeper
+    _ = x
+    value = call.value
+    return destination
+
+
+def gmm_ext_public_query(model: PythonObject, binding: PythonObject, x: PythonObject, which: Int,
+    context: PythonObject) raises -> PythonObject:
+    """score_samples (GMM_EXT_SCORE_SAMPLES, float32 n), predict_proba
+    (GMM_EXT_PREDICT_PROBA, float32 n x k) or predict (GMM_EXT_PREDICT,
+    int32 n) of an option-parity fit, on the checked float32 X."""
+    var value = 0.0
+    var operation = MEMBER_OP_PREDICT
+    if which == GMM_EXT_SCORE_SAMPLES:
+        operation = MEMBER_OP_SCORE_SAMPLES
+    elif which == GMM_EXT_PREDICT_PROBA:
+        operation = MEMBER_OP_PREDICT_PROBA
+    return _gmm_ext_run(model, binding, x, operation, context, value)
+
+
+def gmm_ext_public_score(model: PythonObject, binding: PythonObject, x: PythonObject,
+    context: PythonObject) raises -> Float64:
+    """The mean log-likelihood of an option-parity fit on the checked
+    float32 X (the binding's float-float fold of the rows over n)."""
+    var value = 0.0
+    _ = _gmm_ext_run(model, binding, x, MEMBER_OP_SCORE, context, value)
+    return value
