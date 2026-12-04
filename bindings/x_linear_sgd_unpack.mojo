@@ -84,6 +84,10 @@ def _xl_sgd_auto_sum(batch_size: PythonObject, loss: PythonObject, learning_rate
 # providers/python/member_sgd_boundary_door.mojo `sgd_member_words`;
 # providers/python/member_xlinear_boundary_door.mojo `xl_sgd_public_fit`).
 # Code recoverable at the parent of this commit.
+# The batch-size words it built moved with it; its inline marker is kept here:
+    # TOMBSTONE: MOJOLEARN_SGD_BATCH_SUM (env override, the B arm of MOJOLEARN_SGD_AUTO_STEPS_256_OFF, whose old path was
+    # deleted 2026-11-15 by lane/expdel2-21-linear) deleted 2026-11-18 by lane/fx-env-dead; code recoverable at 0c65d61fed.
+    # Restore: git apply experiments/removed/MOJOLEARN_SGD_BATCH_SUM.patch
 
 
 def _xl_class_codes(model: PythonObject, source: PythonObject, n: Int, context: PythonObject) raises -> ClassicalLabels:
