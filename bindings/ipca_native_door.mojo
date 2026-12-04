@@ -3,11 +3,12 @@
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.native_error_class import error_without_class
+from bindings.py_scalars import builtin_types
+from bindings.py_error_raise import (
+    native_error_raise, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_IMPORT, ERR_ATTRIBUTE, ERR_RUNTIME,
+)
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed_native
@@ -37,6 +38,9 @@ from bindings.ipca_owner_boundary_door import ipca_owner_drop, ipca_owner_adopt,
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
+#: The classes IncrementalPCA's entry raises (its ladder before the conversion: these, else ValueError).
+comptime _IPCA_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_IMPORT | ERR_ATTRIBUTE | ERR_RUNTIME
+
 def _admitted(model: PythonObject, context: PythonObject) raises -> Bool:
     var b = native_loaded_module("builtins")
     var cls = py_type(model)
@@ -50,7 +54,7 @@ def _admitted(model: PythonObject, context: PythonObject) raises -> Bool:
 
 def _int(value: PythonObject, context: PythonObject) raises -> Int:
     decomp_scalar_admit(value, context)
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def _attr(model: PythonObject, fields: PythonObject, name: String) raises -> PythonObject:
@@ -356,16 +360,4 @@ def ipca_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         result = decomp_public_finish(model, method, args, result, "", context)
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, _IPCA_ERRORS)
