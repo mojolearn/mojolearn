@@ -710,6 +710,16 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   form, change every column together, and report 'bits change'." A lane that reports "bits unchanged" names what it
   kept serial, slower or duplicated to get that; the orchestrator opens a lane for each such item the same session.
 
+### Correctness nets (Andrew, 2026-12-04)
+
+- The full native Mojo checks (CPU column, `.github/workflows/native-checks.yml` suite=checks) run with every
+  integration build and with the release's freeze build; a release does not publish with a failing native check.
+- Correctness against reference libraries is tested in Mojo: an offline tool calls the reference library once and pins
+  its outputs (with the library and version) as fixtures; Mojo native checks compare the public endpoints to them. The
+  reference library never runs inside a test or the product.
+- Recurring Mojo bug classes are pre-build audits (`tools/prebuild_check.py --only audits`), not review notes.
+- 0.9.1 waits for this sweep: fix everything it finds before the release.
+
 ### Compiles
 
 - Compilation is never described as verified runtime behavior or bitwise identity. A compile pass on one target is
