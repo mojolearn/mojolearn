@@ -29,7 +29,8 @@ def write(path, value):
 _DEFAULT_FORMAT = object()
 
 
-def build(root, vendor, arch, body, source, rootdir=None, linux_cpu='x86-64-v3', code_format=_DEFAULT_FORMAT):
+def build(root, vendor, arch, body, source, rootdir=None, linux_cpu='x86-64-v3', code_format=_DEFAULT_FORMAT,
+          modes=('identical',)):
     leg = vendor + '/' + arch
     setdir = root / 'sets' / leg
     hosts = {f: setdir / 'host' / f for f in HOST_FILES}
@@ -38,6 +39,9 @@ def build(root, vendor, arch, body, source, rootdir=None, linux_cpu='x86-64-v3',
         host.write_bytes(body + b'-' + f.encode())
     (setdir / 'identical').mkdir()
     gpus = [setdir / 'identical' / f for f in DEVICE_FILES]
+    if 'fast' in modes:
+        # an identical+fast build's fast device files sit at the set root (one host set for both modes)
+        gpus += [setdir / f for f in DEVICE_FILES]
     for gpu in gpus:
         gpu.write_bytes(b'device-' + leg.encode() + b'-' + gpu.name.encode())
     library = setdir / '.libs/libRuntime.so'
@@ -80,9 +84,9 @@ def build(root, vendor, arch, body, source, rootdir=None, linux_cpu='x86-64-v3',
         write(root / 'bincache/keys' / (cache_keys[f] + '.json'), key)
     prefix = 'mojolearn/' + leg + '/'
     proof = dict(schema=hc.BUILD_SCHEMA, action='build', complete=True, build_exit=0, source_commit=COMMIT,
-        binding_layout='merged', release_modes=['identical'], compile_inputs_sha256=hc.file_sha(root / 'compile-inputs.json'),
+        binding_layout='merged', release_modes=sorted(modes), compile_inputs_sha256=hc.file_sha(root / 'compile-inputs.json'),
         host_extension={prefix + 'host/' + f: hc.file_sha(host) for f, host in hosts.items()},
-        extensions={prefix + 'identical/' + gpu.name: hc.file_sha(gpu) for gpu in gpus},
+        extensions={prefix + str(gpu.relative_to(setdir)): hc.file_sha(gpu) for gpu in gpus},
         merged_indexes={prefix + 'host/' + hc.INDEX: dict(sha256=hc.file_sha(setdir / 'host' / hc.INDEX), files=index['files'])},
         source_inventory=inventory, source_sha256=hashlib.sha256(json.dumps(inventory, separators=(',', ':')).encode()).hexdigest(),
         set_manifests={prefix + 'manifest.json': hc.file_sha(setdir / 'manifest.json')},
@@ -764,3 +768,45 @@ def test_the_assemble_job_downloads_every_shard_artifact_and_holds_the_count():
     assert 'gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern "shard-$ARCH-*"' in assemble
     assert '[ "$got" -ge "$want" ] ||' in assemble
     assert "gh run download \"$SHARDS\" --repo \"$GITHUB_REPOSITORY\" --pattern 'shard-sm_80-*'" in ptx
+
+
+# ---------------------------------------------------------------- 2026-12-04: identical+fast builds
+# MOJOLEARN_RELEASE_MODES="identical fast": one mode-independent host set (compiled numeric_mode identical), the fast
+# device files at the set root. e53f127be5's linux-wait refused it: 'Only complete merged identical builds'.
+def _mode_legs(tmp_path, modes):
+    source = _source(tmp_path)
+    legs = []
+    for vendor, arch in LEGS:
+        leg = _Leg(tmp_path / 'legs', vendor, arch)
+        build(leg.release_build / 'build', vendor, arch, b'host-owner' if arch == 'sm_89' else b'host-other',
+              source, code_format=None, modes=modes)
+        legs.append(leg)
+    return source, legs
+
+
+def test_an_identical_and_fast_build_composes_the_owners_host_and_keeps_every_fast_file(tmp_path):
+    release = _release()
+    source, legs = _mode_legs(tmp_path, ('identical', 'fast'))
+    rec = release.compose_host_mismatch(legs, release.host_digest_mismatches(legs), source, tmp_path / 'comp')
+    owner = legs[0].release_build / 'build/sets/cuda/sm_89/host'
+    for vendor, arch in LEGS:
+        out = tmp_path / 'comp/sets' / vendor / arch
+        for f in HOST_FILES:
+            assert hc.file_sha(out / 'host' / f) == hc.file_sha(owner / f)
+        for f in DEVICE_FILES:   # the leg's own fast and identical device files, untouched
+            orig = next(l for l in legs if l.arch == arch).release_build / 'build/sets' / vendor / arch
+            assert (out / f).read_bytes() == (orig / f).read_bytes()
+            assert (out / 'identical' / f).read_bytes() == (orig / 'identical' / f).read_bytes()
+    assert rec['selected_leg'] == 'cuda/sm_89'
+    # a fast device file changed after composing is refused like an identical one
+    (tmp_path / 'comp/sets/hip/gfx942' / DEVICE_FILES[0]).write_bytes(b'tampered')
+    with pytest.raises(release.StepFailed, match='Device artifact changed'):
+        release.compose_host_mismatch(legs, release.host_digest_mismatches(legs), source, tmp_path / 'comp')
+
+
+@pytest.mark.parametrize('modes', [('fast',), ('identical', 'fast', 'deterministic')])
+def test_other_release_modes_are_still_refused(tmp_path, modes):
+    release = _release()
+    source, legs = _mode_legs(tmp_path, modes)
+    with pytest.raises(release.StepFailed, match='Only complete merged identical or identical\\+fast'):
+        release.compose_host_mismatch(legs, release.host_digest_mismatches(legs), source, tmp_path / 'comp')

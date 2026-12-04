@@ -21,6 +21,13 @@ BUILD_SCHEMA = 'mojolearn.linux.build-provenance.v1'
 CAPTURE_SCHEMA = 'mojolearn.linux.release-compile-inputs.v1'
 INDEX = '_mojolearn_merged.json'
 HOST_FORMAT_SOURCES = ('bindings/merged_build.sh', 'bindings/build_defines.sh')
+# The build's release modes (the proof's sorted release_modes). An identical+fast build (MOJOLEARN_RELEASE_MODES
+# "identical fast", the measurement builds since 0.9.1) carries ONE mode-independent host set: host/ holds the same
+# merged host files, each compiled once with numeric_mode identical (cache keys and host identities say so, and
+# _record still requires it), and the fast device files sit at the set root beside identical/, proved per path in
+# `extensions` like every device file. 2026-12-04: e53f127be5's composition refused it ("Only complete merged
+# identical builds are supported") though only its host bytes differed.
+RELEASE_MODES = (['identical'], ['fast', 'identical'])
 
 
 def require(ok, why):
@@ -147,7 +154,7 @@ def _record(source, compiler):
             and capture.get('source_commit') == commit, 'Original source commit differs')
     require(capture.get('compiler_sha256') == compiler, 'Captured compiler differs from declared compiler bytes')
     require(proof.get('binding_layout') == manifest.get('binding_layout') == 'merged'
-            and proof.get('release_modes') == ['identical'], 'Only complete merged identical builds are supported')
+            and proof.get('release_modes') in RELEASE_MODES, 'Only complete merged identical or identical+fast builds are supported')
     vendor, arch = capture.get('vendor'), capture.get('arch')
     require(vendor in ('cuda', 'hip') and isinstance(arch, str)
             and re.fullmatch('sm_[0-9]+[a-z]*|gfx[0-9a-f]+', arch), 'Unsupported original target')
