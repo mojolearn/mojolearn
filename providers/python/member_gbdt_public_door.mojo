@@ -44,6 +44,8 @@ from providers.python.member_gbdt_boundary_door import gbdt_member_state
 from gbdt.gbdt_member import (
     GB_FLAG_X_COLUMN_MAJOR, GB_FLAG_X_CODED, GB_FLAG_CLASSES, GB_FLAG_SYMMETRIC, GB_FLAG_BINARY_OUT,
 )
+from core.entry_table import entry_ref_mode
+from gbdt.fit_calls import xg_resident
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -191,6 +193,19 @@ def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonOb
                     + "this model was fitted with " + _repr(loss) + ".")
     var text = _field(fields, model, nk[].k_model_, "model_")
     if text is None:
+        # Failure path only (wave 4g): the door's refusal where its route met the missing text. On a fast image
+        # a binary model reached the resident handle first (a resident image: `_text_span`'s TypeError), a
+        # multi-output model read `n_classes_` and `grow_policy` first; every other route refused in
+        # predict_proba.
+        var table = gbdt_table(fields, context)
+        var entry = gbdt_entry_of(table)
+        if entry_ref_mode(entry) == 0:
+            if _is_binary(loss):
+                if xg_resident(entry):
+                    var nbytes = 0
+                    _ = _text_span(text, nbytes)
+            elif _int(py_item(fields, nk[].k_n_classes_)) <= 3:
+                _ = _multi_output_symmetric(fields, model)
         raise Error("RuntimeError: mojolearn: predict_proba() before fit()")
     var table = gbdt_table(fields, context)
     var category_map = py_get(fields, nk[].k_category_map_)
