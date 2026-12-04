@@ -2,10 +2,8 @@
 """RUN of RobustScaler: every decision of its fit and transform as typed Mojo (docs/plans/TYPED_CORE.md, lane
 typed-core-L1, 2026-12-04, on the MaxAbsScaler template). Imports no Python.
 
-The door (bindings/robust_native_pack.mojo) is UNPACK (the fields, the image's entries and capability bits, X as an
-x_prep record, the quantile_range pair as two Float64), then the plan built here, the transport run of the plan's
-program, then PACK (the fitted arrays). The native member (core/prep_member.mojo `_fit_robust`, `_transform_robust`)
-and the native checks (checks/native_tests/prep_robust_scaler_native_lifecycle.mojo, prep_scalers_sklearn.mojo) build
+The public RobustScaler runs the native member (core/prep_member.mojo `_fit_robust`, `_transform_robust`; its door
+bindings/robust_native_pack.mojo is the adapter over it since lane pyout-L6), and the member and the native checks (checks/native_tests/prep_robust_scaler_native_lifecycle.mojo, prep_scalers_sklearn.mojo) build
 the SAME plan: one definition of the route, the arena layout, the program and the refusals, where the door, the
 member and the two checks each wrote their own copy of the layout before.
 
@@ -123,14 +121,9 @@ def robust_fit_plan(n: Int, d: Int, work: Bool, select: Bool, project: Bool,
                          device_scratch, fused, sorted, part, stats, fractions, q, center, scale, dest)
 
 
-def robust_fit_device_scratch(mut plan: RobustFitPlan):
-    """A plan built with `route_scratch` False whose image does run with its own output or scratch region: the
-    scratch words stay on the device. The door reads the capability bits only after the plan's Int32 bound refusal
-    and only when the plan has scratch words (its order before the conversion); this is the same layout
-    `robust_fit_plan(..., route_scratch=True)` builds."""
-    if plan.scratch > 0:
-        plan.device_scratch = True
-        plan.arena = plan.host
+# robust_fit_device_scratch (the door's late device-scratch switch on a plan built with `route_scratch` False) was
+# deleted by lane pyout-L6 with the door's own fit: the member passes `route_scratch` to `robust_fit_plan`, the same
+# layout.
 
 
 def robust_fit_program(mut program: List[Int32], plan: RobustFitPlan, unit: Bool, centering: Bool, scaling: Bool):

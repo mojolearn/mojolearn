@@ -16,8 +16,10 @@ door's own x_prep programs (x_prep/robust_native_run.mojo
 x_prep transport (bindings/x_prep_native_owner_run.mojo `xprep_execute`,
 `xprep_release`) over the transport entry of the `DeviceRoute` it is handed
 (`second`): the same arena layout, input records, range runner, device
-scratch and output region the door (bindings/robust_native_pack.mojo
-`robust_fit` / `robust_transform`) builds, so no bit moves. No kernel is
+scratch and output region the door built (bindings/robust_native_pack.mojo
+`robust_fit` / `robust_transform`, deleted by lane pyout-L6: the public
+RobustScaler now runs this member through
+providers/python/prep_public_member_door.mojo), so no bit moves. No kernel is
 touched. MaxAbsScaler runs its door's x_prep programs the same way
 (x_prep/maxabs_native_run.mojo `_maxabs_fit_program`, the affine stage 3;
 door bindings/maxabs_native_door.mojo `maxabs_fit` / `_maxabs_apply`). No
@@ -278,7 +280,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_NOTICES,
+    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -2593,11 +2595,20 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
                     | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE)
         if call[].state == 0:
             return (mask | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_TEST_ROWS
-                    | MEMBER_CAN_NOTICES)  # the family's union
+                    | MEMBER_CAN_NOTICES | MEMBER_GIL_DOOR)  # the family's union
         # Kind-exact: QuantileTransformer, PowerTransformer and
         # KBinsDiscretizer invert; KBinsDiscretizer and SplineTransformer
         # read weights; no kind reads a column index.
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        if held[].kind() == PREP_KIND_ROBUST:
+            # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_DOOR; lane pyout-L6,
+            # the public RobustScaler runs this member): (1) no operation of the kind touches CPython (fx-gil trace:
+            # CLEAN); (2) its RUN calls are the transport `xprep_execute` / `xprep_release`, which the door ran inside
+            # its GIL release (bindings/x_prep_native_owner_door.mojo `xprep_run_records`), the resident scope's
+            # cache (bindings/arena_cache_run.mojo, written to run with the lock released, its own lock word), and
+            # pure layout / program builders (x_prep/robust_native_run.mojo) over local words; (3) the slot store has
+            # its own lock (`_mint` / `_lookup`). The other kinds stay GIL-held until each is traced.
+            mask |= MEMBER_GIL_DOOR
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM
         if held[].kind() == PREP_KIND_KBINS or held[].kind() == PREP_KIND_SPLINE:
