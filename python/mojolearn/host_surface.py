@@ -2442,7 +2442,7 @@ FAMILIES = (
             "gemm_int15", "quantize_int15", "dequantize_int15",
             # lane/linalg-public (2026-09-19); `qr_r` and `svdvals` are ops 31 / 30 of linalg_native_api_v1
             # since lane typed-core-L8 wave 4e (their by-name entries were deleted)
-            "eigh",
+            # eigh: deleted (lane typed-core-L8 wave 4f; no reader)
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
             "linalg_numerical_profile", "from_f16",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source

@@ -396,37 +396,8 @@ def from_f16_binding(
 # (LIN_OP_QR_R, the door bindings/linalg_ops_decomp_door.mojo calls it); code recoverable at 1109c603a7.
 
 
-def eigh_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """numpy's eigh: x_decomp's eigh (`HostExec.eigh`: in IDENTICAL the tridiagonal
-    route from n = 64, the round-robin Jacobi below it; DevExec.eigh's words, the one eigh
-    order of every column; cgr-decomp 2026-10-03 replaced the one-block cyclic
-    solver here). `addrs`: 0 a, 1 w_out (n, ASCENDING), 2 v_out (n x n,
-    eigenvector i in COLUMN i), 3 scalars_out (converged = 1, executed = 0:
-    an unconverged solve raises). `params`: 0 n, 1 (optional) UPLO: 0 the
-    whole matrix, 1 the lower triangle, 2 the upper. Returns n."""
-    if len(addrs) != 4:
-        raise Error(
-            "eigh: addrs must contain 4 addresses (a, w_out, v_out,"
-            " scalars_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 1 and len(params) != 2:
-        raise Error(
-            "eigh: params must contain 1 or 2 values (n, UPLO), got " + String(len(params))
-        )
-    var n = Int(py=params[0])
-    var uplo = Int(py=params[1]) if len(params) == 2 else 0
-    if n < 1 or uplo < 0 or uplo > 2:
-        raise Error("eigh: n must be >= 1 and UPLO 0, 1 or 2")
-    var ap = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[0]))))
-    var wp = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[1]))))
-    var vp = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[2]))))
-    var sp = f64_ptr(Int(py=addrs[3]))
-    with GILReleased(Python()):
-        HostExec.eigh(ap, wp, vp, n, uplo)
-        sp.unsafe_store(0, Float64(1.0))
-        sp.unsafe_store(1, Float64(0.0))
-    return PythonObject(n)
+# TOMBSTONE: the by-name `eigh` export (no reader: linalg.eigh runs through the x_decomp kit) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1fc2ef7b1f.
+# Restore: git show 1fc2ef7b1f:bindings/_mojolearn_linalg_host.mojo
 
 
 # TOMBSTONE (lane typed-core-L8 wave 4e): `svdvals_binding` deleted; its body is gemm/host/linalg_dispatch.mojo `linalg_decomp_host_address` op 30 of the typed table
@@ -551,7 +522,6 @@ def build__mojolearn_linalg_host() -> PythonObject:
         module.def_function[to_bf16_binding]("to_bf16")
         module.def_function[from_bf16_binding]("from_bf16")
         module.def_function[from_f16_binding]("from_f16")
-        module.def_function[eigh_binding]("eigh")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_linalg_host: ", error))
