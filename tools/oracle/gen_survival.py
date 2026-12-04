@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Oracle fixtures of the survival family (lane oracle-G5, 2026-12-04): `KaplanMeierFitter`, `logrank_test`,
-`multivariate_logrank_test` and `concordance_index`, against lifelines 0.30.
+`multivariate_logrank_test` and `concordance_index`, against lifelines 0.30; the scikit-survival metrics
+(`concordance_index_censored`, `concordance_index_ipcw`, `cumulative_dynamic_auc`, `brier_score`,
+`integrated_brier_score`) against scikit-survival 0.28 (lane oracle-G5c).
 
     ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_survival.py [--write] [--jobs N]
 
@@ -21,8 +23,15 @@ The family's words:
 - SURV_OP_LOGRANK: N, K, WEIGHTING (survival/logrank.mojo LR_*: 0 log-rank, 1 wilcoxon, 2 tarone-ware, 3 peto,
   4 fleming-harrington), floats T0 (-1: none), P, Q; slots durations, events, weights, group codes (0..K-1, the label
   step's sorted order; the two-sample test's A is 0, B is 1). Outputs: the statistic, the p-value.
-- SURV_OP_PAIRS: N, FORM (0 lifelines: the scores are survival times, negated into risks as the door does), float
-  TOL; slots times, scores, events. Output: the concordance index.
+- SURV_OP_PAIRS: N, FORM (0 lifelines: the scores are survival times, negated into risks as the door does; 1
+  scikit-survival: risks), float TOL; slots times, scores, events. Outputs: the concordance index, then (FORM 1) the
+  counts (concordant, discordant, tied_risk, tied_time).
+- SURV_OP_IPCW (lane oracle-G5c): N, NTR, HAS_TAU, floats TAU, TOL; slots test times, test events, risks, training
+  times, training events. Outputs as SURV_OP_PAIRS FORM 1.
+- SURV_OP_AUC: N, NTR, NT, COLS (1, or NT: one risk column per time), float TOL; slots test times, test events, risks
+  (N x COLS), training times, training events, the evaluation times. Outputs: the AUC per time, the mean AUC.
+- SURV_OP_BRIER: N, NTR, NT, INTEGRATED (1: integrated_brier_score); slots test times, test events, survival probabilities (N x NT), training times, training
+  events, the evaluation times. Outputs: brier_score's (times, scores), or integrated_brier_score's one value.
 """
 import os
 import pathlib
@@ -252,7 +261,226 @@ def gen_concordance():
     return fix
 
 
-BUILDERS = [gen_km, gen_logrank, gen_multivariate_logrank, gen_concordance]
+# ---------------------------------------------------------------------------------------------- scikit-survival metrics
+# (lane oracle-G5c, 2026-12-04) The survival family's metrics against scikit-survival 0.28 `sksurv.metrics`.
+
+def _sksurv():
+    import sksurv
+    import sksurv.metrics as skm
+    return f"scikit-survival {sksurv.__version__}", skm
+
+
+def surv_pair(e, t):
+    from sksurv.util import Surv
+    return Surv.from_arrays(event=np.asarray(e, dtype=bool), time=np.asarray(t, dtype=float))
+
+
+def metric_data(r, n_train, n_test, ties=True, close_train=True):
+    """A training and a test sample of one population; with `close_train` the training data ends with a subject
+    censored past every test time (G reaches 0 only there, so no test time is past a positive G)."""
+    dtr, etr = survival_data(r, n_train, ties)
+    dte, ete = survival_data(r, n_test, ties)
+    if close_train:
+        top = max(dtr.max(), dte.max()) + 1.0
+        dtr[-1], etr[-1] = top, 0.0
+    return dtr, etr, dte, ete
+
+
+def risk_of(r, d, tie_grid=0.0):
+    """A risk that ranks the test times roughly backwards (higher risk, earlier event), optionally on a grid (ties)."""
+    s = -np.log(d + 0.5) + r.normal(0.0, 0.6, len(d))
+    return np.round(s / tie_grid) * tie_grid if tie_grid > 0 else s
+
+
+CINDEX_WHY = ("the pair counts are exact integers and the index one float64 division of a weighted (1 / G^2) or"
+              " unweighted fixed-order sum: rtol 1e-13 on the index; the counts exact")
+
+
+def gen_censored():
+    lib, skm = _sksurv()
+    fix = fx("concordance_index_censored", f"{lib} sksurv.metrics.concordance_index_censored(event_indicator,"
+             " event_time, estimate, tied_tol): (cindex, concordant, discordant, tied_risk, tied_time)",
+             "mojolearn.concordance_index_censored(event_indicator, event_time, estimate, tied_tol=tol)")
+    r = rng("censored")
+    for name, n, ties, grid, tol in (("continuous", 80, False, 0.0, 1e-8), ("tied_times", 90, True, 0.0, 1e-8),
+                                     ("tied_risks", 70, True, 0.5, 1e-8), ("wide_tol", 60, True, 0.0, 0.25),
+                                     ("zero_tol", 60, True, 0.5, 0.0)):
+        d, e = survival_data(r, n, ties=ties)
+        s = risk_of(r, d, grid)
+        res = skm.concordance_index_censored(e.astype(bool), d, s, tied_tol=tol)
+        c = fix.case(name).op("SURV_OP_PAIRS").items(n).word("N", n).word("FORM", 1).float("TOL", tol)
+        c.input64(d, 1).input64(s, 1).input64(e, 1)
+        c.output([res[0]], 1, 1e-13, 0.0).output(list(res[1:]), 1, 0.0, 0.0).why(CINDEX_WHY)
+    d = np.array([1.0, 1.0, 2.0, 3.0])
+    e = np.array([1.0, 0.0, 1.0, 0.0])
+    s = np.array([3.0, 2.0, 2.0, 1.0])
+    res = skm.concordance_index_censored(e.astype(bool), d, s)
+    c = fix.case("hand_event_censored_same_time").op("SURV_OP_PAIRS").items(4).word("N", 4).word("FORM", 1)
+    c.float("TOL", 1e-8).input64(d, 1).input64(s, 1).input64(e, 1)
+    c.output([res[0]], 1, 1e-15, 0.0).output(list(res[1:]), 1, 0.0, 0.0)
+    c.why("five pairs by hand; the censoring at the event's time is comparable and counted in tied_time")
+    c = fix.case("all_censored_refused").op("SURV_OP_PAIRS").items(3).word("N", 3).word("FORM", 1)
+    c.float("TOL", 1e-8).input64([1.0, 2.0, 3.0], 1).input64([3.0, 2.0, 1.0], 1).input64([0.0, 0.0, 0.0], 1)
+    try:
+        skm.concordance_index_censored(np.zeros(3, bool), np.array([1.0, 2.0, 3.0]), np.array([3.0, 2.0, 1.0]))
+        raise AssertionError("scikit-survival answered with every subject censored")
+    except ValueError:
+        pass
+    c.why("scikit-survival raises ValueError('All samples are censored'); Mojolearn raises ValueError 'no comparable"
+          " pairs' (its own words): the case pins Mojolearn's refusal")
+    c.refuse("no comparable pairs")
+    return fix
+
+
+def ipcw_case(fix, skm, name, dtr, etr, dte, ete, s, tau=None, tol=1e-8, refuse=None):
+    n, ntr = len(dte), len(dtr)
+    c = fix.case(name).op("SURV_OP_IPCW").items(n).word("N", n).word("NTR", ntr)
+    c.word("HAS_TAU", int(tau is not None)).float("TAU", 0.0 if tau is None else tau).float("TOL", tol)
+    c.input64(dte, 1).input64(ete, 1).input64(s, 1).input64(dtr, 1).input64(etr, 1)
+    try:
+        res = skm.concordance_index_ipcw(surv_pair(etr, dtr), surv_pair(ete, dte), s, tau=tau, tied_tol=tol)
+    except ValueError as err:
+        if refuse is None:
+            raise
+        return c.why(f"scikit-survival raises ValueError ({err}); Mojolearn's words are pinned").refuse(refuse)
+    if refuse is not None:
+        raise AssertionError(f"{name}: scikit-survival answered")
+    c.output([res[0]], 1, 1e-13, 0.0).output(list(res[1:]), 1, 0.0, 0.0)
+    return c.why(CINDEX_WHY + "; G is the Kaplan-Meier curve of the training censorings (exact rationals rounded"
+                 " once per factor, then a product)")
+
+
+def gen_ipcw():
+    lib, skm = _sksurv()
+    fix = fx("concordance_index_ipcw", f"{lib} sksurv.metrics.concordance_index_ipcw(survival_train, survival_test,"
+             " estimate, tau, tied_tol): (cindex, concordant, discordant, tied_risk, tied_time)",
+             "mojolearn.concordance_index_ipcw((e_train, t_train), (e_test, t_test), estimate, tau=tau)")
+    r = rng("ipcw")
+    dtr, etr, dte, ete = metric_data(r, 150, 80)
+    s = risk_of(r, dte)
+    ipcw_case(fix, skm, "tied_times", dtr, etr, dte, ete, s)
+    ipcw_case(fix, skm, "tau_6", dtr, etr, dte, ete, s, tau=6.0)
+    ipcw_case(fix, skm, "tied_risks", dtr, etr, dte, ete, risk_of(r, dte, 0.5))
+    dtr, etr, dte, ete = metric_data(r, 120, 70, ties=False)
+    ipcw_case(fix, skm, "continuous", dtr, etr, dte, ete, risk_of(r, dte))
+    # the training data's last subject an event: G stays positive at its end, a test event past it is refused
+    dtr = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    etr = np.array([1.0, 0.0, 1.0, 0.0, 1.0])
+    ipcw_case(fix, skm, "test_event_past_training_refused", dtr, etr, np.array([1.5, 2.5, 6.0]),
+              np.array([1.0, 1.0, 1.0]), np.array([3.0, 2.0, 1.0]),
+              refuse="time must be smaller than largest observed time point")
+    # G reaches 0 at the last training time (a censoring there): a test event at it reads a zero weight
+    etr2 = np.array([1.0, 0.0, 1.0, 0.0, 0.0])
+    ipcw_case(fix, skm, "zero_censoring_survival_refused", dtr, etr2, np.array([1.5, 2.5, 5.0]),
+              np.array([1.0, 1.0, 1.0]), np.array([3.0, 2.0, 1.0]),
+              refuse="censoring survival function is zero")
+    return fix
+
+
+def auc_case(fix, skm, name, dtr, etr, dte, ete, est, times, tol=1e-8):
+    n, ntr, nt = len(dte), len(dtr), len(times)
+    est = np.asarray(est, dtype=float)
+    cols = 1 if est.ndim == 1 else est.shape[1]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        auc, mean = skm.cumulative_dynamic_auc(surv_pair(etr, dtr), surv_pair(ete, dte), est, times, tied_tol=tol)
+    c = fix.case(name).op("SURV_OP_AUC").items(n).word("N", n).word("NTR", ntr).word("NT", nt).word("COLS", cols)
+    c.float("TOL", tol)
+    c.input64(dte, 1).input64(ete, 1).input64(est, cols).input64(dtr, 1).input64(etr, 1).input64(times, 1)
+    c.output(auc, 1, 1e-12, 1e-15).output([mean], 1, 1e-12, 1e-15)
+    return c.why("each AUC is a ratio of fixed-order float64 sums of 1 / G weights over exact control counts"
+                  " (scikit-survival: a cumulative sum and a trapezoid over the ROC steps, the same value in another"
+                  " rounding order); the mean a short weighted sum: rtol 1e-12 plus 1e-15")
+
+
+def gen_auc():
+    lib, skm = _sksurv()
+    fix = fx("cumulative_dynamic_auc", f"{lib} sksurv.metrics.cumulative_dynamic_auc(survival_train,"
+             " survival_test, estimate, times, tied_tol): (auc, mean_auc)",
+             "mojolearn.cumulative_dynamic_auc((e_train, t_train), (e_test, t_test), estimate, times)")
+    r = rng("auc")
+    dtr, etr, dte, ete = metric_data(r, 150, 90)
+    times = np.array([1.0, 2.5, 4.0, 6.0, 9.0])
+    auc_case(fix, skm, "one_column", dtr, etr, dte, ete, risk_of(r, dte), times)
+    auc_case(fix, skm, "tied_risks", dtr, etr, dte, ete, risk_of(r, dte, 0.5), times)
+    est = np.column_stack([risk_of(r, dte) for _ in times])
+    auc_case(fix, skm, "column_per_time", dtr, etr, dte, ete, est, times)
+    auc_case(fix, skm, "one_time", dtr, etr, dte, ete, risk_of(r, dte), np.array([3.0]))
+    dtr, etr, dte, ete = metric_data(r, 110, 70, ties=False)
+    lo, hi = dte.min(), dte.max()
+    auc_case(fix, skm, "continuous", dtr, etr, dte, ete, risk_of(r, dte), np.linspace(lo, lo + 0.6 * (hi - lo), 6))
+    # the earliest test subject censored: the first time has no case, its AUC and the mean are NaN (0 / 0)
+    dtr, etr, dte, ete = metric_data(r, 80, 50, ties=False)
+    first = np.argmin(dte)
+    ete[first] = 0.0
+    second = np.sort(dte)[1]
+    times = np.array([dte[first], 0.5 * (second + dte[first]), np.quantile(dte, 0.5)])
+    auc_case(fix, skm, "no_case_at_first_time", dtr, etr, dte, ete, risk_of(r, dte), times)
+    return fix
+
+
+def brier_inputs(r, dte):
+    """Predicted survival probabilities at the times: an exponential curve per subject, rounded to a 1/64 grid in
+    one case so 0 and 1 occur."""
+    rate = np.exp(r.normal(-1.6, 0.5, len(dte)))
+    return rate
+
+
+def brier_case(fix, skm, name, dtr, etr, dte, ete, est, times, integrated):
+    n, ntr, nt = len(dte), len(dtr), len(times)
+    c = fix.case(name).op("SURV_OP_BRIER").items(n).word("N", n).word("NTR", ntr).word("NT", nt)
+    c.word("INTEGRATED", int(integrated))
+    c.input64(dte, 1).input64(ete, 1).input64(est, nt).input64(dtr, 1).input64(etr, 1).input64(times, 1)
+    if integrated:
+        ibs = skm.integrated_brier_score(surv_pair(etr, dtr), surv_pair(ete, dte), est, times)
+        c.output([ibs], 1, 1e-12, 1e-15)
+    else:
+        tt, bs = skm.brier_score(surv_pair(etr, dtr), surv_pair(ete, dte), est, times)
+        c.output(tt, 1, 0.0, 0.0).output(bs, 1, 1e-12, 1e-15)
+    return c.why("each score is a fixed-order float64 mean of n terms S^2 / G or (1 - S)^2 / G (numpy: a pairwise"
+                 " sum), the integral a short trapezoid sum: rtol 1e-12 plus 1e-15; the times are returned as given")
+
+
+def gen_brier_family(integrated):
+    lib, skm = _sksurv()
+    name = "integrated_brier_score" if integrated else "brier_score"
+    fix = fx(name, f"{lib} sksurv.metrics.{name}(survival_train, survival_test, estimate, times)"
+             + ("" if integrated else ": (times, brier_scores)"),
+             f"mojolearn.{name}((e_train, t_train), (e_test, t_test), estimate, times)")
+    r = rng(name)
+    dtr, etr, dte, ete = metric_data(r, 150, 90)
+    times = np.array([1.0, 2.5, 4.0, 6.0, 9.0])
+    rate = brier_inputs(r, dte)
+    est = np.exp(-np.outer(rate, times))
+    brier_case(fix, skm, "tied_times", dtr, etr, dte, ete, est, times, integrated)
+    brier_case(fix, skm, "grid_probabilities", dtr, etr, dte, ete, np.round(est * 64.0) / 64.0, times, integrated)
+    dtr, etr, dte, ete = metric_data(r, 110, 70, ties=False)
+    lo, hi = dte.min(), dte.max()
+    times = np.linspace(lo, lo + 0.7 * (hi - lo), 7)
+    est = np.exp(-np.outer(brier_inputs(r, dte), times))
+    brier_case(fix, skm, "continuous", dtr, etr, dte, ete, est, times, integrated)
+    # training data inside the test range: the last training subject censored, so G is 0 past it (no refusal) and
+    # every term that reads it is 0 (scikit-survival's division by infinity)
+    dtr, etr, dte, ete = metric_data(r, 60, 60, close_train=False)
+    keep = dtr < np.quantile(dte, 0.8)
+    dtr, etr = dtr[keep], etr[keep]
+    etr[np.argmax(dtr)] = 0.0
+    times = np.unique(np.quantile(dte, [0.1, 0.3, 0.6]))
+    est = np.exp(-np.outer(brier_inputs(r, dte), times))
+    brier_case(fix, skm, "zero_censoring_survival_past_training", dtr, etr, dte, ete, est, times, integrated)
+    return fix
+
+
+def gen_brier():
+    return gen_brier_family(False)
+
+
+def gen_ibs():
+    return gen_brier_family(True)
+
+
+BUILDERS = [gen_km, gen_logrank, gen_multivariate_logrank, gen_concordance, gen_censored, gen_ipcw, gen_auc,
+            gen_brier, gen_ibs]
 
 
 def build(unit):

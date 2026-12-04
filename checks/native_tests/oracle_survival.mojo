@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""The survival family against its pinned reference fixtures (lane oracle-G5, 2026-12-04).
+"""The survival family against its pinned reference fixtures (lane oracle-G5, 2026-12-04; the scikit-survival
+metrics: lane oracle-G5c).
 
-`KaplanMeierFitter`, `logrank_test`, `multivariate_logrank_test` and `concordance_index` each have one file under
-checks/oracle_fixtures/survival/ (written once, offline, by tools/oracle/gen_survival.py from lifelines 0.30; the
-file names the reference; the family's words are in its docstring). Each case writes the request the door writes
-(bindings/survival_native_door.mojo `survival_km_fit`, `_logrank_run`; bindings/survival_metrics_door.mojo
-`survival_concordance`) with the same output buffers and runs the host column's RUN (survival/run.mojo
+`KaplanMeierFitter`, `logrank_test`, `multivariate_logrank_test`, `concordance_index` (lifelines 0.30) and
+`concordance_index_censored`, `concordance_index_ipcw`, `cumulative_dynamic_auc`, `brier_score`,
+`integrated_brier_score` (scikit-survival 0.28) each have one file under checks/oracle_fixtures/survival/ (written
+once, offline, by tools/oracle/gen_survival.py; the file names the reference; the family's words are in its
+docstring). Each case writes the request the door writes (bindings/survival_native_door.mojo `survival_km_fit`,
+`_logrank_run`; bindings/survival_metrics_door.mojo `survival_concordance`, `survival_concordance_ipcw`,
+`survival_dynamic_auc`, `_brier`) with the same output buffers and runs the host column's RUN (survival/run.mojo
 `km_fit_host`, `logrank_host`, `metric_host`), then the door's host finish (`logrank_finish`, the index
-numerator / denominator and its no-pairs refusal). The files are independent units across the host cores.
+numerator / denominator and its no-pairs refusal, the counts). The files are independent units across the host
+cores.
 
     pixi run mojo run -I . checks/native_tests/oracle_survival.mojo
 """
@@ -18,16 +22,18 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
 from survival.run import (
-    KmFitRequest, LogrankRequest, MetricRequest, RUN_PAIRS, km_fit_host, logrank_host, metric_host,
+    KmFitRequest, LogrankRequest, MetricRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER, km_fit_host, logrank_host, metric_host,
     KM_OUT_ROWS, KM_OUT_POINTS, KM_OUT_MEDIAN, KM_OUT_WORDS,
 )
 from survival.common import F64P, normal_quantile
 from survival.km import KM_TABLE_COLUMNS, KM_CI_LOGLOG, KM_CI_LOG, KM_CI_PLAIN
 from survival.logrank import logrank_finish
-from survival.metrics import PC_NUMERATOR, PC_DENOMINATOR, PC_WORDS
+from survival.metrics import (
+    PC_NUMERATOR, PC_DENOMINATOR, PC_CONCORDANT, PC_DISCORDANT, PC_TIED_RISK, PC_TIED_TIME, PC_WORDS,
+)
 
 #: One file per public name of the family.
-comptime SURVIVAL_ORACLE_FILES = 4
+comptime SURVIVAL_ORACLE_FILES = 9
 
 
 def _slice(values: List[Float64], at: Int, count: Int) -> List[Float64]:
@@ -178,9 +184,129 @@ def _pairs(c: OracleCase) raises -> List[List[Float64]]:
     if not (counts[PC_DENOMINATOR] > 0.0):
         raise Error("ValueError: concordance_index: no comparable pairs (every subject censored, or no event before "
                     + "another subject's time)")
+    return _cindex_slots(counts)
+
+
+def _cindex_slots(counts: List[Float64]) -> List[List[Float64]]:
+    """The index, then the counts (concordant, discordant, tied_risk, tied_time) as the door packs them."""
     var res = List[List[Float64]]()
     var cidx: List[Float64] = [counts[PC_NUMERATOR] / counts[PC_DENOMINATOR]]
     res.append(cidx^)
+    var tail: List[Float64] = [counts[PC_CONCORDANT], counts[PC_DISCORDANT], counts[PC_TIED_RISK],
+                               counts[PC_TIED_TIME]]
+    res.append(tail^)
+    return res^
+
+
+def _ipcw(c: OracleCase) raises -> List[List[Float64]]:
+    """concordance_index_ipcw: the door's `survival_concordance_ipcw` request (Uno's weights from the training data's
+    censoring curve, tau), the host RUN, the no-pairs refusal."""
+    var t = c.ins[0].wide.copy()
+    var e = c.ins[1].wide.copy()
+    var s = c.ins[2].wide.copy()
+    var tt = c.ins[3].wide.copy()
+    var te = c.ins[4].wide.copy()
+    var counts = List[Float64](length=PC_WORDS, fill=0.0)
+    var req = MetricRequest(RUN_PAIRS)
+    req.n = c.word("N", 0)
+    req.t = Int(t.unsafe_ptr())
+    req.e = Int(e.unsafe_ptr())
+    req.risk = Int(s.unsafe_ptr())
+    req.tol = c.real("TOL", 1e-8)
+    req.weighted = True
+    req.ntr = c.word("NTR", 0)
+    req.train_t = Int(tt.unsafe_ptr())
+    req.train_e = Int(te.unsafe_ptr())
+    req.has_tau = c.word("HAS_TAU", 0) != 0
+    req.tau = c.real("TAU", 0.0)
+    req.out = Int(counts.unsafe_ptr())
+    metric_host(req)
+    _ = len(t)
+    _ = len(e)
+    _ = len(s)
+    _ = len(tt)
+    _ = len(te)
+    if not (counts[PC_DENOMINATOR] > 0.0):
+        raise Error("ValueError: concordance_index_ipcw: no comparable pairs")
+    return _cindex_slots(counts)
+
+
+def _auc(c: OracleCase) raises -> List[List[Float64]]:
+    """cumulative_dynamic_auc: the door's `survival_dynamic_auc` request, the host RUN; the AUC per time and the
+    mean."""
+    var nt = c.word("NT", 1)
+    var t = c.ins[0].wide.copy()
+    var e = c.ins[1].wide.copy()
+    var s = c.ins[2].wide.copy()
+    var tt = c.ins[3].wide.copy()
+    var te = c.ins[4].wide.copy()
+    var times = c.ins[5].wide.copy()
+    var auc = List[Float64](length=nt, fill=0.0)
+    var mean: List[Float64] = [0.0]
+    var req = MetricRequest(RUN_AUC)
+    req.n = c.word("N", 0)
+    req.t = Int(t.unsafe_ptr())
+    req.e = Int(e.unsafe_ptr())
+    req.risk = Int(s.unsafe_ptr())
+    req.cols = c.word("COLS", 1)
+    req.tol = c.real("TOL", 1e-8)
+    req.ntr = c.word("NTR", 0)
+    req.train_t = Int(tt.unsafe_ptr())
+    req.train_e = Int(te.unsafe_ptr())
+    req.nt = nt
+    req.times = Int(times.unsafe_ptr())
+    req.out = Int(auc.unsafe_ptr())
+    req.out_scalar = Int(mean.unsafe_ptr())
+    metric_host(req)
+    _ = len(t)
+    _ = len(e)
+    _ = len(s)
+    _ = len(tt)
+    _ = len(te)
+    _ = len(times)
+    var res = List[List[Float64]]()
+    res.append(auc^)
+    res.append(mean^)
+    return res^
+
+
+def _brier(c: OracleCase) raises -> List[List[Float64]]:
+    """brier_score (the times as given, the scores) or integrated_brier_score (INTEGRATED 1: the trapezoid integral
+    over the time range): the door's `_brier` request and the host RUN."""
+    var nt = c.word("NT", 1)
+    var t = c.ins[0].wide.copy()
+    var e = c.ins[1].wide.copy()
+    var s = c.ins[2].wide.copy()
+    var tt = c.ins[3].wide.copy()
+    var te = c.ins[4].wide.copy()
+    var times = c.ins[5].wide.copy()
+    var scores = List[Float64](length=nt, fill=0.0)
+    var area: List[Float64] = [0.0]
+    var req = MetricRequest(RUN_BRIER)
+    req.n = c.word("N", 0)
+    req.t = Int(t.unsafe_ptr())
+    req.e = Int(e.unsafe_ptr())
+    req.risk = Int(s.unsafe_ptr())
+    req.cols = nt
+    req.ntr = c.word("NTR", 0)
+    req.train_t = Int(tt.unsafe_ptr())
+    req.train_e = Int(te.unsafe_ptr())
+    req.nt = nt
+    req.times = Int(times.unsafe_ptr())
+    req.out = Int(scores.unsafe_ptr())
+    req.out_scalar = Int(area.unsafe_ptr())
+    metric_host(req)
+    _ = len(t)
+    _ = len(e)
+    _ = len(s)
+    _ = len(tt)
+    _ = len(te)
+    var res = List[List[Float64]]()
+    if c.word("INTEGRATED", 0) != 0:
+        res.append(area^)
+        return res^
+    res.append(times^)
+    res.append(scores^)
     return res^
 
 
@@ -191,6 +317,12 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
         return _logrank(c)
     if c.op == "SURV_OP_PAIRS":
         return _pairs(c)
+    if c.op == "SURV_OP_IPCW":
+        return _ipcw(c)
+    if c.op == "SURV_OP_AUC":
+        return _auc(c)
+    if c.op == "SURV_OP_BRIER":
+        return _brier(c)
     raise Error("unknown survival operation " + c.op)
 
 
