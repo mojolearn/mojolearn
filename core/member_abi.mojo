@@ -601,6 +601,9 @@ comptime MEMBER_FIT_CHECKPOINT = 67108864
 comptime MEMBER_FIT_OPTIONS = 134217728
 #: public door). Bit 2^56 likewise: core/xdecomp_member.mojo `XDECOMP_ISO_RECON` (Isomap
 #: reconstruction_error, wave 4i). Next free: 2^57.
+#: Bit 2^51 is also family-local in core/xdecomp_member.mojo (lane typed-core-L5, wave 5; L5's own range 2^51 ..
+#: 2^56, read only by that member): `XDECOMP_LDA_PERPLEXITY` (a LatentDirichletAllocation MEMBER_OP_SCORE is the
+#: perplexity). No shared value is added.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
