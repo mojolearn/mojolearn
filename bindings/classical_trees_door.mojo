@@ -13,6 +13,7 @@ from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.native_operation_codes import operation_table, OP_ROUTE_TREES, OP_ROUTE_HOST_TREE, OP_LEAF_NONE
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
 from bindings.host_tree_native_door import host_tree_operation
+from providers.python.member_gbdt_host_public_door import host_gbdt_public_operation
 from bindings.trees_public_native_door import trees_public_operation
 from bindings.py_balanced import py_type, py_item
 from bindings.admitted_call_door import AdmittedCall
@@ -40,6 +41,10 @@ def _trees_routed(model: PythonObject, route: Int, leaf: Int, name: String, args
         return trees_public_operation(model, leaf, name, args, context)
     if route == OP_ROUTE_HOST_TREE:
         var nk = classical_keys()
+        if name == "host_tree_predict" or name == "host_tree_proba" or name == "host_tree_vote":
+            # wave 4g: a HostGBDT's predicts run the Gbdt member (a HostForest's stay on the door, after the
+            # same admission); the door compared the same names after its admission.
+            return host_gbdt_public_operation(model, name, args, py_item(context, nk[].k_host_tree_context), context)
         return host_tree_operation(model, name, args, py_item(context, nk[].k_host_tree_context))
     raise Error("TypeError: native operation code is not a tree operation")
 

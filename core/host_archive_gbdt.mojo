@@ -9,7 +9,7 @@ from gbdt.ctrs.ctr import ctr_type_name
 
 
 @fieldwise_init
-struct HostArchiveGBDT(Movable):
+struct HostArchiveGBDT(Copyable, Movable):
     var integers: Dict[String, List[Int32]]
     var floats: Dict[String, List[Float32]]
     var metadata: Dict[String, Int]

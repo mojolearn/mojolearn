@@ -11,10 +11,11 @@ Every fit runs the product's typed RUN through the host images' published native
   `_rte_fit` builds its member with: ExtraTreesRegressor(n_estimators, max_depth, max_features=1, the
   min_samples_* / max_leaf_nodes / min_impurity_decrease defaults, random_state=seed), as
   `checks/native_tests/bm_trees_et_fits.mojo` `et_config` writes the door's `_et_config` slots.
-- `dart_fit` / `dart_raw`: `dart_starts`, `dart_round_admit`, `dart_member_request`, `dart_round_plan` and
-  `dart_rounds_run` (bindings/trees_dart_rounds_run.mojo) over the x_trees glue and DART host entries and the RF
-  host forest image (its one-tree DART member fit, core/mojolearn_rf_host_run.mojo `rf_host_fit_dart`); the raw
-  score is the image's native DART predict (XD_PREDICT) over the per-tree words the door's `_dart_forest` builds.
+- `dart_fit` / `dart_raw` / `dart_labels` / `dart_proba`: the DART member (gbdt/dart_member.mojo
+  `dart_member_v2`, the path the public DART classes run since wave 4 of Python out of the core): NEW with the
+  words `dart_params` writes as the public adapter's `_dart_params`, FIT (its `dart_starts`, `dart_round_plan`,
+  `dart_rounds_run` over the x_trees glue and DART host entries and the RF host forest image's one-tree member
+  fits), then DECISION / PREDICT / PREDICT_PROBA (XD_PREDICT over the state's per-tree words, then the glue).
   `DartSpec` holds the DARTRegressor / DARTClassifier constructor defaults (python/mojolearn/_expansion_trees.py);
   `dart_words_of` reads them as the door's UNPACK `dart_words` does.
 
@@ -30,14 +31,21 @@ from extratrees.mojolearn_et_host_run import publish_et_host_forest
 from ensemble.mojolearn_rf_host_run import publish_rf_host_forest
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.dart_runs_host import publish_x_trees_dart_host
-from xtrees.glue_calls import xt_ref, xt_positive_codes, xt_softmax_rows, xt_transpose_f64
-from xtrees.dart_calls import xd_ref, xd_predict
+from xtrees.glue_calls import xt_ref
+from xtrees.dart_calls import xd_ref
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, _dart_thr
-from bindings.trees_dart_rounds_run import (
-    DartRounds, DartWords, DartMemberShape, dart_starts, dart_round_admit, dart_round_plan, dart_rounds_run,
-    dart_member_request, DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START,
+from bindings.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config
+from std.memory import bitcast
+from core.entry_table import EntryRef
+from core.device_route import DeviceRoute, DEVICE_CPU
+from core.member_families import MEMBER_FAMILY_DART
+from core.member_abi import (
+    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_new, member_free, MEMBER_OP_CAPABILITIES,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_EXPORT,
+    MEMBER_BLOCK_FAMILY, MEMBER_F64, MEMBER_I32,
 )
+from gbdt.dart_member import dart_member_v2
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config, ET_MSE
 from checks.native_tests.py2mojo_forest_fits import Forest
 
@@ -210,117 +218,192 @@ def dart_words_of(s: DartSpec) -> DartWords:
         col_seed_refusal=String(""), seed=s.seed, drop_seed=s.drop_seed)
 
 
+def _int_word(value: Int) -> Float64:
+    """An "int" NEW word of gbdt/dart_member.mojo: the Float64 bit pattern of its Int64, so seeds stay exact."""
+    return bitcast[DType.float64](Int64(value))
+
+
+def dart_params(s: DartSpec, kind: Int) -> List[Float64]:
+    """The DART member's NEW parameter words (gbdt/dart_member.mojo docstring) from the typed settings, as the
+    public adapter `_dart_params` (providers/python/member_dart_boundary_door.mojo) writes them: `kind` 0 a
+    regressor (member kind word 1), else a classifier (member kind word 0); the members' typed configuration
+    (`dart_member_config`) only when there are trees."""
+    var words = dart_words_of(s)
+    var params = List[Float64](capacity=27 + 60)
+    params.append(1.0 if kind == 0 else 0.0)
+    params.append(Float64(words.n_iters))
+    params.append(Float64(words.node_cap))
+    params.append(_int_word(words.skip_thr))
+    params.append(Float64(words.uniform))
+    params.append(Float64(words.xgb))
+    params.append(Float64(words.max_drop))
+    params.append(words.drop_rate)
+    params.append(words.lr)
+    params.append(words.lam)
+    params.append(words.l1)
+    params.append(words.mds)
+    params.append(1.0 if words.bag else 0.0)
+    params.append(Float64(words.bag_freq))
+    params.append(words.bag_frac)
+    params.append(_int_word(words.bag_seed))
+    params.append(words.col_frac)
+    params.append(_int_word(words.col_seed))
+    params.append(1.0 if words.col_seed_refusal != "" else 0.0)
+    params.append(_int_word(words.seed))
+    params.append(_int_word(words.drop_seed))
+    if words.n_iters > 0:
+        var config = dart_member_config(DartMemberShape(max_depth=-1 if s.max_depth <= 0 else s.max_depth,
+                                                        num_leaves=s.num_leaves,
+                                                        min_child_samples=s.min_child_samples,
+                                                        max_bin=s.max_bin), words.seed)
+        params.append(Float64(config.criterion))
+        params.append(Float64(config.features.form))
+        params.append(Float64(config.features.count))
+        params.append(config.features.fraction)
+        params.append(1.0 if config.bins_image else 0.0)
+        var slots = len(config.ints)
+        params.append(Float64(slots))
+        for j in range(slots):  # small-loop(the member configuration's parameter slots, about twenty)
+            params.append(_int_word(config.ints[j]))
+            params.append(config.floats[j])
+            params.append(1.0 if config.bad[j] != 0 else 0.0)
+    else:
+        for _ in range(6):  # small-loop(the five configuration words and S = 0, unused without trees)
+            params.append(0.0)
+    return params^
+
+
+def dart_route() raises -> DeviceRoute:
+    """The member's route over the host images: the x_trees DART entry, its glue entry and the rf image's forest
+    entry the members fit in (`route.third`), with the host key."""
+    var key = trees_key()
+    var route = DeviceRoute(DEVICE_CPU)
+    route.mode = key.mode
+    route.vendor = key.vendor
+    route.entry = xd_ref(key)
+    route.second = xt_ref(key)
+    route.has_second = True
+    route.third = xf_ref(ForestEntryKey(FOREST_TABLE_RF, key.copy()))
+    route.has_third = True
+    return route^
+
+
 struct DartModel(Movable):
-    """A fitted DART ensemble: the round loop's members, the class starts (`init_score_`), the score width K
-    (1 for a regressor and a binary classifier) and the feature count."""
-    var rounds: DartRounds
-    var starts: List[Float64]
+    """A fitted DART member state (gbdt/dart_member.mojo, the public estimator's fitted state): its plan (the
+    member reads the route through it), the state handle, the score width K (1 for a regressor and a binary
+    classifier), the feature count, the kind and the fitted tree count. The state lives until the process ends
+    (each check runs in its own process)."""
+    var plan: MemberPlan
+    var state: Int
     var k: Int
     var d: Int
+    var classifier: Bool
+    var count: Int
 
-    def __init__(out self, var rounds: DartRounds, var starts: List[Float64], k: Int, d: Int):
-        self.rounds = rounds^
-        self.starts = starts^
+    def __init__(out self, var plan: MemberPlan, state: Int, k: Int, d: Int, classifier: Bool, count: Int):
+        self.plan = plan^
+        self.state = state
         self.k = k
         self.d = d
+        self.classifier = classifier
+        self.count = count
 
     def trees(self) -> Int:
-        return min(self.rounds.count(), len(self.rounds.coefs))
+        return self.count
 
-    def size(self, t: Int) -> Int:
-        """Tree t's node count (its one-tree offsets [0, size])."""
-        var off = self.rounds.word(t, DART_M_OFF_START)
-        return Int(self.rounds.offsets[off + 1]) - Int(self.rounds.offsets[off])
+
+def _block_extent(plan: MemberPlan, state: Int, block: Int, rows: Bool) raises -> Int:
+    """The rows (or columns) of one EXPORT block of the state."""
+    var call = MemberCall(plan.route, state)
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst.rows if rows else call.dst.cols
 
 
 def dart_fit(s: DartSpec, x: List[Float32], n: Int, d: Int, y: List[Float32], k: Int, kind: Int) raises -> DartModel:
-    """`_DARTBase._boost`: `y` the float32 targets (kind 0) or class codes (kind 1 binary with k 1, kind 2
-    multiclass with k classes); `x` row-major float32."""
-    var key = trees_key()
-    var glue = xt_ref(key)
-    var dart = xd_ref(key)
-    var words = dart_words_of(s)
-    var starts = dart_starts(glue, Int(y.unsafe_ptr()), n, k, kind)
-    dart_round_admit(dart, words.n_iters, k, words.node_cap)
-    var request = dart_member_request(DartMemberShape(max_depth=-1 if s.max_depth <= 0 else s.max_depth,
-                                                      num_leaves=s.num_leaves, min_child_samples=s.min_child_samples,
-                                                      max_bin=s.max_bin), words.seed, n, d)
-    var forest = xf_ref(ForestEntryKey(FOREST_TABLE_RF, key.copy()))
-    var plan = dart_round_plan(words, dart, key, forest, Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), starts.copy(), n,
-                               d, k, kind)
-    var rounds = dart_rounds_run(plan, request^)
-    _ = len(x)  # the round loop read X and y through their addresses
+    """DARTRegressor / DARTClassifier `fit` through the DART member (`dart_member_v2`, what the public door calls):
+    `y` the float32 targets (kind 0) or class codes (kind 1 binary with k 1, kind 2 multiclass with k classes),
+    passed to the member as int32 codes; `x` row-major float32."""
+    var plan = MemberPlan()
+    plan.route = dart_route()
+    plan.family = MEMBER_FAMILY_DART
+    plan.kind = 1 if kind == 0 else 0
+    plan.member = MemberRef(EntryRef(dart_member_v2, 0), 0)
+    var probe = MemberCall(plan.route)
+    plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+    plan.params = dart_params(s, kind)
+    var classes = 0 if kind == 0 else (2 if k == 1 else k)
+    plan.classes = classes
+    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), n, d)
+    if kind == 0:
+        call.y = MemberMatrix(Int(y.unsafe_ptr()), n, 1)
+    else:
+        for i in range(n):  # small-loop(oracle side: the float32 class codes as the member's int32 codes)
+            codes[i] = Int32(Int(y[i]))
+        call.y = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
+        call.classes = classes
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except e:
+        member_free(plan, call)
+        raise e^
+    _ = len(x)  # the fit read X, y and the codes through their addresses
     _ = len(y)
-    return DartModel(rounds^, starts^, k, d)
+    _ = len(codes)
+    var state = call.state
+    var count = min(_block_extent(plan, state, MEMBER_BLOCK_FAMILY + 6, True),
+                    _block_extent(plan, state, MEMBER_BLOCK_FAMILY + 7, False))
+    return DartModel(plan^, state, k, d, kind != 0, count)
 
 
 def dart_raw(m: DartModel, x: List[Float32], n: Int) raises -> List[Float64]:
-    """`_DARTBase._raw`: the class-major raw scores (k * n float64) from the image's native DART predict over the
-    per-tree words `_dart_forest` builds (each tree's colid / quesval / left_child / leaf-value addresses, its
-    node count, its coefficient, and the class starts)."""
-    var t_count = m.trees()
-    var cols = List[Int64](length=max(t_count, 1), fill=0)
-    var ques = List[Int64](length=max(t_count, 1), fill=0)
-    var lefts = List[Int64](length=max(t_count, 1), fill=0)
-    var vals = List[Int64](length=max(t_count, 1), fill=0)
-    var sizes = List[Int64](length=max(t_count, 1), fill=0)
-    var coefs = List[Float64](length=max(t_count, 1), fill=0.0)
-    for t in range(t_count):  # small-loop(the per-tree words, trees-sized)
-        var lo = Int(m.rounds.offsets[m.rounds.word(t, DART_M_OFF_START)])
-        var node = m.rounds.word(t, DART_M_NODE_START)
-        cols[t] = Int64(Int(m.rounds.colid.unsafe_ptr()) + 4 * (node + lo))
-        ques[t] = Int64(Int(m.rounds.quesval.unsafe_ptr()) + 4 * (node + lo))
-        lefts[t] = Int64(Int(m.rounds.left.unsafe_ptr()) + 4 * (node + lo))
-        vals[t] = Int64(Int(m.rounds.values.unsafe_ptr()) + 4 * m.rounds.word(t, DART_M_VAL_START))
-        sizes[t] = Int64(m.size(t))
-        coefs[t] = m.rounds.coefs[t]
-    var inits = m.starts.copy()
+    """The class-major raw scores (k * n float64): the member's decision_function (a regressor's float64
+    predict), whose rows x K output is put back class-major for K > 1."""
     var score = List[Float64](length=max(m.k * n, 1), fill=0.0)
-    var dart = xd_ref(trees_key())
-    _ = xd_predict(dart, Int(x.unsafe_ptr()), Int(score.unsafe_ptr()), Int(cols.unsafe_ptr()), Int(ques.unsafe_ptr()),
-                   Int(lefts.unsafe_ptr()), Int(vals.unsafe_ptr()), Int(sizes.unsafe_ptr()), Int(coefs.unsafe_ptr()),
-                   Int(inits.unsafe_ptr()), n, m.d, m.k, t_count)
-    _ = len(x)  # the predict above read every word below through its address
-    _ = len(cols)
-    _ = len(ques)
-    _ = len(lefts)
-    _ = len(vals)
-    _ = len(sizes)
-    _ = len(coefs)
-    _ = len(inits)
+    var call = MemberCall(m.plan.route, m.state)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), n, m.d)
+    if m.k == 1:
+        call.dst = MemberMatrix(Int(score.unsafe_ptr()), n, 1, MEMBER_F64)
+        _ = member_call(m.plan.member, MEMBER_OP_DECISION if m.classifier else MEMBER_OP_PREDICT, call)
+        _ = len(x)
+        return score^
+    var rows = List[Float64](length=max(m.k * n, 1), fill=0.0)
+    call.dst = MemberMatrix(Int(rows.unsafe_ptr()), n, m.k, MEMBER_F64)
+    _ = member_call(m.plan.member, MEMBER_OP_DECISION, call)
+    _ = len(x)
+    for i in range(n):  # small-loop(oracle side: one prediction block back to class-major)
+        for c in range(m.k):  # small-loop(the classes of one row)
+            score[c * n + i] = rows[i * m.k + c]
     return score^
 
 
 def dart_labels(m: DartModel, x: List[Float32], n: Int) raises -> List[Int]:
-    """DARTClassifier's predicted class codes: the positive raw scores (binary, `xt_positive_codes`) or the first
-    maximum of each row's k class scores (multiclass)."""
-    var raw = dart_raw(m, x, n)
+    """DARTClassifier's predicted class codes: the member's predict (positive raw scores for binary, the first
+    maximum of each row's k class scores for multiclass)."""
+    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+    var call = MemberCall(m.plan.route, m.state)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), n, m.d)
+    call.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
+    _ = member_call(m.plan.member, MEMBER_OP_PREDICT, call)
+    _ = len(x)
     var out = List[Int](length=n, fill=0)
-    if m.k == 1:
-        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        _ = xt_positive_codes(xt_ref(trees_key()), Int(raw.unsafe_ptr()), Int(codes.unsafe_ptr()), n)
-        _ = len(raw)
-        for i in range(n):  # small-loop(oracle side: one prediction block)
-            out[i] = Int(codes[i])
-        return out^
-    for i in range(n):  # small-loop(oracle side: the argmax of one prediction block)
-        var best = 0
-        for c in range(1, m.k):  # small-loop(the classes of one row)
-            if raw[c * n + i] > raw[best * n + i]:
-                best = c
-        out[i] = best
+    for i in range(n):  # small-loop(oracle side: one prediction block)
+        out[i] = Int(codes[i])
     return out^
 
 
 def dart_proba(m: DartModel, x: List[Float32], n: Int) raises -> List[Float64]:
-    """Multiclass `predict_proba`: the raw scores as (n, k) rows (`xt_transpose_f64`), then `xt_softmax_rows`, as
-    the door's `dart_predict_proba`."""
-    var raw = dart_raw(m, x, n)
-    var rows = List[Float64](length=max(n * m.k, 1), fill=0.0)
-    var glue = xt_ref(trees_key())
-    _ = xt_transpose_f64(glue, Int(raw.unsafe_ptr()), Int(rows.unsafe_ptr()), m.k, n)
-    _ = len(raw)
-    _ = xt_softmax_rows(glue, Int(rows.unsafe_ptr()), n, m.k)
+    """`predict_proba` as (n, classes) float64 rows: the member's stack (binary) or transpose (multiclass), then
+    the row softmax, as the public predict_proba."""
+    var width = 2 if m.k == 1 else m.k
+    var rows = List[Float64](length=max(n * width, 1), fill=0.0)
+    var call = MemberCall(m.plan.route, m.state)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), n, m.d)
+    call.dst = MemberMatrix(Int(rows.unsafe_ptr()), n, width, MEMBER_F64)
+    _ = member_call(m.plan.member, MEMBER_OP_PREDICT_PROBA, call)
+    _ = len(x)
     return rows^
 
 

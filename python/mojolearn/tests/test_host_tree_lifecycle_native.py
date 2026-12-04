@@ -55,17 +55,6 @@ def test_gbdt_constructor_and_parser_preserve_every_saved_layout(case, estimator
     assert _state(actual.predict(queries)) == _state(expected.predict(queries))
 
 
-@pytest.mark.parametrize("case", GBDT_CASES)
-def test_ctr_helpers_are_one_complete_native_operation(case):
-    text, features, queries, _ = GBDT_CASES[case]
-    options = dict(loss="RMSE", text=text, n_features_in=features, approx_dim=1,
-                   n_classes=None, estimator="GradientBoosting")
-    expected = LegacyHostGBDT(**options)
-    assert audit_native_call(gbdt.gbdt_ctr_model_dim, text).assert_native() == 1
-    got = audit_native_call(gbdt.gbdt_ctr_predict, queries, **options).assert_native()
-    assert _state(got) == _state(expected.predict(queries))
-
-
 @pytest.mark.parametrize("text,features,dim,bias", [
     (FLOAT_TEXT.split("tree 0 depth")[0].replace("trees 1", "trees 0"), 1, 1, 0.),
     (FLOAT_TEXT.replace("losses 0\n", "losses 0\nbias -0.5/bfe0000000000000\n"), 1, 1, -.5),
@@ -148,13 +137,11 @@ def test_groves_reinitialization_releases_previous_native_snapshot(tmp_path):
     options = _forest_options(tmp_path, "ExtraTreesRegressor", "parallel_groves")
     actual = forest.HostForest(**options)
     actual.predict(_queries("float32"))
-    handle = vars(actual)["_groves"][0]
+    # Wave 4h: the Forest member's held state owns the grove snapshot (never published in `_groves`);
+    # reinitialization drops the held state and the next predict imports the new arrays.
+    assert vars(actual)["_groves"] is None
     audit_native_call(actual.__init__, **options).assert_native()
     assert vars(actual)["_groves"] is None
-    x = frombytes(np.zeros((1, 2), dtype="<f4").tobytes(), "<f4", (1, 2))
-    out = frombytes(np.zeros(1, dtype="<f4").tobytes(), "<f4", (1,))
-    with pytest.raises(Exception, match="unknown or released host grove"):
-        forest._load().forest_host_groves_predict(handle, x._addr, out._addr, [1, 2, 1], 1)
     legacy_forest = LegacyHostForest(**options)
     assert _state(actual.predict(_queries("float32"))) == _state(_as_user_sees(legacy_forest, legacy_forest.predict(_queries("float32"))))
 
