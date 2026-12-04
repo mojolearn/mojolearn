@@ -3208,6 +3208,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # words (EncProgram) and its RUN `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its
             # GIL release.
             mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_SPLINE:
+            # SplineTransformer (lane pyout-w4i-L6; its public door runs this member): the same three facts. Its fit
+            # and transform are the typed `spline_fit_stage` / `spline_transform_stage` (and the weights'
+            # `enc_weights_stage`) over local words (EncProgram) and its RUN `_enc_run`, the transport the door's
+            # `EncProg.run_caps` ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_QUANTILE:
             # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its
             # fit's programs are `_stage` / `_quantile_program` over local words (the seed words from the parameter
