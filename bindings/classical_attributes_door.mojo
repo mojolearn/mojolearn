@@ -12,12 +12,13 @@ from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_ATTRIBUTE, ERR_RUNTIME, ERR_DEFAULT_TYPE
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.sequential_inputs_door import sequential_input
 from bindings.native_numpy_metadata_pack import native_numpy_type, native_numpy_module_fields
 from bindings.classical_keys_unpack import classical_keys
 from bindings.fitted_digest_property_pack import fitted_digest_property, fitted_digest_property_read
-from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
+from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.py_balanced import py_item
 
 
@@ -513,14 +514,9 @@ def classical_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") 
         var result = classical_getattribute(model, args[2], context)
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            # a native property read's own exception (`_classical_native_property`), restored with its class
-            return optimizer_python_error(error^)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        # ERR_PENDING: a native property read's own exception (`_classical_native_property`), restored with its
+        # class; every other prefix falls to TypeError, as the old ladder did.
+        return native_error_raise(error, ERR_PENDING | ERR_ATTRIBUTE | ERR_RUNTIME | ERR_DEFAULT_TYPE)
 
 
 def classical_attribute_descriptor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:

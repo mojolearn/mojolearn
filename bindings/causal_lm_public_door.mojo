@@ -21,6 +21,7 @@ from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_cpython_table import cpython_table
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_scalars import builtin_types
 from bindings.native_prepared_owner_unpack import prepared_namespace_admitted, prepared_namespace_admit
@@ -4423,8 +4424,4 @@ def causal_public_c[operation: Int](py_self: PyObjectPtr, args_ptr: PyObjectPtr)
                     py_setitem(fields, busy_name, PythonObject(False))
                 except cleanup:
                     return raise_python_exception(Error(message + "; stream claim cleanup failed: " + String(cleanup)), ExceptionType("PyExc_RuntimeError"))
-            if message.startswith("TypeError:"):
-                return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-            if message.startswith("RuntimeError:"):
-                return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+            return native_error_raise(error, ERR_TYPE | ERR_RUNTIME)

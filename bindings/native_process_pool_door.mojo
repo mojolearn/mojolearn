@@ -35,8 +35,7 @@ a transport frame with a JSON header.
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_INTERRUPTED, ERR_NOT_IMPLEMENTED, ERR_RUNTIME
 from bindings.native_transport_door import (
     transport_initialize,
     transport_listen,
@@ -937,10 +936,4 @@ def process_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectP
         var result = process_call(py_op_code(nk[].ops_process, args[0]), args[0], args[1])
         return result.steal_data()
     except error:
-        if String(error).startswith("InterruptedError:"):
-            return raise_python_exception(error_without_class(error, "InterruptedError"), ExceptionType("PyExc_InterruptedError"))
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_INTERRUPTED | ERR_NOT_IMPLEMENTED | ERR_RUNTIME)
