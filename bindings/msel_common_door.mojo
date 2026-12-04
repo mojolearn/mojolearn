@@ -123,7 +123,6 @@ def msel_catch(error: Error, classes: PythonObject) raises -> Bool:
     var message = String(error)
     if message == PYTHON_ERROR_PENDING:
         _ = _restore_python_error()
-        ref cpy = Python().cpython()
         if cpython_table()[].PyErr_ExceptionMatches(classes._obj_ptr) != 0:
             cpython_table()[].PyErr_Clear()
             return True

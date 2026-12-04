@@ -130,7 +130,6 @@ def umap_scalar(value: PythonObject, name: String, context: PythonObject) raises
 
 
 def umap_is_string(value: PythonObject) raises -> Bool:
-    ref cpy = Python().cpython()
     var cls = py_type(value)
     var flags = cpython_table()[].PyType_GetFlags(cls._obj_ptr)
     # Ordinary unicode and NumPy's static unicode scalar retain native string
