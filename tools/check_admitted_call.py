@@ -148,9 +148,11 @@ DEBT = {
     'bindings/classical_pandas_door.mojo': {'cpython': 3, 'native_loaded_module': 2},
     'bindings/classical_warnings_unpack.mojo': {'native_loaded_module': 4},
     'bindings/classifier_public_lifecycle_door.mojo': {'cpython': 3},
-    'bindings/cluster_centroid_fit_boundary_door.mojo': {'native_loaded_module': 1},
+    # bindings/cluster_centroid_fit_boundary_door.mojo: its one read went with CentroidPackedResult (lane typed-core-L4
+    # wave 4e: MeanShift and AffinityPropagation publish member views).
     'bindings/cluster_fit_public_native_pack.mojo': {'native_loaded_module': 2},
-    'bindings/cluster_fit_public_native_unpack.mojo': {'cpython': 1, 'native_loaded_module': 9},
+    # 9 -> 8: the MeanShift bandwidth refusal's format read moved with it to member_xcluster_public_door (wave 4e).
+    'bindings/cluster_fit_public_native_unpack.mojo': {'cpython': 1, 'native_loaded_module': 8},
     # bindings/cluster_native_door.mojo: its one read moved with `_agglo_predict` to member_hierarchy_boundary_door
     # (lane typed-core-L4 wave 4d).
     'bindings/cluster_pending_error_unpack.mojo': {'cpython': 2},
@@ -533,6 +535,8 @@ DEBT = {
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
+    # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e).
+    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 5},
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
