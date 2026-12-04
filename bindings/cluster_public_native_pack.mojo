@@ -36,7 +36,8 @@ from bindings.family_common_unpack import family_isinstance
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.py_balanced import py_item
 from providers.python.member_xcluster_public_door import (
-    bisect_public_query, meanshift_public_predict, affinity_public_predict, BISECT_PUBLIC_PREDICT, BISECT_PUBLIC_TRANSFORM, BISECT_PUBLIC_SCORE,
+    bisect_public_query, meanshift_public_predict, affinity_public_predict,
+    BISECT_PUBLIC_PREDICT, BISECT_PUBLIC_TRANSFORM, BISECT_PUBLIC_SCORE,
 )
 from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM
 from cluster.cluster_door_run import (
