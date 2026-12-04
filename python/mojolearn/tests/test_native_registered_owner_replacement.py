@@ -40,7 +40,7 @@ def _resident_model(family):
     return model, owner, field, parameter, replacement
 
 
-@pytest.mark.parametrize("family", ["kmeans", "kde", "dbscan"])
+@pytest.mark.parametrize("family", ["kde", "dbscan"])
 def test_full_reset_accepts_registered_native_field_owner(family):
     model, owner, field, parameter, replacement = _resident_model(family)
     assert model.set_params(**{parameter: replacement}) is model
@@ -49,7 +49,7 @@ def test_full_reset_accepts_registered_native_field_owner(family):
     assert vars(model).get("n_features_in_") is None
 
 
-@pytest.mark.parametrize("family", ["kmeans", "kde", "dbscan"])
+@pytest.mark.parametrize("family", ["kde", "dbscan"])
 def test_linear_reset_traverses_nested_registered_native_owner(family):
     model, owner, _, _, _ = _resident_model(family)
     linear = ml.Ridge(alpha=1.0)

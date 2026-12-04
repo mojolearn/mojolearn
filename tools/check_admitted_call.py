@@ -220,7 +220,7 @@ DEBT = {
     'bindings/jl_native_pack.mojo': {'cpython': 1},
     'bindings/kernel_methods_boundary_pack.mojo': {'native_loaded_module': 1},
     'bindings/kernel_methods_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
-    'bindings/kmeans_native_pack.mojo': {'native_loaded_module': 2},
+    'providers/python/member_kmeans_boundary_door.mojo': {'native_loaded_module': 2},
     'bindings/kmeans_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/kmeans_owner_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/kmeans_variants_boundary_door.mojo': {'native_loaded_module': 3},

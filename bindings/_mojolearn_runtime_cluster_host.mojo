@@ -16,7 +16,6 @@ from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord
 from std.sys.compile import is_defined
 from bindings.classical_cluster_door import classical_cluster_c
-from bindings.kmeans_owner_boundary_door import KMeansResidentOwner, kmeans_resident_owner_pins
 from bindings.kde_native_boundary_unpack import KDEResidentOwner, kde_resident_owner_pins
 from bindings.dbscan_native_boundary_unpack import DBSCANReferenceOwner, DBSCANHolder, dbscan_reference_owner_pins, dbscan_holder_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
@@ -40,18 +39,8 @@ def register_hdbscan_query_record(mut module: PythonModuleBuilder) raises:
     py_type_attach(module.module, "_HdbscanQueryRecord", existing)
 
 
-def register_kmeans_resident_owner(mut module: PythonModuleBuilder) raises:
-    var existing = PythonObject(None)
-    try:
-        existing = lookup_py_type_object[KMeansResidentOwner]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[KMeansResidentOwner]("_KMeansResidentOwner")
-        return
-    # The same initializer can be reached through both package namespaces.
-    # Attach the canonical type; never create a second native Python type.
-    py_type_attach(module.module, "_KMeansResidentOwner", existing)
+# TOMBSTONE: register_kmeans_resident_owner (`_KMeansResidentOwner`) deleted 2026-12-04 by lane
+# typed-core-L4: nothing constructs it (KMeans' public door is the member adapter); code recoverable at f2ed0dbf1e.
 
 
 def register_KDEResidentOwner(mut module: PythonModuleBuilder) raises:
@@ -130,7 +119,6 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_runtime_cluster_host")
-        register_kmeans_resident_owner(module)
         register_hdbscan_query_record(module)
         register_KDEResidentOwner(module)
         register_KDEAdmissionOwner(module)
@@ -146,7 +134,6 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
         # Owner identities need the finalized type objects (Mojo 1.2 creates
         # them in finalize(); see bindings/native_owner_registry.mojo).
         var published = module.finalize()
-        register_native_owner_type[KMeansResidentOwner](published, kmeans_resident_owner_pins)
         register_native_owner_type[KDEResidentOwner](published, kde_resident_owner_pins)
         register_native_owner_type[DBSCANReferenceOwner](published, dbscan_reference_owner_pins)
         register_native_owner_type[DBSCANHolder](published, dbscan_holder_pins)
