@@ -59,7 +59,7 @@ from core.member_notices import member_notices_take
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32, MEMBER_I64,
+    MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_X_F_ORDER,
 )
 from providers.python.forest_member_common_boundary_door import forest_member_route, forest_member_words
 
@@ -525,6 +525,15 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
         plan.kind = 0 if classifier else 1
         plan.route = forest_member_route(native, et)
         plan.member = member_resolve_family(family, plan.route)
+    # The door's snapshot routes (resident, strict) took only exact mojolearn Arrays (`_snapshot`: "forest model
+    # arrays must have their original flat dtypes"); its sequential walk viewed any buffer. Kept here, once per
+    # miss (wave 5 audit A3); the flat dtypes are checked by the import for every route.
+    if forest_route(groves, xf_caps(plan.route.entry)) != FOREST_ROUTE_SEQUENTIAL:
+        var array_class = py_item(context, classical_keys()[].k_array_class)
+        var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
+        for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
+            if py_type(py_item(fields, names[i])) is not array_class:
+                raise Error("forest model arrays must have their original flat dtypes")
     var owner = MemberOwner()
     if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner, caller_rows=True):
         raise Error("RuntimeError: mojolearn: this forest has no member configuration")
