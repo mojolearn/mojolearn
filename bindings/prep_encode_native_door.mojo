@@ -23,7 +23,7 @@ from bindings.py_cpython_table import cpython_table
 from bindings.prep_native_estimator_door import prep_native_split, prep_entry_call
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array, classical_c_order
-from bindings.scaler_native_door import _ptr, _input
+from bindings.scaler_door_unpack import _ptr, _input
 from bindings.scaler_lifecycle_native_door import _entries, scaler_entries
 from bindings.prep_owner_route_unpack import (
     prep_route_context, prep_route_caps, prep_route_vendor_used, prep_context_numeric_mode_used)

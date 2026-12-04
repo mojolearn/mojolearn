@@ -10,8 +10,8 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types, read_int
 from bindings.py_balanced import py_type, py_get, py_setitem, py_item
 from bindings.scaler_native_run import scaler_host_refuse, minmax_range_plan, SCALER_MODE_FAST, SCALER_MODE_IDENTICAL
-from bindings.scaler_native_door import _copy_row, scaler_answered_mode
-from bindings.scaler_lifecycle_native_door import _entries
+from bindings.scaler_door_unpack import _copy_row, scaler_answered_mode
+from bindings.scaler_lifecycle_unpack import _entries
 from bindings.minmax_metadata_unpack import _flag
 from bindings.minmax_metadata_pack import minmax_range_pair
 from bindings.minmax_keys_unpack import minmax_keys

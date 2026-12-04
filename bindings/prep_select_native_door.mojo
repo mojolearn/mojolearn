@@ -60,7 +60,7 @@ from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_labels_door import classical_encode_labels, ClassicalLabels
 from bindings.admitted_input_unpack import admit_f32, admitted_vector, classical_view
-from bindings.scaler_native_door import _ptr
+from bindings.scaler_door_unpack import _ptr
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.prep_stateless_native_door import _select_transform, _select_gather, _support_columns, _fam

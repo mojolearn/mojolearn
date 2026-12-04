@@ -39,7 +39,7 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
 from bindings.classifier_public_lifecycle_door import classifier_after_fit
 from bindings.scaler_lifecycle_native_door import _predict_result, _entries, scaler_standard_rows, _fitted as scaler_fitted
-from bindings.scaler_native_door import scaler_door_calls, scaler_standard_publish, _bool as _scaler_bool
+from bindings.scaler_door_unpack import scaler_door_calls, scaler_standard_publish, _bool as _scaler_bool
 from bindings.minmax_native_door import minmax_rows
 from bindings.minmax_configuration_unpack import minmax_fit_publish, _configuration as minmax_configuration
 from bindings.minmax_metadata_unpack import _flag as _minmax_flag

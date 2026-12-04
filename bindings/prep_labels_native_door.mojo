@@ -45,7 +45,7 @@ from bindings.prep_labels_prog_run import (
     lab_binarize_buffer_stage, lab_binarize_codes_stage, lab_unbinarize_stage, lab_row_ones_stage,
     lab_scatter_ones_stage)
 from bindings.x_prep_native_owner_run import XprepCaps
-from bindings.scaler_native_door import _input
+from bindings.scaler_door_unpack import _input
 from bindings.str_labels_native_door import str_lookup, _read, str_unique_into, str_codes_into
 from bindings.str_labels_native_run import StrTable, str_classes
 from bindings.boundary_read_door import text_buffer_view, read_text_rows_into, pack_ucs4_str, admitted_buffer_view
