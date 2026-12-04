@@ -38,8 +38,11 @@ from bindings.decomp_kit_native_door import (
     decomp_door_resident_hit, decomp_door_resident_input,
 )
 from bindings.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
-from bindings.mcd_run import McdFit, mcd_fit_run, mcd_labels_run, mcd_score_run, mcd_mahal
-from core.decomp_native_impl import decomp_f32_to_i32
+from bindings.mcd_run import (
+    McdFit, mcd_fit_run, mcd_labels_run, mcd_score_run, mcd_mahal, mcd_check_samples, mcd_support_size,
+    mcd_check_contamination, mcd_labels_i32, MCD_FRACTION_NONE, MCD_FRACTION_FLOAT, MCD_FRACTION_OTHER,
+)
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from std.memory import unsafe_memcpy
 from bindings.mcd_keys_unpack import (
@@ -107,10 +110,9 @@ def _support_pack(support: List[UInt8], n: Int, context: PythonObject) raises ->
 def _labels_pack(mut kit: DKit, chosen: Int, rows: Int, context: PythonObject) raises -> PythonObject:
     # PACK EllipticEnvelope.predict: the +1 / -1 float32 matrix as int32 labels.
     var labels = _typed(rows, "<i4", "i", 4, context)
-    if chosen >= 0:
-        decomp_f32_to_i32(kit.ptr(chosen), MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=labels._addr)),
-                          rows)
-        _ = labels  # keep the Python object alive through the native call above
+    # RUN: the exact +1 / -1 cast (mcd_labels_i32); PACK only owns the Array it lands in.
+    mcd_labels_i32(kit, chosen, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=labels._addr)), rows)
+    _ = labels  # keep the Python object alive through the native call above
     return labels
 
 
@@ -124,6 +126,7 @@ def mcd_fit(model: PythonObject, args: PythonObject, envelope: Bool, predict: Bo
             context: PythonObject) raises -> PythonObject:
     var nk = mcd_keys()
     # `MinCovDet.fit` (and fit_predict): one UNPACK, one RUN, one PACK.
+    var bt = builtin_types()
     var fields = py_fields(model)
     var mode = decomp_mode(py_item(fields, nk[].k_numeric_mode), context)
     py_setitem(fields, nk[].k_numeric_mode_, mode)
@@ -135,17 +138,22 @@ def mcd_fit(model: PythonObject, args: PythonObject, envelope: Bool, predict: Bo
         var x = decomp_door_input(door, kit, args[0], "X", context)
         var n = kit.nrows(x)
         var p = kit.ncols(x)
-        if n < 2:
-            raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
-                        + ")) while a minimum of 2 is required by MinCovDet.")
+        mcd_check_samples(n, p)  # RUN: the sample-count refusal
         var seed = decomp_seed(py_item(fields, nk[].k_random_state))
         py_setitem(fields, nk[].k__seed, seed)
         py_setitem(fields, nk[].k__draws, PythonObject(0))
+        # UNPACK support_fraction as a typed word; RUN decides h (`mcd_support_size`). Python's own
+        # `int(fraction * n)` stays only where RUN cannot give its answer (another object type, a non-finite product).
         var fraction = py_item(fields, nk[].k_support_fraction)
-        var h: Int
-        if fraction is None:
-            h = min((n + p + 2) // 2, n)        # min(int(ceil(0.5 * (n + p + 1))), n)
-        else:
+        var kind = MCD_FRACTION_NONE
+        var fraction_word = Float64(0.0)
+        if fraction is not None:
+            kind = MCD_FRACTION_OTHER
+            if py_type(fraction) is bt[].t_float:
+                kind = MCD_FRACTION_FLOAT
+                fraction_word = Float64(py=fraction)
+        var h = mcd_support_size(n, p, kind, fraction_word)
+        if h < 0:
             h = decomp_int(fraction * PythonObject(n))
         var seed_word = decomp_seed_word(seed)
         var assume_centered = Bool(py=py_item(fields, nk[].k_assume_centered))
@@ -190,10 +198,15 @@ def mcd_operation(model: PythonObject, operation: Int, args: PythonObject, envel
     var fields = py_fields(model)
     if operation == MCD_OPN_FIT or operation == MCD_OPN_FIT_PREDICT:
         if envelope:
+            # RUN checks an exact float's range (mcd_check_contamination); any other object keeps Python's own
+            # `0 < c <= 0.5` (an int, a NumPy scalar or a Decimal compares as it did).
             var c = py_item(fields, nk[].k_contamination)
-            var op = native_loaded_module("operator")
-            if not (Bool(py=py_call(op.lt, PythonObject(0), c)) and Bool(py=py_call(op.le, c, PythonObject(0.5)))):
-                raise Error("contamination must be in (0, 0.5]")
+            if py_type(c) is builtin_types()[].t_float:
+                mcd_check_contamination(Float64(py=c))
+            else:
+                var op = native_loaded_module("operator")
+                if not (Bool(py=py_call(op.lt, PythonObject(0), c)) and Bool(py=py_call(op.le, c, PythonObject(0.5)))):
+                    raise Error("contamination must be in (0, 0.5]")
         return mcd_fit(model, args, envelope, operation == MCD_OPN_FIT_PREDICT, context)
     _check_fitted(model, fields)
     var entries = decomp_entries_routed(model, fields, py_get(fields, nk[].k_numeric_mode_), context)
