@@ -20,6 +20,7 @@
 # Defines read here: none.
 from core.mode_answer import MODE_FAMILY_LINALG, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type, py_setitem, py_item
 from bindings.py_attr import py_attr
 from bindings.classical_pandas_door import _classical_admit, _ClassicalAdmitTypes
@@ -80,11 +81,11 @@ def rs_extension(binding: PythonObject, numeric_mode: PythonObject, context: Pyt
     the one requested. Returns the binding's operations table (its provider),
     connected once per process and binding."""
     var nk = linalg_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var want = numeric_mode
     if want is None:
         want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(want) is not b.str:
+    if py_type(want) is not b[].t_str:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     # p3-cnn-sequence-tsa: an exact "fast" / "identical" (every default and
     # documented value) skips the two Python string calls
@@ -113,8 +114,8 @@ def rs_run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[Int
 
 
 def _rs_is_int(value: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    return family_isinstance(value, b.int) and not family_isinstance(value, b.bool)
+    var b = builtin_types()
+    return family_isinstance(value, b[].t_int) and not family_isinstance(value, b[].t_bool)
 
 
 def rs_code(table_name: String, value: PythonObject, name: String, where: String,
@@ -135,11 +136,11 @@ def rs_code(table_name: String, value: PythonObject, name: String, where: String
 
 def rs_real(value: PythonObject, name: String, where: String) raises -> PythonObject:
     """`_real(v, name, where)`."""
-    var b = native_loaded_module("builtins")
-    if family_isinstance(value, b.bool) or not family_isinstance(value, Python.tuple(b.int, b.float)):
+    var b = builtin_types()
+    if family_isinstance(value, b[].t_bool) or not family_isinstance(value, Python.tuple(b[].t_int, b[].t_float)):
         raise Error("TypeError: mojolearn " + where + ": " + name + " must be a real number, got "
                     + family_type_name(value))
-    return family_call(b.float, value)
+    return family_call(b[].t_float, value)
 
 
 def rs_int(value: PythonObject, name: String, where: String) raises -> PythonObject:
@@ -147,7 +148,7 @@ def rs_int(value: PythonObject, name: String, where: String) raises -> PythonObj
     if not _rs_is_int(value):
         raise Error("TypeError: mojolearn " + where + ": " + name + " must be an int, got "
                     + family_type_name(value))
-    return family_call(native_loaded_module("builtins").int, value)
+    return family_call(builtin_types()[].t_int, value)
 
 
 def _rs_nonneg(value: PythonObject) raises -> Int:
@@ -238,7 +239,7 @@ def _rs_method(method: PythonObject, where: String, context: PythonObject) raise
 
 def _rs_bootstrap_unpaired(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var where = String("bootstrap(paired=False)")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var data = args[1]
     var statistic = args[2]
     if len(data) != 2:

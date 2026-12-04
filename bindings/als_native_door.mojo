@@ -7,6 +7,7 @@
 # bindings/decomp_kit_native.mojo: the same x_decomp entries with the same
 # words in the same order, so the bits are unchanged.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -162,7 +163,7 @@ def als_query(model: PythonObject, operation: String, args: PythonObject, contex
             _row_check(kit, users, userid)
             var count = decomp_int(args[2])
             if count < 0:
-                raise Error("recommend: N must be non-negative, got " + String(py=py_call(native_loaded_module("builtins").str, args[2])))
+                raise Error("recommend: N must be non-negative, got " + String(py=py_call(builtin_types()[].t_str, args[2])))
             var r = -1
             var skip_row = 0
             if Bool(py=args[3]) and args[1] is not None:
@@ -193,7 +194,7 @@ def als_query(model: PythonObject, operation: String, args: PythonObject, contex
             _row_check(kit, unit if unit >= 0 else y, itemid)
             var count = decomp_int(args[1])
             if count < 0:
-                raise Error("similar_items: N must be non-negative, got " + String(py=py_call(native_loaded_module("builtins").str, args[1])))
+                raise Error("similar_items: N must be non-negative, got " + String(py=py_call(builtin_types()[].t_str, args[1])))
             var computed = unit < 0
             var top = AlsTop(0, -1, -1, -1)
             with GILReleased(py):

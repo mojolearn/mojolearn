@@ -39,6 +39,7 @@ from bindings.admitted_input_unpack import (
 )
 from bindings.admitted_input_run import _typed_kind
 from bindings.host_inference_scalars_door import host_inference_scalar
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_common_unpack import family_repr, family_type_name, family_is_str
 from bindings.linalg_keys_unpack import linalg_keys
@@ -107,16 +108,16 @@ def _where(name: String) -> String:
 
 
 def _as_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or py_type(v) is b[].t_float or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Int(py=v)
 
 
 def _as_real(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be a real number, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Float64(py=v)
@@ -153,14 +154,14 @@ def _ell(v: PythonObject, where: String) raises:
 def _admit(source: PythonObject, what: String, where: String, context: PythonObject) raises -> AdmittedBuf:
     """One input as C-order float32 words (borrowed when it already is). A Python int or float is a one-word input
     of shape () (broadcast to every item); an array has at least one element."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
-    if cls is b.float or cls is b.int:
+    if cls is b[].t_float or cls is b[].t_int:
         var one = admitted_unfilled(List[Int](length=1, fill=1), "<f4", context)
         MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=one.addr)[0] = Float32(Float64(py=source))
         one.shape = List[Int]()
         return one^
-    if cls is b.bool or family_is_str(source) or source is None:
+    if cls is b[].t_bool or family_is_str(source) or source is None:
         raise Error("TypeError: " + where + ": " + what + " must be a number or an array, got "
                     + family_type_name(source))
     var nk = linalg_keys()

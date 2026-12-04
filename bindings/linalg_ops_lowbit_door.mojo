@@ -26,6 +26,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice, function_device_default
 from std.python import Python, PythonObject
 from std.os import getenv
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -210,7 +211,7 @@ def lin_mode(binding: PythonObject, context: PythonObject) raises -> String:
     against the selected set and its profile version; cached in the
     module's `_mode_cache` / `_profile_cache` exactly as the Python did."""
     var nk = linalg_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var state = lin_state(context)
     var cached = py_item(state, nk[].k__mode_cache)
     if cached is not None:
@@ -229,7 +230,7 @@ def lin_mode(binding: PythonObject, context: PythonObject) raises -> String:
     var getter = lin_attr(binding, "linalg_numerical_profile")
     var actual = PythonObject(None)
     if getter is not None:
-        actual = family_call(b.str, family_call(getter))
+        actual = family_call(b[].t_str, family_call(getter))
     elif version == profile_version:
         actual = profile
     var known = profile if version == profile_version else py_get(py_item(state, nk[].k__EXPERIMENT_PROFILES), PythonObject(version), PythonObject(None))

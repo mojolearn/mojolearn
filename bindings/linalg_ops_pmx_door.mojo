@@ -12,6 +12,7 @@
 # Defines read here: none.
 from core.mode_answer import MODE_FAMILY_LINALG, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_item, py_setitem, py_type
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
 from bindings.classical_pandas_door import _classical_admit, _ClassicalAdmitTypes
@@ -69,11 +70,11 @@ def pm_extension(binding: PythonObject, numeric_mode: PythonObject, where: Strin
     """The binding's operations table, connected once per process and binding; the binary's compile-time mode must
     be the requested one (bindings/linalg_ops_resample_door.mojo `rs_extension`'s check)."""
     var nk = linalg_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var want = numeric_mode
     if want is None:
         want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(want) is not b.str:
+    if py_type(want) is not b[].t_str:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     var text = String(py=want)
     if text != "fast" and text != "identical":
@@ -112,8 +113,8 @@ def _pm_run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[In
 
 def _pm_bool(value: PythonObject, name: String, where: String) raises -> Bool:
     """An exact bool (never `bool(value)`, which could run a caller's `__bool__`)."""
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.bool:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_bool:
         raise Error("TypeError: mojolearn " + where + ": " + name + " must be True or False, got " + family_type_name(value))
     return Bool(py=value)
 
@@ -180,7 +181,7 @@ def _pm_tests(block: MutPointer[Float32, MutUntrackedOrigin]) raises -> PythonOb
 
 def _pm_vpc(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var where = String("vpc")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var x = _rs_typed(args[1], "<f4", 1, "time", context)
     var n = x.dim(0)
     var y = _rs_typed(args[2], "<f4", 1, "observed", context)
@@ -195,7 +196,7 @@ def _pm_vpc(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var explicit = False
     var n_bins = 0
     var edges_in = admitted_zeros([1], "<f4", context)  # equal-count bins: an unread placeholder
-    if py_type(args[4]) is b.int:
+    if py_type(args[4]) is b[].t_int:
         n_bins = Int(py=args[4])
         if n_bins < 1:
             raise Error("ValueError: mojolearn vpc: bins must be at least 1")

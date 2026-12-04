@@ -16,6 +16,7 @@ from std.python import Python, PythonObject
 # RUN (lane rs-embedding-bytelm): the typed floating product, no Python import.
 from training.lm_corpus_scalars_run import corpus_floating_product
 from bindings.py_balanced import py_call, py_type, py_get
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_scalar_promotion_unpack import native_scalar_weak_promotion
 from bindings.neural_block_admission_door import neural_native_scalar
@@ -43,23 +44,23 @@ def _integer_base(step: PythonObject, batch: Int, length: Int,
 
 
 def _floating_base(step: PythonObject, batch: Int, length: Int, width: Int) raises -> Int:
-    var bi = native_loaded_module("builtins")
-    var value = Float64(py=py_call(bi.float, step))
+    var bi = builtin_types()
+    var value = Float64(py=py_call(bi[].t_float, step))
     var result = corpus_floating_product(value, batch, length, width)
     # Conversion through an exact builtin float retains truncation toward zero
     # and CPython's checked conversion into the native signed indexing word.
-    return Int(py=py_call(bi.int, PythonObject(result)))
+    return Int(py=py_call(bi[].t_int, PythonObject(result)))
 
 
 def corpus_numeric_base(step: PythonObject, batch: Int, length: Int, context: PythonObject) raises -> Int:
     var nk = lm_keys()
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var cls = py_type(step)
-    if cls is bi.int or cls is bi.float or cls is bi.bool:
+    if cls is bi[].t_int or cls is bi[].t_float or cls is bi[].t_bool:
         # Preserve the original multiply-before-int order for ordinary scalar
         # values. These exact CPython number slots cannot bind caller hooks.
         var product = step * PythonObject(batch) * PythonObject(length)
-        return Int(py=py_call(bi.int, product))
+        return Int(py=py_call(bi[].t_int, product))
     if not neural_native_scalar(step, context):
         raise Error("TypeError: corpus step_index requires a native numeric scalar without multiplication hooks")
     var admission = py_item(context, nk[].k_admission_context)

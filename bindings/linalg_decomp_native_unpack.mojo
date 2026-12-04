@@ -8,6 +8,7 @@
 # through bindings/decomp_kit_native.mojo: the same x_decomp entries with the
 # same words in the same order, so the bits are unchanged.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -132,9 +133,9 @@ def ld_entries(device: FunctionDevice, mode_value: PythonObject, context: Python
     words where it is missing. Never the device entries in its place."""
     if not device.host_beside:
         return decomp_entries(mode_value, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mode = decomp_mode(mode_value, context)
-    if py_type(mode) is not b.str:
+    if py_type(mode) is not b[].t_str:
         raise Error("numeric_mode must be fast, identical or None")
     var name = String(py=mode)
     if name != "identical" and name != "fast":
@@ -149,7 +150,7 @@ def ld_entries(device: FunctionDevice, mode_value: PythonObject, context: Python
     if cpu is None:
         raise Error("ImportError: device='cpu' is not connected in this installation")
     var entries = cpu[name]
-    if py_type(entries) is b.str:
+    if py_type(entries) is b[].t_str:
         raise Error(String(py=entries))
     return entries
 
