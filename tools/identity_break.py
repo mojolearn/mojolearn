@@ -1732,6 +1732,9 @@ LANE_REVISIONS = {
     # lane native-triage (2026-12-04): sc_ndtri is AS 241 (Acklam's form cancelled in float32)
     "fn-logistic-inference": "native-triage-ndtri-as241-1",
     # lane native-triage (2026-12-04): the Kalman update's covariance is the Joseph form
+    "fn-astro-geodesy": "native-triage-vincenty-coincident-1",
+    "fn-survx-aft": "native-triage-aft-last-step-1",
+    "fn-survx-digest": "native-triage-aft-last-step-1",
     "fn-statespace-kf": "native-triage-joseph-1",
     "fn-statespace-nl": "native-triage-joseph-1",
     "fn-statespace-uc": "native-triage-joseph-1",
@@ -2157,6 +2160,12 @@ NON_SIZE_REVISIONS = {
     "fn-logistic-inference": ("2026-12-04 (lane native-triage): the normal quantile of the intervals is AS 241 "
                               "(x_prep/scorecard.mojo sc_ndtri -> identical_ndtri; Acklam's central denominator "
                               "cancelled in float32, 9e-5 off at 0.975); conf_int words move"),
+    "fn-survx-digest": ("2026-12-04 (lane native-triage): the digested AFT fits take the converged-size Newton step "
+                        "before stopping; their parameters and variances move"),
+    "fn-survx-aft": ("2026-12-04 (lane native-triage): the AFT Newton schedule takes the converged-size step before "
+                     "stopping (lifelines' order), so the parameters, gradient and variance are at the post-step point"),
+    "fn-astro-geodesy": ("2026-12-04 (lane native-triage): vincenty_inverse answers a coincident pair with distance "
+                         "and azimuths 0 before the iteration (the loop's sin(sigma) was an fma residual, not 0)"),
     "fn-statespace-kf": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
     "fn-statespace-nl": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
     "fn-statespace-uc": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),

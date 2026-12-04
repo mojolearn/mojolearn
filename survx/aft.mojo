@@ -40,8 +40,9 @@ NEWTON (pinned schedule; survx/aft_newton.mojo's bodies on both columns):
   1. delta solves (-H + mu I) delta = grad by Cholesky (survival/cox.mojo `cholesky`, `chol_solve`), with mu = 0,
      then mu = 1e-8 m, 1e-7 m, ... (twenty tries, m the largest |H_jj|, 1 if 0) while -H + mu I is not positive
      definite; no factor found stops the fit with a refusal.
-  2. STOP, converged, when |delta| < precision or grad . delta / 2 < precision (the step is at the returned
-     parameters, so the variance is the Hessian there).
+  2. When |delta| < precision or grad . delta / 2 < precision, delta is the LAST step: it is tried at t = 1 (lifelines
+     adds delta before its test) and the fit stops, converged, accepted or not (a rounding decrease keeps the
+     parameters); the gradient and Hessian are at the returned parameters, so the variance is the Hessian there.
   3. STOP, not converged, after max_steps iterations.
   4. LINE SEARCH: the step t delta with t = 1, 1/2, 1/4, ... (31 tries) is taken at the first t whose log-likelihood
      is finite and at least the current one (a tie is accepted); none found stops, not converged.

@@ -42,6 +42,8 @@ comptime NS_RPREC = 8
 comptime NS_VEC = 16
 
 comptime AFT_RUNNING = 0
+#: NS_TRY on the last (converged-size) Newton step: above every halving count
+comptime _LAST_STEP = UInt64(1) << 32
 comptime AFT_CONVERGED = 1
 comptime AFT_STOPPED = 2
 comptime AFT_NOT_FINITE = 3
@@ -223,12 +225,15 @@ def aft_direction_body(ns: WP64, big_p: Int):
         decrement = dadd(decrement, dmul(ns[g + k], ns[d + k]))
     decrement = dmul(D64_HALF, decrement)
     var precision = ns[NS_PREC]
-    if dlt(dsqrt(norm2), precision) or dlt(decrement, precision):
-        ns[NS_FLAG] = UInt64(AFT_CONVERGED)
-        return
     ns[NS_T] = D64_ONE
     ns[NS_ACC] = UInt64(0)
     ns[NS_TRY] = UInt64(0)
+    if dlt(dsqrt(norm2), precision) or dlt(decrement, precision):
+        # the step is small: take it as the LAST step (lifelines adds delta before its convergence test), then stop.
+        # Returning the parameters before it left them sqrt(2 precision / |H|) from the optimum (survx_check: the
+        # exponential intercept 1.2039693 for log(10/3) = 1.2039728 at precision 1e-9). The accept body stops at
+        # this step, accepted or not, so the variance is still the Hessian at the returned parameters.
+        ns[NS_TRY] = _LAST_STEP
 
 
 @always_inline
@@ -265,8 +270,12 @@ def aft_accept_body(ns: WP64, p: Int, big_p: Int):
             ns[h + q] = ns[ch + q]
         ns[NS_LL] = cll
         ns[NS_ACC] = UInt64(1)
-        if dlt(rel, ns[NS_RPREC]):
+        if dlt(rel, ns[NS_RPREC]) or ns[NS_TRY] == _LAST_STEP:
             ns[NS_FLAG] = UInt64(AFT_CONVERGED)
+        return
+    if ns[NS_TRY] == _LAST_STEP:
+        # the last (small) step lowered the log-likelihood by rounding: keep the parameters, converged
+        ns[NS_FLAG] = UInt64(AFT_CONVERGED)
         return
     ns[NS_T] = dmul(ns[NS_T], D64_HALF)
     ns[NS_TRY] = ns[NS_TRY] + 1

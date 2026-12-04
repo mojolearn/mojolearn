@@ -342,6 +342,13 @@ def vincenty_inverse(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32,
     _reduced(lat1, su1, cu1)
     _reduced(lat2, su2, cu2)
     var big_l = as_wrap_pi(as_s(lon2, lon1))
+    if lat1 == lat2 and big_l == Float32(0):
+        # coincident points: distance 0, azimuths 0 (the loop's sin(sigma) is not 0 there: as_diff2 forms
+        # cu1 su2 - su1 cu2 as an fma of a product onto its own rounded negation, i.e. that product's rounding error)
+        s = Float32(0)
+        az1 = Float32(0)
+        az2 = Float32(0)
+        return
     var lam = big_l
     var ss = Float32(0)
     var cs = Float32(0)
