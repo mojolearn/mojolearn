@@ -36,7 +36,7 @@ comptime TREES_RESIDENT_KEEP_BYTES = 1 << 30
 
 # Entry kinds (one per snapshot shape a door keeps).
 comptime TREES_RESIDENT_FOREST = 1
-comptime TREES_RESIDENT_DART = 2
+# Kind 2 (TREES_RESIDENT_DART) is retired: the DART member keeps its own device forest; never reuse 2.
 comptime TREES_RESIDENT_FOREST_STRICT = 3
 
 

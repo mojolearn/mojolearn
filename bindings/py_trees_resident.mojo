@@ -15,7 +15,7 @@ from bindings.trees_side_records_unpack import trees_side_get, trees_side_put
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall
 from bindings.trees_resident_table_run import (
-    TREES_RESIDENT_SLOTS, TREES_RESIDENT_KEEP_BYTES, TREES_RESIDENT_FOREST, TREES_RESIDENT_DART,
+    TREES_RESIDENT_SLOTS, TREES_RESIDENT_KEEP_BYTES, TREES_RESIDENT_FOREST,
     TREES_RESIDENT_FOREST_STRICT, trees_run_find, trees_run_put, trees_run_pin, trees_run_unpin,
     trees_run_forget, trees_run_take_gone, trees_run_stats,
 )
