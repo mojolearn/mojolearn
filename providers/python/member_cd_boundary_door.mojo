@@ -30,7 +30,7 @@ from bindings.classical_labels_door import labels_address, labels_shape_of
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_native_array_pack import member_view_native_array
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.py_balanced import py_call, py_type, py_contains, py_fields
 from bindings.x_linear_common_unpack import _b, _name
 from bindings.x_linear_cd_unpack import _CD_SPARSE

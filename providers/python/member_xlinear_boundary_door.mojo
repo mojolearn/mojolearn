@@ -86,7 +86,8 @@ from bindings.classical_attributes_door import classical_getattribute
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_native_array_pack import member_view_native_array, member_view_native_array3
+from bindings.member_view_array_pack import member_view_native_array
+from bindings.member_view_native_array_pack import member_view_native_array3
 from bindings.py_balanced import py_fields
 from bindings.x_linear_common_unpack import _xl_matrix, _xl_vector, _xl_check_fitted, _xl_width
 from bindings.x_linear_route_unpack import XLinearOps

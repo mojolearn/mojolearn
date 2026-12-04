@@ -53,7 +53,7 @@ from core.device_route import DeviceRoute
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_native_array_pack import member_view_native_array
+from bindings.member_view_array_pack import member_view_native_array
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

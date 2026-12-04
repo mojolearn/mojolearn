@@ -63,7 +63,7 @@ from core.member_abi import (
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_native_array_pack import member_view_native_array
+from bindings.member_view_array_pack import member_view_native_array
 from providers.python.device_route_boundary_door import device_route_value
 from providers.python.member_qn_regressor_boundary_door import (
     qn_regressor_member_admit, qn_regressor_member_pack, qn_regressor_member_state,
