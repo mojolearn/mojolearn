@@ -82,6 +82,7 @@ words[10:28] = step
 failure = b.x_neuralops_run(words.ctypes.data, words.size)
 assert failure is None, failure
 assert np.array_equal(y, x), (y, x)
+assert callable(b.neuralops_native_api_v1)  # audit lane A1 wave 5: the typed table another image's door runs
 print('PASS x_neuralops native ABI', b.x_neuralops_numeric_mode(), b.x_neuralops_vendor())
 PY
 mkdir -p "$outdir"

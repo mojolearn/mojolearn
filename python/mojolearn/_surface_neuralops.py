@@ -44,8 +44,8 @@ FAMILIES = (
         ),
         exports=(
             "x_neuralops_host_numeric_mode", "x_neuralops_host_vendor", "x_neuralops_host_column",
-            "x_neuralops_host_sabotage", "x_neuralops_call", "x_neuralops_run", "x_neuralops_numeric_mode",
-            "x_neuralops_vendor",
+            "x_neuralops_host_sabotage", "x_neuralops_call", "x_neuralops_run", "neuralops_native_api_v1",
+            "x_neuralops_numeric_mode", "x_neuralops_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the CPU route of mojolearn.neuralops (every layer on an installed CPU).",

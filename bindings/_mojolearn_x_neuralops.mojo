@@ -4,9 +4,11 @@
 neuralops). Lands as bindings/_mojolearn_x_neuralops.mojo (neuralops/REGISTRATION.md).
 
 `x_neuralops_call` is the public functions' door (bindings/neuralops_door.mojo: UNPACK, the image of the call,
-PACK); `x_neuralops_run` is RUN on this image's column: the device program of neuralops/device/no_device.mojo over
-the words the door made (one upload, one launch per step over every element, one download), the GIL released. The
-host binding `_mojolearn_x_neuralops_host` exports the same names with the host column behind `x_neuralops_run`.
+PACK); `neuralops_native_api_v1` is RUN on this image's column for another image's door (neuralops/native_entry.mojo,
+operation 0: the device program of neuralops/device/no_device.mojo over the words the door made: one upload, one
+launch per step over every element, one download), called with the GIL released. `x_neuralops_run` runs the same
+body by name for the build gate (bindings/build_x_neuralops.sh) only: no door calls it. The host binding
+`_mojolearn_x_neuralops_host` exports the same names with the host column behind them.
 
 Module state: the DeviceContext slot of neuralops/device/no_device.mojo (`MojolearnXNeuralopsContext*V1`), and,
 through the spectral convolution's FFT passes, the FFT family's device table store (x_fft/device/fft_device.mojo
@@ -28,11 +30,14 @@ from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from neuralops.no_plan import no_program_read
 from neuralops.device.no_device import no_run_device
+from neuralops.native_entry import NEURALOPS_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_neuralops_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN: the program of `count` Int64 words at address `words` (the door's, alive for the call); None, or the
-    error's text."""
+    """RUN: the program of `count` Int64 words at address `words`; None, or the error's text. The build gate's probe
+    (bindings/build_x_neuralops.sh); a door reaches another image through its `neuralops_native_api_v1` table
+    instead."""
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
@@ -46,9 +51,15 @@ def x_neuralops_run_binding(words: PythonObject, count: PythonObject) raises -> 
     return PythonObject(None)
 
 
+def neuralops_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (neuralops/native_entry.mojo) as a descriptor capsule."""
+    var api = NEURALOPS_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
+
+
 def x_neuralops_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_neuralops_call(op, args, context)`: the public functions' one native call (UNPACK, RUN in this image with the
-    GIL released, PACK; no second Python call unless the call's device or mode is another image's)."""
+    GIL released, PACK; another image's typed table when the call's device or mode is that image's)."""
     try:
         var job = x_neuralops_prepare(PythonObject(from_borrowed=args_ptr))
         if job.run_here:
@@ -72,6 +83,7 @@ def build__mojolearn_x_neuralops() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_neuralops_c, "x_neuralops_call")
         m.def_function[x_neuralops_run_binding]("x_neuralops_run")
+        m.def_function[neuralops_native_api_v1_binding]("neuralops_native_api_v1")
         m.def_function[entry_numeric_mode]("x_neuralops_numeric_mode")
         m.def_function[entry_vendor]("x_neuralops_vendor")
         var published = m.finalize()
