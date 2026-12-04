@@ -43,7 +43,7 @@ from bindings.mani_umap_native_door import (
     _umap_check_mode, _umap_mode, _umap_target, _umap_graph_record, _umap_concat_tuple, _umap_config_words,
     _umap_state, _UMAP_SUPPLIED_NO_X,
 )
-from bindings.manifold_settings_native_door import ManifoldSettings, mani_field
+from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
 from bindings.mani_keys_unpack import mani_keys
 from bindings.admitted_family_door import admit_family_meta
 from bindings.pca_exact_unpack import pca_copied
@@ -161,8 +161,9 @@ def _umap_init_images(model: PythonObject, default_mode: PythonObject, context: 
     """'random' / 'pca' (codes 1 and 2): `_umap_initial`'s two images, the 'identical' x_decomp binding and the
     default mode's, into `route.second` / `route.third` and init words 4 .. 9. Returns the two bindings (the
     pins that keep the entries loaded)."""
-    var identical = estimator_binding_routed(model, PythonObject("identical"), "_mojolearn_x_decomp", context)
-    var helper = estimator_binding_routed(model, default_mode, "_mojolearn_x_decomp", context)
+    var identical = estimator_binding_routed(model, PythonObject("identical"), "_mojolearn_x_decomp",
+        mani_route_context(context))
+    var helper = estimator_binding_routed(model, default_mode, "_mojolearn_x_decomp", mani_route_context(context))
     var run = MRun()
     try:
         var k = mk_image(run, "identical", identical, context)
@@ -486,7 +487,7 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     """`UMAP.fit(X, y, graph=None)` / fit_transform; returns the embedding (the caller returns the model for fit)."""
     classical_connect_numpy(context)
     var b = native_loaded_module("builtins")
-    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_umap", context, False)
+    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_umap", mani_route_context(context), False)
     var source = args[0]
     var y = args[1]
     var validated = umap_parameters_fields(settings.values, context)
@@ -699,7 +700,7 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         raise Error("UMAP parameters or numeric mode changed after fit; refit before transform")
     # The fitted route is selected only after the live-mode/refit refusal,
     # so changing a fitted identical model to unavailable fast still says refit.
-    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", context, False)
+    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", mani_route_context(context), False)
     var x_pin = ArrayPin()
     var x = admit_family_meta(args[0], 2, "X", context, x_pin)
     var training_field = mani_field(settings.values, nk[].k__transform_training, "_transform_training")
@@ -737,8 +738,10 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         _ = fitted^
         _ = training_pin^
         _ = fitted_pin^
-        held.keeper = member_held_view_keep(model, binding, hold, pins, plan, call.state, views^,
-            List[Float64]())
+        # the two fields the import read are pinned with the route's images: while held, no other array can take
+        # their addresses (the keys), so an equal address is the same field array
+        held.keeper = member_held_view_keep(model, binding, hold, Python.tuple(pins, training_field, fitted_field),
+            plan, call.state, views^, List[Float64]())
         held.state = call.state
         held.plan = plan^
         held.published = True

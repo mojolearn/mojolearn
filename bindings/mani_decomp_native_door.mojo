@@ -32,7 +32,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from core.device_route import device_mode_word
 from bindings.admitted_family_door import admit_family_meta
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
-from bindings.manifold_settings_native_door import ManifoldSettings, mani_field
+from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
 from bindings.operation_names_mani import (
     MANI_OPN_FAMILY_MANI_CMDS_FIT,
     MANI_OPN_FAMILY_MANI_CMDS_FIT_TRANSFORM,
@@ -354,10 +354,11 @@ def _mani_arguments(model: PythonObject, settings: ManifoldSettings, args: Pytho
     var requested = settings.mode
     var binding = args[0]
     if binding is None:
-        binding = estimator_binding_routed(model, requested, "_mojolearn_x_decomp", context)
+        binding = estimator_binding_routed(model, requested, "_mojolearn_x_decomp", mani_route_context(context))
     var default_binding = args[1]
     if default_binding is None:
-        default_binding = estimator_binding_routed(model, settings.default_mode, "_mojolearn_x_decomp", context)
+        default_binding = estimator_binding_routed(model, settings.default_mode, "_mojolearn_x_decomp",
+            mani_route_context(context))
     var resolved = Python.list(binding, default_binding)
     for i in range(2, len(args)):  # driver-loop: over (args: fixed public operation argument envelope): bounded by the public signature
         _ = py_call(resolved.append, args[i])
@@ -372,7 +373,7 @@ def mani_decomp_vendor_used(model: PythonObject, settings: ManifoldSettings,
     route every fit and transform of these four takes (`_mani_arguments`).
     Selected by the fitted mode when there is one, else the request."""
     var mode = settings.fitted if settings.fitted is not None else settings.mode
-    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", context)
+    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", mani_route_context(context))
     return py_call(binding.x_decomp_vendor)
 
 
@@ -383,7 +384,7 @@ def mani_decomp_numeric_mode_used(model: PythonObject, settings: ManifoldSetting
     the binding route `mani_decomp_vendor_used` reads names (its compiled
     `x_decomp_numeric_mode`: 1 identical, 0 fast). Metadata, in no loop."""
     var mode = settings.fitted if settings.fitted is not None else settings.mode
-    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", context)
+    var binding = estimator_binding_routed(model, mode, "_mojolearn_x_decomp", mani_route_context(context))
     return PythonObject(device_mode_word(Int(py=py_call(binding.x_decomp_numeric_mode))))
 
 

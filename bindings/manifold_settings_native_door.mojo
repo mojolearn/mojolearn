@@ -143,6 +143,18 @@ def mani_field(fields: PythonObject, key: PythonObject, name: String) raises -> 
     return value
 
 
+def mani_route_context(context: PythonObject) raises -> PythonObject:
+    """The context an estimator's binding route is kept and found under (`estimator_binding_routed`): the
+    manifold entry's SHARED context. bindings/manifold_native_pack.mojo hands each operation a fresh copy, and
+    the route record compares its context by identity, so a route kept under the copy missed on every call and
+    re-read `device` and re-selected the module each time (lane typed-core-L5, wave 5). One dictionary read; a
+    context the entry did not make (no shared key) is its own."""
+    var shared = py_get(context, mani_keys()[].k_family_mani_shared)
+    if shared is None:
+        return context
+    return shared
+
+
 def _freeze_setting(values: PythonObject, key: PythonObject, context: PythonObject, freeze_buffers: Bool) raises:
     """One configuration field, when present: its private captured copy
     (`_setting` at depth 0) replaces it in the operation's values."""

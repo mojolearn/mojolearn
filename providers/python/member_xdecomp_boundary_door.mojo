@@ -94,7 +94,7 @@ from core.xdecomp_member import (
     XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT, XDECOMP_RP_PARAM_COUNT, XDECOMP_FA_PARAM_COUNT,
     XDECOMP_NMF_PARAM_COUNT, XDECOMP_CODER_LENT, XDECOMP_MDS_INIT_LENT,
 )
-from bindings.manifold_settings_native_door import ManifoldSettings
+from bindings.manifold_settings_native_door import ManifoldSettings, mani_route_context
 from bindings.manifold_storage_native_unpack import ManifoldMatrix
 from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_ISO_FIT, MANI_OPN_FAMILY_MANI_LLE_FIT
 from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_MDS_FIT
@@ -3291,7 +3291,9 @@ def coder_public_fit(model: PythonObject, source: PythonObject, context: PythonO
     # components_ a FRESH copy of the admitted dictionary, as the old door's `_copy_out` made it at fit (one copy at
     # attribute publication, none per call): a user write into components_ never reaches the user's dictionary nor
     # the held state (which keeps the lent dictionary, read by queries as the old door read `dictionary`).
-    var components = classical_typed_native(Python.tuple(rows, cols), "<f4", py_item(context, nk[].k_output_context))
+    var shape = List[Int](length=1, fill=rows)
+    shape.append(cols)
+    var components = classical_typed_native(shape, "<f4", py_item(context, nk[].k_output_context))
     if rows * cols > 0:
         unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(components))),
             src=f32_ptr(Int(py=classical_address(dictionary))), count=rows * cols)
@@ -3368,7 +3370,7 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
 # lle_fit_run / lle_transform_run on the same images, its n-dependent refusals in the door's words), PACK with
 # embedding_ a fresh copy (the old `mk_out2`; the held state keeps its own block, so a user write into embedding_
 # never reaches a later transform, as before) and embedding_m_ / _fit_X the `_ManifoldMatrix` copies the old PACK
-# made (the digest and the import fallback read them). THE VIEW HOLD keyed on embedding_'s address: transform
+# made (the digest and the import fallback read them). THE VIEW HOLD keyed on those two owners (pinned): transform
 # finds the held state (no image built, no fitted matrix re-read), else imports _fit_X / embedding_m_ ONCE
 # (`_lle_state`). `_knn` and `reg` are read per call, as the old transform did.
 
@@ -3380,6 +3382,17 @@ def _mani_hold(context: PythonObject) raises -> PythonObject:
     return py_item(context, mani_keys()[].k_family_mani_shared)
 
 
+def _mani_owner_key(value: PythonObject) -> Int:
+    """THE VIEW HOLD's key word of a fitted `_ManifoldMatrix` owner field (LLE, Isomap): the owner object's
+    identity, -1 when the field is absent (a miss). The held owner PINS every owner it was keyed on, so while
+    it is held no other object can take that identity: an equal word is the same fitted owner, the one the old
+    transform read by name on every call. A replaced field (a refit writes new owners and a new hold; a load,
+    unpickle or assignment gives new objects) misses and imports once."""
+    if value is None:
+        return -1
+    return Int(value._obj_ptr)
+
+
 def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, kind: Int, count: Int,
     helper_word: Int, context: PythonObject, mut pins: PythonObject) raises -> MemberPlan:
     """The manifold member plan (LLE `helper_word` XDECOMP_LLE_HELPER_WORD, MDS -1) for the estimator's image (`binding`, the route owner): the held state's when it was
@@ -3388,7 +3401,10 @@ def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: 
     passes a scope (the old door had none). `pins` receives what keeps the route's images loaded."""
     var prior = member_held_route_plan(model, binding, _mani_hold(context))
     if prior.published and prior.plan.kind == kind:
-        pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        # the held owner's pins are (route pins, the fitted owners it is keyed on): the route's are item 0, so a
+        # refit pins the images again and never the previous fit's owners
+        var held_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        pins = held_pins[0]
         return prior.plan.copy()
     var owner = MemberOwner()
     var words = List[Float64](length=count, fill=0.0)
@@ -3437,12 +3453,13 @@ def _lle_refusal(error: Error) raises -> Error:
 
 def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, context: PythonObject,
     plan: MemberPlan, state: Int, pins: PythonObject, nn: Int, fit: Bool, mut embedding: PythonObject) raises -> PythonObject:
-    """PACK: `state` to the estimator's held owner, keyed on embedding_'s address. `fit`: the old `_lle_fit` PACK
+    """PACK: `state` to the estimator's held owner, keyed on the two `_ManifoldMatrix` owners the transform reads
+    (`_fit_X`, `embedding_m_`; `_mani_owner_key`, both pinned by the held owner). `fit`: the old `_lle_fit` PACK
     in its order (numeric_mode_, embedding_m_, embedding_, reconstruction_error_, _fit_X, _knn, n_features_in_),
     embedding_ a FRESH float32 Array (the old `mk_out2` copy: a user write into it never reaches the held state,
     as the old transform read the private embedding_m_); `embedding` receives it. Not `fit` (the import fallback):
-    embedding_ is not re-published (the old transform never wrote it); the key is its current address. Returns
-    the owner."""
+    nothing is re-published (the old transform never wrote a field); the key is the two owners the import read.
+    Returns the owner."""
     var fields = settings.fields
     var call = MemberCall(plan.route, state)
     var features = 0
@@ -3461,20 +3478,29 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
         member_free(plan, call)
         raise e^
     if not fit:
-        var kept: List[Int] = [_rp_field_address(py_get(fields, "embedding_"))]
-        return member_held_view_keep(model, binding, _mani_hold(context), pins, plan, state, kept^, List[Float64]())
+        # the import fallback: keyed on the two owners the import read, pinned (see `_mani_owner_key`)
+        var fit_held = py_get(fields, "_fit_X")
+        var em_held = py_get(fields, "embedding_m_")
+        var kept: List[Int] = [_mani_owner_key(fit_held), _mani_owner_key(em_held)]
+        return member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins, fit_held, em_held),
+            plan, state, kept^, List[Float64]())
+    var em_owner = PythonObject(None)
+    var fit_owner = PythonObject(None)
     try:
         embedding = _mani_public(em, context)  # the old `mk_out2`: one copy, as before
+        em_owner = _mani_owner(em)  # the old PACK's two `mk_owner` copies, made before the keep that pins them
+        fit_owner = _mani_owner(fit_x)
     except e:
         member_free(plan, call)
         raise e^
-    var views: List[Int] = [_rp_field_address(embedding)]
-    var owner = member_held_view_keep(model, binding, _mani_hold(context), pins, plan, state, views^, List[Float64]())
+    var views: List[Int] = [_mani_owner_key(fit_owner), _mani_owner_key(em_owner)]
+    var owner = member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins, fit_owner, em_owner),
+        plan, state, views^, List[Float64]())
     py_setitem(fields, "numeric_mode_", settings.mode)
-    py_setitem(fields, "embedding_m_", _mani_owner(em))
+    py_setitem(fields, "embedding_m_", em_owner)
     py_setitem(fields, "embedding_", embedding)
     py_setitem(fields, "reconstruction_error_", PythonObject(error))
-    py_setitem(fields, "_fit_X", _mani_owner(fit_x))
+    py_setitem(fields, "_fit_X", fit_owner)
     py_setitem(fields, "_knn", PythonObject(nn))
     py_setitem(fields, "n_features_in_", PythonObject(features))
     return owner
@@ -3489,7 +3515,7 @@ def _mani_binding(settings: ManifoldSettings, args: PythonObject, model: PythonO
     if not (args[0] is None) or not (args[1] is None):
         raise Error("TypeError: " + name + " runs on its estimator's x_decomp image; pass None for both "
             + "binding slots")
-    return estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", context)
+    return estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", mani_route_context(context))
 
 
 def lle_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
@@ -3533,12 +3559,13 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     var binding = _mani_binding(settings, args, model, "LocallyLinearEmbedding", context)
     classical_connect_numpy(context)
     var bt = builtin_types()
-    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_embedding_))]
+    var views: List[Int] = [_mani_owner_key(py_get(fields, nk[].k__fit_X)),
+                            _mani_owner_key(py_get(fields, nk[].k_embedding_m_))]
     var held = member_held_view(model, binding, _mani_hold(context), views, List[Float64]())
     var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
     var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
     if not held.published:
-        # THE VIEW HOLD's import fallback: _fit_X and embedding_m_ imported ONCE, embedding_ re-pointed
+        # THE VIEW HOLD's import fallback: _fit_X and embedding_m_ imported ONCE, kept keyed on those two owners
         var pins = PythonObject(None)
         var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_LLE, XDECOMP_LLE_PARAM_COUNT,
         XDECOMP_LLE_HELPER_WORD, context, pins)
@@ -3579,9 +3606,9 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
 # UNPACK as the old door (mani_iso_plan before the image, the X the manifold entry admitted), RUN by the member
 # (kind 16: the same iso_fit_run / iso_transform_run / iso_reconstruction_error_run on the same image), PACK in
 # the old order with the same copies (embedding_ the fit's output, dist_matrix_ and the nine `_ManifoldMatrix`
-# owners copied from the state's blocks, as `mk_out2` / `mk_owner`). THE VIEW HOLD keyed on embedding_'s
-# address (under the entry's shared context): transform and reconstruction_error find the held state, else
-# import the fitted owners ONCE. `_knn`, `_kind`, `_pw` and radius are read per call, as the old transform did.
+# owners copied from the state's blocks, as `mk_out2` / `mk_owner`). THE VIEW HOLD keyed on the seven owners the
+# queries read (`_mani_owner_key`, pinned; under the entry's shared context): transform and reconstruction_error
+# find the held state, else import those owners ONCE. `_knn`, `_kind`, `_pw` and radius are read per call, as the old transform did.
 
 
 def _iso_public_words(prefix: List[Float64], knn: Int, kind: Int, pw: Float64, use_radius: Bool, radius: Float64,
@@ -3664,38 +3691,53 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
     var components = Int(scalars[3])
     var features = Int(scalars[1])
-    var views: List[Int] = [_rp_field_address(embedding)]
-    _ = member_held_view_keep(model, binding, _mani_hold(context), pins, plan, call.state, views^, List[Float64]())
-    # the old `_iso_fit` PACK, in its order (the nine owners are the old `mk_owner` copies)
-    var state_call = MemberCall(plan.route, call.state)
+    # the old PACK's nine owners (the old `mk_owner` copies), made before the keep that pins the seven the
+    # queries read (`_iso_owner_keys`); matrix blocks 0 d, 1 col, 2 allm, 3 w, 4 v, 5 em, 6 kc, 7 iv, 8 fit_x
+    var owners = List[PythonObject]()
+    try:
+        for block in range(9):  # driver-loop: the nine fitted matrices, once per fit
+            owners.append(_mani_owner(_export(plan, call, XDECOMP_BLOCK_COMPONENTS + block)))
+    except e:
+        member_free(plan, call)
+        raise e^
+    var views: List[Int] = [_mani_owner_key(owners[8]), _mani_owner_key(owners[0]), _mani_owner_key(owners[1]),
+                            _mani_owner_key(owners[2]), _mani_owner_key(owners[7]), _mani_owner_key(owners[6]),
+                            _mani_owner_key(owners[3])]
+    var kept = Python.tuple(pins, owners[8], owners[0], owners[1], owners[2], owners[7], owners[6], owners[3])
+    _ = member_held_view_keep(model, binding, _mani_hold(context), kept, plan, call.state, views^, List[Float64]())
+    # the old `_iso_fit` PACK, in its order
     py_setitem(fields, nk[].k_numeric_mode_, settings.mode)
     py_setitem(fields, nk[].k__kind, PythonObject(iso.kind))
     py_setitem(fields, nk[].k__pw, PythonObject(iso.pw))
     py_setitem(fields, nk[].k_n_connected_components_, PythonObject(components))
-    py_setitem(fields, nk[].k_dist_matrix_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS)))
+    py_setitem(fields, nk[].k_dist_matrix_m_, owners[0])
     py_setitem(fields, nk[].k_dist_matrix_, dist)
-    py_setitem(fields, nk[].k__k_col, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 1)))
-    py_setitem(fields, nk[].k__k_all, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 2)))
-    py_setitem(fields, nk[].k_eigenvalues_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 3)))
-    py_setitem(fields, nk[].k_eigenvectors_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 4)))
-    py_setitem(fields, nk[].k_embedding_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 5)))
+    py_setitem(fields, nk[].k__k_col, owners[1])
+    py_setitem(fields, nk[].k__k_all, owners[2])
+    py_setitem(fields, nk[].k_eigenvalues_m_, owners[3])
+    py_setitem(fields, nk[].k_eigenvectors_m_, owners[4])
+    py_setitem(fields, nk[].k_embedding_m_, owners[5])
     py_setitem(fields, nk[].k_embedding_, embedding)
-    py_setitem(fields, nk[].k__fit_X, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 8)))
+    py_setitem(fields, nk[].k__fit_X, owners[8])
     py_setitem(fields, nk[].k__knn, PythonObject(None) if iso.use_radius else PythonObject(iso.nn))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
-    py_setitem(fields, nk[].k__Kc, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 6)))
-    py_setitem(fields, nk[].k__iso_v_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 7)))
+    py_setitem(fields, nk[].k__Kc, owners[6])
+    py_setitem(fields, nk[].k__iso_v_m_, owners[7])
     return embedding
 
 
 def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
     context: PythonObject) raises -> MemberHeldView:
-    """The held Isomap state of this estimator (keyed on embedding_), else the fitted owners imported ONCE and
-    kept under embedding_'s current address (nothing re-published)."""
+    """The held Isomap state of this estimator (keyed on the seven fitted `_ManifoldMatrix` owners its queries
+    read, `_mani_owner_key`), else those owners imported ONCE and kept under their identities, pinned (nothing
+    re-published)."""
     var fields = settings.values
     var nk = mani_keys()
     var binding = _mani_binding(settings, args, model, "Isomap", context)
-    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_embedding_))]
+    var views: List[Int] = [_mani_owner_key(py_get(fields, nk[].k__fit_X)),
+        _mani_owner_key(py_get(fields, nk[].k_dist_matrix_m_)), _mani_owner_key(py_get(fields, nk[].k__k_col)),
+        _mani_owner_key(py_get(fields, nk[].k__k_all)), _mani_owner_key(py_get(fields, nk[].k__iso_v_m_)),
+        _mani_owner_key(py_get(fields, nk[].k__Kc)), _mani_owner_key(py_get(fields, nk[].k_eigenvalues_m_))]
     var hold = _mani_hold(context)
     var held = member_held_view(model, binding, hold, views, List[Float64]())
     if held.published:
@@ -3709,7 +3751,11 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
         width = iv.downcast_value_ptr[ManifoldMatrix]()[].cols
     plan.params = _iso_public_words(plan.params, 0, 0, 0.0, False, 0.0, String(""), width)
     var state = _iso_public_state(fields, context, plan)
-    held.keeper = member_held_view_keep(model, binding, hold, pins, plan, state, views^, List[Float64]())
+    # the seven owners the import read, pinned so their identities (the keys) stay theirs while held
+    var kept = Python.tuple(pins, py_get(fields, nk[].k__fit_X), py_get(fields, nk[].k_dist_matrix_m_),
+        py_get(fields, nk[].k__k_col), py_get(fields, nk[].k__k_all), py_get(fields, nk[].k__iso_v_m_),
+        py_get(fields, nk[].k__Kc), py_get(fields, nk[].k_eigenvalues_m_))
+    held.keeper = member_held_view_keep(model, binding, hold, kept, plan, state, views^, List[Float64]())
     held.plan = plan^
     held.state = state
     held.published = True
@@ -3864,7 +3910,9 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         member_free(plan, out)
         raise error^
     var views: List[Int] = [dis.data, em.data]
-    var owner = member_held_view_keep(model, binding, _mani_hold(context), pins, plan, state, views^, List[Float64]())
+    # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0)
+    var owner = member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state, views^,
+        List[Float64]())
     var output = context["output_context"]
     var dissimilarity = member_view_array(owner, dis.data, dis.rows, dis.cols, "<f4", output)
     var embedding = member_view_array(owner, em.data, em.rows, em.cols, "<f4", output)
