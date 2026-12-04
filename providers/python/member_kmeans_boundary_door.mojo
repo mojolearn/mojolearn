@@ -30,8 +30,7 @@ from std.python._cpython import GILReleased
 from bindings.admitted_family_door import (
     admit_family, admit_family_input, admit_family_cast, admit_family_weights_array,
 )
-from bindings.admitted_input_unpack import AdmittedX, admitted_raw_view
-from bindings.classical_keys_unpack import classical_keys
+from bindings.admitted_input_unpack import AdmittedX
 from bindings.family_common_pack import family_call
 from bindings.family_common_unpack import family_repr, family_str
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -41,10 +40,9 @@ from bindings.kmeans_native_unpack import (
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.native_array_storage_admission_door import array_storage_admit
-from bindings.native_buffer_owner_pack import native_storage_allocate
+from bindings.member_family_view_pack import member_family_view
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_fields, py_item, py_setattr
+from bindings.py_balanced import py_fields
 from core.kmeans_native_api import KMEANS_CAP_FOLD
 from core.member_abi import (
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE,
@@ -248,46 +246,6 @@ comptime KMEANS_PUBLIC_TRANSFORM = 1
 comptime KMEANS_PUBLIC_SCORE = 2
 
 
-def _kmeans_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typestr: String, readonly: Bool,
-    context: PythonObject) raises -> PythonObject:
-    """A public mojolearn Array over `rows` x `cols` words of a member state's
-    EXPORT block, pinned by the held owner `pin`; `readonly`: the old door's
-    frozen `cluster_centers_` (`fitted_freeze`: `_readonly` set). KMeans'
-    fitted attributes are mojolearn Arrays with or without NumPy (the old
-    door's `family_array`), so unlike bindings/member_view_array_pack.mojo
-    `member_view_array` this never returns an ndarray. ASK (lane 8 owns that
-    file): `member_view_array` with `numpy` and `readonly` words, then this
-    helper goes. `cols == 0`: a 1-D array of `rows` words. `typestr`: "<f4"
-    or "<i4" (four-byte words)."""
-    var itemsize = 4
-    var count = rows * (1 if cols == 0 else cols)
-    var nbytes = count * itemsize
-    if address == 0 and nbytes != 0:
-        raise Error("RuntimeError: mojolearn: a fitted block has no words")
-    var view = admitted_raw_view(address, nbytes, False, typestr)
-    var ck = classical_keys()
-    var cls = py_item(context, ck[].k_array_class)
-    _ = array_storage_admit(cls, cls, py_item(context, ck[].k_array_storage_slots), "Array native output")
-    var shape = Python.tuple(rows) if cols == 0 else Python.tuple(rows, cols)
-    var strides = Python.tuple(itemsize) if cols == 0 else Python.tuple(cols * itemsize, itemsize)
-    var array = native_storage_allocate(cls)
-    py_setattr(array, "_store", PythonObject(None))
-    py_setattr(array, "_base", PythonObject(None))
-    py_setattr(array, "_pin", pin)
-    py_setattr(array, "_mv", view)
-    py_setattr(array, "_addr", PythonObject(address))
-    py_setattr(array, "_readonly", PythonObject(readonly))
-    py_setattr(array, "shape", shape)
-    py_setattr(array, "dtype", PythonObject(typestr))
-    py_setattr(array, "ndim", PythonObject(1 if cols == 0 else 2))
-    py_setattr(array, "size", PythonObject(count))
-    py_setattr(array, "nbytes", PythonObject(nbytes))
-    py_setattr(array, "itemsize", PythonObject(itemsize))
-    py_setattr(array, "strides", strides)
-    py_setattr(array, "order", PythonObject("C"))
-    return array
-
-
 def _kmeans_public_plan(model: PythonObject, binding: PythonObject, connection: Int, capabilities: Int,
     context: PythonObject) raises -> MemberPlan:
     """The member plan of this estimator's binding: the one its held state
@@ -371,11 +329,11 @@ def _kmeans_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     var views: List[Int] = [centers_address]
     var words: List[Float64] = [Float64(metric)]
     var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
-    py_setitem(fields, nk[].k_cluster_centers_, _kmeans_view_array(owner, centers_address, k, d, "<f4", True,
+    py_setitem(fields, nk[].k_cluster_centers_, member_family_view(owner, centers_address, k, d, "<f4", True,
         context))
     if fit:
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
-        py_setitem(fields, nk[].k_labels_, _kmeans_view_array(owner, labels_address, n, 0, "<i4", False, context))
+        py_setitem(fields, nk[].k_labels_, member_family_view(owner, labels_address, n, 0, "<i4", False, context))
         py_setitem(fields, nk[].k_inertia_, PythonObject(scalars[0]))
         py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
         # `fit_loop_` (lane ab-loop-mode): (Lloyd iterations summed over the
