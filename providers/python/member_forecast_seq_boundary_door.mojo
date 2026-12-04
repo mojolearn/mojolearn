@@ -33,7 +33,7 @@ from bindings.py_balanced import py_get, py_item, py_setitem, py_type
 from bindings.xseq_keys_unpack import xseq_keys
 from bindings.xseq_native_common_door import xseq_route, xseq_zeros, xseq_addr, xseq_int, xseq_truth, xseq_float
 from bindings.xseq_forecast_native_door import (
-    _forecast_fields, _set, _float_or_zero, _stored_buffer, _KIND_THETA, _KIND_ETS,
+    _forecast_fields, _set, _float_or_zero, _stored_buffer, _KIND_THETA, _KIND_ETS, theta_member_words,
 )
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.member_abi import (
@@ -61,19 +61,8 @@ def forecast_seq_member_admit(model: PythonObject, fields: PythonObject, kind: I
     var checked = _forecast_fields(model, _KIND_THETA, context)
     var held = xseq_route(model, checked, context)
     owner.plan.route = held.owner.downcast_value_ptr[DeviceRouteOwner]()[].route
-    var chosen = py_get(checked, nk[].k_model)
-    var code = -1 if chosen is None else Int(py=py_item(context, nk[].k_xseq_theta_codes)[chosen])
-    var additive = not Bool(py=py_item(checked, nk[].k_decomposition_type) == PythonObject("multiplicative"))
-    var initial = py_item(checked, nk[].k_initial_smoothed)
-    var alpha = py_item(checked, nk[].k_alpha)
-    var theta = py_item(checked, nk[].k_theta)
-    var mask = forecast_run_theta_mask(_set(initial), _set(alpha), _set(theta))
-    var words: List[Float64] = [
-        Float64(_MEMBER_THETA), Float64(Int(py=py_item(checked, nk[].k_season_length))), Float64(code),
-        1.0 if additive else 0.0, Float64(mask), _float_or_zero(initial), _float_or_zero(alpha),
-        _float_or_zero(theta),
-    ]
-    owner.plan.params = words^
+    # The public predict's own words (one builder, bindings/xseq_forecast_native_door.mojo).
+    owner.plan.params = theta_member_words(checked, context)
     owner.pins = Python.tuple(held.owner)
     return True
 

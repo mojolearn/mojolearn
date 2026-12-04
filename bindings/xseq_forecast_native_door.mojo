@@ -43,7 +43,7 @@ from bindings.xseq_native_common_door import (
 )
 from sequence.xseq_forecast_run import (
     forecast_run_letter, forecast_run_copy_f32_words, forecast_run_theta_check_n, forecast_run_theta_mask,
-    forecast_run_theta, forecast_run_theta_forecast, forecast_run_theta_codes, forecast_run_croston_check_n,
+    forecast_run_theta_codes, forecast_run_croston_check_n,
     forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast, forecast_run_ets_check_n,
     forecast_run_ets_season, forecast_run_ets_needs_positive, forecast_run_min_above_zero,
     forecast_run_ets_check_positive, forecast_run_ets_check_tiny, forecast_run_ets_check_counts,
@@ -53,21 +53,27 @@ from sequence.xseq_forecast_run import (
 )
 from core.admitted_input_nd import admitted_cast_nd_f32
 from bindings.admitted_sequence_door import admitted_ndarray_f32
-from bindings.native_loaded_module_door import NativeModules
-from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
+from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from providers.python.device_route_boundary_door import DeviceRouteOwner
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_SERIES_MAJOR, MEMBER_BLOCK_FAMILY,
+)
+from core.member_families import MEMBER_FAMILY_FORECAST_SEQ
 from bindings.xseq_keys_unpack import (
     xseq_keys, XSEQ_OPN_VAR_INITIALIZE, XSEQ_OPN_THETA_INITIALIZE, XSEQ_OPN_THETA_FIT, XSEQ_OPN_THETA_PREDICT,
     XSEQ_OPN_CROSTON_FIT, XSEQ_OPN_CROSTON_PREDICT, XSEQ_OPN_ETS_FIT, XSEQ_OPN_ETS_PREDICT, XSEQ_OPN_GARCH_FIT,
 )
 from bindings.py_balanced import py_item
 
-# Theta's fitted info per model (lane ne1-a-decomp-tsa, plan section A, row
-# N031): one prepared-owner record, outside the model's __dict__ and dropped
-# with it, `(_y, settings key without h, info copy, model names)`. A predict
-# whose settings match but whose horizon differs runs `theta_forecast` (the
-# fit's forecast-only tail) instead of the whole fit; a refit stores a new
-# `_y` object, so the record no longer matches.
-comptime _THETA_FIT_SLOT = "xseq_theta_fit_v1"
+# Theta's fitted state per model is the theta MEMBER's state in the view
+# hold (lane typed-core-L7, wave 4; `_theta_predict`). It replaced the
+# prepared-owner record `xseq_theta_fit_v1` (`(_y, settings key, info copy,
+# model names)`, lane ne1-a-decomp-tsa N031) and the `_fitted_h` stored
+# forecast: the member keeps the info rows and the stored forecast, keyed
+# by `_y` and the settings words.
+comptime _MEMBER_THETA = 0
+comptime _THETA_INFO_BLOCK = MEMBER_BLOCK_FAMILY + 1  # sequence/forecast_seq_member.mojo `_BLOCK_INFO`
 
 
 def _getattr(owner: PythonObject, name: String) raises -> PythonObject:
@@ -191,106 +197,120 @@ def _theta_fit(model: PythonObject, fields: PythonObject, args: PythonObject, co
     return model
 
 
+def theta_member_words(fields: PythonObject, context: PythonObject) raises -> List[Float64]:
+    """The NEW words of a theta member (sequence/forecast_seq_member.mojo,
+    kind 0) from the estimator's admitted settings: the words the old
+    door's predict handed `forecast_run_theta` (the model name mapped by the
+    connected code table). Shared by the public predict below and the
+    meta-estimators' admission (providers/python/member_forecast_seq_boundary_door.mojo)."""
+    var nk = xseq_keys()
+    var chosen = py_get(fields, nk[].k_model)
+    var code = -1 if chosen is None else Int(py=py_item(context, nk[].k_xseq_theta_codes)[chosen])
+    var additive = not Bool(py=py_item(fields, nk[].k_decomposition_type) == PythonObject("multiplicative"))
+    var initial = py_item(fields, nk[].k_initial_smoothed)
+    var alpha = py_item(fields, nk[].k_alpha)
+    var theta = py_item(fields, nk[].k_theta)
+    var mask = forecast_run_theta_mask(_set(initial), _set(alpha), _set(theta))
+    var words: List[Float64] = [
+        Float64(_MEMBER_THETA), Float64(Int(py=py_item(fields, nk[].k_season_length))), Float64(code),
+        1.0 if additive else 0.0, Float64(mask), _float_or_zero(initial), _float_or_zero(alpha),
+        _float_or_zero(theta),
+    ]
+    return words^
+
+
+def _theta_plan(model: PythonObject, route_owner: PythonObject, context: PythonObject,
+    var words: List[Float64]) raises -> MemberPlan:
+    """The member plan of this estimator's route: the one its held state was
+    made with (a new state on a changed `_y` or setting resolves nothing),
+    else resolved ONCE here (the estimator's first predict)."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, route_owner, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_FORECAST_SEQ
+        plan.kind = _MEMBER_THETA
+        plan.route = route_owner.downcast_value_ptr[DeviceRouteOwner]()[].route
+        plan.member = member_resolve_family(MEMBER_FAMILY_FORECAST_SEQ, plan.route)
+    plan.params = words^
+    return plan^
+
+
 def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """ADAPTER (lane typed-core-L7, wave 4): UNPACK -> the theta member
+    (sequence/forecast_seq_member.mojo, family 43 kind 0) -> PACK.
+
+    THE HOLD (bindings/member_held_view_door.mojo): the state is keyed on the
+    data address of `_y` (one view: the state BORROWS `_y`, the fit's own
+    private copy, pinned by the owner) and on the eight NEW words read from
+    the settings (the old door's `fit_key`); the plan key is the route owner
+    (the old key's `route.word`). A HIT predicts on the held state: at the
+    stored horizon the member publishes its stored forecast, at another
+    horizon it runs the fit's forecast-only tail from its info rows (the old
+    door's `_fitted_h` cache and its `_THETA_FIT_SLOT` record, now one
+    record). A MISS (first predict after fit, load or clone; a changed
+    setting, route or `_y`) is NEW + FIT on `_y` in place (no copy) + keep,
+    and the member's first PREDICT runs the whole fit, as the old door's
+    full branch did. `info_` is a copy of the fit's info rows per predict
+    (the old door copied them per predict), `model_` the names of its column
+    4. `_fitted_h` is no longer written by predict (the member keeps the
+    stored forecast); fit still sets it None."""
     if args[2] is not None:
         raise Error("NotImplementedError: Theta: prediction intervals (level) are not implemented")
-    var b = native_loaded_module("builtins")
     var h = xseq_int(args[0])
     var nk = xseq_keys()
     var models = py_item(context, nk[].k_xseq_theta_models)
-    var chosen = py_get(fields, nk[].k_model)
-    # the fit runs inside the forecast call; a repeat of the same call on
-    # the same fitted series returns the stored answer. p3-cnn-sequence-tsa:
-    # the key holds the RESOLVED mode (which also names the binding), so a
-    # change of the process default between two predicts recomputes.
-    # dw-neural-b: that word and the glue entry come from the estimator's one
-    # route (resolved once; `route.word` also names the device), where two
-    # mode resolutions and a table read ran per predict.
     var route = xseq_route(model, fields, context)
-    var key = Python.tuple(h, py_item(fields, nk[].k_season_length), py_item(fields, nk[].k_decomposition_type), chosen,
-                           py_item(fields, nk[].k_initial_smoothed), py_item(fields, nk[].k_alpha), py_item(fields, nk[].k_theta), route.word)
-    var cached = py_get(fields, nk[].k__fitted_h)
-    _cache_record(cached, context)
-    var fit_key = Python.tuple(py_item(fields, nk[].k_season_length), py_item(fields, nk[].k_decomposition_type), chosen,
-                               py_item(fields, nk[].k_initial_smoothed), py_item(fields, nk[].k_alpha), py_item(fields, nk[].k_theta), route.word)
-    var mods = NativeModules()
-    var fitted = prepared_get(mods, _THETA_FIT_SLOT, model)
-    var forecast: PythonObject
-    if cached is not None and Bool(py=cached[0] == key):
-        if py_type(cached[3]) is not b.list and py_type(cached[3]) is not b.tuple:
-            raise Error("TypeError: Theta cached model names require a native sequence")
-        for i in range(len(cached[3])):  # driver-loop: cached per-series native model-name metadata
-            if py_type(cached[3][i]) is not b.str:
-                raise Error("TypeError: Theta cached model names must be exact strings")
-        _store(fields, nk[].k_info_, _cache_copy(cached[2], context))
-        _store(fields, nk[].k_model_, py_call(b.list, cached[3]))
-        forecast = _cache_copy(cached[1], context)
-    elif (fitted is not None and py_contains(fields, nk[].k__y) and fitted[0] is py_item(fields, nk[].k__y)
-          and Bool(py=fitted[1] == fit_key)):
-        # The same fitted series and settings at another horizon: the fit's
-        # own info rows drive the forecast-only tail (no Nelder-Mead); the
-        # words are the full call's (sequence/theta.mojo op_theta_forecast).
-        # Every image publishes it in the sequence table, so the former
-        # "entry present" test is gone (lane calltable-xseq).
-        # The table key is `entry_key`: `key` stays the stored-forecast cache
-        # key stored in `_fitted_h` below (the former inner `var key` of the
-        # table key shadowed it there).
-        var entry_key = route.glue
-        var captured = _stored_buffer(py_item(fields, nk[].k__y), "Theta observations", 2, context)
-        var y = captured.keep
-        var batch = captured.shape[0]
-        var n = captured.shape[1]
-        var info = _cache_copy(fitted[2], context)
-        forecast = xseq_zeros(Python.tuple(batch, h), context)
-        var y_addr = captured.address
-        var info_addr = Int(py=xseq_addr(info))
-        var forecast_addr = Int(py=xseq_addr(forecast))
-        var season = Int(py=py_item(fields, nk[].k_season_length))
-        var py = Python()
-        with GILReleased(py):
-            forecast_run_theta_forecast(entry_key, y_addr, info_addr, forecast_addr, batch, n, h, season)
-        _ = forecast  # keep the Python object alive through the native call above
-        _ = info  # keep the Python object alive through the native call above
-        _ = y  # keep the Python object alive through the native call above
-        _store(fields, nk[].k_info_, info)
-        var names = py_call(b.list, fitted[3])
-        _store(fields, nk[].k_model_, names)
-        _store(fields, nk[].k__fitted_h, Python.tuple(key, xseq_copy(forecast), xseq_copy(info), py_call(b.list, names)))
+    if not py_contains(fields, nk[].k__y):
+        raise Error("AttributeError: Theta: call fit before predict")
+    var captured = _stored_buffer(py_item(fields, nk[].k__y), "Theta observations", 2, context)
+    var batch = captured.shape[0]
+    var n = captured.shape[1]
+    var words = theta_member_words(fields, context)
+    var views: List[Int] = [captured.address]
+    var held = member_held_view(model, route.owner, context, views, words)
+    var plan: MemberPlan
+    var state: Int
+    var keeper: PythonObject
+    if held.published:
+        plan = held.plan.copy()
+        state = held.state
+        keeper = held.keeper
     else:
-        # `entry_key`, not `key`: see the forecast-only branch above.
-        var entry_key = route.glue
-        if not py_contains(fields, nk[].k__y):
-            raise Error("AttributeError: Theta: call fit before predict")
-        var captured = _stored_buffer(py_item(fields, nk[].k__y), "Theta observations", 2, context)
-        var y = captured.keep
-        var batch = captured.shape[0]
-        var n = captured.shape[1]
-        forecast = xseq_zeros(Python.tuple(batch, h), context)
-        var info = xseq_zeros(Python.tuple(batch, 8), context)
-        var mask = forecast_run_theta_mask(_set(py_item(fields, nk[].k_initial_smoothed)), _set(py_item(fields, nk[].k_alpha)),
-                                           _set(py_item(fields, nk[].k_theta)))
-        var fp: List[Float64] = [_float_or_zero(py_item(fields, nk[].k_initial_smoothed)), _float_or_zero(py_item(fields, nk[].k_alpha)),
-                                 _float_or_zero(py_item(fields, nk[].k_theta))]
-        var code = -1 if chosen is None else Int(py=py_item(context, nk[].k_xseq_theta_codes)[chosen])
-        var additive = not Bool(py=py_item(fields, nk[].k_decomposition_type) == PythonObject("multiplicative"))
-        var y_addr = captured.address
-        var forecast_addr = Int(py=xseq_addr(forecast))
-        var info_addr = Int(py=xseq_addr(info))
-        var season = Int(py=py_item(fields, nk[].k_season_length))
-        var py = Python()
-        with GILReleased(py):
-            forecast_run_theta(entry_key, y_addr, forecast_addr, info_addr, batch, n, h, season, code, additive,
-                               mask, fp)
-        _ = forecast  # keep the Python object alive through the native call above
-        _ = info  # keep the Python object alive through the native call above
-        _ = y  # keep the Python object alive through the native call above
-        _store(fields, nk[].k_info_, info)
-        # the selected model of each series: info column 4 as an index into the names
-        var names = _theta_model_names(models, info, batch)
-        _store(fields, nk[].k_model_, names)
-        _store(fields, nk[].k__fitted_h, Python.tuple(key, xseq_copy(forecast), xseq_copy(info), py_call(b.list, names)))
-        prepared_put(mods, _THETA_FIT_SLOT, model, Python.tuple(py_item(fields, nk[].k__y), fit_key, xseq_copy(info),
-                                                                 py_call(b.list, names)))
+        plan = _theta_plan(model, route.owner, context, words.copy())
+        var fit = member_new(plan)
+        fit.y = MemberMatrix(captured.address, batch, n)
+        fit.flags = MEMBER_SERIES_MAJOR
+        try:
+            _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+        except error:
+            member_free(plan, fit)
+            raise error^
+        # The owner frees the state from here; it pins the route's images
+        # and `_y`, which the state reads in place.
+        keeper = member_held_view_keep(model, route.owner, context, Python.tuple(route.owner, captured.keep),
+                                       plan, fit.state, views^, words^)
+        state = fit.state
+    var forecast = xseq_zeros(Python.tuple(batch, h), context)
+    var call = MemberCall(plan.route, state)
+    call.dst = MemberMatrix(Int(py=xseq_addr(forecast)), batch, h)
+    call.flags = MEMBER_SERIES_MAJOR
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    _ = forecast  # keep the Python object alive through the native call above
+    _ = captured  # `_y` stays readable through the member's run above
+    # PACK: the fit's info rows (a copy, as the old door's per-predict copy)
+    # and the selected model of each series.
+    call.flags = 0
+    call.block = _THETA_INFO_BLOCK
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var info = xseq_zeros(Python.tuple(batch, 8), context)
+    forecast_run_copy_f32_words(Int(py=xseq_addr(info)), call.dst.data, batch * 8)
+    _ = keeper  # the owner keeps the state (and its info rows) alive through the copy above
+    _store(fields, nk[].k_info_, info)
+    _store(fields, nk[].k_model_, _theta_model_names(models, info, batch))
     return xseq_mean_dict(xseq_first(forecast, xseq_truth(py_item(fields, nk[].k__one))))
 
 
