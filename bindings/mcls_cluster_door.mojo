@@ -58,9 +58,8 @@ from bindings.family_common_pack import (
     family_call,
     family_array,
 )
-from bindings.metrics_reg_door import _reg_metric
+from bindings.metrics_reg_door import _reg_metric, _reg_metric_finite
 from bindings.metrics_reg_run import REG_MSE, REG_MAE, REG_RMSE, REG_R2
-from core.metrics_reg_entry import METRICS_REG_FLAG_FORCE_FINITE
 from bindings.metrics_native_inputs_door import metric_shape
 from bindings.mcls_common_unpack import (
     mc_b, mc_len, mc_float, mc_int, mc_is_str, mc_shape_of, mc_rank, mc_dim, mc_i32_1d, mc_f32_1d,
@@ -536,8 +535,8 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
         # `r2_score_options`: the x_metrics program
         # the old `_r2_options`: REG_R2 on the entry (its n < 2 NaN and warning in `_reg_metric`)
         var rest = Python.tuple(args[1], args[2], args[3], args[4], args[5], args[6])
-        var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=family_call(mc_b().bool, args[5])) else 0
-        return _reg_metric(REG_R2, rest, rest[3], "r2_score", True, flags, 0.0, rest[5], context)
+        # force_finite read after the targets' admission and the n < 2 answer, as `_r2_options` read it
+        return _reg_metric_finite(REG_R2, rest, rest[3], "r2_score", True, rest[4], rest[5], context)
     var y = mc_f32_1d(args[1], "y_true", True, context)
     var yh = mc_f32_1d(args[2], "y_pred", True, context)
     mc_pair_check(y, yh, "y_true", "y_pred")
