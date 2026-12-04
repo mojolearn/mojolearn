@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # UNPACK of the online fits (SGDRegressor, PassiveAggressiveRegressor,
 # SGDClassifier, Perceptron, PassiveAggressiveClassifier, SGDOneClassSVM)
-# and of RidgeClassifier.fit (python/mojolearn/_expansion_linear.py): the
+# (python/mojolearn/_linear_sgd.py): the
 # refusals in the order and words the Python made them, X through the one
 # admission, the targets or the encoded class codes, the checked weights,
 # and the typed fit request (x_linear/door_run.mojo `XlFitRequest`), one
@@ -15,22 +15,20 @@
 # call before the fit (x_linear/door_run.mojo `xl_class_fit_run`): SGD takes
 # the k class weights as its last float parameters, RidgeClassifier reads
 # the row weights behind its class codes. No native call is made here.
-from bindings.x_linear_common_unpack import XlFit, xl_fit_build, xl_fit_build_x, xl_class_weights_unpack, _xl_scope
+from bindings.x_linear_common_unpack import XlFit, xl_fit_build, xl_class_weights_unpack, _xl_scope
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from x_linear.door_run import (
-    ALGO_SGD, ALGO_RIDGE, xl_sgd_sizes, xl_ridge_class_sizes, xl_seed_halves, XlClassPrepRequest, xl_class_prep_none, xl_class_fit_run, xl_run_join,
+    ALGO_SGD, xl_sgd_sizes, xl_seed_halves, XlClassPrepRequest, xl_class_prep_none, xl_class_fit_run,
 )
 from bindings.device_rows_door import door_rows_refuse
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
-    _b, _op, _truth, _float, _int, _repr, _gt, _ge, _lt, _le, _eq, _isinstance, _is_int, _name, _attr,
-    _sorted_repr, _xl_matrix, _xl_vector, _xl_fold_matrix, _xl_with_weights,
+    _b, _op, _truth, _float, _int, _repr, _gt, _lt, _le, _eq, _isinstance, _is_int, _name,
+    _sorted_repr, _xl_matrix, _xl_vector, _xl_with_weights,
 )
 from bindings.py_balanced import py_call, py_contains
-from bindings.admitted_input_unpack import (
-    admit_weight_words, admitted_words, admitted_vector, admitted_storage_native,
-)
+from bindings.admitted_input_unpack import admitted_words, admitted_vector
 from bindings.admitted_input_run import AdmittedXView
 from bindings.x_linear_keys_unpack import (
     x_linear_keys, X_LINEAR_OPN_FIT_PA_CLASSIFIER, X_LINEAR_OPN_FIT_PERCEPTRON, X_LINEAR_OPN_FIT_SGD_CLASSIFIER,
@@ -309,66 +307,7 @@ def xl_fit_sgd_classifier_unpack(model: PythonObject, fields: PythonObject, args
     return XlClassFit(passive^, labels.classes, prep^, labels.codes, class_keep, PythonObject(None))
 
 
-def xl_fit_ridge_classifier_unpack(model: PythonObject, fields: PythonObject, args: PythonObject,
-                                   entries: XLinearOps, context: PythonObject) raises -> XlClassFit:
-    """RidgeClassifier.fit(X, y, sample_weight): `_ridge_run` over the int32
-    class codes (the +-1 targets are built in the binding)."""
-    var nk = x_linear_keys()
-    var name = _name(model)
-    if _truth(_attr(model, "positive", PythonObject(False))):
-        raise Error("mojolearn " + name + ": positive=True is not implemented")
-    if not py_contains(Python.tuple("auto", "cholesky"), _attr(model, "solver", PythonObject("auto"))):
-        raise Error("mojolearn " + name + ": solver must be 'auto' or 'cholesky'")
-    var alpha = py_item(fields, nk[].k_alpha)
-    if not _ge(alpha, PythonObject(0)):
-        raise Error("mojolearn RidgeClassifier: alpha must be >= 0")
-    xl_ops_require(entries)
-    # lane a8c: a CV fold stays on the device (x_linear_fit_fold)
-    var x = _xl_fold_matrix(args[0], name, entries, context)
-    var n = x.rows
-    var d = x.cols
-    var labels = classical_encode_labels(args[1], _xl_scope(entries, context))
-    if labels.n != n:
-        raise Error("mojolearn RidgeClassifier: X and y lengths differ")
-    var k = len(labels.classes)
-    if k < 2:
-        raise Error("mojolearn RidgeClassifier: y has one class")
-    var T = 1 if k == 2 else k
-    var sample_weight = args[2]
-    var ip: List[Int] = [T, 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, 1, 0, 1]
-    var fp: List[Float64] = [_float(alpha)]
-    var sz = xl_ridge_class_sizes(T, n, d)
-    var n_out = sz.out
-    var n_fw = sz.fw
-    if py_item(fields, nk[].k_class_weight) is not None:
-        # theirs: sample_weight * compute_sample_weight(class_weight, y),
-        # 'balanced' from the unweighted class counts. The targets are the
-        # codes' 32-bit words, then the n row weights the class-weight step
-        # writes in RUN (`xl_class_fit_run`, which checks them as the weight
-        # admission did): one vector, no second copy of the weights.
-        var sw_keep = PythonObject(None)
-        var sw_addr = 0
-        if sample_weight is not None:
-            var w = admit_weight_words(sample_weight, n, context)
-            sw_keep = w.array
-            sw_addr = w.address
-            _ = w^
-        var weights = xl_class_weights_unpack(py_item(fields, nk[].k_class_weight), labels.classes, context)
-        var targets = admitted_storage_native([2 * n], "<f4", context, as_array=True)
-        var t_addr = labels_address(targets)
-        xl_run_join(t_addr, labels_address(labels.codes), n, 0, 0)
-        var prep = XlClassPrepRequest(True, labels_address(labels.codes), sw_addr, labels_address(weights[0]),
-                                      t_addr + 4 * n, n, k, weights[1], False)
-        ip[3] = 1
-        var weighted = xl_fit_build_x(entries, ALGO_RIDGE, x.view(), x.array, t_addr, 2 * n, targets, ip^, fp^,
-                                      n_out, n_fw, 1, context)
-        return XlClassFit(weighted^, labels.classes, prep^, labels.codes, weights[0], sw_keep)
-    # `_ridge_run(..., codes_mode=True)`: the codes' 32-bit words, then the
-    # checked weights
-    var has_sw = 0
-    var y = admitted_words(labels.codes, labels_address(labels.codes), n, 1)
-    var yy = _xl_with_weights(y, sample_weight, n, has_sw, context)
-    ip[3] = has_sw
-    var fit = xl_fit_build_x(entries, ALGO_RIDGE, x.view(), x.array, yy.address, yy.rows, yy.array, ip^, fp^,
-                             n_out, n_fw, 1, context)
-    return XlClassFit(fit^, labels.classes, xl_class_prep_none(), labels.codes, PythonObject(None), PythonObject(None))
+# TOMBSTONE (lane typed-core-L1, wave 4f, 2026-12-04): `xl_fit_ridge_classifier_unpack` is deleted:
+# RidgeClassifier.fit runs on its XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# `xl_ridge_classifier_public_fit`; the device fold and the class-weight table moved in as member routes).
+# Code recoverable at 0d7b756748.

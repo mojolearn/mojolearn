@@ -36,7 +36,7 @@ from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_pub
 from providers.python.member_xlinear_boundary_door import (
     xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_huber_public_fit, xl_regressor_public_predict,
     xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std, xl_ridge_cv_public_fit,
-    xl_ridge_cv_splits_public_fit, xl_enetcv_public_fit,
+    xl_ridge_cv_splits_public_fit, xl_enetcv_public_fit, xl_ridge_classifier_public_fit, xl_classifier_public_query,
 )
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
@@ -68,10 +68,9 @@ from bindings.x_linear_isotonic_pack import xl_isotonic_fit_pack, xl_isotonic_tr
 from x_linear.door_run import XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_decision_run, xl_bayes_sigma_run
 from bindings.x_linear_sgd_unpack import (
     xl_fit_sgd_regressor_unpack, xl_fit_one_class_unpack, xl_fit_sgd_classifier_unpack,
-    xl_fit_ridge_classifier_unpack,
 )
 from bindings.x_linear_sgd_pack import (
-    xl_fit_sgd_regressor_pack, xl_fit_one_class_pack, xl_fit_sgd_classifier_pack, xl_fit_ridge_classifier_pack,
+    xl_fit_sgd_regressor_pack, xl_fit_one_class_pack, xl_fit_sgd_classifier_pack,
 )
 from x_linear.door_run import (
     xl_logcv_fit_run,
@@ -161,22 +160,22 @@ def xl_regressor_predict_unpack(model: PythonObject, fields: PythonObject, sourc
                              py_item(fields, nk[].k_intercept_), _int(link), True, False, 0, 0, 0, entries, context)
 
 
-def xl_decision_function_unpack(model: PythonObject, source: PythonObject, entries: XLinearOps,
+def xl_decision_function_unpack(model: PythonObject, fields: PythonObject, source: PythonObject, entries: XLinearOps,
                                 context: PythonObject) raises -> XlDecision:
-    """`_LinearClassifierMixin.decision_function(X)`."""
+    """`_LinearClassifierMixin.decision_function(X)` (`fields`: the model's,
+    read once by the caller)."""
     var nk = x_linear_keys()
-    var fields = py_fields(model)
     var x = _xl_infer_x(model, fields, source, entries, context)
     return xl_decision_build(XL_OP_DECISION, x.view(), x.array, py_item(fields, nk[].k_coef_),
                              py_item(fields, nk[].k_intercept_), LINK_IDENTITY, True, False, 0, 0, 0, entries,
                              context)
 
 
-def xl_classifier_predict_unpack(model: PythonObject, source: PythonObject, entries: XLinearOps,
+def xl_classifier_predict_unpack(model: PythonObject, fields: PythonObject, source: PythonObject, entries: XLinearOps,
                                  context: PythonObject) raises -> XlDecision:
-    """`_LinearClassifierMixin.predict(X)`: each row's int32 class code."""
+    """`_LinearClassifierMixin.predict(X)`: each row's int32 class code
+    (`fields`: the model's, read once by the caller)."""
     var nk = x_linear_keys()
-    var fields = py_fields(model)
     var x = _xl_infer_x(model, fields, source, entries, context)
     return xl_decision_build(XL_OP_DECISION_CODES, x.view(), x.array, py_item(fields, nk[].k_coef_),
                              py_item(fields, nk[].k_intercept_), LINK_IDENTITY, False, True, 0, 1, 0, entries,
@@ -245,11 +244,13 @@ def xl_scores_pack(model: PythonObject, call: XlDecision) raises -> PythonObject
     return call.result
 
 
-def xl_classifier_predict_pack(model: PythonObject, call: XlDecision, context: PythonObject) raises -> PythonObject:
-    """`_LinearClassifierMixin.predict`: `decode_labels(classes_, codes)`."""
+def xl_classifier_predict_pack(model: PythonObject, fields: PythonObject, call: XlDecision,
+                               context: PythonObject) raises -> PythonObject:
+    """`_LinearClassifierMixin.predict`: `decode_labels(classes_, codes)`
+    (`fields`: the model's, read once by the caller)."""
     xl_decision_refuse(call, model)
     var nk = x_linear_keys()
-    return classical_decode_labels(py_item(py_fields(model), nk[].k_classes_), call.result, context)
+    return classical_decode_labels(py_item(fields, nk[].k_classes_), call.result, context)
 
 
 def xl_one_class_predict_pack(model: PythonObject, call: XlDecision, context: PythonObject) raises -> PythonObject:
@@ -480,18 +481,30 @@ def xl_bayes_sigma(model: PythonObject, context: PythonObject) raises -> PythonO
 
 
 def xl_classifier_decision(model: PythonObject, source: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """`_LinearClassifierMixin.decision_function(X)`."""
-    var call = xl_decision_function_unpack(model, source, entries, context)
+    """`_LinearClassifierMixin.decision_function(X)`. A classifier fitted on
+    its XLinear member (its fit writes `_link`, lane typed-core-L1 wave 4f)
+    is RUN by the held member state
+    (providers/python/member_xlinear_boundary_door.mojo
+    `xl_classifier_public_query`); the others stay on this door."""
+    var fields = py_fields(model)
+    if py_get(fields, x_linear_keys()[].k__link) is not None:
+        return xl_classifier_public_query(model, fields, source, False, entries, context)
+    var call = xl_decision_function_unpack(model, fields, source, entries, context)
     xl_decision_released(call)
     return xl_scores_pack(model, call)
 
 
 def xl_classifier_predict(model: PythonObject, source: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
     """`_LinearClassifierMixin.predict(X)`: the codes on the binding, the
-    labels decoded natively (`decode_labels(classes_, codes)`)."""
-    var call = xl_classifier_predict_unpack(model, source, entries, context)
+    labels decoded natively (`decode_labels(classes_, codes)`); a
+    classifier fitted on its XLinear member through its held state (as
+    `xl_classifier_decision`)."""
+    var fields = py_fields(model)
+    if py_get(fields, x_linear_keys()[].k__link) is not None:
+        return xl_classifier_public_query(model, fields, source, True, entries, context)
+    var call = xl_classifier_predict_unpack(model, fields, source, entries, context)
     xl_decision_released(call)
-    return xl_classifier_predict_pack(model, call, _xl_scope(entries, context))
+    return xl_classifier_predict_pack(model, fields, call, _xl_scope(entries, context))
 
 
 def xl_predict_proba(model: PythonObject, source: PythonObject, lrcv: Bool, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
@@ -610,13 +623,12 @@ def xl_fit_sgd_classifier(model: PythonObject, args: PythonObject, operation: In
 
 
 def xl_fit_ridge_classifier(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """RidgeClassifier.fit(X, y, sample_weight): `_ridge_run` over the int32
-    class codes (the +-1 targets are built in the binding); a CV fold
-    stays on the device."""
-    var fields = py_fields(model)
-    var call = xl_fit_ridge_classifier_unpack(model, fields, args, entries, context)
-    xl_class_fit_released(call, model)
-    return xl_fit_ridge_classifier_pack(model, fields, call, context)
+    """RidgeClassifier.fit(X, y, sample_weight): UNPACK -> the XLinear
+    member's FIT (`_ridge_run` over the int32 class codes; a CV fold stays on
+    the device) -> PACK as views
+    (providers/python/member_xlinear_boundary_door.mojo
+    `xl_ridge_classifier_public_fit`, lane typed-core-L1 wave 4f)."""
+    return xl_ridge_classifier_public_fit(model, args, entries, context)
 
 
 

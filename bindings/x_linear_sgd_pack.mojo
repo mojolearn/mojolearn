@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# PACK of the online fits and of RidgeClassifier.fit: the flat float32
+# PACK of the online fits: the flat float32
 # result of x_linear/door_run.mojo `xl_fit_run` becomes the fitted
 # attributes (the names, types, shapes and order the Python wrote), one
 # function per public operation; nothing is published before the fit
@@ -7,8 +7,8 @@
 from bindings.x_linear_common_unpack import XlFit
 from bindings.x_linear_sgd_unpack import XlClassFit
 from std.python import Python, PythonObject
-from bindings.x_linear_common_unpack import _b, _name, _xl_word, _xl_float, _xl_count, _xl_slice
-from bindings.py_balanced import py_call, py_setitem
+from bindings.x_linear_common_unpack import _xl_word, _xl_count, _xl_slice
+from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.classical_labels_door import labels_reshape, labels_address
 from x_linear.ops import FP
@@ -75,20 +75,6 @@ def xl_fit_sgd_classifier_pack(model: PythonObject, fields: PythonObject, call: 
     return model
 
 
-def xl_fit_ridge_classifier_pack(model: PythonObject, fields: PythonObject, call: XlClassFit, context: PythonObject) raises -> PythonObject:
-    """RidgeClassifier.fit: refuse a system that does not factor (status
-    word 2), then `classes_`, `coef_` (T, d), `intercept_` (T,) and
-    `n_features_in_`."""
-    var nk = x_linear_keys()
-    var d = call.fit.request.d
-    var T = call.fit.request.ip[0]
-    # status 2: X'X + alpha I does not factor even in float-float
-    if _xl_word(call.fit.result, T * d + T + 2 + 1) == 2.0:
-        raise Error("mojolearn " + _name(model) + ": X'X + alpha I is singular even in float-float (alpha="
-                    + String(py=py_call(_b().format, _xl_float(call.fit.result, T * d + T), PythonObject("g")))
-                    + "); rescale X or use a larger alpha")
-    py_setitem(fields, nk[].k_classes_, call.classes)
-    py_setitem(fields, nk[].k_coef_, _xl_slice(call.fit.result, 0, T * d, Python.tuple(T, d), context))
-    py_setitem(fields, nk[].k_intercept_, _xl_slice(call.fit.result, T * d, T, Python.tuple(T), context))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    return model
+# TOMBSTONE (lane typed-core-L1, wave 4f, 2026-12-04): `xl_fit_ridge_classifier_pack` is deleted:
+# RidgeClassifier PACKs as views of its member state (providers/python/member_xlinear_boundary_door.mojo
+# `_xl_classifier_pack_views`). Code recoverable at 0d7b756748.

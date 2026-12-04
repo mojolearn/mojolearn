@@ -184,6 +184,8 @@ from x_linear.door_run import (
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
 )
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
+from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
+from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
     XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, XlRidgeSplitsOut, xl_ridge_cv_splits_run,
     xl_ridge_cv_choose_run, XL_RIDGE_SPLITS_EMPTY, XL_RIDGE_SPLITS_SINGULAR, XL_RIDGE_SPLITS_ERROR,
@@ -1590,11 +1592,26 @@ def _keep_classes(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int,
 
 def _cls_fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
-    _whole(call, estimator)
+    # MEMBER_X_FOLD_GIVEN (lane typed-core-L1 wave 4f): the public door's
+    # device fold (bindings/x_linear_common_unpack.mojo `_xl_fold_matrix` ->
+    # `xl_fit_build_x`, moved here unchanged): X stays on the device, the fit
+    # entry gathers the fold's rows (XL_OP_FIT_FOLD), no host words.
+    var fold = (call[].flags & MEMBER_X_FOLD_GIVEN) != 0
+    var n: Int
+    if fold:
+        if _kind(slot) != XL_MEMBER_RIDGE_CLASSIFIER:
+            member_unsupported(estimator, MEMBER_OP_FIT)
+        if (call[].x.home != MEMBER_HOME_DEVICE or call[].row_index.home != MEMBER_HOME_DEVICE
+                or call[].column_index.rows > 0):
+            raise Error("TypeError: a " + estimator + " member reads a given fold as its base and row-number "
+                + "device stores")
+        n = call[].row_index.rows
+    else:
+        _whole(call, estimator)
+        _dense(call[].x, "X", estimator)
+        n = call[].x.rows
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
-    _dense(call[].x, "X", estimator)
-    var n = call[].x.rows
     var d = call[].x.cols
     _codes_view(call[].y, n, "y", estimator)
     var k = call[].classes
@@ -1613,7 +1630,28 @@ def _cls_fit(slot: _SlotP, call: _CallP) raises:
     var class_weight = List[Float32]()
     var prep = XlClassPrepRequest(False, 0, 0, 0, 0, n, k, False, False)
     var y = 0
-    if mode == MEMBER_CW_NONE:
+    if (call[].flags & MEMBER_CW_GIVEN) != 0:
+        # MEMBER_CW_GIVEN (lane typed-core-L1 wave 4f): the public door's own
+        # class-weight table (`xl_class_weights_unpack`: the dict's values by
+        # fitted class, or k words the class step writes for 'balanced'), read
+        # where it lies (no copy); the codes' 32-bit words, then the n row
+        # weights the class step writes in RUN, as `xl_fit_ridge_classifier_unpack`.
+        if not call[].y_given.dense_host(MEMBER_F32) or call[].y_given.rows * call[].y_given.cols != k:
+            raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
+                + " host float32 words")
+        var given_sw = 0
+        if call[].weights.rows > 0:
+            _dense(call[].weights, "sample_weight", estimator)
+            if call[].weights.rows != n or call[].weights.cols != 1:
+                raise Error("ValueError: sample_weight and X have different numbers of rows")
+            given_sw = call[].weights.data
+        joined = List[Float32](length=2 * n, fill=0.0)
+        unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
+        prep = XlClassPrepRequest(True, call[].y.data, given_sw, call[].y_given.data, Int(joined.unsafe_ptr()) + 4 * n,
+            n, k, (call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0, False)
+        y = Int(joined.unsafe_ptr())
+        has_sw = 1
+    elif mode == MEMBER_CW_NONE:
         # `_ridge_run(..., codes_mode=True)`: the codes' 32-bit words, then the weights
         y = _targets(call, _kind(slot), n, estimator, joined, has_sw)
     else:
@@ -1643,12 +1681,18 @@ def _cls_fit(slot: _SlotP, call: _CallP) raises:
     var fp: List[Float64] = [p[2]]
     var n_out = outputs * d + outputs + 4
     var result = List[Float32](length=n_out, fill=0.0)
-    var request = XlFitRequest(call[].route.entry.call, ALGO_RIDGE, call[].x.data, n * d, n, d, y, n * (1 + has_sw),
-        ip^, fp^, n_out, 3 * d * d + 3 * d + outputs + d * outputs + 2 * n, 1, Int(result.unsafe_ptr()), False, 0, 0,
-        0)
-    _ = xl_class_fit_run(request, prep)
+    # A given fold: no host X words; the entry reads the base store through
+    # the fold's row-number store (the door's `xl_fit_build_x` request).
+    var request = XlFitRequest(call[].route.entry.call, ALGO_RIDGE, 0 if fold else call[].x.data, n * d, n, d, y,
+        n * (1 + has_sw), ip^, fp^, n_out, 3 * d * d + 3 * d + outputs + d * outputs + 2 * n, 1,
+        Int(result.unsafe_ptr()), fold, call[].x.data if fold else 0, call[].x.rows if fold else 0,
+        call[].row_index.data if fold else 0)
+    var status = xl_class_fit_run(request, prep)
     _ = joined^
     _ = class_weight^
+    if fold:
+        # `xl_class_fit_released`: the gathered fold's (finite, range) words
+        door_rows_refuse(status[0], status[1], estimator, call[].x.rows)
     # status 2: X'X + alpha I does not factor even in float-float
     if result[outputs * d + outputs + 3] == 2.0:
         raise Error("mojolearn " + estimator + ": X'X + alpha I is singular even in float-float (alpha="
@@ -1762,9 +1806,19 @@ def _cls_codes(slot: _SlotP, call: _CallP, dst: Int) raises:
     binary score picks class 1 only when > 0, `strict`, as the own door)."""
     if call[].x.rows == 0:
         return
+    # MEMBER_X_UNTESTED (lane typed-core-L1 wave 4f): the public classifier
+    # door deferred X's finite test to this entry (`_xl_status`), as
+    # `_predict_into`: one status word only then, the same refusal after.
+    var status = List[Int32]()
+    var status_at = 0
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        status = List[Int32](length=1, fill=0)
+        status_at = Int(status.unsafe_ptr())
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_CODES, call[].x.data,
         Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 1,
-        0, 0))
+        0, status_at))
+    xl_run_status_refuse(status_at, _name(slot))
+    _ = len(status)
 
 
 def _cls_predict(slot: _SlotP, call: _CallP) raises:
@@ -1780,9 +1834,16 @@ def _cls_decision(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: the decision buffer holds " + String(slot[].outputs) + " scores per row of X")
     if call[].x.rows == 0:
         return
+    var status = List[Int32]()
+    var status_at = 0
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        status = List[Int32](length=1, fill=0)
+        status_at = Int(status.unsafe_ptr())
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data,
         Int(slot[].block.unsafe_ptr()), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
-        True, 0, 0, 0, 0))
+        True, 0, 0, 0, status_at))
+    xl_run_status_refuse(status_at, _name(slot))
+    _ = len(status)
 
 
 def _cls_proba(slot: _SlotP, call: _CallP) raises:
@@ -2015,8 +2076,12 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
             call[].out_dtype = MEMBER_DTYPE_UNSAID  # the kind decides (codes or values)
         return 0
     var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    # MEMBER_X_FOLD_GIVEN (lane typed-core-L1 wave 4f): the caller's resident
+    # DeviceRows fold is the kind's own door route (`_cls_fit`), not this one;
+    # the flag is read only when a row index is given.
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
-            and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT):
+            and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT
+            and (call[].flags & MEMBER_X_FOLD_GIVEN) == 0):
         _fold_op(slot, call, operation)
         return 0
     _op(slot, call, operation)
