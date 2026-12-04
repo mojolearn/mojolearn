@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""PUSH THE BULK TO R2; THE EVIDENCE STAYS IN GIT.
+"""THE EVIDENCE STAYS IN GIT; THE BULK IS NOT KEPT.
 
-    python3 tools/evidence_r2.py plan              # what would move, and what would not
-    python3 tools/evidence_r2.py push <dir>...     # upload, verify, then print the rm
-    python3 tools/evidence_r2.py ls [prefix]
+    python3 tools/evidence_r2.py plan              # what is evidence, and what is bulk nobody keeps
+    python3 tools/evidence_r2.py ls [prefix]       # what an earlier `push` left under evidence/v1 in R2
+
+2026-12-04 (AGENTS.md "What a run keeps"): a run keeps only its results, locally or in R2: no full logs, wheels,
+binaries, arrays or copied environments. The `push` command that moved that bulk to R2 is removed; bulk is deleted,
+not moved. `bash tools/box_persist_run.sh --bundle <dir> <out>` builds a directory's results bundle (the same
+allow-list a box job's upload uses) when a laptop results dir is to be kept.
 
 MEASURED 2026-09-19, WHICH IS WHY THIS MOVES THE BULK AND NOT THE EVIDENCE:
 
@@ -29,22 +33,16 @@ reader would have to trust a fetch instead of a file. 69 MB of hashes is
 exactly what git is for: small, diffable, and signed by the same history as
 the code that produced it.
 
-WHAT R2 IS FOR HERE. Artifacts a rerun can regenerate and no reader needs to
-audit: wheels, .so files, logs, raw f32/i32 dumps, copied environments. They
-are reproducible outputs, not testimony.
+THE BULK: artifacts a rerun can regenerate and no reader needs to audit:
+wheels, .so files, logs, raw f32/i32 dumps, copied environments. They are
+reproducible outputs, not testimony, and they are not kept.
 
 THE RULE THIS ENCODES: if deleting it would weaken a claim in the
 verification matrix (tools/verification_matrix.py) or a recipe in
-docs/VERIFY_EXTERNALLY.md, it stays in git. Otherwise it belongs in the bucket.
+docs/VERIFY_EXTERNALLY.md, it stays in git. Otherwise it is not kept.
 
-VERIFY BEFORE YOU DELETE. `push` re-reads every object back from R2 and
-compares the sha256 before it prints a single `rm`, and it prints the `rm`
-rather than running it. A pull that moved nothing followed by a delete has
-already destroyed a run's results in this tree once (verify-the-pull-before-
-the-reap); this is the same failure with the bytes going the other way.
 """
 import argparse
-import hashlib
 import os
 import pathlib
 import shlex
@@ -122,7 +120,7 @@ def cmd_plan(_):
     base = ROOT / "bench" / "results"
     keep, keep_n, bulk, bulk_n = scan(base)
     print(f"{'stays in git (the claim)':38s} {keep/1e9:6.2f} GB  {keep_n:6d} files")
-    print(f"{'would move to R2 (regenerable)':38s} {bulk/1e9:6.2f} GB  {bulk_n:6d} files")
+    print(f"{'bulk, not kept (regenerable)':38s} {bulk/1e9:6.2f} GB  {bulk_n:6d} files")
     print()
     print("per directory, largest first:")
     rows = []
@@ -131,48 +129,8 @@ def cmd_plan(_):
             k, kn, b, bn = scan(d)
             rows.append((b, k, d.name, bn, kn))
     for b, k, name, bn, kn in sorted(rows, reverse=True)[:12]:
-        print(f"  {name:28s} move {b/1e9:5.2f} GB ({bn:5d})   keep {k/1e6:7.1f} MB ({kn:5d})")
-    print("\nnothing was uploaded or deleted; `push <dir>` does that, and verifies first")
-    return 0
-
-
-def cmd_push(args):
-    import bincache
-    creds = _creds()
-    moved = ok = 0
-    removable = []
-    for d in args.dirs:
-        base = pathlib.Path(d)
-        for p in sorted(base.rglob("*")):
-            if not p.is_file() or any(k in p.parts for k in KEEP):
-                continue
-            if p.suffix not in BULK_SUFFIX:
-                continue
-            rel = p.relative_to(ROOT) if ROOT in p.parents else p
-            key = f"{PREFIX}/{rel}"
-            body = p.read_bytes()
-            want = hashlib.sha256(body).hexdigest()
-            st, _ = bincache.r2_request(creds, "PUT", key, data=body)
-            moved += 1
-            if st not in (200, 201):
-                print(f"  FAILED {st} {key}")
-                continue
-            # READ IT BACK. An upload that reported 200 and stored nothing is
-            # the same defect as a pull that moved zero files.
-            st2, got = bincache.r2_request(creds, "GET", key)
-            if st2 == 200 and hashlib.sha256(got).hexdigest() == want:
-                ok += 1
-                removable.append(p)
-            else:
-                print(f"  READBACK MISMATCH {key}")
-    print(f"\nuploaded {moved}, verified by readback {ok}")
-    if ok != moved:
-        print("REFUSING to print any rm: some objects did not verify")
-        return 1
-    out = ROOT / "bench" / "results" / ".evidence_r2_removable.txt"
-    out.write_text("".join(f"{p}\n" for p in removable))
-    print(f"every object verified. The list of files now safely removable is at\n  {out}")
-    print("Review it, then delete them yourself; this tool does not run rm.")
+        print(f"  {name:28s} bulk {b/1e9:5.2f} GB ({bn:5d})   keep {k/1e6:7.1f} MB ({kn:5d})")
+    print("\nnothing was deleted; the bulk is not kept anywhere (AGENTS.md \"What a run keeps\")")
     return 0
 
 
@@ -188,10 +146,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("plan")
-    p = sub.add_parser("push"); p.add_argument("dirs", nargs="+")
     l = sub.add_parser("ls"); l.add_argument("prefix", nargs="?")
     args = ap.parse_args(argv)
-    return dict(plan=cmd_plan, push=cmd_push, ls=cmd_ls)[args.cmd](args)
+    return dict(plan=cmd_plan, ls=cmd_ls)[args.cmd](args)
 
 
 if __name__ == "__main__":

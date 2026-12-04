@@ -26,8 +26,7 @@ Datasets, corpora and token shards come from the R2 bucket `mojolearn-data` (`do
 | what | where | how |
 |---|---|---|
 | The claim: SUMMARY.md, races.txt (ours ms + digest per arm), digest JSONs, rc.txt | git, `bench/results/<topic>-<date>/` | committed with the merge it supports |
-| Bulk: full logs, job directories, raw outputs, board roots | R2 `measurements/<date>/<job>.tar.gz`, `boards/<box>/<root>.tar.gz` | `sh tools/box_evidence_r2.sh "<ssh flags+target>" <remote dir> <key> [exclude...]` uploads from the box and verifies by read-back |
-| Index of everything in R2 | git, `bench/results/r2-index.tsv` (key, sha256, bytes, box, source dir) | appended by `box_evidence_r2.sh` |
+| A run's results (AGENTS.md "What a run keeps", 2026-12-04): rows, quality, settings, flags, probe, busy cores, commit + wheel identity, command, log tails, a failed row's error block | R2 `measurements/box-jobs/<date>/<tag>/` (expires after 30 days, `tools/r2_lifecycle.py`); pinned jobs under `pinned/` | `tools/box_persist_run.sh` uploads the results bundle from the box; `tools/box_persist.py pin --tag <tag>` keeps one a board, the paper or a release needs |
 | Bench board (live) | each box's newest root (`/root/board-0833`, `/Users/ec2-user/board-0833`) | the board controller; one root per wheel |
 | Old boards | git `bench/results/board-archive/<box>/<root>/` (BOARD.md, board.json.gz); full roots in R2 `boards/` | never deleted |
 | Opponents | git `bench/results/opponent-archive/<box>/` (merged store + every opponent cell) | measured once, reused, never overwritten |

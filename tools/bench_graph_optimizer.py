@@ -436,12 +436,12 @@ def measure(args, report):
     package = Path(report["backend"]["package"]).parent
     files.update({"installed-python/" + str(p.relative_to(package)): p for p in package.rglob("*.py")})
     files["binary-provenance.json"] = args.binary_provenance
-    source, _ = evidence.source_snapshot(retained, ROOT, drivers=[__file__])
+    # the commit is the record of the source, no archive (AGENTS.md "What a run keeps", 2026-12-04)
+    source, _ = evidence.source_commit(ROOT, drivers=[__file__])
     # --retain-local (box runs, 2026-10-21): rented boxes carry no R2 credential
     # (tools/box_evidence_r2.sh presigns from the Mac), so the archives stay
     # local with status "local" and the Mac's box archive pull retains them.
     remote = not args.validation_only and not getattr(args, "retain_local", False)
-    source = evidence.upload(source) if remote else source
     payload = archive_files(retained / "inputs-and-native.tar.gz", files)
     payload = evidence.upload(payload) if remote else payload
     report["retention"] = {"source": source, "inputs_and_native": payload,

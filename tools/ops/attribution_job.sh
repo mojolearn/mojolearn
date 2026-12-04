@@ -59,10 +59,11 @@ set -uo pipefail
 JOB_NAME=attribution-job
 # shellcheck source=tools/ops/box_job_lib.sh
 source "$(dirname "$0")/box_job_lib.sh"
-# OWN ARMS ONLY, SO NO BULKY EVIDENCE (AGENTS.md "What a measurement keeps", Andrew, 2026-11-20): bench_board writes no
-# source, run, receipt or loaded-module archive here and deletes each race's arrays once its quality and hashes are
-# recorded (tools/bench_board_evidence.py scores_opponent / discard_race_arrays). A race leaves its board row, logs and
-# small JSON (about 1-3 MB); the disk gates count 4 MB a race and no per-board module archive.
+# NO BULKY EVIDENCE (AGENTS.md "What a run keeps", Andrew, 2026-12-04): bench_board writes no source, run, receipt or
+# loaded-module archive in any job and deletes each race's arrays once its quality and hashes are recorded
+# (tools/bench_board_evidence.py seal / discard_race_arrays). A race leaves its board row, logs and small JSON (about
+# 1-3 MB); the disk gates count 4 MB a race and no per-board module archive. What leaves the box is the results bundle
+# (tools/box_persist_run.sh): the rows and JSON whole, each log's tail.
 PC_EVIDENCE_MB_PER_RACE=${PC_EVIDENCE_MB_PER_RACE:-4}
 PC_LOADED_MB=${PC_LOADED_MB:-0}
 export PC_EVIDENCE_MB_PER_RACE PC_LOADED_MB

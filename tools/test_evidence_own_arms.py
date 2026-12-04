@@ -1,15 +1,14 @@
-"""CPU-only: what a measurement keeps (AGENTS.md "What a measurement keeps", Andrew, 2026-11-20).
+"""CPU-only: what a run keeps (AGENTS.md "What a run keeps", Andrew, 2026-12-04; replaced the 2026-11-20 rule).
 
-One decision, bench_board_evidence.scores_opponent(ctx): a job with only our own arms leaves no *.tar.gz and no
-*.npz in its results directory once a row completes (its quality and hashes stay in the row); a job that scores an
-opponent keeps the per-race archive as before. Stubs only: no driver, no wheel, no GPU, no R2.
+Every job, our own arms or one that scores an opponent, leaves no *.tar.gz and no *.npz in its results directory once
+a row completes (its quality and hashes stay in the row; the commit is the record of the source). Stubs only: no
+driver, no wheel, no GPU, no R2.
 """
 import importlib.util
 import json
 import os
 from pathlib import Path
 import sys
-import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -47,27 +46,17 @@ def tiny_source(repo, drivers):
 
 
 class Decision(unittest.TestCase):
-    def test_only_an_opponent_scoring_job_keeps_full_evidence(self):
-        self.assertFalse(E.scores_opponent({}))
-        self.assertFalse(E.scores_opponent(dict(with_opponents=False, retime=False, opponents_only=False,
-                                                retime_cpu_opponents=False, capture_measurements=True)))
-        for flag in ("with_opponents", "retime", "retime_cpu_opponents", "opponents_only"):
-            self.assertTrue(E.scores_opponent({flag: True}), flag)
-
-    def test_workers_get_the_retain_switch_only_from_the_decision(self):
+    def test_no_job_keeps_bytes(self):
+        self.assertFalse(hasattr(E, "scores_opponent"))
         base = dict(data_root="/tmp/data", vendor="apple", measurement_receipts="/tmp/r")
-        with patch.dict(os.environ, {E.RETAIN_BYTES: "1"}):          # never inherited from the shell
-            self.assertNotIn(E.RETAIN_BYTES, B.child_env(dict(base, measurement_retain_bytes=False)))
-        self.assertEqual(B.child_env(dict(base, measurement_retain_bytes=True))[E.RETAIN_BYTES], "1")
-        self.assertNotIn(E.RETAIN_BYTES, E.runtime_environment({E.RETAIN_BYTES: "1"}))
+        self.assertNotIn("MOJOLEARN_MEASUREMENT_RETAIN_BYTES", B.child_env(dict(base, with_opponents=True)))
 
     def test_own_arms_receipt_keeps_hashes_and_writes_no_bytes(self):
         with tempfile.TemporaryDirectory() as d:
             workers = Path(d) / "workers"
             workers.mkdir()
             outputs = {"pred": np.arange(4, dtype=np.float32)}
-            with patch.dict(os.environ, {E.RECEIPTS: str(workers)}):
-                os.environ.pop(E.RETAIN_BYTES, None)
+            with patch.dict(os.environ, {E.RECEIPTS: str(workers), "MOJOLEARN_MEASUREMENT_RETAIN_BYTES": "1"}):
                 receipt = S.scored_receipt(outputs, model=PublicSave())
             self.assertEqual(receipt["output_sha256"], S.canonical_hash(outputs))
             self.assertEqual(receipt["model"]["status"], "ok")
@@ -87,7 +76,7 @@ class Job(unittest.TestCase):
         self.seen = {}
 
     def driver(self, ctx, race):
-        self.seen["retain"] = ctx.get("measurement_retain_bytes")
+        self.seen["retain"] = "measurement_retain_bytes" in ctx
         work = self.out / "work"
         work.mkdir(exist_ok=True)
         np.savez(work / "ridge-fixture-ours.npz", y=np.ones(8))                    # scored output / quality ref
@@ -108,8 +97,7 @@ class Job(unittest.TestCase):
                     arms=["ours"], opponents=[], our_arms={"ours": "identical"})
         ctx = dict(capture_measurements=True, out=str(self.out), box={}, evidence_r2=False, **flags)
         original = B._load_tool
-        with patch.dict(os.environ, {"MOJOLEARN_SOURCE_ARCHIVE_CACHE": str(Path(self.tmp.name) / "cache")}), \
-             patch.object(E, "_source_members", side_effect=tiny_source), \
+        with patch.object(E, "_source_members", side_effect=tiny_source), \
              patch.object(B, "_load_tool", side_effect=lambda n: E if n == "bench_board_evidence" else original(n)), \
              patch.object(B, "race_data_files", return_value=[]), patch.object(B, "race_data_sha", return_value="in"), \
              patch.object(B, "race_settings", return_value={}), patch.object(B, "stored_opponents", return_value={}), \
@@ -122,11 +110,10 @@ class Job(unittest.TestCase):
         return sorted(str(p.relative_to(self.out)) for p in self.out.rglob("*")
                       if p.is_file() and (p.name.endswith(".tar.gz") or p.suffix == ".npz"))
 
-    def test_own_arms_job_leaves_no_archive_or_array_after_a_row(self):
-        rec = self.run_one()
+    def check_results_only(self, rec):
         self.assertIs(self.seen["retain"], False)
         self.assertEqual(self.bulky(), [])
-        self.assertEqual(rec["evidence_scope"], "own-arms")
+        self.assertEqual(rec["evidence_scope"], "results")
         self.assertEqual(rec["evidence_receipt"]["status"], "not-archived")
         self.assertEqual(rec["arrays_discarded"]["files"], 2)
         self.assertTrue(rec["receipt"]["output_sha256"])                       # the hash stays in the row
@@ -135,10 +122,10 @@ class Job(unittest.TestCase):
         self.assertEqual(state["run"]["status"], "not-archived")
         self.assertEqual(state["source"]["status"], "commit")
         self.assertEqual(state["source"]["commit"], COMMIT)
-        board = self.out / "board.json"
-        E.write(board, {"races": {rec["id"]: rec}})
-        with patch.object(E, "upload", side_effect=AssertionError("nothing to retain")):
-            E.sync(board)                                                       # an own-arms race uploads nothing
+
+    def test_own_arms_job_leaves_no_archive_or_array_after_a_row(self):
+        with patch.object(E, "upload", side_effect=AssertionError("nothing goes to R2")):
+            self.check_results_only(self.run_one())
 
     def test_failed_own_arms_row_keeps_small_arrays_for_diagnosis(self):
         original = self.driver
@@ -148,18 +135,9 @@ class Job(unittest.TestCase):
         self.assertNotIn("arrays_discarded", rec)
         self.assertFalse([p for p in self.bulky() if p.endswith(".tar.gz")])
 
-    def test_opponent_job_keeps_the_race_archive(self):
-        rec = self.run_one(with_opponents=True)
-        self.assertIs(self.seen["retain"], True)
-        self.assertEqual(rec["evidence_scope"], "opponent")
-        bulky = self.bulky()
-        self.assertTrue(any(p.endswith("run.tar.gz") for p in bulky), bulky)
-        self.assertTrue(any(p.endswith("source.tar.gz") for p in bulky), bulky)
-        archive = next(self.out.rglob("run.tar.gz"))
-        with tarfile.open(archive) as t:
-            names = t.getnames()
-        self.assertIn("run/work/ridge-fixture-ours.npz", names)
-        self.assertNotIn("arrays_discarded", rec)
+    def test_opponent_job_keeps_results_only_too(self):
+        with patch.object(E, "upload", side_effect=AssertionError("nothing goes to R2")):
+            self.check_results_only(self.run_one(with_opponents=True))
 
 
 if __name__ == "__main__":

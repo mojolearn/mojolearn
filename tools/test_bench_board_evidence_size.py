@@ -1,10 +1,9 @@
-"""The per-race evidence archive stays small (2026-11-14, L40S pod nvc1, 80 GB disk).
+"""The per-race evidence stays small (2026-11-14, L40S pod nvc1, 80 GB disk; AGENTS.md "What a run keeps", 2026-12-04).
 
 The measurement of ba08dac006 filled the pod: every race's run.tar.gz held the bytes of each loaded native module
-(about 150 MB per race, 27 GB over 179 races) and the scored receipt twice (scored/<id>/outputs.npz and
-run/work/<lane>-<ds>-ours.npz), beside the loose scored copy on disk. Now a loaded module is retained once per
-results dir (evidence/loaded/<sha256>.tar.gz) and the race records its sha256, path and size in loaded.json; a
-byte-identical member is a tar hard link to the scored/ copy; the loose scored copy goes once it is archived.
+(about 150 MB per race, 27 GB over 179 races) and the scored receipt twice. Since 2026-12-04 no race writes an
+archive at all, opponent or not: a loaded module is recorded by its sha256, path and size in loaded.json (no copy),
+and archive() remains only for the tools that still call it (its deduplication is tested below).
 
 Run: ~/mojolearn-evidence/venv-tools/bin/python -m pytest -q -p no:cacheprovider tools/test_bench_board_evidence_size.py
 """
@@ -18,6 +17,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from unittest.mock import patch
 import unittest
 
 HERE = Path(__file__).resolve().parent
@@ -47,8 +47,8 @@ class EvidenceSize(unittest.TestCase):
         self.so = site / "_mojolearn_native.cpython-312-x86_64-linux-gnu.so"
         self.so.write_bytes(SO_BYTES)
         self.so_sha = hashlib.sha256(SO_BYTES).hexdigest()
-        self.ctx = dict(out=str(self.out), with_opponents=True, measurement_inventory={}, measurement_source={"status": "local"},
-                        evidence_r2=False, artifact_identity={"wheel": "mojolearn_nvidia-0.8.67-candidate.whl"})
+        self.ctx = dict(out=str(self.out), with_opponents=True, measurement_inventory={},
+                        measurement_source={"status": "commit"}, artifact_identity={"wheel": "mojolearn_nvidia-0.8.67-candidate.whl"})
 
     def race(self, name):
         """One sealed race: a worker that loaded the module, one scored receipt and its run/work twin."""
@@ -68,49 +68,19 @@ class EvidenceSize(unittest.TestCase):
         E.seal(self.ctx, d, dict(source={}, dataset={"identity": "abc"}, hardware={}), rec)
         return d, rec
 
-    def members(self, d):
-        with tarfile.open(d / "run.tar.gz") as tf:
-            out = {}
-            for m in tf.getmembers():
-                out[m.name] = (m, tf.extractfile(m).read() if (m.isfile() or m.islnk()) else None)
-            return out
-
-    def test_race_archive_holds_no_module_bytes_and_one_receipt(self):
-        d, _ = self.race("race-1")
-        members = self.members(d)
-        # no native module inside the race archive: neither by name nor by bytes
-        self.assertFalse([n for n in members if n.startswith("loaded/") or n.endswith(".so")], sorted(members))
-        regular = {n: b for n, (m, b) in members.items() if m.isfile()}
-        self.assertFalse([n for n, b in regular.items() if b == SO_BYTES])
-        self.assertLess(max(len(b) for b in regular.values()), len(SO_BYTES))
-        # the receipt is stored once (scored/), the run/work twin is a hard link that still reads back its bytes
-        stored = [n for n, b in regular.items() if b == RECEIPT]
-        self.assertEqual(stored, ["scored/1-abc/outputs.npz"])
-        twin = "run/work/kmeans-taxi-race-1-ours.npz"
-        self.assertTrue(members[twin][0].islnk())
-        self.assertEqual(members[twin][0].linkname, "scored/1-abc/outputs.npz")
-        self.assertEqual(members[twin][1], RECEIPT)
-        # the module is recorded by sha256, path and size, with the wheel identity and the shared archive's ref
-        loaded = json.loads(regular["loaded.json"])
+    def test_race_writes_no_archive_and_records_the_module(self):
+        with patch.object(E, "upload", side_effect=AssertionError("nothing goes to R2")):
+            d, rec = self.race("race-1")
+            self.race("race-2")
+        self.assertEqual(sorted(str(p.relative_to(self.out)) for p in self.out.rglob("*.tar.gz")), [])
+        self.assertFalse((self.out / "evidence" / "loaded").exists())
+        loaded = json.loads((d / "loaded.json").read_text())
         self.assertEqual(loaded["artifact_identity"], self.ctx["artifact_identity"])
         (mod,) = loaded["modules"]
         self.assertEqual((mod["sha256"], mod["path"], mod["bytes"]), (self.so_sha, str(self.so), len(SO_BYTES)))
-        self.assertEqual(mod["archive"]["module_sha256"], self.so_sha)
-        self.assertNotIn("local_path", mod["archive"])
-        # the loose scored copy beside the archive is gone (the archive holds it)
-        self.assertFalse((d / "scored" / "1-abc" / "outputs.npz").exists())
-        self.assertLess((d / "run.tar.gz").stat().st_size, len(SO_BYTES) // 4)
-
-    def test_module_retained_once_per_results_dir(self):
-        self.race("race-1")
-        d2, _ = self.race("race-2")
-        shared = sorted((self.out / "evidence" / "loaded").iterdir())
-        self.assertEqual([p.name for p in shared], [self.so_sha + ".tar.gz"], "one copy for both races")
-        with tarfile.open(shared[0]) as tf:
-            self.assertEqual(tf.extractfile(self.so_sha + "/" + self.so.name).read(), SO_BYTES)
-        upload = json.loads((d2 / "upload.json").read_text())
-        self.assertEqual(upload["loaded:" + self.so_sha]["sha256"], E.file_hash(shared[0]),
-                         "sync retries the shared archive's transfer like the race's own")
+        self.assertEqual(mod["archive"]["status"], "not-archived")
+        self.assertEqual(json.loads((d / "upload.json").read_text())["run"]["status"], "not-archived")
+        self.assertEqual(rec["evidence_receipt"]["status"], "not-archived")
 
     def test_changed_module_is_a_retention_failure(self):
         d = self.out / "evidence" / "runs" / "race-x"

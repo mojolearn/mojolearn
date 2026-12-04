@@ -13,8 +13,9 @@
 #     tools write there on purpose. Keep this list identical to the bench/results block in .gitignore;
 #   - any new file under a repo-data bucket (a directory whose bytes left the tree and that tools/repo_data.py
 #     resolves from ~/mojolearn-evidence/repo-data/ and R2; its BUCKETS) except the bucket's README.md.
-# A refused file belongs in ~/mojolearn-evidence/<run>/ and R2 (tools/box_persist_run.sh uploads a box job's
-# results dir; python3 tools/evidence_r2.py push <dir> uploads a laptop dir). A new kind of record that must
+# A refused file belongs in ~/mojolearn-evidence/<run>/ and R2 as results only (AGENTS.md "What a run keeps":
+# tools/box_persist_run.sh uploads a box job's results bundle; `bash tools/box_persist_run.sh --bundle <dir> <out>`
+# builds a laptop dir's). A new kind of record that must
 # be tracked is added to this allowlist and to .gitignore in one reviewed change; there is no override switch.
 #
 # Allowlist (writer in brackets):

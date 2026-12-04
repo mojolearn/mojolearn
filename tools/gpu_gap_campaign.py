@@ -553,9 +553,8 @@ def smoke_checks(args, plans, out, worker=None):
     why = B.gpu_set_refusal(args.python_env, args.vendor)
     checks["gpu-set"] = dict(status="ok" if not why else "failed", problems=[str(why)[:1500]] if why else [])
     try:
-        ref, inventory = E.source_snapshot(out / "source")
-        if not getattr(args, "smoke_local_evidence", False):
-            ref = E.upload(ref)
+        # the commit is the record of the source, no archive (AGENTS.md "What a run keeps", 2026-12-04)
+        ref, inventory = E.source_commit()
         E.write(out / "source.json", dict(source=ref, inventory=inventory))
         receipts["source"] = str(out / "source.json")
         checks["source-snapshot"] = dict(status="ok", problems=[], source=E.public_ref(ref))

@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Retain benchmark recipes, source bytes and logs independently of timings.
+"""Record benchmark recipes, results and receipts independently of timings.
 
-This is benchmark tooling, never product execution. Source is captured before
-the race; logs and resolved worker records are sealed afterwards. Object names
-are content hashes, and R2 uploads are verified by reading the bytes back.
-What is kept follows one decision, scores_opponent(ctx): a job that scores an
-opponent keeps the archives above; a job with only our own arms keeps its
-results, hashes, settings, probe, commit and logs and nothing bulky (AGENTS.md
-"What a measurement keeps", Andrew, 2026-11-20). Nothing here is inside a clock.
+This is benchmark tooling, never product execution. Every measurement, race
+(ours or an opponent's) and box job keeps only its results (AGENTS.md "What a
+run keeps", Andrew, 2026-12-04; replaced the 2026-11-20 rule, under which a job
+that scored an opponent kept source, run, receipt and module archives): each
+row's times, quality, settings and flags, the scored output and model hashes,
+the probe, the worker records, the commit and wheel identity and the command.
+The commit is the record of the source (source_commit); no source archive, run
+archive, receipt archive, module copy, scored byte copy or array is written,
+and the arrays a race wrote go once its quality and hashes are recorded
+(discard_race_arrays). The logs stay where the drivers wrote them; what leaves a
+box is their tail (tools/box_persist_run.sh). archive/upload/fetch remain for
+the campaign tools that still call them and for reading older records.
+Nothing here is inside a clock.
 """
 import argparse
 import atexit
@@ -25,23 +31,20 @@ import tarfile
 import tempfile
 import urllib.error
 import urllib.request
-import zipfile
 
 SCHEMA = "mojolearn.measurement.v1"
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "measurements/records/v1"
 RECEIPTS = "MOJOLEARN_MEASUREMENT_RECEIPTS"
-#: Set for a worker only when its job scores an opponent (scores_opponent): the scored call's output and model bytes
-#: are then kept under scored/ for the race archive. Unset, the worker records their hashes only.
-RETAIN_BYTES = "MOJOLEARN_MEASUREMENT_RETAIN_BYTES"
-#: what an own-arms job writes instead of an archive ref (AGENTS.md "What a measurement keeps", Andrew, 2026-11-20)
-OWN_ARMS = "own-arms"
+#: the evidence scope of every record written since 2026-12-04 (AGENTS.md "What a run keeps"); older records carry
+#: "own-arms" (our arms only, 2026-11-20) or "opponent" (source and run archives in R2)
+RESULTS = "results"
 NOT_ARCHIVED = dict(status="not-archived",
-                    reason="own-arms job: the commit is the record of the source; results, quality, hashes, "
-                           "settings, the probe and the logs are kept, no archive (AGENTS.md \"What a measurement keeps\")")
+                    reason="the commit is the record of the source; results, quality, hashes, settings, the probe "
+                           "and log tails are kept, no archive (AGENTS.md \"What a run keeps\")")
 #: array and archive files a race writes (driver outputs, quality references, neural inputs, model exports)
 ARRAY_SUFFIXES = (".npz", ".npy", ".bin", ".safetensors", ".pt")
-#: a failed row of an own-arms job keeps the arrays it wrote for its diagnosis when they total at most this
+#: a failed row keeps the arrays it wrote for its diagnosis when they total at most this
 FAILED_ROW_ARRAY_BYTES = 64 * 1024 * 1024
 _registered = False
 _libraries = set()
@@ -53,26 +56,12 @@ ENV_KEYS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
             "LD_LIBRARY_PATH", "LIBRARY_PATH", "PYTHONPATH")
 
 
-def scores_opponent(ctx):
-    """THE one decision of what a measurement keeps (AGENTS.md "What a measurement keeps", Andrew, 2026-11-20): does
-    this job score an opponent? True for --with-opponents, --retime-opponents, --retime-cpu-opponents and
-    --opponents-only: the job keeps the source archive, the per-race archive of logs, scored output and model bytes
-    and the loaded native modules (begin, seal, audit plan), uploaded to R2. False for a job with only our own arms
-    (the ours-only default: targeted rows, A/B arms, pairs, a board against our own prior wheel; stored opponent
-    cells join without running): it keeps each row's result (times, quality, hashes, settings, flags), the worker
-    and probe JSON and the logs, writes no source, run, receipt or module archive and no scored byte copies, and
-    deletes the arrays a race wrote once its quality and hash are recorded (discard_race_arrays). Every writer reads
-    this function; none has a flag of its own."""
-    return bool(ctx.get("with_opponents") or ctx.get("retime") or ctx.get("retime_cpu_opponents")
-                or ctx.get("opponents_only"))
-
-
 def runtime_environment(environ=None):
     """Retain numerical/runtime switches, excluding credentials and receipt paths."""
     environ = os.environ if environ is None else environ
     prefixes = ("MOJOLEARN_", "CUDA_", "HIP_", "HIPBLASLT_", "ROCR_", "ROCM_", "OMP_", "OPENBLAS_",
                 "MKL_", "TORCH_", "PYTORCH_", "CUBLAS_", "CUDNN_", "NCCL_", "MODULAR_", "MAX_")
-    ignored = {RECEIPTS, RETAIN_BYTES, "MOJOLEARN_BOARD_RECEIPTS", "MOJOLEARN_BOARD_SESSION"}
+    ignored = {RECEIPTS, "MOJOLEARN_BOARD_RECEIPTS", "MOJOLEARN_BOARD_SESSION"}
     return {k: v for k, v in sorted(environ.items())
             if (k in ENV_KEYS or k.startswith(prefixes)) and k not in ignored
             and not any(word in k.upper() for word in ("TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "CREDS", "API_KEY", "R2_"))}
@@ -147,45 +136,6 @@ def archive(path, members):
                 local_path=str(Path(path).resolve()), status="local")
 
 
-def source_archive(path, members, cache_dir=None):
-    """Keep self-contained run paths while sharing identical, immutable bytes.
-
-    Always build a fresh file: overwriting a linked archive in place would
-    corrupt older runs. The cache is optional storage optimization, never a
-    retention prerequisite. Removing a cache entry leaves run links intact.
-    """
-    path = Path(path)
-    cache = Path(cache_dir) if cache_dir is not None else Path(os.environ.get(
-        "MOJOLEARN_SOURCE_ARCHIVE_CACHE",
-        str(Path.home() / ".cache/mojolearn/measurement-sources/v1")))
-    with tempfile.TemporaryDirectory(prefix=".source-", dir=path.parent) as tmp:
-        fresh = Path(tmp) / "source.tar.gz"
-        ref = archive(fresh, members)
-        candidate = fresh
-        try:
-            cache.mkdir(parents=True, exist_ok=True)
-            shared = cache / (ref["sha256"] + ".tar.gz")
-            # Publishing with link is atomic and cannot overwrite another writer.
-            fresh.chmod(0o444)
-            try:
-                os.link(fresh, shared)
-            except FileExistsError:
-                pass
-            # Never reuse a corrupt cache entry or a symlink. Leave any old
-            # run's bytes untouched; the freshly built archive is the fallback.
-            if (not shared.is_symlink() and shared.stat().st_size == ref["bytes"]
-                    and file_hash(shared) == ref["sha256"]):
-                linked = Path(tmp) / "linked.tar.gz"
-                os.link(shared, linked)
-                candidate = linked
-        except OSError:
-            # Different filesystems, no hard-link support, or inaccessible cache.
-            pass
-        os.replace(candidate, path)
-    ref["local_path"] = str(path.resolve())
-    return ref
-
-
 def _source_members(repo, drivers):
     """The tracked code and explicit driver files: (members, inventory, commit, manifest)."""
     repo = Path(repo)
@@ -211,20 +161,9 @@ def _source_members(repo, drivers):
     return members, inventory, commit, manifest
 
 
-def source_snapshot(directory, repo=ROOT, drivers=(), cache_dir=None):
-    """A job that scores an opponent: the source archive (source.tar.gz) and the inventory seal() checks."""
-    directory = Path(directory)
-    directory.mkdir(parents=True, exist_ok=True)
-    members, inventory, commit, manifest = _source_members(repo, drivers)
-    members["source-manifest.json"] = encoded(manifest)
-    ref = source_archive(directory / "source.tar.gz", members, cache_dir)
-    ref.update(commit=commit, manifest_sha256=digest(encoded(manifest)))
-    return ref, inventory
-
-
 def source_commit(repo=ROOT, drivers=()):
-    """An own-arms job: the commit is the record of the source, no archive. The manifest digest names the working
-    bytes and the inventory still lets seal() refuse a file that changed during the run."""
+    """Every job: the commit is the record of the source, no archive. The manifest digest names the working bytes and
+    the inventory still lets seal() refuse a file that changed during the run."""
     _, inventory, commit, manifest = _source_members(repo, drivers)
     return dict(NOT_ARCHIVED, status="commit", kind="git commit", commit=commit,
                 manifest_sha256=digest(encoded(manifest)), files=len(manifest["files"])), inventory
@@ -232,7 +171,7 @@ def source_commit(repo=ROOT, drivers=()):
 
 def credentials():
     # Never record credentials, signed URLs, arbitrary environment variables or
-    # pip direct_url metadata in the public board or the source archive.
+    # pip direct_url metadata in the public board or an archive.
     env = dict(os.environ)
     p = Path(os.environ.get("MOJOLEARN_R2_CREDS", str(Path.home() / ".mojolearn_r2")))
     if p.exists():
@@ -462,18 +401,11 @@ def register_worker(library, arm=None):
 
 def begin(ctx, race, settings, data):
     """Snapshot before any parameter probe or scored execution."""
-    import tempfile
     if not data.get("identity") or any(v is None for v in data.get("files", {}).values()):
         raise ValueError("measurement input identity is missing; refused before timing")
     if "measurement_source" not in ctx:
         drivers = [ctx[k] for k in ("tree_driver", "classical_driver", "more_driver", "neural_driver", "algos_driver") if ctx.get(k)]
-        if scores_opponent(ctx):
-            source, inventory = source_snapshot(Path(ctx["out"]) / "evidence" / "source", drivers=drivers)
-            if ctx.get("evidence_r2", True):
-                source = upload(source)  # refuse before spending GPU time if storage is unavailable
-        else:
-            source, inventory = source_commit(drivers=drivers)
-        ctx["measurement_source"], ctx["measurement_inventory"] = source, inventory
+        ctx["measurement_source"], ctx["measurement_inventory"] = source_commit(drivers=drivers)
     parent = Path(ctx["out"]) / "evidence" / "runs"
     parent.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="race-", dir=parent))
@@ -486,88 +418,20 @@ def begin(ctx, race, settings, data):
     return directory, recipe
 
 
-def classical_output_refs(rec, members):
-    """Validate retained arrays against the digest from their scored call."""
-    import io
-    import numpy as np
-    import bench_board_state as state
-    refs, missing = {}, {}
-    for field, phase, suffix in (("cells", "fit", ""), ("infer_cells", "infer", "-infer")):
-        for cell in rec.get(field) or []:
-            if cell.get("status") != "ok" or cell.get("stored"):
-                continue
-            name = "run/work/%s-%s-%s%s.npz" % (rec["lane"], rec["dataset"], cell["arm"], suffix)
-            if name not in members:
-                missing[(phase, cell["arm"])] = "scored output bytes missing: " + name
-                continue
-            try:
-                with np.load(io.BytesIO(members[name]), allow_pickle=False) as saved:
-                    arrays = {k: saved[k] for k in saved.files}
-                h = hashlib.sha256()
-                for key in sorted(arrays):
-                    h.update(key.encode()); h.update(np.ascontiguousarray(arrays[key]).data)
-                if not arrays or h.hexdigest()[:16] != cell.get("hash"):
-                    raise ValueError("scored digest differs")
-                output_hash = state.canonical_hash(arrays)
-                receipts = cell.get("state_receipts") or []
-                if receipts and receipts[-1].get("output_sha256") != output_hash:
-                    raise ValueError("scored receipt differs")
-            except (ValueError, OSError, KeyError, zipfile.BadZipFile, EOFError):
-                # FAIRNESS FIX (2026-10-13 audit): malformed saved bytes must
-                # become a retention failure, not escape before one is recorded.
-                missing[(phase, cell["arm"])] = "scored output bytes do not match recorded output: " + name
-                continue
-            refs[(phase, cell["arm"])] = dict(member=name, bytes=len(members[name]),
-                sha256=digest(members[name]), output_sha256=output_hash, output_digest=cell["hash"])
-    return refs, missing
-
-
 def scored_state_key(phase, cell):
     """Fit and distinct inference batches must never share output receipts."""
     return (phase, cell["arm"], cell.get("batch")) if phase == "infer" else (phase, cell["arm"])
 
 
-def scored_state_refs(rec, directory, members, keep_bytes=True):
-    """Verify exact scored-call output/model bytes, independently of timers.
+def scored_state_refs(rec):
+    """Check each scored call's output and model receipts, independently of timers: (refs, missing).
 
-    Model snapshots and output identity are separate. An unavailable public
-    model export is an explicit coverage gap, not an output-identity failure.
-    These receipts do not themselves compare vendors or certify a complete
-    fitted-state contract. KEEP_BYTES False (an own-arms job, scores_opponent):
-    the workers kept no bytes, so each row records the canonical output and
-    model hashes the scored call produced (status "hash-only").
+    The workers keep no bytes (AGENTS.md "What a run keeps"): each row records the canonical output and model hashes
+    the scored call produced (status "hash-only"). Model snapshots and output identity are separate; an unavailable
+    public model export is an explicit coverage gap, not an output-identity failure. These receipts do not compare
+    vendors or certify a complete fitted-state contract.
     """
-    import numpy as np
-    import bench_board_state as state
     refs, missing = {}, {}
-    directory = Path(directory).resolve()
-
-    def retained(ref, expected, *, model=None):
-        if not ref:
-            raise ValueError("scored bytes not retained")
-        relative = Path(ref["path"]).resolve().relative_to(directory)
-        name = str(relative)
-        if relative.parts[0] != "scored" or name not in members:
-            raise ValueError("scored archive member missing")
-        payload = members[name]
-        if len(payload) != ref.get("bytes") or digest(payload) != ref.get("sha256"):
-            raise ValueError("retained file checksum differs")
-        if ref.get("encoding") == "typed canonical state npz":
-            values = state.load_typed_state(io.BytesIO(payload))
-        else:
-            with np.load(io.BytesIO(payload), allow_pickle=False) as saved:
-                values = {key: saved[key] for key in saved.files}
-            if model:
-                full = state.canonical_hash(values)
-                if full != model.get("complete_export_sha256"):
-                    raise ValueError("complete model export digest differs")
-                for key in model.get("excluded_metadata", []):
-                    del values[key]
-        if state.canonical_hash(values) != expected:
-            raise ValueError("scored canonical digest differs")
-        return dict(member=name, bytes=len(payload), sha256=digest(payload),
-                    canonical_sha256=expected, encoding=ref.get("encoding"))
-
     cells = [("fit", cell) for cell in rec.get("cells") or []]
     cells += [("infer", cell) for cell in rec.get("infer_cells") or []]
     for phase, cell in cells:
@@ -600,31 +464,14 @@ def scored_state_refs(rec, directory, members, keep_bytes=True):
                     raise ValueError(receipt["retention_error"])
                 if receipt.get("output_status") != "ok":
                     raise ValueError("scored output unavailable")
-                omitted = receipt.get("retained_output") or {}
-                if not keep_bytes:
-                    row["output"] = dict(status="hash-only", canonical_sha256=receipt.get("output_sha256"))
-                elif omitted.get("omitted"):
-                    # Over MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES (bench_board_state.scored_receipt): the
-                    # output's canonical hash is recorded, its bytes are not. An explicit coverage gap of
-                    # this receipt, never "incomplete scored-byte retention" (2026-11-14: the 512 MiB
-                    # cholesky output stopped the whole L40S board at race 13 with a KeyError 'path').
-                    row["output"] = dict(status="omitted", reason=omitted.get("reason"), bytes=omitted.get("bytes"),
-                                         limit=omitted.get("limit"), canonical_sha256=receipt.get("output_sha256"))
-                else:
-                    row["output"] = retained(omitted, receipt.get("output_sha256"))
-            except (ValueError, TypeError, OSError, KeyError, zipfile.BadZipFile, EOFError) as exc:
+                row["output"] = dict(status="hash-only", canonical_sha256=receipt.get("output_sha256"))
+            except (ValueError, TypeError, KeyError) as exc:
                 failures.append("scored output %d: %s" % (index, exc))
             model = receipt.get("model") or {}
             row["model"] = ({k: model[k] for k in ("status", "class", "source", "reason", "error") if k in model}
                             or row["model"])
-            if model.get("status") == "ok" and not keep_bytes:
+            if model.get("status") == "ok":
                 row["model"]["sha256"] = model.get("sha256")
-            elif model.get("status") == "ok":
-                try:
-                    row["model"]["retained"] = retained(model.get("retained_export"), model.get("sha256"), model=model)
-                    row["model"]["completeness"] = "public snapshot; full fitted-state contract not certified"
-                except (ValueError, TypeError, OSError, KeyError, zipfile.BadZipFile, EOFError) as exc:
-                    failures.append("scored model %d: %s" % (index, exc))
             elif model.get("status") == "error" and model.get("retention_error"):
                 failures.append("scored model %d: %s" % (index, model.get("error", "export failed")))
             rows.append(row)
@@ -639,15 +486,9 @@ class LoadedBytesMissing(ValueError):
 
 
 def loaded_module_ref(ctx, filename, sha):
-    """Retain one loaded native module once per results dir; return its archive ref.
-
-    An own-arms job (scores_opponent False) checks the hash and records path,
-    sha256 and size only (status "not-archived"); no copy of the module is made.
-    Otherwise the archive is evidence/loaded/<sha256>.tar.gz holding `<sha256>/<name>`,
-    deterministic (gzip mtime 0), so its R2 key is content-addressed and a
-    second run of the same wheel finds it already present. A module that is gone
-    or whose bytes no longer match the worker's hash raises LoadedBytesMissing.
-    """
+    """Check one loaded native module against the worker's hash; return its record (path, sha256 and size, status
+    "not-archived": the wheel identity names its bytes, no copy is made). A module that is gone or whose bytes no
+    longer match the worker's hash raises LoadedBytesMissing."""
     cache = ctx.setdefault("loaded_modules", {})
     p = Path(filename)
     if not p.is_file():
@@ -659,70 +500,29 @@ def loaded_module_ref(ctx, filename, sha):
     if entry is None or signature not in entry["seen"]:
         if file_hash(p) != sha:
             raise LoadedBytesMissing(filename)
-    if entry is None and not scores_opponent(ctx):
-        # An own-arms job keeps the module's path, sha256 and size (and the wheel identity), never a copy of it.
+    if entry is None:
         entry = cache[sha] = dict(ref=dict(NOT_ARCHIVED, module_sha256=sha, module_bytes=st.st_size,
                                            module_name=p.name), seen=set())
-    if entry is None:
-        target = Path(ctx["out"]) / "evidence" / "loaded" / (sha + ".tar.gz")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        ref = archive(target, {sha + "/" + p.name: p.read_bytes()})
-        ref.update(module_sha256=sha, module_bytes=st.st_size, module_name=p.name)
-        entry = cache[sha] = dict(ref=ref, seen=set())
     entry["seen"].add(signature)
-    if ctx.get("evidence_r2", True) and entry["ref"].get("status") not in ("verified", "not-archived"):
-        entry["ref"] = upload(entry["ref"])
     return entry["ref"]
 
 
 def seal(ctx, directory, recipe, rec):
-    """Capture measured records and logs, then attach the durable refs per arm.
+    """Check the measured records and attach each cell's measurement record.
 
-    A job that scores an opponent (scores_opponent) archives the records, logs, scored bytes and the arrays the
-    drivers wrote into run.tar.gz and uploads it. An own-arms job writes no archive: the board record holds the
-    times, quality, hashes, settings and per-arm measurement record, the race directory keeps its small JSON
-    (recipe, preflight, workers, loaded.json, upload.json) and the logs stay where the drivers wrote them."""
+    No archive is written (AGENTS.md "What a run keeps"): the board record holds the times, quality, hashes,
+    settings and per-arm measurement record; the race directory keeps its small JSON (recipe, preflight, workers,
+    loaded.json, upload.json) and the logs stay where the drivers wrote them."""
     directory = Path(directory)
-    full = scores_opponent(ctx)
     changed = [p for p, h in ctx["measurement_inventory"].items() if not Path(p).is_file() or file_hash(p) != h]
     workers = [json.loads(p.read_text()) for p in sorted((directory / "workers").glob("*.json"))]
-    members = {"recipe.json": encoded(recipe), "result.json": encoded(rec), "workers.json": encoded(workers)}
-    for p in directory.glob("*.json"):
-        if p.name != "upload.json":
-            members["records/" + p.name] = p.read_bytes()
-    for p in (directory / "scored").rglob("*.npz") if full else ():
-        if p.is_file():
-            members[str(p.relative_to(directory))] = p.read_bytes()
-    started = (directory / "recipe.json").stat().st_mtime
-    # FAIRNESS FIX (2026-10-13 audit): drivers save scored arrays under work/,
-    # while receipts previously retained only logs/raw. Keep the actual output
-    # and independent quality-reference bytes in the per-race verified archive.
-    for sub in ("logs", "raw", "work") if full else ():
-        for p in (Path(ctx["out"]) / sub).rglob("*"):
-            if p.is_file() and p.suffix in (".log", ".json", ".npz", ".npy", ".bin", ".safetensors", ".pt") and p.stat().st_mtime >= started:
-                members["run/" + str(p.relative_to(ctx["out"]))] = p.read_bytes()
     missing = []
-    output_refs, output_missing = {}, {}
-    if full and rec.get("family") == "classical":
-        # FAIRNESS FIX (2026-10-13 audit): the classical wrapper used to
-        # delete these arrays before seal(). A verified archive of hashes
-        # and logs alone does not retain the scored outputs.
-        output_refs, output_missing = classical_output_refs(rec, members)
-    state_refs, state_missing = scored_state_refs(rec, directory, members, keep_bytes=full)
+    state_refs, state_missing = scored_state_refs(rec)
     for field in ("log", "race_json"):
-        if rec.get(field):
-            p = Path(ctx["out"]) / rec[field]
-            if p.is_file():
-                if full:
-                    members["run/" + rec[field]] = p.read_bytes()
-            else:
-                missing.append(field)
-    # Retain actual loaded product code/binary bytes, not only their hashes:
-    # once per results dir (evidence/loaded/<sha256>.tar.gz, uploaded once),
-    # never inside the per-race archive, which records path, sha256, bytes and
-    # the shared archive ref in loaded.json (2026-11-14: about 150 MB of .so
-    # bytes per race filled the 80 GB L40S pod after 179 races).
-    loaded, loaded_refs, loaded_error = [], {}, None
+        if rec.get(field) and not (Path(ctx["out"]) / rec[field]).is_file():
+            missing.append(field)
+    # The loaded product modules: path, sha256 and size of each (the wheel identity names the bytes; no copy).
+    loaded = []
     for worker in workers:
         for filename, sha in worker.get("loaded_mojolearn_files", {}).items():
             try:
@@ -730,19 +530,10 @@ def seal(ctx, directory, recipe, rec):
             except LoadedBytesMissing:
                 missing.append("loaded bytes: " + filename)
                 continue
-            except (OSError, ValueError, SystemExit):
-                # Bytes are archived locally; only the transfer failed. The ref
-                # stays in upload.json so `sync` retries it, never a rerun.
-                loaded_error = "R2 retention failed; retry sync without rerunning the measurement"
-                shared = ((ctx.get("loaded_modules") or {}).get(sha) or {}).get("ref")
-                if not shared:
-                    missing.append("loaded bytes: " + filename)
-                    continue
-            loaded_refs["loaded:" + sha] = shared
             loaded.append(dict(path=filename, name=Path(filename).name, sha256=sha,
                                bytes=shared.get("module_bytes"), archive=public_ref(shared),
                                member=sha + "/" + Path(filename).name))
-    members["loaded.json"] = encoded(dict(artifact_identity=ctx.get("artifact_identity"),
+    write(directory / "loaded.json", dict(artifact_identity=ctx.get("artifact_identity"),
                                           modules=sorted(loaded, key=lambda m: (m["sha256"], m["path"]))))
     if changed:
         missing.append("source changed during run")
@@ -770,32 +561,14 @@ def seal(ctx, directory, recipe, rec):
             missing.append("timed parameter read-back missing: " + arm)
         elif any(params.get(k) != before[arm].get(k) for k in ("params", "raw_params", "implementation")):
             missing.append("effective parameters/implementation changed after preflight: " + arm)
-    error = loaded_error
-    if full:
-        ref = archive(directory / "run.tar.gz", members)
-        write(directory / "upload.json", dict(source=ctx["measurement_source"], run=ref, **loaded_refs))
-        if ctx.get("evidence_r2", True):
-            try:
-                ref = upload(ref)
-            except (OSError, ValueError, SystemExit) as exc:
-                error = "R2 retention failed; retry sync without rerunning the measurement"
-        # The scored/ bytes now live in run.tar.gz (written and hashed above); the
-        # loose copies beside it were a second on-disk copy of every receipt.
-        for p in sorted((directory / "scored").rglob("*.npz")) if (directory / "scored").is_dir() else ():
-            if str(p.relative_to(directory)) in members:
-                p.unlink()
-    else:
-        ref = dict(NOT_ARCHIVED)
-        (directory / "loaded.json").write_bytes(members["loaded.json"])
-    write(directory / "upload.json", dict(source=ctx["measurement_source"], run=ref, **loaded_refs))
+    ref = dict(NOT_ARCHIVED)
+    write(directory / "upload.json", dict(source=ctx["measurement_source"], run=ref))
     for phase, field in (("fit", "cells"), ("infer", "infer_cells")):
         for cell in rec.get(field) or []:
             if cell.get("stored") or cell.get("arm") in rec.get("stored_arms", []):
                 continue
             params = cell.get("params") or ((rec.get("params") or {}).get("arms") or {}).get(cell.get("arm"))
             absent = list(missing)
-            if (phase, cell.get("arm")) in output_missing:
-                absent.append(output_missing[(phase, cell["arm"])])
             state_key = scored_state_key(phase, cell)
             absent.extend(state_missing.get(state_key, []))
             if not params:
@@ -831,13 +604,13 @@ def seal(ctx, directory, recipe, rec):
             if not (cell.get("comparability") or {}).get("span"):
                 absent.append("timing boundary")
             record = dict(schema=SCHEMA, phase=phase, source=recipe["source"], artifacts=public_ref(ref),
-                          evidence_scope="opponent" if full else OWN_ARMS,
+                          evidence_scope=RESULTS,
                           software=dict(library=cell.get("library"), version=cell.get("library_version") or cell.get("version")),
                           parameters=params, dataset=recipe["dataset"], shape=measured_shape(cell, rec),
                           invocation=dict(implementation=(params or {}).get("implementation"),
                               effective_arguments=(params or {}).get("raw_params"),
                               readback_source=(params or {}).get("source"),
-                              note="Observed library object/function and effective settings; exact call site is in the retained source archive."),
+                              note="Observed library object/function and effective settings; the exact call site is in the source commit."),
                           seed=(params or {}).get("params", {}).get("seed"),
                           iteration_receipts=cell.get("iteration_receipts"),
                           fitted_parameters=fitted,
@@ -850,48 +623,25 @@ def seal(ctx, directory, recipe, rec):
                                       warmup_ms=cell.get("warmup_ms"), times_ms=cell.get("times_ms")),
                           command=rec.get("command"), workers=witnessed,
                           completeness="complete" if not absent else "incomplete", missing=absent)
-            if (phase, cell.get("arm")) in output_refs:
-                record["retained_outputs"] = dict(output_refs[(phase, cell["arm"])],
-                    status="verified" if ref.get("status") == "verified" else "local")
             if state_key in state_refs:
                 rows = state_refs[state_key]
-                status = "verified" if ref.get("status") == "verified" else "local"
-                for row in rows:
-                    for value in (row.get("output"), row["model"].get("retained")):
-                        if value and value.get("status") not in ("omitted", "hash-only"):
-                            value["status"] = status
                 record["scored_state"] = dict(receipts=rows, comparison="not compared",
                     phase=phase, batch=cell.get("batch") if phase == "infer" else None,
                     scope=("final scored fit" if rec.get("family") == "trees" and phase == "fit"
                            else "each captured scored call"),
                     cross_vendor_promise=cell.get("mode") == "identical",
                     eligibility="cross-vendor output comparison requires identical mode, same numerical source, inputs, initial state and settings")
-                if rows and rows[-1].get("output") and rows[-1]["output"].get("status") not in ("omitted", "hash-only"):
-                    record["retained_outputs"] = dict(rows[-1]["output"],
-                        output_sha256=rows[-1]["output"]["canonical_sha256"])
             record["id"] = digest(encoded(record))
             cell["measurement"] = record
-    # A separate receipt avoids a circular hash between the raw archive and
-    # its own reference. The full finalized board record is retained too.
-    # An own-arms job's finalized record is its row in board.json; it writes no receipt archive.
-    receipt = dict(NOT_ARCHIVED)
-    if full:
-        receipt = archive(directory / "receipt.tar.gz", {"result.json": encoded(rec)})
-        write(directory / "receipt-upload.json", receipt)
-        if ctx.get("evidence_r2", True):
-            try:
-                receipt = upload(receipt)
-            except (OSError, ValueError, SystemExit):
-                error = "R2 retention failed; retry sync without rerunning the measurement"
-        write(directory / "receipt-upload.json", receipt)
-    rec["evidence_receipt"] = public_ref(receipt)
-    rec["evidence_scope"] = "opponent" if full else OWN_ARMS
+    # The finalized record is its row in board.json; no receipt archive is written.
+    rec["evidence_receipt"] = public_ref(dict(NOT_ARCHIVED))
+    rec["evidence_scope"] = RESULTS
     rec["evidence_directory"] = str(directory.relative_to(Path(ctx["out"])))
-    if error or changed:
-        rec["evidence_failure"] = error or "source changed during measurement"
-        rec["evidence_failure_kind"] = "retention" if error else "source_changed"
+    if changed:
+        rec["evidence_failure"] = "source changed during measurement"
+        rec["evidence_failure_kind"] = "source_changed"
     elif state_missing:
-        rec["evidence_failure"] = "incomplete scored-byte retention; local results retained, no further races permitted"
+        rec["evidence_failure"] = "incomplete scored receipts; local results retained, no further races permitted"
         rec["evidence_failure_kind"] = "retention"
     elif any(c.get("status") == "ok" and (c.get("measurement") or {}).get("completeness") != "complete"
              for c in (rec.get("cells") or []) + (rec.get("infer_cells") or [])
@@ -903,14 +653,12 @@ def seal(ctx, directory, recipe, rec):
 
 
 def discard_race_arrays(ctx, directory, rec):
-    """An own-arms job (scores_opponent False), once seal() has recorded the row's quality and hashes: delete every
+    """Every job, once seal() has recorded the row's quality and hashes: delete every
     array and archive file the race wrote (ARRAY_SUFFIXES and *.tar.gz under out/work, out/raw, out/logs and the
     race's evidence directory, written since its recipe.json): the drivers' scored outputs and quality references,
     the neural inputs and kept outputs, model exports. Logs and JSON stay. A failed row keeps its arrays for its
     diagnosis when they total at most FAILED_ROW_ARRAY_BYTES. Records what went (or stayed) in the row; returns the
-    bytes freed. A job that scores an opponent keeps everything (its seal archived these files)."""
-    if scores_opponent(ctx):
-        return 0
+    bytes freed (AGENTS.md "What a run keeps": no arrays, locally or in R2)."""
     out, directory = Path(ctx["out"]).resolve(), Path(directory).resolve()
     started = (directory / "recipe.json").stat().st_mtime
     found = []
@@ -935,7 +683,7 @@ def discard_race_arrays(ctx, directory, rec):
         except OSError:
             pass
     rec["arrays_discarded"] = dict(files=len(found), bytes=freed,
-                                   reason="own-arms job: quality and hashes recorded; arrays are not kept")
+                                   reason="quality and hashes recorded; arrays are not kept")
     return freed
 
 
@@ -959,132 +707,19 @@ def measured_shape(cell, rec):
     return rec.get("inputs")
 
 
-def recover_shapes(board_path):
-    """Recover omitted shape metadata from verified original worker readback.
-
-    FAIRNESS FIX (2026-10-13 audit): function arms already recorded dimensions
-    and input hashes in their parameters, but finalization overlooked them.
-    Keep the original receipt; never repeat or alter a timing/quality observation.
-    """
-    path = Path(board_path)
-    board = json.loads(path.read_text())
-    for rr in board.get("races", {}).values():
-        cells = (rr.get("cells") or []) + (rr.get("infer_cells") or [])
-        candidates = [c for c in cells if "actual measured input shape" in
-                      (c.get("measurement") or {}).get("missing", []) and measured_shape(c, rr)]
-        if not candidates:
-            continue
-        directory = path.parent / rr["evidence_directory"]
-        original = rr["evidence_receipt"]
-        retained = directory / "original-shape-receipt.tar.gz"
-        fetch(original, retained)
-        with tarfile.open(retained) as archive_file:
-            old = json.load(archive_file.extractfile("result.json"))
-        old_records = {c["measurement"]["id"]: c for field in ("cells", "infer_cells")
-                       for c in old.get(field, []) if c.get("measurement")}
-        for cell in candidates:
-            record = cell["measurement"]
-            original_cell = old_records.get(record["id"]) or {}
-            # Board rendering/ingest adds display-only hardware/version labels
-            # after finalization. Verify the observations and worker records.
-            if any(original_cell.get(k) != cell.get(k) for k in (
-                    "measurement", "params", "quality", "median_ms", "times_ms", "warmup_ms",
-                    "status", "fitted_parameters", "iterations", "comparability", "hash")):
-                raise ValueError("original R2 receipt does not match shape recovery input")
-            previous_id = record.pop("id")
-            record["shape"] = measured_shape(cell, rr)
-            record["missing"] = [m for m in record["missing"] if m != "actual measured input shape"]
-            record["completeness"] = "incomplete" if record["missing"] else "complete"
-            record["metadata_recovery"] = dict(original_receipt=original, previous_id=previous_id,
-                reason="dimensions and input hashes from original worker parameter readback")
-            record["id"] = digest(encoded(record))
-        if all((c.get("measurement") or {}).get("completeness") == "complete" for c in cells if c.get("status") == "ok"):
-            rr.pop("evidence_failure", None)
-        receipt = upload(archive(directory / "recovered-shape-receipt.tar.gz", {"result.json": encoded(rr)}))
-        rr["evidence_receipt"] = public_ref(receipt)
-    write(path, board)
-
-
-def sync(board_path):
-    """Retry retention only; never launch a measurement or replace timing data."""
-    path = Path(board_path)
-    board = json.loads(path.read_text())
-    synced = {}
-    for rr in board.get("races", {}).values():
-        if not rr.get("evidence_directory"):
-            continue
-        state_path = path.parent / rr["evidence_directory"] / "upload.json"
-        state = json.loads(state_path.read_text())
-        if (state.get("run") or {}).get("status") == "not-archived":
-            continue                      # an own-arms race: nothing was archived, nothing to retain
-        # The shared loaded-module archive is listed in every race's upload.json;
-        # transfer each distinct object once per sync.
-        for k, v in state.items():
-            if v.get("status") != "verified":
-                if v.get("sha256") not in synced:
-                    synced[v.get("sha256")] = upload(v)
-                state[k] = dict(synced[v.get("sha256")], local_path=v.get("local_path"))
-        write(state_path, state)
-        receipt_path = state_path.with_name("receipt-upload.json")
-        if receipt_path.exists():
-            receipt = json.loads(receipt_path.read_text())
-            if receipt.get("status") != "verified":
-                receipt = upload(receipt)
-                write(receipt_path, receipt)
-            rr["evidence_receipt"] = public_ref(receipt)
-        records_changed = False
-        for cell in (rr.get("cells") or []) + (rr.get("infer_cells") or []):
-            record = cell.get("measurement")
-            if record and record["artifacts"]["sha256"] == state["run"]["sha256"]:
-                before = encoded(record)
-                record.update(source=public_ref(state["source"]), artifacts=public_ref(state["run"]))
-                outputs = record.get("retained_outputs")
-                if outputs and outputs.get("status") == "local" and state["run"].get("status") == "verified":
-                    # The output member and scored digest were validated at
-                    # seal time. This retry verified the same archive bytes.
-                    outputs["status"] = "verified"
-                if state["run"].get("status") == "verified":
-                    for row in (record.get("scored_state") or {}).get("receipts", []):
-                        for value in (row.get("output"), (row.get("model") or {}).get("retained")):
-                            if value and value.get("status") == "local":
-                                value["status"] = "verified"
-                record.pop("id", None)
-                record["id"] = digest(encoded(record))
-                records_changed |= encoded(record) != before
-        if str(rr.get("evidence_failure", "")).startswith("R2 retention failed"):
-            rr.pop("evidence_failure", None)
-            records_changed = True
-        if records_changed:
-            # FAIRNESS FIX (2026-10-13 audit): the old receipt still described
-            # local-only archives. Preserve it and retain the finalized record
-            # so later evidence recovery sees the same IDs as the board.
-            previous = rr.get("evidence_receipt")
-            if previous:
-                rr.setdefault("evidence_receipt_history", []).append(previous)
-            receipt = upload(archive(state_path.with_name("synced-receipt.tar.gz"),
-                                     {"result.json": encoded(rr)}))
-            rr["evidence_receipt"] = public_ref(receipt)
-            write(receipt_path, receipt)
-    write(path, board)
-
-
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("command", choices=["sync", "fetch", "recover-shapes"])
+    ap.add_argument("command", choices=["fetch"])
     ap.add_argument("board")
     ap.add_argument("--race")
     ap.add_argument("--arm", default="ours")
     ap.add_argument("--kind", choices=["source", "artifacts"], default="artifacts")
     ap.add_argument("--destination")
     args = ap.parse_args()
-    if args.command == "sync":
-        sync(args.board)
-    elif args.command == "recover-shapes":
-        recover_shapes(args.board)
-    else:
-        if not args.race or not args.destination:
-            ap.error("fetch requires --race and --destination")
-        board = json.loads(Path(args.board).read_text())
-        race = board["races"][args.race]
-        cell = next(c for c in race["cells"] if c.get("arm") == args.arm)
-        fetch(cell["measurement"][args.kind], args.destination)
+    # fetch: an archive an older record (before 2026-12-04) names in R2
+    if not args.race or not args.destination:
+        ap.error("fetch requires --race and --destination")
+    board = json.loads(Path(args.board).read_text())
+    race = board["races"][args.race]
+    cell = next(c for c in race["cells"] if c.get("arm") == args.arm)
+    fetch(cell["measurement"][args.kind], args.destination)
