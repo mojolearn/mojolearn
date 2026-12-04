@@ -5,7 +5,7 @@
 Every public function of `mojolearn.astro` has one file under checks/oracle_fixtures/astro/ (written once, offline,
 by tools/oracle/gen_astro.py from SciPy and float64 closed forms; the file names the reference and its version).
 Each case names the native operation and the words the door (bindings/astro_door.mojo) forms for the public call;
-this check fills the header words from the case's slots exactly as the door's `_words` / `_orbit_words` do, admits a
+this check fills the header words from the case's slots through the door's RUN (`astro_header_*`, astro/astro_run.mojo), admits a
 propagation's output times as the door does (`astro_times_check`), and calls the host column's table entry
 (astro/host/native.mojo `astro_native_operation`, the RUN of `device="cpu"`; the device table runs the same item
 bodies, astro/items.mojo). Every output slot is compared with the case's float32 tolerance and reason; a refusal
@@ -31,6 +31,7 @@ from astro.plan import (
 )
 from astro.host.native import astro_native_operation
 from astro.orbit import astro_times_check
+from astro.astro_run import astro_header_head, astro_header_slot, astro_header_scratch
 
 #: Every public function of mojolearn.astro has a file (the four constants have no native entry).
 comptime ASTRO_ORACLE_FILES = 28
@@ -154,7 +155,7 @@ def _float(name: String) raises -> Int:
 
 def _run_case(c: OracleCase) raises:
     """One case through the table: the operation's words from the case, the header from its slots (the door's
-    `_words`; a propagation's scratch slot as `_orbit_words` sets it), then the comparison."""
+    `astro_header_*` of astro/astro_run.mojo; a propagation's scratch slot as `astro_orbit_words` sets it), then the comparison."""
     var op = _op(c.op)
     var p = List[Int](length=W_LEN, fill=0)
     var f = List[Float64](length=F_LEN, fill=0.0)
@@ -164,23 +165,16 @@ def _run_case(c: OracleCase) raises:
         f[_float(c.float_names[k])] = c.float_values[k]
     var nin = len(c.ins)
     var nout = len(c.outs)
-    p[W_N] = c.items
-    p[W_NIN] = nin
-    p[W_NOUT] = nout
-    p[W_NSCR] = 0
+    astro_header_head(p, c.items, nin, nout)
     var bufs = List[List[Float32]]()
     for s in range(nin):  # small-loop(at most six input slots)
         bufs.append(c.ins[s].words.copy())
-        p[W_CNT + s] = c.ins[s].count
-        p[W_STR + s] = c.ins[s].stride
+        astro_header_slot(p, s, c.ins[s].count, c.ins[s].stride)
     for o in range(nout):  # small-loop(at most six output slots)
         bufs.append(List[Float32](length=max(c.outs[o].count, 1), fill=Float32(0)))
-        p[W_CNT + nin + o] = c.outs[o].count
-        p[W_STR + nin + o] = c.outs[o].stride
+        astro_header_slot(p, nin + o, c.outs[o].count, c.outs[o].stride)
     if astro_is_propagate(op):
-        p[W_NSCR] = ASTRO_WS
-        p[W_CNT + nin + nout] = c.items * ASTRO_WS
-        p[W_STR + nin + nout] = ASTRO_WS
+        astro_header_scratch(p, c.items, nin + nout)
     var a = List[Int]()
     for s in range(len(bufs)):  # small-loop(the call's slots)
         a.append(Int(bufs[s].unsafe_ptr()))
