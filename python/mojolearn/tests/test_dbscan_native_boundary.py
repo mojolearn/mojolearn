@@ -116,12 +116,11 @@ def test_dbscan_legacy_internal_query_keeps_its_direct_upload_route():
 
     model = _model().fit(_x())
     expected = np.asarray(model.predict(_x())).copy()
-    model._resident_holder = None
     # the exact compiled module (on a CPU-only install `binding()` is the `_HostBinding` facade)
     binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
     actual = density._NATIVE(model, "family_xc_dbscan_predict", (binding, _x()), density._NATIVE_CONTEXT)
     np.testing.assert_array_equal(np.asarray(actual), expected)
-    assert model._resident_holder is None
+    assert "_resident_holder" not in vars(model)
 
 
 def test_dbscan_fit_predict_preserves_public_label_storage_alias():
@@ -176,6 +175,7 @@ def test_dbscan_invalid_weight_preserves_early_publication_order():
 def test_dbscan_pickle_drops_residency_and_restores_reusable_public_state():
     model = _model().fit(_x())
     expected = np.asarray(model.predict(_x())).copy()
+    assert "_resident_holder" not in vars(model)
     assert "_resident_holder" not in model.__getstate__()
     restored = copy.deepcopy(model)
     np.testing.assert_array_equal(np.asarray(restored.predict(_x())), expected)

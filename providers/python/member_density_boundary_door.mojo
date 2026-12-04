@@ -27,7 +27,7 @@ refusal; a precomputed X is checked square and non-negative at fit.
   * `density_member_pack` (PACK): the attributes `_dbscan_fit` publishes
     (bindings/dbscan_public_native_pack.mojo: n_iter_, labels_,
     n_features_in_, n_samples_fit_, core_sample_indices_, components_ and
-    _core_labels frozen, input_copied_, a fresh resident holder), through
+    _core_labels frozen, input_copied_), through
     the same publication helper.
   * `density_member_state` (UNPACK): a member state from a fitted model.
 
@@ -52,7 +52,7 @@ from core.member_families import MEMBER_FAMILY_DENSITY
 from bindings.classical_arrays_door import classical_address, classical_c_bytes
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.cluster_keys_unpack import cluster_keys
-from bindings.dbscan_native_boundary_pack import dbscan_array, dbscan_publish, dbscan_fresh_holder
+from bindings.dbscan_native_boundary_pack import dbscan_array, dbscan_publish
 from bindings.dbscan_native_boundary_unpack import DBSCANConnection
 from bindings.dbscan_public_native_unpack import (
     dbscan_fit_settings, dbscan_fit_budget, dbscan_fit_marker, dbscan_predict_components, dbscan_predict_features,
@@ -329,8 +329,6 @@ def density_member_pack(model: PythonObject, fields: PythonObject, context: Pyth
     dbscan_publish(model_fields, "core_sample_indices_", indices, context)
     dbscan_publish(model_fields, "components_", components, context)
     dbscan_publish(model_fields, "_core_labels", core_labels, context)
-    # The class's next predict mints its resident core rows from the new arrays.
-    dbscan_fresh_holder(model)
 
 
 def density_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -557,9 +555,8 @@ def dbscan_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
     _ = source
     _ = _dbscan_pack_views(model, fields, context, plan, call.state, binding, pins, True, settings.metric,
         settings.eps, settings.predicting)
-    # The holder stays in `__dict__` (getstate drops it, setstate re-creates
-    # it); it never holds a resident owner now: the state does.
-    dbscan_fresh_holder(model)
+    # TOMBSTONE: the always-empty `_resident_holder` (DBSCANHolder) deleted by lane typed-core-L4 wave 4d:
+    # the held member state owns the resident core rows. Recoverable at 5315fd0a8f.
 
 
 def _dbscan_hold(model: PythonObject, fields: PythonObject, components: PythonObject, binding: PythonObject,

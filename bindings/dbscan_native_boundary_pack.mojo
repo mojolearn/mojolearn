@@ -1,27 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # DBSCAN boundary, PACK side: public output arrays, fitted-field
-# publication (with the admission of a replaced owner), the fresh resident
-# holder of a fit (the resident core rows' mint and predict's labels moved
+# publication (with the admission of a replaced owner) (the resident core rows' mint and predict's labels moved
 # to the density member, lane typed-core-L4 wave 4c).
 # UNPACK is bindings/dbscan_native_boundary_unpack.mojo. (The two were
 # bindings/dbscan_native_boundary_door.mojo.)
 from std.python import PythonObject
-from bindings.py_balanced import py_fields, py_get, py_setitem
+from bindings.py_balanced import py_get, py_setitem
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.classical_arrays_door import classical_wrap_layout
 from bindings.native_array_storage_door import native_array_zeros
 from core.native_array_layout import NativeArrayLayout, native_array_code
-from bindings.dbscan_native_boundary_unpack import dbscan_holder_admit, dbscan_holder_empty, dbscan_release
 
 
-def dbscan_fresh_holder(model: PythonObject) raises:
-    dbscan_release(model)
-    var fields = py_fields(model)
-    lifecycle_admit_fields(fields)
-    # A release can let another Python thread replace the namespace/holder.
-    dbscan_holder_admit(py_get(fields, "_resident_holder"))
-    py_setitem(fields, "_resident_holder", dbscan_holder_empty())
+# TOMBSTONE: `dbscan_fresh_holder` deleted by lane typed-core-L4 wave 4d (the `_resident_holder` is gone).
+# Restore: code recoverable at 5315fd0a8f.
 
 
 def dbscan_publish(fields: PythonObject, name: String, value: PythonObject, context: PythonObject) raises:

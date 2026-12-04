@@ -225,9 +225,8 @@ class DBSCAN(_NumericModeMixin):
         """Fit and return ``labels_``; see :meth:`fit`."""
         return _NATIVE(self, "family_density_dbscan_fit_predict", (X, y, sample_weight), _NATIVE_CONTEXT)
 
-    # The core rows of a `prediction_data=True` fit stay on the device under
-    # a typed owner pinned by `_resident_holder`; no Python `__del__`.
-    # Its native destructor releases after the final active prediction pin.
+    # The core rows of a `prediction_data=True` fit stay on the device in the
+    # held native member state; no Python `__del__`.
     def __getstate__(self):
         """A pickle or a deepcopy carries no device handle (the integer is
         meaningful only in the process that minted it); the copy uploads its

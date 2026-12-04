@@ -12,19 +12,13 @@ import mojolearn as ml
 
 
 def _resident_model(family):
-    if family == "kde":
-        x = np.array([[1, 2], [3, 4], [5, 6]], dtype=np.float32)
-        model = ml.KernelDensity(bandwidth=0.75, numeric_mode="identical").fit(x)
-        model.score_samples(x)
-        field, parameter, replacement = "_resident", "bandwidth", 1.25
-    else:
-        x = np.array([[0, 0], [0.1, 0], [2, 2], [2.1, 2], [10, 10]], dtype=np.float32)
-        model = ml.DBSCAN(
-            eps=0.25, min_samples=2, algorithm="brute", prediction_data=True,
-            numeric_mode="identical",
-        ).fit(x)
-        model.predict(x)
-        field, parameter, replacement = "_resident_holder", "eps", 0.5
+    # DBSCAN left this list in lane typed-core-L4 wave 4d: its resident core rows live in the held
+    # member state, and the model keeps no `_resident_holder` field.
+    assert family == "kde"
+    x = np.array([[1, 2], [3, 4], [5, 6]], dtype=np.float32)
+    model = ml.KernelDensity(bandwidth=0.75, numeric_mode="identical").fit(x)
+    model.score_samples(x)
+    field, parameter, replacement = "_resident", "bandwidth", 1.25
     owner = vars(model).get(field)
     if owner is None:
         pytest.skip(f"{family} resident owner requires a resident-capable installed image")
@@ -32,7 +26,7 @@ def _resident_model(family):
     return model, owner, field, parameter, replacement
 
 
-@pytest.mark.parametrize("family", ["kde", "dbscan"])
+@pytest.mark.parametrize("family", ["kde"])
 def test_full_reset_accepts_registered_native_field_owner(family):
     model, owner, field, parameter, replacement = _resident_model(family)
     assert model.set_params(**{parameter: replacement}) is model
@@ -41,7 +35,7 @@ def test_full_reset_accepts_registered_native_field_owner(family):
     assert vars(model).get("n_features_in_") is None
 
 
-@pytest.mark.parametrize("family", ["kde", "dbscan"])
+@pytest.mark.parametrize("family", ["kde"])
 def test_linear_reset_traverses_nested_registered_native_owner(family):
     model, owner, _, _, _ = _resident_model(family)
     linear = ml.Ridge(alpha=1.0)

@@ -17,7 +17,6 @@ from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord
 from std.sys.compile import is_defined
 from bindings.classical_cluster_door import classical_cluster_c
 from bindings.kde_native_boundary_unpack import KDEResidentOwner, kde_resident_owner_pins
-from bindings.dbscan_native_boundary_unpack import DBSCANHolder, dbscan_holder_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.agglo_native_boundary_door import AggloReferenceOwner, AggloHolder, agglo_reference_owner_pins, agglo_holder_pins
 from bindings.kde_admission_boundary_unpack import KDEAdmissionOwner
@@ -71,16 +70,8 @@ def register_KDEAdmissionOwner(mut module: PythonModuleBuilder) raises:
 # the density member state owns DBSCAN's resident core rows). Recoverable at 1d40b36423.
 
 
-def register_DBSCANHolder(mut module: PythonModuleBuilder) raises:
-    var existing = PythonObject(None)
-    try:
-        existing = lookup_py_type_object[DBSCANHolder]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[DBSCANHolder]("_DBSCANHolder")
-        return
-    py_type_attach(module.module, "_DBSCANHolder", existing)
+# TOMBSTONE: register_DBSCANHolder (and its owner-type registration) deleted by lane typed-core-L4 wave 4d
+# (the model's `_resident_holder` is gone). Recoverable at 5315fd0a8f.
 
 
 def register_AggloReferenceOwner(mut module: PythonModuleBuilder) raises:
@@ -114,7 +105,6 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
         register_hdbscan_query_record(module)
         register_KDEResidentOwner(module)
         register_KDEAdmissionOwner(module)
-        register_DBSCANHolder(module)
         register_AggloReferenceOwner(module)
         register_AggloHolder(module)
         module.def_py_c_function(classical_cluster_c, "family_cluster_native_call")
@@ -126,7 +116,6 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
         # them in finalize(); see bindings/native_owner_registry.mojo).
         var published = module.finalize()
         register_native_owner_type[KDEResidentOwner](published, kde_resident_owner_pins)
-        register_native_owner_type[DBSCANHolder](published, dbscan_holder_pins)
         register_native_owner_type[AggloReferenceOwner](published, agglo_reference_owner_pins)
         register_native_owner_type[AggloHolder](published, agglo_holder_pins)
         return published

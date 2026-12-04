@@ -17,8 +17,7 @@ MEMBER-ABI-V2.md; RUN: core/kmeans_member.mojo.
     feature count, in the door's order.
   * `kmeans_member_pack` (PACK): the fitted attributes the estimator's own
     fit writes (cluster_centers_ frozen, labels_, inertia_, n_iter_,
-    sum_scale_, weight_scale_, n_features_in_) and the release of its
-    resident holder, from the member state's blocks.
+    sum_scale_, weight_scale_, n_features_in_), from the member state's blocks.
   * `kmeans_member_state` (UNPACK): a member state from a fitted KMeans.
 
 SERIAL BY NATURE: one member's admission or publication (a few record reads
@@ -146,8 +145,8 @@ def kmeans_member_pack(model: PythonObject, fields: PythonObject, context: Pytho
     plan: MemberPlan, state: Int) raises:
     """PACK: write the fitted attributes of state `state` into `model`, as
     the estimator's own fit does (bindings/kmeans_native_pack.mojo
-    `_kmeans_fit`: the same names, frozen centers, the resident holder
-    released so the next query uploads the new centers once)."""
+    `_kmeans_fit`: the same names, frozen centers; the held state owns
+    the resident centers)."""
     classical_connect_numpy(context)
     var nk = cluster_keys()
     var call = MemberCall(plan.route, state)
@@ -179,8 +178,8 @@ def kmeans_member_pack(model: PythonObject, fields: PythonObject, context: Pytho
     py_setitem(fields, nk[].k_sum_scale_, PythonObject(sum_scale))
     py_setitem(fields, nk[].k_weight_scale_, PythonObject(weight_scale))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    # The estimator's own `_kmeans_release`: the last fit's resident centers go.
-    py_setitem(fields, "_resident_holder", PythonObject(None))
+    # TOMBSTONE: the `_resident_holder = None` write (the old `_kmeans_release`) deleted by lane
+    # typed-core-L4 wave 4d: the held member state owns the resident centers; nothing reads the field.
 
 
 def kmeans_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
