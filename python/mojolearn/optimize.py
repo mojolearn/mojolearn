@@ -363,6 +363,6 @@ def minimize(fun, x0, args=(), method="L-BFGS-B", jac=None, bounds=None, tol=Non
     >>> many.x.shape
     (256, 2)
     """
-    return _DOOR(3, (OptimizeResult(), fun, x0, args, method, jac, bounds, tol, options, numeric_mode, device,
-                     constraints),
+    return _DOOR(3, (OptimizeResult(), fun, x0, args, method, jac, bounds, tol, options, constraints, numeric_mode,
+                     device),
                  _CONTEXT)

@@ -55,6 +55,7 @@ from bindings.admitted_input_run import _typed_kind
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_common_unpack import family_repr, family_type_name, family_is_str
+from bindings.family_raw_attr_pack import family_raw_get_or
 from bindings.linalg_keys_unpack import linalg_keys
 from core.function_device import function_device_default
 from providers.python.function_device_boundary_door import function_device_admit
@@ -1075,14 +1076,31 @@ def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
         if (len(A.shape) != 1 and len(A.shape) != 2) or A.shape[len(A.shape) - 1] != n:
             raise Error("ValueError: " + where + ": constraint A must have shape (k, " + String(n) + ") or ("
                         + String(n) + ",)")
-        var bv = _opt_admit(py_item(c, PythonObject("b")), "<f4", "constraint b", where, context)
-        var bcount = 1
-        for t in range(len(bv.shape)):  # admission: the axes of b
-            bcount *= bv.shape[t]
-        if bcount != rows:
-            raise Error("ValueError: " + where + ": constraint b must have " + String(rows) + " entries")
+        # lane verify-fix (2026-12-04): b may be a scalar (a Python or NumPy number, or a 0-d array) for a one-row A,
+        # as this docstring and scipy's dict convention state; `_opt_admit` takes ranks 1 to 3 only, so a scalar b
+        # was refused ("constraint b must have 1 to 3 dimensions, got 0": lane fn-optimize-minimize-slsqp)
+        var bsrc = py_item(c, PythonObject("b"))
+        var b_ndim = family_raw_get_or(bsrc, "ndim", PythonObject(None))
+        var b_scalar = py_type(bsrc) is bt.float or py_type(bsrc) is bt.int
+        if b_ndim is not None and not b_scalar:
+            b_scalar = Int(py=b_ndim) == 0
+        var bvals = List[Float32]()
+        if b_scalar:
+            if rows != 1:
+                raise Error("ValueError: " + where + ": constraint b must have " + String(rows) + " entries")
+            bvals.append(Float32(_opt_real(bsrc, "constraint b", where, context)))
+        else:
+            var bv = _opt_admit(bsrc, "<f4", "constraint b", where, context)
+            var bcount = 1
+            for t in range(len(bv.shape)):  # admission: the axes of b
+                bcount *= bv.shape[t]
+            if bcount != rows:
+                raise Error("ValueError: " + where + ": constraint b must have " + String(rows) + " entries")
+            var bvp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=bv.addr)
+            for r in range(rows):  # admission: one constraint's right-hand sides
+                bvals.append(bvp[r])
+            _ = bv^
         var ap = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=A.addr)
-        var bp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=bv.addr)
         for r in range(rows):  # admission: copy one constraint's rows into the block
             for j in range(n):  # admission: one row's coefficients
                 if kind == "eq":
@@ -1090,13 +1108,12 @@ def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
                 else:
                     ineq.append(ap[r * n + j])
             if kind == "eq":
-                eq.append(bp[r])
+                eq.append(bvals[r])
                 meq += 1
             else:
-                ineq.append(bp[r])
+                ineq.append(bvals[r])
                 mineq += 1
         _ = A^
-        _ = bv^
     var block = eq^
     block.extend(ineq^)
     var lb = List[Float32](length=n, fill=Float32(-1.0e30))
@@ -1131,7 +1148,7 @@ def _min_status(code: Int, lbfgs: Bool) -> Int:
 
 
 def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """args: result, fun, x0, args, method, jac, bounds, tol, options, numeric_mode, device."""
+    """args: result, fun, x0, args, method, jac, bounds, tol, options, constraints, numeric_mode, device."""
     var where = _where("minimize")
     var kind = _min_objective(args[1], where)
     var method = _opt_str(args[4], "method", where)
@@ -1147,7 +1164,10 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
         if py_type(jac) is not b.bool or not Bool(py=jac) or not lbfgs:
             raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B, SLSQP): the objectives' "
                         + "analytic gradients are used; a Python function is never called during the solve")
-    var cons = args[11] if len(args) > 11 else PythonObject(None)
+    # lane verify-fix (2026-12-04): `constraints` sits before numeric_mode and device, which `_provider` reads as the
+    # last two items; it was appended after them (nf-leftovers-2), so every minimize read `device` as the
+    # constraints' () and refused ("device must be 'gpu', 'cpu' or None, got ()")
+    var cons = args[9]
     if not slsqp and args[6] is not None:
         raise Error("NotImplementedError: " + where + ": bounds are available with method='SLSQP'; without them "
                     + "L-BFGS-B is L-BFGS")

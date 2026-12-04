@@ -28,6 +28,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setattr, py_setite
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.prep_native_estimator_door import prep_entry_call
+from bindings.label_admission_native_pack import classifier_label_list
 from bindings.conformal_unpack import (
     ConfVec, conf_none, conf_vec, conf_mat, conf_same, conf_levels, conf_level_one, conf_float, conf_int, conf_flag,
     conf_choice,
@@ -266,7 +267,12 @@ def scr_predict(args: PythonObject, context: PythonObject) raises -> PythonObjec
 
 def class_codes_of(est: PythonObject, y: ConfVec, who: String, context: PythonObject) raises -> List[Float64]:
     """y's labels as column indices of the estimator's `classes_` (numeric, ascending, distinct)."""
-    var classes = conf_vec(family_raw_get(est, "classes_"), who, "the estimator's classes_", context)
+    # a classifier's classes_ is a ClassLabels (python/mojolearn/_labels.py: a slots-only list subclass), which the
+    # sequence admission refuses as an unknown container ("inputs must contain numeric scalars"); it is read as the
+    # plain list its items are, copied once by list's own copy (lane verify-fix, 2026-12-04: every
+    # SplitConformalClassifier.conformalize refused; lane fn-conformal-split-estimators, test_conformal_estimators)
+    var classes = conf_vec(classifier_label_list(family_raw_get(est, "classes_"), context), who,
+                           "the estimator's classes_", context)
     var cp = classes.ptr()
     var k_classes = classes.n
     for k in range(1, k_classes):  # small-loop(classes: a fitted classifier's few labels)

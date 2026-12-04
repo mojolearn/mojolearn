@@ -94,6 +94,11 @@ class RandomSurvivalForest(CheckMixin):
     True
     """
 
+    # `device=` runs the forest on the GPU or the CPU from one fitted state held in the instance dictionary (the
+    # node arrays and the curves), so `check` hands that state to its other-device twin (_check_both.py `on_device`;
+    # lane verify-fix, 2026-12-04: without it `check` looked for a save, and check-generic-survx read NOT RUN)
+    _mojolearn_device = True
+
     def __init__(self, n_estimators=100, *, max_depth=None, min_samples_split=6, min_samples_leaf=3,
                  max_features="sqrt", bootstrap=True, max_samples=None, random_state=None, n_bins=128,
                  max_leaf_nodes=None, min_impurity_decrease=0.0, device=None):
