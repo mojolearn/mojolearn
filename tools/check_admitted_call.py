@@ -176,7 +176,6 @@ DEBT = {
     'bindings/dict_learning_native_unpack.mojo': {'cpython': 1},
     'bindings/embedding_layer_native_door.mojo': {'native_loaded_module': 2},
     'bindings/entry/dev_verifier_repairs.mojo': {'import_module': 2},
-    'bindings/fa_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/family_common_pack.mojo': {'cpython': 3},
     'bindings/family_common_unpack.mojo': {'native_loaded_module': 2},
     'bindings/family_raw_attr_pack.mojo': {'cpython': 2},
@@ -223,7 +222,6 @@ DEBT = {
     'bindings/host_solver_index_unpack.mojo': {'native_loaded_module': 1},
     'bindings/host_sparse_native_door.mojo': {'cpython': 4, 'native_loaded_module': 1},
     'bindings/host_tree_native_door.mojo': {'cpython': 1, 'import_module': 2},
-    'bindings/ica_native_unpack.mojo': {'native_loaded_module': 2},
     'bindings/jl_native_pack.mojo': {'cpython': 1},
     'bindings/kernel_methods_boundary_pack.mojo': {'native_loaded_module': 1},
     'bindings/kernel_methods_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
@@ -260,7 +258,7 @@ DEBT = {
     'bindings/logistic_query_boundary_pack.mojo': {'cpython': 1},
     'bindings/logistic_query_boundary_unpack.mojo': {'cpython': 1},
     'bindings/lr_schedule_block_door.mojo': {'cpython': 3},
-    'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 6},
+    'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 5},  # -1: `_lle_fit` deleted (wave 4h)
     'bindings/mani_kit_door.mojo': {'native_loaded_module': 2},
     'bindings/mani_tsne_native_unpack.mojo': {'native_loaded_module': 2},
     'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 7},
@@ -540,12 +538,16 @@ DEBT = {
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
+<<<<<<< HEAD
     # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
     # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
     # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
     # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
     'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
     'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 5},
+=======
+    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 7},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h)
+>>>>>>> origin/lane/typed-core-L5
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/neighbors_public_lifecycle_pyapi_door.mojo': {'native_loaded_module': 1},

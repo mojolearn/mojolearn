@@ -472,6 +472,48 @@ comptime MEMBER_SEEDS_LENT = 274877906944
 #: F32), borrowed for the fit only: no copy into the words. 0 (the default):
 #: the preference is the NEW data words.
 comptime MEMBER_PREF_LENT = 549755813888
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (with any bit above):
+#: X is the dense copy of a SPARSE input (the caller densified it, as the
+#: estimator's public door does). A member whose door routes a sparse input
+#: differently takes that route (the random projections: no fused fit, the
+#: plain product). 0 (the default): X was given dense; nothing changes.
+comptime MEMBER_X_FROM_SPARSE = 16  # 8 is MEMBER_X_F_ORDER (lane L1)
+#: `call.flags` of MEMBER_OP_TRANSFORM (lane typed-core-L5, wave 4b; L5 owns
+#: 256 and 512): X is NOT read; `dst` receives the fitted state's DERIVED
+#: matrix numbered `call.block`, as the kind documents it (FactorAnalysis: 1
+#: get_covariance, 2 get_precision, each n_features_in_ x n_features_in_).
+#: 0 (the default, every existing caller): an ordinary transform of X.
+comptime MEMBER_DERIVED = 256
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L5,
+#: wave 4c): the caller's admission already found X finite, so the member's
+#: entry does not test it again (NMF: the public door's `not admitted.finite`
+#: test word). 0 (the default, every existing caller): the member tests X as
+#: it does today.
+comptime MEMBER_X_FINITE = 512
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L5,
+#: wave 4d; L5 owns 4194304 and 8388608): X is a SciPy-layout CSR, never
+#: densified: `call.x.data` is the address of the caller's CSR request block
+#: (core/tsvd_csr_api.mojo, TSVD_CSR_WORDS Int words: ptr, idx, val, nnz; the
+#: member writes the route words 4..7 of that block), `call.x.rows` x
+#: `call.x.cols` the CSR's shape, `dtype` MEMBER_F32. The caller has decided
+#: the sparse route applies (a kind documents its rule, PCA:
+#: core/decomposition_member.mojo `pca_csr_plan`). 0 (the default, every
+#: existing caller): X is a dense view.
+comptime MEMBER_X_CSR = 4194304
+#: `call.flags` of MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM (lane
+#: typed-core-L5, wave 4d): the state's blocks are PUBLIC VIEWS a user may
+#: have written in place since the last call, so the kind re-tests them
+#: where its public door tested the public arrays on every call (PCA
+#: whitening: components_ and mean_ finite, singular_values_ and
+#: explained_variance_ finite and nonnegative). 0 (the default, every
+#: existing caller): the state is trusted as fitted or imported.
+comptime MEMBER_STATE_UNTESTED = 8388608
+#: Flag bit 2^32 (4294967296) is taken, family-local: core/xdecomp_member.mojo `XDECOMP_CODER_LENT` (SparseCoder's
+#: lent dictionary, lane typed-core-L5 wave 4h). Do not reuse it. Bit 2^33 (8589934592) likewise:
+#: core/xdecomp_member.mojo `XDECOMP_MDS_INIT_LENT` (MDS's lent init array, wave 4h).
+#: Bits 2^51 .. 2^55 likewise, family-local (lane typed-core-L5, wave 4i): core/manifold_member.mojo
+#: `MANIFOLD_FIT_IVF`, `MANIFOLD_FIT_CURVE`, `MANIFOLD_Y_CODES`, `MANIFOLD_FIT_GRAPH`, `MANIFOLD_DST_ZEROED` (UMAP's
+#: public door). Next free: 2^56.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
@@ -574,6 +616,9 @@ struct MemberCall(Movable):
     var column_index: MemberMatrix
     # MEMBER_OP_NEW: the member's hyperparameters as Float64 words, in the
     # order the family documents beside its entry (address, count).
+    # MEMBER_OP_TRANSFORM (wave 4c): param_count 0 (the default) runs with the
+    # state's NEW words; a kind that documents it (NMF) runs this one call
+    # with the words given here (the caller's current settings).
     var params: Int
     var param_count: Int
     var flags: Int

@@ -9,6 +9,7 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.sequential_description_unpack import sequential_fields
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
+from bindings.member_held_view_door import member_held_drop
 
 
 from bindings.pca_metadata_unpack import (
@@ -72,6 +73,8 @@ def pca_set_params(model: PythonObject, values: PythonObject, context: PythonObj
             decomp_device_admit(values[key], context)
         py_setitem(current, key, values[key])
     decomp_route_clear(model)
+    # the fitted attributes are reset below: the held member state is no longer the model's (lane typed-core-L5)
+    member_held_drop(model)
     var fields = sequential_fields(model)
     var stored = py_call(b[].t_list, fields.values())
     for k in range(len(stored)):  # driver-loop: over owned values before resetting the estimator dictionary

@@ -33,9 +33,19 @@ from bindings.pca_descriptor_boundary_door import pca_route, PCA_PROVIDER_PINS
 from bindings.decomp_device_route_door import DecompRoute, decomp_route_expected_vendor
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
 from bindings.tsvd_descriptor_boundary_door import tsvd_connect, tsvd_provider
-from bindings.tsvd_native_door import _route as tsvd_route, _decomp as tsvd_decomp, _algorithm as tsvd_algorithm
-from bindings.tsvd_native_door import _int as tsvd_int, _f32 as tsvd_f32, _address as tsvd_address
-from bindings.tsvd_native_door import _host_only as tsvd_host_only
+from bindings.tsvd_route_unpack import _route as tsvd_route, _decomp as tsvd_decomp, _algorithm as tsvd_algorithm
+from bindings.tsvd_route_unpack import _int as tsvd_int, _f32 as tsvd_f32, _address as tsvd_address
+from bindings.tsvd_route_unpack import _host_only as tsvd_host_only
+from bindings.tsvd_route_unpack import _attr as tsvd_attr
+from bindings.tsvd_keys_unpack import tsvd_keys
+from bindings.py_balanced import py_fields, py_contains
+from bindings.decomp_inputs_unpack import decomp_admit, decomp_input_copied
+from bindings.decomp_csr_door import decomp_csr_capable
+from x_decomp.tsvd_run import (
+    _too_small as tsvd_too_small, tsvd_component_count, tsvd_normalizer_check, tsvd_fold_route, tsvd_csr_fit_route,
+    tsvd_check_features, tsvd_check_components,
+)
+from core.decomposition_member import DECOMP_KIND_TSVD
 from bindings.tsvd_owner_boundary_unpack import tsvd_owner_drop
 from x_decomp.tsvd_run import tsvd_tol_refuse, tsvd_algorithm_code, TSVD_ALGO_RANDOMIZED, TSVD_QFIX_BIT
 from providers.python.pca_fit_scalar_pyapi_unpack import PCAFitScalar
@@ -66,6 +76,44 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64,
 )
+# The public PCA door (wave 4e, lane typed-core-L5): the old door's UNPACK pieces and the view hold.
+from std.python._cpython import GILReleased
+from core.member_abi import (
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_FINITE, MEMBER_X_CSR,
+    MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_I64, member_resolve_family,
+)
+from core.member_families import MEMBER_FAMILY_DECOMPOSITION
+from core.decomposition_member import DECOMP_PARAM_COUNT, DECOMP_SOLVER_AUTO
+from core.decomposition_member import pca_csr_exact, pca_csr_plan
+from core.decomp_csr_impl import csr_rows_ascending
+from core.device_route import DEVICE_CPU
+from core.native_array_layout import NativeArrayLayout
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view_keep, member_held_view, member_held_route_plan,
+)
+from bindings.member_view_array_pack import member_view_array
+from bindings.native_loaded_module_door import NativeModules
+from providers.python.array_layout_boundary_unpack import native_shape_unpack
+from providers.python.array_layout_boundary_pack import native_shape_pack
+from bindings.sequential_admission_door import sequential_admit_value
+from bindings.pca_exact_run import pca_too_small
+from bindings.pca_fit_run import (
+    pca_fit_route as pca_fit_solver_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count,
+    pca_check_oversamples, pca_check_solver_caps, PCA_KIND_COUNT, PCA_KIND_FRACTION, PCA_KIND_MLE, PCA_KEEP_COUNT,
+    PCA_KEEP_FRACTION,
+)
+from x_decomp.pca_descriptor_boundary_run import pca_mode
+from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
+from providers.python.pca_fit_scalar_pyapi_unpack import pca_fit_scalar_capture
+from providers.python.pca_fit_model_pyapi_unpack import pca_fit_route as pca_fit_estimator_route
+from providers.python.pca_fit_model_pyapi_pack import pca_fit_fields
+from providers.python.pca_model_pyapi_unpack import pca_query_admitted
+from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
+from bindings.host_sparse_native_door import host_sparse_format
+from bindings.pca_csr_fit_door import pca_csr_eligible, pca_csr_connection, pca_csr_query_connection
+from bindings.admitted_input_unpack import admit_x_unrecorded, AdmittedX
+from bindings.device_rows_door import door_is_device_rows
+from bindings.classical_validate_run import classical_check_width
 
 
 
@@ -167,6 +215,25 @@ def _randomized_words(fields: PythonObject, power_name: String, context: PythonO
         words[8] = Float64(Int(py=py_call(py_item(b[].t_int.__dict__, "__and__"), seed, PythonObject(0xFFFFFFFF))))
 
 
+def _pca_member_route(held: DecompRoute, connection: Int, capabilities: Int, context: PythonObject,
+    strict: Bool) raises -> DeviceRoute:
+    """The PCA member's route from the estimator's PCA connection: `entry` its native entry, `flags` its
+    PCA_CAP_* word, and THE RESIDENT ROUTE (`_fold_route`). `strict` False (the public door, lane typed-core-L5
+    wave 4e): an unreadable fold table leaves the route without its fold entry, as the old public door fitted and
+    transformed every plain X without reading that table."""
+    var route = _route_of(held, pca_vendor_code(pca_vendor(connection)))
+    route.entry = EntryRef(pca_driver(connection).entry, entry_ref_word(route.mode, route.vendor, PCA_NATIVE_COUNT))
+    route.flags = capabilities
+    if strict:
+        _fold_route(context, route, DECOMP_FOLD_PCA)
+    else:
+        try:
+            _fold_route(context, route, DECOMP_FOLD_PCA)
+        except ignored:
+            pass  # `_fold_route` writes the route only after both entries are read
+    return route^
+
+
 def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
     var nk = pca_keys()
     var b = builtin_types()
@@ -214,11 +281,7 @@ def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     if solver == "full" and (capabilities & PCA_CAP_FULL) == 0:
         raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs the dense arm and this build of "
                     + "_mojolearn_decomp does not export it; rebuild it with bindings/build_decomp.sh")
-    var vendor = pca_vendor_code(pca_vendor(connection))
-    var route = _route_of(held, vendor)
-    route.entry = EntryRef(pca_driver(connection).entry, entry_ref_word(route.mode, route.vendor, PCA_NATIVE_COUNT))
-    route.flags = capabilities
-    _fold_route(context, route, DECOMP_FOLD_PCA)
+    var route = _pca_member_route(held, connection, capabilities, context, True)
     if randomized:
         # Lane vdf-scope-neural6: the randomized fit takes its fold in the x_decomp store; the estimators image's
         # randomized driver reads that process-wide pool (x_decomp/resident.mojo X_DECOMP_POOL) in place.
@@ -226,6 +289,47 @@ def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     owner.plan.route = route
     owner.plan.params = words^
     owner.pins = Python.tuple(PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection], mode)
+
+
+def _tsvd_member_route(held: DecompRoute, extra: Int, randomized: Bool, context: PythonObject,
+    strict: Bool) raises -> DeviceRoute:
+    """The TruncatedSVD member's route (moved out of `_tsvd_admit`, lane typed-core-L5 wave 4f): `entry` the
+    estimators image's TSVD driver, `second` the x_decomp image's (`extra`: randomized, TSQR and the CSR routes),
+    the FUSED / RESIDENT / TSQR / RANDOMIZED flags from the two capability words, THE RESIDENT ROUTE
+    (`_fold_route`) and, for a randomized fit, the x_decomp store. `strict` False (the public door): an
+    unreadable fold table leaves the route without its fold entry, as for PCA."""
+    var route = _route_of(held, tsvd_vendor(held.connection))
+    route.entry = EntryRef(tsvd_driver(held.connection).entry,
+        entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
+    var held_caps = tsvd_capabilities(held.connection)
+    var flags = DECOMP_ROUTE_FUSED if (held_caps & TSVD_CAP_FUSED) != 0 else 0
+    if (held_caps & TSVD_CAP_RESIDENT) != 0:
+        flags |= DECOMP_ROUTE_RESIDENT
+    if extra >= 0:
+        route.second = EntryRef(tsvd_driver(extra).entry, entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
+        route.has_second = True
+        var qfix = 0
+        try:
+            qfix = tsvd_qfix(extra)
+        except ignored:
+            # The door treats an unavailable flag entry as zero (the Gram fit).
+            qfix = 0
+        var second = tsvd_capabilities(extra)
+        if (qfix & TSVD_QFIX_BIT) != 0:
+            flags |= DECOMP_ROUTE_TSQR if (second & TSVD_CAP_TSQR) != 0 else DECOMP_ROUTE_TSQR_MISSING
+        if (second & TSVD_CAP_RANDOMIZED) != 0:
+            flags |= DECOMP_ROUTE_RANDOMIZED
+    route.flags = flags
+    if strict:
+        _fold_route(context, route, DECOMP_FOLD_TSVD)
+    else:
+        try:
+            _fold_route(context, route, DECOMP_FOLD_TSVD)
+        except ignored:
+            pass  # `_fold_route` writes the route only after both entries are read
+    if randomized and (route.flags & DECOMP_ROUTE_RANDOMIZED) != 0:
+        _xd_store_route(context, "tsvd_decomp_store", route)
+    return route^
 
 
 def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
@@ -257,32 +361,7 @@ def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject
                 raise Error(String(decomp))
             extra = tsvd_connect(decomp, held.mode, decomp_route_expected_vendor(held.device, context))
         _randomized_words(fields, "n_iter", context, words)
-    var route = _route_of(held, tsvd_vendor(held.connection))
-    route.entry = EntryRef(tsvd_driver(held.connection).entry,
-        entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
-    var held_caps = tsvd_capabilities(held.connection)
-    var flags = DECOMP_ROUTE_FUSED if (held_caps & TSVD_CAP_FUSED) != 0 else 0
-    if (held_caps & TSVD_CAP_RESIDENT) != 0:
-        flags |= DECOMP_ROUTE_RESIDENT
-    if extra >= 0:
-        route.second = EntryRef(tsvd_driver(extra).entry, entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
-        route.has_second = True
-        var qfix = 0
-        try:
-            qfix = tsvd_qfix(extra)
-        except ignored:
-            # The door treats an unavailable flag entry as zero (the Gram fit).
-            qfix = 0
-        var second = tsvd_capabilities(extra)
-        if (qfix & TSVD_QFIX_BIT) != 0:
-            flags |= DECOMP_ROUTE_TSQR if (second & TSVD_CAP_TSQR) != 0 else DECOMP_ROUTE_TSQR_MISSING
-        if (second & TSVD_CAP_RANDOMIZED) != 0:
-            flags |= DECOMP_ROUTE_RANDOMIZED
-    route.flags = flags
-    _fold_route(context, route, DECOMP_FOLD_TSVD)
-    if randomized and (flags & DECOMP_ROUTE_RANDOMIZED) != 0:
-        _xd_store_route(context, "tsvd_decomp_store", route)
-    owner.plan.route = route
+    owner.plan.route = _tsvd_member_route(held, extra, randomized, context, True)
     owner.plan.params = words^
     # The connections' images, as the door's provider pins hold them.
     owner.pins = Python.tuple(tsvd_provider(held.connection), tsvd_provider(extra) if extra >= 0 else PythonObject(None))
@@ -425,3 +504,844 @@ def decomposition_member_state(model: PythonObject, fields: PythonObject, contex
         raise error
     _ = len(scalars)
     return call.state
+
+
+# ---------------------------------------------------------------- THE PUBLIC DOOR: PCA (lane typed-core-L5, wave 4e)
+# UNPACK -> member_call -> PACK over the decomposition member with the view hold (as NMF, FastICA, FactorAnalysis in
+# member_xdecomp_boundary_door.mojo). The old door (bindings/pca_fit_native_door.mojo `pca_fit_operation`,
+# bindings/pca_query_native_unpack.mojo `pca_query_operation` / `_pca_csr_query`, bindings/pca_csr_fit_door.mojo
+# `pca_csr_fit` / `_pca_csr_publish`; deleted here, recoverable at 73fa5f3076) is kept stage by stage: its
+# admissions, refusals and their order, its scalar snapshots, its routes (dense, CSR, the DeviceRows fold), its
+# outputs and its attribute writes. The member runs the same requests on the same entries: the dense entry is the
+# connection's PCA driver (`route.entry`), the CSR entry the decomposition image's TruncatedSVD connection
+# (`route.second`, per CSR call as before), the fold entry the identical base image's `pca_fold_native_v1`
+# (`route.fourth`: the same function and store the door's `pca_fold_connection` capsule reached,
+# core/pca_native_fold.mojo:96-108 and core/mojolearn_run.mojo:110-114).
+#
+# Blocks (recipe step 1): components_ -> DECOMP_BLOCK_COMPONENTS, mean_ -> DECOMP_BLOCK_MEAN, explained_variance_
+# -> DECOMP_BLOCK_VARIANCE, explained_variance_ratio_ -> DECOMP_BLOCK_RATIO, singular_values_ ->
+# DECOMP_BLOCK_SINGULAR: all five are views. Compared per call: components_, mean_, explained_variance_,
+# singular_values_ (what the old door read by address: the first two every call, the last two when whitening).
+# Words compared: whiten, n_samples_, n_features_in_, n_components_ (the query admission's decoded words, which the
+# old door read per call), so a changed whiten or fitted count imports once with the current words.
+
+# TOMBSTONE: pca_input_snapshot (PCA's own X admission: a zero-filled cast destination and its own cast/scan call; its refusals were admit_x's wording with est PCA) deleted 2026-11-08 by lane a3-admit-decomp-prep-metrics; code recoverable at f7d10d2b09.
+# Restore: experiments/removed/A3_ADMISSION_HELPERS.patch. PCA reads
+# bindings/decomp_inputs.mojo decomp_admit (admit_x_unrecorded).
+# (Moved here verbatim from providers/python/pca_input_pyapi_unpack.mojo, deleted by lane typed-core-L5 wave 4e with
+# its `pca_state_snapshot`, recoverable at 73fa5f3076: the member re-tests the whitened state, MEMBER_STATE_UNTESTED.)
+
+
+def _pca_output(shape: PythonObject, context: PythonObject) raises -> PythonObject:
+    """A query's float32 output from NumPy's own allocation (`ndarray(shape, dtype)`: C order, owned, writable),
+    its words uninitialised: the member writes every word before the door returns it (moved from
+    bindings/pca_query_native_unpack.mojo, fix-classical-infer-xq)."""
+    var nk = pca_keys()
+    var dtype = py_item(context, nk[].k_float32)
+    var mods = NativeModules()
+    var layout = NativeArrayLayout(native_shape_unpack(shape), Int(py=dtype.itemsize))
+    var packed_shape = native_shape_pack(layout.shape)
+    var result = py_call(py_item(context, nk[].k_ndarray), packed_shape, dtype=dtype)
+    mods.released()
+    return result^
+
+
+def _pca_new_plan(held: DecompRoute, connection: Int, context: PythonObject) raises -> MemberPlan:
+    """The member plan of the estimator's PCA connection, resolved ONCE (the caller first asks the held owner)."""
+    var owner = MemberOwner()
+    owner.plan.route = _pca_member_route(held, connection, pca_capabilities(connection), context, False)
+    var plan = owner.plan.copy()
+    plan.family = MEMBER_FAMILY_DECOMPOSITION
+    plan.kind = DECOMP_KIND_PCA
+    plan.member = member_resolve_family(MEMBER_FAMILY_DECOMPOSITION, plan.route)
+    return plan^
+
+
+def _pca_csr_route(mut call: MemberCall, csr_connection: Int):
+    """The CSR call's `route.second`: the decomposition image's TruncatedSVD connection the old door connected
+    for this call (`pca_csr_connection` / `pca_csr_query_connection`)."""
+    call.route.second = EntryRef(tsvd_driver(csr_connection).entry,
+        entry_ref_word(call.route.mode, call.route.vendor, TSVD_NATIVE_COUNT))
+    call.route.has_second = True
+
+
+def _pca_view_addresses(fields: PythonObject, count: Int) -> List[Int]:
+    """The compared blocks' public addresses, in the block-list order (-1: no such array, a miss).
+    With no components (`count` = n_components_ = 0, 'mle' empty) the three component-sized blocks have no words
+    and NumPy gives an empty array an address of its own, so they are keyed as 0 here and in `_pca_pack_views`:
+    the hold rests on mean_ (n_features_in_ words, always present) and the words, and a call reads no word of an
+    empty block (the old door read count = 0 rows of them), so the value cannot differ. Imports once, not per call."""
+    if count == 0:
+        return [0, _pca_field_address(py_get(fields, "mean_")), 0, 0]
+    return [_pca_field_address(py_get(fields, "components_")), _pca_field_address(py_get(fields, "mean_")),
+            _pca_field_address(py_get(fields, "explained_variance_")),
+            _pca_field_address(py_get(fields, "singular_values_"))]
+
+
+def _pca_field_address(value: PythonObject) -> Int:
+    if value is None:
+        return -1
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObject, plan: MemberPlan,
+    member_state: Int, provider: PythonObject, whiten: Bool, fit: Bool, copied: Bool, mut keep_out: Int) raises -> PythonObject:
+    """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one record write) and point the five
+    fitted arrays of `state` (the admitted instance dictionary) at views of its blocks; `fit`: also the old
+    door's scalar attributes, in its order. Returns the owner, n_components_ in `keep_out`. Used by fit and by
+    the hold's import (the re-point)."""
+    var nk = pca_keys()
+    var call = MemberCall(plan.route, member_state)
+    var noise = Float64(0.0)
+    var keep = 0
+    var cols = 0
+    var rows = 0
+    var blocks = List[Int](length=5, fill=0)
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        noise = scalars[0]
+        keep = Int(scalars[1])
+        cols = Int(scalars[2])
+        rows = Int(scalars[3])
+        blocks[0] = _export(plan, call, DECOMP_BLOCK_COMPONENTS).data
+        blocks[1] = _export(plan, call, DECOMP_BLOCK_MEAN).data
+        blocks[2] = _export(plan, call, DECOMP_BLOCK_VARIANCE).data
+        blocks[3] = _export(plan, call, DECOMP_BLOCK_RATIO).data
+        blocks[4] = _export(plan, call, DECOMP_BLOCK_SINGULAR).data
+    except error:
+        member_free(plan, call)
+        raise error^
+    # keep = 0: the empty blocks keyed as 0 (see `_pca_view_addresses`), so the next call hits the hold
+    var has_components = keep > 0
+    var views: List[Int] = [blocks[0] if has_components else 0, blocks[1], blocks[2] if has_components else 0,
+                            blocks[4] if has_components else 0]
+    var words: List[Float64] = [1.0 if whiten else 0.0, Float64(rows), Float64(cols), Float64(keep)]
+    var owner = member_held_view_keep(model, provider, context, provider, plan, member_state, views^, words^)
+    if fit:
+        py_setitem(state, nk[].k_input_copied_, copied)
+    py_setitem(state, nk[].k_components_, member_view_array(owner, blocks[0], keep, cols, "<f4", context))
+    py_setitem(state, nk[].k_mean_, member_view_array(owner, blocks[1], cols, 0, "<f4", context))
+    py_setitem(state, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
+    py_setitem(state, nk[].k_explained_variance_ratio_, member_view_array(owner, blocks[3], keep, 0, "<f4", context))
+    py_setitem(state, nk[].k_singular_values_, member_view_array(owner, blocks[4], keep, 0, "<f4", context))
+    if fit:
+        py_setitem(state, nk[].k_noise_variance_, PythonObject(noise))
+        py_setitem(state, nk[].k_n_components_, keep)
+        py_setitem(state, nk[].k_n_features_in_, cols)
+        py_setitem(state, nk[].k_n_samples_, rows)
+        py_setitem(state, nk[].k__mojolearn_fitted, True)
+    keep_out = keep
+    return owner
+
+
+def _pca_fit_run(model: PythonObject, state: PythonObject, context: PythonObject, var plan: MemberPlan,
+    provider: PythonObject, var call: MemberCall, whiten: Bool, copied: Bool) raises -> Int:
+    """RUN the fit `call` (a NEW state of `plan`, its views set) with the GIL released, freed on failure, then
+    PACK AS VIEWS. Returns n_components_."""
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var keep = 0
+    _ = _pca_pack_views(model, state, context, plan, call.state, provider, whiten, True, copied, keep)
+    return keep
+
+
+def _pca_crop(projection: PythonObject, rows: Int, keep: Int, context: PythonObject) raises -> PythonObject:
+    """The old door's packed-prefix copy of fit_transform's output when n_components_ is below the request's
+    count (a fraction or 'mle'), including a matrix result for an empty component axis."""
+    var nk = pca_keys()
+    var cropped = sequential_array(Python.tuple(rows, keep), py_item(context, nk[].k_float32), context)
+    if keep > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(py=sequential_address(cropped))),
+               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(py=sequential_address(projection))),
+               count=rows * keep * 4)
+    _ = projection  # the original allocation lives through the copy
+    return cropped
+
+
+@fieldwise_init
+struct _PCACsrFit(Movable):
+    """`taken` False: 'auto' cannot keep the asked count with the randomized solver; the door densifies."""
+    var taken: Bool
+    var result: PythonObject
+
+
+def _pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, mut csr: DecompCsr,
+    solver: String, mut settings: List[PCAFitScalar], count_setting: Int, csr_connection: Int, route: DecompRoute,
+    connection: Int, provider: PythonObject, project: Bool, operation: String, context: PythonObject) raises -> _PCACsrFit:
+    """The CSR fit (fit_transform with `project`), never densified: the old `pca_csr_fit`'s stages and words, the
+    sparse rule as RUN (`pca_csr_exact` / `pca_csr_plan`), the fit by the member (MEMBER_X_CSR)."""
+    var nk = pca_keys()
+    var bt = builtin_types()
+    var rows = csr.rows
+    var cols = csr.cols
+    var solver_word = 2 if solver == "randomized" else (DECOMP_SOLVER_AUTO if solver == "auto" else 0)
+    var exact = pca_csr_exact(solver_word, cols)  # RUN: the path, once, from the shape in hand
+    if rows < 2 or (not exact and cols < 2):
+        raise Error(pca_too_small(rows, cols))
+    var requested = py_item(fields, nk[].k_n_components)
+    var requested_count = -1
+    if requested is not None:
+        requested_count = Int(py=settings[count_setting].convert(operation, context, True))
+    var count = pca_csr_plan(solver_word, False, 0, requested_count, rows, cols)  # RUN, the old door's refusals
+    if count == 0:
+        return _PCACsrFit(False, PythonObject(None))
+    var words = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(DECOMP_KIND_PCA)
+    words[1] = Float64(requested_count)
+    words[4] = Float64(solver_word)
+    if not exact:
+        # The randomized options, in the dense randomized branch's order and words.
+        var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
+        if py_type(normalizer) is not bt[].t_str or (String(normalizer) != "auto" and String(normalizer) != "QR" and String(normalizer) != "LU" and String(normalizer) != "none"):
+            raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
+        var seed_value = py_item(fields, nk[].k_random_state)
+        if seed_value is not None and py_type(seed_value) is not bt[].t_int:
+            raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
+        var extra_setting = pca_fit_scalar_capture(py_item(fields, nk[].k_n_oversamples), settings, context)
+        var power_setting = pca_fit_scalar_capture(py_item(fields, nk[].k_iterated_power), settings, context)
+        var oversamples = Int(py=settings[extra_setting].convert(operation, context, True))
+        if oversamples < 0:
+            raise Error("n_oversamples must be nonnegative")
+        var iterations = -1
+        var power = py_item(fields, nk[].k_iterated_power)
+        if not (py_type(power) is bt[].t_str and String(power) == "auto"):
+            iterations = Int(py=settings[power_setting].convert(operation, context, True))
+        var seed = 0
+        if seed_value is not None:
+            seed = Int(py=py_call(py_item(bt[].t_int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
+        words[6] = Float64(oversamples)
+        words[7] = Float64(iterations)
+        words[8] = Float64(seed)
+    var plan = _pca_public_plan(model, route, connection, provider, context)
+    plan.params = words^
+    var projection = PythonObject(None)
+    var call = member_new(plan)
+    _pca_csr_route(call, csr_connection)
+    call.x = MemberMatrix(csr.request_block(True, 0, 0, 0), rows, cols)
+    call.flags = MEMBER_X_CSR
+    if project:
+        projection = sequential_array(Python.tuple(rows, count), py_item(context, nk[].k_float32), context)
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(Int(py=sequential_address(projection)), rows, count)
+    _ = _pca_fit_run(model, state, context, plan^, provider, call^, False, csr.copied())
+    csr.keep_alive()
+    return _PCACsrFit(True, projection if project else model)
+
+
+def _pca_public_plan(model: PythonObject, route: DecompRoute, connection: Int, provider: PythonObject,
+    context: PythonObject) raises -> MemberPlan:
+    """The plan the estimator's held state was made with for this connection (a refit resolves nothing), else
+    resolved once here."""
+    var prior = member_held_route_plan(model, provider, context)
+    if prior.published:
+        return prior.plan.copy()
+    return _pca_new_plan(route, connection, context)
+
+
+def pca_public_fit(model: PythonObject, args: PythonObject, project: Bool, context: PythonObject) raises -> PythonObject:
+    """`PCA.fit(X, y=None)` / `fit_transform(X, y=None)`: the old door's UNPACK in its order, a NEW member state
+    fitted (dense, CSR or the DeviceRows fold), PACK AS VIEWS. Returns the model or the projection."""
+    var nk = pca_keys()
+    var state = classical_family_admit(model)
+    if len(args) != 2:
+        raise Error("TypeError: native PCA fitting requires X and ignored y")
+    # The ignored target keeps its native input admission; X uses PCA's own admission below.
+    sequential_admit_value(args[1], context)
+    if py_get(context, nk[].k_ndarray) is None:
+        raise Error("ImportError: mojolearn: PCA requires optional NumPy support. Install it with: "
+                    + 'python -m pip install "mojolearn[numpy]" ("mojolearn[verify]" also includes NumPy).')
+    var operation = String("fit_transform") if project else String("fit")
+    var fields = pca_fit_fields(state, operation, context)
+    var route = pca_fit_estimator_route(model, fields, context)
+    var connection = route.connection
+    var capabilities = pca_capabilities(connection)
+    if pca_fit_host_only(model):
+        raise Error("ImportError: mojolearn: no CPU implementation of the PCA fit on the host class; "
+                    + "the host PCA transforms a saved model only")
+    var preflight = pca_fit_preflight(fields, operation, context)
+    var solver = preflight[0]
+    var whiten = preflight[1]
+    if whiten:
+        pca_whiten_capability(connection)
+    # Mutable scalar storage frozen before input preparation can release the GIL.
+    var settings = List[PCAFitScalar]()
+    var count_setting = pca_fit_scalar_capture(py_item(fields, nk[].k_n_components), settings, context)
+    var extra_setting = -1
+    var power_setting = -1
+    if solver == "randomized":
+        extra_setting = pca_fit_scalar_capture(py_item(fields, nk[].k_n_oversamples), settings, context)
+        power_setting = pca_fit_scalar_capture(py_item(fields, nk[].k_iterated_power), settings, context)
+    var source = args[0]
+    var provider = PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
+    # An identical exact fit (no projection) of a DeviceRows fold resident on the device is gathered there by the
+    # fold entry (no host gather, no upload of X); the decision reads only what the old door read
+    # (`pca_fold_connection` was connected only for a DeviceRows fold). A `device="cpu"` estimator takes the
+    # fold's host rows.
+    var fold_ok = False
+    var plan = MemberPlan()
+    var plan_ready = False
+    if (pca_mode(connection) == 1 and not project and solver != "randomized"
+            and route.device != DEVICE_CPU and door_is_device_rows(source, context)):
+        plan = _pca_public_plan(model, route, connection, provider, context)
+        plan_ready = True
+        fold_ok = (plan.route.flags & DECOMP_ROUTE_FOLD) != 0 and plan.route.has_fourth
+    # The input's kind, read once: a SciPy CSR X under the sparse rule is fitted without densifying; every other
+    # sparse X is densified as before; a dense X is admitted with its finite test deferred to the entry.
+    var format = host_sparse_format(source)
+    var x: AdmittedX
+    if format.byte_length() > 0:
+        if format == "csr" and pca_csr_eligible(solver, whiten, py_item(fields, nk[].k_n_components)):
+            var csr_connection = pca_csr_connection(route.device, route.mode, context)
+            if csr_connection >= 0:
+                var csr = DecompCsr(source, "PCA", context)
+                # audit-9: a row storing a column twice is densified as before (nothing written before this test)
+                if csr_rows_ascending(csr.ptr, csr.idx, csr.rows):
+                    var sparse = _pca_csr_fit(model, state, fields, csr, solver, settings, count_setting,
+                                              csr_connection, route, connection, provider, project, operation, context)
+                    if sparse.taken:
+                        _ = settings^
+                        _ = fields^
+                        return sparse.result
+                csr.keep_alive()
+        x = decomp_admit_densified(source, format, context)
+    else:
+        x = admit_x_unrecorded(source, "PCA", context, defer_finite=True, device_x=fold_ok)
+    var on_device = x.store.active()
+    var rows = x.rows
+    var cols = x.cols
+    var b = builtin_types()
+    var source_type = py_type(source)
+    # Native C-f32 ndarray/Array/buffer inputs read in place are uncopied; sequences, sparse, pandas, Torch are not.
+    var direct = source_type is py_item(context, nk[].k_ndarray) or source_type is py_item(context, nk[].k_array_class) or source_type is b[].t_memoryview or source_type is py_item(context, nk[].k_array_type) or source_type is b[].t_bytearray
+    var copied = not direct or not x.borrowed
+    # RUN: the route and the shape refusals (bindings/pca_fit_run.mojo), at the old door's stage.
+    var fit_route = pca_fit_solver_route(solver == "full", solver == "randomized", cols, capabilities)
+    var randomized = fit_route.randomized
+    pca_check_shape(fit_route, rows, cols, pca_mode(connection))
+    # UNPACK: n_components' kind (exact type tests); RUN: the kept-component rule.
+    var requested = py_item(fields, nk[].k_n_components)
+    var kind = PCA_KIND_COUNT
+    if randomized:
+        pass  # the randomized solver reads an integer count only
+    elif py_type(requested) is b[].t_str and String(requested) == "mle":
+        kind = PCA_KIND_MLE
+    elif py_type(requested) is b[].t_float or py_type(requested) is py_item(context, nk[].k_float64).type:
+        kind = PCA_KIND_FRACTION
+    var keep_mode = pca_keep_mode(kind, randomized)
+    var fraction = Float64(0)
+    var count_given = 0
+    if keep_mode == PCA_KEEP_FRACTION:
+        fraction = Float64(py=settings[count_setting].convert(operation, context, False))
+    elif keep_mode == PCA_KEEP_COUNT and requested is not None:
+        count_given = Int(py=settings[count_setting].convert(operation, context, True))
+    var count = pca_keep_plan(keep_mode, rows, cols, fraction, requested is not None, count_given)
+    pca_check_solver_count(fit_route, count, rows, cols)
+    var words = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(DECOMP_KIND_PCA)
+    words[1] = Float64(count) if keep_mode == PCA_KEEP_COUNT else -1.0
+    words[2] = Float64(keep_mode)
+    words[3] = fraction
+    words[4] = 2.0 if randomized else (1.0 if solver == "full" else 0.0)
+    words[5] = 1.0 if whiten else 0.0
+    if randomized:
+        var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
+        if py_type(normalizer) is not b[].t_str or (String(normalizer) != "auto" and String(normalizer) != "QR" and String(normalizer) != "LU" and String(normalizer) != "none"):
+            raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
+        var seed_value = py_item(fields, nk[].k_random_state)
+        if seed_value is not None and py_type(seed_value) is not b[].t_int:
+            raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
+        var oversamples = Int(py=settings[extra_setting].convert(operation, context, True))
+        pca_check_oversamples(oversamples)
+        var iterations = -1
+        var power = py_item(fields, nk[].k_iterated_power)
+        if not (py_type(power) is b[].t_str and String(power) == "auto"):
+            iterations = Int(py=settings[power_setting].convert(operation, context, True))
+        pca_check_solver_caps(randomized, capabilities)
+        # The low 32 bits of the seed by Python's int.__and__ (UNPACK's read of an arbitrary-precision int).
+        if seed_value is not None:
+            words[8] = Float64(Int(py=py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF))))
+        words[6] = Float64(oversamples)
+        words[7] = Float64(iterations)
+    else:
+        pca_check_solver_caps(randomized, capabilities)
+    if not plan_ready:
+        plan = _pca_public_plan(model, route, connection, provider, context)
+    plan.params = words^
+    var projection = PythonObject(None)
+    var call = member_new(plan)
+    if on_device:
+        call.x = MemberMatrix(x.store.base_id, x.store.base_rows, cols)
+        call.x.home = MEMBER_HOME_DEVICE
+        call.row_index = MemberMatrix(x.store.index_id, rows, 1, MEMBER_I64)
+        call.row_index.home = MEMBER_HOME_DEVICE
+    else:
+        call.x = MemberMatrix(x.address, rows, cols)
+    call.flags = MEMBER_X_FINITE if x.finite else 0
+    if project:
+        projection = sequential_array(Python.tuple(rows, count), py_item(context, nk[].k_float32), context)
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(Int(py=sequential_address(projection)), rows, count)
+    var keep = _pca_fit_run(model, state, context, plan^, provider, call^, whiten, copied)
+    if project and keep != count:
+        projection = _pca_crop(projection, rows, keep, context)
+    _ = settings^
+    _ = fields^
+    _ = x^
+    return projection if project else model
+
+
+def _pca_hold(model: PythonObject, fields: PythonObject, connection: Int, whiten: Bool, fit_rows: Int,
+    features: Int, count: Int, context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when the compared arrays are still its views and the decoded words
+    are its own, for this connection; else the fitted attributes imported ONCE into a new state (with the current
+    whiten), kept, and the five arrays re-pointed to its views."""
+    var nk = pca_keys()
+    var provider = PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
+    var words: List[Float64] = [1.0 if whiten else 0.0, Float64(fit_rows), Float64(features), Float64(count)]
+    var held = member_held_view(model, provider, context, _pca_view_addresses(fields, count), words)
+    if held.published:
+        return held^
+    var plan: MemberPlan
+    var prior = member_held_route_plan(model, provider, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        var mode = py_get(fields, nk[].k_numeric_mode)
+        if mode is None:
+            mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
+        plan = _pca_new_plan(pca_route(model, fields, mode, context), connection, context)
+    var params = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
+    params[0] = Float64(DECOMP_KIND_PCA)
+    params[1] = -1.0
+    params[5] = 1.0 if whiten else 0.0
+    plan.params = params^
+    var state = decomposition_member_state(model, fields, context, PythonObject(None), plan)
+    var keep = 0
+    var owner = _pca_pack_views(model, classical_family_admit(model), context, plan, state, provider, whiten, False,
+                                False, keep)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def pca_public_query(model: PythonObject, source: PythonObject, inverse: Bool, context: PythonObject) raises -> PythonObject:
+    """`PCA.transform(X)` / `inverse_transform(X)`: the old door's admission (settings, fitted words and the
+    connection, the per-model record), the hold, one member call with the GIL released."""
+    var admitted = pca_query_admitted(model, context, String("inverse_transform") if inverse else String("transform"))
+    var fields = admitted.fields
+    var fit_rows = admitted.state.fit_rows
+    var features = admitted.state.features
+    var count = admitted.state.count
+    var whiten = admitted.state.whiten
+    var connection = admitted.state.connection
+    var held = MemberHeldView()
+    # A DeviceRows fold of a plain identical transform is gathered on the device by the fold entry (the old door's
+    # condition; the vendor word is read for a DeviceRows fold only); its route is the held plan's.
+    var fold_ok = False
+    if (not inverse and not whiten and pca_mode(connection) == 1 and door_is_device_rows(source, context)
+            and pca_vendor(connection) != "cpu"):
+        held = _pca_hold(model, fields, connection, whiten, fit_rows, features, count, context)
+        fold_ok = (held.plan.route.flags & DECOMP_ROUTE_FOLD) != 0 and held.plan.route.has_fourth
+    var py = Python()
+    var format = host_sparse_format(source)
+    var x: AdmittedX
+    if format.byte_length() > 0:
+        # an explicit host inference class (HostPCA) keeps its densified projection (its saved-model contract)
+        if format == "csr" and not inverse and not whiten and not pca_fit_host_only(model):
+            var csr_connection = pca_csr_query_connection(pca_vendor(connection), pca_mode(connection), context)
+            if csr_connection >= 0:
+                var csr = DecompCsr(source, "PCA", context)
+                classical_check_width(csr.cols, features, "PCA")
+                if not held.published:
+                    held = _pca_hold(model, fields, connection, whiten, fit_rows, features, count, context)
+                var output = _pca_output(Python.tuple(csr.rows, count), context)
+                var call = MemberCall(held.plan.route, held.state)
+                _pca_csr_route(call, csr_connection)
+                call.x = MemberMatrix(csr.request_block(False, 0, 0, 0), csr.rows, csr.cols)
+                call.dst = MemberMatrix(Int(py=sequential_address(output)), csr.rows, count)
+                call.flags = MEMBER_X_CSR
+                with GILReleased(py):
+                    _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+                csr.keep_alive()
+                _ = held.keeper
+                return output
+        x = decomp_admit_densified(source, format, context)
+    else:
+        x = admit_x_unrecorded(source, "PCA", context, defer_finite=not inverse and not whiten, device_x=fold_ok)
+    var rows = x.rows
+    if x.cols != (count if inverse else features):
+        if inverse:
+            raise Error("mojolearn PCA component count differs from fit")
+        classical_check_width(x.cols, features, "PCA")
+    if not held.published:
+        held = _pca_hold(model, fields, connection, whiten, fit_rows, features, count, context)
+    var output = _pca_output(Python.tuple(rows, features if inverse else count), context)
+    var call = MemberCall(held.plan.route, held.state)
+    if x.store.active():
+        call.x = MemberMatrix(x.store.base_id, x.store.base_rows, x.cols)
+        call.x.home = MEMBER_HOME_DEVICE
+        call.row_index = MemberMatrix(x.store.index_id, rows, 1, MEMBER_I64)
+        call.row_index.home = MEMBER_HOME_DEVICE
+    else:
+        call.x = MemberMatrix(x.address, rows, x.cols)
+    call.dst = MemberMatrix(Int(py=sequential_address(output)), rows, features if inverse else count)
+    if whiten:
+        # the old door's per-call scan of the four fitted buffers, now views of the state's blocks, with its
+        # whiten capability refusal in the old order (components_, mean_, capability, fit rows, singular_values_,
+        # explained_variance_): the member tests the plan route's PCA_CAP_* word (wave 4f; the old order costs
+        # the same on the success path: one capability word test either way)
+        call.flags = MEMBER_STATE_UNTESTED
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    _ = x^
+    _ = held.keeper
+    return output
+
+
+# ---------------------------------------------------------- THE PUBLIC DOOR: TruncatedSVD (lane typed-core-L5, wave 4f)
+# UNPACK -> member_call -> PACK over the decomposition member with the view hold, as PCA above. The old door
+# (bindings/tsvd_native_door.mojo `tsvd_fit` for a non-host model, `_csr_fit`, `_csr_transform`, `_project`,
+# `tsvd_transform`, `tsvd_inverse_transform`, `_resident_lease`, `_reads_stored`; recoverable at a622721c6f) is
+# kept stage by stage: tol and algorithm, the input's kind, input_copied_, the shape refusal, the component count,
+# the randomized options in their order and words, its outputs and its attribute writes in its order. The member
+# runs the same requests on the same entries: the estimators image's TSVD driver (`route.entry`: Gram, fused,
+# explained, transform, inverse), the x_decomp image's (`route.second`, the door's `route.extra`: randomized,
+# TSQR, the CSR fit and projection), the base image's TSVD fold entry (`route.fourth`: a DeviceRows fold fit), and
+# the resident lease of the components (the member's own, opened at the first transform of a fitted state, as the
+# door's `tsvd_owner_lease` was opened at the first transform of a fitted model). The host class
+# (`_HOST_INFERENCE_ONLY`) keeps its own fit (bindings/tsvd_native_door.mojo `tsvd_fit`: its CPU connection and
+# late mode refusal); its transform and inverse_transform run here on the same route the old door used for it.
+#
+# Blocks: components_ -> DECOMP_BLOCK_COMPONENTS, singular_values_ -> DECOMP_BLOCK_SINGULAR,
+# explained_variance_ -> DECOMP_BLOCK_VARIANCE, explained_variance_ratio_ -> DECOMP_BLOCK_RATIO: all four views.
+# Compared per call: components_ (the one array the old door read per call, by address). Words compared:
+# n_features_in_, n_components_ (the old door read both per call), so a replaced array or count imports once.
+
+
+def _tsvd_new_plan(held: DecompRoute, extra: Int, randomized: Bool, context: PythonObject) raises -> MemberPlan:
+    """The member plan of the estimator's TruncatedSVD route, resolved ONCE per route (the caller first asks the
+    held owner)."""
+    var plan = MemberPlan()
+    plan.route = _tsvd_member_route(held, extra, randomized, context, False)
+    plan.family = MEMBER_FAMILY_DECOMPOSITION
+    plan.kind = DECOMP_KIND_TSVD
+    plan.member = member_resolve_family(MEMBER_FAMILY_DECOMPOSITION, plan.route)
+    return plan^
+
+
+def _tsvd_public_plan(model: PythonObject, held: DecompRoute, provider: PythonObject, randomized: Bool,
+    context: PythonObject) raises -> MemberPlan:
+    """The plan the held state was made with for this route (a refit resolves nothing), else resolved once. A
+    randomized fit on a plan made by an exact fit adds the x_decomp store once (kept with the next owner)."""
+    var prior = member_held_route_plan(model, provider, context)
+    if not prior.published:
+        return _tsvd_new_plan(held, held.extra, randomized, context)
+    var plan = prior.plan.copy()
+    if (randomized and (plan.route.flags & DECOMP_ROUTE_RANDOMIZED) != 0
+            and (plan.route.flags & DECOMP_ROUTE_XD_STORE) == 0):
+        _xd_store_route(context, "tsvd_decomp_store", plan.route)
+    return plan^
+
+
+def _tsvd_random_words(fields: PythonObject, context: PythonObject, mut words: List[Float64]) raises:
+    """The old door's randomized options (`_randomized` / `_csr_fit`), in its order and words:
+    power_iteration_normalizer, n_iter ('auto': -1), n_oversamples, random_state's type, the seed's low 32 bits.
+    A given n_iter goes to the driver as given, a negative one included (word [3] = 1: the member reads word [7]
+    literally), as the old door's request did; 'auto' is word [7] = -1 with word [3] = 0."""
+    var nk = tsvd_keys()
+    var b = builtin_types()
+    var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
+    var name = String(normalizer) if py_type(normalizer) is b[].t_str else String("")
+    tsvd_normalizer_check(name)  # RUN
+    var n_iter = py_item(fields, nk[].k_n_iter)
+    var auto = py_type(n_iter) is b[].t_str and String(n_iter) == "auto"
+    var iterations = 0 if auto else tsvd_int(n_iter, context)
+    var oversamples = tsvd_int(py_item(fields, nk[].k_n_oversamples), context)
+    var seed = py_item(fields, nk[].k_random_state)
+    if seed is None:
+        seed = PythonObject(0)
+    elif py_type(seed) is not b[].t_int:
+        raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
+    # The Philox seed is taken mod 2^32, with Python integer semantics.
+    var word = py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
+    words[6] = Float64(oversamples)
+    words[3] = 0.0 if auto else 1.0
+    words[7] = -1.0 if auto else Float64(iterations)
+    words[8] = Float64(Int(py=word))
+
+
+def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    member_state: Int, provider: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one record write) and point the four
+    fitted arrays at views of its blocks, in the old door's order; `fit`: also n_components_, n_features_in_."""
+    var nk = tsvd_keys()
+    var call = MemberCall(plan.route, member_state)
+    var keep = 0
+    var cols = 0
+    var blocks = List[Int](length=4, fill=0)
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        keep = Int(scalars[0])
+        cols = Int(scalars[1])
+        blocks[0] = _export(plan, call, DECOMP_BLOCK_COMPONENTS).data
+        blocks[1] = _export(plan, call, DECOMP_BLOCK_SINGULAR).data
+        blocks[2] = _export(plan, call, DECOMP_BLOCK_VARIANCE).data
+        blocks[3] = _export(plan, call, DECOMP_BLOCK_RATIO).data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [blocks[0]]
+    var words: List[Float64] = [Float64(cols), Float64(keep)]
+    var owner = member_held_view_keep(model, provider, context, pins, plan, member_state, views^, words^)
+    py_setitem(fields, nk[].k_components_, member_view_array(owner, blocks[0], keep, cols, "<f4", context))
+    py_setitem(fields, nk[].k_singular_values_, member_view_array(owner, blocks[1], keep, 0, "<f4", context))
+    py_setitem(fields, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
+    py_setitem(fields, nk[].k_explained_variance_ratio_, member_view_array(owner, blocks[3], keep, 0, "<f4", context))
+    if fit:
+        py_setitem(fields, nk[].k_n_components_, PythonObject(keep))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    return owner
+
+
+def _tsvd_fit_run(model: PythonObject, fields: PythonObject, context: PythonObject, var plan: MemberPlan,
+    provider: PythonObject, pins: PythonObject, var call: MemberCall) raises:
+    """RUN the fit `call` (a NEW state of `plan`) with the GIL released, freed on failure, then PACK AS VIEWS."""
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = _tsvd_pack_views(model, fields, context, plan, call.state, provider, pins, True)
+
+
+def tsvd_public_fit(model: PythonObject, source: PythonObject, project: Bool, fold: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`TruncatedSVD.fit(X)` / `fit_transform(X)` of a non-host model: the old door's UNPACK in its order, a NEW
+    member state fitted (dense, CSR or the DeviceRows fold), PACK AS VIEWS. Returns the projection (else None).
+    `fold`: the operation may fit a DeviceRows fold on the device (fit only, as the old door)."""
+    var nk = tsvd_keys()
+    var b = builtin_types()
+    var fields = py_fields(model)
+    var tolerance = tsvd_attr(model, fields, "tol")
+    decomp_scalar_admit(tolerance, context)
+    tsvd_tol_refuse(Float64(py=py_call(b[].t_float, tolerance)))  # RUN
+    var algorithm = tsvd_algorithm_code(tsvd_algorithm(fields))  # RUN
+    if algorithm < 0:
+        raise Error("NotImplementedError: mojolearn TruncatedSVD: algorithm=" + decomp_scalar_repr(py_item(fields, nk[].k_algorithm), context)
+                    + " is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). "
+                    + "'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; "
+                    + "accepting the name and running the Gram arm would be a silent substitution, which is "
+                    + "why this raises (decomposition/NOT_IMPLEMENTED.tsv)")
+    var randomized = algorithm == TSVD_ALGO_RANDOMIZED
+    # The estimator's route: one record read when resolved (the old door read it here and resolved it where it
+    # connected; a first fit's resolution now precedes X's admission).
+    var held = tsvd_route(model, fields, context)
+    var provider = tsvd_provider(held.connection)
+    # The owner pins the estimators image's provider, as PCA's; the x_decomp image of `route.second` stays held
+    # by the process's provider pins (TSVD_PROVIDER_PINS), as the old door relied on: no tuple per fit.
+    var pins = provider
+    # A DeviceRows fold of an identical exact fit is gathered on the device by the base image's fold entry (the
+    # old door's `tsvd_fold_route`, its entry now the plan's); read only for a DeviceRows X.
+    var fold_ok = False
+    var plan = MemberPlan()
+    var plan_ready = False
+    if (tsvd_fold_route(fold, True, False, held.mode, held.device == DEVICE_CPU, algorithm)  # RUN
+            and door_is_device_rows(source, context)):
+        plan = _tsvd_public_plan(model, held, provider, randomized, context)
+        plan_ready = True
+        fold_ok = (plan.route.flags & DECOMP_ROUTE_FOLD) != 0 and plan.route.has_fourth
+    var requested = py_item(fields, nk[].k_n_components)
+    var given = requested is not None
+    var words = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(DECOMP_KIND_TSVD)
+    words[4] = 2.0 if randomized else 0.0
+    var format = host_sparse_format(source)
+    var admitted: AdmittedX
+    if format.byte_length() > 0:
+        if tsvd_csr_fit_route(format == "csr", algorithm, False) and decomp_csr_capable(held.extra):  # RUN
+            var csr = DecompCsr(source, "TruncatedSVD", context)
+            # audit-9: a row storing a column twice or out of order is densified as before (nothing written yet)
+            if csr_rows_ascending(csr.ptr, csr.idx, csr.rows):
+                py_setitem(fields, nk[].k_input_copied_, PythonObject(csr.copied()))
+                var rows = csr.rows
+                var cols = csr.cols
+                if rows < 2 or cols < 2:
+                    raise Error(tsvd_too_small(rows, cols))
+                var nc = tsvd_component_count(given, tsvd_int(requested, context) if given else 0, rows, cols)  # RUN
+                words[1] = Float64(nc) if given else -1.0
+                _tsvd_random_words(fields, context, words)
+                if not plan_ready:
+                    plan = _tsvd_public_plan(model, held, provider, randomized, context)
+                plan.params = words^
+                var call = member_new(plan)
+                call.x = MemberMatrix(csr.request_block(False, 0, 0, 0), rows, cols)
+                call.flags = MEMBER_X_CSR
+                var projection = PythonObject(None)
+                if project:
+                    projection = tsvd_f32(Python.tuple(rows, nc), context)
+                    call.fit_output = MEMBER_OP_TRANSFORM
+                    call.dst = MemberMatrix(tsvd_address(projection, context), rows, nc)
+                _tsvd_fit_run(model, fields, context, plan^, provider, pins, call^)
+                csr.keep_alive()
+                return projection
+            csr.keep_alive()
+        admitted = decomp_admit_densified(source, format, context)
+    else:
+        admitted = admit_x_unrecorded(source, "TruncatedSVD", context, defer_finite=True, device_x=fold_ok)
+    py_setitem(fields, nk[].k_input_copied_, PythonObject(decomp_input_copied(admitted, context)))
+    var rows = admitted.rows
+    var cols = admitted.cols
+    if rows < 2 or cols < 2:
+        raise Error(tsvd_too_small(rows, cols))
+    var nc = tsvd_component_count(given, tsvd_int(requested, context) if given else 0, rows, cols)  # RUN
+    words[1] = Float64(nc) if given else -1.0
+    var on_device = admitted.store.active()
+    var extra = held.extra
+    if randomized and not on_device:
+        # The route's x_decomp connection; one that did not connect is refused in the old door's words.
+        if extra < 0:
+            var decomp = tsvd_decomp(held, context)
+            if py_type(decomp) is b[].t_str:
+                raise Error(String(decomp))
+        _tsvd_random_words(fields, context, words)
+        if extra < 0:
+            extra = tsvd_connect(tsvd_decomp(held, context), held.mode,
+                                 decomp_route_expected_vendor(held.device, context))
+            plan = _tsvd_new_plan(held, extra, True, context)
+            plan_ready = True
+    if not plan_ready:
+        plan = _tsvd_public_plan(model, held, provider, randomized, context)
+    plan.params = words^
+    var call = member_new(plan)
+    if on_device:
+        call.x = MemberMatrix(admitted.store.base_id, admitted.store.base_rows, cols)
+        call.x.home = MEMBER_HOME_DEVICE
+        call.row_index = MemberMatrix(admitted.store.index_id, rows, 1, MEMBER_I64)
+        call.row_index.home = MEMBER_HOME_DEVICE
+    else:
+        call.x = MemberMatrix(admitted.address, rows, cols)
+    call.flags = MEMBER_X_FINITE if admitted.finite else 0
+    var projection = PythonObject(None)
+    if project:
+        projection = tsvd_f32(Python.tuple(rows, nc), context)
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(tsvd_address(projection, context), rows, nc)
+    _tsvd_fit_run(model, fields, context, plan^, provider, pins, call^)
+    _ = admitted^
+    return projection
+
+
+def _tsvd_hold(model: PythonObject, fields: PythonObject, held: DecompRoute, features: Int, count: Int,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when components_ is still its view and n_features_in_ /
+    n_components_ are its own, for this route; else the fitted attributes imported ONCE into a new state, kept,
+    and the four arrays re-pointed to its views."""
+    var nk = tsvd_keys()
+    var provider = tsvd_provider(held.connection)
+    var words: List[Float64] = [Float64(features), Float64(count)]
+    var views: List[Int] = [_pca_field_address(py_get(fields, nk[].k_components_))]
+    var hold = member_held_view(model, provider, context, views, words)
+    if hold.published:
+        return hold^
+    var plan: MemberPlan
+    var prior = member_held_route_plan(model, provider, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan = _tsvd_new_plan(held, held.extra, False, context)
+    var params = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
+    params[0] = Float64(DECOMP_KIND_TSVD)
+    params[1] = -1.0
+    plan.params = params^
+    var state = decomposition_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = _tsvd_pack_views(model, fields, context, plan, state, provider, provider, False)
+    hold.plan = plan^
+    hold.state = state
+    hold.keeper = owner
+    hold.published = True
+    return hold^
+
+
+def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`TruncatedSVD.transform(X)` / `inverse_transform(X)`: the old door's admissions, fitted-word reads and
+    refusals in its order, the hold, one member call with the GIL released."""
+    var nk = tsvd_keys()
+    var fields = py_fields(model)
+    var py = Python()
+    if inverse:
+        # X @ components_ (no mean); Z admitted with its finite test, as the old door's decomp_admit
+        var z = decomp_admit(source, "TruncatedSVD", context)
+        var z_rows = z.rows
+        var nc_in = tsvd_int(tsvd_attr(model, fields, "n_components_"), context)
+        tsvd_check_components(nc_in, z.cols)  # RUN
+        var nf = tsvd_int(tsvd_attr(model, fields, "n_features_in_"), context)
+        var restored = tsvd_f32(Python.tuple(z_rows, nf), context)
+        var hold = _tsvd_hold(model, fields, tsvd_route(model, fields, context), nf, nc_in, context)
+        var back = MemberCall(hold.plan.route, hold.state)
+        back.x = MemberMatrix(z.address, z_rows, nc_in)
+        back.dst = MemberMatrix(tsvd_address(restored, context), z_rows, nf)
+        with GILReleased(py):
+            _ = member_call(hold.plan.member, MEMBER_OP_INVERSE_TRANSFORM, back)
+        _ = z^
+        _ = hold.keeper
+        return restored
+    if not py_contains(fields, nk[].k_components_):
+        raise Error("mojolearn TruncatedSVD: call fit before transform")
+    # The input's kind, read once: a SciPy CSR X is projected without densifying when the route's x_decomp image
+    # exports the CSR routes (an explicit host inference class keeps its densified projection, its saved-model
+    # contract); every other sparse X is densified as before; a dense X's finite test is the entry's.
+    var format = host_sparse_format(source)
+    var admitted: AdmittedX
+    if format.byte_length() > 0:
+        if format == "csr" and not tsvd_host_only(model):
+            var held = tsvd_route(model, fields, context)
+            if decomp_csr_capable(held.extra):
+                var csr = DecompCsr(source, "TruncatedSVD", context)
+                var csr_features = tsvd_int(tsvd_attr(model, fields, "n_features_in_"), context)
+                tsvd_check_features(csr_features, csr.cols)  # RUN
+                var csr_nc = tsvd_int(tsvd_attr(model, fields, "n_components_"), context)
+                var csr_hold = _tsvd_hold(model, fields, held, csr_features, csr_nc, context)
+                var projected = tsvd_f32(Python.tuple(csr.rows, csr_nc), context)
+                var sparse = MemberCall(csr_hold.plan.route, csr_hold.state)
+                sparse.x = MemberMatrix(csr.request_block(False, 0, 0, 0), csr.rows, csr.cols)
+                sparse.dst = MemberMatrix(tsvd_address(projected, context), csr.rows, csr_nc)
+                sparse.flags = MEMBER_X_CSR
+                with GILReleased(py):
+                    _ = member_call(csr_hold.plan.member, MEMBER_OP_TRANSFORM, sparse)
+                csr.keep_alive()
+                _ = csr_hold.keeper
+                return projected
+        admitted = decomp_admit_densified(source, format, context)
+    else:
+        admitted = admit_x_unrecorded(source, "TruncatedSVD", context, defer_finite=True)
+    var rows = admitted.rows
+    var cols = admitted.cols
+    var features = tsvd_int(tsvd_attr(model, fields, "n_features_in_"), context)
+    tsvd_check_features(features, cols)  # RUN
+    var nc = tsvd_int(tsvd_attr(model, fields, "n_components_"), context)
+    var out = tsvd_f32(Python.tuple(rows, nc), context)
+    var hold = _tsvd_hold(model, fields, tsvd_route(model, fields, context), features, nc, context)
+    var call = MemberCall(hold.plan.route, hold.state)
+    call.x = MemberMatrix(admitted.address, rows, cols)
+    call.dst = MemberMatrix(tsvd_address(out, context), rows, nc)
+    call.flags = MEMBER_X_FINITE if admitted.finite else 0
+    with GILReleased(py):
+        _ = member_call(hold.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = admitted^
+    _ = hold.keeper
+    return out

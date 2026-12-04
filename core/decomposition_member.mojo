@@ -25,8 +25,11 @@ MEMBER_OP_NEW parameters (Float64 words, 9):
   [0] kind: 0 PCA, 1 TruncatedSVD
   [1] n_components: -1 None (min(n_samples, n_features)), else the count
   [2] keep mode (PCA): 0 the count in [1], 1 a fraction in (0, 1) ([3]), 2 'mle'
-  [3] the fraction (keep mode 1)
-  [4] solver: 0 covariance ('auto', 'covariance_eigh', 'jacobi'), 1 'full', 2 'randomized'
+  [3] the fraction (keep mode 1); TruncatedSVD: 1 = [7] is n_iter as given (a negative count passed to the
+      driver as given, never 'auto'; lane typed-core-L5, wave 4g), 0 = [7] < 0 is 'auto' (every existing caller)
+  [4] solver: 0 covariance ('auto', 'covariance_eigh', 'jacobi'), 1 'full', 2 'randomized', 3 'auto' named
+      (lane typed-core-L5, wave 4d: a dense X fits it as 0; a CSR X takes the sparse rule's 'auto',
+      `pca_csr_plan`); every existing caller sends 0 for 'auto'
   [5] whiten (PCA): 0 / 1
   [6] n_oversamples (randomized)
   [7] power iterations (randomized; PCA iterated_power, TruncatedSVD n_iter): -1 'auto'
@@ -40,8 +43,12 @@ the kernel, over its own upload, as the doors do; the caller's UNPACK admits
 an inverse_transform's input (and a whitened PCA transform's) finite, as the
 doors' admission does. `call.fit_output = MEMBER_OP_TRANSFORM` writes the
 training rows' projection to `dst` (rows x n_components) in the fit call;
-PCA refuses it for a fraction or 'mle' n_components (the width is known only
-after the fit: the caller fits, asks OUTPUTS, then transforms).
+for a fraction or 'mle' n_components PCA takes `dst` rows x min(n_samples,
+n_features) and the fit writes the rows x n_components_ projection packed at
+its start (the solver's packed prefix; the caller crops it, as the public
+door did; lane typed-core-L5 wave 4e). MEMBER_X_FINITE on a PCA fit: the
+caller's admission found X finite, so the request does not test it again
+(the public door's `not x.finite` test word).
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
   0 `MEMBER_BLOCK_SCALARS` float64: PCA [noise_variance_, n_components_,
@@ -63,7 +70,7 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse
 from core.pca_native_api import (
-    PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver,
+    PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver, PCA_CAP_WHITEN,
 )
 from core.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVDNativeDriver, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
@@ -73,6 +80,7 @@ from bindings.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
 from x_decomp.tsvd_run import (
     tsvd_component_count, tsvd_randomized_refuse, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_exact_route,
+    tsvd_check_features,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
@@ -89,9 +97,14 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
 from core.host_parallel import host_widen_index_i64
 from core.tsvd_native_api import TSVD_FOLD
+from core.tsvd_csr_api import (
+    TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
+)
+from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE
+from x_decomp.pca_exact_impl import pca_check_state
 from bindings.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
     arena_store_take_rows, arena_scope_floor,
@@ -135,6 +148,12 @@ comptime DECOMP_ROUTE_XD_STORE = 2097152
 #: one cached X per scope serves both).
 comptime DECOMP_XD_STORE_PREFIX = "x_decomp"
 
+
+#: 'auto' on a CSR X takes the exact covariance solver while d * d is at most this many words (2^26: a 256 MB
+#: covariance workspace; d up to 8192). A memory bound on the d x d matrix, from the size of the input in
+#: front of the door, never a dataset shape (moved here from bindings/pca_csr_fit_door.mojo, lane typed-core-L5).
+comptime PCA_CSR_COV_AUTO_WORDS = 1 << 26
+comptime DECOMP_SOLVER_AUTO = 3
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -372,6 +391,9 @@ struct _Rows(Movable):
     # Lane vdf-scope-neural5: the fold's rows taken in the x_decomp store
     # (`route.third`), freed by `_rows_close`; -1 none.
     var xd_taken: Int
+    # Lane typed-core-L5 (wave 4d): the fold is the CALLER's resident fold (a device-home X and row index, a
+    # DeviceRows fold the public door admitted): `base` / `index` are its store ids, never freed here.
+    var borrowed: Bool
 
     def __init__(out self, n: Int, x: Int):
         self.n = n
@@ -381,6 +403,7 @@ struct _Rows(Movable):
         self.index = -1
         self.gathered = List[Int32]()
         self.xd_taken = -1
+        self.borrowed = False
 
     def fold(self) -> PCAFoldStore:
         return PCAFoldStore(self.base, self.base_rows, self.index) if self.index >= 0 else PCAFoldStore()
@@ -396,6 +419,8 @@ def _rows_open(call: _Call, device: Bool) raises -> _Rows:
     rows are gathered on the host in row tasks (`seq_rows_target`), the same
     words in the same order. Call `_rows_close` after the run."""
     var index = call[].row_index
+    if call[].x.home == MEMBER_HOME_DEVICE:
+        return _rows_device(call)
     if index.rows == 0:
         return _Rows(call[].x.rows, call[].x.data)
     if not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
@@ -423,6 +448,27 @@ def _rows_open(call: _Call, device: Bool) raises -> _Rows:
         return rows^
     rows.gathered = seq_rows_target(call, call[].x, call[].x.cols)
     rows.x = Int(rows.gathered.unsafe_ptr())
+    return rows^
+
+
+def _rows_device(call: _Call) raises -> _Rows:
+    """Lane typed-core-L5 (wave 4d): the PCA door's DeviceRows fold fit moved here
+    (bindings/pca_fit_native_door.mojo, `fold_connection` / `PCAFoldStore(x.store.base_id, x.store.base_rows,
+    x.store.index_id)`). `call.x` device-home (`data` the whole X's store id, `rows` its rows, `cols`) and
+    `call.row_index` device-home (`data` the fold's int64 index store id, `rows` the fold's rows), both already
+    resident in the store the fold entry (`route.fourth`) reads: no put, no gather, no upload; nothing is freed
+    at `_rows_close` (the caller's fold owns both ids)."""
+    var index = call[].row_index
+    var route = call[].route
+    if (index.home != MEMBER_HOME_DEVICE or index.rows <= 0 or index.dtype != MEMBER_I64 or call[].x.offset != 0
+            or not (seq_rows_route(route) and route.has_fourth)):
+        raise Error("TypeError: a decomposition member reads a device-home X only as a resident fold: a "
+                    + "device-home int64 row index on a route with the fold entry")
+    var rows = _Rows(index.rows, 0)
+    rows.base = call[].x.data
+    rows.base_rows = call[].x.rows
+    rows.index = index.data
+    rows.borrowed = True
     return rows^
 
 
@@ -493,7 +539,7 @@ def _rows_close(call: _Call, mut rows: _Rows) raises:
         var xd = rows.xd_taken
         rows.xd_taken = -1
         arena_cache_free(call[].route.third, xd)
-    if rows.index >= 0:
+    if rows.index >= 0 and not rows.borrowed:
         var taken = rows.index
         rows.index = -1
         arena_cache_free(call[].route.fifth, taken)
@@ -518,15 +564,145 @@ def _prefix(mut words: List[Float32], count: Int) -> List[Float32]:
 
 def _fit_checks(call: _Call, estimator: String) raises:
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    if call[].x.home != MEMBER_HOME_DEVICE:  # a device-home X is a resident fold (`_rows_device`)
+        _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
 
 
+def pca_csr_exact(solver: Int, cols: Int) -> Bool:
+    """RUN: the CSR fit's path (bindings/pca_csr_fit_door.mojo's rule): the exact covariance solver unless
+    'randomized', or 'auto' past `PCA_CSR_COV_AUTO_WORDS`."""
+    return solver != 2 and (solver != DECOMP_SOLVER_AUTO or cols * cols <= PCA_CSR_COV_AUTO_WORDS)
+
+
+def pca_csr_plan(solver: Int, whiten: Bool, keep_mode: Int, requested: Int, rows: Int, cols: Int) raises -> Int:
+    """RUN, the CSR rule of the PCA door (lane sc-sparse-pca-1, moved here by lane typed-core-L5 wave 4d; the
+    caller has already tested the CSR's rows ascending, `csr_rows_ascending`): the component count of a CSR fit,
+    or 0 when the caller densifies as before (svd_solver 'full', whiten, a fraction or 'mle', or 'auto' past the
+    covariance bound asked for min(n_samples, n_features) components or more). `solver` is NEW word [4] (3
+    'auto'), `requested` NEW word [1] (-1 None). Refuses in the CSR door's words and order."""
+    if whiten or keep_mode != 0 or solver == 1:
+        return 0
+    var exact = pca_csr_exact(solver, cols)
+    if rows < 2 or (not exact and cols < 2):
+        raise Error(pca_too_small(rows, cols))
+    var count = min(rows, cols)
+    if requested < 0:
+        if solver == DECOMP_SOLVER_AUTO and not exact:
+            count = min(rows, cols) - 1
+    else:
+        count = requested
+        if count < 1 or count > cols:
+            raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(count))
+    if exact:
+        return count
+    if count >= min(rows, cols):
+        if solver == DECOMP_SOLVER_AUTO:
+            return 0
+        raise Error("svd_solver='randomized' needs n_components < min(n_samples, n_features)")
+    return count
+
+
+def _csr_block(call: _Call, center: Bool, mean: Int, projection: Int, noise: Int) -> Int:
+    """The caller's CSR request block (MEMBER_X_CSR) with the route's words set, as `DecompCsr.request_block`."""
+    var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+    block[TSVD_CSR_CENTER] = 1 if center else 0
+    block[TSVD_CSR_MEAN] = mean
+    block[TSVD_CSR_PROJECTION] = projection
+    block[TSVD_CSR_NOISE] = noise
+    return call[].x.data
+
+
+def _csr_route(call: _Call, estimator: String) raises:
+    if not call[].route.has_second:
+        raise Error("TypeError: a " + estimator + " member reads a CSR X only on a route with the CSR entry")
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads a CSR X whole (no row or column index)")
+
+
+def _fit_pca_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR FIT (bindings/pca_csr_fit_door.mojo `pca_csr_fit` / `_pca_csr_publish` and
+    bindings/decomp_csr_door.mojo `decomp_csr_fit`, moved here by lane typed-core-L5 wave 4d): the CSR never
+    densified, on the decomposition image's TruncatedSVD CSR entry (`route.second`); the same request, words
+    and order."""
+    var estimator = String("PCA")
+    _csr_route(call, estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(estimator, call[].fit_output)
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    var solver = Int(slot[].words[4])
+    var count = pca_csr_plan(solver, slot[].words[5] != 0.0, Int(slot[].words[2]), Int(slot[].words[1]), rows, cols)
+    if count == 0:
+        raise Error("TypeError: this PCA fit takes a dense X (pca_csr_plan answered 0: the caller densifies)")
+    var exact = pca_csr_exact(solver, cols)
+    var projection = 0
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _dense(call[].dst, "the projection buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != count:
+            raise Error("ValueError: the projection buffer holds n_components values per row of X")
+        projection = call[].dst.data
+    slot[].clear()
+    slot[].components = List[Float32](length=count * cols, fill=0.0)
+    slot[].mean = List[Float32](length=cols, fill=0.0)
+    slot[].variance = List[Float32](length=count, fill=0.0)
+    slot[].ratio = List[Float32](length=count, fill=0.0)
+    slot[].singular = List[Float32](length=count, fill=0.0)
+    var noise = List[Float64](length=1, fill=0.0)
+    var iterations = Int(slot[].words[7])
+    var block = _csr_block(call, True, Int(slot[].mean.unsafe_ptr()), projection, Int(noise.unsafe_ptr()))
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
+        Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), rows, cols, count,
+        0 if exact else Int(slot[].words[6]), 0 if exact else max(iterations, 0), False if exact else iterations < 0,
+        0 if exact else Int(slot[].words[8]), True, TSVD_CSR_COV if exact else TSVD_CSR_FIT, PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    # audit-9: the densified fit this route replaces refused a non-finite sparse X in admit_x's plain words
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+    slot[].keep = count
+    slot[].features = cols
+    slot[].fit_rows = rows
+    slot[].noise = noise[0]
+    slot[].scalars = [noise[0], Float64(count), Float64(cols), Float64(rows)]
+    slot[].fitted = True
+
+
+def _f32p(words: List[Float32]) -> MutPointer[Float32, MutUntrackedOrigin]:
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+
+
+def _query_pca_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR TRANSFORM of an unwhitened PCA (bindings/pca_query_native_unpack.mojo `_pca_csr_query` and
+    bindings/decomp_csr_door.mojo `decomp_csr_project`, moved here): X W^T - 1 (mean W^T), never densified."""
+    var estimator = String("PCA")
+    _csr_route(call, estimator)
+    if slot[].words[5] != 0.0:
+        raise Error("TypeError: a whitened PCA member transforms a dense X (the caller densifies)")
+    _dense(call[].dst, "the output buffer", estimator)
+    var rows = call[].x.rows
+    if call[].x.cols != slot[].features:
+        raise Error("X has " + String(call[].x.cols) + " features, but " + estimator + " is expecting "
+                    + String(slot[].features) + " features as input.")
+    if call[].dst.rows != rows or call[].dst.cols != slot[].keep:
+        raise Error("ValueError: the output buffer holds " + String(slot[].keep) + " values per row of X")
+    var block = _csr_block(call, False, Int(slot[].mean.unsafe_ptr()), call[].dst.data, 0)
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), 0, 0, 0, rows, call[].x.cols,
+        slot[].keep, 0, 0, False, 0, True, TSVD_CSR_PROJECT, PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+
+
 def _fit_pca(slot: _Slot, call: _Call) raises:
     var estimator = String("PCA")
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        _fit_pca_csr(slot, call)
+        return
     _fit_checks(call, estimator)
     var route = call[].route
     var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
@@ -537,6 +713,9 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     var dense = solver == 1 and cols >= 2
     if rows < 2 or (randomized and cols < 2):
         raise Error(pca_too_small(rows, cols))
+    if randomized and call[].x.home == MEMBER_HOME_DEVICE:
+        # the door connects the DeviceRows fold for an exact fit only (its `solver != "randomized"`)
+        raise Error("TypeError: a PCA member fits a resident fold with an exact solver only")
     if dense and rows < cols and route.mode != 1:
         raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs at least as many samples as "
                     + "features and got " + String(rows) + " x " + String(cols) + ". The dense route is an R-SVD, "
@@ -560,9 +739,8 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
         raise Error("svd_solver='randomized' needs n_components < min(n_samples, n_features)")
     var projection = 0
     if call[].fit_output == MEMBER_OP_TRANSFORM:
-        if keep_mode != 0:
-            raise Error("NotImplementedError: a PCA member writes fit_transform's output in the fit only for an "
-                        + "integer n_components; fit, ask its outputs, then transform")
+        # A fraction or 'mle': `count` is min(rows, cols) here and the solver packs the kept columns at the
+        # buffer's start (the public door's packed-prefix crop reads them).
         _dense(call[].dst, "the projection buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != count:
             raise Error("ValueError: the projection buffer holds n_components values per row of X")
@@ -583,19 +761,22 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     # it once on the PCA context (lane vdf-scope-neural6, `_rows_open_xd`;
     # host rows without that store, scope or pin).
     var held = _rows_open_xd(call) if randomized else _rows_open(call, True)
+    # MEMBER_X_FINITE: the caller's admission found X finite (the public door's `not x.finite` word).
+    var test_finite = (call[].flags & MEMBER_X_FINITE) == 0
     var fitted: PCAFitResult
     try:
         var request = PCAFitRequest(held.x, Int(slot[].components.unsafe_ptr()), Int(slot[].mean.unsafe_ptr()),
             Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
             projection, rows, cols, count, dense, keep_mode, slot[].words[5] != 0.0, randomized,
-            Int(slot[].words[6]), max(iterations, 0), iterations < 0, Int(slot[].words[8]), True, fraction,
+            Int(slot[].words[6]), max(iterations, 0), iterations < 0, Int(slot[].words[8]), test_finite, fraction,
             held.fold())
         if held.index >= 0:
             fitted = PCANativeDriver(route.fourth.call).fit(request)
             door_rows_refuse(fitted.finite, fitted.in_range, estimator, held.base_rows)
         else:
             fitted = _pca_fit(PCANativeDriver(route.entry.call), request, randomized)
-            admitted_finite_refuse(fitted.finite, estimator)
+            if test_finite:
+                admitted_finite_refuse(fitted.finite, estimator)
     finally:
         _rows_close(call, held)
     _ = held^  # the gathered words live past the fit
@@ -624,8 +805,87 @@ def _pca_fit(driver: PCANativeDriver, request: PCAFitRequest, randomized: Bool) 
         raise failure^
 
 
+def _fit_tsvd_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR FIT of TruncatedSVD (bindings/tsvd_native_door.mojo `_csr_fit` and bindings/decomp_csr_door.mojo
+    `decomp_csr_fit`, moved here by lane typed-core-L5 wave 4f): algorithm='randomized' on the caller's CSR,
+    never densified, the uncentred randomized solver of the decomposition image's TSVD entry (`route.second`,
+    the door's `route.extra` connection); the same request, words and order. The caller keeps the door's
+    decisions: the route (`tsvd_csr_fit_route` and `decomp_csr_capable`) and the rows-ascending test (a row
+    storing a column twice or out of order is densified by the caller, never sent here). With fit_output
+    TRANSFORM the solver writes the projection X components_^T into `dst` itself (no second pass)."""
+    var estimator = String("TruncatedSVD")
+    _csr_route(call, estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(estimator, call[].fit_output)
+    if Int(slot[].words[4]) != 2:
+        raise Error("TypeError: a TruncatedSVD member fits a CSR X with algorithm='randomized' only "
+                    + "(the caller densifies)")
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    if rows < 2 or cols < 2:
+        raise Error(tsvd_too_small(rows, cols))
+    var given = not (slot[].words[1] < 0.0)
+    var nc = tsvd_component_count(given, Int(slot[].words[1]) if given else 0, rows, cols)  # RUN, as the door
+    var projection = 0
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _dense(call[].dst, "the projection buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != nc:
+            raise Error("ValueError: the projection buffer holds n_components values per row of X")
+        projection = call[].dst.data
+    _drop_lease(slot)
+    slot[].clear()
+    slot[].components = List[Float32](length=nc * cols, fill=0.0)
+    slot[].variance = List[Float32](length=nc, fill=0.0)
+    slot[].ratio = List[Float32](length=nc, fill=0.0)
+    slot[].singular = List[Float32](length=nc, fill=0.0)
+    var noise = List[Float64](length=1, fill=0.0)
+    var iterations = Int(slot[].words[7])
+    # word [3] = 1: n_iter as given (the public door's count, a negative one included); 0: < 0 is 'auto'
+    var literal = slot[].words[3] != 0.0
+    # the door's request_block(center=False, mean=0, projection, noise)
+    var block = _csr_block(call, False, 0, projection, Int(noise.unsafe_ptr()))
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
+        Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), rows, cols, nc,
+        Int(slot[].words[6]), iterations if literal else max(iterations, 0), not literal and iterations < 0,
+        Int(slot[].words[8]), True, TSVD_CSR_FIT, PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    # audit-9: the densified fit this route replaces refused a non-finite sparse X in admit_x's plain words
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+    _ = noise^  # the solver wrote the noise word through the block
+    slot[].keep = nc
+    slot[].features = cols
+    slot[].fit_rows = rows
+    slot[].scalars = [Float64(nc), Float64(cols)]
+    slot[].fitted = True
+
+
+def _query_tsvd_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR TRANSFORM of TruncatedSVD (bindings/tsvd_native_door.mojo `_csr_transform` and
+    bindings/decomp_csr_door.mojo `decomp_csr_project`, moved here): X components_^T on `route.second`, never
+    densified; the door's feature-count words."""
+    var estimator = String("TruncatedSVD")
+    _csr_route(call, estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var rows = call[].x.rows
+    tsvd_check_features(slot[].features, call[].x.cols)  # RUN, the door's words
+    if call[].dst.rows != rows or call[].dst.cols != slot[].keep:
+        raise Error("ValueError: the output buffer holds " + String(slot[].keep) + " values per row of X")
+    var block = _csr_block(call, False, 0, call[].dst.data, 0)
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), 0, 0, 0, rows, call[].x.cols,
+        slot[].keep, 0, 0, False, 0, True, TSVD_CSR_PROJECT, PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+
+
 def _fit_tsvd(slot: _Slot, call: _Call) raises:
     var estimator = String("TruncatedSVD")
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        _fit_tsvd_csr(slot, call)
+        return
     _fit_checks(call, estimator)
     var route = call[].route
     var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
@@ -660,15 +920,21 @@ def _fit_tsvd(slot: _Slot, call: _Call) raises:
     slot[].scalars = [Float64(nc), Float64(cols)]
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
+        # the fit's projection of the X it just tested (or the caller found finite): not tested again, as the
+        # door's `_project(..., test=False)` (wave 4f; values unchanged, one redundant test fewer)
+        call[].flags |= MEMBER_X_FINITE
         _query(slot, call, False)
 
 
 def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: Int, nc: Int) raises:
     var estimator = String("TruncatedSVD")
     var route = call[].route
+    # MEMBER_X_FINITE (lane typed-core-L5 wave 4f): the caller's admission found X finite, so the entries do not
+    # test it again (the public door's `test = not admitted.finite` word); 0: tested, as before.
+    var test = (call[].flags & MEMBER_X_FINITE) == 0
     var request = TSVDFitRequest(held.x, Int(slot[].components.unsafe_ptr()),
         Int(slot[].singular.unsafe_ptr()), Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()),
-        rows, cols, nc, 0, 0, False, 0, True, TSVD_GRAM, held.fold())
+        rows, cols, nc, 0, 0, False, 0, test, TSVD_GRAM, held.fold())
     if held.index >= 0:
         request.route = TSVD_FOLD
         var words = TSVDNativeDriver(route.fourth.call).fit(request)
@@ -678,13 +944,16 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
     if Int(slot[].words[4]) == 2:
         tsvd_randomized_refuse(route.has_second and (flags & DECOMP_ROUTE_RANDOMIZED) != 0)  # RUN, as the door
         var iterations = Int(slot[].words[7])
+        # word [3] = 1: n_iter as given (the public door's count, a negative one included); 0: < 0 is 'auto'
+        var literal = slot[].words[3] != 0.0
         request.oversamples = Int(slot[].words[6])
-        request.iterations = max(iterations, 0)
-        request.auto_iterations = iterations < 0
+        request.iterations = iterations if literal else max(iterations, 0)
+        request.auto_iterations = not literal and iterations < 0
         request.seed = Int(slot[].words[8])
         request.route = TSVD_RANDOMIZED
         var result = TSVDNativeDriver(route.second.call).fit(request)
-        admitted_finite_refuse(result.finite, estimator)
+        if test:
+            admitted_finite_refuse(result.finite, estimator)
     else:
         # RUN, as the door's `_tsqr_connection` (cols >= 2 and nc >= 1 hold here: refused above)
         var tsqr = tsvd_tsqr_route(route.has_second and (flags & (DECOMP_ROUTE_TSQR | DECOMP_ROUTE_TSQR_MISSING)) != 0,
@@ -695,12 +964,14 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
             tsvd_tsqr_refuse((flags & DECOMP_ROUTE_TSQR) != 0)  # RUN
             request.route = TSVD_TSQR
             var result = TSVDNativeDriver(route.second.call).fit(request)
-            admitted_finite_refuse(result.finite, estimator)
+            if test:
+                admitted_finite_refuse(result.finite, estimator)
         else:
             request.route = tsvd_exact_route((flags & DECOMP_ROUTE_FUSED) != 0)  # RUN
             var fused = request.route == TSVD_FUSED
             var result = driver.fit(request)
-            admitted_finite_refuse(result.finite, estimator)
+            if test:
+                admitted_finite_refuse(result.finite, estimator)
             explained = not fused
         if explained:
             request.route = TSVD_EXPLAINED
@@ -714,8 +985,17 @@ def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        if inverse:
+            raise Error("TypeError: a " + estimator + " member reads a CSR X in a transform only")
+        if slot[].kind() == DECOMP_KIND_PCA:
+            _query_pca_csr(slot, call)
+        else:
+            _query_tsvd_csr(slot, call)
+        return
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    if call[].x.home != MEMBER_HOME_DEVICE:  # a device-home X is a resident fold (`_rows_device`)
+        _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
     var width_in = slot[].keep if inverse else slot[].features
@@ -759,7 +1039,7 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
             call[].dst.data, rows, slot[].features, slot[].keep, slot[].fit_rows, inverse, fold_whiten, held.fold())
         if fold_whiten:
             fold_request.singular = Int(slot[].singular.unsafe_ptr())
-        var words = _pca_fold_query(PCANativeDriver(call[].route.fourth.call), fold_request)
+        var words = _pca_fold_query(PCANativeDriver(call[].route.fourth.call), fold_request, fold_whiten)
         door_rows_refuse(words.finite, words.in_range, estimator, held.base_rows)
         return
     var x_at = _rows_host(call, held)
@@ -769,9 +1049,23 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
             Int(slot[].components.unsafe_ptr()), 0, call[].dst.data, rows, slot[].features, slot[].keep,
             slot[].fit_rows, inverse, whiten, PCAFoldStore())
         var driver = PCANativeDriver(call[].route.entry.call)
+        var retest = whiten and (call[].flags & MEMBER_STATE_UNTESTED) != 0
+        if retest:
+            # The public door's per-call scan (providers/python/pca_input_pyapi_unpack.mojo pca_state_snapshot):
+            # the state's blocks are the public arrays (views), so a value written in place is still refused.
+            pca_check_state(_f32p(slot[].components), len(slot[].components), "components_", True, False)
+            pca_check_state(_f32p(slot[].mean), len(slot[].mean), "mean_", True, False)
+            # The public door's whiten capability refusal, in its old place (after the components_ / mean_ scans,
+            # before the fit-rows refusal; x_decomp/pca_descriptor_boundary_run.mojo pca_whiten_capability, same
+            # words): route.flags is the connection's PCA_CAP_* word, one word test, no table read.
+            if (call[].route.flags & PCA_CAP_WHITEN) == 0:
+                raise Error("NotImplementedError: PCA whiten=True requires the compiled whitened transform pair")
         if whiten:
             if slot[].fit_rows < 2:
                 raise Error("PCA whitening requires fit rows >=2")
+            if retest:
+                pca_check_state(_f32p(slot[].singular), len(slot[].singular), "singular_values_", True, True)
+                pca_check_state(_f32p(slot[].variance), len(slot[].variance), "explained_variance_", True, True)
             request.singular = Int(slot[].singular.unsafe_ptr())
             try:
                 _ = driver.query(request)
@@ -786,16 +1080,21 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
     else:
         # The door's resident route: components_ read from the lease's device
         # copy (uploaded once per fitted state), never uploaded per call.
+        # MEMBER_X_FINITE: the caller found X finite (the door's `not admitted.finite`), no second test.
+        var test = not inverse and (call[].flags & MEMBER_X_FINITE) == 0
         var lease = _lease(slot, call)
         var request = TSVDQueryRequest(x_at, Int(slot[].components.unsafe_ptr()), call[].dst.data,
-            rows, slot[].features, slot[].keep, inverse, not inverse, lease > 0, lease)
+            rows, slot[].features, slot[].keep, inverse, test, lease > 0, lease)
         var status = TSVDNativeDriver(call[].route.entry.call).query(request)
-        if not inverse:
+        if test:
             admitted_finite_refuse(status, estimator)
 
 
-def _pca_fold_query(driver: PCANativeDriver, request: PCAQueryRequest) raises -> PCAQueryResult:
-    # The whitened transform's refusals take the PCA prefix, as the door's do.
+def _pca_fold_query(driver: PCANativeDriver, request: PCAQueryRequest, whiten: Bool) raises -> PCAQueryResult:
+    # The whitened transform's refusals take the PCA prefix, as the door's do; an unwhitened fold's refusal is
+    # the entry's own words, as the public door's fold transform raised it (lane typed-core-L5 wave 4e).
+    if not whiten:
+        return driver.query(request)
     try:
         return driver.query(request)
     except error:

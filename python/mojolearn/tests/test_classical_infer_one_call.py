@@ -45,13 +45,19 @@ def test_pca_plain_array_never_consults_the_fold_provider(operation, monkeypatch
 
     calls = []
 
-    def forbidden(*args, **kwargs):
-        calls.append(True)
-        raise AssertionError("fold provider consulted for a plain array")
+    class Forbidden:
+        """The fold bases record the PCA door reads to resolve the member's fold route
+        (providers/python/member_decomposition_boundary_door.mojo `_fold_base_loaded`, read through
+        `.get` for a mapping that is not an exact dict). The route is resolved once, on the
+        estimator's first fit; a later fit or transform of a plain array must not read it."""
+
+        def get(self, *args, **kwargs):
+            calls.append(True)
+            raise AssertionError("fold provider consulted for a plain array")
 
     x = _x()
     model = ml.PCA(n_components=3, svd_solver="covariance_eigh", numeric_mode="identical").fit(x)
-    monkeypatch.setitem(_PCA_CONTEXT, "pca_fold_factory", forbidden)
+    monkeypatch.setitem(_PCA_CONTEXT, "decomp_fold_bases", Forbidden())
     if operation == "fit":
         model.fit(x)
     else:
