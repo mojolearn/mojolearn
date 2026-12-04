@@ -51,6 +51,7 @@ from bindings.admitted_input_unpack import (
 from bindings.classical_arrays_door import classical_address, classical_c_order
 # TOMBSTONE: TreesView / trees_view / trees_check_rank / trees_f32 / trees_f32_view / trees_forest_layout / trees_all_finite / trees_check_sample_weight / trees_vector uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
+from bindings.member_held_view_door import member_held_drop
 from bindings.trees_public_gbdt_door import gbdt_table, gbdt_entry_of, _field, _int, _repr, ordered_option_values
 from bindings.gbdt_config_run import (
     GbdtConfig, GbdtWords, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_fit_words, gbdt_pad_tail, gbdt_push_int,
@@ -1369,9 +1370,10 @@ def gbdt_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObje
     var subgroup_id = args[5]
     var pairs = args[6]
     var pairs_weight = args[7]
-    # A refit drops the previous model's device copy here (its holder
-    # releases it), not at the next call.
-    _ = py_call(fields.pop, "_resident", PythonObject(None))
+    # A refit drops the previous model's device copy here, not at the next
+    # call: the held Gbdt member state (providers/python/member_gbdt_public_door.mojo,
+    # wave 4f) is released with its resident model.
+    member_held_drop(model)
     var table = gbdt_table(fields, context)
     var nk = trees_keys()
     var cat = _field(fields, model, nk[].k_cat_features, "cat_features")

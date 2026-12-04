@@ -1,23 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# The gradient-boosting public operations in one native call each:
-# `GradientBoosting.predict` / `predict_proba` / `predict_classes`
-# (python/mojolearn/ensemble.py, inherited by OrderedRMSE and
-# ExperimentalTwoLevelFeatureFreq), the OrderedRMSE and FeatureFreq fits, and
-# the scikit-learn adapters' `decision_function` / `predict` /
-# `predict_proba` (python/mojolearn/_gbdt_adapters.py). This is the Python
-# orchestration those methods ran, step for step: the fitted checks with
-# their wording, the binding of the model's numeric mode, the device-resident
-# model copy (prepared once, reused while the model text is the same bytes,
-# released when its holder drops it), the input layout, the predict entry
-# (resident, multi-output or single-output per-call parse, the CPU CTR
-# reader) and the output shape. Same entries, same order, same bits.
-#
-# Round trips removed against the Python path: the resident handle lookup,
-# the X staging and the launch run in one call (Python returned between the
-# handle, the layout conversion and the predict entry); `predict_proba`'s
-# binary fallback keeps the raw scores in the call and widens them for
-# `gbdt_sigmoid_pair` without a Python `astype`; the adapters' margins go
-# from the predict entry to the binary output kernel without a Python step.
+# The gradient-boosting public operations' shared UNPACK pieces (the
+# numeric mode binding, the gbdt table and entry, the fitted-field reads, the
+# loss tests, the CPU tree owner's context), the tree metadata inspection and
+# the OrderedRMSE and FeatureFreq fits. The public predicts of GradientBoosting
+# and its scikit-learn adapters run on the Gbdt member since wave 4f
+# (providers/python/member_gbdt_public_door.mojo).
 from core.mode_answer import MODE_FAMILY_GBDT, answer_mode_word
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -30,51 +17,25 @@ from bindings.params_metadata_native_door import _resolved
 from bindings.native_instance_item_pack import native_instance_item
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_exceptions_door import classical_not_fitted_class
-from bindings.host_tree_native_door import host_tree_operation
-from bindings.trees_lifetime_door import trees_resident_new
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from core.trees_gbdt_metadata import gbdt_tree_metadata
-from bindings.trees_public_inputs_door import (
-    trees_builtins,
-    trees_table,
-    trees_entry,
-    trees_helper,
-    trees_reshape,
-    trees_address,
-    trees_forest_x,
-    trees_cast,
-    trees_decode_labels,
-    trees_call,
-)
+from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_address
 from bindings.trees_public_inputs_run import trees_finite_f32
-from bindings.gbdt_category_unpack import gbdt_category_block_list, gbdt_category_admit, gbdt_category_apply
-from bindings.admitted_input_unpack import AdmittedX, admit_f32, admit_ids, admitted_array, admitted_vector
+from bindings.admitted_input_unpack import AdmittedX, admit_f32, admit_ids, admitted_vector
 from bindings.py_optional import py_present
 from gbdt.trees_gbdt_run import gbdt_mode_checked, gbdt_text_has_ctr, _type_or_value
 from bindings.py_cpython_table import cpython_table
 from bindings.cpython_utf8_unpack import cpython_utf8
 from core.trees_entry_table import TreesEntryKey
-from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
-from gbdt.fit_calls import (
-    xg_ref, xg_resident, xg_predict, xg_predict_multi, xg_binary, xg_sigmoid_pair, xg_resident_prepare,
-    xg_resident_predict, xg_ordered_fit, xg_feature_freq_fit, xg_importances,
-)
+from core.entry_table import EntryRef
+from gbdt.fit_calls import xg_ref, xg_ordered_fit, xg_feature_freq_fit, xg_importances
 from bindings.gbdt_importances_pack import gbdt_importances_store
 from bindings.trees_keys_unpack import trees_keys
 from core.shared_slot import SharedSlot
 from bindings.py_balanced import py_item
 # TOMBSTONE: trees_f32 / trees_forest_layout / trees_all_finite / TreesMatrix / trees_view / trees_check_rank / trees_vector / trees_empty uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
-
-comptime _PREDICT_RAW = 0
-comptime _PREDICT_SOFTMAX = 1
-comptime _PREDICT_SIGMOID = 2
-comptime _PREDICT_SIGMOID_PAIR = 3
-comptime _PREDICT_CLASSES_BINARY = 4
-comptime _PREDICT_CLASSES_PINNED = 5
-comptime _PREDICT_CLASSES_OVA = 6
-
 
 # --------------------------------------------------------------- binding
 
@@ -233,170 +194,11 @@ def _int(value: PythonObject) raises -> Int:
     return Int(py=py_call_typed(trees_builtins().int, value))
 
 
-# -------------------------------------------------------- resident model
-
-
-def gbdt_resident(fields: PythonObject, table: PythonObject, entry: EntryRef) raises -> Int:
-    """`GradientBoosting._resident_handle`: the handle of the device copy of
-    `model_`, prepared on the first call and reused while the binding and
-    the text bytes are the same; -1 where the image holds no resident model
-    (the host image: the per-call parse runs). The holder tuple
-    (lifetime, binding, text, handle) releases the copy when it is
-    dropped."""
-    if not xg_resident(entry):
-        return -1
-    var nk = trees_keys()
-    var text = py_item(fields, nk[].k_model_)
-    var cached = py_get(fields, nk[].k__resident)
-    if cached is not None and py_type(cached) is trees_builtins().tuple and len(cached) == 4:
-        if cached[1] is table and (cached[2] is text or Bool(py=cached[2] == text)):
-            return Int(py=cached[3])
-    # A different text or binding: dropping the holder releases its copy.
-    _ = py_call(fields.pop, "_resident", PythonObject(None))
-    var nbytes = 0
-    var address = _text_span(text, nbytes)
-    var handle = xg_resident_prepare(entry, address, nbytes)
-    _ = text  # the str owns the bytes the image read above
-    # The lifetime owner (bindings/trees_lifetime_door.mojo, shared with the
-    # forests) releases through the image's Python release entry.
-    var release = trees_entry(table, "gbdt_resident_release")
-    var lifetime = trees_resident_new(release, handle)
-    py_setitem(fields, nk[].k__resident, Python.tuple(lifetime, table, text, PythonObject(handle)))
-    return handle
-
-
-struct GbdtApply(Movable):
-    """One predict as UNPACK leaves it. RUN (`gbdt_apply_run`,
-    `gbdt_apply_single`) reads the plain words only; `held_x` and
-    `held_text` own what `x` and `text` address until PACK returns.
-
-    Fields:
-        entry: the native entry of the gbdt image of the estimator's run
-            context.
-        handle: the image's resident model, or -1: the per-call parse of
-            `text` runs.
-        text, text_bytes: the model text's UTF-8 span (per-call parse only).
-        x, rows, row_major: the admitted float32 block (column-major, or
-            C-order for a resident model that takes it as it is).
-    """
-    var entry: EntryRef
-    var handle: Int
-    var text: Int
-    var text_bytes: Int
-    var x: Int
-    var rows: Int
-    var row_major: Bool
-    var held_x: AdmittedX
-    var held_text: PythonObject
-
-    def __init__(out self, entry: EntryRef, handle: Int, text: Int, text_bytes: Int, var held_x: AdmittedX,
-                 held_text: PythonObject):
-        self.entry = entry
-        self.handle = handle
-        self.text = text
-        self.text_bytes = text_bytes
-        self.x = held_x.address
-        self.rows = held_x.rows
-        self.row_major = held_x.c_order
-        self.held_x = held_x^
-        self.held_text = held_text
-
-
-def _fitted_x(fields: PythonObject, X: PythonObject, layout: Bool, before: String, context: PythonObject) raises -> AdmittedX:
-    """`_check_fitted_layout` (layout) / `_check_fitted`: the fitted check,
-    X in the entry's layout, the fitted width."""
-    var nk = trees_keys()
-    if py_item(fields, nk[].k_model_) is None:
-        raise Error("RuntimeError: mojolearn: " + before + " before fit()")
-    # lane cat-ctr: a model fitted with cat_features carries its category
-    # map; its categorical columns are admitted like the fit's (numbers,
-    # text or None) and encoded through the map, searched in place, before
-    # RUN. One dict read per call with the interned key; None for every
-    # other model, whose admission below is unchanged.
-    var category_map = py_get(fields, nk[].k_category_map_)
-    if category_map is not None:
-        var fitted_width = _int(py_item(fields, nk[].k_n_features_in_))
-        var cat_columns = gbdt_category_block_list(category_map, fitted_width, context)
-        var cat_keys = List[UInt64]()
-        var xc = gbdt_category_admit(X, "X", cat_columns, cat_keys, context)
-        if xc.cols != fitted_width:
-            raise Error("mojolearn: model was fitted on " + String(fitted_width) + " features, got " + String(xc.cols))
-        gbdt_category_apply(xc, cat_keys, category_map, fitted_width, context)
-        return xc^
-    var x = trees_forest_x(X, "X", context) if layout else admit_f32(X, 2, "X", context, order="F", finite=False)
-    var fitted = _int(py_item(fields, nk[].k_n_features_in_))
-    if x.cols != fitted:
-        raise Error("mojolearn: model was fitted on " + String(fitted) + " features, got " + String(x.cols))
-    return x^
-
-
-def gbdt_apply_unpack(fields: PythonObject, X: PythonObject, entry: EntryRef, handle: Int,
-                      context: PythonObject) raises -> GbdtApply:
-    """UNPACK of a predict: the fitted check, X admitted in the layout the
-    image takes (either order for a resident model, column-major for the
-    per-call parse), the fitted width, and for the per-call parse the model
-    text's span."""
-    var x = _fitted_x(fields, X, handle >= 0, "predict()", context)
-    if handle >= 0:
-        return GbdtApply(entry, handle, 0, 0, x^, PythonObject(None))
-    var nk = trees_keys()
-    var text = py_item(fields, nk[].k_model_)
-    var nbytes = 0
-    var address = _text_span(text, nbytes)
-    return GbdtApply(entry, handle, address, nbytes, x^, text)
-
-
-def gbdt_apply_run(call: GbdtApply, mode: Int, dst: Int) raises -> Int:
-    """RUN of a predict in `mode` into the caller's block at `dst`: the
-    resident model, or the per-call parse of a multi-output model. Plain
-    words through the image's native entry (the image releases the GIL
-    around its work). Returns the width written per row."""
-    if call.handle >= 0:
-        return xg_resident_predict(call.entry, call.handle, call.x, call.rows, dst, mode, call.row_major)
-    return xg_predict_multi(call.entry, call.text, call.text_bytes, call.x, call.rows, dst, mode)
-
-
-def gbdt_apply_single(call: GbdtApply, dst: Int) raises -> Int:
-    """RUN of the per-call parse of a one-dimensional model: raw scores,
-    the rows written."""
-    return xg_predict(call.entry, call.text, call.text_bytes, call.x, call.rows, dst)
-
-
-# --------------------------------------------------------------- predict
-
-
-def gbdt_predict(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`GradientBoosting.predict`: raw float32 scores. UNPACK
-    (`gbdt_apply_unpack`), RUN (`gbdt_apply_run` / `gbdt_apply_single`),
-    PACK (the output array's shape)."""
-    var fields = py_fields(model)
-    var nk = trees_keys()
-    var text = _field(fields, model, nk[].k_model_, "model_")
-    if text is None:
-        raise Error("RuntimeError: mojolearn: predict() before fit()")
-    var table = gbdt_table(fields, context)
-    var entry = gbdt_entry_of(table)
-    if entry_ref_vendor(entry) == 0 and gbdt_has_ctr(text):
-        # The CPU restatement of a CTR model's apply (`HostGBDT`).
-        var args = Python.tuple(X, py_item(fields, nk[].k_loss), text, py_item(fields, nk[].k_n_features_in_), py_item(fields, nk[].k_approx_dim_),
-                                py_item(fields, nk[].k_n_classes_), py_type(model).__name__, py_get(fields, nk[].k_category_map_))
-        return host_tree_operation(PythonObject(None), "host_tree_ctr_predict", args, gbdt_host_tree_context())
-    var dim = _int(py_item(fields, nk[].k_approx_dim_))
-    var call = gbdt_apply_unpack(fields, X, entry, gbdt_resident(fields, table, entry), context)
-    var out = admitted_vector(call.rows * dim, "<f4", context)
-    if call.handle < 0 and dim == 1:
-        var wrote = gbdt_apply_single(call, trees_address(out))
-        _ = out  # keep the Python object alive through the native call above
-        if wrote != call.rows:
-            raise Error("RuntimeError: mojolearn: predict wrote " + String(wrote) + " of " + String(call.rows) + " rows")
-        return out
-    var width = gbdt_apply_run(call, _PREDICT_RAW, trees_address(out))
-    _ = out  # keep the Python object alive through the native call above
-    if width != dim:
-        raise Error("RuntimeError: mojolearn: predict wrote width " + String(width) + ", expected " + String(dim))
-    if dim == 1:
-        return out
-    return trees_reshape(out, Python.tuple(call.rows, width), context)
+# THE PUBLIC PREDICTS moved onto the Gbdt member (lane typed-core-L3, wave 4f): `gbdt_predict`,
+# `gbdt_predict_proba`, `gbdt_predict_classes` and the adapters' `adapter_*` are
+# providers/python/member_gbdt_public_door.mojo; the resident copy this door held in `_resident`
+# (`gbdt_resident`), its `GbdtApply` UNPACK / RUN, `_fitted_x` (moved there as `_gbdt_x`) and the
+# CPU CTR route (`host_tree_ctr_predict`, now the member's `_apply_host_ctr`) were deleted here.
 
 
 def _is_multi_output(loss: PythonObject) raises -> Bool:
@@ -405,75 +207,6 @@ def _is_multi_output(loss: PythonObject) raises -> Bool:
 
 def _is_binary(loss: PythonObject) raises -> Bool:
     return Bool(py=loss == PythonObject("Logloss")) or Bool(py=loss == PythonObject("CrossEntropy"))
-
-
-def gbdt_predict_proba(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`GradientBoosting.predict_proba`: softmax (MultiClass), elementwise
-    sigmoid (MultiClassOneVsAll) or float64 `[1 - p, p]` (Logloss,
-    CrossEntropy)."""
-    var fields = py_fields(model)
-    var nk = trees_keys()
-    var loss = _field(fields, model, nk[].k_loss, "loss")
-    if _is_multi_output(loss):
-        if _field(fields, model, nk[].k_model_, "model_") is None:
-            raise Error("RuntimeError: mojolearn: predict_proba() before fit()")
-        var mode = _PREDICT_SIGMOID if Bool(py=loss == PythonObject("MultiClassOneVsAll")) else _PREDICT_SOFTMAX
-        var table = gbdt_table(fields, context)
-        var entry = gbdt_entry_of(table)
-        var classes = _int(py_item(fields, nk[].k_n_classes_))
-        var call = gbdt_apply_unpack(fields, X, entry, gbdt_resident(fields, table, entry), context)
-        var out = admitted_vector(call.rows * classes, "<f4", context)
-        var width = gbdt_apply_run(call, mode, trees_address(out))
-        _ = out  # keep the Python object alive through the native call above
-        if width != classes:
-            raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected " + String(classes))
-        return trees_reshape(out, Python.tuple(call.rows, width), context)
-    if not _is_binary(loss):
-        raise Error("mojolearn: predict_proba is defined for Logloss, "
-                    + "CrossEntropy, MultiClass and MultiClassOneVsAll; this model was fitted with "
-                    + _repr(loss) + ". Use predict() and apply the link "
-                    + "yourself.")
-    if _field(fields, model, nk[].k_model_, "model_") is None:
-        raise Error("RuntimeError: mojolearn: predict_proba() before fit()")
-    var table = gbdt_table(fields, context)
-    var entry = gbdt_entry_of(table)
-    var handle = gbdt_resident(fields, table, entry)
-    if handle >= 0:
-        var call = gbdt_apply_unpack(fields, X, entry, handle, context)
-        var out = admitted_array(Python.tuple(call.rows, 2), "<f8", context)
-        var width = gbdt_apply_run(call, _PREDICT_SIGMOID_PAIR, trees_address(out))
-        _ = out  # keep the Python object alive through the native call above
-        if width != 2:
-            raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected 2")
-        return out
-    var raw32 = gbdt_predict(model, X, context)
-    var n = Int(py=raw32.shape[0])
-    var raw = admitted_vector(Int(py=raw32.size), "<f8", context)
-    trees_cast(trees_address(raw32), "<f4", trees_address(raw), "<f8", Int(py=raw32.size), context)
-    _ = raw  # keep the Python object alive through the native call above
-    _ = raw32  # keep the Python object alive through the native call above
-    var out = admitted_array(Python.tuple(n, 2), "<f8", context)
-    var wrote = xg_sigmoid_pair(entry, trees_address(raw), trees_address(out), n)
-    _ = out  # keep the Python object alive through the native call above
-    _ = raw  # keep the Python object alive through the native call above
-    if wrote != n:
-        raise Error("RuntimeError: mojolearn: gbdt_sigmoid_pair wrote " + String(wrote) + " of " + String(n) + " rows")
-    return out
-
-
-def _argmax_rows(scores: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_labels.argmax_rows` of a C-order float32 or float64 block."""
-    var rows = Int(py=scores.shape[0])
-    var cols = Int(py=scores.shape[1])
-    var out = admitted_vector(rows, "<i8", context)
-    if rows == 0:
-        return out
-    var wide = String(scores.dtype) == "<f8"
-    _ = py_call_typed(trees_helper(context, "argmax_rows_f64" if wide else "argmax_rows_f32"),
-                      PythonObject(trees_address(scores)), PythonObject(rows), PythonObject(cols),
-                      PythonObject(trees_address(out)))
-    _ = out  # keep the Python object alive through the native call above
-    return out
 
 
 def _multi_output_symmetric(fields: PythonObject, model: PythonObject) raises -> Bool:
@@ -486,49 +219,6 @@ def _multi_output_symmetric(fields: PythonObject, model: PythonObject) raises ->
     var nk = trees_keys()
     var grow = _field(fields, model, nk[].k_grow_policy, "grow_policy")
     return grow is None or Bool(py=grow == PythonObject("SymmetricTree"))
-
-
-def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`GradientBoosting.predict_classes`: int64 class codes; under FAST the
-    resident direct-class kernels where they apply, else the argmax of
-    `predict_proba`."""
-    var fields = py_fields(model)
-    var nk = trees_keys()
-    var loss = _field(fields, model, nk[].k_loss, "loss")
-    if not _is_multi_output(loss) and not _is_binary(loss):
-        raise Error("mojolearn: predict_classes needs a classification loss; "
-                    + "this model was fitted with " + _repr(loss) + ".")
-    var table = gbdt_table(fields, context)
-    var entry = gbdt_entry_of(table)
-    if entry_ref_mode(entry) == 0:
-        # A fast image (`numeric_mode_used()` == "fast": the tier word of
-        # the resolved entry).
-        if _is_binary(loss):
-            var handle = gbdt_resident(fields, table, entry)
-            if handle >= 0:
-                var call = gbdt_apply_unpack(fields, X, entry, handle, context)
-                var out = admitted_vector(call.rows, "<i8", context)
-                if call.rows <= 0:
-                    raise Error("invalid resident binary class prediction row count")
-                var width = gbdt_apply_run(call, _PREDICT_CLASSES_BINARY, trees_address(out))
-                _ = out  # keep the Python object alive through the native call above
-                if width != 1:
-                    raise Error("resident binary class prediction returned an invalid width")
-                return out
-        elif _int(py_item(fields, nk[].k_n_classes_)) <= 3 and _multi_output_symmetric(fields, model):
-            if py_item(fields, nk[].k_model_) is None:
-                raise Error("RuntimeError: mojolearn: predict_proba() before fit()")
-            var handle = gbdt_resident(fields, table, entry)
-            if handle >= 0:
-                var call = gbdt_apply_unpack(fields, X, entry, handle, context)
-                var out = admitted_vector(call.rows, "<i8", context)
-                var mode = _PREDICT_CLASSES_PINNED if Bool(py=loss == PythonObject("MultiClass")) else _PREDICT_CLASSES_OVA
-                var width = gbdt_apply_run(call, mode, trees_address(out))
-                _ = out  # keep the Python object alive through the native call above
-                if width != 1:
-                    raise Error("RuntimeError: mojolearn: predict_classes wrote width " + String(width) + ", expected 1")
-                return out
-    return _argmax_rows(gbdt_predict_proba(model, X, context), context)
 
 
 # ------------------------------------------------------------- adapters
@@ -544,59 +234,6 @@ def _adapter_fitted(model: PythonObject, context: PythonObject) raises -> Python
         _ = classical_not_fitted_class(context)
         raise Error("NotFittedError: " + String(py_type(model).__name__) + " is not fitted")
     return learner
-
-
-def adapter_decision_function(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`GradientBoostingClassifier.decision_function` and
-    `GradientBoostingRegressor.predict`: the learner's raw scores."""
-    return gbdt_predict(_adapter_fitted(model, context), X, context)
-
-
-def _adapter_binary(model: PythonObject, X: PythonObject, probabilities: Bool, context: PythonObject) raises -> PythonObject:
-    """`_GBDTAdapter._binary_output`: FAST labels straight from the
-    learner's class kernels; else the margins through the binding's binary
-    probability or class kernel."""
-    var fields = py_fields(model)
-    var nk = trees_keys()
-    var mode = py_get(fields, nk[].k_numeric_mode_)
-    if not probabilities and mode is not None and Bool(py=mode == PythonObject("fast")):
-        var learner = py_get(fields, nk[].k__learner_)
-        if learner is None:
-            raise Error("AttributeError: '" + String(py_type(model).__name__) + "' object has no attribute '_learner_'")
-        return gbdt_predict_classes(learner, X, context)
-    var margins = adapter_decision_function(model, X, context)
-    if (Int(py=margins.ndim) != 1 or String(margins.dtype) != "<f4"
-            or not trees_finite_f32(trees_address(margins), Int(py=margins.size))):
-        raise Error("Classifier margins must be finite scalar Float32 values")
-    _ = margins  # keep the Python object alive through the native calls above
-    var n = Int(py=margins.size)
-    var table = trees_table(context, String(mode) if mode is not None else gbdt_mode(fields, context), "_mojolearn_gbdt")
-    var entry = gbdt_entry_of(table)
-    var output = admitted_array(Python.tuple(n, 2), "<f4", context) if probabilities else admitted_vector(n, "<i4", context)
-    var wrote = xg_binary(entry, probabilities, trees_address(margins), trees_address(output), n)
-    _ = output  # keep the Python object alive through the native call above
-    _ = margins  # keep the Python object alive through the native call above
-    if wrote != (2 * n if probabilities else n):
-        raise Error("RuntimeError: GBDT binary output returned an unexpected row count")
-    return output
-
-
-def adapter_predict_proba(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    return _adapter_binary(model, X, True, context)
-
-
-def adapter_codes(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_binary_output(X, False)`: the class codes `score` compares."""
-    return _adapter_binary(model, X, False, context)
-
-
-def adapter_predict(model: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`GradientBoostingClassifier.predict`: the class codes decoded through
-    `classes_`."""
-    _ = _adapter_fitted(model, context)
-    var codes = _adapter_binary(model, X, False, context)
-    var nk = trees_keys()
-    return trees_decode_labels(py_item(py_fields(model), nk[].k_classes_), codes, context)
 
 
 # -------------------------------------------------------- tree metadata

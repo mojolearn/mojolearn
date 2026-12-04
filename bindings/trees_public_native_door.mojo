@@ -27,9 +27,9 @@ from bindings.trees_public_gbdt_fit_door import (
     gbdt_fit, catboost_auto_learning_rate_op, gbdt_inspect, gbdt_initialize, adapter_classifier_fit,
     adapter_regressor_fit, gbdt_ordered_construct, gbdt_feature_freq_construct, adapter_numeric_mode_used,
 )
-from bindings.trees_public_gbdt_door import (
-    gbdt_predict, gbdt_predict_classes, gbdt_tree_metadata_op, ordered_rmse_fit,
-    feature_freq_fit, adapter_decision_function, adapter_predict, adapter_predict_proba,
+from bindings.trees_public_gbdt_door import gbdt_tree_metadata_op, ordered_rmse_fit, feature_freq_fit
+from providers.python.member_gbdt_public_door import (
+    gbdt_predict, gbdt_predict_classes, adapter_decision_function, adapter_predict, adapter_predict_proba,
 )
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_route_boundary_door import trees_route_context, trees_route_vendor
