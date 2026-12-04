@@ -9,6 +9,11 @@ replaces NumPy RNG; OLS solutions are known by construction, not by another
 call into the implementation. The public coefficient cases use the original
 NumPy data and its stored float64 solutions in both row orders.
 """
+# Oracle rows (lane oracle-G6): LinearRegression and Ridge by the OLS / ridge solutions known by construction and
+# the original data's stored float64 solutions above.
+# oracle-invariant: mojolearn.LinearRegression
+# oracle-invariant: mojolearn.Ridge
+
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorCall
