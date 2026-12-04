@@ -23,7 +23,8 @@ UNPACK / PACK only (GIL held, once per member estimator, never per fold):
   * `forecast_seq_member_pack`: the fitted attributes the estimator's own
     fit writes (`_one`: True for one series, `_y` the (series, observations)
     float32 copy; theta `_fitted_h` None; ETS `_season` the kept season
-    letter and `_last` None). Its own predict then estimates the model as
+    letter; the public predict keeps its stored forecast in the member,
+    lane typed-core-L7 wave 4b, so `_last` is no longer written). Its own predict then estimates the model as
     after its own fit.
   * `forecast_seq_member_state`: a state holding a fitted model's `_y`.
 """
@@ -31,16 +32,17 @@ from std.python import Python, PythonObject
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_get, py_item, py_setitem, py_type
 from bindings.xseq_keys_unpack import xseq_keys
-from bindings.xseq_native_common_door import xseq_route, xseq_zeros, xseq_addr, xseq_int, xseq_truth, xseq_float
+from bindings.xseq_native_common_door import xseq_route, xseq_zeros, xseq_addr, xseq_int
 from bindings.xseq_forecast_native_door import (
-    _forecast_fields, _set, _float_or_zero, _stored_buffer, _KIND_THETA, _KIND_ETS, theta_member_words,
+    _forecast_fields, _stored_buffer, _KIND_THETA, _KIND_ETS, theta_member_words,
+    ets_member_words,
 )
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64,
 )
-from sequence.xseq_forecast_run import forecast_run_theta_mask, forecast_run_ets_mask, forecast_run_letter
+from sequence.xseq_forecast_run import forecast_run_letter
 from sequence.xseq_neural_run import xseq_run_copy_f32
 
 comptime _MEMBER_THETA = 0
@@ -70,30 +72,12 @@ def forecast_seq_member_admit(model: PythonObject, fields: PythonObject, kind: I
 def _ets_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
     var nk = xseq_keys()
     var checked = _forecast_fields(model, _KIND_ETS, context)
-    var stall = py_get(checked, nk[].k__fast_stall)
     var spec = String(py=py_item(checked, nk[].k_model))
     _ets_spec_words(spec)
-    var error = String("AM").find(forecast_run_letter(spec, 0))
-    var trend = String("NA").find(forecast_run_letter(spec, 1))
-    var season = String("NAM").find(forecast_run_letter(spec, 2))
     var held = xseq_route(model, checked, context)
     owner.plan.route = held.owner.downcast_value_ptr[DeviceRouteOwner]()[].route
-    var alpha = py_item(checked, nk[].k_alpha)
-    var beta = py_item(checked, nk[].k_beta)
-    var phi = py_item(checked, nk[].k_phi)
-    var gamma = py_item(checked, nk[].k_gamma)
-    var mask = forecast_run_ets_mask(_set(alpha), _set(beta), _set(phi), _set(gamma))
-    var words: List[Float64] = [
-        Float64(_MEMBER_ETS), Float64(xseq_int(py_item(checked, nk[].k_season_length))), Float64(error),
-        Float64(trend), Float64(season), 1.0 if xseq_truth(py_item(checked, nk[].k_damped)) else 0.0, Float64(mask),
-        _float_or_zero(alpha), _float_or_zero(beta), _float_or_zero(phi), _float_or_zero(gamma),
-        0.0, 0.0, 0.0,
-    ]
-    if stall is not None:
-        # (iterations, relative drop): the door's predict reads them per call.
-        words[11] = 1.0
-        words[12] = Float64(xseq_int(stall[0]))
-        words[13] = xseq_float(stall[1])
+    # The public predict's own words (one builder, bindings/xseq_forecast_native_door.mojo).
+    var words = ets_member_words(checked, spec, xseq_int(py_item(checked, nk[].k_season_length)), context)
     owner.plan.params = words^
     owner.pins = Python.tuple(held.owner)
     return True
@@ -137,7 +121,6 @@ def forecast_seq_member_pack(model: PythonObject, fields: PythonObject, context:
     py_setitem(fields, nk[].k__y, y)
     if plan.kind == _MEMBER_ETS:
         py_setitem(fields, nk[].k__season, PythonObject(forecast_run_letter("NAM", letter)))
-        py_setitem(fields, nk[].k__last, PythonObject(None))
     else:
         py_setitem(fields, nk[].k__fitted_h, PythonObject(None))
 

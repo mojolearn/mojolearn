@@ -49,6 +49,15 @@ FITTED-STATE BLOCKS, in index order:
 An import needs both. By name only (EXPORT, lane typed-core-L7 wave 4):
   `MEMBER_BLOCK_FAMILY + 1` float32 series x info words (theta 8, ETS 10):
     the info rows of the fit the last PREDICT ran (0 rows before one).
+  `MEMBER_BLOCK_FAMILY + 2` float32 series x m (ETS only; m the season
+    length, 1 for season N): the seasonal states of the fit the last
+    PREDICT ran (0 rows before one), the estimator's `seasonal_states_`
+    (lane typed-core-L7, wave 4b).
+
+FIT WITH `MEMBER_FIT_CHECKED` (ETS, the public estimator's adapter): its own
+fit ran the length, positivity, tiny-data and parameter-count checks once on
+`_y` and kept the season letter; the member runs none of them again and
+takes that letter from `call.classes` (0 N, 1 A, 2 M).
 
 SERIES-MAJOR (`MEMBER_SERIES_MAJOR` in `call.flags`, the public estimator's
 adapter, bindings/xseq_forecast_native_door.mojo `_theta_predict`): FIT
@@ -82,7 +91,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_SERIES_MAJOR, MEMBER_HOME_HOST,
+    MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -113,6 +122,9 @@ comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
 # The info rows of the last predict's fit (batch x 8 theta, x 10 ETS), by
 # name only (EXPORT, never by index or IMPORT): lane typed-core-L7, wave 4.
 comptime _BLOCK_INFO = MEMBER_BLOCK_FAMILY + 1
+# The seasonal states of the last predict's ETS fit (batch x m), by name
+# only (EXPORT): lane typed-core-L7, wave 4b.
+comptime _BLOCK_STATES = MEMBER_BLOCK_FAMILY + 2
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -135,6 +147,8 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
     # The fit's info rows (batch x info words), once a predict ran the fit.
     var info: List[Float32]
     var info_ready: Bool
+    # The ETS fit's seasonal states (batch x m), with the info rows.
+    var states: List[Float32]
     # The stored forecast (batch x forecast_h), -1: none.
     var forecast: List[Float32]
     var forecast_h: Int
@@ -154,6 +168,7 @@ struct ForecastSeqMemberSlot(Copyable, Movable, Defaultable):
         self.borrowed = 0
         self.info = List[Float32]()
         self.info_ready = False
+        self.states = List[Float32]()
         self.forecast = List[Float32]()
         self.forecast_h = -1
         self.scalars = List[Float64]()
@@ -194,6 +209,7 @@ def _clear(slot: _SlotP):
     slot[].borrowed = 0
     slot[].info = List[Float32]()
     slot[].info_ready = False
+    slot[].states = List[Float32]()
     slot[].forecast = List[Float32]()
     slot[].forecast_h = -1
     slot[].scalars = List[Float64]()
@@ -378,7 +394,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].batch = batch
     slot[].n = n
     if slot[].kind == _KIND_ETS:
-        slot[].letter = _ets_checks(slot, call, n, batch * n)
+        if (call[].flags & MEMBER_FIT_CHECKED) != 0:
+            # The public fit ran these checks once and kept the letter.
+            if call[].classes < 0 or call[].classes > 2:
+                raise Error("member ABI: an ETS fit's kept season letter is 0 N, 1 A or 2 M")
+            slot[].letter = call[].classes
+        else:
+            slot[].letter = _ets_checks(slot, call, n, batch * n)
     slot[].scalars = [Float64(slot[].kind), Float64(batch), Float64(n), Float64(slot[].letter)]
     slot[].fitted = True
 
@@ -423,7 +445,7 @@ def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
         Int(info.unsafe_ptr()), Int(states.unsafe_ptr()), words, floats)
     slot[].info = info^
     slot[].info_ready = True
-    _ = states^
+    slot[].states = states^
     slot[].forecast = forecast^
     slot[].forecast_h = h
 
@@ -482,6 +504,11 @@ def _export(slot: _SlotP, call: _CallP) raises:
         # block an IMPORT takes (the next predict re-derives it).
         var words = _ETS_INFO if slot[].kind == _KIND_ETS else _THETA_INFO
         call[].dst = MemberMatrix(Int(slot[].info.unsafe_ptr()), slot[].batch if slot[].info_ready else 0, words)
+    elif block == _BLOCK_STATES and slot[].kind == _KIND_ETS:
+        # The fit's seasonal states (`seasonal_states_`), by name only, as
+        # the info rows.
+        var m = Int(slot[].words[1]) if slot[].letter != 0 else 1
+        call[].dst = MemberMatrix(Int(slot[].states.unsafe_ptr()), slot[].batch if slot[].info_ready else 0, m)
     else:
         raise Error("member ABI: a forecaster member has no fitted block " + String(block))
     call[].block = block

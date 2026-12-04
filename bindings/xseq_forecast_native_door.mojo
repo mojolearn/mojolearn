@@ -23,7 +23,6 @@ from bindings.py_scalars import builtin_types
 from bindings.base_helpers_key_unpack import base_helpers_key
 from std.python._cpython import PyObjectPtr
 from std.python._cpython import PyObjectPtr, GILReleased
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, native_pandas_f32
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_exceptions_door import classical_require_fitted
@@ -38,7 +37,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.forecast_device_door import forecast_finite, forecast_positive_host
 from bindings.xseq_native_common_door import (
     XF32P, XI64P, xseq_route, xseq_input, xseq_refuse_f64, xseq_zeros, xseq_addr, xseq_f32p,
-    xseq_reshape, xseq_copy, xseq_item, xseq_first, xseq_column_f32, xseq_column_i64, xseq_mean_dict, xseq_int,
+    xseq_reshape, xseq_item, xseq_first, xseq_column_f32, xseq_column_i64, xseq_mean_dict, xseq_int,
     xseq_float, xseq_truth,
 )
 from sequence.xseq_forecast_run import (
@@ -47,8 +46,8 @@ from sequence.xseq_forecast_run import (
     forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast, forecast_run_ets_check_n,
     forecast_run_ets_season, forecast_run_ets_needs_positive, forecast_run_min_above_zero,
     forecast_run_ets_check_positive, forecast_run_ets_check_tiny, forecast_run_ets_check_counts,
-    forecast_run_ets_mask, forecast_run_ets_words,
-    forecast_run_ets, forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon,
+    forecast_run_ets_mask,
+    forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon,
     forecast_run_garch_words, forecast_run_garch_stall, forecast_run_garch,
 )
 from core.admitted_input_nd import admitted_cast_nd_f32
@@ -57,7 +56,8 @@ from bindings.member_held_view_door import member_held_view, member_held_view_ke
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
-    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_SERIES_MAJOR, MEMBER_BLOCK_FAMILY,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED,
+    MEMBER_BLOCK_FAMILY,
 )
 from core.member_families import MEMBER_FAMILY_FORECAST_SEQ
 from bindings.xseq_keys_unpack import (
@@ -74,11 +74,12 @@ from bindings.py_balanced import py_item
 # by `_y` and the settings words.
 comptime _MEMBER_THETA = 0
 comptime _THETA_INFO_BLOCK = MEMBER_BLOCK_FAMILY + 1  # sequence/forecast_seq_member.mojo `_BLOCK_INFO`
-
-
-def _getattr(owner: PythonObject, name: String) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    return py_call(b.getattr, owner, PythonObject(name))
+# ETS (lane typed-core-L7, wave 4b): the same view hold; `_last` (the
+# stored-forecast tuple) is replaced by the member's stored forecast, info
+# rows and seasonal states.
+comptime _MEMBER_ETS = 1
+comptime _ETS_INFO_BLOCK = MEMBER_BLOCK_FAMILY + 1  # sequence/forecast_seq_member.mojo `_BLOCK_INFO`
+comptime _ETS_STATES_BLOCK = MEMBER_BLOCK_FAMILY + 2  # sequence/forecast_seq_member.mojo `_BLOCK_STATES`
 
 
 def _series(source: PythonObject, label: String, copy: Bool, context: PythonObject) raises -> PythonObject:
@@ -153,36 +154,6 @@ def _stored_buffer(value: PythonObject, name: String, rank: Int, context: Python
     return captured^
 
 
-def _cache_key(value: PythonObject, context: PythonObject) raises:
-    var pending = Python.list(value)
-    var tuple_type = py_type(Python.tuple())
-    var nk = xseq_keys()
-    while len(pending):  # driver-loop: finite tuple/scalar cache configuration metadata
-        var item = py_call(pending.pop)
-        if py_type(item) is tuple_type:
-            for i in range(len(item)):  # driver-loop: fixed cache key metadata words
-                _ = py_call(pending.append, item[i])
-        else:
-            _setting(item, py_item(context, nk[].k_xseq_lifecycle_context))
-
-
-def _cache_record(value: PythonObject, context: PythonObject) raises:
-    if value is None:
-        return
-    if py_type(value) is not py_type(Python.tuple()) or len(value) != 4:
-        raise Error("TypeError: forecast cache requires an exact four-item tuple")
-    _cache_key(value[0], context)
-
-
-def _cache_copy(value: PythonObject, context: PythonObject) raises -> PythonObject:
-    var captured = _stored_buffer(value, "forecast cache", 2, context)
-    var result = xseq_zeros(Python.tuple(captured.shape[0], captured.shape[1]), context)
-    forecast_run_copy_f32_words(Int(py=xseq_addr(result)), captured.address, captured.count)
-    _ = result  # keep the Python object alive through the native copy above
-    _ = captured
-    return result
-
-
 # ---------------------------------------------------------------- theta
 
 def _theta_fit(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -219,7 +190,7 @@ def theta_member_words(fields: PythonObject, context: PythonObject) raises -> Li
     return words^
 
 
-def _theta_plan(model: PythonObject, route_owner: PythonObject, context: PythonObject,
+def _forecast_plan(model: PythonObject, route_owner: PythonObject, context: PythonObject, kind: Int,
     var words: List[Float64]) raises -> MemberPlan:
     """The member plan of this estimator's route: the one its held state was
     made with (a new state on a changed `_y` or setting resolves nothing),
@@ -230,7 +201,7 @@ def _theta_plan(model: PythonObject, route_owner: PythonObject, context: PythonO
         plan = prior.plan.copy()
     else:
         plan.family = MEMBER_FAMILY_FORECAST_SEQ
-        plan.kind = _MEMBER_THETA
+        plan.kind = kind
         plan.route = route_owner.downcast_value_ptr[DeviceRouteOwner]()[].route
         plan.member = member_resolve_family(MEMBER_FAMILY_FORECAST_SEQ, plan.route)
     plan.params = words^
@@ -278,7 +249,7 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
         state = held.state
         keeper = held.keeper
     else:
-        plan = _theta_plan(model, route.owner, context, words.copy())
+        plan = _forecast_plan(model, route.owner, context, _MEMBER_THETA, words.copy())
         var fit = member_new(plan)
         fit.y = MemberMatrix(captured.address, batch, n)
         fit.flags = MEMBER_SERIES_MAJOR
@@ -447,77 +418,124 @@ def _ets_fit(model: PythonObject, fields: PythonObject, args: PythonObject, cont
     var phi_free = damped and py_item(fields, nk[].k_phi) is None
     forecast_run_ets_check_counts(spec, s, n, m, damped, alpha_free, beta_free, gamma_free, phi_free)
     _store(fields, nk[].k__season, PythonObject(s))
-    _store(fields, nk[].k__last, PythonObject(None))
     return model
 
 
+def ets_member_words(fields: PythonObject, spec: String, m: Int, context: PythonObject) raises -> List[Float64]:
+    """The fourteen NEW words of an ETS member (sequence/forecast_seq_member.mojo,
+    kind 1) from the estimator's settings: the words the old door's predict
+    handed `forecast_run_ets` (spec letters, damped, fixed-setting mask and
+    values, the FAST stop's pair). `m` is the period the caller read (the
+    public predict: 1 for a fit that kept season N, as the old door did).
+    Shared by the public predict below and the meta-estimators' admission
+    (providers/python/member_forecast_seq_boundary_door.mojo)."""
+    var nk = xseq_keys()
+    var alpha = py_item(fields, nk[].k_alpha)
+    var beta = py_item(fields, nk[].k_beta)
+    var phi = py_item(fields, nk[].k_phi)
+    var gamma = py_item(fields, nk[].k_gamma)
+    var mask = forecast_run_ets_mask(_set(alpha), _set(beta), _set(phi), _set(gamma))
+    var words: List[Float64] = [
+        Float64(_MEMBER_ETS), Float64(m), Float64(String("AM").find(forecast_run_letter(spec, 0))),
+        Float64(String("NA").find(forecast_run_letter(spec, 1))),
+        Float64(String("NAM").find(forecast_run_letter(spec, 2))),
+        1.0 if xseq_truth(py_item(fields, nk[].k_damped)) else 0.0, Float64(mask),
+        _float_or_zero(alpha), _float_or_zero(beta), _float_or_zero(phi), _float_or_zero(gamma),
+        0.0, 0.0, 0.0,
+    ]
+    var stall = py_get(fields, nk[].k__fast_stall)  # (iterations, relative drop): the FAST stop's quality sweep
+    if stall is not None:
+        words[11] = 1.0
+        words[12] = Float64(xseq_int(stall[0]))
+        words[13] = xseq_float(stall[1])
+    return words^
+
+
 def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """ADAPTER (lane typed-core-L7, wave 4b): UNPACK -> the ETS member
+    (sequence/forecast_seq_member.mojo, family 43 kind 1) -> PACK, on the
+    view hold, as `_theta_predict`.
+
+    THE HOLD: the state is keyed on the data address of `_y` (the fit's
+    private copy, BORROWED by the state and pinned by the owner) and on the
+    fourteen NEW words read from the settings plus the season letter the
+    fit kept (`_season`): the old door's cache key `(ip, fp, route.word)`,
+    with the route owner as the plan key. A HIT at the stored horizon
+    publishes the stored forecast, info rows and seasonal states (the old
+    `_last` cache); at another horizon the member runs the whole ETS fit
+    and forecast again, as the old door's miss did. A MISS (first predict
+    after fit, load or clone; a changed setting, route, `_y` or `_season`)
+    is NEW + FIT with `MEMBER_FIT_CHECKED` (the public fit ran the length,
+    positivity, tiny-data and count checks once and kept the letter: no
+    second scan) + keep. `info_` and `seasonal_states_` are fresh copies
+    per predict, as the old door's. `_last` is no longer written by predict."""
     if args[2] is not None:
         raise Error("NotImplementedError: ETS: prediction intervals are not implemented")
-    var b = builtin_types()
     var nk = xseq_keys()
     if not py_contains(fields, nk[].k__y):
         raise Error("AttributeError: ETS: call fit before predict")
     var captured = _stored_buffer(py_item(fields, nk[].k__y), "ETS observations", 2, context)
-    var y = captured.keep
     var batch = captured.shape[0]
     var n = captured.shape[1]
     var s = String(py=py_item(fields, nk[].k__season))
+    var letter = String("NAM").find(s)
     var m = xseq_int(py_item(fields, nk[].k_season_length)) if s != "N" else 1
     var h = xseq_int(args[0])
     var spec = String(py=py_item(fields, nk[].k_model))
-    var mask = forecast_run_ets_mask(_set(py_item(fields, nk[].k_alpha)), _set(py_item(fields, nk[].k_beta)), _set(py_item(fields, nk[].k_phi)),
-                                     _set(py_item(fields, nk[].k_gamma)))
-    var fp = Python.list(_float_or_zero(py_item(fields, nk[].k_alpha)), _float_or_zero(py_item(fields, nk[].k_beta)),
-                         _float_or_zero(py_item(fields, nk[].k_phi)), _float_or_zero(py_item(fields, nk[].k_gamma)))
-    var words = forecast_run_ets_words(batch, n, h, spec, xseq_truth(py_item(fields, nk[].k_damped)), mask, s, m)
-    var floats: List[Float64] = [_float_or_zero(py_item(fields, nk[].k_alpha)), _float_or_zero(py_item(fields, nk[].k_beta)),
-                                 _float_or_zero(py_item(fields, nk[].k_phi)), _float_or_zero(py_item(fields, nk[].k_gamma))]
-    var ip = Python.list(batch, n, h, words[3], words[4], words[5], mask, words[7], m)
-    var stall = py_get(fields, nk[].k__fast_stall)  # (iterations, relative drop): the FAST stop's quality sweep
-    if stall is not None:
-        var iterations = xseq_int(stall[0])
-        var drop = xseq_float(stall[1])
-        words.append(iterations)
-        floats.append(drop)
-        # `ip` and `fp` are the stored-forecast cache key's words (PACK state)
-        _ = py_call(_getattr(ip, "append"), iterations)
-        _ = py_call(_getattr(fp, "append"), drop)
-    # the fit runs inside the forecast call; a repeat of the same call on
-    # the same fitted series returns the stored answer (key: the resolved
-    # mode, which also names the binding; p3-cnn-sequence-tsa)
+    var words = ets_member_words(fields, spec, m, context)
     var route = xseq_route(model, fields, context)
-    var key = Python.tuple(py_call(b[].t_tuple, ip), py_call(b[].t_tuple, fp), route.word)
-    var last = py_get(fields, nk[].k__last)
-    _cache_record(last, context)
-    var forecast: PythonObject
-    var info: PythonObject
-    var states: PythonObject
-    if last is not None and Bool(py=last[0] == key):
-        forecast = _cache_copy(last[1], context)
-        info = _cache_copy(last[2], context)
-        states = _cache_copy(last[3], context)
+    var key = words.copy()
+    key.append(Float64(letter))
+    var views: List[Int] = [captured.address]
+    var held = member_held_view(model, route.owner, context, views, key)
+    var plan: MemberPlan
+    var state: Int
+    var keeper: PythonObject
+    if held.published:
+        plan = held.plan.copy()
+        state = held.state
+        keeper = held.keeper
     else:
-        forecast = xseq_zeros(Python.tuple(batch, h), context)
-        info = xseq_zeros(Python.tuple(batch, 10), context)
-        states = xseq_zeros(Python.tuple(batch, m), context)
-        var y_addr = captured.address
-        var forecast_addr = Int(py=xseq_addr(forecast))
-        var info_addr = Int(py=xseq_addr(info))
-        var states_addr = Int(py=xseq_addr(states))
-        var entry_key = route.glue
-        var py = Python()
-        with GILReleased(py):
-            forecast_run_ets(entry_key, y_addr, forecast_addr, info_addr, states_addr, words, floats)
-        _ = forecast  # keep the Python objects alive through the native call above
-        _ = info
-        _ = states
-        _ = y  # keep the Python object alive through the native call above
-        _store(fields, nk[].k__last, Python.tuple(key, xseq_copy(forecast), xseq_copy(info), xseq_copy(states)))
+        plan = _forecast_plan(model, route.owner, context, _MEMBER_ETS, words^)
+        var fit = member_new(plan)
+        fit.y = MemberMatrix(captured.address, batch, n)
+        fit.flags = MEMBER_SERIES_MAJOR | MEMBER_FIT_CHECKED
+        fit.classes = letter
+        try:
+            _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+        except error:
+            member_free(plan, fit)
+            raise error^
+        # The owner frees the state from here; it pins the route's images
+        # and `_y`, which the state reads in place.
+        keeper = member_held_view_keep(model, route.owner, context, Python.tuple(route.owner, captured.keep),
+                                       plan, fit.state, views^, key^)
+        state = fit.state
+    var forecast = xseq_zeros(Python.tuple(batch, h), context)
+    var call = MemberCall(plan.route, state)
+    call.dst = MemberMatrix(Int(py=xseq_addr(forecast)), batch, h)
+    call.flags = MEMBER_SERIES_MAJOR
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    _ = forecast  # keep the Python object alive through the native call above
+    _ = captured  # `_y` stays readable through the member's run above
+    # PACK: the fit's info rows and seasonal states (copies, as the old
+    # door's per-predict arrays).
+    call.flags = 0
+    call.block = _ETS_INFO_BLOCK
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var info = xseq_zeros(Python.tuple(batch, 10), context)
+    forecast_run_copy_f32_words(Int(py=xseq_addr(info)), call.dst.data, batch * 10)
     _store(fields, nk[].k_info_, info)
     var one = xseq_truth(py_item(fields, nk[].k__one))
     if s != "N":
+        call.block = _ETS_STATES_BLOCK
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var states = xseq_zeros(Python.tuple(batch, m), context)
+        forecast_run_copy_f32_words(Int(py=xseq_addr(states)), call.dst.data, batch * m)
         _store(fields, nk[].k_seasonal_states_, xseq_first(states, one))
+    _ = keeper  # the owner keeps the state (its info rows and states) alive through the copies above
     return xseq_mean_dict(xseq_first(forecast, one))
 
 
