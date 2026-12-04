@@ -51,6 +51,7 @@ from providers.python.member_prep_route_unpack import (
     prep_quantile_admit as _quantile_admit, prep_power_admit as _power_admit, prep_int_field as _int_field,
     prep_import_vector as _import_vector, prep_quantile_power_state as _quantile_power_state,
     prep_imputer_admit as _imputer_admit, prep_import_indices as _import_indices, prep_imputer_state as _imputer_state,
+    prep_spline_admit as _spline_admit, prep_spline_state as _spline_state,
 )
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
@@ -63,8 +64,7 @@ from bindings.prep_encode_words_unpack import (
     _float as enc_float, _is_str as enc_is_str, _real_like as enc_real_like, IDN_STATS_BLOCKED,
 )
 from bindings.prep_encode_native_door import (
-    _int_list as enc_int_list, _spline_checks as enc_spline_checks, _extrapolation as enc_extrapolation, _spline_fused as enc_spline_fused,
-    _knot_rows as enc_knot_rows, _f32 as enc_f32,
+    _int_list as enc_int_list,
     _check_infrequent_params as enc_check_infrequent, _fast_unique as enc_fast_unique, _cls2_cat as enc_cls2_cat,
     _c08_route as enc_c08_route, _category_record as enc_category_record, _index_list as enc_index_list,
     encode_auto_categories, encode_drop_word, encode_drop_fields, encode_infrequent_fields,
@@ -194,53 +194,8 @@ def prep_maxabs_words() raises -> List[Float64]:
 
 # Lane pyout-w4f-L6: `_poly_admit` moved unchanged to the leaf providers/python/member_prep_route_unpack.mojo
 # (`prep_poly_admit`; the PolynomialFeatures adapter the stateless door calls imports it without a module cycle).
-
-
-def _spline_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
-    # The encode door's `_spline_fit` UNPACK, in its order, read once here
-    # (the door per fit): `_spline_checks`, the extrapolation, the degree,
-    # the knots argument (the user's rows as float32 words; their shape and
-    # order are checked at the fit, where the feature count is known).
-    var b = builtin_types()
-    enc_spline_checks(fields)
-    var extrap_field = fields["extrapolation"]
-    var extrap = enc_extrapolation(extrap_field)
-    var words = List[Float64](length=PREP_SPLINE_HEADER, fill=0.0)
-    words[0] = Float64(PREP_KIND_SPLINE)
-    words[1] = Float64(Int(py=py_call_typed(b[].t_int, fields["degree"])))
-    words[4] = Float64(extrap)
-    words[5] = 1.0 if String(extrap_field) == "error" else 0.0
-    words[6] = 1.0 if String(fields["handle_missing"]) == "error" else 0.0
-    words[7] = 1.0 if enc_truth(fields["include_bias"]) else 0.0
-    words[11] = 1.0 if String(fields["order"]) == "F" else 0.0
-    var knots_arg = fields["knots"]
-    if enc_is_str(knots_arg):
-        var knot_kind = String(knots_arg)
-        if knot_kind != "uniform" and knot_kind != "quantile":
-            raise Error("mojolearn: invalid knots " + stateless_repr(knots_arg))
-        words[2] = 1.0 if knot_kind == "quantile" else 2.0
-        words[3] = Float64(Int(py=py_call_typed(b[].t_int, fields["n_knots"])))
-    else:
-        var rows = enc_knot_rows(knots_arg, context)
-        var r = len(rows)
-        var c = len(rows[0]) if r > 0 else 0
-        for i in range(r):  # driver-loop: over the user knots rows
-            if len(rows[i]) != c:
-                c = -1
-        words[2] = 0.0
-        words[12] = Float64(r)
-        words[13] = Float64(c)
-        if c > 0:
-            for i in range(r):  # driver-loop: over the user knots rows
-                for j in range(c):  # driver-loop: over one user knots row
-                    words.append(Float64(enc_f32(rows[i][j])))
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = scaler_entries(model, mode, context)
-    words[8] = 1.0 if enc_spline_fused(mode, entries) else 0.0
-    words[9] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
-    words[10] = 1.0 if xprep_r3("work") else 0.0
-    _route_admit(model, entries, context, owner, enc_caps(model, entries), False)
-    owner.plan.params = words^
+# Lane pyout-w4i-L6: `_spline_admit` and `_spline_state` moved unchanged to the same leaf (`prep_spline_admit`,
+# `prep_spline_state`) for the SplineTransformer adapter.
 
 
 def _encoder_route(mode: PythonObject, entries: PythonObject) raises -> Float64:
@@ -608,26 +563,6 @@ def _pack_spline(fields: PythonObject, context: PythonObject, plan: MemberPlan, 
     py_setitem(fields, "n_features_out_", features)
     py_setitem(fields, "numeric_mode_", context["backend_fields"]["_DEFAULT_MODE"])
     py_setitem(fields, "n_features_in_", d)
-
-
-def _spline_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    # The attributes the encode door's `_spline_transform` reads.
-    var d = _int_field(fields, "n_features_in_")
-    var nk = _int_field(fields, "_nk")
-    var k = _int_field(fields, "_k")
-    var scalars: List[Float64] = [Float64(d), Float64(nk), Float64(k), Float64(_int_field(fields, "n_features_out_"))]
-    var call = member_new(plan)
-    try:
-        _import_vector(plan, call, fields["_knots"], PREP_BLOCK_CENTER, d * (nk + 2 * k), context)
-        call.block = MEMBER_BLOCK_SCALARS
-        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
-        call.flags = MEMBER_IMPORT_DONE
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-    except error:
-        member_free(plan, call)
-        raise error
-    _ = len(scalars)
-    return call.state
 
 
 def _encoder_state(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
