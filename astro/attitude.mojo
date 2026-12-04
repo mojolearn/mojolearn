@@ -269,7 +269,10 @@ def quat_to_euler_item(qq: FPtr, aa: FPtr, iw: IPtr, i: Int):
     var ai = Int(iw[OW_AXI])
     var aj = Int(iw[OW_AXJ])
     var ak = Int(iw[OW_AXK])
-    if extrinsic:  # SciPy reverses an extrinsic sequence, computes, then swaps the first and third angles back
+    # SciPy's algorithm is written for extrinsic sequences: an INTRINSIC sequence is reversed first, and its
+    # first and third angles are written in each other's slot (angle_first = 2, angle_third = 0). The earlier body
+    # reversed the extrinsic sequence instead and returned other angles for all 24 sequences (astro_check).
+    if not extrinsic:
         var tmp = ai
         ai = ak
         ak = tmp
@@ -302,31 +305,31 @@ def quat_to_euler_item(qq: FPtr, aa: FPtr, iw: IPtr, i: Int):
     var t0: Float32
     var t2: Float32
     if which == 0:
-        t0 = as_s(half_sum, half_diff)
-        t2 = as_a(half_sum, half_diff)
-    else:
-        # SciPy: angles[2 * extrinsic] = 0 and the other outer angle carries the whole rotation, so after the
-        # extrinsic swap below the third angle of the sequence is always the zero one
-        var v: Float32
-        if which == 1:
-            v = as_m(Float32(2.0), half_sum)
-        else:
-            v = as_m(Float32(2.0), half_diff)
-            if extrinsic:
-                v = -v
+        var first = as_s(half_sum, half_diff)
+        var third = as_a(half_sum, half_diff)
         if extrinsic:
-            t0 = Float32(0)
-            t2 = v
+            t0 = first
+            t2 = third
         else:
-            t0 = v
-            t2 = Float32(0)
+            t0 = third
+            t2 = first
+    else:
+        # SciPy: the third angle is 0 and the first carries the whole rotation (2 half_sum, or 2 half_diff
+        # negated for an extrinsic sequence)
+        t2 = Float32(0)
+        if which == 1:
+            t0 = as_m(Float32(2.0), half_sum)
+        else:
+            t0 = as_m(Float32(2.0), half_diff)
+            if extrinsic:
+                t0 = -t0
     if not symmetric:
-        t2 = as_m(t2, sign)
+        # SciPy: angles[angle_third] *= sign (slot 2 extrinsic, slot 0 intrinsic); angles[1] -= pi / 2
+        if extrinsic:
+            t2 = as_m(t2, sign)
+        else:
+            t0 = as_m(t0, sign)
         t1 = as_s(t1, AS_PIO2)
-    if extrinsic:
-        var tmp = t0
-        t0 = t2
-        t2 = tmp
     t0 = _wrap_once(t0)
     t1 = _wrap_once(t1)
     t2 = _wrap_once(t2)

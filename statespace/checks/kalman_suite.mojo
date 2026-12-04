@@ -151,6 +151,7 @@ def check_refusal_named() raises:
         ss_run_host(c.request(SS_OP_FILTER))
     except e:
         refused = String(e).find("innovation covariance") >= 0 and String(e).find("step 0") >= 0
+    _ = c^  # the case's buffers outlive the request that names them (freed at the last named use otherwise)
     require(refused, "S = 0 must be refused by name at step 0")
 
 
