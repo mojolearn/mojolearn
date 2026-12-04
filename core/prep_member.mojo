@@ -249,7 +249,7 @@ from x_prep.prep_stateless_native_run import (
     _quantile_program, _power_program,
 )
 from core.preprocessing_program import prep_program_stage as _stage
-from bindings.prep_encode_prog_run import EncProgram
+from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -543,6 +543,37 @@ def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, on
     host += words
     if host > _INT32_BOUND:
         return PrepDstArena(0, -1)
+    return PrepDstArena(host, out)
+
+
+def prep_kbins_inverse_dst_arena(n: Int, cols: Int, d: Int, edges_words: Int, ordinal: Bool,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one KBinsDiscretizer inverse_transform (its `_kbins_inverse`, before lane pyout-w4i-L6):
+    the words `kbins_inverse_stage` lays out on an EncProgram, in its order, for an n x `cols` X and `d` columns
+    (the given n_bins_ entries): X; ordinal: the n x d codes, the missing slots (d words, one at least), the two
+    zero words, the widths (d, one at least); one-hot: the block starts and widths (d words each, one at least),
+    the codes; then the n x d centers (the image's output region when large: `words` 0, `out` 0, the member runs
+    in its own arena as the door did and the caller hands the door's output store), the fitted edges, and
+    `enc_bad_rows_stages`' words (flags, rows, the chunk counts, the total). Past the Int32 bound `out` is -1.
+    Pure arithmetic."""
+    var host = n * cols
+    var slots = max(d, 1)
+    if ordinal:
+        host += n * d + slots + 2 + slots
+    else:
+        host += slots + slots + n * d
+    var words = n * d
+    var region = words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var out = host
+    if not region:
+        host += words
+    host += max(edges_words, 0)
+    var chunks = enc_sel_chunks(n)
+    host += n + n + chunks[1] + 1
+    if host + (words if region else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if region:
+        return PrepDstArena(0, 0)
     return PrepDstArena(host, out)
 
 
@@ -1927,43 +1958,64 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
 def _inverse_kbins(slot: _Slot, call: _Call) raises:
     """The encode door's `_kbins_inverse`: codes (ordinal) or one-hot blocks
     back to the bin centers; rows naming no bin refused in the door's words
-    (the first ten)."""
+    (the first ten). Under MEMBER_DST_ARENA in the caller's arena (lane
+    pyout-w4i-L6: the door's layout, `prep_kbins_inverse_dst_arena`; the
+    centers stay there, no copy; the refusal reads the bad rows there). The
+    encode word is the caller's current one (`call.params` [1] when it passes
+    the kind's words: the public door read `encode` per call), else the
+    state's."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
+    var ordinal = slot[].words[1] == Float64(PREP_KBINS_ORDINAL)
+    if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_KBINS):
+            ordinal = given_words[1] == Float64(PREP_KBINS_ORDINAL)
+    var widths = _kbins_widths(slot)
     var d = slot[].features
     var n = _rows(call)
     var cols = call[].x.cols
-    var ordinal = slot[].words[1] == Float64(PREP_KBINS_ORDINAL)
     var why = String("hold codes that name no bin")
     if ordinal:
         if cols != d:
             raise Error("mojolearn: X has " + String(cols) + " features, " + estimator + " was fitted with "
                         + String(d))
     else:
-        var total = _kbins_cols(slot)
+        var total = 0
+        for j in range(len(widths)):  # driver-loop: over the per-column bin counts (feature metadata)
+            total += widths[j]
         if cols != total:
             raise Error("mojolearn: X has " + String(cols) + " columns, expected " + String(total))
         why = "can not be inverted because they contain all zeros"
-    if call[].dst.rows != n or call[].dst.cols != d:
+    var layout = prep_kbins_inverse_dst_arena(n, cols, d, len(slot[].center), ordinal, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != d:
         raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
     if n == 0:
         return
     var prog = EncProgram(slot[].words[7] != 0.0)
-    var request = KBinsInverse(n, cols, 0, ordinal, _kbins_widths(slot), 1, len(slot[].center), Int(slot[].scalars[1]))
+    var request = KBinsInverse(n, cols, 0, ordinal, widths^, 1, len(slot[].center), Int(slot[].scalars[1]))
     var plan = kbins_inverse_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
-    var arena = _enc_run(call, prog, Int(slot[].center.unsafe_ptr()), call[].dst.data)
+    var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    var k = _iword(arena, plan.bad_count)
+    # The words the run wrote: the caller's arena (MEMBER_DST_ARENA) or the member's own.
+    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data if given else Int(
+        arena.unsafe_ptr()))
+    var k = Int(words[plan.bad_count])
     if k > 0:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
-            text += (", " if i > 0 else "") + String(_iword(arena, plan.bad_rows + i))
+            text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
         raise Error("mojolearn: samples " + text + "] " + why)
-    if prog.out_words == 0:
+    if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.centers, count=n * d)
     _ = arena^
