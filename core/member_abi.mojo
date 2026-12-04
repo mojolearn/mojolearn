@@ -327,6 +327,14 @@ comptime MEMBER_FIT_CHECKED = 4096
 #: (series * (end - observations)) x n_exog. 0 (the default): PREDICT is
 #: the forecast form, as before.
 comptime MEMBER_PREDICT_SPAN = 8192
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PARTIAL_FIT of a trainer with
+#: an optimizer (lane typed-core-L7, wave 4c): KEEP THE CHECKPOINT, as the
+#: estimator's public fit does: the optimizer moments, the progress words,
+#: the saved shuffle order and the fit loop's record stay in the state as
+#: EXPORT blocks (the kind documents their ids), and PARTIAL_FIT continues
+#: from them (one epoch), a first PARTIAL_FIT starting fresh. 0 (the
+#: default): no checkpoint is kept and PARTIAL_FIT is refused, as before.
+comptime MEMBER_FIT_CHECKPOINT = 67108864
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
