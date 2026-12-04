@@ -71,8 +71,12 @@ from mixture.mixture_door_run import (
 from bindings.mixture_public_native_unpack import (
     _GMM_ADMIT_SLOT, _GMM_OPERANDS_SLOT, BgmmEntryFit,
     _get, _get_or, _x_finite, _check_mode, _gmm_needs_ext, _gmm_connection, _gmm_score_call, _gmm_ext_score,
-    _bgmm_fit_call, _bgmm_score, _gmm_public_admit, bgmm_score_words,
-    gmm_default_refuse_options, gmm_fit_settings, gmm_fit_random_state, gmm_ext_fit_stage, bgmm_fit_stage,
+    _bgmm_fit_call, _gmm_public_admit, bgmm_score_words,
+    gmm_default_refuse_options, gmm_fit_settings, gmm_fit_random_state, gmm_ext_fit_stage,
+)
+from providers.python.member_xcluster_public_door import (
+    bgmm_public_fit, bgmm_public_query, BGMM_PUBLIC_PREDICT, BGMM_PUBLIC_PREDICT_PROBA, BGMM_PUBLIC_SCORE_SAMPLES,
+    BGMM_PUBLIC_SCORE,
 )
 
 
@@ -370,64 +374,10 @@ def _bgmm_entry_fit(binding: PythonObject, stage: BgmmEntryFit) raises -> BgmmRe
     return _bgmm_fit_call(binding, stage.x, stage.aux, ints^, floats^)
 
 
-def _bgmm_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-              context: PythonObject) raises -> PythonObject:
-    """`BayesianGaussianMixture._fit`: ENTRY_BGMM; returns the labels."""
-    var stage = bgmm_fit_stage(model, source, context)
-    var result = _bgmm_entry_fit(binding, stage)
-    var key = stage.key
-    var n = stage.n
-    var d = stage.d
-    var k = stage.k
-    var ct = stage.ct
-    var process = stage.process
-    ref f = result.storage[0].f
-    ref s = result.storage[0].s
-    py_setattr(model, "weights_", _pack_f(f[0], [k], context))
-    var means = _pack_f(f[1], [k, d], context)
-    var pchol = _pack_f(f[3], [k, d, d], context)
-    py_setattr(model, "means_", means)
-    py_setattr(model, "_full_pchol", pchol)
-    # f[13], f[14], f[15]: the binding's by-type forms (bgmm_entry)
-    py_setattr(model, "covariances_", _by_type(f[13], k, d, ct, context))
-    py_setattr(model, "precisions_cholesky_", _by_type(f[14], k, d, ct, context))
-    if process:
-        py_setattr(model, "weight_concentration_",
-                   Python.tuple(_pack_f(f[4], [k], context), _pack_f(f[5], [k], context)))
-    else:
-        py_setattr(model, "weight_concentration_", _pack_f(f[4], [k], context))
-    py_setattr(model, "mean_precision_", _pack_f(f[6], [k], context))
-    if ct == 1:
-        py_setattr(model, "degrees_of_freedom_", PythonObject(Float64(f[7][0])))
-    else:
-        py_setattr(model, "degrees_of_freedom_", _pack_f(f[7], [k], context))
-    var consts = _pack_f(f[8], [k], context)
-    py_setattr(model, "_log_consts", consts)
-    # the score entry's model words, laid out once for this fitted state
-    py_setattr(model, "_score_words", bgmm_score_words(means, pchol, consts, context))
-    py_setattr(model, "mean_prior_", _pack_f(f[9], [d], context))
-    if ct == 2:
-        py_setattr(model, "covariance_prior_", _pack_f(f[15], [d], context))
-    elif ct == 3:
-        py_setattr(model, "covariance_prior_", PythonObject(Float64(f[15][0])))
-    else:
-        py_setattr(model, "covariance_prior_", _pack_f(f[15], [d, d], context))
-    # int(), float() and bool() of the entry's float64 scalars, natively.
-    py_setattr(model, "lower_bound_", PythonObject(s[0]))
-    py_setattr(model, "n_iter_", PythonObject(Int(s[1])))
-    py_setattr(model, "converged_", PythonObject(s[2] != 0.0))
-    # the state a warm_start refit resumes from (full per-component
-    # matrices); an empty f[5] (Dirichlet distribution) is k zeros
-    var order: List[Int] = [11, 4, 5, 6, 1, 7, 2, 3]
-    py_setattr(model, "_warm", Python.tuple(key, _state(f, order, 2, k, context)))
-    py_setattr(model, "weight_concentration_prior_", PythonObject(s[3]))
-    py_setattr(model, "mean_precision_prior_", PythonObject(s[4]))
-    py_setattr(model, "degrees_of_freedom_prior_", PythonObject(s[5]))
-    py_setattr(model, "n_features_in_", PythonObject(d))
-    var labels = _pack_i(result.storage[0].i[0], [n], context)
-    _ = result^
-    _ = stage^
-    return labels
+# TOMBSTONE: _bgmm_fit (BayesianGaussianMixture's ENTRY_BGMM fit and its owned-Array copies of every entry block,
+# the warm-state `_state` and the `_score_words` copy) deleted by lane typed-core-L4 wave 4g:
+# providers/python/member_xcluster_public_door.mojo `bgmm_public_fit` (the x_cluster member, kind 5, views of its
+# blocks); recoverable at its parent commit.
 
 
 # ------------------------------------------------------------------- door
@@ -468,35 +418,23 @@ def mixture_operation(model: PythonObject, operation: Int, args: PythonObject,
         return PythonObject(_gmm_bic_aic(model, args[0], args[1], context, False, PythonObject(None))[1])
     if operation == MIX_OPN_FAMILY_MIX_GMM_AIC:
         return PythonObject(_gmm_bic_aic(model, args[0], args[1], context, False, PythonObject(None))[2])
+    # BayesianGaussianMixture (lane typed-core-L4 wave 4g): the x_cluster member adapter (kind 5, the view hold).
     if operation == MIX_OPN_FAMILY_MIX_BGMM_FIT:
-        _ = _bgmm_fit(model, args[0], args[1], context)
-        return model
+        return bgmm_public_fit(model, args[0], args[1], False, context)
     if operation == MIX_OPN_FAMILY_MIX_BGMM_FIT_PREDICT:
-        return _bgmm_fit(model, args[0], args[1], context)
+        return bgmm_public_fit(model, args[0], args[1], True, context)
     if operation == MIX_OPN_FAMILY_MIX_BGMM_PREDICT:
         # the labels come from the device score (`bodies.argmax_row`: the
         # first largest log responsibility, the lowest index on a tie)
-        var n = 0
-        var k = 0
-        var got = _bgmm_score(model, args[0], args[1], 0, context, admitted, n, k)
-        return _pack_i(got.storage[0].i[0], [n], context)
+        return bgmm_public_query(model, args[0], args[1], BGMM_PUBLIC_PREDICT, context, admitted)
     if operation == MIX_OPN_FAMILY_MIX_BGMM_PREDICT_PROBA:
         # the exp of every log responsibility in the binding (bodies.exp_cell)
-        var n = 0
-        var k = 0
-        var got = _bgmm_score(model, args[0], args[1], 1, context, admitted, n, k)
-        return _pack_f(got.storage[0].f[2], [n, k], context)
+        return bgmm_public_query(model, args[0], args[1], BGMM_PUBLIC_PREDICT_PROBA, context, admitted)
     if operation == MIX_OPN_FAMILY_MIX_BGMM_SCORE_SAMPLES:
-        var n = 0
-        var k = 0
-        var got = _bgmm_score(model, args[0], args[1], 0, context, admitted, n, k)
-        return _pack_f(got.storage[0].f[1], [n], context)
+        return bgmm_public_query(model, args[0], args[1], BGMM_PUBLIC_SCORE_SAMPLES, context, admitted)
     if operation == MIX_OPN_FAMILY_MIX_BGMM_SCORE:
         # the float-float fold of log_prob_norm in the binding
-        var n = 0
-        var k = 0
-        var got = _bgmm_score(model, args[0], args[1], 2, context, admitted, n, k)
-        return PythonObject(got.storage[0].s[0] / Float64(n))
+        return bgmm_public_query(model, args[0], args[1], BGMM_PUBLIC_SCORE, context, admitted)
     raise Error("RuntimeError: unknown family operation " + String(operation))
 
 

@@ -79,6 +79,13 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_XCLUSTER
 from providers.python.member_xcluster_boundary_door import _variants_route_bound, xcluster_member_state
+from bindings.mixture_public_native_unpack import _bgmm_connection, _get, _x_finite, bgmm_fit_stage
+from bindings.member_family_view_pack import member_family_view_shape
+from bindings.py_balanced import py_setattr
+from core.entry_table import EntryRef, entry_ref_word
+from core.bgmm_native_api import BGMM_NATIVE_COUNT
+from core.member_abi import MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES
+from mixture.mixture_door_run import mixture_by_type_shape
 
 comptime _KIND_BISECT = 1
 comptime _KIND_MEANSHIFT = 2
@@ -99,11 +106,12 @@ comptime _MB_PACK_IMPORT = 2
 
 
 def _xc_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject, kind: Int, centroid: Bool,
-    mut pins: PythonObject) raises -> MemberPlan:
+    mut pins: PythonObject, mixture: Bool = False) raises -> MemberPlan:
     """The member plan of this estimator's x_cluster binding: the held one
     (a refit or an import resolves nothing again), else resolved ONCE here
     (`_variants_route_bound`: the variants entry, mode, vendor and capability
-    word; `centroid`: also the centroid-fit entry; then the member entry).
+    word; `centroid`: also the centroid-fit entry; `mixture`: also the typed
+    BGMM entry -> `route.third`, as `_bgmm_admit`; then the member entry).
     `pins`: what keeps the images loaded."""
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
@@ -111,6 +119,12 @@ def _xc_public_plan(model: PythonObject, binding: PythonObject, context: PythonO
         return prior.plan.copy()
     var owner = MemberOwner()
     _variants_route_bound(binding, owner, centroid)
+    if mixture:
+        var connection = _bgmm_connection(binding)
+        owner.plan.route.third = EntryRef(connection.driver.entry,
+            entry_ref_word(owner.plan.route.mode, owner.plan.route.vendor, BGMM_NATIVE_COUNT))
+        owner.plan.route.has_third = True
+        owner.pins = Python.tuple(owner.pins[0], owner.pins[1], connection.provider)
     owner.plan.family = MEMBER_FAMILY_XCLUSTER
     owner.plan.kind = kind
     owner.plan.member = member_resolve_family(MEMBER_FAMILY_XCLUSTER, owner.plan.route)
@@ -962,4 +976,249 @@ def affinity_public_predict(model: PythonObject, binding: PythonObject, source: 
     _ = held.keeper
     _ = x
     _ = centers
+    return destination
+
+
+# ---------------------------------------------------------------- BayesianGaussianMixture
+# Lane typed-core-L4 wave 4g: BayesianGaussianMixture as an ADAPTER over the x_cluster member (kind 5, the same
+# ENTRY_BGMM fit and ENTRY_BGMM_SCORE queries of the estimator's x_cluster binding, `route.third`).
+comptime _KIND_BGMM = 5
+comptime _BGMM_BLOCK = MEMBER_BLOCK_FAMILY + 8
+comptime _BGMM_SCORE_WORDS = MEMBER_BLOCK_FAMILY + 46
+comptime _BGMM_WARM = MEMBER_BLOCK_FAMILY + 47
+comptime BGMM_PUBLIC_PREDICT = 0
+comptime BGMM_PUBLIC_PREDICT_PROBA = 1
+comptime BGMM_PUBLIC_SCORE_SAMPLES = 2
+comptime BGMM_PUBLIC_SCORE = 3
+
+
+def _bgmm_view(owner: PythonObject, plan: MemberPlan, mut call: MemberCall, block: Int, var shape: List[Int],
+    context: PythonObject) raises -> PythonObject:
+    """A view of the state's EXPORT `block` under `shape` (rank 1 to 3)."""
+    _xc_export(plan, call, block)
+    return member_family_view_shape(owner, call.dst.data, shape, "<f4", False, context)
+
+
+def _bgmm_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, pins: PythonObject, key: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write); `fit`: every attribute `_bgmm_fit` published, the same names,
+    shapes, dtypes and order, as views of the state's blocks (the old door
+    copied each entry block into an owned Array); else (an import) the four
+    blocks the queries read are re-pointed: means_, _full_pchol, _log_consts
+    and _score_words. THE BLOCK LIST (compared): means_ (k), _full_pchol,
+    _log_consts, _score_words (the words the score entry reads)."""
+    var call = MemberCall(plan.route, state)
+    var means_address = 0
+    var k = 0
+    var d = 0
+    var pchol_address = 0
+    var consts_address = 0
+    var words_address = 0
+    var words_count = 0
+    try:
+        _xc_export(plan, call, _BGMM_BLOCK + 1)
+        means_address = call.dst.data
+        k = call.dst.rows
+        d = call.dst.cols
+        _xc_export(plan, call, _BGMM_BLOCK + 3)
+        pchol_address = call.dst.data
+        _xc_export(plan, call, _BGMM_BLOCK + 8)
+        consts_address = call.dst.data
+        _xc_export(plan, call, _BGMM_SCORE_WORDS)
+        words_address = call.dst.data
+        words_count = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [means_address, pchol_address, consts_address, words_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    var means = member_family_view(owner, means_address, k, d, "<f4", False, context)
+    var pchol = member_family_view_shape(owner, pchol_address, [k, d, d], "<f4", False, context)
+    var consts = member_family_view(owner, consts_address, k, 0, "<f4", False, context)
+    var words = member_family_view(owner, words_address, words_count, 0, "<f4", False, context)
+    if not fit:
+        _set(model, "means_", means)
+        _set(model, "_full_pchol", pchol)
+        _set(model, "_log_consts", consts)
+        _set(model, "_score_words", words)
+        return owner
+    var ct = Int(plan.params[2])
+    var process = plan.params[4] != 0.0
+    py_setattr(model, "weights_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 0, [k], context))
+    py_setattr(model, "means_", means)
+    py_setattr(model, "_full_pchol", pchol)
+    py_setattr(model, "covariances_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 13,
+        mixture_by_type_shape(ct, k, d), context))
+    py_setattr(model, "precisions_cholesky_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 14,
+        mixture_by_type_shape(ct, k, d), context))
+    var wc0 = _bgmm_view(owner, plan, call, _BGMM_BLOCK + 4, [k], context)
+    if process:
+        py_setattr(model, "weight_concentration_",
+            Python.tuple(wc0, _bgmm_view(owner, plan, call, _BGMM_BLOCK + 5, [k], context)))
+    else:
+        py_setattr(model, "weight_concentration_", wc0)
+    py_setattr(model, "mean_precision_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 6, [k], context))
+    if ct == 1:
+        _xc_export(plan, call, _BGMM_BLOCK + 7)
+        py_setattr(model, "degrees_of_freedom_",
+            PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0])))
+    else:
+        py_setattr(model, "degrees_of_freedom_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 7, [k], context))
+    py_setattr(model, "_log_consts", consts)
+    py_setattr(model, "_score_words", words)
+    py_setattr(model, "mean_prior_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 9, [d], context))
+    if ct == 2:
+        py_setattr(model, "covariance_prior_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 15, [d], context))
+    elif ct == 3:
+        _xc_export(plan, call, _BGMM_BLOCK + 15)
+        py_setattr(model, "covariance_prior_",
+            PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0])))
+    else:
+        py_setattr(model, "covariance_prior_", _bgmm_view(owner, plan, call, _BGMM_BLOCK + 15, [d, d], context))
+    _xc_export(plan, call, MEMBER_BLOCK_SCALARS)
+    var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    py_setattr(model, "lower_bound_", PythonObject(s[0]))
+    py_setattr(model, "n_iter_", PythonObject(Int(s[1])))
+    py_setattr(model, "converged_", PythonObject(s[2] != 0.0))
+    _xc_export(plan, call, _BGMM_WARM)
+    var warm = member_family_view(owner, call.dst.data, call.dst.rows * call.dst.cols, 0, "<f4", False, context)
+    py_setattr(model, "_warm", Python.tuple(key, warm))
+    py_setattr(model, "weight_concentration_prior_", PythonObject(s[3]))
+    py_setattr(model, "mean_precision_prior_", PythonObject(s[4]))
+    py_setattr(model, "degrees_of_freedom_prior_", PythonObject(s[5]))
+    py_setattr(model, "n_features_in_", PythonObject(d))
+    return owner
+
+
+def bgmm_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject, predict: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`BayesianGaussianMixture.fit(X)` (the model) and `fit_predict(X)`
+    (the int32 labels, written by the fit call into a fresh array, as the
+    old door copied the entry's labels). UNPACK is the old door's
+    `bgmm_fit_stage` itself (every read and refusal in its order; the
+    priors and warm state laid out once by `_aux`), LENT to a NEW member
+    state (MEMBER_SEEDS_LENT: call.y the auxiliary words, call.params the
+    eight fit words; no copy, no re-check), fitted with the GIL released,
+    PACK as views."""
+    var stage = bgmm_fit_stage(model, source, context)
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_BGMM, False, pins, True)
+    var words: List[Float64] = [Float64(_KIND_BGMM), Float64(stage.k), Float64(stage.ct), Float64(stage.init_code),
+        1.0 if stage.process else 0.0, stage.prior_weight, stage.prior_mean_precision, stage.prior_freedom,
+        stage.reg_covar, stage.tol, Float64(stage.max_iter), Float64(stage.n_init),
+        bitcast[DType.float64](Int64(stage.seed))]
+    plan.params = words^
+    var fit_words: List[Float64] = [1.0 if stage.mean_prior else 0.0, Float64(stage.cov_mode),
+        1.0 if stage.warm else 0.0, stage.lower, 1.0 if stage.plain else 0.0, Float64(stage.flag_w),
+        Float64(stage.flag_m), Float64(stage.flag_p)]
+    var labels = PythonObject(None)
+    if predict:
+        labels = family_array(Python.tuple(stage.n), "<i4", context)
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(stage.x)), stage.n, stage.d)
+        if len(stage.aux) > 0:
+            call.y = MemberMatrix(Int(stage.aux.unsafe_ptr()), 1, len(stage.aux))
+        call.params = Int(fit_words.unsafe_ptr())
+        call.param_count = len(fit_words)
+        call.flags = MEMBER_SEEDS_LENT
+        if predict:
+            call.dst = MemberMatrix(Int(py=classical_address(labels)), stage.n, 1, MEMBER_I32)
+            call.fit_output = MEMBER_OP_PREDICT
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X, the lent auxiliary and fit words stay alive through the fit above.
+    _ = len(fit_words)
+    _ = _bgmm_pack_views(model, context, plan, call.state, binding, pins, stage.key, True)
+    _ = stage^
+    if predict:
+        return labels
+    return model
+
+
+def _bgmm_hold(model: PythonObject, binding: PythonObject, context: PythonObject,
+    fields: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD for the BayesianGaussianMixture queries: the
+    held state while means_, _full_pchol, _log_consts and _score_words are
+    still its views; else those fields imported ONCE (`xcluster_member_state`
+    kind 5: means_, _full_pchol, _log_consts and the six scalars, the score
+    words laid out by the member as the fit laid them out) into a kept state
+    and re-pointed to its views."""
+    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("means_"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("_full_pchol"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("_log_consts"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("_score_words"), PythonObject(None)))]
+    var hit = member_held_view(model, binding, context, views, List[Float64]())
+    if hit.published:
+        return hit^
+    var held = MemberHeldView()
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_BGMM, False, pins, True)
+    # A query reads n_components (the means' rows) only; the other words are NEW's admissible defaults.
+    var k = Int(py=py_get(fields, PythonObject("means_")).shape[0])
+    var params: List[Float64] = [Float64(_KIND_BGMM), Float64(k), 0.0, 0.0, 0.0, -1.0, -1.0, -1.0, 0.0, 0.0, 1.0,
+        1.0, 0.0]
+    plan.params = params^
+    var state = xcluster_member_state(model, fields, context, PythonObject(None), plan, False)
+    var owner = _bgmm_pack_views(model, context, plan, state, binding, pins, PythonObject(None), False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def bgmm_public_query(model: PythonObject, binding: PythonObject, source: PythonObject, query: Int,
+    context: PythonObject, admitted: Bool) raises -> PythonObject:
+    """`BayesianGaussianMixture.predict` (int32 labels), `predict_proba`
+    (float32 n x k), `score_samples` (float32 n) and `score` (a Python
+    float), RUN by the held member state (ENTRY_BGMM_SCORE on the state's
+    score words, the flags of the old door). The old door's reads first, in
+    its order: the fitted check (means_), X (`admitted`: the public
+    lifecycle's admitted snapshot, no second scan), its feature count
+    against n_features_in_, then `_score_words`."""
+    var fields = py_fields(model)
+    var means = py_get(fields, PythonObject("means_"), PythonObject(None))
+    if means is None:
+        raise Error("RuntimeError: this " + String(py_type(model).__name__) + " is not fitted yet")
+    var x = source if admitted else _x_finite(source, "X", context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var fitted = _get(model, "n_features_in_")
+    if d != Int(py=fitted):
+        raise Error("mojolearn: X has " + String(d) + " features, " + String(py_type(model).__name__)
+                    + " was fitted with " + family_str(fitted))
+    var k = Int(py=means.shape[0])
+    if py_get(fields, PythonObject("_score_words"), PythonObject(None)) is None:
+        raise Error("RuntimeError: this " + String(py_type(model).__name__) + " is not fitted yet")
+    var held = _bgmm_hold(model, binding, context, fields)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    var destination = PythonObject(None)
+    var operation = MEMBER_OP_SCORE
+    if query == BGMM_PUBLIC_PREDICT:
+        operation = MEMBER_OP_PREDICT
+        destination = family_array(Python.tuple(n), "<i4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    elif query == BGMM_PUBLIC_PREDICT_PROBA:
+        operation = MEMBER_OP_PREDICT_PROBA
+        destination = family_array(Python.tuple(n, k), "<f4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, k)
+    elif query == BGMM_PUBLIC_SCORE_SAMPLES:
+        operation = MEMBER_OP_SCORE_SAMPLES
+        destination = family_array(Python.tuple(n), "<f4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, operation, call)
+    # In-flight queries pin the held owner (its state and pins) and the admitted words.
+    _ = held.keeper
+    _ = x
+    if query == BGMM_PUBLIC_SCORE:
+        return PythonObject(call.value)
     return destination

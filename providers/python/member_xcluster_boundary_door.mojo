@@ -714,7 +714,7 @@ def _shape(values: List[Int]) raises -> PythonObject:
 
 
 def _bgmm_pack(model: PythonObject, context: PythonObject, plan: MemberPlan, mut call: MemberCall) raises:
-    """`_bgmm_fit`'s publications (bindings/mixture_public_native_pack.mojo),
+    """The publications of the old `_bgmm_fit` (now providers/python/member_xcluster_public_door.mojo `bgmm_public_fit`, as views),
     the same names, dtypes, shapes and order, from the state's blocks."""
     var k = Int(plan.params[1])
     var ct = Int(plan.params[2])

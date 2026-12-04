@@ -779,40 +779,9 @@ def bgmm_fit_stage(model: PythonObject, source: PythonObject, context: PythonObj
                         max_iter=max_iter, n_init=n_init, init_code=init_code, seed=seed)
 
 
-def _bgmm_score(model: PythonObject, binding: PythonObject, source: PythonObject, flags: Int,
-                context: PythonObject, admitted: Bool, mut n: Int, mut k: Int) raises -> BgmmResultSlot:
-    """`BayesianGaussianMixture._score`: (f, i, s) of ENTRY_BGMM_SCORE on the
-    typed transport; `n` and `k` receive the row and component counts.
-    `admitted`: `source` is the X the public cluster door admitted
-    (classical_check_x: 2-D, non-empty, finite, float32 in C order), used
-    as is."""
-    var means = _get_or(model, "means_", PythonObject(None))
-    if means is None:
-        raise Error("RuntimeError: this " + String(py_type(model).__name__) + " is not fitted yet")
-    # Perf (lane pass2-cluster-nbr): the door already refused a non-finite X;
-    # the second native scan of the same words is skipped for its X only.
-    var x = source if admitted else _x_finite(source, "X", context)
-    n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var fitted = _get(model, "n_features_in_")
-    if d != Int(py=fitted):
-        raise Error("mojolearn: X has " + String(d) + " features, " + String(py_type(model).__name__)
-                    + " was fitted with " + family_str(fitted))
-    k = Int(py=means.shape[0])
-    # The model words laid out once per fitted state (`bgmm_score_words`,
-    # published by the fit and by the member pack). Perf (lane
-    # ma-pub-cluster): this ran `_aux` (three `_any_f32` reads of means_,
-    # _full_pchol, _log_consts + one allocation + three memcpy) on EVERY
-    # predict / predict_proba / score_samples / score call; now one view of
-    # the held words, the same words in the same order (bits unchanged).
-    var words = _get_or(model, "_score_words", PythonObject(None))
-    if words is None:
-        raise Error("RuntimeError: this " + String(py_type(model).__name__) + " is not fitted yet")
-    var result = _bgmm_score_span(binding, x, VariantsSpan(Int(py=classical_address(words)), Int(py=words.size)),
-                                  n, d, k, flags)
-    _ = words  # the held words stay alive through the entry above
-    _ = x^
-    return result^
+# TOMBSTONE: _bgmm_score (BayesianGaussianMixture's per-query reads and ENTRY_BGMM_SCORE call over `_score_words`)
+# deleted by lane typed-core-L4 wave 4g: providers/python/member_xcluster_public_door.mojo `bgmm_public_query` (the
+# held x_cluster member state's score words); recoverable at its parent commit.
 
 
 def _gmm_public_ext(ext: PythonObject, context: PythonObject, releasing: Bool) raises:
