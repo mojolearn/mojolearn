@@ -1199,6 +1199,11 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         # the import reads coef_, intercept_ and the class count only (the old
         # decision made no fit checks)
         return [Float64(XL_MEMBER_RIDGE_CLASSIFIER), 0.0, 0.0]
+    if kind == XL_MEMBER_LOGISTIC_CV:
+        # one C: the import reads coef_, intercept_, C_, n_iter_ and the class
+        # count only (no cv spec is minted, nothing is checked; lane
+        # typed-core-L1 wave 4g)
+        return [Float64(XL_MEMBER_LOGISTIC_CV), _intercept_word(fields), 100.0, 1.0e-4, 5.0, 0.0, 1.0, 1.0]
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
 
 

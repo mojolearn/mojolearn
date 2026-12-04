@@ -82,4 +82,10 @@ def xl_fit_logistic_cv_pack(model: PythonObject, fields: PythonObject, call: XlL
         py_setitem(scores, names[c], _xl_slice(call.fit.result, off, folds * nc, Python.tuple(folds, nc), context))
     py_setitem(fields, nk[].k_scores_, scores)
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
+    # `_link` (lane typed-core-L1 wave 4g): the mark the public classifier
+    # decision_function / predict split on (LINK_IDENTITY); they run on the
+    # XLinear member's held state, coef_ / intercept_ imported ONCE on the
+    # first call after this fit (providers/python/member_xlinear_boundary_door.mojo
+    # `_xl_classifier_hold`), not a block built per call
+    py_setitem(fields, nk[].k__link, PythonObject(0))
     return model
