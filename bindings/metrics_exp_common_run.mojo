@@ -224,7 +224,15 @@ comptime CLU_CONTINGENCY = 0   # contingency_matrix: C (int64) or, with eps, F (
 comptime CLU_PAIR = 1          # pair_confusion_matrix: P, 2 x 2 int64
 comptime CLU_NMI = 2           # normalized_mutual_info_score
 comptime CLU_AMI = 3           # adjusted_mutual_info_score
-comptime CLU_PROGRAMS = 4
+comptime CLU_CH = 4            # calinski_harabasz_score (wave 4c)
+comptime CLU_DB = 5            # davies_bouldin_score (wave 4c)
+comptime CLU_PROGRAMS = 6
+#: `cl_epi`'s units (the door's `_CL_*`).
+comptime _CLU_CENT = 0
+comptime _CLU_CH_ROW = 1
+comptime _CLU_CH_FIN = 2
+comptime _CLU_DB_DIST = 3
+comptime _CLU_DB_FIN = 4
 #: contingency_stages' cell cap, in its words (the door refuses it before any input is opened).
 comptime CLU_MAX_CELLS = 16777216
 
@@ -245,6 +253,14 @@ def cluster_request_run(route: MetricRoute, program: Int, a: Int, b: Int, n: Int
     `array`; CLU_NMI / CLU_AMI the score (`method` the average: 0 min,
     1 geometric, 2 arithmetic, 3 max) as one binary64 at `value`."""
     var plan = MetricProgramPlan()
+    if program == CLU_CH or program == CLU_DB:
+        # `a` the rows X (n x ka float32), `b` the codes into kb classes
+        var res = cluster_score_stages(plan, n, ka, kb, program == CLU_DB)
+        var x_addresses: List[Int] = [a, b]
+        var x_sizes: List[Int] = [n * ka, n]
+        var x_arena = metric_slots_run(route, plan, x_addresses, x_sizes, slots)
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = x_arena.f64(res)
+        return
     var mi = program == CLU_NMI or program == CLU_AMI
     var r = contingency_stages(plan, n, ka, kb, has_eps, eps, mi, program == CLU_AMI)
     var addresses: List[Int] = [a, b]
@@ -260,3 +276,35 @@ def cluster_request_run(route: MetricRoute, program: Int, a: Int, b: Int, n: Int
             out[] = ami_finish(arena.f64(r.MI), arena.f64(r.EMI), arena.f64(r.E), arena.f64(r.E + 2), method)
         else:
             out[] = nmi_finish(arena.f64(r.MI), arena.f64(r.E), arena.f64(r.E + 2), method)
+
+
+def cluster_score_stages(mut plan: MetricProgramPlan, n: Int, d: Int, k: Int, db: Bool) raises -> Int:
+    """`_cluster_score_run`'s program (bindings/metrics_exp_cluster_door.mojo
+    built it there until wave 4c) over its inputs X (n x d float32) and the
+    label codes (n int32 into k classes), in that order: the centroids, the
+    row distances, then the Davies-Bouldin or the Calinski-Harabasz
+    epilogue. The binary64 result slot. Same stages in the same order."""
+    var X0 = plan.input(n * d)
+    var L = plan.input(n)
+    var g = plan.group(L, n, k, X0, d, MX_NONE, d)
+    var off = g[0]
+    var sums = g[1]
+    var C32 = plan.scratch(k * d)
+    var CB = plan.scratch(2 * k * d)
+    plan.stage_op("cl_epi", k * d, [_CLU_CENT, off, sums, k, d, C32, CB])
+    var dist = plan.scratch(n)
+    plan.stage_op("row_centroid_dist", n, [X0, d, L, C32, dist, 1 if db else 0])
+    var per = plan.group(L, n, k, dist, 1, MX_NONE, 1)[1]
+    var res = plan.want(plan.alloc(2), 2, -1, 1)
+    if db:
+        var D = plan.scratch(2 * k * k)
+        plan.stage_op("cl_epi", k * k, [_CLU_DB_DIST, CB, k, d, D])
+        plan.stage_op("cl_epi", 1, [_CLU_DB_FIN, off, per, D, k, res])
+    else:
+        var zero = plan.scratch(n)
+        plan.stage_op("pair_key", n, [0, 0, zero, 1, 2])
+        var gsum = plan.group(zero, n, 1, X0, d, MX_NONE, d)[1]
+        var inner = plan.scratch(2 * k)
+        plan.stage_op("cl_epi", k, [_CLU_CH_ROW, CB, gsum, n, d, k, inner])
+        plan.stage_op("cl_epi", 1, [_CLU_CH_FIN, off, inner, per, n, k, res])
+    return res

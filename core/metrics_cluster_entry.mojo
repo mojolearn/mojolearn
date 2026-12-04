@@ -3,8 +3,9 @@
 `NativeDescriptorCall` (docs/plans/PYTHON_OUT_OF_CORE.md, "Functions, models
 and training"; lane typed-core-L8, wave 4b, after core/metrics_reg_entry.mojo).
 
-contingency_matrix, pair_confusion_matrix, normalized_mutual_info_score and
-adjusted_mutual_info_score build and run their program here
+contingency_matrix, pair_confusion_matrix, normalized_mutual_info_score,
+adjusted_mutual_info_score, and (wave 4c) calinski_harabasz_score and
+davies_bouldin_score build and run their program here
 (bindings/metrics_exp_common_run.mojo `cluster_request_run`). The Python
 adapter (bindings/metrics_exp_cluster_door.mojo) is UNPACK (argument refusals,
 each clustering's classes and codes, on the host or encoded on the device, the
@@ -17,9 +18,11 @@ an outside caller leaves it clear and they run here, before any program.
 
 THE REQUEST (all words borrowed until return; the caller keeps the buffers):
   addresses (METRICS_CLUSTER_ADDRESSES):
-    0 the first clustering's codes, n int32 (ignored where its slot word is a slot)
-    1 the second clustering's codes, n int32
-    2 the score out: one binary64 (CLU_NMI, CLU_AMI)
+    0 the first clustering's codes, n int32 (ignored where its slot word is a
+      slot); CLU_CH / CLU_DB: the rows X, n x ka float32
+    1 the second clustering's codes, n int32 (CLU_CH / CLU_DB: the labels'
+      codes into kb classes)
+    2 the score out: one binary64 (CLU_NMI, CLU_AMI, CLU_CH, CLU_DB)
     3 the x_metrics program entry: the address of a `NativeDescriptorCall`
     4 the matrix out: ka x kb int64 (binary64 with eps; CLU_CONTINGENCY), or
       2 x 2 int64 (CLU_PAIR)
@@ -28,7 +31,8 @@ THE REQUEST (all words borrowed until return; the caller keeps the buffers):
     1 geometric, 2 arithmetic, 3 max), 5 flags (METRICS_CLUSTER_FLAG_*),
     6 7 resident store slots of the two code vectors (-1: host)
   floats (METRICS_CLUSTER_FLOATS): 0 eps
-THE CODES: the first clustering's in [0, ka), the second's in [0, kb). A
+THE CODES: the first clustering's in [0, ka), the second's in [0, kb)
+(CLU_CH / CLU_DB: the labels' in [0, kb); X is not codes). A
 caller whose encoder already guarantees that (the Python door's) sets
 METRICS_CLUSTER_FLAG_CODES_ADMITTED; any other caller passes host codes and
 the entry checks their range once, before the program is built (a resident
@@ -44,7 +48,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_exp_common_run import (
-    cluster_request_run, CLU_PROGRAMS, CLU_NMI, CLU_AMI, CLU_MAX_CELLS,
+    cluster_request_run, CLU_PROGRAMS, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB, CLU_MAX_CELLS,
 )
 
 comptime METRICS_CLUSTER_ABI = "mojolearn.metrics.clustering.v1"
@@ -61,7 +65,7 @@ comptime METRICS_CLUSTER_FLAG_STORE = 16
 comptime METRICS_CLUSTER_FLAG_CODES_ADMITTED = 32
 
 #: The operation list a later tool reads to generate adapters.
-comptime METRICS_CLUSTER_OPERATIONS = "0 contingency_matrix eps;1 pair_confusion_matrix -;2 normalized_mutual_info_score -;3 adjusted_mutual_info_score -"
+comptime METRICS_CLUSTER_OPERATIONS = "0 contingency_matrix eps;1 pair_confusion_matrix -;2 normalized_mutual_info_score -;3 adjusted_mutual_info_score -;4 calinski_harabasz_score -;5 davies_bouldin_score -"
 
 
 def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -82,11 +86,16 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var kb = q[2]
         var method = q[4]
         var flags = q[5]
-        var scored = program == CLU_NMI or program == CLU_AMI
+        var rows = program == CLU_CH or program == CLU_DB
+        var scored = program == CLU_NMI or program == CLU_AMI or rows
         if n < 0 or ka < 0 or kb < 0 or not a[3] or (scored and not a[2]) or (not scored and not a[4]):
             raise Error("RuntimeError: metrics clustering entry: the request layout differs")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
-        if not admitted:
+        if not admitted and rows:
+            # The door's label-count refusal, in its words.
+            if not (1 < kb and kb < n):
+                raise Error("Number of labels is " + String(kb) + ". Valid values are 2 to n_samples - 1 (inclusive)")
+        elif not admitted:
             # The door's UNPACK decisions, in its order and words.
             if scored and (method < 0 or method > 3):
                 raise Error("'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'")
@@ -101,9 +110,9 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if (flags & METRICS_CLUSTER_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's codes: host buffers, range-checked once here
             # (the door's encoders guarantee the range and set the flag).
-            if q[6] >= 0 or q[7] >= 0 or (n > 0 and (not a[0] or not a[1])):
+            if (q[6] >= 0 and not rows) or q[7] >= 0 or (n > 0 and ((not a[0] and not rows) or not a[1])):
                 raise Error("RuntimeError: metrics clustering entry: unadmitted codes must be host buffers")
-            if not admitted_codes_in_range(a[0], n, 0, ka) or not admitted_codes_in_range(a[1], n, 0, kb):
+            if (not rows and not admitted_codes_in_range(a[0], n, 0, ka)) or not admitted_codes_in_range(a[1], n, 0, kb):
                 raise Error("ValueError: metrics clustering entry: a cluster code lies outside its class count")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[3])[0]
         var route = MetricRoute(call, (flags & METRICS_CLUSTER_FLAG_RANGES) != 0,
