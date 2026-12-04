@@ -45,7 +45,8 @@ def survx_cause(word: PythonObject, causes: List[Float64], who: String, b: Pytho
     """The cause of interest: a whole number > 0 among the event codes."""
     if word is None:
         raise Error("ValueError: " + who + ": event_of_interest is required")
-    return survx_check_cause(Float64(py=py_call(b.float, word)), causes, who)  # RUN
+    var cause = Float64(py=py_call(b.float, word))  # a local first: no PythonObject call in return position
+    return survx_check_cause(cause, causes, who)  # RUN
 
 
 def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
