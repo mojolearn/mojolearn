@@ -88,19 +88,19 @@ struct OracleCase(Copyable, Movable):
                 return True
         return False
 
-    def word(self, name: String, default: Int) -> Int:
-        """The named integer word, or `default` when the case does not give it."""
+    def word(self, name: String, fallback: Int) -> Int:
+        """The named integer word, or `fallback` when the case does not give it."""
         for k in range(len(self.word_names)):  # small-loop(a case's named words)
             if self.word_names[k] == name:
                 return self.word_values[k]
-        return default
+        return fallback
 
-    def real(self, name: String, default: Float64) -> Float64:
-        """The named float word, or `default` when the case does not give it."""
+    def real(self, name: String, fallback: Float64) -> Float64:
+        """The named float word, or `fallback` when the case does not give it."""
         for k in range(len(self.float_names)):  # small-loop(a case's named floats)
             if self.float_names[k] == name:
                 return self.float_values[k]
-        return default
+        return fallback
 
     def label(self) -> String:
         return "case " + self.name
@@ -336,7 +336,9 @@ def _cell_ok(g: Float64, w: Float64, mode: Int, rtol: Float64, atol: Float64) ->
         return g == w
     var d = g - w
     if mode == ORACLE_ANGLE_RAD or mode == ORACLE_ANGLE_DEG:
-        var period = _TWO_PI if mode == ORACLE_ANGLE_RAD else 360.0
+        var period: Float64 = 360.0
+        if mode == ORACLE_ANGLE_RAD:
+            period = _TWO_PI
         d = d - period * floor(d / period + 0.5)
     return abs(d) <= atol + rtol * abs(w)
 
