@@ -565,6 +565,8 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   verdict or coverage report as a committed text file, and no check fails because such a report is stale. A
   generator that does is deleted together with its output (the release `SUMMARY.md` writer and
   `tools/verification_matrix.py` were, 2026-12-04).
+- No tests of docs: a test whose only job is to check a doc (that it exists, its rows, its wording, that it is not
+  stale) is deleted with the doc, not kept up to date. A test checks code.
 - No dated result write-ups: a run's result is not written up as Markdown in the repository (bench, docs,
   experiments, verification and module folders alike). Design docs and contracts state what is pinned and why,
   never which runs agreed.
