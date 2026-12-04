@@ -83,7 +83,11 @@ def run_user(algo: Int, plan: List[Float32], d: Int, chains: Int, warmup: Int, s
     q.out_invm = Int(res.invm.unsafe_ptr())
     var words = q.write()
     if device:
-        run_device(words.address(), words.count())
+        # A runtime `if` still instantiates run_device's kernels; the host build has no GPU target.
+        comptime if CPU_COLUMN_BUILD:
+            raise Error("bayes user-model check: the device column is not built on the host column")
+        else:
+            run_device(words.address(), words.count())
     else:
         run_host(words.address(), words.count())
     _ = words^

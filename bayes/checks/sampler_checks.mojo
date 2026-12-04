@@ -188,7 +188,12 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
     q.out_invm = Int(res.invm.unsafe_ptr())
     var words = q.write()
     if device:
-        run_device(words.address(), words.count())
+        # A runtime `if` still instantiates run_device's kernels; the host build has no GPU target
+        # ("target 'unknown' is not supported"), so the device call exists only off the host column.
+        comptime if CPU_COLUMN_BUILD:
+            raise Error("bayes check: the device column is not built on the host column")
+        else:
+            run_device(words.address(), words.count())
     else:
         run_host(words.address(), words.count())
     _ = words^

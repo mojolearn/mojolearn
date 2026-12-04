@@ -166,7 +166,12 @@ def _fit(f: _Fixture, strata: Bool, cluster: Bool, entry: Bool, ties: Int, penal
     r.out_scalars = _a(out.scalars)
     var words = r.write()
     if device:
-        run_device(words.address(), words.count())
+        # A runtime `if` still instantiates run_device's kernels; the host build has no GPU target
+        # ("target 'unknown' is not supported"), so the device call exists only off the host column.
+        comptime if CPU_COLUMN_BUILD:
+            raise Error("survival check: the device column is not built on the host column")
+        else:
+            run_device(words.address(), words.count())
     else:
         run_host(words.address(), words.count())
     _ = words^
@@ -335,7 +340,12 @@ def _metric(op: Int, f: _Fixture, ntr: Int, risk: List[Float64], cols: Int, time
     q.out_scalar = _a(scalar)
     var words = q.write()
     if device:
-        run_device(words.address(), words.count())
+        # A runtime `if` still instantiates run_device's kernels; the host build has no GPU target
+        # ("target 'unknown' is not supported"), so the device call exists only off the host column.
+        comptime if CPU_COLUMN_BUILD:
+            raise Error("survival check: the device column is not built on the host column")
+        else:
+            run_device(words.address(), words.count())
     else:
         run_host(words.address(), words.count())
     out.append(scalar[0])
@@ -419,7 +429,12 @@ def _predict(f: _Fixture, fit: _FitOut, kind: Int, device: Bool) raises -> List[
     q.width = width
     var words = q.write()
     if device:
-        run_device(words.address(), words.count())
+        # A runtime `if` still instantiates run_device's kernels; the host build has no GPU target
+        # ("target 'unknown' is not supported"), so the device call exists only off the host column.
+        comptime if CPU_COLUMN_BUILD:
+            raise Error("survival check: the device column is not built on the host column")
+        else:
+            run_device(words.address(), words.count())
     else:
         run_host(words.address(), words.count())
     _ = words^
