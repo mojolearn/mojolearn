@@ -22,9 +22,10 @@
 # Every result is float32, as MONAI's. A value that is not 0 or 1 is refused (MONAI warns and computes on it): FIXED.
 # Defines read here: none.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_IMPORT, ERR_NOT_IMPLEMENTED
+from bindings.py_c_entry import c_entry_args
 from bindings.py_balanced import py_get, py_type
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
@@ -61,6 +62,9 @@ from medimg.finish import (
     MI_CM_FNR, MI_CM_FPR, MI_CM_FDR, MI_CM_FOR, MI_CM_PT, MI_CM_TS, MI_CM_ACC, MI_CM_BA, MI_CM_F1, MI_CM_MCC,
     MI_CM_FM, MI_CM_BM, MI_CM_MK,
 )
+
+#: The classes x_medimg_c's ladder raised before the B3 conversion (bindings/py_error_raise.mojo); else ValueError.
+comptime _MEDIMG_ERRORS = ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED
 
 # The operation codes python/mojolearn/medimg.py passes (literals there, in this order).
 comptime MI_DOOR_DICE = 1
@@ -103,8 +107,8 @@ def _where(name: String) -> String:
 
 
 def _mi_real(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or family_is_str(v) or v is None:
+    var bt = builtin_types()
+    if py_type(v) is bt[].t_bool or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be a real number, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Float64(py=v)
@@ -535,8 +539,8 @@ def _mi_connectivity_offsets(rank: Int, connectivity: Int) -> List[Int]:
 def _mi_connectivity(v: PythonObject, rank: Int, default: Int, where: String, context: PythonObject) raises -> Int:
     if v is None:
         return default
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v):
+    var bt = builtin_types()
+    if py_type(v) is bt[].t_bool or py_type(v) is bt[].t_float or family_is_str(v):
         raise Error("TypeError: " + where + ": connectivity must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     var c = Int(py=v)
@@ -638,8 +642,8 @@ def _mi_largest(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var x = _mi_admit_image(args[1], "img", where, context)
     var rank = len(x.shape)
     var connectivity = _mi_connectivity(args[2], rank, rank, where, context)
-    var b = native_loaded_module("builtins")
-    if py_type(args[3]) is b.bool or py_type(args[3]) is b.float or family_is_str(args[3]) or args[3] is None:
+    var bt = builtin_types()
+    if py_type(args[3]) is bt[].t_bool or py_type(args[3]) is bt[].t_float or family_is_str(args[3]) or args[3] is None:
         raise Error("TypeError: " + where + ": num_components must be an int, got " + family_type_name(args[3]))
     host_inference_scalar(args[3], context)
     var picks = Int(py=args[3])
@@ -705,8 +709,8 @@ def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> Pyth
     var x = _mi_admit_image(args[1], "input", where, context)
     var rank = len(x.shape)
     var offsets = _mi_structure_offsets(args[2], rank, where, context)
-    var b = native_loaded_module("builtins")
-    if py_type(args[3]) is b.bool or py_type(args[3]) is b.float or family_is_str(args[3]) or args[3] is None:
+    var bt = builtin_types()
+    if py_type(args[3]) is bt[].t_bool or py_type(args[3]) is bt[].t_float or family_is_str(args[3]) or args[3] is None:
         raise Error("TypeError: " + where + ": iterations must be an int, got " + family_type_name(args[3]))
     host_inference_scalar(args[3], context)
     var iterations = Int(py=args[3])
@@ -730,8 +734,8 @@ def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> Pyth
 
 
 def _mi_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+    var bt = builtin_types()
+    if py_type(v) is bt[].t_bool or py_type(v) is bt[].t_float or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Int(py=v)
@@ -1116,30 +1120,12 @@ def x_medimg_operation(operation: Int, var args: PythonObject, context: PythonOb
     raise Error("RuntimeError: mojolearn.medimg: unknown operation " + String(operation))
 
 
-def _python_error(error: Error) -> PyObjectPtr:
-    """The Python exception of a refusal: its class from the message's prefix (bindings/x_image_door.mojo's
-    mapping), ValueError when it names none."""
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-
-
 def x_medimg_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_medimg_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_medimg_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_medimg_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_medimg_operation(op, call[1], call[2])
         return result.steal_data()
     except error:
-        return _python_error(error)
+        return native_error_raise(error, _MEDIMG_ERRORS)

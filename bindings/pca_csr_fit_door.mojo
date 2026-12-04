@@ -33,10 +33,10 @@ n_components None or an int is fitted here:
     sparse projection X W^T - 1 (mean W^T), whatever solver fitted it.
 The fitted attributes are the dense fit's names, shapes and types."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.decomp_csr_door import decomp_csr_connection, decomp_csr_fit
 from bindings.decomp_csr_unpack import DecompCsr
 from core.decomp_csr_impl import csr_rows_ascending
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.pca_exact_run import pca_too_small
 from bindings.pca_keys_unpack import pca_keys
 from bindings.py_balanced import py_call, py_item, py_setitem, py_type
@@ -62,8 +62,8 @@ def pca_csr_eligible(solver: String, whiten: Bool, requested: PythonObject) rais
         return False
     if solver != "randomized" and solver != "auto" and solver != "covariance_eigh" and solver != "jacobi":
         return False
-    var b = native_loaded_module("builtins")
-    return requested is None or py_type(requested) is b.int
+    var bt = builtin_types()
+    return requested is None or py_type(requested) is bt[].t_int
 
 
 def pca_csr_connection(device: Int, tier: Int, context: PythonObject) raises -> Int:
@@ -91,7 +91,7 @@ def pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, 
     published into `state` (the admitted instance dictionary) exactly as the
     dense fit publishes them."""
     var nk = pca_keys()
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var x = DecompCsr(source, "PCA", context)
     # audit-9: a row storing a column twice (a non-canonical SciPy CSR) is densified as before, where its
     # duplicates are summed: both sparse fits centre each stored word (the covariance's centred products,
@@ -125,10 +125,10 @@ def pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, 
     # The randomized options, refused in the dense randomized branch's order and words
     # (bindings/pca_fit_native_door.mojo `pca_fit_operation`).
     var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
-    if py_type(normalizer) is not b.str or (String(normalizer) != "auto" and String(normalizer) != "QR" and String(normalizer) != "LU" and String(normalizer) != "none"):
+    if py_type(normalizer) is not bt[].t_str or (String(normalizer) != "auto" and String(normalizer) != "QR" and String(normalizer) != "LU" and String(normalizer) != "none"):
         raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
     var seed_value = py_item(fields, nk[].k_random_state)
-    if seed_value is not None and py_type(seed_value) is not b.int:
+    if seed_value is not None and py_type(seed_value) is not bt[].t_int:
         raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
     var extra_setting = pca_fit_scalar_capture(py_item(fields, nk[].k_n_oversamples), settings, context)
     var power_setting = pca_fit_scalar_capture(py_item(fields, nk[].k_iterated_power), settings, context)
@@ -138,13 +138,13 @@ def pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject, 
         raise Error("n_oversamples must be nonnegative")
     var iterations = 0
     var power = py_item(fields, nk[].k_iterated_power)
-    var auto = py_type(power) is b.str and String(power) == "auto"
+    var auto = py_type(power) is bt[].t_str and String(power) == "auto"
     if not auto:
         power = settings[power_setting].convert(operation, context, True)
         iterations = Int(py=power)
     var seed = 0
     if seed_value is not None:
-        seed = Int(py=py_call(py_item(b.int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
+        seed = Int(py=py_call(py_item(bt[].t_int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
     return _pca_csr_publish(model, state, x, False, count, oversamples, iterations, auto, seed, connection, project,
                             context)
 

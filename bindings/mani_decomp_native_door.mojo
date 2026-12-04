@@ -24,6 +24,7 @@
     # TOMBSTONE: MOJOLEARN_LLE_FAST_DEV_LU (the w4 bit 1 device-LU arm) deleted 2026-11-08 by ed9ba6e7a1; code recoverable at 41ffcec665.
     # Restore: git apply experiments/removed/MOJOLEARN_LLE_FAST_DEV_LU.patch
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_setitem, py_contains, py_type
@@ -67,12 +68,12 @@ def _mani_eq(value: PythonObject, text: String, context: PythonObject) raises ->
     """`value == text`, as a truth value."""
     # Remaining migration: retain the original rich-comparison behavior until
     # native record/temporal and version-specific array errors are covered.
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     # An exact str compares natively (the settings are exact strings; two
     # module lookups and two Python calls per comparison before; p3 rank 702).
-    if py_type(value) is b.str:
+    if py_type(value) is bt[].t_str:
         return String(py=value) == text
-    return Bool(py=py_call(b.bool, py_call(native_loaded_module("operator").eq, value, PythonObject(text))))
+    return Bool(py=py_call(bt[].t_bool, py_call(native_loaded_module("operator").eq, value, PythonObject(text))))
 
 
 def _mani_in(value: PythonObject, choices: PythonObject, context: PythonObject) raises -> Bool:
@@ -97,13 +98,13 @@ def _mani_in(value: PythonObject, choices: PythonObject, context: PythonObject) 
 def _mani_truth(value: PythonObject, context: PythonObject) raises -> Bool:
     # Structured subarray nonzero behavior remains with the original slot;
     # this numeric-conversion increment does not claim truth migration.
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var cls = py_type(value)
-    if cls is b.bool or cls is b.int:
+    if cls is bt[].t_bool or cls is bt[].t_int:
         return Bool(py=value)
     if value is None:
         return False
-    return Bool(py=py_call(b.bool, value))
+    return Bool(py=py_call(bt[].t_bool, value))
 
 
 def _mani_int(value: PythonObject, context: PythonObject) raises -> Int:
@@ -124,7 +125,7 @@ def _mani_f32(v: Float64) -> Float64:
 def _mani_kit(mut run: MRun, mode: PythonObject, binding: PythonObject, context: PythonObject) raises -> Int:
     """UNPACK `_Kit(mode)`: `binding` is the decomp binding the shell resolved
     for `mode`."""
-    return mk_image(run, String(py=py_call(native_loaded_module("builtins").str, mode)), binding, context)
+    return mk_image(run, String(py=py_call(builtin_types()[].t_str, mode)), binding, context)
 
 
 def _mani_x(mut run: MRun, k: Int, x: ArrayMetadata) raises -> Int:
@@ -248,7 +249,7 @@ def _mds_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject
     """`MDS.fit_transform(X, init=init)`; returns embedding_. args = (decomp
     binding, default-mode binding, X, init)."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = settings.values
     var mode = settings.mode
     var run = MRun()
@@ -302,7 +303,7 @@ def _mds_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject
         py_setitem(settings.fields, nk[].k_numeric_mode_, mode)
         py_setitem(settings.fields, nk[].k_dissimilarity_matrix_, dissimilarity)
         py_setitem(settings.fields, nk[].k__norm, PythonObject(plan.norm))
-        py_setitem(settings.fields, nk[].k_stress_, py_call(b.float, PythonObject(got[1])))
+        py_setitem(settings.fields, nk[].k_stress_, py_call(bt[].t_float, PythonObject(got[1])))
         py_setitem(settings.fields, nk[].k_n_iter_, PythonObject(got[2]))
         py_setitem(settings.fields, nk[].k_embedding_, embedding)
         py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(run.c(m)))
@@ -497,7 +498,7 @@ def mani_lle_plan(fields: PythonObject, context: PythonObject) raises -> LlePlan
     (providers/python/member_xdecomp_boundary_door.mojo). The n-dependent
     refusals (n_neighbors against n_samples, hessian, modified) stay after X
     in each caller, in the same words."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var nk = mani_keys()
     var method = mani_field(fields, nk[].k_method, "method")
     if not _mani_in(method, Python.tuple(PythonObject("standard"), PythonObject("hessian"), PythonObject("modified"),
@@ -517,7 +518,7 @@ def mani_lle_plan(fields: PythonObject, context: PythonObject) raises -> LlePlan
     plan.nn = _mani_int(mani_field(fields, nk[].k_n_neighbors, "n_neighbors"), context)
     plan.nc = _mani_int(mani_field(fields, nk[].k_n_components, "n_components"), context)
     if plan.method == LLE_STANDARD:
-        plan.reg = Float64(py=py_call(b.float, mani_field(fields, nk[].k_reg, "reg")))
+        plan.reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
     elif plan.method == LLE_HESSIAN:
         plan.tol = _mani_float(mani_field(fields, nk[].k_hessian_tol, "hessian_tol"), context)
     elif plan.method == LLE_MODIFIED:
@@ -595,7 +596,7 @@ def _lle_transform(model: PythonObject, settings: ManifoldSettings, args: Python
     """`LocallyLinearEmbedding.transform(X)`."""
     _mani_check(model, settings.values, "embedding_m_")
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = settings.values
     var run = MRun()
     var nk = mani_keys()
@@ -606,7 +607,7 @@ def _lle_transform(model: PythonObject, settings: ManifoldSettings, args: Python
         var em_owner = mani_field(fields, nk[].k_embedding_m_, "embedding_m_")
         var fit_x = mk_fitted(run, fit_x_owner, "_fit_X")
         var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
-        var reg = Float64(py=py_call(b.float, mani_field(fields, nk[].k_reg, "reg")))
+        var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
         var em = mk_fitted(run, em_owner, "embedding_m_")
         var out = -1
         with GILReleased(Python()):

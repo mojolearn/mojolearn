@@ -22,6 +22,7 @@ and every read or assignment of those four fields (the class's properties) settl
 `train_steps` trains several stacked batches in one native call. On the host column the session is the model's own
 arrays, read and written in place (no copy in or out), so no record is held."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_item
 from core.cast_in import CastIn
@@ -263,7 +264,7 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
     buffers until the model is read: sequential_session_settle). evaluate reads the session's parameters when one is
     held. On the host the session is the model's own arrays, so nothing is held."""
     var nk = sequential_keys()
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var who = "train_steps" if stacked else _step_name(part)
     var fields = sequential_fields(model)
     if len(py_item(fields, nk[].k__layers)) == 0:
@@ -400,7 +401,7 @@ def sequential_step(mut mods: NativeModules, model: PythonObject, args: PythonOb
             py=seed > py_item(context, nk[].k_uint64_max)
         ):
             raise Error("seed must be an integer in [0, 2**64)")
-        seed = py_call(b.int, seed)
+        seed = py_call(bt[].t_int, seed)
     # the targets: a classification loss's class indices as one float32 copy (checked natively,
     # autograd/model.mojo model_step_class_targets), every other loss's as fit admits them
     var loss_name = String(py=py_item(options, nk[].k_loss))

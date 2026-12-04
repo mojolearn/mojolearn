@@ -4,6 +4,7 @@
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_PCA
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.sequential_admission_door import sequential_admit_value
@@ -46,13 +47,13 @@ comptime _PCA_DICTIONARY_SLOT = "pca_dictionary_descriptor_v1"
 
 def pca_fields(model: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = pca_keys()
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var cls = py_item(context, nk[].k_pca_class)
     var descriptor = pca_dictionary(context)
     var fields = py_call(descriptor.__get__, model, cls)
-    var keys = py_call(b.list, fields.keys())
+    var keys = py_call(bt[].t_list, fields.keys())
     for k in range(len(keys)):  # driver-loop: over stored model field names before keyed access
-        if py_type(keys[k]) is not b.str:
+        if py_type(keys[k]) is not bt[].t_str:
             raise Error("TypeError: PCA stored field names must be native strings")
     var names = py_item(context, nk[].k_pca_parameters) + py_item(context, nk[].k_pca_state)
     for k in range(len(names)):  # driver-loop: over connected PCA option and fitted-array metadata
@@ -66,7 +67,7 @@ def pca_mode(fields: PythonObject, context: PythonObject) raises -> PythonObject
     var mode = py_get(fields, nk[].k_numeric_mode)
     if mode is None:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(mode) is not native_loaded_module("builtins").str:
+    if py_type(mode) is not builtin_types()[].t_str:
         raise Error("TypeError: numeric_mode must be identical, fast or None")
     mode = mode.strip().lower()
     var mode_word = String(mode)

@@ -3,6 +3,7 @@
 # Python objects remain here under the GIL; only the selected image's typed
 # distributed/partition implementation receives the execution request.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_fields, py_get, py_setitem, py_contains
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_class_admission_door import class_record, class_admit, dict_keys_admitted, dict_keys_admit
@@ -165,12 +166,12 @@ comptime _OWNED_LAYOUT_SLOT = "p3_autograd_owned_layout_v1"
 
 def _owned_program_fields(owner: PythonObject) raises -> Tuple[PythonObject, Int]:
     var kind = _owned_program_class(py_type(owner))
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = py_fields(owner)
     if py_type(fields) is not py_type(Python.dict()):
         raise Error("TypeError: captured program requires an exact instance dictionary")
     if not dict_keys_admitted(fields):
-        var keys = py_call(b.list, fields.keys())
+        var keys = py_call(bt[].t_list, fields.keys())
         for i in range(len(keys)):  # driver-loop: over exact string owner keys before any lookup or mutation
             if py_type(keys[i]) is not py_type(PythonObject("")):
                 raise Error("TypeError: captured program fields require exact string keys")

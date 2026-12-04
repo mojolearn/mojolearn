@@ -30,7 +30,6 @@ comptime NOT_STR_POINT = UInt32(0x110000)
 
 
 def _is_str(value: PythonObject) raises -> Bool:
-    ref cpy = Python().cpython()
     var cls = py_type(value)
     var flags = cpython_table()[].PyType_GetFlags(cls._obj_ptr)
     return (flags & UInt64(UNICODE_FLAG)) != 0

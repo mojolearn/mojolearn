@@ -8,7 +8,7 @@
 # is retained past the read and Arrow ownership stays with the caller's
 # pandas object.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.classical_pandas_door import _pd_class, _pd_fields
 from bindings.native_buffer_owner_pack import native_buffer_view
@@ -79,7 +79,7 @@ def pandas_arrow_ndarray(values: PythonObject, context: PythonObject) raises -> 
     pandas exports them); missing integers or booleans are refused, as the
     old object export's NA leaves were."""
     var chunked = _chunked(values)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var count = Int(py=chunked.num_chunks)
     var rows = len(chunked)
     var typestr = String()
@@ -120,7 +120,7 @@ def pandas_arrow_ndarray(values: PythonObject, context: PythonObject) raises -> 
         if nulls > 0 and not floating:
             raise Error("TypeError: mojolearn: fold data holds missing values in Arrow integer or boolean storage, not numbers")
         var buffers = py_call(chunk.buffers)
-        if py_type(buffers) is not b.list or len(buffers) != 2:
+        if py_type(buffers) is not bt[].t_list or len(buffers) != 2:
             raise Error("TypeError: numeric Arrow storage requires one validity and one data buffer")
         if length > 0 and (buffer_class is None or py_type(buffers[1]) is not buffer_class):
             raise Error("TypeError: numeric Arrow storage requires an exact pyarrow Buffer")

@@ -17,7 +17,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from core.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest
+from core.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest, PCA_CAP_EXACT, PCA_CAP_FULL
+from bindings.pca_fit_run import pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count
 from decomposition.pca_native_host import pca_host_native_v1
 from core.tsvd_native_api import TSVDNativeDriver, TSVDFitRequest, TSVD_RANDOMIZED
 from decomposition.tsvd_native_host import tsvd_host_native_v1
@@ -48,7 +49,15 @@ def _component_signs(comps: List[Float32], keep: Int, cols: Int) -> List[Float64
 def _pca(c: OracleCase) raises -> List[List[Float64]]:
     var rows = c.word("ROWS", 0)
     var cols = c.word("COLS", 0)
-    var count = c.word("COUNT", 0)
+    # The door's RUN (bindings/pca_fit_run.mojo) builds the request words from the case's parameters: DENSE is
+    # svd_solver='full', KEEP_MODE the n_components kind, COUNT the given integer, FRACTION the given float.
+    var route = pca_fit_route(c.word("DENSE", 0) != 0, False, cols, PCA_CAP_EXACT | PCA_CAP_FULL)
+    pca_check_shape(route, rows, cols, 1)
+    var keep_mode = pca_keep_mode(c.word("KEEP_MODE", 0), False)
+    var count = pca_keep_plan(keep_mode, rows, cols, c.real("FRACTION", 0.0), True, c.word("COUNT", 0))
+    pca_check_solver_count(route, count, rows, cols)
+    if count != c.word("COUNT", 0):
+        raise Error("PCA plan count " + String(count) + " differs from the case's " + String(c.word("COUNT", 0)))
     var x = c.ins[0].words.copy()
     var components = List[Float32](length=count * cols, fill=0.0)
     var mean = List[Float32](length=cols, fill=0.0)
@@ -58,7 +67,7 @@ def _pca(c: OracleCase) raises -> List[List[Float64]]:
     var projected = List[Float32](length=rows * count, fill=0.0)
     var request = PCAFitRequest(Int(x.unsafe_ptr()), Int(components.unsafe_ptr()), Int(mean.unsafe_ptr()),
         Int(variance.unsafe_ptr()), Int(ratio.unsafe_ptr()), Int(singular.unsafe_ptr()), Int(projected.unsafe_ptr()),
-        rows, cols, count, c.word("DENSE", 0) != 0, c.word("KEEP_MODE", 0), c.word("WHITEN", 0) != 0, False, 0, 0,
+        rows, cols, count, route.dense, keep_mode, c.word("WHITEN", 0) != 0, route.randomized, 0, 0,
         False, 0, True, c.real("FRACTION", 0.0), PCAFoldStore())
     var answer = PCANativeDriver(pca_host_native_v1).fit(request)
     if answer.finite != 0 or answer.in_range != 0:

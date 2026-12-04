@@ -3,8 +3,8 @@
 # entries remain internal operations for CV/parallel owners; only the public
 # door replaces the former _mode validation/output decorators.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family_f64
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _class_fields
 from bindings.native_loaded_module_door import NativeModules
@@ -66,11 +66,11 @@ def _admit(model: PythonObject, context: PythonObject, fitting: Bool) raises -> 
     for i in range(len(scalars)):  # driver-loop: consumed scalar state before any native conversion slot
         if py_contains(fields, scalars[i]):
             host_inference_scalar(fields[scalars[i]], context, True)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fitted = py_get(fields, "_mojolearn_fitted", PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not bt[].t_bool and py_type(fitted) is not bt[].t_int:
         raise Error("TypeError: native fitted flags cannot invoke Python boolean hooks")
-    if py_type(py_get(fields, "_mojolearn_fitting", PythonObject(0))) is not b.int:
+    if py_type(py_get(fields, "_mojolearn_fitting", PythonObject(0))) is not bt[].t_int:
         raise Error("TypeError: native fit depth must be an exact integer")
     # The fitted X view and the feature-name admission depend only on those
     # two stored objects, which only a fit replaces: a query reuses the

@@ -10,6 +10,7 @@ from core.p3nc_scan import P3NC_REAL_OK, P3NC_REAL_NONFINITE, P3NC_REAL_CONTINUO
 from bindings.p3nc_label_lists_unpack import p3nc_float_list_verdict
 from std.math import isfinite, floor
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module, _loaded_fields
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _class_fields, _fitted
@@ -218,11 +219,11 @@ def hierarchy_public_begin(model: PythonObject, operation: Int, args: PythonObje
     var settings = hierarchy_settings(model, context)
     var fields = _fields(model)
     var fitting = operation != CFB_OPN_FAMILY_CFB_AGGLO_PREDICT  # the leaf code (lane bw2-cluster)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var nk = cluster_keys()
     var depth = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
     var fitted = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(depth) is not b.int or (py_type(fitted) is not b.bool and py_type(fitted) is not b.int):
+    if py_type(depth) is not bt[].t_int or (py_type(fitted) is not bt[].t_bool and py_type(fitted) is not bt[].t_int):
         raise Error("TypeError: native hierarchy fit state requires exact integer and boolean flags")
     if not fitting and not Bool(py=_fitted(model)):
         _ = classical_not_fitted_class(context)

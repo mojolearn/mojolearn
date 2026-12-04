@@ -2,6 +2,7 @@
 # Provider boundary for native checkpoints and verification sidecars. Admit
 # the exact owner and passive metadata before reading any user-set field.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_fields, py_get, py_contains
 from bindings.native_loaded_module_door import native_loaded_module
 from sequence.exec_trait import Exec
@@ -54,11 +55,11 @@ def _names(fields: PythonObject, attribute: String, count: Int) raises -> List[S
 
 
 def _save_provenance(context: PythonObject) raises -> Tuple[String, String]:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var nk = autograd_keys()
     var version = py_item(context, nk[].k_version)
     var platform = py_item(context, nk[].k_platform)
-    if py_type(version) is not b.str or py_type(platform) is not b.str:
+    if py_type(version) is not bt[].t_str or py_type(platform) is not bt[].t_str:
         raise Error("TypeError: checkpoint provenance requires exact native strings")
     return (String(py=version), String(py=platform))
 
@@ -80,12 +81,12 @@ def ops_program_save_fields_py[E: Exec & Movable & Deinitable, KIND: Int](
     fields: PythonObject, state: PythonObject, path: PythonObject, metadata: PythonObject,
     replay: Bool,
 ) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var nk = autograd_keys()
     var context = py_item(program_admission_context(), nk[].k_program_save_context)
     if py_item(state, nk[].k__id) is None:
         raise Error("ValueError: this session is closed")
-    if py_type(py_item(state, nk[].k__id)) is not b.int or py_type(py_item(fields, nk[].k__id)) is not b.int:
+    if py_type(py_item(state, nk[].k__id)) is not bt[].t_int or py_type(py_item(fields, nk[].k__id)) is not bt[].t_int:
         raise Error("TypeError: program and Session handles require exact native integers")
     var sid = Int(py=py_item(state, nk[].k__id))
     var pid = Int(py=py_item(fields, nk[].k__id))

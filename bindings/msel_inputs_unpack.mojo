@@ -7,6 +7,7 @@ from std.memory import unsafe_memcpy
 from core.msel_column_rows import msel_block_columns_to_rows
 from bindings.msel_inputs_run import _pandas_promoted_dtype
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.py_attr import py_attr
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -94,10 +95,10 @@ def _pandas_axis_count(axis: PythonObject, context: PythonObject) raises -> Int:
 
 
 def _pandas_empty_rows(value: PythonObject, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var manager = py_get(_pd_fields(value), "_mgr")
     var axes = _pd_get("pandas._libs.internals", "BlockManager", "axes", manager)
-    if py_type(axes) is not b.list or len(axes) != 2 or _pandas_axis_count(axes[0], context) != 0:
+    if py_type(axes) is not bt[].t_list or len(axes) != 2 or _pandas_axis_count(axes[0], context) != 0:
         raise Error("ValueError: pandas frame with no blocks must have no columns")
     return _pandas_axis_count(axes[1], context)
 

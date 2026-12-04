@@ -91,7 +91,6 @@ def _instance_value(mut mods: NativeModules, model: PythonObject, key: PythonObj
     var raw = cpython_table()[].PyObject_GenericGetDict(model._obj_ptr, PyObjectPtr())
     if not raw:
         # No instance dictionary: getattr decides, with its own error.
-        ref cpy = Python().cpython()
         cpython_table()[].PyErr_Clear()
         return (False, PythonObject(None))
     var fields = PythonObject(from_owned=raw)

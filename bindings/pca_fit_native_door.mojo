@@ -7,11 +7,15 @@ from bindings.py_balanced import py_call, py_get, py_setitem, py_type
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.sequential_arrays_door import sequential_array, sequential_address
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.pca_exact_run import pca_too_small, pca_refusal
+from bindings.pca_exact_run import pca_refusal
+from bindings.pca_fit_run import (
+    pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count, pca_check_oversamples,
+    pca_check_solver_caps, PCA_KIND_COUNT, PCA_KIND_FRACTION, PCA_KIND_MLE, PCA_KEEP_COUNT, PCA_KEEP_FRACTION,
+)
 from bindings.pca_descriptor_boundary_door import pca_fold_connection, pca_run_fit
 from x_decomp.pca_descriptor_boundary_run import pca_capabilities, pca_mode, pca_whiten_capability
 from core.pca_native_api import (
-    PCAFitRequest, PCAFitResult, PCAFoldStore, PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_RANDOMIZED,
+    PCAFitRequest, PCAFitResult, PCAFoldStore,
 )
 from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
 from bindings.decomp_csr_unpack import decomp_admit_densified
@@ -130,42 +134,29 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
     # conversion bit is captured by the same descriptor used for execution.
     var direct = source_type is py_item(context, nk[].k_ndarray) or source_type is py_item(context, nk[].k_array_class) or source_type is b.memoryview or source_type is py_item(context, nk[].k_array_type) or source_type is b.bytearray
     var copied = not direct or not x.borrowed
-    var randomized = solver == "randomized"
-    var dense = solver == "full" and cols >= 2
-    if dense and (capabilities & PCA_CAP_FULL) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs the dense arm and this build of "
-                    + "_mojolearn_decomp does not export it; rebuild it with bindings/build_decomp.sh")
-    if rows < 2 or (randomized and cols < 2):
-        raise Error(pca_too_small(rows, cols))
-    if dense and rows < cols and pca_mode(connection) != 1:
-        raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs at least as many samples as "
-                    + "features and got " + String(rows) + " x " + String(cols) + ". The dense route is an R-SVD, "
-                    + "which needs a tall matrix; svd_solver='covariance_eigh' handles this shape "
-                    + "(decomposition/NOT_IMPLEMENTED.tsv, DEVIATION 593)")
+    # RUN: the route and the shape refusals (bindings/pca_fit_run.mojo), in the door's old order.
+    var fit_route = pca_fit_route(solver == "full", solver == "randomized", cols, capabilities)
+    var randomized = fit_route.randomized
+    var dense = fit_route.dense
+    pca_check_shape(fit_route, rows, cols, pca_mode(connection))
+    # UNPACK: n_components' kind (exact type tests); RUN: the kept-component rule.
     var requested = py_item(fields, nk[].k_n_components)
-    var keep_mode = 0
+    var kind = PCA_KIND_COUNT
+    if randomized:
+        pass  # the randomized solver reads an integer count only (the type tests were never made)
+    elif py_type(requested) is b.str and String(requested) == "mle":
+        kind = PCA_KIND_MLE
+    elif py_type(requested) is b.float or py_type(requested) is py_item(context, nk[].k_float64).type:
+        kind = PCA_KIND_FRACTION
+    var keep_mode = pca_keep_mode(kind, randomized)
     var fraction = Float64(0)
-    var count = min(rows, cols)
-    if not randomized and py_type(requested) is b.str and String(requested) == "mle":
-        if rows < cols:
-            raise Error("n_components='mle' is only supported if n_samples >= n_features")
-        keep_mode = 2
-    elif not randomized and (py_type(requested) is b.float or py_type(requested) is py_item(context, nk[].k_float64).type):
-        requested = settings[count_setting].convert(operation, context, False)
-        fraction = Float64(py=requested)
-        if not (fraction > 0 and fraction < 1):
-            raise Error("mojolearn PCA: a float n_components must be in (0, 1)")
-        keep_mode = 1
-    else:
-        if requested is not None:
-            requested = settings[count_setting].convert(operation, context, True)
-            count = Int(py=requested)
-        if count < 1 or count > cols:
-            raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(count))
-    if dense and count > min(rows, cols):
-        raise Error("full SVD n_components cannot exceed min(n_samples, n_features)")
-    if randomized and count >= min(rows, cols):
-        raise Error("svd_solver='randomized' needs n_components < min(n_samples, n_features)")
+    var count_given = 0
+    if keep_mode == PCA_KEEP_FRACTION:
+        fraction = Float64(py=settings[count_setting].convert(operation, context, False))
+    elif keep_mode == PCA_KEEP_COUNT and requested is not None:
+        count_given = Int(py=settings[count_setting].convert(operation, context, True))
+    var count = pca_keep_plan(keep_mode, rows, cols, fraction, requested is not None, count_given)
+    pca_check_solver_count(fit_route, count, rows, cols)
     var oversamples = 0
     var iterations = 0
     var auto = False
@@ -177,24 +168,20 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
         var seed_value = py_item(fields, nk[].k_random_state)
         if seed_value is not None and py_type(seed_value) is not b.int:
             raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
-        var extra = settings[extra_setting].convert(operation, context, True)
-        oversamples = Int(py=extra)
-        if oversamples < 0:
-            raise Error("n_oversamples must be nonnegative")
+        oversamples = Int(py=settings[extra_setting].convert(operation, context, True))
+        pca_check_oversamples(oversamples)
         var power = py_item(fields, nk[].k_iterated_power)
         auto = py_type(power) is b.str and String(power) == "auto"
         if not auto:
             power = settings[power_setting].convert(operation, context, True)
             iterations = Int(py=power)
-        if (capabilities & PCA_CAP_RANDOMIZED) == 0:
-            raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
-                        + "pca_fit_randomized; rebuild it with bindings/build_decomp.sh")
-        # Exact immutable native integer, frozen before any input/reader work.
+        pca_check_solver_caps(randomized, capabilities)
+        # Exact immutable native integer, frozen before any input/reader work. The low 32 bits are taken by
+        # Python's int.__and__ (an arbitrary-precision seed has no typed word before it): UNPACK's read.
         if seed_value is not None:
             seed = Int(py=py_call(py_item(b.int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
-    elif (capabilities & PCA_CAP_EXACT) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
-                    + "pca_fit_owned; rebuild it with bindings/build_decomp.sh")
+    else:
+        pca_check_solver_caps(randomized, capabilities)
     var components = PCAFitOutput(count, cols, context)
     var mean = PCAFitOutput(cols, 0, context)
     var variance = PCAFitOutput(count, 0, context)
