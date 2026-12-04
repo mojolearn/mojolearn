@@ -2981,8 +2981,8 @@ def _coder_keep(model: PythonObject, fields: PythonObject, source: PythonObject,
 
 def coder_public_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
     """SparseCoder.fit: the old door's checks in its order (X's shape, the parameters and the dictionary admitted,
-    the width), numeric_mode_, then components_ a VIEW of the lent dictionary (was a copy), n_components_,
-    n_features_in_."""
+    the width), numeric_mode_, then components_ a fresh copy of the admitted dictionary (as before),
+    n_components_, n_features_in_."""
     var nk = dict_keys()
     var fields = py_fields(model)
     var shape = kit_shape(source, "X", context)
@@ -2995,8 +2995,14 @@ def coder_public_fit(model: PythonObject, source: PythonObject, context: PythonO
     var parameter = py_item(fields, nk[].k_dictionary)
     var entries = decomp_entries_routed(model, fields, param_mode, context)
     var held = _coder_keep(model, fields, parameter, dictionary, entries, param_mode, 0.0, context)
-    var output = py_item(context, nk[].k_output_context)
-    var components = member_view_array(held.keeper, Int(py=classical_address(dictionary)), rows, cols, "<f4", output)
+    # components_ a FRESH copy of the admitted dictionary, as the old door's `_copy_out` made it at fit (one copy at
+    # attribute publication, none per call): a user write into components_ never reaches the user's dictionary nor
+    # the held state (which keeps the lent dictionary, read by queries as the old door read `dictionary`).
+    var components = classical_typed_native(Python.tuple(rows, cols), "<f4", py_item(context, nk[].k_output_context))
+    if rows * cols > 0:
+        unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(components))),
+            src=f32_ptr(Int(py=classical_address(dictionary))), count=rows * cols)
+    _ = held.keeper  # the owner pins the admitted words through the copy above
     py_setitem(fields, nk[].k_components_, components)
     py_setitem(fields, nk[].k_n_components_, PythonObject(rows))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
@@ -3067,10 +3073,11 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
 # one kit RUN per call over the estimator's x_decomp image (and the default mode's helper image). Here: UNPACK as
 # the old door (mani_lle_plan before X, the X the manifold entry admitted), RUN by the member (kind 17, the same
 # lle_fit_run / lle_transform_run on the same images, its n-dependent refusals in the door's words), PACK with
-# embedding_ a VIEW of the state's embedding block (was a copy) and embedding_m_ / _fit_X the `_ManifoldMatrix`
-# copies the old PACK made (the digest and the import fallback read them). THE VIEW HOLD keyed on embedding_:
-# transform finds the held state (no image built, no fitted matrix re-read), else imports _fit_X / embedding_m_
-# ONCE (`_lle_state`) and re-points embedding_. `_knn` and `reg` are read per call, as the old transform did.
+# embedding_ a fresh copy (the old `mk_out2`; the held state keeps its own block, so a user write into embedding_
+# never reaches a later transform, as before) and embedding_m_ / _fit_X the `_ManifoldMatrix` copies the old PACK
+# made (the digest and the import fallback read them). THE VIEW HOLD keyed on embedding_'s address: transform
+# finds the held state (no image built, no fitted matrix re-read), else imports _fit_X / embedding_m_ ONCE
+# (`_lle_state`). `_knn` and `reg` are read per call, as the old transform did.
 
 
 def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, kind: Int, count: Int,
@@ -3130,9 +3137,12 @@ def _lle_refusal(error: Error) raises -> Error:
 
 def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, context: PythonObject,
     plan: MemberPlan, state: Int, pins: PythonObject, nn: Int, fit: Bool, mut embedding: PythonObject) raises -> PythonObject:
-    """PACK AS VIEWS: `state` to the estimator's held owner; embedding_ a view of its embedding block; `fit`: also
-    the old `_lle_fit` PACK in its order (numeric_mode_, embedding_m_, embedding_, reconstruction_error_, _fit_X,
-    _knn, n_features_in_). Returns the owner; `embedding` receives embedding_."""
+    """PACK: `state` to the estimator's held owner, keyed on embedding_'s address. `fit`: the old `_lle_fit` PACK
+    in its order (numeric_mode_, embedding_m_, embedding_, reconstruction_error_, _fit_X, _knn, n_features_in_),
+    embedding_ a FRESH float32 Array (the old `mk_out2` copy: a user write into it never reaches the held state,
+    as the old transform read the private embedding_m_); `embedding` receives it. Not `fit` (the import fallback):
+    embedding_ is not re-published (the old transform never wrote it); the key is its current address. Returns
+    the owner."""
     var fields = settings.fields
     var call = MemberCall(plan.route, state)
     var features = 0
@@ -3150,12 +3160,16 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
     except e:
         member_free(plan, call)
         raise e^
-    var views: List[Int] = [em.data]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
-    embedding = member_view_array(owner, em.data, em.rows, em.cols, "<f4", context["output_context"])
     if not fit:
-        py_setitem(fields, "embedding_", embedding)
-        return owner
+        var kept: List[Int] = [_rp_field_address(py_get(fields, "embedding_"))]
+        return member_held_view_keep(model, binding, context, pins, plan, state, kept^, List[Float64]())
+    try:
+        embedding = _mani_public(em, context)  # the old `mk_out2`: one copy, as before
+    except e:
+        member_free(plan, call)
+        raise e^
+    var views: List[Int] = [_rp_field_address(embedding)]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
     py_setitem(fields, "numeric_mode_", settings.mode)
     py_setitem(fields, "embedding_m_", _mani_owner(em))
     py_setitem(fields, "embedding_", embedding)
