@@ -207,6 +207,8 @@ del _softmax
 
 _c.register_formats({
     _LINEAR_FORMAT: {"LinearRegression": HostLinearRegression, "Ridge": HostRidge},
+    # files saved before format 2 (one target, the same layout under the old name)
+    "mojolearn-linear-1": {"LinearRegression": HostLinearRegression, "Ridge": HostRidge},
     _LOGISTIC_FORMAT: {"LogisticRegression": HostLogisticRegression},
 })
 

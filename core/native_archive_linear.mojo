@@ -99,7 +99,10 @@ def native_archive_ancestry_matches(saved_as: String, ancestry: List[String]) ->
 def native_linear_archive_plan(members: List[NativeArchiveDecoded], ancestry: List[String],
                                 ridge: Bool, numpy: Bool, print_mode: Int = 2147483647) raises -> NativeLinearArchivePlan:
     var result = NativeLinearArchivePlan()
-    if native_archive_string(members, "format", numpy, print_mode) != "mojolearn-linear-2":
+    # Format 1 (saved before lane w3f3-k) is format 2's one-target layout under the old name: the same members,
+    # coef features words and one intercept. It is read as format 2; a 2-D coef under the old name is refused below.
+    var fmt = native_archive_string(members, "format", numpy, print_mode)
+    if fmt != "mojolearn-linear-2" and fmt != "mojolearn-linear-1":
         raise Error("model archive format does not match mojolearn-linear-2")
     result.saved_as = native_archive_string(members, "estimator", numpy, print_mode)
     if not native_archive_ancestry_matches(result.saved_as, ancestry):
@@ -117,7 +120,7 @@ def native_linear_archive_plan(members: List[NativeArchiveDecoded], ancestry: Li
     # Format 2: coef is features (one target) or targets x features, and
     # the intercept one value per target.
     var shape = members[result.coefficients].layout.shape.copy()
-    if len(shape) == 2 and ridge and shape[0] > 1 and shape[1] == result.features:
+    if len(shape) == 2 and ridge and fmt == "mojolearn-linear-2" and shape[0] > 1 and shape[1] == result.features:
         result.targets = shape[0]
     elif len(shape) != 1 or members[result.coefficients].layout.count != result.features:
         raise Error("model coef does not match n_features_in_")

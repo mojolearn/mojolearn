@@ -75,6 +75,8 @@ def _plan(unit: Int) raises:
         members[2].layout.count = 1  # mismatch precedes malformed meta
     elif unit == 5:
         members[3] = _text("numeric_mode", "fast")
+    elif unit == 6:
+        members[0] = _text("format", "mojolearn-linear-1")  # a file saved before format 2 reads as format 2
     var plan = native_linear_archive_plan(members, ancestry, ridge, True)
     if unit == 4:
         _require(plan.class_mismatch and plan.saved_as == "Ridge", "ancestry mismatch priority")
@@ -127,6 +129,16 @@ def _refusal(unit: Int) raises:
     elif unit == 11:
         members[6].layout.count = 2
         expected = "model alpha must hold one value"
+    elif unit == 13:
+        # format 1 held one target: a multi-target Ridge under the old name is refused
+        members[0] = _text("format", "mojolearn-linear-1")
+        var shape: List[Int] = [2, 3]
+        var coef: List[UInt64] = [0x3F800000, 0x3F800000, 0x3F800000, 0x3F800000, 0x3F800000, 0x3F800000]
+        members[4] = _numeric("coef", "<f4", 4, shape^, coef)
+        var two: List[Int] = [2]
+        var bias: List[UInt64] = [0, 0]
+        members[5] = _numeric("intercept", "<f8", 8, two^, bias)
+        expected = "model coef does not match n_features_in_"
     else:
         _ = members.pop(6)
         expected = "mojolearn: model file is missing field 'alpha'"
@@ -208,11 +220,11 @@ def _bytes_repr(unit: Int) raises:
 
 
 def test_plan() raises:
-    check_cases("plan", 6, _plan)
+    check_cases("plan", 7, _plan)
 
 
 def test_refusal() raises:
-    check_cases("refusal", 13, _refusal)
+    check_cases("refusal", 14, _refusal)
 
 
 def test_scalar() raises:

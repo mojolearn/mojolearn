@@ -70,9 +70,30 @@ def test_public_router_preserves_second_arima_format(tmp_path):
     assert _state(vars(actual)) == _state(vars(expected))
 
 
+@pytest.mark.parametrize("name", ["LinearRegression", "Ridge"])
+def test_a_linear_file_saved_as_format_1_loads_as_format_2(tmp_path, name):
+    # Format 1 (before lane w3f3-k) is format 2's one-target layout under the old name; release 0.9.0 refused it,
+    # including the verifier's own bundled ols.base.npz.
+    loaded = {}
+    for fmt in ("mojolearn-linear-1", "mojolearn-linear-2"):
+        members = dict(format=fmt, meta=np.asarray([2, 1], dtype="<i8"),
+                       coef=np.asarray([.25, .75], dtype="<f4"), intercept=np.asarray([.5], dtype="<f8"))
+        if name == "Ridge":
+            members["alpha"] = np.asarray([1.25], dtype="<f8")
+        path = tmp_path / (fmt + name + ".npz")
+        np.savez(path, **members, estimator=name, numeric_mode="identical")
+        loaded[fmt] = audit_native_call(mojolearn.host_model, path).assert_native()
+    old, new = loaded["mojolearn-linear-1"], loaded["mojolearn-linear-2"]
+    assert type(old) is type(new) is getattr(classical, "Host" + name)
+    np.testing.assert_array_equal(old.coef_.tolist(), new.coef_.tolist())
+    X = np.asarray([[1., 2.], [3., -4.]], dtype=np.float32)
+    assert np.asarray(old.predict(X)).tobytes() == np.asarray(new.predict(X)).tobytes()
+
+
 def test_public_router_fixture_matrix_covers_every_registered_archive_entry():
     covered = {(fmt, name) for name, (fmt, _) in CASES.items()}
     covered.update({("mojolearn-linear-2", "LinearRegression"), ("mojolearn-linear-2", "Ridge"),
+                    ("mojolearn-linear-1", "LinearRegression"), ("mojolearn-linear-1", "Ridge"),
                     ("mojolearn-scaler-1", "StandardScaler"), ("mojolearn-arima-2", "ARIMA")})
     # 9b2c7b2324 registered the saved-forest format; its public round trip is
     # test_iforest_save_forest.py::test_host_column_loads_scores_and_resaves_a_saved_forest.
