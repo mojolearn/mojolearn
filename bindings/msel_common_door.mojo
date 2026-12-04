@@ -55,21 +55,8 @@ def msel_b() raises -> PythonObject:
     return native_loaded_module("builtins")
 
 
-def msel_native(name: String, context: PythonObject) raises -> PythonObject:
-    """The identical helper resolved once during package connection."""
-    var entry = py_get(context["family_msel_entries"], PythonObject(name))
-    if entry is None:
-        raise Error("ImportError: model selection has no connected native helper " + name)
-    if py_type(entry) is py_type(PythonObject("")):
-        raise Error(String(entry))
-    if py_type(entry) is not context["family_builtin_type"]:
-        raise Error("TypeError: model selection requires its connected compiled helper " + name)
-    return entry
-
-
-def msel_entry(name: String, context: PythonObject) raises -> PythonObject:
-    """A preconnected compiled helper; never call a Python loader."""
-    return msel_native(name, context)
+# TOMBSTONE: msel_native / msel_entry (by-name helper reads of `family_msel_entries`; no caller left) deleted
+# 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 2925888889.
 
 
 def msel_try(callable: PythonObject, args: PythonObject, classes: PythonObject,
