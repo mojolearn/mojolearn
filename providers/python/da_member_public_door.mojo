@@ -86,10 +86,6 @@ def da_kind(kind: String) -> Int:
     return DA_KIND_LDA if kind == "lda" else DA_KIND_QDA
 
 
-def _da_name(kind: Int) -> String:
-    return String("LinearDiscriminantAnalysis") if kind == DA_KIND_LDA else String("QuadraticDiscriminantAnalysis")
-
-
 def _da_field_views(fields: PythonObject, kind: Int) raises -> List[Int]:
     """THE VIEW HOLD's block words: the fields the scoring, decision and
     transform programs read (the old door read them by address per call),

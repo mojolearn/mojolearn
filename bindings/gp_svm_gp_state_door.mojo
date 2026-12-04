@@ -18,7 +18,7 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.gp_kernel_public_native_door import gp_kernel_snapshot, gp_admit_kernel
-from bindings.gp_kernel_cache_boundary_door import gp_packed_kernel_reused, GPKernelKey, gp_key_fields
+from bindings.gp_kernel_cache_boundary_door import GPKernelKey, gp_key_fields
 from bindings.gp_state_cache_boundary_unpack import GPPreparedState
 from bindings.gp_svm_records_door import gpsvm_builtin_scalar
 from core.shared_slot import SharedSlot
@@ -79,8 +79,8 @@ def _gp_kernel_classes_admit(mut mods: NativeModules, classes: List[PythonObject
         class_admit(mods, _KERNEL_CLASS_SLOT, classes[i], PythonObject(True))
 
 
-def gp_kernel_arrays_reused(owner: PythonObject, kernel: PythonObject, context: PythonObject) raises -> PythonObject:
-    return gp_packed_kernel_reused(owner, kernel, context)
+# `gp_kernel_arrays_reused` deleted (lane typed-core-L2, wave 5): its callers, the GaussianProcessClassifier
+# door's queries, moved to its member in wave 4f; recoverable at the parent of the commit that removed it.
 
 
 def _gp_state_stamp(model: PythonObject, fields: PythonObject,

@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Explicit GP normalization boundary: two image pins and admitted buffers."""
-from std.python import Python, PythonObject
+from std.python import PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import GILReleased
 from bindings.py_balanced import py_type, py_get
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
 from core.scaler_native_api import SCALER_NATIVE_ABI, PREP_PROGRAM_ABI, ScalerDriver, PrepProgramDriver
-from core.gp_native_normalization import GPRNormalizeRequest, GPRNormalizeResult, gp_normalize_targets
 from bindings.gp_keys_unpack import gp_keys
 from bindings.py_balanced import py_item
 
@@ -36,9 +34,5 @@ struct GPNormalizationConnection(Movable):
         self.direct = self.scaler.metadata(1) != 0
 
 
-def gp_normalization_run(connection: GPNormalizationConnection, request: GPRNormalizeRequest) raises -> GPRNormalizeResult:
-    try:
-        with GILReleased(Python()):
-            return gp_normalize_targets(connection.scaler, connection.program, request)
-    finally:
-        _ = connection
+# `gp_normalization_run` deleted (lane typed-core-L2, wave 5): its caller, the GaussianProcessRegressor door's
+# `_gpr_normalize`, moved to its member in wave 4f; recoverable at the parent of the commit that removed it.
