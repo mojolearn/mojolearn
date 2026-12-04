@@ -40,11 +40,11 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from neuralops.no_body import NO_ACT_RELU, NO_ACT_TANH
 from neuralops.no_plan import (
-    NoProgram, NoGraphIds, NoMolIds, NoMpnnShape, NO_MPNN_PARAMS, NO_NONE, NO_LOOPS_KEEP, NO_LOOPS_REMAINING,
-    NO_LOOPS_REPLACE, no_graph_steps, no_build_gcn, no_build_gcn_backward, no_build_sage, no_build_sage_backward,
+    NoProgram, NoGraphIds, NoMolIds, NoMpnnShape, NO_MPNN_PARAMS, NO_NONE, NO_LOOPS_KEEP,
+    no_graph_steps, no_build_gcn, no_build_gcn_backward, no_build_sage, no_build_sage_backward,
     no_build_gat, no_build_gat_backward, no_build_gin, no_build_gin_backward, no_build_mpnn, no_build_mpnn_backward,
     no_build_spectral, no_build_spectral_backward, no_build_spectral2d, no_build_spectral2d_backward,
-    no_build_deeponet, no_build_deeponet_backward,
+    no_build_deeponet, no_build_deeponet_backward, no_gcn_loops, no_gcn_fill, no_gat_loops, no_gin_one_eps,
 )
 
 #: The binding name the image of a call is selected under (python/mojolearn/neuralops.py connects it at import).
@@ -502,10 +502,9 @@ def _gcn(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     var improved = _flag(args[5 + k])
     var normalize = _flag(args[7 + k])
     # PyG GCNConv adds the self loops inside gcn_norm only (normalize=True); x_cnn's GCNConv the same
-    var loops = NO_LOOPS_REMAINING if (_flag(args[6 + k]) and normalize) else NO_LOOPS_KEEP
+    var loops = no_gcn_loops(_flag(args[6 + k]), normalize)
     var p = NoProgram()
-    var g = _graph(args[1 + k], n, fname, context, loops, args[4 + k], Float32(2) if improved else Float32(1), job,
-                   p)
+    var g = _graph(args[1 + k], n, fname, context, loops, args[4 + k], no_gcn_fill(improved), job, p)
     var xi = p.input(n * fin, x.addr)
     var wi = p.input(fout * fin, w0.addr)
     if not back:
@@ -610,7 +609,7 @@ def _gat(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     var concat = _flag(args[7 + k])
     var slope = _float(args[8 + k], "negative_slope", fname)
     _need(slope >= 0.0, fname, "negative_slope must be >= 0, got " + String(slope))
-    var loops = NO_LOOPS_REPLACE if _flag(args[9 + k]) else NO_LOOPS_KEEP
+    var loops = no_gat_loops(_flag(args[9 + k]))
     var w0 = _param(args[2 + k], "weight", fname, context, job)
     _need(len(w0.shape) == 2 and w0.shape[1] == fin and w0.shape[0] >= heads and w0.shape[0] % heads == 0, fname,
           "weight must have shape (heads * out_channels, " + String(fin) + "), got " + w0.text())
@@ -682,7 +681,7 @@ def _gin(op: Int, args: PythonObject, context: PythonObject) raises -> NoJob:
     var fout = w2.shape[0]
     var eps = _float(args[6], "eps", fname)
     # 1 + eps: one rounding of the float64 sum to float32 (the coefficient word both columns read)
-    var one_eps = Float32(1.0 + eps)
+    var one_eps = no_gin_one_eps(eps)
     var p = NoProgram()
     var g = _graph(args[1 + k], n, fname, context, NO_LOOPS_KEEP, PythonObject(None), Float32(1), job, p)
     var xi = p.input(n * fin, x.addr)
