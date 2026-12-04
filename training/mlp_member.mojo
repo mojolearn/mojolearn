@@ -635,7 +635,17 @@ def _predict(slot: _SlotP, call: _CallP) raises:
 def _proba(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot[].classifier)
     if not slot[].classifier:
-        member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
+        # The regressor's raw forward, as the old public door's
+        # `mlp_predict_proba` op computed it for any MLP (the class itself
+        # publishes no predict_proba): two columns [1 - p, p] for one
+        # output, else one column per output.
+        var n_outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
+        var width = 2 if n_outputs == 1 else n_outputs
+        _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+        if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != width:
+            raise Error("ValueError: the probability buffer holds one row of outputs per row of X")
+        _forward(slot, call, n_outputs == 1, width, call[].dst.data)
+        return
     var classes = Int(slot[].scalars[6]) if slot[].fitted else 0
     _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
     if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != classes:

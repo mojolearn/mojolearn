@@ -68,7 +68,18 @@ from sequence.xseq_neural_run import xseq_run_copy_f32, xseq_run_mlp_out_name, x
 def mlp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     b: PythonObject, mut owner: MemberOwner) raises -> Bool:
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
-    from the unfitted estimator."""
+    from the unfitted estimator (a meta member: admitted once per member)."""
+    _ = _mlp_admit(model, fields, kind, context, owner, False)
+    return True
+
+
+def _mlp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
+    mut owner: MemberOwner, refit: Bool) raises -> MemberHeldView:
+    """The admission of `mlp_member_admit`. `refit`: the public fit; the
+    state `model` holds for the same route owner and context is read once
+    (`member_held_route_plan`, one record read) and returned, and its
+    route's R^2 slot is reused, so only the estimator's first fit on a
+    route resolves that entry."""
     var nk = xseq_keys()
     _mlp_check(fields, context)
     var hidden = _mlp_hidden(fields, context)
@@ -83,7 +94,16 @@ def mlp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     route.entry = EntryRef(model_entry.call, model_entry.workspace)
     route.second = EntryRef(output_entry.call, output_entry.workspace)
     route.has_second = True
-    if kind == 0:
+    var prior = MemberHeldView()
+    if refit:
+        prior = member_held_route_plan(model, held.owner, context)
+    if kind == 0 and prior.published:
+        # The R^2 slot the held state's plan already carries for this route
+        # owner and context (resolved, or found missing, at an earlier fit):
+        # a refit looks nothing up again.
+        route.third = prior.plan.route.third
+        route.has_third = prior.plan.route.has_third
+    elif kind == 0:
         # The R^2 entry of the route's metrics image, read once here (the
         # estimator's own score door reads it per call). An installation
         # without that image leaves the slot empty: the member's score then
@@ -127,7 +147,7 @@ def mlp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     # The route owner pins the images; the providers own the workspaces the
     # route's first two slots carry.
     owner.pins = Python.tuple(held.owner, model_provider, output_provider, held.metrics)
-    return True
+    return prior^
 
 
 def mlp_member_pack(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -275,10 +295,9 @@ def _mlp_owner(model: PythonObject, fields: PythonObject, kind: Int, context: Py
     call) and the member entry: the held state's when made for this route,
     else resolved once (the estimator's first fit)."""
     var owner = MemberOwner()
-    _ = mlp_member_admit(model, fields, kind, context, PythonObject(None), owner)
+    var prior = _mlp_admit(model, fields, kind, context, owner, True)
     owner.plan.family = MEMBER_FAMILY_MLP
     owner.plan.kind = kind
-    var prior = member_held_route_plan(model, owner.pins[0], context)
     if prior.published:
         owner.plan.member = prior.plan.member
     else:
