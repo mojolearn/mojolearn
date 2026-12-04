@@ -9,7 +9,7 @@ before); `read_f32(addr, max(0, n))` is the binding's `_load_f32`.
 from core.hostptr import read_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.metrics_entry_table import (
@@ -79,3 +79,31 @@ def publish_metrics_r2_device() raises:
         return
     var owner = METRICS_R2_DEVICE_OWNER.get_or_create_ptr()
     metrics_r2_publish(MetricsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(owner), metrics_r2_device_v1)
+
+
+struct MetricsR2Unkeyed(Defaultable, Movable):
+    """The entry of an image with no GPU vendor word (a build for vendor "none"), held for the image lifetime: the
+    keyed table has no slot for it (vendor words 0-3), so the image publishes this entry's address with vendor -1
+    in `metrics_r2_key` and the regression door calls it directly (lane typed-core-L8 wave 4h: before 4g such an
+    image ran the same bodies through its by-name `mean_squared_error` / `mean_absolute_error` /
+    `root_mean_squared_error` / `r2_score` / `r2_score_weighted` entries)."""
+
+    var entries: List[NativeDescriptorCall]
+
+    def __init__(out self):
+        self.entries = List[NativeDescriptorCall]()
+        self.entries.append(metrics_r2_device_v1)
+
+
+comptime METRICS_R2_UNKEYED = SharedSlot[MetricsR2Unkeyed, ("MojolearnMetricsR2UnkeyedIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnMetricsR2UnkeyedFastV1")]
+
+
+def metrics_r2_key_words() raises -> Tuple[Int, Int, Int]:
+    """The `metrics_r2_key` an image publishes: (mode, vendor word, 0) when the keyed table holds its entry, else
+    (mode, -1, address of the image-lifetime entry) so a build with no GPU vendor serves the regression defaults it
+    served before (lane typed-core-L8 wave 4h)."""
+    var word = metrics_vendor_word(COMPILED_VENDOR)
+    if word >= 0:
+        return (Int(GLOBAL_NUMERIC_MODE), word, 0)
+    var unkeyed = METRICS_R2_UNKEYED.get_or_create_ptr()
+    return (Int(GLOBAL_NUMERIC_MODE), -1, Int(unkeyed[].entries.unsafe_ptr()))
