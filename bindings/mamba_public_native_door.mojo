@@ -16,12 +16,11 @@ return only the output. Internal tuple-returning operations remain available
 for other compiled owners. Dictionary insertion retains each report before
 the temporary tuple is released.
 """
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_RUNTIME
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit, class_record, class_admit
 from std.python import Python, PythonObject
 from core.mode_answer import MODE_FAMILY_NEURAL, word_runs_identical
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_contains, py_get, py_setattr, py_setitem, py_type
 from bindings.generation_buffers_door import (
     GENERATION_BOUNDARY, generation_initialize_binding, generation_array, generation_address, generation_weight_address, py_ints,
@@ -1222,10 +1221,5 @@ def mamba_native_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
         var result = mamba_native_call(mods, String(args[0]), args[1], args[2])
         return result.steal_data()
     except error:
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # The one ladder (bindings/py_error_raise.mojo): the classes this entry's own ladder raised, else ValueError.
+        return native_error_raise(error, ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_RUNTIME)
