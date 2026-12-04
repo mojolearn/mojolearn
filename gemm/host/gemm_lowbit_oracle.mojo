@@ -41,12 +41,11 @@ from std.sys.compile import is_defined
 
 from checks.numerics import (
     bf16_bits_to_f32,
-    dequant_int8_pinned,
     f32_to_bf16_bits_rne,
     ftz,
     int8_row_exponent,
-    quantize_int8_value,
 )
+from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
 from gemm.host.gemm_oracle import (
     GEMM_ORACLE_HOST_SABOTAGE,
     OP_NN,

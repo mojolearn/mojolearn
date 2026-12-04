@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The int8 profile's code and dequantization seams (contract L-4 and L-6 of gemm/IDENTICAL_LOWBIT_CONTRACT.md),
+lane oracle-G3, 2026-12-04.
+
+They were `quantize_int8_value` and `dequant_int8_pinned` of checks/numerics.mojo, which every int8 path imports;
+they live in the gemm area now, with the out-of-range fix below, so the fix rebuilds the low-bit bindings only
+(checks/numerics.mojo is reached by 166 build scripts; its two copies are owed a deletion in the next wave that
+rebuilds it, and nothing imports them any more). Every int8 path (the host oracle, the device flat, parallel,
+matrix-unit and Apple chunk plans) calls these two functions, so every column changes together.
+
+THE FIX (checks/oracle_fixtures/linalg/quantize_int8.oracle, dequantize_int8.oracle, matmul_int8.oracle):
+  - a row whose absmax is below 2^-121 has e in [-132, -128] and 2^-e is not a float32: `pow2_f32(-e)` was the
+    infinity, so every nonzero code of the row clamped to +-127 and a zero scaled to 0 * inf = NaN, whose conversion
+    to Int8 is not defined on any backend. The scaled value is below 128, so it is formed exactly in two
+    power-of-two steps.
+  - a dequantization exponent ea + eb below -126 made every cell +0.0 although f 2^(ea + eb) is a normal float32
+    down to -157 for an Int32 sum; above 127 a zero sum became NaN. Out of range the product is now exact (or the
+    zero, or the infinity of its sign).
+In range both are the one multiply they were: bits change only for those rows and cells.
+"""
+from checks.numerics import ftz, identical_mul, pow2_f32, f32_round_half_even, i32_to_f32_pinned
+
+
+def quantize_int8_value(x: Float32, e: Int) -> Int8:
+    """DEVIATION 2905: `q = clamp(rne(x * 2^-e), -127, 127)`, contract L-4.
+    The scaling is one multiply by a power of two, exact unless it lands
+    below the smallest normal, where the flush makes it zero; the rounding
+    is `f32_round_half_even`; the clamp is symmetric so `-q` is always
+    representable. A NaN quantizes to zero: the caller refuses NaN weights
+    before it ever gets here, and this is the one answer that cannot
+    corrupt a neighbor. For e below -127 (a row below 2^-121) the product is
+    (x 2^64) 2^(-e - 64), each step exact on a normal x (module note)."""
+    if x != x:
+        return Int8(0)
+    var s: Float32
+    if e < -127:
+        # e is one per row, so this branch is uniform across a row's lanes
+        s = ftz(identical_mul(identical_mul(ftz(x), pow2_f32(64)), pow2_f32(-e - 64)))
+    else:
+        s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
+    var r = f32_round_half_even(s)
+    if r > Float32(127.0):
+        r = Float32(127.0)
+    if r < Float32(-127.0):
+        r = Float32(-127.0)
+    return Int8(Int(r))
+
+
+def dequant_int8_pinned(acc: Int32, e_sum: Int) -> Float32:
+    """DEVIATION 2904: the dequantization seam, contract L-5 and L-6.
+    `ftz(acc_f32 * 2^(ea + eb))`: one multiply by a power of two, exact
+    unless it overflows or lands below the smallest normal, then the flush.
+    The multiply is `identical_mul` so that FAST and IDENTICAL builds spell
+    it the same way and only the pins differ. Outside e_sum in [-126, 127]
+    (module note): a zero sum is zero, above the infinity of its sign, below
+    f 2^max(e_sum + 64, -126) 2^-64 (under 2^-159 the true value flushes to
+    zero either way)."""
+    var f = i32_to_f32_pinned(acc)
+    if e_sum >= -126 and e_sum <= 127:
+        return ftz(identical_mul(f, pow2_f32(e_sum)))
+    if f == Float32(0.0):
+        return f
+    if e_sum > 127:
+        return ftz(identical_mul(f, pow2_f32(128)))
+    return ftz(identical_mul(identical_mul(f, pow2_f32(max(e_sum + 64, -126))), pow2_f32(-64)))

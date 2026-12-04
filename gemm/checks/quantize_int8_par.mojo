@@ -58,7 +58,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import ftz, int8_row_exponent, quantize_int8_value
+from checks.numerics import ftz, int8_row_exponent
+from gemm.int8_seams import quantize_int8_value
 
 #: The scheduling arm: the tree's first level is skipped. Off in every build
 #: that does not name it.

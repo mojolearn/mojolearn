@@ -45,8 +45,8 @@ from checks.numerics import (
     f32_to_bf16_bits_rne,
     i32_to_f32_pinned,
     numeric_mode_name,
-    quantize_int8_value,
 )
+from gemm.int8_seams import quantize_int8_value
 from checks.kernel_matrix import TARGET_COLUMN, column_name, lib_int8_matrix_unit_for
 from gemm.checks.gemm_int8_mma import identical_gemm_int8_mma_into
 from gemm.checks.gemm_lowbit import (
