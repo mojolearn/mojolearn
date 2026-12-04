@@ -77,6 +77,7 @@ from bindings.parallel_forecast_native_run import (
     forecast_arima_mode_admit, forecast_process_mode_admit, forecast_exog_admit, forecast_span_admit,
     forecast_positive_admit, forecast_out_of_sample_admit, forecast_index_admit, forecast_batch_admit,
     forecast_length_admit, forecast_envelope_admit, forecast_rows_copy, forecast_rows_place, forecast_words_place,
+    forecast_shard_width, forecast_worker_slot, forecast_hw_one_series, forecast_member_host,
 )
 from core.parallel_forecast_impl import forecast_gather_cols, forecast_scatter_cols
 from core.shared_slot import SharedSlot
@@ -237,10 +238,10 @@ def _member_host(estimator: PythonObject) raises -> Bool:
     `_backend._CPU_ONLY` (None in a process with a GPU set) is read from the
     connected backend namespace only for a model that says 'cpu'; on a
     CPU-only install the pool is already the host one."""
-    if not member_says_cpu(py_fields(estimator), _b()):
-        return False
+    var says_cpu = member_says_cpu(py_fields(estimator), _b())
     var f = PARALLEL_FORECAST_BOUNDARY.get_or_create_ptr()
-    return py_get(f[].backend, PythonObject("_CPU_ONLY")) is None
+    var gpu_set = says_cpu and py_get(f[].backend, PythonObject("_CPU_ONLY")) is None
+    return forecast_member_host(says_cpu, gpu_set)
 
 
 def _devices(devices: PythonObject) raises:
@@ -469,7 +470,7 @@ def _generation_predict(op: Int, issued: Int, shards: Int, workers: Int, start: 
     var requests = shard_wave()
     var owner = Int(external_call["getpid", Int32]())
     for r in range(shards):  # driver-loop: one worker request per device shard
-        var operands: List[Int] = [owner, issued, r // workers, start, end]
+        var operands: List[Int] = [owner, issued, forecast_worker_slot(r, workers), start, end]
         requests.add_operands(op, operands^, PythonObject(None))
     var parts = shard_map(pool, requests)
     shard_batch_admit(len(parts), shards)
@@ -540,7 +541,7 @@ def _predict_arima(estimator: PythonObject, start_obj: PythonObject, end_obj: Py
     var context = f[].arima_context
     var shards = len(ranges) // 2
     var workers = len(py_call(b.tuple, devices))
-    var shard_width = ranges[1] - ranges[0] if shards > 0 else 0
+    var shard_width = forecast_shard_width(ranges)
     # The generation key: every object a shard's state is cut from, by
     # identity (once per public call; no row is read). The estimator itself
     # is the registry's weak key, never a key item.
@@ -678,7 +679,7 @@ def _predict_hw(estimator: PythonObject, start_obj: PythonObject, end_obj: Pytho
     # once; each shard takes a shallow copy and sets its own words.
     var shards = len(ranges) // 2
     var workers = len(py_call(b.tuple, devices))
-    var shard_width = ranges[1] - ranges[0] if shards > 0 else 0
+    var shard_width = forecast_shard_width(ranges)
     # The generation key: every field of the estimator's instance
     # dictionary, names and values by identity (once per public call; the
     # carried-field walk and the shard cuts below run only for a new
@@ -753,7 +754,7 @@ def _predict_hw(estimator: PythonObject, start_obj: PythonObject, end_obj: Pytho
         var lo = ranges[2 * r]
         var hi = ranges[2 * r + 1]
         var value = parts[r]
-        var expected = Python.tuple(width) if hi - lo == 1 else Python.tuple(width, hi - lo)
+        var expected = Python.tuple(width) if forecast_hw_one_series(lo, hi) else Python.tuple(width, hi - lo)
         if not Bool(py=py_call(b.tuple, value.shape) == expected) or not Bool(py=value.dtype == "<f4"):
             raise Error("ValueError: Holt-Winters worker returned an invalid prediction shape or dtype")
         forecast_scatter_cols(Int(py=classical_address(result)), Int(py=classical_address(value)), width, batch, lo, hi - lo)

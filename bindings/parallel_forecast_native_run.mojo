@@ -89,3 +89,30 @@ def forecast_words_place(dst: Int, src: Int, row: Int, batch: Int, lo: Int, coun
     """`count` 4-byte words (float32 statistics or int32 flags) of a shard at
     `src` to series [lo, lo + count) of row `row` of a (rows, batch) block."""
     shard_block_copy(dst + (row * batch + lo) * FORECAST_F32, src, count * FORECAST_F32)
+
+
+# ------------------------------------------------------------ the generation plan (typed-core L6b)
+
+def forecast_shard_width(ranges: List[Int]) -> Int:
+    """The series per shard a generation is keyed by: the first shard's width
+    (every shard but the last has it), 0 when there is no shard."""
+    return ranges[1] - ranges[0] if len(ranges) // 2 > 0 else 0
+
+
+def forecast_worker_slot(shard: Int, workers: Int) -> Int:
+    """The slot of shard r's held model on its worker (worker r mod workers
+    holds shards r, r + workers, ...)."""
+    return shard // workers
+
+
+def forecast_hw_one_series(lo: Int, hi: Int) -> Bool:
+    """A Holt-Winters shard of one series returns a flat (width,) block; any
+    other shard returns (width, series)."""
+    return hi - lo == 1
+
+
+def forecast_member_host(says_cpu: Bool, gpu_set: Bool) -> Bool:
+    """The driver's route: a host pool for a model that says device='cpu' in
+    a process with a GPU set (a CPU-only install's pool is already the host
+    one). `gpu_set` is read by the door only when the model says 'cpu'."""
+    return says_cpu and gpu_set

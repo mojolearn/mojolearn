@@ -126,3 +126,29 @@ def neighbor_ivf_lists_admit(ids: Int, n: Int, offsets: Int, lists: Int) raises:
         raise Error("ValueError: IVF original IDs must be a permutation of stored row IDs")
     if offsets != lists + 1:
         raise Error("ValueError: invalid global IVF list offsets")
+
+
+# ------------------------------------------------------------ routes (typed-core L6b)
+comptime NEIGHBOR_VOTE_REGRESS = 0
+comptime NEIGHBOR_VOTE_CLASSIFY = 1
+
+
+def neighbor_knn_rbc(algorithm: String) -> Bool:
+    """A kneighbors shard runs the ball cover (host rows, int32 ids) for the
+    `rbc` algorithm, the neighbors table's search (uint32 ids) otherwise."""
+    return algorithm == "rbc"
+
+
+def neighbor_ids_dtype(rbc: Bool) -> String:
+    """The id block's dtype the search writes: int32 for the ball cover, uint32 otherwise."""
+    return String("<i4") if rbc else String("<u4")
+
+
+def neighbor_vote_route(regressor: Bool, classifier: Bool, method: String) raises -> Int:
+    """A reference-sharded vote: a regressor's predict regresses; a
+    classifier's predict or predict_proba classifies; anything else is refused."""
+    if regressor and method == "predict":
+        return NEIGHBOR_VOTE_REGRESS
+    if not classifier or (method != "predict" and method != "predict_proba"):
+        raise Error("ValueError: unsupported reference-sharded vote")
+    return NEIGHBOR_VOTE_CLASSIFY

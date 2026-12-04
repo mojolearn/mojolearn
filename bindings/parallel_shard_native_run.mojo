@@ -11,6 +11,8 @@ a word or text comparison made once per driver call or once per shard reply;
 the partition, the device index admission and the block copies are in
 `parallel_shard_common_run.mojo`."""
 
+from core.hotpath_impl import HP_I32, HP_U32
+
 comptime SHARD_INT32_LIMIT = 2147483647
 
 
@@ -42,6 +44,27 @@ def shard_features_admit(given: Int, fitted: Int) raises:
         raise Error("ValueError: input feature count differs from fit")
 
 
+def shard_member_host(says_cpu: Bool, has_key: Bool, vendor_word: Int) -> Bool:
+    """The driver's route (typed-core L6b; was the door's `_member_host` body):
+    True (a host pool and the CPU images' merges) when the member says
+    device='cpu' in a process whose base image is not the CPU-only one.
+    `has_key` / `vendor_word` are the recorded base table key and its vendor
+    word, read by the door only when the member says 'cpu'."""
+    if not says_cpu:
+        return False
+    if has_key and vendor_word == 0:
+        return False
+    return True
+
+
+def shard_store_once(blocks: Int, workers: Int) -> Bool:
+    """N452 (lane ne2-i-j): with more blocks than workers, the call's shared
+    operands go to each worker once (`shard_run_stored`), not once per block.
+    One rule for the RBFSampler, GPC fit / predict and forest drivers (each
+    door had `blocks > n_devices` inline)."""
+    return blocks > workers
+
+
 def shard_envelope_admit(exact: Bool, fields: Int) raises:
     """A request's payload record: the exact tuple `(state, args)`."""
     if not exact or fields != 2:
@@ -61,6 +84,12 @@ def rbf_part_admit(rank: Int, columns: Int, components: Int) raises:
 
 
 # ------------------------------------------------------------ scalers
+def scaler_result_method(inverse: Bool) -> String:
+    """The public-result method word of a column-sharded scaler transform
+    (it picks the result rule in `parallel_public_result`)."""
+    return String("inverse_transform") if inverse else String("transform")
+
+
 def scaler_input_admit(listed: Bool, dtype: String, rank: Int, rows: Int, columns: Int) raises:
     """`rows` and `columns` are read only for a rank of 2."""
     # float64 is converted to float32 once by the shared admission cast
@@ -123,6 +152,39 @@ def gpc_features_admit(given: Int, fitted: Int) raises:
         raise Error("ValueError: GaussianProcessClassifier: X has " + String(given) + " features, fit saw " + String(fitted))
 
 
+def gpc_ovr_columns(n_classes: Int) -> List[Int]:
+    """The one-vs-rest class columns a fit runs, one binary Laplace fit each:
+    class 1 alone for two classes, every class otherwise."""
+    var columns = List[Int]()
+    if n_classes == 2:
+        columns.append(1)
+    else:
+        for k in range(n_classes):  # small-loop(the one-vs-rest classes)
+            columns.append(k)
+    return columns^
+
+
+@fieldwise_init
+struct GpcPredictPlan(ImplicitlyCopyable, Movable):
+    """The worker words and the result route of a sharded GPC predict.
+    `proba`: the caller asked predict_proba; `binary`: two fitted classes (the
+    one fit's column is the answer, decoded or not); `want_proba`: the worker
+    returns probabilities; `out_kind`: the worker's binary output word
+    (0 none, 1 decoded codes, 2 [1 - p, p] rows)."""
+    var proba: Bool
+    var binary: Bool
+    var want_proba: Bool
+    var out_kind: Int
+
+
+def gpc_predict_plan(proba: Bool, n_classes: Int) -> GpcPredictPlan:
+    var binary = n_classes == 2
+    var out_kind = 0
+    if binary:
+        out_kind = 2 if proba else 1
+    return GpcPredictPlan(proba, binary, proba or n_classes > 2, out_kind)
+
+
 def gpc_rows_admit(rows: Int, expected: Int) raises:
     if rows != expected:
         raise Error("ValueError: GPC worker returned an invalid row count")
@@ -134,12 +196,25 @@ def forest_count_admit(count: Int) raises:
         raise Error("ValueError: n_estimators must be positive")
 
 
+def forest_rebased_length(raw: Int, parts: Int) -> Int:
+    """Entries of the joined node-offset table: every shard's table starts at
+    0, so one leading 0 stands for all of them."""
+    return 1 + raw - parts
+
+
 def forest_offsets_admit(dtype: String) raises:
     if dtype != "<i4":
         raise Error("ValueError: forest worker returned non-int32 node offsets")
 
 
 # ------------------------------------------------------------ reference shards
+def query_ranges_nonempty(mut ranges: List[Int]):
+    """A ParallelQueries call over zero rows still sends one empty block."""
+    if len(ranges) == 0:
+        ranges.append(0)
+        ranges.append(0)
+
+
 def reference_algorithm_admit(exact: Bool, algorithm: String) raises:
     if not exact or (algorithm != "auto" and algorithm != "brute"):
         raise Error("ValueError: reference sharding requires the IDENTICAL brute-force arm")
@@ -182,6 +257,22 @@ def reference_ids_admit(dtype: String) raises:
         raise Error("ValueError: reference shard ids require int32, uint32 or int64, got " + dtype)
 
 
+def reference_ids_code(dtype: String) -> Int:
+    """The element code an admitted non-int64 id block is widened from
+    (`reference_ids_admit` refused every other dtype)."""
+    return HP_I32 if dtype == "<i4" else HP_U32
+
+
+def reference_block_k(k: Int, start: Int, stop: Int) -> Int:
+    """Candidates asked of one reference block: k, or the block's rows when fewer."""
+    return min(k, stop - start)
+
+
+def reference_block_bytes(start: Int, stop: Int, features: Int) -> Int:
+    """A reference block's float32 bytes (the diagnostic record's word)."""
+    return (stop - start) * features * 4
+
+
 def reference_merge_admit(status: Int) raises:
     if status == 1:
         raise Error("RuntimeError: reference worker returned an invalid neighbor index")
@@ -200,6 +291,28 @@ def ivf_offsets_admit(status: Int) raises:
         raise Error("ValueError: IVF original IDs must be a permutation of stored row IDs")
     if status != 0:
         raise Error("ValueError: invalid global IVF list offsets")
+
+
+def ivf_parts_count(devices: Int, rows: Int) -> Int:
+    """Stored shards of a distributed index: one per device, never more than rows."""
+    return min(devices, rows)
+
+
+def ivf_part_start(part: Int, rows: Int, parts: Int) -> Int:
+    """Shard `part`'s first stored row (shard `part + 1`'s start is its end):
+    contiguous, balanced to one row."""
+    return part * rows // parts
+
+
+def ivf_map_address(rows: Int, map_address: Int, counts_address: Int) -> Int:
+    """A shard's global-id map address for the merge: an empty map passes the
+    counts address, so the merge never sees a null pointer."""
+    return map_address if rows > 0 else counts_address
+
+
+def ivf_cosine_finalize(metric: Int) -> Bool:
+    """Metric code 1 (cosine) finalizes the merged distances natively."""
+    return metric == 1
 
 
 def ivf_receipt_admit(stored: Int, rows: Int) raises:

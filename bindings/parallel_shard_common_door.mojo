@@ -51,6 +51,7 @@ from bindings.tsa_hw_native_door import tsa_array
 from core.shared_slot import SharedSlot
 from bindings.parallel_shard_common_run import (
     shard_read_shift,
+    shard_worker_of,
     shard_faults_take,
     SHARD_FAULT_NONE,
     SHARD_FAULT_DROP_RESULT,
@@ -485,7 +486,7 @@ def shard_map(pool: PythonObject, wave: ShardWave) raises -> PythonObject:
             # Two words per request into the typed record (it was a new
             # dictionary per request, then a name String per request).
             for i in range(requests):  # driver-loop: one trace entry per request
-                t[].records[at].pids.append(workers[i % len(workers)])
+                t[].records[at].pids.append(workers[shard_worker_of(i, len(workers))])
                 t[].records[at].operations.append(wave.ops[i])
     var fault = shard_fault_action(len(results), requests,
                                    len(results) > 1 and requests > 0 and shard_worker_op_numerical(wave.ops[0]))

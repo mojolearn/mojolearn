@@ -20,6 +20,7 @@ which runs its own devices in parallel.
 """
 from std.memory import bitcast
 from core.neural_descriptor_run import neural_descriptor_record_execute
+from training.parallel_byte_impl import _parallel_span
 
 
 # The byte-LM schedule descriptor ABI (bindings/_mojolearn_byte_lm.mojo).
@@ -318,3 +319,130 @@ def parallel_session_ownership(session: ParallelByteSession, mut words: List[Int
     if written < 0 or written % width != 0 or written > capacity:
         raise Error("RuntimeError: native ownership returned a malformed record")
     return written // width
+
+
+# ------------------------------------------------------------ the admitted shape (typed-core L6b)
+# The model-shape rules, the parameter registry layout and the profile name, moved out of the door's
+# `_parallel_shape` (UNPACK reads the nine dimension words; every rule on them is here, same expressions).
+
+def byte_shape_admit(b: Int, l: Int, dm: Int, h: Int, kv: Int, hd: Int, ff: Int, vocab: Int,
+                     chunked: Bool) raises:
+    """The shape refusals, then the span checks of the trainer's activations."""
+    if l > 8192 or dm != h * hd or h % kv != 0 or hd % 2 != 0:
+        raise Error("Byte-LM requires L <= 8192, DM = H*HD, H divisible by KV and even HD")
+    if chunked and vocab < 2:
+        raise Error("chunked_lm_head_v2 requires vocabulary size >= 2")
+    _ = _parallel_span([b, l, vocab])
+    _ = _parallel_span([b, l, dm])
+    _ = _parallel_span([b, l, ff])
+    _ = _parallel_span([b, h, l, l])
+    _ = _parallel_span([b, kv, l, hd])
+    _ = _parallel_span([b, l + 1])
+
+
+def byte_tensor_count(layers: Int) -> Int:
+    """Registry entries: the embedding, nine per decoder layer, the head."""
+    return 2 + layers * 9
+
+
+def _byte_block_name(local: Int) -> String:
+    if local == 0:
+        return "norm1_w"
+    if local == 1:
+        return "w_q"
+    if local == 2:
+        return "w_k"
+    if local == 3:
+        return "w_v"
+    if local == 4:
+        return "w_o"
+    if local == 5:
+        return "norm2_w"
+    if local == 6:
+        return "w_gate"
+    if local == 7:
+        return "w_up"
+    return "w_down"
+
+
+def byte_tensor_name(tensor: Int, layers: Int) -> String:
+    """Registry name of entry `tensor`: `embed`, `block<i>.<part>`, `lm_head`."""
+    if tensor == 0 or tensor == 1 + layers * 9:
+        return String("embed") if tensor == 0 else String("lm_head")
+    return "block" + String((tensor - 1) // 9) + "." + _byte_block_name((tensor - 1) % 9)
+
+
+def byte_tensor_shape(tensor: Int, layers: Int, vocab: Int, dm: Int, ff: Int, kv: Int, hd: Int) -> List[Int]:
+    """Shape of registry entry `tensor`."""
+    var tensor_shape = List[Int]()
+    if tensor == 0 or tensor == 1 + layers * 9:
+        tensor_shape.append(vocab)
+        tensor_shape.append(dm)
+    else:
+        var local = (tensor - 1) % 9
+        tensor_shape.append(dm if local <= 5 else (dm if local == 8 else ff))
+        if local != 0 and local != 5:
+            tensor_shape.append(ff if local == 8 else dm)
+            if local == 2 or local == 3:
+                tensor_shape[0] = kv * hd
+    return tensor_shape^
+
+
+def byte_registry_add(total: Int, tensor_shape: List[Int]) raises -> Int:
+    """The registry's running offset after one more entry (signed 32-bit indexing)."""
+    var count = _parallel_span(tensor_shape)
+    if count > 2147483647 or total > 2147483647 - count:
+        raise Error("Byte-LM parameter registry exceeds signed 32-bit indexing")
+    return total + count
+
+
+def byte_profile_base(b: Int, l: Int, dm: Int, h: Int, kv: Int, hd: Int, ff: Int, layers: Int, vocab: Int,
+                      chunked: Bool) -> String:
+    """The profile name of an admitted shape (the first profile keeps its v1 name)."""
+    var base = String("mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1")
+    if chunked or b != 2 or l != 32 or dm != 32 or h != 4 or kv != 2 or hd != 8 or ff != 64 or layers != 2 or vocab != 256:
+        var suffix = String("-v256-blocks2.fp32.v2") if layers == 2 and vocab == 256 else "-v" + String(vocab) + "-blocks" + String(layers) + ".fp32.v3"
+        base = "mojolearn.byte-lm.b" + String(b) + "-l" + String(l) + "-d" + String(dm) + "-h" + String(h) + "-kv" + String(kv) + "-hd" + String(hd) + "-ff" + String(ff) + suffix
+        if chunked:
+            base += "-lmhead-chunk256-v2"
+    return base
+
+
+def byte_optimizer_scalar_admit(name: String, number: Float32) raises:
+    """The first profile's optimizer scalar ranges (AdamW, no clipping or SGD options)."""
+    if ((name == "lr" or name == "eps") and number <= 0) or (name == "weight_decay" and number < 0):
+        raise Error("Byte-LM requires lr > 0, eps > 0 and weight_decay >= 0")
+    if (name == "beta1" or name == "beta2") and (number < 0 or number >= 1):
+        raise Error("Byte-LM betas must remain in [0, 1) in float32")
+    if (name == "momentum" or name == "dampening" or name == "max_norm") and number != 0:
+        raise Error("Byte-LM first profile requires AdamW without clipping or SGD options")
+
+
+# ------------------------------------------------------------ the trainer's devices (typed-core L6b)
+
+def byte_devices_admit(schedule: Int, devices: Int, shards: Int) raises:
+    """Device count against the schedule, before the indices are read."""
+    if schedule == PARALLEL_REPLICA and (devices < 1 or devices > shards):
+        raise Error("require 1 <= device count <= logical_shards <= 1024")
+    if schedule == PARALLEL_OFFLOAD and devices != 1:
+        raise Error("offloaded replay requires exactly one device")
+
+
+def byte_pool_optimizer(schedule: Int, given: Bool, value: Bool) raises -> Bool:
+    """Pooled optimizer state: the caller's bool, else pooled for replicas
+    only; refused for the other schedules. `value` is read only when `given`."""
+    var pooled = schedule == PARALLEL_REPLICA
+    if given:
+        pooled = value
+    if schedule != PARALLEL_REPLICA and pooled:
+        raise Error("pool_optimizer applies to schedule='replica' only")
+    return pooled
+
+
+def byte_model_pool_admit(schedule: Int, devices: Int, layers: Int) raises:
+    """Each decoder layer has one owner and the embedding/head share the first
+    device, so more than n_layers + 1 devices (at most 64) would leave one empty."""
+    if schedule == PARALLEL_MODEL_POOL:
+        var owners = min(64, layers + 1)
+        if devices < 1 or devices > owners:
+            raise Error("require 1 <= device count <= min(64, n_layers + 1)")

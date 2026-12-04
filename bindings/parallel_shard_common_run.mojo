@@ -266,6 +266,19 @@ def shard_fault_action(results: Int, requests: Int, numerical: Bool) raises -> I
     return SHARD_FAULT_NONE
 
 
+def shard_wave_end(wave: Int, workers: Int, total: Int) -> Int:
+    """The end of a wave of `workers` requests starting at `wave` (typed-core
+    L6b: the reference and release waves had `min(wave + workers, total)` inline)."""
+    return min(wave + workers, total)
+
+
+def shard_worker_of(block: Int, workers: Int) -> Int:
+    """The worker (device position) that holds block `block`: the pool's map
+    placement, block r on worker r % workers (typed-core L6b: the trace and
+    the diagnostics had it inline)."""
+    return block % workers
+
+
 def shard_rows_admit(lo: Int, hi: Int, rows: Int) raises:
     if lo < 0 or hi > rows or hi < lo:
         raise Error("ValueError: shard rows outside the source")
