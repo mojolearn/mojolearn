@@ -30,8 +30,8 @@ from x_fft.fft_door_plan import (
     fft_plan_many_axes, fft_freq_words, fft_shift_words,
 )
 
-#: One file per public function of the family that has a numpy.fft reference. The four spherical transforms have no
-#: reference in the oracle environment (torch-harmonics is not installed); checks/native_tests/x_fft_check.mojo
+#: One file per public function of the family that has a numpy.fft reference. The four spherical transforms are
+#: checked against torch-harmonics in checks/native_tests/oracle_sht.mojo (lane oracle-G3b); x_fft_check.mojo
 #: holds their closed forms and round trips.
 comptime FFT_ORACLE_FILES = 18
 
