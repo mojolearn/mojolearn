@@ -201,7 +201,7 @@ def test_wilcoxon_exact_and_asymptotic() raises:
     _close(gr[0], 96.0, 0.0, "'greater' statistic r+")
     _close(gr[1], 0.0206298828125, 1e-7, "exact 'greater' p")
     var asy = _sr(_doc_d(), ST_M_ASYMPTOTIC, ST_Z_WILCOX, 0)
-    _close(asy[2], -2.0446665, 2e-6, "asymptotic z (two-sided: -|z|)")
+    _close(asy[2], -2.0446626032894333, 2e-6, "asymptotic z (two-sided: -|z|)")
 
 
 def test_wilcoxon_zero_methods() raises:
@@ -213,7 +213,7 @@ def test_wilcoxon_zero_methods() raises:
     _close(pr[2], 0.7797694, 2e-6, "'pratt' z")
     var zs = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_ZSPLIT, 0)
     _close(zs[0], 23.5, 0.0, "'zsplit' r+")
-    _close(zs[2], 0.7711053, 2e-6, "'zsplit' z")
+    _close(zs[2], 0.7710996009560598, 2e-6, "'zsplit' z")
     # 'auto' with zeros and 8 samples: the sign-flip enumeration of the six nonzero
     var perm = _sr(_zeros_d(), ST_M_AUTO, ST_Z_WILCOX, 2 * ((8 * 9 // 2) // 2 + 1))
     _close(perm[0], 7.0, 0.0, "two-sided statistic")
@@ -247,7 +247,7 @@ def test_ttest_ind() raises:
     _close(s[3], 3.1259284, 2e-6, "Student standard error")
     _close(s[4], -7.0, 0.0, "estimate")
     var w = _t_two(_females(), _males(), ST_ALT_TWO, ST_T_WELCH, none)
-    _close(w[0], -2.2831516, 2e-6, "Welch t")
+    _close(w[0], -2.2831482556870477, 2e-6, "Welch t")  # -7 / 3.0659419433511785 (float64)
     _close(w[2], 6.9288375, 2e-5, "Welch df")
     _close(w[3], 3.0659419, 2e-6, "Welch standard error")
     var a: List[Float32] = [56.0, 128.6, 12.0, 123.8, 64.34, 78.0, 763.3]
@@ -302,13 +302,13 @@ def test_sample_route_known_values() raises:
         _close(two[0], 24.0, 0.0, "sample route min(r+, r-)")
         _close(two[1], 0.041259765625, 1e-7, "sample route exact signed-rank p")
         var asy = _sr(_doc_d(), ST_M_ASYMPTOTIC, ST_Z_WILCOX, 0, par)
-        _close(asy[2], -2.0446665, 2e-6, "sample route asymptotic z")
+        _close(asy[2], -2.0446626032894333, 2e-6, "sample route asymptotic z")
         var pr = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_PRATT, 0, par)
         _close(pr[0], 22.0, 0.0, "sample route 'pratt' r+")
         _close(pr[2], 0.7797694, 2e-6, "sample route 'pratt' z")
         var zs = _sr(_zeros_d(), ST_M_ASYMPTOTIC + ST_ALT_GREATER, ST_Z_ZSPLIT, 0, par)
         _close(zs[0], 23.5, 0.0, "sample route 'zsplit' r+")
-        _close(zs[2], 0.7711053, 2e-6, "sample route 'zsplit' z")
+        _close(zs[2], 0.7710996009560598, 2e-6, "sample route 'zsplit' z")
         var perm = _sr(_zeros_d(), ST_M_AUTO, ST_Z_WILCOX, 2 * ((8 * 9 // 2) // 2 + 1), par)
         _close(perm[1], 0.5625, 1e-7, "sample route sign-flip p")
         var none = List[Int]()
@@ -342,10 +342,10 @@ def test_sample_route_known_values() raises:
 
 def test_student_quantile() raises:
     """Lane stats-kit-2: the t quantiles confidence_interval() reads (core/tails64.mojo `student_ppf`): the table
-    values t(0.975; 4) = 2.7764451051977987, t(0.975; 7) = 2.3646242510102993, t(0.95; 1) = 6.313751514675043,
+    values t(0.975; 4) = 2.7764451051977987, t(0.975; 7) = 2.3646242515927847 (the printed table's 2.364624251 rounds the 10th digit), t(0.95; 1) = 6.313751514675043,
     and the round trip through the float64 Student tail."""
     _close(student_ppf(0.975, 4.0), 2.7764451051977987, 1e-12, "t(0.975; 4)")
-    _close(student_ppf(0.975, 7.0), 2.3646242510102993, 1e-12, "t(0.975; 7)")
+    _close(student_ppf(0.975, 7.0), 2.3646242515927847, 1e-12, "t(0.975; 7)")  # 40-digit root of I_x(3.5, 1/2) = 0.05
     _close(student_ppf(0.95, 1.0), 6.313751514675043, 1e-11, "t(0.95; 1)")
     _close(student_ppf(0.025, 4.0), -2.7764451051977987, 1e-12, "t(0.025; 4)")
     _close(student_p(student_ppf(0.9, 6.9288375), 6.9288375, ST_ALT_LESS), 0.9, 1e-13, "the round trip")

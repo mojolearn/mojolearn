@@ -156,6 +156,8 @@ def check_aj_closed_form() raises:
     var out = List[Float64](length=3, fill=-1.0)
     aj_read(_p(f1.timeline), _p(f1.cif), 5, _p(tl), 3, _p(out))
     _ = tl^
+    _ = len(f1.timeline)  # the fit's timeline and curve outlive the read that takes their addresses
+    _ = len(f1.cif)
     require(out[0] == 0.0 and _near(out[1], 0.25, 1e-14) and _near(out[2], 0.5, 1e-14), "AJ read")
 
 
@@ -297,6 +299,7 @@ def check_aft_weibull_loglogistic() raises:
     aft_predict(AFT_WEIBULL, AFT_PERCENTILE, 0.5, _p(row), 1, 1, _p(wb.params), log_scale, _p(times), 0, _p(med))
     _ = row^
     _ = times^
+    _ = len(wb.params)  # the fit's parameters outlive the read that takes their address
     require(_near(exp(-exp((log(med[0]) - eta) / sigma)), 0.5, 1e-12), "Weibull S(median) = 1/2")
 
 

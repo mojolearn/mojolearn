@@ -73,7 +73,9 @@ def test_row_stats() raises:
     require(_near(r.iv, (20.0 / 150.0 - 0.4) * log(1.0 / 3.0), 1e-5), "IV")
     require(_near(r.er, 0.5, 1e-7), "event rate 1/2")
     var pure = sc_row_stats(0, 5, 50, 150)
-    require(pure.woe == Float32(0) and pure.iv == Float32(0) and pure.js > Float32(0), "a pure row: WoE 0, JS > 0")
+    # api-gaps-tab (x_prep/scorecard.mojo sc_row_stats): optbinning computes no statistic for a pure row, JS 0 too
+    require(pure.woe == Float32(0) and pure.iv == Float32(0) and pure.js == Float32(0) and pure.er == Float32(0),
+            "a pure row: WoE, IV, JS and event rate 0")
 
 
 def _fit(mut x: List[Float32], mut y: List[Int32], n: Int, trend: Int, min_nb: Int, mut special: List[Float32],
