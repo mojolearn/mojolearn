@@ -1,8 +1,8 @@
 diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
-index dd625ac017..5002c1b06b 100644
+index 12ada0e0dd..bef7744549 100644
 --- a/statespace/kalman.mojo
 +++ b/statespace/kalman.mojo
-@@ -153,7 +153,7 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
+@@ -167,7 +167,7 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
              hp[k * n + j] = tdot[W](rb + k * m, 1, kt + j, n, m)
      for i in range(n):
          for j in range(i + 1):

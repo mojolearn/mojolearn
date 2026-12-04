@@ -1735,9 +1735,10 @@ LANE_REVISIONS = {
     "fn-astro-geodesy": "native-triage-vincenty-coincident-1",
     "fn-survx-aft": "native-triage-aft-last-step-1",
     "fn-survx-digest": "native-triage-aft-last-step-1",
-    "fn-statespace-kf": "native-triage-joseph-1",
-    "fn-statespace-nl": "native-triage-joseph-1",
-    "fn-statespace-uc": "native-triage-joseph-1",
+    # lane fix-statespace-sqrt (2026-12-04): the linear filter and smoother in the square-root form
+    "fn-statespace-kf": "statespace-sqrt-filter-1",
+    "fn-statespace-nl": "statespace-sqrt-filter-1",
+    "fn-statespace-uc": "statespace-sqrt-filter-1",
     # lane astro-precision (2026-12-03): geodetic -> local from angle differences, ENU -> geodetic corrected
     "fn-astro-frames": "astro-precision-local-differences-1",
     # lane untangle-loads-2 (2026-12-02): the class-weight cells (device and HostLogisticRegression)
@@ -2166,9 +2167,18 @@ NON_SIZE_REVISIONS = {
                      "stopping (lifelines' order), so the parameters, gradient and variance are at the post-step point"),
     "fn-astro-geodesy": ("2026-12-04 (lane native-triage): vincenty_inverse answers a coincident pair with distance "
                          "and azimuths 0 before the iteration (the loop's sin(sigma) was an fma residual, not 0)"),
-    "fn-statespace-kf": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
-    "fn-statespace-nl": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
-    "fn-statespace-uc": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
+    "fn-statespace-kf": ("2026-12-04 (lane fix-statespace-sqrt, orchestrator): the linear filter and RTS smoother "
+                         "carry the Cholesky factor (square-root form: tria of [[S_R, H S_p], [0, S_p]], of "
+                         "[F S_f, S_Q] and of [(I - J F) S_f, J S_Q, J S_s]; statespace/kalman.mojo sqrt_update, "
+                         "sqrt_predict, kf_smooth_one), so S >= R under the 1e6 approximate diffuse start; filtered "
+                         "and smoothed means, covariances and log-likelihoods move"),
+    "fn-statespace-nl": ("2026-12-04 (lane fix-statespace-sqrt, orchestrator): the square-root extended filter runs "
+                         "the linear filter's sqrt_predict / sqrt_update (statespace/kalman.mojo, a narrower "
+                         "triangularization tree); the covariance form keeps the Joseph update; the ekf_sqrt part "
+                         "may move"),
+    "fn-statespace-uc": ("2026-12-04 (lane fix-statespace-sqrt, orchestrator): the structural smoother's filter and "
+                         "RTS pass carry the Cholesky factor (square-root form, statespace/kalman.mojo) from the 1e6 "
+                         "approximate diffuse start; the smoothed states and covariances move"),
     "fn-astro-frames": ("2026-12-03 (lane astro-precision): geodetic2enu / geodetic2ned are formed from the angle and "
                         "height differences instead of subtracting two float32 ECEF words, and enu2geodetic / "
                         "ned2geodetic take one residual correction after Bowring (astro/geodesy.mojo to_local, "

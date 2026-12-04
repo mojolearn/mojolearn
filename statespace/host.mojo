@@ -154,7 +154,7 @@ def _host_run[W: Int](r: KalmanRequest) raises:
                                      p_beta, p_kappa, x, q, q_per, rr, r_per, x0, x0_per, p0, p0_per, mean, keep,
                                      cov, keep, ltp, wp)
             if s == Int32(0) and smooth:  # the door admits the smoother for the linear model only
-                s = kf_smooth_one[W](b, nt, n, W, f, f_per, mean, cov, pmp, pcp, wp)
+                s = kf_smooth_one[W](b, nt, n, W, f, f_per, q, q_per, mean, cov, pmp, pcp, wp)
             st[b] = s
             if op == SS_OP_LOGLIK:
                 kf_ll_one(b, nt, ltp, llp)

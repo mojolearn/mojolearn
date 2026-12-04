@@ -81,13 +81,13 @@ fn-statespace-kf, fn-statespace-nl, fn-statespace-uc | no | tools/identity_break
 ## tools/identity_lanes/coverage_sabotage.tsv (patches are in statespace/sabotage/)
 
 ```
-coverage-statespace-kf-update	statespace/sabotage/kf_update.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf,fn-statespace-nl,fn-statespace-uc	statespace/kalman.mojo kf_update_v (the covariance update every linear, extended and structural step runs, both columns) adds K H P instead of subtracting it (lane nf-kalman, 2026-12-01). Not yet measured.
+coverage-statespace-kf-update	statespace/sabotage/kf_update.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-nl,fn-statespace-uc	statespace/kalman.mojo kf_update_v (the covariance-form update of the extended filter's covariance form and of the structural likelihood after its exact diffuse burn, both columns; the linear filter runs the square-root form since lane fix-statespace-sqrt, 2026-12-04) subtracts K R K' in the Joseph posterior (lane nf-kalman, 2026-12-01). Not yet measured.
 coverage-statespace-ll-cpu	statespace/sabotage/ll_host.patch	build_x_statespace_host	cpu	fn-statespace-kf,fn-statespace-nl	statespace/host.mojo _host_run sums each filter's log-likelihood terms from the wrong offset on the host column (lane nf-kalman, 2026-12-01); the device is untouched. Not yet measured.
 coverage-statespace-ll-gpu	statespace/sabotage/ll_device.patch	build_x_statespace	gpu	fn-statespace-kf,fn-statespace-nl	statespace/device.mojo ss_ll_kernel sums each filter's terms from the wrong offset on the device (lane nf-kalman, 2026-12-01); the host column is untouched. Not yet measured.
 coverage-statespace-info	statespace/sabotage/info_update.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf	statespace/kalman.mojo kf_info_one subtracts H' R^-1 H in the information update (lane nf-kalman, 2026-12-01): the lane's info part moves or refuses on both sides. Not yet measured.
 coverage-statespace-sigma	statespace/sabotage/ukf_sigma.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-nl	statespace/nonlinear.mojo _sigma makes the negative sigma points equal the positive ones (lane nf-kalman, 2026-12-01): every unscented part moves on both sides. Not yet measured.
 coverage-statespace-rank1	statespace/sabotage/rank1_downdate.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-nl	statespace/mat.mojo chol_rank1 updates where it should downdate (lane nf-kalman, 2026-12-01): the square-root unscented parts move or refuse on both sides. Not yet measured.
-coverage-statespace-ekf-sqrt	statespace/sabotage/ekf_sqrt_update.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-nl	statespace/nonlinear.mojo nl_filter_one subtracts the square-root extended correction (lane nf-kalman, 2026-12-01): the ekf_sqrt part moves on both sides. Not yet measured.
+coverage-statespace-ekf-sqrt	statespace/sabotage/ekf_sqrt_update.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf,fn-statespace-nl,fn-statespace-uc	statespace/kalman.mojo sqrt_update (the square-root measurement update of the linear filter, the structural smoother's filter and the square-root extended filter, both columns; moved there from nonlinear.mojo by lane fix-statespace-sqrt, 2026-12-04) subtracts the correction Kb L^-1 v (lane nf-kalman, 2026-12-01). Not yet measured.
 coverage-statespace-uc-diffuse	statespace/sabotage/uc_diffuse.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-uc	statespace/structural.mojo uc_loglik removes information in the diffuse phase (lane nf-kalman, 2026-12-01): every structural part moves or refuses on both sides. Not yet measured.
 ```
 
@@ -122,8 +122,8 @@ release.
 ## Depends on other nf lanes
 
 None. The Kalman bodies are this lane's own; a later `nf-*` family that needs a Kalman filter (an ensemble Kalman
-filter, a dynamic factor model) should call `statespace/kalman.mojo` (`kf_filter_one`, `kf_update_v`,
-`kf_smooth_one`) rather than copy them. Cholesky / Gauss-Jordan here are small per-thread bodies, not the `cholesky/`
+filter, a dynamic factor model) should call `statespace/kalman.mojo` (`kf_filter_one`, the square-root
+`sqrt_predict` / `sqrt_update`, `kf_smooth_one`; `kf_update_v` is the covariance form) rather than copy them. Cholesky / Gauss-Jordan here are small per-thread bodies, not the `cholesky/`
 family's batched GPU factorization (different shape: one tiny matrix per thread).
 
 ## What to build and run (orchestrator)
@@ -145,8 +145,8 @@ new patches read `SABPATCH ORPHAN` in `tools/sabotage_patches_apply_check.py`; e
 `lane/cov-nf-a` with `git apply --check`. Release only (built and run with the release's sabotage arms).
 
 ```
-coverage-statespace-kf-predict	statespace/sabotage/kf_predict_order.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf	statespace/kalman.mojo kf_predict (the time update of every linear filter, both columns) forms P F in place of F P: every filtered, smoothed and scored part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
-coverage-statespace-rts	statespace/sabotage/rts_gain_sign.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf	statespace/kalman.mojo kf_smooth_one (the Rauch-Tung-Striebel pass, both columns) adds the predicted mean to the next smoothed one: the smooth, per, b8 and b16 parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-statespace-kf-predict	statespace/sabotage/kf_predict_order.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf,fn-statespace-nl,fn-statespace-uc	statespace/kalman.mojo sqrt_predict (the square-root time update of every linear filter, the structural smoother's filter and the square-root extended filter, both columns) forms F' S_f in place of F S_f: every filtered, smoothed and scored part moves (lane cov-nf-a, 2026-12-01; re-anchored by lane fix-statespace-sqrt, 2026-12-04). Not yet measured.
+coverage-statespace-rts	statespace/sabotage/rts_gain_sign.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-kf,fn-statespace-uc	statespace/kalman.mojo kf_smooth_one (the square-root Rauch-Tung-Striebel pass, both columns) adds the predicted mean to the next smoothed one: the smooth, per, b8 and b16 parts and the structural smoothed states move (lane cov-nf-a, 2026-12-01; re-anchored by lane fix-statespace-sqrt, 2026-12-04). Not yet measured.
 coverage-statespace-ekf-jacobian	statespace/sabotage/ekf_turn_jacobian.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-nl	statespace/nonlinear.mojo nl_fjac (the constant-turn Jacobian of the extended filters, both columns) loses the sign of one entry: the ekf and ekf_sqrt parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
 coverage-statespace-uc-nm	statespace/sabotage/uc_nm_expand.patch	build_x_statespace,build_x_statespace_host	cpu+gpu	fn-statespace-uc	statespace/structural.mojo uc_fit_one (the Nelder-Mead search of every structural fit, both columns) expands by 3 in place of 2: the fitted variances and every part after them move (lane cov-nf-a, 2026-12-01). Not yet measured.
 ```

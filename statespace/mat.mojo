@@ -57,6 +57,34 @@ def chol_lower[W: Int](a: SP, n: Int) -> Int:
 
 
 @always_inline
+def chol_psd[W: Int](a: SP, n: Int) -> Int:
+    """In place: a lower factor L with L L' = A of the symmetric positive SEMIdefinite n x n matrix at `a` (its lower
+    triangle is read; the strict upper triangle is set to 0), for the linear square-root filter's Q, R and P0
+    (statespace/kalman.mojo). Returns 0, or k + 1 when the diagonal word A_kk is negative (no covariance has one).
+    PINNED DECISIONS: a pivot d_k = A_kk - sum_j L_kj^2 > 0 (strict, on the flushed word) gives the column exactly
+    as `chol_lower` does (so a positive definite matrix gets `chol_lower`'s words); a pivot d_k <= 0 gives a zero
+    column (L_kk = L_ik = 0: the matrix is singular there, as a structural model's Q is on its lagged seasonal
+    states). No jitter, no pivoting."""
+    for k in range(n):
+        if a[k * n + k] < Float32(0.0):
+            return k + 1
+    for k in range(n):
+        var d = ssub(a[k * n + k], tdot[W](a + k * n, 1, a + k * n, 1, k))
+        if d > Float32(0.0):
+            var lkk = ssqrt(d)
+            a[k * n + k] = lkk
+            for i in range(k + 1, n):
+                a[i * n + k] = sdiv(ssub(a[i * n + k], tdot[W](a + i * n, 1, a + k * n, 1, k)), lkk)
+        else:
+            for i in range(k, n):
+                a[i * n + k] = Float32(0.0)
+    for i in range(n):
+        for j in range(i + 1, n):
+            a[i * n + j] = Float32(0.0)
+    return 0
+
+
+@always_inline
 def chol_solve_cols[W: Int](l: SP, n: Int, b: SP, cols: Int):
     """In place: b (n x cols, row-major) := A^{-1} b for A = L L' (L at `l`, lower). Column by column: the forward
     solve L y = b, then the backward solve L' x = y; each inner sum is a `tdot` over the solved rows."""
@@ -126,14 +154,6 @@ def mat_mul[W: Int](a: SP, b: SP, dst: SP, rows: Int, inner: Int, cols: Int):
     for i in range(rows):
         for j in range(cols):
             dst[i * cols + j] = tdot[W](a + i * inner, 1, b + j, cols, inner)
-
-
-@always_inline
-def mat_mul_bt[W: Int](a: SP, b: SP, dst: SP, rows: Int, inner: Int, cols: Int):
-    """dst (rows x cols) = A (rows x inner) B' with B (cols x inner); dst must not alias a or b."""
-    for i in range(rows):
-        for j in range(cols):
-            dst[i * cols + j] = tdot[W](a + i * inner, 1, b + j * inner, 1, inner)
 
 
 @always_inline

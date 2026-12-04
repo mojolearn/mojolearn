@@ -11,17 +11,32 @@ step 0 BEFORE observation 0 is seen (no transition is applied at step 0); x_{t+1
 z_t = H x_t + d + v_t, v ~ N(0, R). F transition_matrices, b transition_offsets, Q transition_covariance,
 H observation_matrices, d observation_offsets, R observation_covariance.
 
-THE FILTER (covariance form). Predict: x_p = F x_f + b; P_p = F P_f F' + Q (lower triangle, mirrored). Update:
-S = H P_p H' + R (lower, mirrored), its Cholesky factor L (refused by name when S is not positive definite);
-K' = S^{-1} H P_p by two triangular solves; v = z - H x_p - d; x_f = x_p + K v; P_f = (I - K H) P_p (I - K H)' + K R K'
-(Joseph form, lower, mirrored). The step's log-likelihood term is -1/2 (m log 2 pi + 2 sum_k log L_kk + |L^{-1} v|^2); the terms are
-summed afterwards over time as a fixed tree (statespace/arith.mojo `tree_sum`).
+THE FILTER (square-root form; lane fix-statespace-sqrt, orchestrator 2026-12-04). The factor S (P = S S', lower)
+is carried instead of P, so every covariance is a product S S' and positive semidefinite by construction: in float32
+the covariance forms (the short form, then the Joseph form) left H P_p H' + R indefinite after the
+statsmodels-compatible 1e6 approximate diffuse start, whose ~0.06 rounding in P swamps a small irregular variance.
+Q, R and P0 are factored once (`chol_psd`, statespace/mat.mojo: positive semidefinite, a zero column where the
+matrix is singular; a negative diagonal word is refused by name). Predict: x_p = F x_f + b; S_p = tria([F S_f, S_Q])
+(`sqrt_predict`). Update (`sqrt_update`): the array [[S_R, H S_p], [0, S_p]] is triangularized (`tria`, Householder
+QR, statespace/mat.mojo) into [[L, 0], [Kb, S_f]] with L L' = S = H P_p H' + R (so S >= R always; refused by name
+when a diagonal word of L is not positive), Kb = P_p H' L^{-T}; v = z - H x_p - d, w = L^{-1} v, x_f = x_p + Kb w.
+The step's log-likelihood term is -1/2 (m log 2 pi + 2 sum_k log L_kk + |w|^2); the terms are summed afterwards over
+time as a fixed tree (statespace/arith.mojo `tree_sum`). The covariances returned are S S' (lower, mirrored). The
+extended filter's square-root form runs the same two bodies (statespace/nonlinear.mojo), so on a linear model it
+writes these words.
 MISSING OBSERVATIONS (pykalman's masked-row rule): a step whose observation has any NaN word skips the update
-(x_f = x_p, P_f = P_p) and adds a log-likelihood term of exactly 0.
+(x_f = x_p, S_f = S_p) and adds a log-likelihood term of exactly 0.
 
-THE SMOOTHER (RTS): J_t = P_f,t F' P_p,t+1^{-1} (Cholesky of P_p,t+1, refused by name when not positive definite);
-x_s,t = x_f,t + J_t (x_s,t+1 - x_p,t+1); P_s,t = P_f,t + J_t (P_s,t+1 - P_p,t+1) J_t' (lower, mirrored). It runs in
-place over the filtered outputs, from T - 2 down to 0.
+THE SMOOTHER (RTS, square-root form): it reads the factors the filter keeps when the smoother follows (S_f,t in the
+covariance output, S_p,t+1 in the predicted one). J_t = P_f,t F' P_p,t+1^{-1}, its transpose by two triangular
+solves with S_p,t+1 (refused by name when a diagonal word of S_p,t+1 is not positive) of F S_f S_f';
+x_s,t = x_f,t + J_t (x_s,t+1 - x_p,t+1); S_s,t = tria([(I - J_t F) S_f,t, J_t S_Q, J_t S_s,t+1]), the factor of
+P_s,t = P_f,t + J_t (P_s,t+1 - P_p,t+1) J_t'. It runs in place over the filtered outputs, from T - 2 down to 0, and
+replaces each factor by its S S' once no later step reads it.
+
+THE COVARIANCE FORMS kept here: `kf_predict` and `kf_update` / `kf_update_v` (the Joseph form
+P_f = (I - K H) P_p (I - K H)' + K R K') serve the extended filter's covariance form (statespace/nonlinear.mojo) and the structural fit's
+likelihood after its exact diffuse burn (statespace/structural.mojo), which start from a well-scaled covariance.
 
 THE INFORMATION FILTER: Y = P^{-1}, y = P^{-1} x. Predict, valid for a singular Y (a diffuse prior):
 M = F^{-T} Y_f F^{-1}, G = (I + M Q)^{-1}, Y_p = G M (lower, mirrored), y_p = G F^{-T} y_f + Y_p b. Update:
@@ -30,12 +45,12 @@ filter (Gauss-Jordan with partial pivoting, statespace/mat.mojo; a singular F or
 """
 from statespace.arith import SP, sadd, ssub, smul, slog, sload, is_missing, tdot, tree_sum, SS_LOG_2PI
 from statespace.mat import (
-    mirror_lower, copy_words, chol_lower, chol_solve_cols, chol_forward_vec, gj_inverse, mat_mul, mat_mul_bt,
-    sym_mul_bt_add,
+    mirror_lower, copy_words, chol_lower, chol_psd, chol_solve_cols, chol_forward_vec, gj_inverse, mat_mul,
+    sym_mul_bt_add, tria, lower_times_upper,
 )
 from statespace.request import (
     SS_NMAT, ss_status, SS_ST_S_NOT_PD, SS_ST_PRED_NOT_PD, SS_ST_F_SINGULAR, SS_ST_R_SINGULAR, SS_ST_P0_SINGULAR,
-    SS_ST_G_SINGULAR,
+    SS_ST_G_SINGULAR, SS_ST_COV_NEGATIVE,
 )
 
 # workspace matrix slots (nb x nb words each; statespace/request.mojo `ss_ws_words`)
@@ -52,6 +67,9 @@ comptime W_E = 9
 comptime W_G = 10
 comptime W_AUG = 11  # two slots: 11 and 12 (n x 2n)
 comptime W_T = 13
+# the linear square-root bodies' compound array A' (statespace/mat.mojo `tria`): slots 2 .. 5 (W_HP .. W_FP), up to
+# (m + n)^2 <= 4 nb^2 words; slots 14 .. 17 stay free for the structural fit's model (statespace/structural.mojo)
+comptime W_SQA = 2
 # the Joseph update's I - K H and (I - K H) P_p (slots 18 and 19; statespace/request.mojo SS_NMAT)
 comptime W_JA = 18
 comptime W_JT = 19
@@ -112,8 +130,9 @@ def kf_update[W: Int](
 
 @always_inline
 def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP, xf: SP, pf: SP, ws: SP) -> Int:
-    """The update with the innovation v already in ws's V_V slot (the linear filter's z - H x_p - d, the extended
-    filter's z - h(x_p) with its bearing wrapped): S, its factor, the gain, the posterior and the step's term."""
+    """The covariance-form update with the innovation v already in ws's V_V slot (the structural likelihood's
+    z - H x_p - d, the extended filter's z - h(x_p) with its bearing wrapped): S, its factor, the gain, the posterior
+    and the step's term."""
     var hp = wmat(ws, nb, W_HP)
     var s = wmat(ws, nb, W_S)
     var kt = wmat(ws, nb, W_KT)
@@ -127,12 +146,7 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
     for i in range(m * n):
         kt[i] = hp[i]
     chol_solve_cols[W](s, m, kt, n)
-    chol_forward_vec[W](s, m, v, w)
-    var quad = tdot[W](w, 1, w, 1, m)
-    for k in range(m):
-        lg[k] = slog(s[k * m + k])
-    var logdet = smul(Float32(2.0), tree_sum(lg, m))
-    var term = smul(Float32(-0.5), sadd(sadd(smul(Float32(m), SS_LOG_2PI), logdet), quad))
+    var term = ll_term[W](m, s, v, w, lg)
     for i in range(n):
         xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
     # JOSEPH FORM (orchestrator, 2026-12-04): P_f = (I - K H) P_p (I - K H)' + K R K', the lower triangle formed
@@ -171,6 +185,70 @@ def kf_predict[W: Int](n: Int, nb: Int, fb: SP, qb: SP, bob: SP, xf: SP, pf: SP,
 
 
 @always_inline
+def ll_term[W: Int](m: Int, lz: SP, v: SP, w: SP, lg: SP) -> Float32:
+    """-1/2 (m log 2 pi + 2 sum log L_kk + |L^{-1} v|^2) for the lower factor L (m x m, at `lz`) of the innovation
+    covariance; w = L^{-1} v is left at `w`, `lg` holds m words of scratch."""
+    chol_forward_vec[W](lz, m, v, w)
+    var quad = tdot[W](w, 1, w, 1, m)
+    for k in range(m):
+        lg[k] = slog(lz[k * m + k])
+    var logdet = smul(Float32(2.0), tree_sum(lg, m))
+    return smul(Float32(-0.5), sadd(sadd(smul(Float32(m), SS_LOG_2PI), logdet), quad))
+
+
+@always_inline
+def sqrt_predict[W: Int](n: Int, fb: SP, sf: SP, sq: SP, at: SP, refl: SP, sp: SP):
+    """The square-root time update (module docstring): S_p = tria([F S_f, S_Q]) into `sp` (n x n, lower). `at` holds
+    2 n x n words (A' : rows r < n are (F S_f)' row r, rows n + j are S_Q column j), `refl` 2 n words. `fb` is F (the
+    linear model's) or the Jacobian at x_f (the extended filter's)."""
+    for rr in range(n):
+        for i in range(n):
+            at[rr * n + i] = tdot[W](fb + i * n, 1, sf + rr, n, n)
+    for j in range(n):
+        for i in range(n):
+            at[(n + j) * n + i] = sq[i * n + j]
+    tria[2 * W](at, 2 * n, n, refl)
+    copy_words(sp, at, n * n)
+
+
+@always_inline
+def sqrt_update[W: Int](
+    n: Int, m: Int, hb: SP, sr: SP, sp: SP, v: SP, xp: SP, xf: SP, sf: SP, lz: SP, w: SP, lg: SP, at: SP, refl: SP,
+    term: SP,
+) -> Int:
+    """The square-root measurement update (module docstring) with the innovation v already formed: triangularizes
+    A' ((m + n) x (m + n)) = [[S_R', 0], [(H S_p)', S_p']] at `at` ((m + n)^2 words; `refl` m + n words), takes
+    L (m x m) into `lz`, S_f into `sf`, the step's log-likelihood term into term[0] and x_f = x_p + Kb L^{-1} v into
+    `xf`. Returns 0, or 1 when a diagonal word of L is not positive (S is not positive definite). `hb` is H or the
+    Jacobian at x_p."""
+    var c = m + n
+    for i in range(c * c):
+        at[i] = Float32(0.0)
+    for i in range(m):
+        for j in range(m):
+            at[i * c + j] = sr[j * m + i]
+    for rr in range(n):
+        for j in range(m):
+            at[(m + rr) * c + j] = tdot[W](hb + j * n, 1, sp + rr, n, n)
+        for j in range(n):
+            at[(m + rr) * c + m + j] = sp[j * n + rr]
+    tria[2 * W](at, c, c, refl)
+    for i in range(m):
+        for j in range(m):
+            lz[i * m + j] = at[i * c + j]
+        if not (lz[i * m + i] > Float32(0.0)):
+            return 1
+    for i in range(n):
+        for j in range(n):
+            sf[i * n + j] = at[(m + i) * c + m + j]
+    term[0] = ll_term[W](m, lz, v, w, lg)
+    # Kb is rows m .. m + n - 1, columns 0 .. m - 1 of the triangularized array
+    for i in range(n):
+        xf[i] = sadd(xp[i], tdot[W](at + (m + i) * c, 1, w, 1, m))
+    return 0
+
+
+@always_inline
 def kept_or_slot[KEEP: Bool](kept: SP, slot: SP) -> SP:
     """`kept` when KEEP, else the workspace `slot`, decided at compile time. Lane nf-integrate-1 (2026-12-01): a
     runtime conditional expression between an output pointer and a workspace pointer (thread-local words on
@@ -188,9 +266,11 @@ def kf_filter_one[W: Int](
     bo: SP, bo_per: Int, dof: SP, dof_per: Int, x0: SP, x0_per: Int, p0: SP, p0_per: Int,
     mean: SP, keep_mean: Int, cov: SP, keep_cov: Int, pmean: SP, pcov: SP, keep_pred: Int, llt: SP, ws: SP,
 ) -> Int32:
-    """Filter b over its nt steps (module docstring). Filtered means / covariances go to `mean` / `cov` (B, T, n)
-    and (B, T, n, n) when kept, else to one workspace slot each (overwritten step by step); the predicted ones to
-    `pmean` / `pcov` likewise; the log-likelihood terms to llt (B, T). Returns the status word (0 or the refusal).
+    """Filter b over its nt steps (module docstring). Filtered means go to `mean` (B, T, n) when kept, else to one
+    workspace slot (overwritten step by step), the predicted means to `pmean` likewise; filtered covariances S_f S_f'
+    go to `cov` (B, T, n, n) when kept. With keep_pred (the smoother follows) `cov` and `pcov` receive the factors
+    S_f and S_p instead, which `kf_smooth_one` reads and turns into covariances. The log-likelihood terms go to llt
+    (B, T). Returns the status word (0 or the refusal).
     The keep flags choose the body's output pointers by a branch, never a conditional expression (Metal)."""
     if keep_pred != 0:
         if keep_mean != 0:
@@ -242,87 +322,130 @@ def _kf_filter_body[W: Int, KM: Bool, KC: Bool, KP: Bool](
     var x0b = per(x0, x0_per, b, n)
     var p0b = per(p0, p0_per, b, n * n)
     var xs = n if keep_mean != 0 else 0
-    var cs = n * n if keep_cov != 0 else 0
     var ps = n if keep_pred != 0 else 0
-    var pcs = n * n if keep_pred != 0 else 0
     var xbase = kept_or_slot[KM](mean + b * nt * n, wvec(ws, nb, V_XF))
-    var cbase = kept_or_slot[KC](cov + b * nt * n * n, wmat(ws, nb, W_PF))
     var pbase = kept_or_slot[KP](pmean + b * nt * n, wvec(ws, nb, V_XP))
-    var pcbase = kept_or_slot[KP](pcov + b * nt * n * n, wmat(ws, nb, W_PP))
+    # the covariance outputs are written under compile-time branches only (KC / KP), never through a runtime choice
+    # of pointer (Metal, `kept_or_slot`)
+    var cb = cov + b * nt * n * n
+    var pcb = pcov + b * nt * n * n
+    var sp = wmat(ws, nb, W_PP)  # S_p of the current step
+    var sf = wmat(ws, nb, W_PF)  # S_f of the current step (the next step's predict reads it)
+    var at = wmat(ws, nb, W_SQA)
+    var lz = wmat(ws, nb, W_A)
+    var sr = wmat(ws, nb, W_E)
+    var sq = wmat(ws, nb, W_G)
+    var v = wvec(ws, nb, V_V)
+    var w = wvec(ws, nb, V_W)
+    var lg = wvec(ws, nb, V_LG)
+    var refl = wvec(ws, nb, V_T2)  # 2 nb words (slots V_T2, V_T3) >= m + n
+    copy_words(sq, qb, n * n)
+    if chol_psd[W](sq, n) != 0:
+        return ss_status(SS_ST_COV_NEGATIVE, 0)
+    copy_words(sr, rb, m * m)
+    if chol_psd[W](sr, m) != 0:
+        return ss_status(SS_ST_COV_NEGATIVE, 0)
     var lt = llt + b * nt
     for t in range(nt):  # the recursion over time (serial by nature)
         var xp = pbase + t * ps
-        var pp = pcbase + t * pcs
         var xf = xbase + t * xs
-        var pf = cbase + t * cs
         if t == 0:
             copy_words(xp, x0b, n)
-            copy_words(pp, p0b, n * n)
+            copy_words(sp, p0b, n * n)
+            if chol_psd[W](sp, n) != 0:
+                return ss_status(SS_ST_COV_NEGATIVE, 0)
         else:
-            kf_predict[W](n, nb, fb, qb, bob, xbase + (t - 1) * xs, cbase + (t - 1) * cs, xp, pp, ws)
+            var xprev = xbase + (t - 1) * xs
+            for i in range(n):
+                xp[i] = sadd(tdot[W](fb + i * n, 1, xprev, 1, n), sload(bob, i))
+            sqrt_predict[W](n, fb, sf, sq, at, refl, sp)
         var z = x + (b * nt + t) * m
         if obs_missing(z, m):
             copy_words(xf, xp, n)
-            copy_words(pf, pp, n * n)
+            copy_words(sf, sp, n * n)
             lt[t] = Float32(0.0)
-            continue
-        if kf_update[W](n, m, nb, z, hb, rb, dofb, xp, pp, xf, pf, ws) != 0:
-            return ss_status(SS_ST_S_NOT_PD, t)
-        var term = wvec(ws, nb, V_T1)
-        lt[t] = term[0]
+        else:
+            for k in range(m):
+                v[k] = ssub(sload(z, k), sadd(tdot[W](hb + k * n, 1, xp, 1, n), sload(dofb, k)))
+            if sqrt_update[W](n, m, hb, sr, sp, v, xp, xf, sf, lz, w, lg, at, refl, lt + t) != 0:
+                return ss_status(SS_ST_S_NOT_PD, t)
+        comptime if KP:
+            # the smoother follows: it reads the factors (kf_smooth_one turns them into covariances)
+            copy_words(pcb + t * n * n, sp, n * n)
+            comptime if KC:
+                copy_words(cb + t * n * n, sf, n * n)
+        else:
+            comptime if KC:
+                lower_times_upper[W](sf, n, cb + t * n * n)
     return Int32(0)
 
 
 @always_inline
 def kf_smooth_one[W: Int](
-    b: Int, nt: Int, n: Int, nb: Int, f: SP, f_per: Int, mean: SP, cov: SP, pmean: SP, pcov: SP, ws: SP,
+    b: Int, nt: Int, n: Int, nb: Int, f: SP, f_per: Int, q: SP, q_per: Int, mean: SP, cov: SP, pmean: SP,
+    pcov: SP, ws: SP,
 ) -> Int32:
-    """The RTS pass of filter b IN PLACE over its filtered outputs (module docstring), from step T - 2 down to 0.
-    Returns the status word."""
+    """The square-root RTS pass of filter b IN PLACE over its filtered outputs (module docstring), from step T - 2
+    down to 0: `cov` holds the filtered factors S_f and `pcov` the predicted factors S_p (`kf_filter_one` with
+    keep_pred); on return `cov` holds the smoothed covariances S_s S_s'. Returns the status word."""
     var fb = per(f, f_per, b, n * n)
-    var a = wmat(ws, nb, W_A)
-    var lp = wmat(ws, nb, W_LP)
-    var jt = wmat(ws, nb, W_KT)
-    var d = wmat(ws, nb, W_D)
-    var e = wmat(ws, nb, W_E)
+    var qb = per(q, q_per, b, n * n)
+    var at = wmat(ws, nb, W_SQA)  # A' (3 n x n): slots 2 .. 4
+    var jt = wmat(ws, nb, W_A)
+    var refl = wmat(ws, nb, W_LP)  # 3 n <= nb^2 words
+    var fs = wmat(ws, nb, W_D)
+    var ija = wmat(ws, nb, W_E)
+    var sq = wmat(ws, nb, W_G)
     var tmp = wmat(ws, nb, W_T)
     var dx = wvec(ws, nb, V_DX)
     var xb = mean + b * nt * n
     var cb = cov + b * nt * n * n
     var pxb = pmean + b * nt * n
     var pcb = pcov + b * nt * n * n
+    copy_words(sq, qb, n * n)
+    if chol_psd[W](sq, n) != 0:
+        return ss_status(SS_ST_COV_NEGATIVE, 0)
     var t = nt - 2
     while t >= 0:  # the backward recursion over time (serial by nature)
         var xf = xb + t * n
-        var pf = cb + t * n * n
+        var sf = cb + t * n * n  # S_f,t; replaced by S_s,t below
         var xs1 = xb + (t + 1) * n
-        var ps1 = cb + (t + 1) * n * n
+        var ss1 = cb + (t + 1) * n * n  # S_s,t+1
         var xp1 = pxb + (t + 1) * n
-        var pp1 = pcb + (t + 1) * n * n
-        mat_mul_bt[W](pf, fb, a, n, n, n)
-        copy_words(lp, pp1, n * n)
-        if chol_lower[W](lp, n) != 0:
-            return ss_status(SS_ST_PRED_NOT_PD, t + 1)
+        var sp1 = pcb + (t + 1) * n * n  # S_p,t+1
+        for k in range(n):
+            if not (sp1[k * n + k] > Float32(0.0)):
+                return ss_status(SS_ST_PRED_NOT_PD, t + 1)
+        # J' = P_p^{-1} F P_f: F P_f = (F S_f) S_f', then the two triangular solves with S_p,t+1. J[i, k] = jt[k n + i]
+        mat_mul[W](fb, sf, fs, n, n, n)
         for k in range(n):
             for i in range(n):
-                jt[k * n + i] = a[i * n + k]
-        chol_solve_cols[W](lp, n, jt, n)
+                jt[k * n + i] = tdot[W](fs + k * n, 1, sf + i * n, 1, n)
+        chol_solve_cols[W](sp1, n, jt, n)
         for i in range(n):
             dx[i] = ssub(xs1[i], xp1[i])
-        for i in range(n * n):
-            d[i] = ssub(ps1[i], pp1[i])
+        # I - J F
         for i in range(n):
-            for j in range(n):
-                e[i * n + j] = tdot[W](jt + i, n, d + j, n, n)
-        for i in range(n):
-            for j in range(i + 1):
-                tmp[i * n + j] = sadd(pf[i * n + j], tdot[W](e + i * n, 1, jt + j, n, n))
-        mirror_lower(tmp, n)
+            for l in range(n):
+                var jf = tdot[W](jt + i, n, fb + l, n, n)
+                ija[i * n + l] = ssub(Float32(1.0), jf) if i == l else ssub(Float32(0.0), jf)
+        # A' (3 n x n): row r is column r of (I - J F) S_f, row n + r of J S_Q, row 2 n + r of J S_s,t+1
+        for r in range(n):
+            for i in range(n):
+                at[r * n + i] = tdot[W](ija + i * n, 1, sf + r, n, n)
+                at[(n + r) * n + i] = tdot[W](jt + i, n, sq + r, n, n)
+                at[(2 * n + r) * n + i] = tdot[W](jt + i, n, ss1 + r, n, n)
+        tria[4 * W](at, 3 * n, n, refl)
         for i in range(n):
             xf[i] = sadd(xf[i], tdot[W](jt + i, n, dx, 1, n))
-        for i in range(n * n):
-            pf[i] = tmp[i]
+        # S_s,t+1 is read for the last time: its covariance replaces it; S_s,t replaces S_f,t
+        lower_times_upper[W](ss1, n, tmp)
+        copy_words(ss1, tmp, n * n)
+        copy_words(sf, at, n * n)
         t -= 1
+    if nt > 0:
+        lower_times_upper[W](cb, n, tmp)
+        copy_words(cb, tmp, n * n)
     return Int32(0)
 
 

@@ -85,6 +85,8 @@ class KalmanFilter(ParamsMixin):
     where ``x[0]`` is the state at the first observation, before it is seen. Every argument left as None takes
     pykalman's default: identity matrices and covariances, zero offsets and mean. The state dimension is read from
     the first given model array, then from `n_dim_state`, else 1; the observation dimension from the observations.
+    The filter and smoother carry the Cholesky factor of each covariance (the square-root form), so every
+    covariance they return is positive semidefinite, even after a very wide initial covariance.
 
     Parameters
     ----------

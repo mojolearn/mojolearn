@@ -80,7 +80,7 @@ def ss_linear_kernel[W: Int](
         pcov, Int(smooth), llt, ws,
     )
     if s == Int32(0) and smooth != Int32(0):
-        s = kf_smooth_one[W](b, Int(nt), Int(n), W, f, Int(f_per), mean, cov, pmean, pcov, ws)
+        s = kf_smooth_one[W](b, Int(nt), Int(n), W, f, Int(f_per), q, Int(q_per), mean, cov, pmean, pcov, ws)
     st[b] = s
     # the local words were used through lw_p: named here, after the bodies (AGENTS.md part 6)
     _ = lw^
