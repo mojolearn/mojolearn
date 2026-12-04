@@ -165,7 +165,7 @@ from core.cluster_centroid_fit_api import (
     CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest,
 )
 from core.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
-from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT
+from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -678,7 +678,14 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
     var precomputed = _affinity_precomputed(slot)
     affinity_similarity_square(precomputed, rows, cols)
     var preference = VariantsSpan(0, 0)
-    if Int(w[5]) == 2:
+    if Int(w[5]) == 2 and (call[].flags & MEMBER_PREF_LENT) != 0:
+        # MEMBER_PREF_LENT: the caller's prepared preference words, borrowed by pointer for this fit.
+        var count = call[].y.rows * call[].y.cols
+        if count > 0 and not call[].y.dense_host(MEMBER_F32):
+            raise Error("TypeError: an AffinityPropagation member reads a lent preference as dense host float32")
+        affinity_preference_rows(count, rows)
+        preference = VariantsSpan(call[].y.data if count > 0 else 0, count)
+    elif Int(w[5]) == 2:
         affinity_preference_rows(Int(w[8]), rows)
         preference = VariantsSpan(Int(_data(slot, _AP_DATA)), Int(w[8]))
     _release_resident(slot, call)
