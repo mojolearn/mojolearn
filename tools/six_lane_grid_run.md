@@ -174,7 +174,7 @@ The kit is 1.8 MB:
 3. `six_lane_grid_run.py manifest`: `compare-input.json`. It holds one case per configuration and workload, with the columns `nvidia-native` and `amd`. The pinned scope is taken from the NVIDIA receipt. Unpaired cells go to `compare-input-unpaired.json`.
 4. `six_lane_compare_results.py`: `compare-<UTC>/report.json`. This is the NVIDIA == AMD check per arm. Exit 1 means a mismatch and exit 2 means incomplete cases; both are results, not tool errors.
 5. `six_lane_grid_run.py quality`: `quality.json`. It compares candidate A against incumbent B on the saved task metrics, using `tools/af_quality.py` (rel 1e-3, abs 1e-6).
-6. `six_lane_grid_decide.py --matrix <run-nv>/grid/grid-matrix.json.gz --verdicts --identity compare-*/report.json --quality --out decisions`: `GRID_DECISIONS.md` and `grid-decisions.json`. `GRID.md` names `summary.json`, but the comparator writes `report.json`, which carries the per-case `arms` that decide reads.
+6. `six_lane_grid_decide.py --matrix <run-nv>/grid/grid-matrix.json.gz --verdicts --identity compare-*/report.json --quality --out decisions`: `grid-decisions.json`. `GRID.md` names `summary.json`, but the comparator writes `report.json`, which carries the per-case `arms` that decide reads.
 
 ## Coverage today (dry run at f0ad44ab5, `--crosses auto --cap 0`)
 

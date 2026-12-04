@@ -1058,7 +1058,7 @@ def test_the_lane_accounting_check_refuses_every_way_the_gap_comes_back(capsys, 
     mod = _lane_accounting()
     # Every world is built from the same unchanged tree, and each `check`
     # call re-reads it: host_surface loaded by path again, and the harness and
-    # verification_matrix imported again for the laneless half. Read each
+    # verify_surface_index imported again for the laneless half. Read each
     # once for this test; the worlds still differ only in the input that
     # `self_test` perturbs, so every refusal is still seen by name.
     surface, laneless = mod.surface, mod.laneless_algorithms

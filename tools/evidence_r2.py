@@ -38,7 +38,7 @@ wheels, .so files, logs, raw f32/i32 dumps, copied environments. They are
 reproducible outputs, not testimony, and they are not kept.
 
 THE RULE THIS ENCODES: if deleting it would weaken a claim in the
-verification matrix (tools/verification_matrix.py) or a recipe in
+verification matrix (tools/verify_surface_index.py) or a recipe in
 docs/VERIFY_EXTERNALLY.md, it stays in git. Otherwise it is not kept.
 
 """

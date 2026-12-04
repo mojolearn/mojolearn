@@ -101,7 +101,7 @@ from pathlib import Path
 import subprocess
 import sys
 from verification_inventory import PARTS, same_cell_context
-from verification_matrix import stable_digest, negative_control_moves
+from verify_surface_index import stable_digest, negative_control_moves
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(ROOT, "tools", "identity_lanes", "coverage_sabotage.tsv")

@@ -557,7 +557,7 @@ def _gather_rows(ids_all, out, batch, length, lo, modulus, base):
 
 
 #: Renamed classes still importable under their old name, {old: new}.
-#: tools/verification_matrix.py reads this literal as an alias, so the old
+#: tools/verify_surface_index.py reads this literal as an alias, so the old
 #: name is covered by the new one's lanes instead of reading as a laneless
 #: algorithm.
 _DEPRECATED_ALIASES = {"GPT2Tokenizer": "BpeTokenizer"}

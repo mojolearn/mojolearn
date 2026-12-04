@@ -9269,7 +9269,7 @@ def _(ml, X, yc, yr, Xh=None):
 
 # --------------------------------------------- the Hugging Face loading path
 # THE NAMESPACE THAT HAD NO LANE (lane/models-namespace-lanes, 2026-09-19).
-# `tools/verification_matrix.py --json` enumerates the public surface and
+# `tools/verify_surface_index.py` enumerates the public surface and
 # names the lanes that reach each entry. On 2026-09-19 it reported FOURTEEN
 # entries with no lane of any kind and every one of them was
 # `mojolearn.models`: CausalLM, Checkpoint, SafetensorsFile, Tokenizer,
@@ -10888,7 +10888,7 @@ def _(ml, X, yc, yr, Xh=None):
 # THE LAST PUBLIC CLASS WITH NO LANE. A census of `mojolearn.__all__` against
 # this file on 2026-09-19 returned three names it never mentions:
 # `DistributedIVFIndex`, `LanguageModelConfig` and `GPT2Tokenizer`. Two of
-# the three are ALIASES that `tools/verification_matrix.py::package_index`
+# the three are ALIASES that `tools/verify_surface_index.py::package_index`
 # already resolves -- `LanguageModelConfig = ByteLanguageModelConfig` in
 # language_model.py and `GPT2Tokenizer -> BpeTokenizer` in
 # tokenizer.py::_DEPRECATED_ALIASES -- so the lanes of the classes they name
@@ -10925,7 +10925,7 @@ def _refused(call, needle):
 
 
 # ------------------------------------------------- the six unlaned public algorithms
-# lane/unlaned-public-algorithms (2026-09-20). `tools/verification_matrix.py
+# lane/unlaned-public-algorithms (2026-09-20). `tools/verify_surface_index.py
 # --json` reported SIX public entries with no identity lane at all: the two
 # resident decode sessions, `models.ParallelCausalLM`, the two
 # `parallel_gaussian_process` classifier drivers and
@@ -11122,7 +11122,7 @@ def _(ml, X, yc, yr, Xh=None):
         # THE DOOR RETURNS THE DOCUMENTED CLASS. `decode_session` is the only
         # public door onto it, so the name is checked here rather than assumed;
         # it is also what attributes this lane to `mamba.Mamba1DecodeSession`
-        # in tools/verification_matrix.py, which reads the lane body's
+        # in tools/verify_surface_index.py, which reads the lane body's
         # references and not a hand-kept map.
         type(open_session) is Mamba1DecodeSession,
         int(open_session.is_open) and not sess.is_open,

@@ -53,5 +53,5 @@ step quality "$PY" "$T/six_lane_grid_run.py" quality "$NV/results" "$AMD/results
 step decide "$PY" "$T/six_lane_grid_decide.py" --matrix "$NV/grid/grid-matrix.json.gz" --verdicts "$OUT/verdicts.json" \
   --identity "$OUT/compare-$STAMP/report.json" --quality "$OUT/quality.json" --out "$OUT/decisions"
 if [ $DRY = 1 ]; then echo "grid-decide: dry run: $PROBLEMS problem(s); nothing was run"; exit $(( PROBLEMS > 0 )); fi
-echo "grid-decide: outputs in $OUT (decisions/GRID_DECISIONS.md, decisions/grid-decisions.json); $PROBLEMS problem(s)"
+echo "grid-decide: outputs in $OUT (decisions/grid-decisions.json); $PROBLEMS problem(s)"
 exit $(( PROBLEMS > 0 ))

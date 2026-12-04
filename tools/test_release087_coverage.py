@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 import identity_break as identity
-import verification_matrix as matrix
+import verify_surface_index as matrix
 
 
 class CoverageTests(unittest.TestCase):

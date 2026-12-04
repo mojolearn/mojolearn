@@ -625,7 +625,7 @@ TRAINING_LANE_NAMES = {
     "gpc": "the binary Gaussian process classifier",
     "gpc-multiclass": "the one-vs-rest Gaussian process classifier",
     # lane/unlaned-public-algorithms (2026-09-20): the two
-    # `parallel_gaussian_process` entries `tools/verification_matrix.py`
+    # `parallel_gaussian_process` entries `tools/verify_surface_index.py`
     # reported with NO identity lane at all. Their shards are CLASSES, cut in
     # the driver's own Python and merged there in class order, and each shard
     # is this family's host `gpc_fit`/`gpc_predict` -- the same arithmetic the
@@ -1270,7 +1270,7 @@ TRAINING_LANE_NAMES = {
     "tokenized-corpus": "a corpus tokenized once, cached and read back as batches",
     "cross-vendor-fold": "the ordered float32 fold of replicated training",
     # THE `mojolearn.models` NAMESPACE, which had no lane of any kind
-    # (lane/models-namespace-lanes, 2026-09-19). tools/verification_matrix.py
+    # (lane/models-namespace-lanes, 2026-09-19). tools/verify_surface_index.py
     # reported fourteen public entries with no lane and every one of them was
     # the Hugging Face loading path; what stood in for a lane was
     # python/mojolearn/tests/test_models_loader.py, which says the loader
@@ -1315,7 +1315,7 @@ TRAINING_LANE_NAMES = {
     "mamba3-bf16w": "the Mamba-3 block with bf16-stored weights",
     "mamba3-int8w": "the Mamba-3 block with int8-stored weights",
     # lane/laneless-public-classes (2026-09-19): three public surfaces that
-    # tools/verification_matrix.py reported with NO identity lane at all.
+    # tools/verify_surface_index.py reported with NO identity lane at all.
     # Each is a CPU route already in the tree, so the missing thing was the
     # lane and not the implementation.
     #
@@ -5190,7 +5190,7 @@ PUBLIC_PENDING_STALE_REASONS = ("stale reference",)
 #:                     full-column CPU run, so the reason cannot be used as
 #:                     an escape hatch for a lane that merely has no CPU
 #:                     column yet. `tools/lane_accounting.py`'s invariant is
-#:                     satisfied by the entry; `verification_matrix`'s
+#:                     satisfied by the entry; `verify_surface_index`'s
 #:                     `cpu_vacuous_lanes()` derives the same fact
 #:                     independently from `lane_applicability`.
 #:
@@ -5468,7 +5468,7 @@ PUBLIC_PENDING_LANES = {
     # and complete native control pairs in 2026-09-17_cpu-complete-dependencies.
     #
     # lane/unlaned-public-algorithms (2026-09-20): the six public entries
-    # tools/verification_matrix.py reported with NO identity lane at all.
+    # tools/verify_surface_index.py reported with NO identity lane at all.
     # None of the six has a shipped-table cell, and `tools/lane_accounting.py`
     # is right to demand that each say so here rather than sit between the two
     # mechanisms. They split by WHY the cell is missing, and the split is not

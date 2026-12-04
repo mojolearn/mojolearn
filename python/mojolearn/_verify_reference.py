@@ -128,7 +128,7 @@ def repository_record_paths(records, repo_root):
 
 #: The verify table's inputs (and the identity_break part of the matrix's).
 RECORD_INDEX = "verification/records/identity/INDEX.tsv"
-#: The column-shaped JSONs OUTSIDE identity_break that tools/verification_matrix.py
+#: The column-shaped JSONs OUTSIDE identity_break that tools/verify_surface_index.py
 #: and tools/part_set_census.py read (they never feed the verify table).
 CELLS_INDEX = "verification/records/CELLS_INDEX.tsv"
 #: The trees whose column-shaped JSONs an index lists (2026-11-25, lane verify-home: the

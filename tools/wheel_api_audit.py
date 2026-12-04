@@ -15,7 +15,7 @@ import sys
 import tempfile
 import zipfile
 
-import verification_matrix as matrix
+import verify_surface_index as matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packaging'))
 import pypi_limits  # noqa: E402  per-project PyPI upload limits (packaging/pypi_limits.json)
