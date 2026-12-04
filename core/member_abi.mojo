@@ -307,6 +307,12 @@ comptime MEMBER_X_UNTESTED = 4
 #: differently takes that route (the random projections: no fused fit, the
 #: plain product). 0 (the default): X was given dense; nothing changes.
 comptime MEMBER_X_FROM_SPARSE = 16  # 8 is MEMBER_X_F_ORDER (lane L1)
+#: `call.flags` of MEMBER_OP_TRANSFORM (lane typed-core-L5, wave 4b; L5 owns
+#: 256 and 512): X is NOT read; `dst` receives the fitted state's DERIVED
+#: matrix numbered `call.block`, as the kind documents it (FactorAnalysis: 1
+#: get_covariance, 2 get_precision, each n_features_in_ x n_features_in_).
+#: 0 (the default, every existing caller): an ordinary transform of X.
+comptime MEMBER_DERIVED = 256
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
