@@ -308,6 +308,18 @@ comptime MEMBER_X_UNTESTED = 4
 #: sums), or MEMBER_F64 1 x 2 [value, 1 if a native int else 0]. 0 (the
 #: default): the state's own counts.
 comptime MEMBER_SEEN_GIVEN = 1024
+#: `call.flags` of MEMBER_OP_TRANSFORM (and MEMBER_OP_FIT with fit_output
+#: TRANSFORM) to a member whose public door ran its program in a zeroed host
+#: arena of its own and returned the output from it (lane pyout-w4e-L6):
+#: `call.dst` is that arena, MEMBER_F32 1 x H words, allocated by the caller
+#: exactly as the door allocated it (H and the output's first word come from
+#: the family's own layout function, e.g. core/prep_member.mojo
+#: `prep_dst_arena`), and the member runs the program in it and copies
+#: nothing; the caller takes the output from it as the door did (a view or one
+#: copy, by the door's own thresholds). A layout whose output goes to the
+#: image's output region (H = 0) keeps the n x d `dst`. 0 (the default): `dst`
+#: is the n x d output and the member runs in an arena of its own.
+comptime MEMBER_DST_ARENA = 2048
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
