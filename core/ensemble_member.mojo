@@ -262,7 +262,7 @@ from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
 )
 from core.label_weights_native import label_weights_native_v1
-from core.member_notices import member_notice_add, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_BAG_NO_BOOTSTRAP
+from core.member_notices import member_notice_add, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_FOLD_LACKING
 from bindings.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
     msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
@@ -362,6 +362,13 @@ comptime META_CAL_ENSEMBLE = 1          # ensemble=True (1.0)
 comptime META_CAL_DECISION = 2          # the base has decision_function (1.0)
 comptime META_CAL_INT_CV = 3            # cv was an exact int (1.0; scikit-learn's fold-count check reads it, lane mf-del5)
 comptime META_CAL_WORDS = 4
+#: THE SCORES' METHOD (lane typed-core-L7, wave 4j; the public door's `_cal_native` checks, moved): a
+#: CalibratedClassifierCV FIT whose base has no native call for the scores it reads raises this prefix and
+#: one digit, before any fit, which the boundary words in the base's name (`meta_cal_scores_refuse`):
+#: 0 a hard VotingClassifier base, 1 a base whose kind has neither decision_function nor predict_proba
+#: (scikit-learn 1.9's `_check_response_method` AttributeError, unless its class answers predict_proba),
+#: 2 a base whose kind lacks the one its class answers (NotImplementedError).
+comptime META_CAL_NO_SCORES = "mojolearn META calibrated scores "
 comptime META_BAG_COUNT = 0             # n_estimators
 comptime META_BAG_SEED = 1              # `_seed(random_state)`
 comptime META_BAG_ROWS_INT = 2          # max_samples is an int (1.0), a fraction (0.0) or None (2.0: every row)
@@ -1050,6 +1057,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # The nested fit notices, in fit order: the nested member index and its words.
     var notice_owner: List[Int]
     var notice_words: List[List[Float64]]
+    var fail_notices: List[List[Float64]]  # a failed FIT's notices to raise before its words (wave 4j)
     # Lane mf-meta3b. The entry's settings words and a stack's user folds;
     # THE UNIT KINDS' base plan and mask (the entry's; `plans` / `masks` hold
     # one copy per unit after a fit or an import).
@@ -1187,6 +1195,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.iota = List[Int32]()
         self.notice_owner = List[Int]()
         self.notice_words = List[List[Float64]]()
+        self.fail_notices = List[List[Float64]]()
         self.words = List[Float64]()
         self.fold_train = List[List[Int32]]()
         self.fold_test = List[List[Int32]]()
@@ -2729,6 +2738,18 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
         _add(slot, run, f, k, y, 0, tr_at[f], tr_n[f])
     if not ensemble:
         _add(slot, run, used, k, y, 0, 0, 0)
+    # THE SCORES' METHOD (wave 4j; the door's `_cal_native` checks, moved, in its order, before any fit): the
+    # base's kind-exact mask was read at its admission (`base_masks`), so nothing is minted here.
+    var kind_mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
+    var scoring = MEMBER_CAN_DECISION if decision else MEMBER_CAN_PREDICT_PROBA
+    var both = MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA
+    if (run.plans[0].family == MEMBER_FAMILY_ENSEMBLE and len(run.plans[0].params) > 2
+            and Int(run.plans[0].params[0]) == 0 and run.plans[0].params[2] == 0.0 and (kind_mask & both) == 0):
+        member_set_run_release(run)
+        raise Error(String(META_CAL_NO_SCORES) + "0")
+    if not run.plans[0].member.can(scoring) or (kind_mask & scoring) == 0:
+        member_set_run_release(run)
+        raise Error(String(META_CAL_NO_SCORES) + ("1" if not decision and (kind_mask & both) == 0 else "2"))
     var operation = MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA
     var plan = CalFitPlan(x, n, d, y, k, operation, sigmoid, ensemble)
     for f in range(used):  # driver-loop: over the cv folds (their test rows)
@@ -2755,6 +2776,13 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
             if (first < plan.folds() and len(plan.fold_classes[first]) == 1
                     and run.plans[first].family == MEMBER_FAMILY_GP and words.endswith("got 1 class")):
                 words += " (only class " + String(Int(plan.fold_classes[first][0])) + " is present)"
+        # THE LACKING FOLDS (wave 4j; the door's `_cal_warn_lacking` on its failure path): ensemble=False
+        # warned for each fold before the failing one (and the failing one when its scores were refused),
+        # kept for the boundary to raise before these words.
+        slot[].fail_notices = List[List[Float64]]()
+        if not ensemble and plan.failed_fold >= 0:
+            _cal_lacking(plan, plan.failed_fold + 1 if plan.failed_scoring else plan.failed_fold, k,
+                         slot[].fail_notices)
         member_set_run_release(run)
         raise Error(words)
     # The kept pairs: every fold's unit (ensemble), else only the unit over every row.
@@ -2786,6 +2814,15 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
                 owner = i
         var state = slot[].states[owner] if run.states[u] == 0 else run.states[u]
         _take_notices(slot, owner, run.plans[u], state)
+    if not ensemble:
+        # THE LACKING FOLDS (wave 4j; the door's `_cal_warn_lacking` after the fit notices): one
+        # MEMBER_NOTICE_FOLD_LACKING per fold whose train rows lack a class, in fold order, owned by the
+        # one kept pair (its context's RuntimeWarning, as the door warned).
+        var lacking = List[List[Float64]]()
+        _cal_lacking(plan, plan.folds(), k, lacking)
+        for i in range(len(lacking)):  # small-loop(one notice per lacking fold)
+            slot[].notice_owner.append(0)
+            slot[].notice_words.append(lacking[i].copy())
     slot[].plans = plans^
     slot[].masks = masks^
     try:
@@ -5710,6 +5747,25 @@ def meta_state_plans(state: Int) raises -> List[MemberPlan]:
     (`META_BLOCK_NESTED`)."""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
     return slot[].plans.copy()
+
+
+def _cal_lacking(plan: CalFitPlan, upto: Int, k: Int, mut out: List[List[Float64]]):
+    """THE LACKING FOLDS (wave 4j): one MEMBER_NOTICE_FOLD_LACKING (a = the fold's classes, b = k) for each
+    of the first `upto` folds whose train rows lack a class, in fold order (the door's `_cal_warn_lacking`)."""
+    for f in range(min(upto, plan.folds())):  # driver-loop: over the cv folds (one notice per lacking fold)
+        if len(plan.fold_classes[f]) > 0:
+            var words = List[Float64]()
+            member_notice_add(words, MEMBER_NOTICE_FOLD_LACKING, Float64(len(plan.fold_classes[f])), Float64(k))
+            out.append(words^)
+
+
+def meta_state_fail_notices(state: Int) raises -> List[List[Float64]]:
+    """The boundary's failure path (wave 4j): the notices a failed FIT kept to be raised before its words
+    (CalibratedClassifierCV's lacking folds), handed over once."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var out = slot[].fail_notices.copy()
+    slot[].fail_notices = List[List[Float64]]()
+    return out^
 
 
 def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[Float64]]) raises:
