@@ -24,9 +24,10 @@ AdditiveChi2Sampler:
     needs no fit), so the held member state carries the parameter words only:
     sample_steps, the interval and its validity, compared on every transform
     (a set_params(...) after fit makes one new state, as the old door read
-    the fields per call). The view list is one fixed marker word: the shared
-    hold reads an empty list as the generation hold (bindings/member_held_view_door.mojo
-    :102, ask in the RESULT), and no fitted block exists to compare.
+    the fields per call). No fitted block exists to compare: the hold is the
+    shared NO-ARRAY FORM (bindings/member_held_view_door.mojo
+    `member_held_scalars_keep` / `member_held_scalars`: the one view word
+    MEMBER_HELD_NO_ARRAY, never a data address).
   * The plan (route, entry, pins) is resolved once per estimator: the held
     plan when one exists, else `_route_of` on the door's binding.
   * A sparse X keeps its sparse result: the member counts the map's stored
@@ -41,7 +42,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_field
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_scalars,
+    member_held_scalars_keep,
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.neighbors_semi_native_door import (
@@ -124,9 +126,9 @@ from core.xneighbors_member import (
 )
 
 
-# The one view word of an AdditiveChi2Sampler hold (no fitted block exists;
-# see the module docstring). Any fixed nonzero word: never a data address.
-comptime _ACHI2_HOLD_MARKER = 1
+# TOMBSTONE: `_ACHI2_HOLD_MARKER` (the local one view word, 1) deleted by lane typed-core-L4 wave 5: the
+# AdditiveChi2Sampler hold is the shared no-array form (`member_held_scalars*`, the same word
+# MEMBER_HELD_NO_ARRAY = 1, so a record kept before reads the same). Recoverable at d8227f9461.
 
 
 def _achi2_sparse(source: PythonObject, b: PythonObject) raises -> Bool:
@@ -156,10 +158,10 @@ def _xn_public_plan(model: PythonObject, binding: PythonObject, context: PythonO
 
 def _achi2_keep(model: PythonObject, binding: PythonObject, context: PythonObject, pins: PythonObject,
     plan: MemberPlan, state: Int, steps: Int, interval: Tuple[Float64, Bool]) raises -> PythonObject:
-    """Hand `state` to the estimator's held owner (one record write)."""
-    var views: List[Int] = [_ACHI2_HOLD_MARKER]
+    """Hand `state` to the estimator's held owner (one record write; the
+    no-array form: words only)."""
     var words: List[Float64] = [Float64(steps), interval[0], 1.0 if interval[1] else 0.0]
-    return member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    return member_held_scalars_keep(model, binding, context, pins, plan, state, words^)
 
 
 def _achi2_hold(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
@@ -169,9 +171,8 @@ def _achi2_hold(model: PythonObject, binding: PythonObject, context: PythonObjec
     set_params) ONE new state with the current words, kept. Nothing is
     imported: the map reads no fitted state (the member transforms an
     unfitted state), so no refusal moves ahead of the transform's own."""
-    var views: List[Int] = [_ACHI2_HOLD_MARKER]
     var words: List[Float64] = [Float64(steps), interval[0], 1.0 if interval[1] else 0.0]
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_scalars(model, binding, context, words)
     if held.published:
         return held^
     var pins = PythonObject(None)
@@ -1007,7 +1008,8 @@ def xn_ocsvm_public_operation(model: PythonObject, operation: Int, args: PythonO
 # when no number is masked (BORROWED: pinned in the owner as (route pins, X),
 # as the estimator kept the user's rows), else a view of the member's masked
 # rows (block 64); `_valid` and `_miss_cols` stay Python lists built from
-# blocks 65 / 66 at fit, compared by identity (id); words n_neighbors,
+# blocks 65 / 66 at fit, compared by identity (id) and pinned by the owner
+# (so a held id is never reused by another list); words n_neighbors,
 # weights == 'distance', missing_values (is a number, its float32 word),
 # keep_empty_features, add_indicator, n_features_in_ (all read per transform by
 # the old door). A miss imports `_fit_X`, `_valid`, `_miss_cols` ONCE
@@ -1153,7 +1155,11 @@ def _imp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
         raise error^
     var views: List[Int] = [rows_address, _imp_object_word(valid, b), _imp_object_word(miss, b)]
     var borrowed = fit and not masked
-    var kept = Python.tuple(pins, fit_x if borrowed else PythonObject(None))
+    # The owner pins the two lists whose `id` it holds (and the borrowed X): an id is an address the
+    # allocator reuses once its list is freed, so a list the user put in place of these could otherwise take
+    # the same id and hit this state. Pinned, the held ids cannot be reused while the owner lives. No
+    # cycle: the lists hold bools and ints, never a view of the owner.
+    var kept = Python.tuple(pins, fit_x if borrowed else PythonObject(None), valid, miss)
     var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
     var rows_field = fit_x if borrowed else member_view_native_array(owner, rows_address, rows, features, "<f4",
         context)
