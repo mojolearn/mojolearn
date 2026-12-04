@@ -244,7 +244,7 @@ from x_prep.maxabs_native_run import (
     maxabs_apply_program, maxabs_apply_large, MAXABS_FUSED_LIMIT,
 )
 from x_prep.prep_stateless_native_run import (
-    OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
+    OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_TRANSPOSE, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
     OP_PT_APPLY, OP_PT_INVERSE, OUT_MIN_WORDS, PrepLayout, _place_scratch, _poly_terms,
     _quantile_program, _power_program,
 )
@@ -284,7 +284,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA,
+    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -431,6 +431,26 @@ def prep_fit_dst_arena(kind: Int, n: Int, d: Int, work: Bool, route_flags: Int, 
             # Past the Int32 bound: the member's maxabs_fit_plan refuses in the door's words before it touches dst.
             return PrepDstArena(0, -1)
     return prep_dst_arena(kind, n, d, True, route_flags)
+
+
+def prep_poly_dst_arena(n: Int, d: Int, index_words: Int, start_words: Int, fortran: Bool,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one PolynomialFeatures transform (its `_transform`, before lane pyout-w4f-L6): X, the
+    term indices, the term starts, the products and, for order='F', the transposed block after them; an F-order
+    output large enough for the image's output region goes there (`words` 0, `out` 0: the caller hands the door's
+    n x n_output_features_ output store). `out` is the output's first word (the transposed block for 'F'). Past
+    the Int32 bound `out` is -1 (the member refuses in the door's words before it touches dst). Pure arithmetic."""
+    var nout = start_words - 1
+    var words = n * nout
+    var out = n * d + index_words + start_words
+    var transpose = fortran and words > 0
+    var dev_out = transpose and words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = out + words + (words if transpose and not dev_out else 0)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if dev_out:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out + words if transpose else out)
 
 
 def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
@@ -1231,11 +1251,30 @@ def _fit_poly(slot: _Slot, call: _Call) raises:
 
 def _transform_poly(slot: _Slot, call: _Call) raises:
     """The door's `_transform` polynomial branch (X, the term indices, the
-    term starts, the products) into the caller's row-major dst."""
+    term starts, the products; with MEMBER_DST_F_ORDER, its order='F'
+    transpose into a column-major block, through the image's output region
+    when large) into the caller's dst, or in the caller's arena under
+    MEMBER_DST_ARENA (lane pyout-w4f-L6: the door's layout, `prep_poly_dst_arena`)."""
+    var estimator = _name(slot)
     var nout = Int(slot[].scalars[1]) if slot[].fitted else 0
-    _apply_begin(slot, call, nout)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
+    var layout = prep_poly_dst_arena(n, d, len(slot[].center), len(slot[].scale), fortran, call[].route.flags)
+    _dense(call[].dst, "the output buffer", estimator)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != nout:
+        raise Error("ValueError: the output buffer holds " + String(nout) + " values per row of X")
     if len(slot[].scale) != nout + 1:
         raise Error("RuntimeError: PolynomialFeatures term table does not match n_output_features_")
     var words = n * nout
@@ -1244,8 +1283,10 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     var io = n * d
     var so = io + len(slot[].center)
     var out = so + len(slot[].scale)
-    var host = out + words
-    if host > _INT32_BOUND:
+    var fo = out + words
+    var dev_out = fortran and words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var host = out + words + (words if fortran and not dev_out else 0)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
     var inputs = List[XprepRunInput](capacity=3)
     var held = PrepXHeld()
@@ -1254,11 +1295,17 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     inputs.append(XprepRunInput(so, len(slot[].scale), Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     _stage(program, OP_POLY, words, 0, n, d, io, so, nout, out)
-    var arena = HostZeroArena(host)
-    _execute(call, arena, host, 0, 0, 0, program, inputs)
+    if fortran:
+        _stage(program, OP_TRANSPOSE, words, out, n, nout, host if dev_out else fo)
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(host)
+    # A large F-order output comes back through the image's output region straight into the caller's buffer (the
+    # door's output store).
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
+    if not given and not dev_out:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + (fo if fortran else out), count=words)
     _ = arena^
 
 
@@ -2758,6 +2805,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # the same three facts. Its fit
             # records X's width (no CPython), its transform's program is `_stage` over local words and its RUN the
             # transport `_execute`, which the door's `xprep_run_caps` ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_POLYNOMIAL:
+            # PolynomialFeatures (lane pyout-w4f-L6; its public door runs this member): the same three facts. Its
+            # fit builds the term table from local words (`_poly_terms`, no CPython); its transform's program is
+            # `_stage` over local words and its RUN the transport `_execute_at`, which the door's `xprep_run_caps`
+            # ran inside its GIL release.
             mask |= MEMBER_GIL_DOOR
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM

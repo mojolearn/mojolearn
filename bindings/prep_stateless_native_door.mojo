@@ -17,13 +17,10 @@ from bindings.classical_arrays_door import classical_address, classical_typed, c
 from bindings.scaler_door_unpack import _ptr, _input
 # Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
 # admission leaf and the PolynomialFeatures adapter import them without a module cycle).
-from bindings.prep_stateless_words_unpack import _repr, _int_like, _degrees, _take_f
+from bindings.prep_stateless_words_unpack import _repr
 from core.preprocessing_program import prep_program_stage as _stage
 from x_prep.prep_stateless_native_run import (
     F32P,
-    I64P,
-    OP_POLY,
-    OP_TRANSPOSE,
     OP_GATHER_COLS,
     OP_QT_APPLY,
     OP_QT_INVERSE,
@@ -35,8 +32,6 @@ from x_prep.prep_stateless_native_run import (
     PrepLayout,
     _col_stats_run,
     _place_scratch,
-    _poly_terms,
-    _poly_powers,
     _variance_program,
     _quantile_program,
     _power_program,
@@ -57,6 +52,7 @@ from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end,
 # lane sc-prep-1 (2026-11-28): the count-data transformers, kinds "sc_*" (dense and CSR X)
 from bindings.prep_scprep_native_door import scprep_dispatch, scprep_csr_like
 from providers.python.prep_binarizer_public_door import binarizer_public_fit, binarizer_public_transform
+from providers.python.prep_poly_public_door import poly_public_fit, poly_public_transform
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types
 
@@ -106,90 +102,9 @@ def _words(values: List[Int], context: PythonObject) raises -> PythonObject:
     return out
 
 
-def _fit(model: PythonObject, kind: String, values: PythonObject, context: PythonObject) raises:
-    var fields = py_fields(model)
-    var d = Int(py=values[4])
-    if kind == "polynomial":
-        var order = fields["order"]
-        if py_type(order) is not builtin_types()[].t_str or (String(order) != "C" and String(order) != "F"):
-            raise Error("mojolearn: PolynomialFeatures order must be 'C' or 'F'")
-        var degrees = _degrees(fields, context)
-        var replacement = not Bool(py=fields["interaction_only"])
-        var index = List[Int]()
-        var start = List[Int]()
-        _poly_terms(d, degrees[0], degrees[1], replacement, Bool(py=fields["include_bias"]), index, start)
-        var nout = len(start) - 1
-        var powers = classical_typed(Python.tuple(max(nout, 1), d), "<i8", context["output_context"])
-        var table = I64P(unsafe_from_address=Int(py=classical_address(powers)))
-        _ = powers  # keep the Python object alive through the native call above
-        _poly_powers(table, d, nout, index, start)
-        _ = powers  # keep the Python object alive through the native call above
-        py_setitem(fields, "_poly_index", _words(index, context))
-        _ = index  # keep the Python object alive through the native call above
-        py_setitem(fields, "_poly_start", _words(start, context))
-        _ = start  # keep the Python object alive through the native call above
-        py_setitem(fields, "n_output_features_", nout)
-        py_setitem(fields, "powers_", powers)
-    py_setitem(fields, "n_features_in_", d)
-    py_setitem(fields, "numeric_mode_", context["backend_fields"]["_DEFAULT_MODE"])
-
-
-def _transform(model: PythonObject, kind: String, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
-    if not py_contains(fields, "n_features_in_"):
-        raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
-    var entries = stateless_entries(model, fields["numeric_mode_"], context)
-    var caps = stateless_caps(model, entries)
-    var inputs = Python.list(Python.tuple(0, values))
-    var program = List[Int32]()
-    # Binarizer's branch (X, the threshold word, OP_BINARIZE) moved into the Prep member (core/prep_member.mojo
-    # `_transform_stateless`, kind 2; lane pyout-w4d-L6): its public door is providers/python/prep_binarizer_public_door.mojo.
-    # Normalizer's branch (unreached since the public Normalizer dispatches to its own lifecycle) deleted by lane
-    # pyout-w4e-L6: its RUN is the Prep member kind 3 (providers/python/prep_normalizer_public_door.mojo).
-    # PolynomialFeatures: X, the term indices, the term starts, the products.
-    var index = fields["_poly_index"]
-    var start = fields["_poly_start"]
-    var nout = Int(py=fields["n_output_features_"])
-    if Int(py=start.size) != nout + 1:
-        raise Error("RuntimeError: PolynomialFeatures term table does not match n_output_features_")
-    var io = n * d
-    var so = io + Int(py=index.size)
-    var out = so + Int(py=start.size)
-    var words = n * nout
-    var fortran = String(fields["order"]) == "F"
-    var transpose = fortran and words > 0
-    # TOMBSTONE: MOJOLEARN_XPREP_FAST_OUT_OFF (NOISE: B kept large outputs as host words on a binding with an output region; A/B abn9 NVIDIA L40S, 48 cells 0.91-1.13 arm/base, median 1.00) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_OUT_OFF.patch; record in docs/TOMBSTONES.md.
-    var dev_out = transpose and words >= OUT_MIN_WORDS and _has_out(caps, entries)
-    var host = out + words + (words if transpose and not dev_out else 0)
-    if host + (words if dev_out else 0) > 2147483647:
-        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    _ = py_call(inputs.append, Python.tuple(io, Python.tuple(0, index, PythonObject(None), Int(py=index.size), 1)))
-    _ = py_call(inputs.append, Python.tuple(so, Python.tuple(0, start, PythonObject(None), Int(py=start.size), 1)))
-    _stage(program, OP_POLY, words, 0, n, d, io, so, nout, out)
-    var fo = out + words
-    if transpose:
-        _stage(program, OP_TRANSPOSE, words, out, n, nout, host if dev_out else fo)
-    var arena = xprep_storage(host, context)
-    var output_store = xprep_storage(words, context) if dev_out else PythonObject(None)
-    xprep_run_caps(arena, host, 0, output_store, words if dev_out else 0, program^, inputs, entries, context, caps, words if dev_out else 0)
-    var result = PythonObject(None)
-    if transpose:
-        result = _take_f(output_store[0] if dev_out else arena[0], 0 if dev_out else fo, n, nout, context)
-    elif fortran:
-        # an empty block
-        result = classical_wrap_array(py_call(context["array_type"], "f"), Python.tuple(n, nout), "<f4", "F", context["output_context"])
-    elif words == 0:
-        result = classical_wrap_array(py_call(context["array_type"], "f"), Python.tuple(n, nout), "<f4", "C", context["output_context"])
-    else:
-        result = xprep_take(arena[0], out, n, nout, context["output_context"])
-    _ = arena^
-    return result
+# PolynomialFeatures' `_fit` and `_transform` (the term table, its program and the order='F' transpose) moved into the
+# Prep member (core/prep_member.mojo kind 4, lane pyout-w4f-L6): its public door is
+# providers/python/prep_poly_public_door.mojo. No other kind reached them (Binarizer and Normalizer moved before).
 
 
 def _col_stats(mut program: List[Int32], mut layout: PrepLayout, mode: PythonObject, entries: PythonObject,
@@ -649,6 +564,13 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             result = binarizer_public_transform(model, args[0], context)
         else:
             result = binarizer_public_fit(model, args[0], context, operation == "fit_transform")
+    elif kind == "polynomial" and (operation == "fit" or operation == "fit_transform" or operation == "transform"):
+        # Lane pyout-w4f-L6: the public adapter over the Prep member (kind 4) on the view hold
+        # (providers/python/prep_poly_public_door.mojo); the door's term table and program moved into the member.
+        if operation == "transform":
+            result = poly_public_transform(model, args[0], context)
+        else:
+            result = poly_public_fit(model, args[0], context, operation == "fit_transform")
     elif operation == "fit" or operation == "fit_transform" or operation == "transform":
         var mode = context["backend_fields"]["_DEFAULT_MODE"]
         if operation == "transform":
@@ -663,7 +585,9 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
         elif operation == "transform" and kind == "power":
             result = _power_apply(model, values, False, context)
         elif operation == "transform":
-            result = _select_transform_routed(model, values, context) if selector else _transform(model, kind, values, context)
+            if not selector:
+                raise Error("unknown native stateless prep operation")
+            result = _select_transform_routed(model, values, context)
         elif kind == "selector":
             raise Error("TypeError: this selector's fit is not a native stateless operation")
         else:
@@ -674,7 +598,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             elif kind == "power":
                 _power_fit(model, values, context)
             else:
-                _fit(model, kind, values, context)
+                raise Error("unknown native stateless prep operation")
             result = model
             if operation == "fit_transform":
                 # The X converted for the fit is the transform's input.
@@ -683,7 +607,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
                 elif kind == "power":
                     result = _power_apply(model, values, False, context)
                 else:
-                    result = _select_transform_routed(model, values, context) if selector else _transform(model, kind, values, context)
+                    result = _select_transform_routed(model, values, context)
         _ = values^
     elif operation == "numeric_mode_used":
         # `numeric_mode_used()` (lane mode-readback-2): the tier word of the

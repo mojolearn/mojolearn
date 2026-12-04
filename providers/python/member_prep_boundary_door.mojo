@@ -46,7 +46,7 @@ from bindings.scaler_door_unpack import scaler_door_calls
 # leaf providers/python/member_prep_route_unpack.mojo (the stateless door's adapters import it without a cycle).
 from providers.python.member_prep_route_unpack import (
     prep_route_admit as _route_admit, prep_stateless_admit as _stateless_admit, prep_stateless_state as _stateless_state,
-    prep_poly_admit as _poly_admit,
+    prep_poly_admit as _poly_admit, prep_poly_state as _poly_state,
 )
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
@@ -1046,19 +1046,16 @@ def _import_vector(plan: MemberPlan, mut call: MemberCall, source: PythonObject,
 def _fitted_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
     # PolynomialFeatures / QuantileTransformer / PowerTransformer: the
     # attributes the stateless door's transform reads.
+    if plan.kind == PREP_KIND_POLYNOMIAL:
+        # Lane pyout-w4f-L6: the polynomial branch moved unchanged to the admission leaf (the public adapter's miss).
+        return _poly_state(fields, context, plan)
     var d = _int_field(fields, "n_features_in_")
     var scalars: List[Float64] = [Float64(d)]
-    if plan.kind == PREP_KIND_POLYNOMIAL:
-        scalars.append(Float64(_int_field(fields, "n_output_features_")))
-    elif plan.kind == PREP_KIND_QUANTILE:
+    if plan.kind == PREP_KIND_QUANTILE:
         scalars.append(Float64(_int_field(fields, "n_quantiles_")))
     var call = member_new(plan)
     try:
-        if plan.kind == PREP_KIND_POLYNOMIAL:
-            var index = prep_fitted_vector(fields["_poly_index"], context)
-            _import_vector(plan, call, index, PREP_BLOCK_CENTER, Int(py=index.size), context)
-            _import_vector(plan, call, fields["_poly_start"], PREP_BLOCK_SCALE, Int(scalars[1]) + 1, context)
-        elif plan.kind == PREP_KIND_QUANTILE:
+        if plan.kind == PREP_KIND_QUANTILE:
             var nq = Int(scalars[1])
             _import_vector(plan, call, fields["_q"], PREP_BLOCK_CENTER, nq * d, context)
             _import_vector(plan, call, fields["references_"], PREP_BLOCK_SCALE, nq, context)
