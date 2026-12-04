@@ -329,6 +329,14 @@ comptime MEMBER_X_FINITE = 512
 #: core/decomposition_member.mojo `pca_csr_plan`). 0 (the default, every
 #: existing caller): X is a dense view.
 comptime MEMBER_X_CSR = 4194304
+#: `call.flags` of MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM (lane
+#: typed-core-L5, wave 4d): the state's blocks are PUBLIC VIEWS a user may
+#: have written in place since the last call, so the kind re-tests them
+#: where its public door tested the public arrays on every call (PCA
+#: whitening: components_ and mean_ finite, singular_values_ and
+#: explained_variance_ finite and nonnegative). 0 (the default, every
+#: existing caller): the state is trusted as fitted or imported.
+comptime MEMBER_STATE_UNTESTED = 8388608
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
