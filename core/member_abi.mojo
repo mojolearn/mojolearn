@@ -325,6 +325,13 @@ comptime MEMBER_ENTRY_TESTS = 32768
 #: plan for this call only, whose root must not outlive it): the fitted words
 #: are uploaded for this call alone. 0 (the default): as before.
 comptime MEMBER_NO_RESIDENT = 268435456
+#: `call.flags` of MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM, and of
+#: MEMBER_OP_FIT with `fit_output` (lane typed-core-L2, wave 4d; PLS): the
+#: call has a second operand in `y` (TRANSFORM: Y; INVERSE_TRANSFORM: the Y
+#: scores; FIT: the target it fits) and the member writes that operand's
+#: result to `weights`, a host output view of the result's rows x cols (no
+#: weights are read). 0 (the default): X only, as before.
+comptime MEMBER_PAIRED = 17179869184
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
