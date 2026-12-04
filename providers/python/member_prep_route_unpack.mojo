@@ -345,9 +345,14 @@ def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan:
 # Lane pyout-w4g-L6: the boundary's SimpleImputer admission (`_imputer_admit`), its fitted index import
 # (`_import_indices`) and its fitted-state import (`_imputer_state`), moved here unchanged so the public adapter the
 # encode door calls imports them without a module cycle (the boundary imports them back).
-def prep_imputer_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
-    # The encode door's `_imputer_fit` UNPACK, in its order, read once here.
+def prep_imputer_words(fields: PythonObject, mode: PythonObject, entries: PythonObject,
+    context: PythonObject) raises -> List[Float64]:
+    # SimpleImputer's parameter words with the encode door's `_imputer_fit` checks and reads in its order (strategy,
+    # fill_value's type, missing_values, keep_empty_features, add_indicator, fill_value's value), then the binding
+    # words of the selection on `mode` (lane pyout-w4g-L6, from the boundary's `_imputer_admit`).
     var strategy_field = fields["strategy"]
+    # A callable strategy would be user Python code run per column in fit; it
+    # is refused with every other value that is not one of the four names.
     var name = String(strategy_field) if enc_is_str(strategy_field) else String("")
     var strategy = IMP_MEAN
     if name == "median":
@@ -362,20 +367,26 @@ def prep_imputer_admit(model: PythonObject, fields: PythonObject, context: Pytho
     var fill_value = fields["fill_value"]
     if konst and fill_value is not None and not enc_real_like(fill_value, context):
         raise Error("TypeError: mojolearn: SimpleImputer fill_value must be numeric")
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = scaler_entries(model, mode, context)
     var mark = enc_missing_mark(fields["missing_values"])
     var words = List[Float64](length=PREP_IMPUTER_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_IMPUTER)
     words[1] = Float64(strategy)
     words[2] = 1.0 if mark[0] else 0.0
     words[3] = mark[1]
-    words[4] = 1.0 if strategy == IMP_MEDIAN and enc_qselect(mode, entries, context) else 0.0
-    words[5] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
-    words[6] = enc_float(fill_value) if konst and fill_value is not None else 0.0
     words[7] = 1.0 if enc_truth(fields["keep_empty_features"]) else 0.0
     words[8] = 1.0 if enc_truth(fields["add_indicator"]) else 0.0
+    words[6] = enc_float(fill_value) if konst and fill_value is not None else 0.0
+    words[4] = 1.0 if strategy == IMP_MEDIAN and enc_qselect(mode, entries, context) else 0.0
+    words[5] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
     words[9] = 1.0 if xprep_r3("work") else 0.0
+    return words^
+
+
+def prep_imputer_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # The encode door's `_imputer_fit` UNPACK, read once here: the selection on the default mode, the words.
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = scaler_entries(model, mode, context)
+    var words = prep_imputer_words(fields, mode, entries, context)
     prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
     owner.plan.params = words^
 

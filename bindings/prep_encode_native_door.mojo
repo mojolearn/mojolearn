@@ -33,13 +33,11 @@ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 from bindings.prep_encode_words_unpack import (
     IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
 )
+from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
     enc_col_stats, enc_mark_missing)
-from bindings.prep_encode_imputer_run import (
-    ImputerFit, ImputerApply, IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT,
-    imputer_fit_stage, imputer_transform_stage)
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
     enc_weights_stage, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage, enc_seed_words)
@@ -332,82 +330,6 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------- SimpleImputer
-def _mark_missing(mut p: EncProg, xo: Int, count: Int, missing: PythonObject, context: PythonObject) raises -> Int:
-    """`_mark_missing`: a numeric missing_values marked NaN (mark_missing);
-    the input itself when missing_values is None or NaN. UNPACK of the
-    value, then the typed stage (`enc_mark_missing`)."""
-    var mark = _missing_mark(missing)
-    return enc_mark_missing(p.prog, xo, count, mark[0], mark[1])
-
-
-def _imputer_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:
-    # UNPACK: the parameters, read once into the typed request; the route's
-    # image, its capabilities and its switches; X as an owner of the program.
-    var fields = py_fields(model)
-    var strategy_field = fields["strategy"]
-    # A callable strategy would be user Python code run per column in fit; it
-    # is refused with every other value that is not one of the four names.
-    var name = String(strategy_field) if _is_str(strategy_field) else String("")
-    var strategy = IMP_MEAN
-    if name == "median":
-        strategy = IMP_MEDIAN
-    elif name == "most_frequent":
-        strategy = IMP_MOST_FREQUENT
-    elif name == "constant":
-        strategy = IMP_CONSTANT
-    elif name != "mean":
-        raise Error("mojolearn: SimpleImputer strategy " + _repr(strategy_field) + " is not valid")
-    var konst = strategy == IMP_CONSTANT
-    var fill_value = fields["fill_value"]
-    if konst and fill_value is not None and not _real_like(fill_value, context):
-        raise Error("TypeError: mojolearn: SimpleImputer fill_value must be numeric")
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var mark = _missing_mark(fields["missing_values"])
-    var keep_empty = _truth(fields["keep_empty_features"])
-    var add_indicator = _truth(fields["add_indicator"])
-    var fill = 0.0
-    if konst and fill_value is not None:
-        fill = _float(fill_value)
-    var p = EncProg()
-    var request = ImputerFit(n, d, p.own_x(values), mark[0], mark[1], strategy,
-                             strategy == IMP_MEDIAN and _qselect(mode, entries, context),
-                             (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0, fill, keep_empty)
-    # RUN: the typed stages (bindings/prep_encode_imputer_run.mojo), then the typed run.
-    var plan = imputer_fit_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the statistics, the kept and the indicator columns.
-    var counts = List[Int]()
-    var any_empty = False
-    for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
-        counts.append(Int(_word(ran, plan.stats + j)))
-        any_empty = any_empty or counts[j] == 0
-    var keep = List[Int]()
-    var indicator = List[Int]()
-    if konst or any_empty:
-        py_setitem(fields, "statistics_", _take1(ran, plan.statistics, d, context))
-        py_setitem(fields, "_fill", _take1(ran, plan.fill, d, context))
-    else:
-        var statistics = _take1(ran, plan.source, d, context)
-        py_setitem(fields, "statistics_", statistics)
-        py_setitem(fields, "_fill", statistics)
-    for j in range(d):  # driver-loop: over the kept columns (feature metadata)
-        if keep_empty or counts[j] != 0:
-            keep.append(j)
-    if add_indicator:
-        for j in range(d):  # driver-loop: over the indicator columns (feature metadata)
-            if counts[j] < n:
-                indicator.append(j)
-    py_setitem(fields, "_keep", _int_list(keep))
-    py_setitem(fields, "_indicator", _int_list(indicator))
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = ran^
-
-
 def _index_list(value: PythonObject) raises -> List[Int]:
     # A fitted list of Python ints (`_keep`, `_indicator`).
     var b = builtin_types()
@@ -423,32 +345,6 @@ def _to_floats(values: List[Int]) -> List[Float64]:
     for i in range(len(values)):  # driver-loop: over parameter words
         out.append(Float64(values[i]))
     return out^
-
-
-def _imputer_transform(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    # UNPACK: the fitted fields, read once into the typed request; X and the
-    # fitted fill vector as owners of the program.
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    _check_width(model, d)
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var keep = _index_list(fields["_keep"])
-    var indicator = _index_list(fields["_indicator"])
-    var cols = len(keep) + len(indicator)
-    var mark = _missing_mark(fields["missing_values"])
-    var fill = _fitted_flat(model, "_fill", fields["_fill"], context)
-    var fill_words = Int(py=fill[2])
-    var p = EncProg()
-    var x = p.own_x(values)
-    var fill_owner = p.own(fill[1], fill_words)
-    var request = ImputerApply(n, d, x, mark[0], mark[1], fill_owner, fill_words, keep^, indicator^)
-    # RUN: the typed stages, then the typed run.
-    var out = imputer_transform_stage(p.prog, request, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    return _take2(ran, out, n, cols, context)
 
 
 # ---------------------------------------------------------------- KBinsDiscretizer
@@ -2848,7 +2744,9 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
          context: PythonObject) raises -> PythonObject:
     # The fit; an encoder's C08 fit (`capture`) returns its (n, d) inverse.
     if kind == "simple_imputer":
-        _imputer_fit(model, values, context)
+        # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 7) on the view hold
+        # (providers/python/prep_imputer_public_door.mojo); the door's imputer programs moved into the member.
+        imputer_public_fit(model, values, context)
     elif kind == "kbins":
         _kbins_fit(model, values, weights, context)
     elif kind == "ordinal":
@@ -2864,7 +2762,7 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
 
 def _transform(model: PythonObject, kind: String, values: PythonObject, inverse: PythonObject, context: PythonObject) raises -> PythonObject:
     if kind == "simple_imputer":
-        return _imputer_transform(model, values, context)
+        return imputer_public_transform(model, values, context)
     if kind == "kbins":
         return _kbins_transform(model, values, context)
     if kind == "ordinal":

@@ -72,7 +72,12 @@ def _binarizer_x(source: PythonObject, entries: PythonObject, run: PythonObject)
     the device (record kind 1) is handed as its whole base and its int64 row numbers. `prep_public_x` itself is not
     imported: its module imports the member boundary, which imports the stateless door, which imports this adapter
     (a module cycle; AGENTS.md part 6). INTEGRATION: use `prep_public_x` once it lives in a leaf (ask to lane 8)."""
-    var record = xprep_values(source, entries, run)
+    return prep_record_x(xprep_values(source, entries, run))
+
+
+def prep_record_x(var record: PythonObject) raises -> _BinarizerX:
+    """X of an x_prep record the door already admitted (`xprep_values`) as member views (lane pyout-w4g-L6: the
+    encode door admits X before its fit and transform)."""
     var rows = Int(py=record[3])
     var cols = Int(py=record[4])
     var base = record[1]

@@ -24,7 +24,8 @@ from bindings.x_prep_native_owner_door import xprep_values
 from bindings.prep_stateless_words_unpack import _fam
 from bindings.prep_encode_native_door import (
     EncProg, _fit_categories, _take1, _take2, _default_mode, _seed64, _category_build, _cat_block,
-    _record_sizes, IDN_STATS_BLOCKED)
+    _record_sizes)
+from bindings.prep_encode_words_unpack import IDN_STATS_BLOCKED
 from bindings.prep_encode_cats_run import CatBlock
 from bindings.prep_select_run import (
     mi_check_neighbors, mi_check_shape, mi_mask_of_bools, mi_mask_of_indices, mi_columns, mi_gather_stage,

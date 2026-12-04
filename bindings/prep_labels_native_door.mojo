@@ -36,7 +36,8 @@ from bindings.prep_entry_cache_unpack import prep_entry_word
 from bindings.prep_owner_route_unpack import prep_context_numeric_mode_used
 from bindings.x_prep_native_owner_door import xprep_values, xprep_address
 from bindings.prep_encode_native_door import (
-    EncProg, NONE, enc_caps, _take1, _word, _iword, _fit_category_words, _default_mode, _truth)
+    EncProg, NONE, _take1, _word, _iword, _fit_category_words, _default_mode)
+from bindings.prep_encode_words_unpack import enc_caps, _truth
 from bindings.prep_encode_prog_run import OUT_MARK
 from bindings.prep_labels_prog_run import (
     LabelWords, LabelCats, LabelCodes, LabelUnbinarize, LAB_CODES_BUFFER, LAB_CODES_WORDS, LAB_CODES_LOOKUP,

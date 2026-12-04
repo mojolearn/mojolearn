@@ -86,9 +86,9 @@ from bindings.prep_encode_prog_run import EncProgram
 from bindings.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT)
 from bindings.prep_encode_native_door import (
-    enc_caps, IDN_STATS_BLOCKED, _precheck, _missing_mark, _qselect, _real_like, _fitted_flat,
-    _default_mode, _take1, _take2, _seed64, _truth, _float, _is_str,
-    _check_width, _int_list, _index_list)
+    _precheck, _fitted_flat, _default_mode, _take1, _take2, _seed64, _check_width, _int_list, _index_list)
+from bindings.prep_encode_words_unpack import (
+    enc_caps, IDN_STATS_BLOCKED, _missing_mark, _qselect, _real_like, _truth, _float, _is_str)
 from bindings.prep_owner_route_unpack import prep_route_context
 from bindings.prep_keys_unpack import (
     prep_keys,
