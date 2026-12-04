@@ -38,6 +38,11 @@ THE CODES (RK_BRIER, RK_D2_*, RK_HINGE): in [0, 2) for the one-column and
 binary forms, else in [0, k). A caller whose encoder guarantees that (the
 Python door's) sets METRICS_RANK_FLAG_CODES_ADMITTED; any other caller passes
 host codes and the entry checks their range once, before the program.
+THE VALUES: the decision values (RK_HINGE), the scores and the relevance
+(RK_DCG .. RK_RANKLOSS) are finite; weights finite, nonnegative, of positive
+total. The Python door admitted them and sets METRICS_RANK_FLAG_VALUES_ADMITTED;
+an outside caller passes host buffers and the entry scans them once, in
+parallel, before the program (the probabilities are checked by the program).
 THE RESULT: the result word is 0, or 1 when the D^2 score is undefined (fewer
 than two samples: the score is NaN; the door warns); the score holds the
 answer. A refusal is the native error sink's text, the public words.
@@ -49,6 +54,7 @@ from core.native_resolve import (
     native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_RANKING, NATIVE_RESOLVE_UNKNOWN,
 )
 from core.admitted_ids import admitted_codes_in_range
+from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_exp_rank_run import (
@@ -67,6 +73,8 @@ comptime METRICS_RANK_FLAG_OUTPUT_RANGES = 8
 comptime METRICS_RANK_FLAG_STORE = 16
 #: The caller's encoder guarantees the codes' range: the entry does not scan them.
 comptime METRICS_RANK_FLAG_CODES_ADMITTED = 32
+#: The caller admitted the float values (finite inputs, valid weights): the entry does not scan them.
+comptime METRICS_RANK_FLAG_VALUES_ADMITTED = 64
 #: The result word of an undefined D^2 score (fewer than two samples).
 comptime METRICS_RANK_UNDEFINED = 1
 
@@ -120,6 +128,18 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var hi = 2 if ((proba and form != 0) or (program == RK_HINGE and form == 0)) else k
             if not admitted_codes_in_range(a[1], n, 0, hi):
                 raise Error("ValueError: metrics ranking entry: a label code lies outside [0, " + String(hi) + ")")
+        if (flags & METRICS_RANK_FLAG_VALUES_ADMITTED) == 0:
+            # An outside caller's values: host buffers, scanned once here, in
+            # parallel (the door admitted them at UNPACK and sets the flag).
+            var scored = program == RK_HINGE or program >= RK_DCG
+            if (scored and (q[6] >= 0 or (n > 0 and not a[0]))) or (program >= RK_DCG and q[7] >= 0) or q[8] >= 0:
+                raise Error("RuntimeError: metrics ranking entry: unadmitted values must be host buffers")
+            if scored and not admitted_values_finite(a[0], n * k):
+                raise Error("ValueError: metrics ranking entry: the scores must be finite")
+            if program >= RK_DCG and not admitted_values_finite(a[1], n * k):
+                raise Error("ValueError: metrics ranking entry: y_true must be finite")
+            if a[2] != 0:
+                admitted_weights_refuse(admitted_weights_word(a[2], n), "metrics ranking entry")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
         var route = MetricRoute(call, (flags & METRICS_RANK_FLAG_RANGES) != 0,
                                 (flags & METRICS_RANK_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_RANK_FLAG_STORE) != 0)

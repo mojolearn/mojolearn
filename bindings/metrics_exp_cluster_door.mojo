@@ -32,7 +32,7 @@ from bindings.metrics_exp_common_run import (
 from core.metrics_cluster_entry import (
     metrics_cluster_entry_v1, METRICS_CLUSTER_OP_ADMITTED, METRICS_CLUSTER_ADDRESSES, METRICS_CLUSTER_INTS,
     METRICS_CLUSTER_FLOATS, METRICS_CLUSTER_FLAG_RANGES, METRICS_CLUSTER_FLAG_OUTPUT_RANGES, METRICS_CLUSTER_FLAG_STORE,
-    METRICS_CLUSTER_FLAG_CODES_ADMITTED,
+    METRICS_CLUSTER_FLAG_CODES_ADMITTED, METRICS_CLUSTER_FLAG_VALUES_ADMITTED,
 )
 from core.entry_table import EntryRef
 from bindings.arena_prog_native_door import metric_entry_run
@@ -143,7 +143,8 @@ def _cluster_entry(program: Int, prog: MetricDoorProg, n: Int, ka: Int, kb: Int,
     the GIL released, the slots released."""
     var pin = metric_entry_open(prog, mode, context)
     var call = pin.route.route.program
-    var words = METRICS_CLUSTER_FLAG_CODES_ADMITTED  # the encoders' codes: no second range scan
+    # the encoders' codes and the scanned rows (CH / DB): no second scan
+    var words = METRICS_CLUSTER_FLAG_CODES_ADMITTED | METRICS_CLUSTER_FLAG_VALUES_ADMITTED
     if pin.route.route.ranges:
         words |= METRICS_CLUSTER_FLAG_RANGES
     if pin.route.route.output_ranges:

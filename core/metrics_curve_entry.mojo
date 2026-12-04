@@ -39,6 +39,11 @@ THE CODES (CV_AP_*, CV_TOP_K): flags in [0, 2); codes in [0, k) (CV_TOP_K
 binary: [0, 2)). A caller whose encoder guarantees that (the Python door's)
 sets METRICS_CURVE_FLAG_CODES_ADMITTED; any other caller passes host codes
 and the entry checks their range once, before the program.
+THE VALUES (CV_AP_*, CV_TOP_K where the scores are read): the scores are
+finite; weights finite, nonnegative, of positive total. The Python door
+admitted them and sets METRICS_CURVE_FLAG_VALUES_ADMITTED; an outside caller
+passes host buffers and the entry scans them once, in parallel, before the
+program (auc's x and y are not scanned: the door does not).
 THE RESULT: the result word is 0, CV_RESULT_NOT_MONOTONIC (auc: x is neither
 increasing nor decreasing) or CV_RESULT_ZERO_DIVISION (an average precision's
 fold divides by zero); the score or the per-class scores hold the answer.
@@ -49,6 +54,7 @@ from core.native_resolve import (
     native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_CURVES, NATIVE_RESOLVE_UNKNOWN,
 )
 from core.admitted_ids import admitted_codes_in_range
+from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_exp_curve_run import (
@@ -67,6 +73,8 @@ comptime METRICS_CURVE_FLAG_OUTPUT_RANGES = 8
 comptime METRICS_CURVE_FLAG_STORE = 16
 #: The caller's encoder guarantees the codes' range: the entry does not scan them.
 comptime METRICS_CURVE_FLAG_CODES_ADMITTED = 32
+#: The caller admitted the float values (finite scores, valid weights): the entry does not scan them.
+comptime METRICS_CURVE_FLAG_VALUES_ADMITTED = 64
 
 #: The operation list a later tool reads to generate adapters.
 comptime METRICS_CURVE_OPERATIONS = "0 auc -;1 average_precision_score -;2 average_precision_score -;3 average_precision_score -;4 top_k_accuracy_score threshold"
@@ -119,6 +127,17 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var hi = 2 if (program == CV_AP_BINARY or (program == CV_TOP_K and form != 0)) else k
             if not admitted_codes_in_range(a[1], n, 0, hi):
                 raise Error("ValueError: metrics curve entry: a label code lies outside [0, " + String(hi) + ")")
+        if program != CV_AUC and (flags & METRICS_CURVE_FLAG_VALUES_ADMITTED) == 0:
+            # An outside caller's values: host buffers, scanned once here, in
+            # parallel (the door admitted them at UNPACK and sets the flag).
+            var reads = program != CV_TOP_K or top_k_reads_scores(form != 0, topk)
+            var one = program == CV_AP_BINARY or (program == CV_TOP_K and form != 0)
+            if (reads and (q[6] >= 0 or (n > 0 and not a[0]))) or q[8] >= 0:
+                raise Error("RuntimeError: metrics curve entry: unadmitted values must be host buffers")
+            if reads and not admitted_values_finite(a[0], n if one else n * k):
+                raise Error("ValueError: metrics curve entry: y_score must be finite")
+            if a[2] != 0:
+                admitted_weights_refuse(admitted_weights_word(a[2], n), "metrics curve entry")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[5])[0]
         var route = MetricRoute(call, (flags & METRICS_CURVE_FLAG_RANGES) != 0,
                                 (flags & METRICS_CURVE_FLAG_OUTPUT_RANGES) != 0,

@@ -43,6 +43,10 @@ guarantees that (the Python door's) sets METRICS_CLS_FLAG_CODES_ADMITTED; any
 other caller passes host codes, and the entry checks their range once, before
 the program is built (a resident code slot without the flag is refused).
   floats (METRICS_CLS_FLOATS): 0 beta^2 (FMODE 2)
+THE VALUES: weights finite, nonnegative, of positive total. The Python door
+admitted them (mx_weights) and sets METRICS_CLS_FLAG_VALUES_ADMITTED; an
+outside caller passes host weights and the entry scans them once, in
+parallel, before the program.
 THE RESULT: the result word is 0; the head and the arrays hold the answer.
 A refusal is the native error sink's text, the public words.
 """
@@ -53,6 +57,7 @@ from core.native_resolve import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
+from core.admitted_values import admitted_weights_word, admitted_weights_refuse
 from bindings.arena_prog_run import MetricRoute
 from bindings.mcls_classify_run import (
     cls_request_run, CLS_PROGRAMS, CLS_HEAD_WORDS, CLS_CLR, CLS_KAPPA,
@@ -71,6 +76,8 @@ comptime METRICS_CLS_FLAG_OUTPUT_RANGES = 8
 comptime METRICS_CLS_FLAG_STORE = 16
 #: The caller's encoder guarantees the codes' range: the entry does not scan them.
 comptime METRICS_CLS_FLAG_CODES_ADMITTED = 32
+#: The caller admitted the weights: the entry does not scan them.
+comptime METRICS_CLS_FLAG_VALUES_ADMITTED = 64
 
 #: The operation list a later tool reads to generate adapters (one row per
 #: operation: code, the public names it answers, the float word's parameter).
@@ -115,6 +122,13 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if not admitted_codes_in_range(a[0], n, lo, hi) or not admitted_codes_in_range(a[1], n, lo, hi):
                 raise Error("ValueError: metrics classification entry: a label code lies outside ["
                             + String(lo) + ", " + String(hi) + ")")
+        if (flags & METRICS_CLS_FLAG_VALUES_ADMITTED) == 0:
+            # An outside caller's weights: a host buffer, scanned once here, in
+            # parallel (the door admitted them and sets the flag).
+            if q[10] >= 0:
+                raise Error("RuntimeError: metrics classification entry: unadmitted weights must be a host buffer")
+            if a[2] != 0:
+                admitted_weights_refuse(admitted_weights_word(a[2], n), "metrics classification entry")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
         var route = MetricRoute(call, (flags & METRICS_CLS_FLAG_RANGES) != 0,
                                 (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_CLS_FLAG_STORE) != 0)

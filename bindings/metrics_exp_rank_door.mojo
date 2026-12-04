@@ -39,6 +39,7 @@ from bindings.metrics_program_door import MetricDoorProg, metric_entry_open
 from core.metrics_rank_entry import (
     metrics_rank_entry_v1, METRICS_RANK_OP_ADMITTED, METRICS_RANK_ADDRESSES, METRICS_RANK_INTS, METRICS_RANK_FLOATS,
     METRICS_RANK_FLAG_RANGES, METRICS_RANK_FLAG_OUTPUT_RANGES, METRICS_RANK_FLAG_STORE, METRICS_RANK_FLAG_CODES_ADMITTED,
+    METRICS_RANK_FLAG_VALUES_ADMITTED,
 )
 from core.entry_table import EntryRef
 from bindings.arena_prog_native_door import metric_entry_run
@@ -76,7 +77,8 @@ def _rank_run(program: Int, prog: MetricDoorProg, n: Int, k: Int, form: Int, opt
     released, the slots released. The score."""
     var pin = metric_entry_open(prog, mode, context)
     var call = pin.route.route.program
-    var words = METRICS_RANK_FLAG_CODES_ADMITTED  # the encoders' codes: no second range scan
+    # the encoders' codes and the admitted values (mx_scores / _relevance / mx_weights): no second scan
+    var words = METRICS_RANK_FLAG_CODES_ADMITTED | METRICS_RANK_FLAG_VALUES_ADMITTED
     if pin.route.route.ranges:
         words |= METRICS_RANK_FLAG_RANGES
     if pin.route.route.output_ranges:

@@ -52,7 +52,7 @@ from bindings.metrics_exp_curve_run import (
 from core.metrics_curve_entry import (
     metrics_curve_entry_v1, METRICS_CURVE_OP_ADMITTED, METRICS_CURVE_ADDRESSES, METRICS_CURVE_INTS,
     METRICS_CURVE_FLOATS, METRICS_CURVE_FLAG_RANGES, METRICS_CURVE_FLAG_OUTPUT_RANGES, METRICS_CURVE_FLAG_STORE,
-    METRICS_CURVE_FLAG_CODES_ADMITTED,
+    METRICS_CURVE_FLAG_CODES_ADMITTED, METRICS_CURVE_FLAG_VALUES_ADMITTED,
 )
 from core.entry_table import EntryRef
 from bindings.arena_prog_native_door import metric_entry_run
@@ -181,7 +181,8 @@ def _curve_run(program: Int, prog: MetricDoorProg, first: Bool, n: Int, k: Int, 
     pins). The binary64 score at `value`; the entry's result word."""
     var pin = metric_entry_open(prog, mode, context)
     var call = pin.route.route.program
-    var words = METRICS_CURVE_FLAG_CODES_ADMITTED  # the encoders' flags and codes: no second range scan
+    # the encoders' flags and codes and the admitted values (mx_scores / mx_weights): no second scan
+    var words = METRICS_CURVE_FLAG_CODES_ADMITTED | METRICS_CURVE_FLAG_VALUES_ADMITTED
     if pin.route.route.ranges:
         words |= METRICS_CURVE_FLAG_RANGES
     if pin.route.route.output_ranges:

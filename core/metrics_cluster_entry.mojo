@@ -37,6 +37,10 @@ caller whose encoder already guarantees that (the Python door's) sets
 METRICS_CLUSTER_FLAG_CODES_ADMITTED; any other caller passes host codes and
 the entry checks their range once, before the program is built (a resident
 code slot without the flag is refused).
+THE VALUES (CLU_CH / CLU_DB): the rows X are finite. The Python door scanned
+them (on the host, or on the device for a resident X) and sets
+METRICS_CLUSTER_FLAG_VALUES_ADMITTED; an outside caller passes a host X and the
+entry scans it once, in parallel, before the program.
 THE RESULT: the result word is 0; the score or the matrix holds the answer.
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -46,6 +50,7 @@ from core.native_resolve import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
+from core.admitted_values import admitted_values_finite
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_exp_common_run import (
     cluster_request_run, CLU_PROGRAMS, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB, CLU_MAX_CELLS,
@@ -63,6 +68,8 @@ comptime METRICS_CLUSTER_FLAG_OUTPUT_RANGES = 8
 comptime METRICS_CLUSTER_FLAG_STORE = 16
 #: The caller's encoder guarantees the codes' range: the entry does not scan them.
 comptime METRICS_CLUSTER_FLAG_CODES_ADMITTED = 32
+#: The caller admitted the rows X (finite): the entry does not scan them.
+comptime METRICS_CLUSTER_FLAG_VALUES_ADMITTED = 64
 
 #: The operation list a later tool reads to generate adapters.
 comptime METRICS_CLUSTER_OPERATIONS = "0 contingency_matrix eps;1 pair_confusion_matrix -;2 normalized_mutual_info_score -;3 adjusted_mutual_info_score -;4 calinski_harabasz_score -;5 davies_bouldin_score -"
@@ -114,6 +121,13 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("RuntimeError: metrics clustering entry: unadmitted codes must be host buffers")
             if (not rows and not admitted_codes_in_range(a[0], n, 0, ka)) or not admitted_codes_in_range(a[1], n, 0, kb):
                 raise Error("ValueError: metrics clustering entry: a cluster code lies outside its class count")
+        if rows and (flags & METRICS_CLUSTER_FLAG_VALUES_ADMITTED) == 0:
+            # An outside caller's rows: a host buffer, scanned once here, in
+            # parallel (the door scanned them and sets the flag).
+            if q[6] >= 0 or (n > 0 and not a[0]):
+                raise Error("RuntimeError: metrics clustering entry: unadmitted rows must be a host buffer")
+            if not admitted_values_finite(a[0], n * ka):
+                raise Error("ValueError: metrics clustering entry: X contains NaN or infinity")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[3])[0]
         var route = MetricRoute(call, (flags & METRICS_CLUSTER_FLAG_RANGES) != 0,
                                 (flags & METRICS_CLUSTER_FLAG_OUTPUT_RANGES) != 0,

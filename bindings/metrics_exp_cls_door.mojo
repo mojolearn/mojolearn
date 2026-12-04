@@ -47,7 +47,7 @@ from bindings.mcls_classify_run import (
 from core.metrics_cls_entry import (
     metrics_cls_entry_v1, METRICS_CLS_OP_ADMITTED, METRICS_CLS_ADDRESSES, METRICS_CLS_INTS, METRICS_CLS_FLOATS,
     METRICS_CLS_HEAD_WORDS, METRICS_CLS_FLAG_RANGES, METRICS_CLS_FLAG_OUTPUT_RANGES, METRICS_CLS_FLAG_STORE,
-    METRICS_CLS_FLAG_CODES_ADMITTED,
+    METRICS_CLS_FLAG_CODES_ADMITTED, METRICS_CLS_FLAG_VALUES_ADMITTED,
 )
 from bindings.metric_resident_labels_door import metric_resident_labels
 from bindings.metrics_exp_resident_labels_door import MxDevPair, mx_resident_pair, mx_resident_pair_of, mx_resident_lab
@@ -139,7 +139,8 @@ def _cls_run(program: Int, prog: MetricDoorProg, n: Int, labels: Int, k: Int, av
     the arrays at `a0`..`a3`."""
     var pin = metric_entry_open(prog, mode, context)
     var call = pin.route.route.program
-    var words = METRICS_CLS_FLAG_CODES_ADMITTED  # the encoders' codes: no second range scan
+    # the encoders' codes and the admitted weights (mx_weights): no second scan
+    var words = METRICS_CLS_FLAG_CODES_ADMITTED | METRICS_CLS_FLAG_VALUES_ADMITTED
     if pin.route.route.ranges:
         words |= METRICS_CLS_FLAG_RANGES
     if pin.route.route.output_ranges:
