@@ -20,6 +20,7 @@ from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_pub
 from providers.python.member_xdecomp_boundary_door import (
     rp_public_fit, rp_public_query, rp_public_components, rp_public_set_components, rp_public_getstate,
     ica_public_fit, ica_public_query, fa_public_fit, fa_public_query,
+    nmf_public_fit, nmf_public_fit_transform, nmf_public_transform, nmf_public_inverse,
 )
 from core.xdecomp_member import XDECOMP_KIND_GRP, XDECOMP_KIND_SRP
 from bindings.lda_native_door import lda_fit, lda_partial_fit, lda_project, lda_query
@@ -27,7 +28,6 @@ from bindings.decomp_public_lifecycle_unpack import decomp_public_begin
 from bindings.decomp_public_lifecycle_pack import decomp_public_finish
 from x_decomp.decomp_public_lifecycle_run import decomp_public_method
 from bindings.public_lifecycle_owner_door import lifecycle_end
-from bindings.nmf_native_door import nmf_fit, nmf_fit_transform, nmf_inverse_transform, nmf_transform
 from bindings.nmf_descriptor_boundary_door import nmf_route_vendor, nmf_route_numeric_mode
 from bindings.decomp_device_route_door import decomp_device_admit, decomp_route_clear
 from bindings.decomp_kit_native_door import decomp_kit_device_operation, decomp_kit_numeric_mode_used
@@ -129,14 +129,16 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         else:
             raise Error("unknown private FastICA operation")
     elif family == "NMF":
+        # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4c,
+        # providers/python/member_xdecomp_boundary_door.mojo `nmf_public_*`).
         if operation == "fit":
-            result = nmf_fit(model, args[0], args[1], context)
+            result = nmf_public_fit(model, args[0], args[1], context)
         elif operation == "fit_transform":
-            result = nmf_fit_transform(model, args[0], args[1], args[2], context)
+            result = nmf_public_fit_transform(model, args[0], args[1], args[2], True, context)
         elif operation == "transform":
-            result = nmf_transform(model, args[0], context)
+            result = nmf_public_transform(model, args[0], context)
         elif operation == "inverse_transform":
-            result = nmf_inverse_transform(model, args[0], context)
+            result = nmf_public_inverse(model, args[0], context)
         elif operation == "vendor_used":
             result = PythonObject(nmf_route_vendor(model, py_fields(model), context))
         elif operation == "numeric_mode_used":

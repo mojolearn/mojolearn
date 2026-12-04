@@ -52,9 +52,17 @@ from bindings.classical_arrays_door import classical_typed_native
 from bindings.nmf_descriptor_boundary_door import _nmf_route as nmf_route, NMF_PROVIDER_PINS
 from bindings.nmf_native_door import (
     _int as nmf_int, _float as nmf_float, _truth as nmf_truth, _seed as nmf_seed, _validate as nmf_validate,
+    _address as nmf_address,
+)
+from bindings.nmf_keys_unpack import nmf_keys
+from bindings.py_balanced import py_item
+from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
+from core.nmf_native_state import nmf_output_shape
+from x_decomp.nmf_native_run import (
+    nmf_components, nmf_fit_init, nmf_check_custom, nmf_check_features, NMF_INIT_WORD_DEFAULT, NMF_INIT_WORD_UNKNOWN,
 )
 from x_decomp.nmf_descriptor_boundary_run import nmf_driver, nmf_mode, nmf_vendor, nmf_capabilities
-from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVD, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR
+from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVD, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN
 from core.nmf_native_api import NMF_NATIVE_COUNT, NMF_CAP_FIT, NMF_CAP_INVERSE
 from core.device_route import DeviceRoute
 from core.seq_member_rows import SEQ_ROUTE_STORE
@@ -76,6 +84,7 @@ from core.xdecomp_member import (
     XDECOMP_ISOMAP_PARAM_COUNT, XDECOMP_KIND_LLE, XDECOMP_LLE_PARAM_COUNT, XDECOMP_ICA_PARAM_COUNT,
     XDECOMP_DL_INIT_WORD, XDECOMP_MBDL_INIT_WORD, XDECOMP_SPCA_INIT_WORD, XDECOMP_LLE_HELPER_WORD,
     XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT, XDECOMP_RP_PARAM_COUNT, XDECOMP_FA_PARAM_COUNT,
+    XDECOMP_NMF_PARAM_COUNT,
 )
 from bindings.manifold_settings_native_door import ManifoldSettings
 from bindings.manifold_storage_native_unpack import ManifoldMatrix
@@ -120,7 +129,7 @@ from core.member_abi import (
 from std.python._cpython import GILReleased
 from core.member_abi import (
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_UNTESTED,
-    MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES,
+    MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_X_FINITE,
 )
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from bindings.admitted_input_run import admitted_finite_entry_refuse
@@ -213,14 +222,20 @@ def _nmf_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     words[8] = a_h
     words[9] = l1
     words[11] = Float64(nmf_seed(fields["random_state"]))
-    var route = DeviceRoute(hit.route.device if hit.found else 0)
+    owner.plan.route = _nmf_member_route(connection, hit.route.device if hit.found else 0)
+    owner.plan.params = words^
+    owner.pins = NMF_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
+
+
+def _nmf_member_route(connection: Int, device: Int) raises -> DeviceRoute:
+    """The member route of an NMF connection (the door's `_nmf_route` index): its image's entry, mode and
+    vendor, and XDECOMP_ROUTE_NMF_INVERSE when the entry exports the inverse. Built once per route."""
+    var route = DeviceRoute(device)
     route.mode = nmf_mode(connection)
     route.vendor = nmf_vendor(connection) - 1
     route.entry = EntryRef(nmf_driver(connection).entry, entry_ref_word(route.mode, route.vendor, NMF_NATIVE_COUNT))
     route.flags = XDECOMP_ROUTE_NMF_INVERSE if (nmf_capabilities(connection) & NMF_CAP_INVERSE) != 0 else 0
-    owner.plan.route = route
-    owner.plan.params = words^
-    owner.pins = NMF_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
+    return route
 
 
 def _rp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -2245,3 +2260,294 @@ def fa_public_query(model: PythonObject, source: PythonObject, op: Int, context:
     if plan.out == FA_OUT_NONE:
         return PythonObject(call.value)
     return out
+
+
+# ---------------------------------------------------------------- THE PUBLIC DOOR: NMF (wave 4c)
+# UNPACK -> member_call -> PACK over the XDecomp member with the view hold, as FastICA / FactorAnalysis. The old
+# door (bindings/nmf_native_door.mojo `nmf_fit_transform` / `nmf_fit` / `nmf_transform` / `nmf_inverse_transform`
+# / `_run`, deleted here; its typed readers stay there) read its parameters in this order, which UNPACK keeps:
+# X (deferred finite), beta/solver, init, [W, H, the custom shape check] or [n_components, the init word, the
+# nndsvd bound], random_state, the connection (the estimator's route: a hit is one record read), alpha_W/alpha_H/
+# l1_ratio, max_iter, shuffle, tol. The plan key of the hold is the connection's provider pin (a changed device or
+# mode is a new connection, so a miss); the plan is resolved once per route (`_nmf_public_plan`).
+
+comptime _NMF_WORDS = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def _nmf_settings(fields: PythonObject, seed: Int, solver: Int, beta: Float64, context: PythonObject,
+    words: _NMF_WORDS) raises:
+    """NEW words [3] .. [11] (core/xdecomp_member.mojo NMF), read as the old door's `_regs` and `_run` read them,
+    after the connection: alpha_W, alpha_H ('same'), l1_ratio, max_iter, shuffle, tol."""
+    var nk = nmf_keys()
+    var alpha_h = py_item(fields, nk[].k_alpha_H)
+    var a_w = nmf_float(py_item(fields, nk[].k_alpha_W), context)
+    decomp_scalar_admit(alpha_h, context)
+    var a_h = a_w if decomp_name(alpha_h, "same") else nmf_float(alpha_h, context)
+    var l1 = nmf_float(py_item(fields, nk[].k_l1_ratio), context)
+    words[5] = Float64(nmf_int(py_item(fields, nk[].k_max_iter), context))
+    words[10] = 1.0 if nmf_truth(py_item(fields, nk[].k_shuffle), context) else 0.0
+    words[6] = nmf_float(py_item(fields, nk[].k_tol), context)
+    words[3] = Float64(solver)
+    words[4] = beta
+    words[7] = a_w
+    words[8] = a_h
+    words[9] = l1
+    words[11] = Float64(seed)
+
+
+def _nmf_public_plan(model: PythonObject, connection: Int, provider: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberPlan:
+    """The member plan of the estimator's NMF connection: the one its held state was made with (a refit resolves
+    nothing), else built ONCE here from the connection (`_nmf_member_route`, the device of its kept route)."""
+    var prior = member_held_route_plan(model, provider, context)
+    if prior.published:
+        return prior.plan.copy()
+    var hit = decomp_route_hit(model, mode, context)
+    var owner = MemberOwner()
+    owner.plan.route = _nmf_member_route(connection, hit.route.device if hit.found else 0)
+    var plan = owner.plan.copy()
+    plan.family = MEMBER_FAMILY_XDECOMP
+    plan.kind = XDECOMP_KIND_NMF
+    plan.member = member_resolve_family(MEMBER_FAMILY_XDECOMP, plan.route)
+    return plan^
+
+
+def _nmf_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    provider: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point components_ at a view
+    of its block; `fit`: also n_components_, n_iter_, fit_loop_, n_features_in_ and reconstruction_err_, in the old
+    door's order. Returns the owner. Used by fit and by the hold's import fallback (the re-point)."""
+    var nk = nmf_keys()
+    var call = MemberCall(plan.route, state)
+    var count = 0
+    var features = 0
+    var iterations = 0
+    var residual = Float64(0.0)
+    var loop_ns = 0
+    var address = 0
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        count = Int(scalars[0])
+        features = Int(scalars[1])
+        iterations = Int(scalars[2])
+        residual = scalars[3]
+        loop_ns = Int(scalars[4])
+        address = _export(plan, call, XDECOMP_BLOCK_COMPONENTS).data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [address]
+    var owner = member_held_view_keep(model, provider, context, provider, plan, state, views^, List[Float64]())
+    py_setitem(fields, nk[].k_components_, member_view_array(owner, address, count, features, "<f4",
+        py_item(context, nk[].k_output_context)))
+    if fit:
+        py_setitem(fields, nk[].k_n_components_, PythonObject(count))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(iterations))
+        # `fit_loop_`: (n_iter_, the solver loop's milliseconds), packed once per fit
+        var loop = FitLoop(iterations, loop_ns, True)
+        py_setitem(fields, nk[].k_fit_loop_, Python.tuple(PythonObject(loop.iterations),
+            PythonObject(loop.milliseconds())))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+        py_setitem(fields, nk[].k_reconstruction_err_, PythonObject(residual))
+    return owner
+
+
+def nmf_public_fit_transform(model: PythonObject, source: PythonObject, w_given: PythonObject,
+    h_given: PythonObject, publish_w: Bool, context: PythonObject) raises -> PythonObject:
+    """`NMF.fit_transform(X, W=None, H=None)`: W of the fit itself, written by the ONE fit call (`publish_w`;
+    `fit` passes False: W stays the member's scratch, None is returned). UNPACK as the old door, a NEW member
+    state fitted (init='custom': W and H by address, as the door's request read them), PACK as views."""
+    var nk = nmf_keys()
+    var fields = py_fields(model)
+    decomp_set_mode(fields, context)
+    # TOMBSTONE: NMF admission host scan of a borrowed X deleted 2026-11-09 by lane a8d-device-x-decomp-manifold; code recoverable at 0ce88411d3.
+    # Restore: experiments/removed/A8D_DECOMP_MANIFOLD_HOST_FINITE.patch.
+    var admitted = decomp_admit(source, "NMF", context, defer_finite=True)
+    var n = admitted.rows
+    var d = admitted.cols
+    var options = nmf_validate(fields, context)
+    var init_value = py_item(fields, nk[].k_init)
+    decomp_scalar_admit(init_value, context)
+    var words = List[Float64](length=XDECOMP_NMF_PARAM_COUNT, fill=-1.0)
+    words[0] = Float64(XDECOMP_KIND_NMF)
+    var nc: Int
+    var w_pin = PythonObject(None)
+    var h_pin = PythonObject(None)
+    var w_view = MemberMatrix()
+    var h_view = MemberMatrix()
+    if decomp_name(init_value, "custom"):
+        var wm = decomp_admit(w_given, "NMF", context)
+        var hm = decomp_admit(h_given, "NMF", context)
+        nc = nmf_check_custom(n, d, wm.rows, wm.cols, hm.rows, hm.cols)  # RUN (the member repeats it)
+        words[2] = Float64(NMF_INIT_GIVEN)
+        w_view = MemberMatrix(wm.address, wm.rows, wm.cols)
+        h_view = MemberMatrix(hm.address, hm.rows, hm.cols)
+        w_pin = wm.array
+        h_pin = hm.array
+    else:
+        var requested = py_item(fields, nk[].k_n_components)
+        decomp_scalar_admit(requested, context)
+        var given_auto = requested is None or decomp_name(requested, "auto")
+        # The requested int is read (and admitted) only when it is not None/'auto', as the old conditional did.
+        var requested_count = 0
+        if not given_auto:
+            requested_count = nmf_int(requested, context)
+        nc = nmf_components(given_auto, requested_count, d)  # RUN
+        words[1] = -1.0 if given_auto else Float64(requested_count)
+        # UNPACK reads the initialization word; an unknown name is refused in its repr, the rest is RUN.
+        var word = NMF_INIT_WORD_UNKNOWN
+        if not nmf_truth(init_value, context):
+            word = NMF_INIT_WORD_DEFAULT
+        elif decomp_name(init_value, "random"):
+            word = NMF_INIT_RANDOM
+        elif decomp_name(init_value, "nndsvd"):
+            word = NMF_INIT_NNDSVD
+        elif decomp_name(init_value, "nndsvda"):
+            word = NMF_INIT_NNDSVDA
+        elif decomp_name(init_value, "nndsvdar"):
+            word = NMF_INIT_NNDSVDAR
+        if word == NMF_INIT_WORD_UNKNOWN:
+            raise Error("init=" + decomp_scalar_repr(init_value, context) + " is not supported here (random, nndsvd, nndsvda, nndsvdar)")
+        # RUN, at the old door's stage (the default route and the nndsvd bound); the member repeats it on the word
+        _ = nmf_fit_init(word, nc, n, d)
+        words[2] = Float64(word)
+    var seed = nmf_seed(py_item(fields, nk[].k_random_state))
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var connection = nmf_route(model, fields, mode, context, NMF_CAP_FIT, "x_decomp_nmf_fit")
+    _nmf_settings(fields, seed, options.solver, options.beta, context,
+        _NMF_WORDS(unsafe_from_address=Int(words.unsafe_ptr())))
+    var provider = NMF_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
+    var plan = _nmf_public_plan(model, connection, provider, mode, context)
+    plan.params = words^
+    var w = PythonObject(None)
+    var call = member_new(plan)
+    call.x = MemberMatrix(admitted.address, n, d)
+    call.y = w_view
+    call.weights = h_view
+    call.flags = MEMBER_X_FINITE if admitted.finite else 0
+    if publish_w:
+        w = classical_typed_native(nmf_output_shape(n, nc), "<f4", py_item(context, nk[].k_output_context))
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(nmf_address(w, context), n, nc)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # Re-admit model namespace keys after the GIL release, before publishing fit attributes (the old door's).
+    lifecycle_admit_fields(fields)
+    var state = call.state
+    _ = _nmf_pack_views(model, fields, context, plan, state, provider, True)
+    _ = w_pin
+    _ = h_pin
+    _ = admitted^
+    return w
+
+
+def nmf_public_fit(model: PythonObject, source: PythonObject, params: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`NMF.fit(X, y=None, **params)`: the keyword names refused as the old door's `nmf_fit` did, then
+    `nmf_public_fit_transform` with W kept as the member's scratch. Returns the model."""
+    var nk = nmf_keys()
+    var b = builtin_types()
+    if py_type(params) is not b[].t_dict:
+        raise Error("TypeError: NMF fit keywords require a native dictionary")
+    var keys = py_call(b[].t_list, params)
+    for k in range(len(keys)):  # driver-loop: the caller's keyword names
+        if py_type(keys[k]) is not b[].t_str:
+            raise Error("TypeError: NMF fit keywords require native string names")
+        var key = String(keys[k])
+        if key != "W" and key != "H" and key != "y":
+            raise Error("TypeError: fit_transform() got an unexpected keyword argument " + decomp_scalar_repr(keys[k], context))
+    _ = nmf_public_fit_transform(model, source, py_get(params, nk[].k_W), py_get(params, nk[].k_H), False, context)
+    return model
+
+
+def _nmf_hold(model: PythonObject, fields: PythonObject, connection: Int, mode: PythonObject, words_at: Int,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when components_ is still its view and the connection's provider is
+    the one it was made for; else components_ imported ONCE into a new state (`_nmf_state`), kept, and re-pointed
+    to its view. `words_at`: the transform's current setting words (0: none read, an inverse_transform)."""
+    var nk = nmf_keys()
+    var provider = NMF_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
+    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_components_))]
+    var held = member_held_view(model, provider, context, views, List[Float64]())
+    if held.published:
+        return held^
+    var plan = _nmf_public_plan(model, connection, provider, mode, context)
+    var params = List[Float64](length=XDECOMP_NMF_PARAM_COUNT, fill=-1.0)
+    if words_at != 0:
+        var current = _NMF_WORDS(unsafe_from_address=words_at)
+        for index in range(XDECOMP_NMF_PARAM_COUNT):  # driver-loop: twelve setting words, once per import
+            params[index] = current[index]
+    params[0] = Float64(XDECOMP_KIND_NMF)
+    plan.params = params^
+    var state = _nmf_state(fields, context, plan)
+    var owner = _nmf_pack_views(model, fields, context, plan, state, provider, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def nmf_public_transform(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`NMF.transform(X)`: the solver with H fixed, RUN by the held state with the CURRENT settings (read per call
+    as the old door read them, handed over as the call's parameter words: no import when they change)."""
+    var nk = nmf_keys()
+    var fields = py_fields(model)
+    decomp_check(model, fields, "components_")
+    var admitted = decomp_admit(source, "NMF", context, defer_finite=True)
+    nmf_check_features(admitted.cols, nmf_int(decomp_attr(model, fields, "n_features_in_"), context))  # RUN
+    var options = nmf_validate(fields, context)
+    var seed = nmf_seed(py_item(fields, nk[].k_random_state))
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var connection = nmf_route(model, fields, mode, context, NMF_CAP_FIT, "x_decomp_nmf_fit")
+    # the twelve words on this frame (no heap): [0] kind, [1] [2] unused by a transform
+    var words = InlineArray[Float64, XDECOMP_NMF_PARAM_COUNT](fill=-1.0)
+    words[0] = Float64(XDECOMP_KIND_NMF)
+    var words_at = Int(words.unsafe_ptr())
+    _nmf_settings(fields, seed, options.solver, options.beta, context, _NMF_WORDS(unsafe_from_address=words_at))
+    var held = _nmf_hold(model, fields, connection, mode, words_at, context)
+    var rows = admitted.rows
+    var nc = Int(py=py_get(fields, nk[].k_components_).shape[0])
+    var w = classical_typed_native(nmf_output_shape(rows, nc), "<f4", py_item(context, nk[].k_output_context))
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(admitted.address, rows, admitted.cols)
+    call.dst = MemberMatrix(nmf_address(w, context), rows, nc)
+    call.params = words_at
+    call.param_count = XDECOMP_NMF_PARAM_COUNT
+    call.flags = MEMBER_X_FINITE if admitted.finite else 0
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    lifecycle_admit_fields(fields)
+    _ = words[0]
+    _ = admitted^
+    _ = held.keeper
+    return w
+
+
+def nmf_public_inverse(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`NMF.inverse_transform(W)`: W H, RUN by the held state (the member's inverse with the door's gemm check)."""
+    var nk = nmf_keys()
+    var fields = py_fields(model)
+    decomp_check(model, fields, "components_")
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var connection = nmf_route(model, fields, mode, context, NMF_CAP_INVERSE, "x_decomp_nmf_inverse")
+    var w = decomp_admit(source, "NMF", context)
+    var held = _nmf_hold(model, fields, connection, mode, 0, context)
+    var features = Int(py=py_get(fields, nk[].k_components_).shape[1])
+    var dst = classical_typed_native(nmf_output_shape(w.rows, features), "<f4", py_item(context, nk[].k_output_context))
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(w.address, w.rows, w.cols)
+    call.dst = MemberMatrix(nmf_address(dst, context), w.rows, features)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM, call)
+    _ = w^
+    _ = held.keeper
+    return dst
