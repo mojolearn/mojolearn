@@ -66,19 +66,8 @@ def trees_resident_find(model_key: Int, generation: Int, kind: Int, native: Pyth
     return handle
 
 
-def trees_resident_put_native(model_key: Int, generation: Int, kind: Int, native: PythonObject,
-                              release_entry: NativeDescriptorCall, release_op: Int, handle: Int, var words: List[Int],
-                              var mirrors: List[PythonObject], bytes: Int) raises -> Bool:
-    """Keep `handle` for the model (released by the native table entry
-    `release_entry` called with `release_op` and [handle]). False when it is
-    not kept: the caller releases it after its call."""
-    var kept = trees_run_put(model_key, generation, kind, Int(native._obj_ptr), release_entry, release_op, handle,
-                             words^, _words(mirrors), bytes)
-    if kept:
-        trees_resident_keep(handle, native, mirrors)
-    else:
-        _drain()
-    return kept
+# TOMBSTONE (wave 4h, lane typed-core-L3): `trees_resident_put_native` deleted: no caller (the members own this state).
+# Code recoverable at the parent of the commit that removed it.
 
 
 def trees_resident_ids(objects: List[PythonObject]) -> List[Int]:

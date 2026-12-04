@@ -28,7 +28,6 @@ allocations per fit). The rounds are serial by nature (round t's drop set
 and residuals read round t-1's trees); the per-row work of each round runs
 on the device inside the image's step, fit and add.
 """
-from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.trees_entry_table import TreesEntryKey
 from core.forest_calls import xf_fit_dart, xf_export_sizes, xf_export_into, xf_export_release
@@ -40,9 +39,8 @@ from xtrees.glue_calls import (
     xt_exact_sum, xt_log64, xt_class_counts, xt_class_priors,
 )
 from xtrees.trees_boost_run import boost_dart_cap_check, _sub_seed
-from xtrees.trees_forest_run import forest_export_counts, ForestFit
+from xtrees.trees_forest_run import forest_export_counts
 from bindings.trees_public_inputs_run import TREES_NONFINITE
-from core.entry_table import entry_ref_unresolved
 from core.forest_fit_request import FOREST_ARG_NO_INT
 from bindings.forest_config_run import ForestConfig, forest_request, FOREST_FEATURES_FRACTION
 
@@ -341,27 +339,8 @@ def dart_rounds_run(plan: DartRoundPlan, var member: ForestFitArgs) raises -> Da
     return got^
 
 
-def _copy_words(dst: Int, src: Int, count: Int):
-    if count > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
-                      src=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=src), count=count * 4)
-
-
-def dart_member_into(rounds: DartRounds, member: Int, dst: List[Int]):
-    """PACK helper: member `member`'s six arrays (offsets, colid, quesval,
-    left_child, leaves, leaf values) into the caller's Arrays at `dst`,
-    sized by the member's words."""
-    var node = rounds.word(member, DART_M_NODE_START)
-    var nodes = rounds.word(member, DART_M_NODES)
-    _copy_words(dst[0], Int(rounds.offsets.unsafe_ptr()) + rounds.word(member, DART_M_OFF_START) * 4,
-                rounds.word(member, DART_M_OFF_N))
-    _copy_words(dst[1], Int(rounds.colid.unsafe_ptr()) + node * 4, nodes)
-    _copy_words(dst[2], Int(rounds.quesval.unsafe_ptr()) + node * 4, nodes)
-    _copy_words(dst[3], Int(rounds.left.unsafe_ptr()) + node * 4, nodes)
-    _copy_words(dst[4], Int(rounds.leaves.unsafe_ptr()) + rounds.word(member, DART_M_LEAF_START) * 4,
-                rounds.word(member, DART_M_LEAF_N))
-    _copy_words(dst[5], Int(rounds.values.unsafe_ptr()) + rounds.word(member, DART_M_VAL_START) * 4,
-                rounds.word(member, DART_M_VAL_N))
+# TOMBSTONE (wave 4h, lane typed-core-L3): `dart_member_into` deleted: no caller since the DART fit and predicts run the
+# Dart member (its PACK reads the state's blocks). Code recoverable at the parent of the commit that removed it.
 
 
 @fieldwise_init
@@ -515,9 +494,5 @@ def dart_member_config(shape: DartMemberShape, seed: Int) -> ForestConfig:
     return c^
 
 
-def dart_member_request(shape: DartMemberShape, seed: Int, n: Int, d: Int) raises -> ForestFitArgs:
-    """The first member's fit request (the X, y and trailing words 0; the
-    rows, columns and seed slots are rewritten per member in
-    `dart_rounds_run`)."""
-    return forest_request(dart_member_config(shape, seed), entry_ref_unresolved(), n, d, 0, 0, 0, ForestFit(False),
-                          False)
+# TOMBSTONE (wave 4h, lane typed-core-L3): `dart_member_request` deleted: no caller since the DART fit and predicts run the
+# Dart member (its PACK reads the state's blocks). Code recoverable at the parent of the commit that removed it.

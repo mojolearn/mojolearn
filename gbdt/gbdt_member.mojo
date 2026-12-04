@@ -231,6 +231,16 @@ comptime GB_FLAG_HOST_ADMITTED = 8796093022208
 #: the fit loop's iterations, nanoseconds, recorded]; `call.x` the fit's block (rows x features, the request's
 #: layout), `call.weights` rows x 1 when weighted, `call.value` the resolved learning rate.
 comptime GB_FLAG_FIT_REQUEST = 4398046511104
+#: TEXT FIT REQUEST (wave 4h; FIT): OrderedRMSE's or ExperimentalTwoLevelFeatureFreq's own fit door hands its
+#: typed request (`ordered_rmse_unpack` / `feature_freq_unpack`, unchanged: every check ran there) and the member
+#: runs the door's RUN (`_fit_text_request`): `call.dst` MEMBER_I64 words [which (0 OrderedRMSE, 1 FeatureFreq),
+#: X column-major float32 address, y address, weights address (y's when unweighted), the uint32 extra address
+#: (the order or the source columns), rows, features, weight count, extra count, n_estimators, max_depth,
+#: border_count, random_seed, the learning rate and l2_leaf_reg as the Float64 bit patterns of their Int64]. The
+#: fitted state is the one the door's PACK published (one model dimension, bias 0, no curves), readable by the
+#: booster's predicts. Family-local flag; off (every older caller), nothing changes.
+comptime GB_FLAG_TEXT_FIT_REQUEST = 17592186044416
+comptime _TEXT_FIT_REQUEST_WORDS = 15
 comptime _FIT_REQUEST_WORDS = 14
 comptime _PREDICT_RAW = 0
 comptime _PREDICT_SOFTMAX = 1
@@ -1268,6 +1278,49 @@ def _pairs_words(call: _CallPtr, rows: Int, mut flat: List[UInt32], mut weights:
     for t in range(len(bads)):  # small-loop(tasks): the first task that noted a bad weight
         if bads[t] >= 0:
             raise Error("mojolearn: pairs_weight[" + String(bads[t]) + "] must be a finite nonnegative number")
+
+
+def _fit_text_request[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
+    """GB_FLAG_TEXT_FIT_REQUEST (module flag note): the RUN of OrderedRMSE's / ExperimentalTwoLevelFeatureFreq's
+    own fit door, moved (bindings/trees_public_gbdt_door.mojo `ordered_rmse_fit` / `feature_freq_fit`):
+    `xg_ordered_fit` or `xg_feature_freq_fit` over the door's request words, `xg_importances` on the fit's own
+    column-major X and weights (`_text_fit_importances`), then the state the door's PACK published. The same
+    entries in the same order: no value changes."""
+    _dense(call[].dst, MEMBER_I64, "the text fit request words")
+    if call[].dst.rows * call[].dst.cols < _TEXT_FIT_REQUEST_WORDS:
+        raise Error("member ABI: a Gbdt text fit request carries " + String(_TEXT_FIT_REQUEST_WORDS) + " words")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    var entry = entry_ref_gil_free(call[].route.entry)
+    var feature_freq = w[0] != 0
+    var x = Int(w[1])
+    var rows = Int(w[5])
+    var cols = Int(w[6])
+    var weights = Int(w[3])
+    var n_weights = Int(w[7])
+    var rate = bitcast[DType.float64](w[13])
+    var l2 = bitcast[DType.float64](w[14])
+    var text: String
+    if feature_freq:
+        text = xg_feature_freq_fit(entry, x, Int(w[2]), weights, Int(w[4]), rows, cols, n_weights, Int(w[8]), rate,
+                                   l2, Int(w[12]))
+    else:
+        text = xg_ordered_fit(entry, x, Int(w[2]), weights, Int(w[4]), rows, cols, n_weights, Int(w[9]),
+                              Int(w[10]), Int(w[11]), rate, l2)
+    var imp = xg_importances(entry, text, x, rows, cols, False, weights, n_weights)
+    _clear[I](slot)
+    swap(slot[].imp, imp)
+    slot[].text = text^
+    slot[].learn = List[Float64]()
+    slot[].has_test = False
+    slot[].bias = 0.0
+    slot[].best_iteration = 0
+    slot[].stopped_early = False
+    slot[].features = cols
+    slot[].dim = 1
+    slot[].classes = 0
+    slot[].rate = rate
+    slot[].ordered = False
+    slot[].fitted = True
 
 
 def _fit_request[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -2616,6 +2669,8 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_FIT:
         if (call[].flags & GB_FLAG_FIT_REQUEST) != 0:
             _fit_request[I](slot, call)
+        elif (call[].flags & GB_FLAG_TEXT_FIT_REQUEST) != 0:
+            _fit_text_request[I](slot, call)
         else:
             _fit[I](slot, call)
     elif operation == MEMBER_OP_PREDICT:

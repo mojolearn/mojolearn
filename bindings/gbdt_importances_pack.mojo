@@ -37,9 +37,8 @@ def gbdt_importances_store(fields: PythonObject, values: List[Float32], context:
     py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD), stored)
 
 
-def gbdt_importances_clear(fields: PythonObject) raises:
-    """The unfitted state (a constructor or `set_params` rebuild)."""
-    py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD), PythonObject(None))
+# TOMBSTONE (wave 4h, lane typed-core-L3): `gbdt_importances_clear` deleted: no caller (the members own this state).
+# Code recoverable at the parent of the commit that removed it.
 
 
 def gbdt_importances_read(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:

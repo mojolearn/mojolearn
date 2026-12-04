@@ -39,7 +39,7 @@ from bindings.native_array_storage_admission_door import array_storage_admit
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.py_balanced import py_setattr
 from bindings.trees_public_forest_door import (
-    forest_fit, forest_kind, forest_refresh, forest_capture_mode, forest_config, forest_prediction_engine,
+    forest_kind, forest_refresh, forest_capture_mode, forest_config, forest_prediction_engine,
     forest_effective_mode, forest_dt_random_inner, forest_dt_random_adopt, _target_check, _report_engine, _engine,
     _is_bool, _truthy, _widen,
 )
@@ -50,7 +50,7 @@ from bindings.forest_predict_run import ForestState, FOREST_ROUTE_RESIDENT, fore
 from core.forest_calls import xf_caps
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN
 from core.forest_member_run import (
-    FM_FLAG_FIT_LOOP, FM_FLAG_ONE_CLASS, FM_FLAG_FIT_DST, FM_BLOCK_FIT_LOOP, FM_BLOCK_OOB_SCORE, FM_WORD_IMPORTANCES,
+    FM_FLAG_FIT_LOOP, FM_FLAG_ONE_CLASS, FM_FLAG_FIT_DST, FM_FLAG_TREE_START, FM_BLOCK_FIT_LOOP, FM_BLOCK_OOB_SCORE, FM_WORD_IMPORTANCES,
 )
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_notices import member_notices_take
@@ -94,8 +94,9 @@ def tree_member_state(model: PythonObject, fields: PythonObject, context: Python
 # and score of DecisionTree* (MEMBER_FAMILY_TREE), RandomForest* (MEMBER_FAMILY_FOREST) and ExtraTrees*
 # (MEMBER_FAMILY_EXTRA_TREES) run THESE members. They were `rf_fit` / `et_fit` / `dt_random_fit` and
 # `forest_public_predict` / `forest_predict*` / `forest_score*` of bindings/trees_public_forest_door.mojo and
-# bindings/trees_public_score_door.mojo (recoverable at 980643ae25). Only a tree-ID shard fit (`tree_start`) stays
-# on the door's `forest_fit`.
+# bindings/trees_public_score_door.mojo (recoverable at 980643ae25). A tree-ID shard fit (`tree_start`) runs the
+# same member fit with FM_FLAG_TREE_START (wave 4h: the door's `forest_fit` / `rf_fit` / `et_fit` shard refusals
+# moved in their order; the door is deleted).
 #
 # FIT: the door's own UNPACK, moved, in its order per family (refresh, captured mode, configuration, label
 # encoding, the class_weight / sample_weight rows: `trees_weighted_rows`, `trees_class_rows_only`,
@@ -289,13 +290,11 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
 
 def tree_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`fit` / `_fit_with_tree_start` of a connected forest class (the door's `forest_fit` order): a
-    random-splitter tree fits its inner ExtraTrees estimator on the member; a tree-ID shard fit (`tree_start`)
-    of a RandomForest / ExtraTrees / splitter='best' tree stays on the door's `forest_fit`; every other fit
-    runs the class's forest member."""
+    random-splitter tree fits its inner ExtraTrees estimator on the member; every other fit, a tree-ID shard
+    (`tree_start`, args[4]) of a RandomForest / ExtraTrees / splitter='best' tree included (wave 4h), runs the
+    class's forest member."""
     var kind = forest_kind(model, context)
     var random = _random_splitter(model, kind)
-    if args[4] is not None and not random:
-        return forest_fit(model, args, context)
     # A refit releases the door's kept snapshots of the previous fit now (the explainers' resident route
     # keeps them there), as `forest_fit`.
     trees_resident_forget(model_identity_key(model))
@@ -304,18 +303,22 @@ def tree_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
         # as the door's inner args), adopted.
         var inner = forest_dt_random_inner(model, kind, context)
         var inner_kind = String("et_classifier") if kind.endswith("_classifier") else String("et_regressor")
-        _forest_member_fit(inner, inner_kind, args[0], args[1], args[2], PythonObject(False), context)
+        _forest_member_fit(inner, inner_kind, args[0], args[1], args[2], PythonObject(False), PythonObject(None),
+                           context)
         forest_dt_random_adopt(model, inner)
     else:
-        _forest_member_fit(model, kind, args[0], args[1], args[2], args[3], context)
+        _forest_member_fit(model, kind, args[0], args[1], args[2], args[3], args[4], context)
     _report_engine(model, context)
     return model
 
 
 def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: PythonObject,
-    sample_weight: PythonObject, importances_request: PythonObject, context: PythonObject) raises:
-    """One complete (no shard) fit of `model` on its forest member: `rf_fit` / `et_fit`'s UNPACK in their
-    order, NEW + FIT, the PACK AS VIEWS (see above)."""
+    sample_weight: PythonObject, importances_request: PythonObject, tree_start: PythonObject,
+    context: PythonObject) raises:
+    """One fit of `model` on its forest member: `rf_fit` / `et_fit`'s UNPACK in their order, NEW + FIT, the
+    PACK AS VIEWS (see above). `tree_start` not None: a tree-ID shard (FM_FLAG_TREE_START), with the shard
+    door's refusals where it raised them (the RandomForest auxiliary outputs, a weighted RF regressor)."""
+    var shard = tree_start is not None
     var et = kind.startswith("et_")
     var classifier = kind.endswith("_classifier")
     var importances = False
@@ -378,6 +381,8 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
             var names = Python.tuple("oob_decision_function_", "oob_score_", "feature_importances_")
             for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
                 _ = py_call(fields.pop, names[i], PythonObject(None))
+            if shard and (config.oob_score or importances):
+                raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
         labels_codes = labels.codes
         y_matrix = MemberMatrix(trees_address(labels_codes), labels.n, 1, MEMBER_I32)
     else:
@@ -387,6 +392,11 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
             var names = Python.tuple("oob_prediction_", "oob_score_", "feature_importances_")
             for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
                 _ = py_call(fields.pop, names[i], PythonObject(None))
+            if shard and sample_weight is not None:
+                raise Error("NotImplementedError: sample_weight is not implemented together with oob_score "
+                            + "or a tree-ID shard")
+            if shard and (config.oob_score or importances):
+                raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
         if sample_weight is not None:
             if not et and config.oob_score:
                 raise Error("NotImplementedError: sample_weight is not implemented together with oob_score "
@@ -394,6 +404,11 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
             weights = admit_weight_words(sample_weight, y32.rows, context)
         y_matrix = MemberMatrix(y32.address, y32.rows, 1, MEMBER_F32)
         target = y32^
+    # The shard's first tree ID, read where the shard door built its ForestFit (before X).
+    var start = 0
+    if shard:
+        start = Int(py=tree_start)
+        flags |= FM_FLAG_TREE_START
     # X: the public door's admitted C-order float32 matrix, borrowed (the member makes the column-major copy
     # the door's `_x_for` made where the door's fit read X column-major); the y length check, then its finite
     # test where the image has no device scan and the public door did not test it (`_finite_or_refuse`).
@@ -443,6 +458,8 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
     if weights:
         call.weights = MemberMatrix(weights.value().address, x.rows, 1, MEMBER_F32)
     call.flags = flags
+    if shard:
+        call.value = Float64(start)
     if (flags & FM_FLAG_FIT_DST) != 0:
         call.dst = MemberMatrix(Int(destinations.unsafe_ptr()), 1, 2, MEMBER_I64)
     var notices = List[Float64]()
