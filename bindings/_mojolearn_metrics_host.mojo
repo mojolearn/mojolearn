@@ -429,8 +429,10 @@ def root_mean_squared_error_binding(
     return _regression_error_entry(y_true_addr, y_pred_addr, params, False, True)
 
 
-def roc_auc_score_binding(
-    true_addr: PythonObject, score_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
+# TOMBSTONE: the by-name `roc_auc_score` / `precision_recall_curve` exports (made unnecessary: the ranking door calls CLUSTER_OP_ROC_AUC / CLUSTER_OP_PR_CURVE of the label table) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1a58f2b4b4.
+# Restore: git show 1a58f2b4b4:bindings/_mojolearn_metrics_host.mojo
+
+
 ) raises -> PythonObject:
     """Binary ROC AUC on the host. `params`: `0 n`; one float32 written."""
     _want(String("roc_auc_score"), params, 1)
@@ -446,9 +448,6 @@ def roc_auc_score_binding(
     return PythonObject(1)
 
 
-def precision_recall_curve_binding(
-    true_addr: PythonObject, score_addr: PythonObject, precision_addr: PythonObject,
-    recall_addr: PythonObject, threshold_addr: PythonObject, params: PythonObject,
 ) raises -> PythonObject:
     """Binary PR curve on the host. `params`: `0 n`; writes `m + 1`
     precisions and recalls and `m` thresholds, returns `m`."""
@@ -632,8 +631,6 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[mean_squared_error_binding]("mean_squared_error")
         module.def_function[mean_absolute_error_binding]("mean_absolute_error")
         module.def_function[root_mean_squared_error_binding]("root_mean_squared_error")
-        module.def_function[roc_auc_score_binding]("roc_auc_score")
-        module.def_function[precision_recall_curve_binding]("precision_recall_curve")
         module.def_function[log_loss_binding]("log_loss")
         module.def_function[confusion_matrix_binding]("confusion_matrix")
         module.def_function[precision_recall_fscore_binding]("precision_recall_fscore")

@@ -46,7 +46,7 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
 from metrics.metrics_loads_run import _f32_ptr, _i32_ptr, _load_i32, _load_f32
 from metrics.mojolearn_metrics_run import (
-    precision_recall_curve_run, confusion_matrix_run,
+    confusion_matrix_run,
 )
 from std.os import abort
 from std.python import Python, PythonObject
@@ -93,7 +93,6 @@ from metrics.estimator import (
     kl_divergence_host,
     mutual_info_score_host,
     log_loss_host,
-    binary_ranking_host,
     precision_recall_fscore_host,
     rand_score_host,
     trustworthiness_host,
@@ -360,34 +359,8 @@ def regression_error_binding[absolute: Bool = False, root: Bool = False](
     return PythonObject(Float64(result))
 
 
-def roc_auc_score_binding(true_addr: PythonObject, score_addr: PythonObject, out_addr: PythonObject, params: PythonObject) raises -> PythonObject:
-    _want(String("roc_auc_score"),params,1)
-    var n = Int(py=params[0])
-    if n <= 0 or n > 2147483647:
-        raise Error("roc_auc_score: invalid n")
-    var y = _load_i32(Int(py=true_addr),n)
-    var scores = _load_f32(Int(py=score_addr),n)
-    var output = _f32_ptr(Int(py=out_addr))
-    with GILReleased(Python()):
-        var result = binary_ranking_host[False](y,scores,n)
-        output.unsafe_store(0,result[0][0])
-    return PythonObject(1)
-
-
-def precision_recall_curve_binding(true_addr: PythonObject, score_addr: PythonObject, precision_addr: PythonObject, recall_addr: PythonObject, threshold_addr: PythonObject, params: PythonObject) raises -> PythonObject:
-    _want(String("precision_recall_curve"),params,1)
-    var n = Int(py=params[0])
-    if n <= 0 or n > 2147483647:
-        raise Error("precision_recall_curve: invalid n")
-    var y = _load_i32(Int(py=true_addr),n)
-    var scores = _load_f32(Int(py=score_addr),n)
-    var precision = _f32_ptr(Int(py=precision_addr))
-    var recall = _f32_ptr(Int(py=recall_addr))
-    var thresholds = _f32_ptr(Int(py=threshold_addr))
-    var m = 0
-    with GILReleased(Python()):
-        m = precision_recall_curve_run(y, scores, n, precision, recall, thresholds)
-    return PythonObject(m)
+# TOMBSTONE: the by-name `roc_auc_score` / `precision_recall_curve` exports (made unnecessary: the ranking door calls CLUSTER_OP_ROC_AUC / CLUSTER_OP_PR_CURVE of the label table) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1a58f2b4b4.
+# Restore: git show 1a58f2b4b4:bindings/_mojolearn_metrics.mojo
 
 
 def log_loss_binding(
@@ -688,8 +661,6 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[v_measure_score_binding]("v_measure_score")
         m.def_function[homogeneity_completeness_v_measure_binding]("homogeneity_completeness_v_measure")
         m.def_function[r2_score_binding]("r2_score")
-        m.def_function[roc_auc_score_binding]("roc_auc_score")
-        m.def_function[precision_recall_curve_binding]("precision_recall_curve")
         m.def_function[log_loss_binding]("log_loss")
         m.def_function[confusion_matrix_binding]("confusion_matrix")
         m.def_function[precision_recall_fscore_binding]("precision_recall_fscore")

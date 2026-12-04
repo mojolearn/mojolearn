@@ -37,6 +37,9 @@ CLUSTER_OP_ENTROPY (wave 4f): a [labels (n int32), 0, result (one float64)], p [
 CLUSTER_OP_KL_DIVERGENCE: a [P (n float32), Q (n float32), result], p [n, 0, 0]: the float32 answer widened.
 CLUSTER_OP_TRUSTWORTHINESS: a [X (n x m float32), X_embedded (n x d float32), result],
   p [n, m, d, n_neighbors, batch_size].
+CLUSTER_OP_ROC_AUC: a [flags (n int32 0/1), scores (n float32), out (one float32)], p [n, 0, 0]; answers 1.
+CLUSTER_OP_PR_CURVE: a [flags, scores, precision (n + 1 float32), recall (n + 1), thresholds (n)], p [n, 0, 0];
+  answers m (m + 1 precisions and recalls, m thresholds written).
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
@@ -58,7 +61,10 @@ comptime CLUSTER_OP_SILHOUETTE = 8
 comptime CLUSTER_OP_ENTROPY = 9
 comptime CLUSTER_OP_KL_DIVERGENCE = 10
 comptime CLUSTER_OP_TRUSTWORTHINESS = 11
-comptime CLUSTER_OPERATION_COUNT = 12
+# lane typed-core-L8 wave 4f: binary roc_auc_score and precision_recall_curve's host-input route.
+comptime CLUSTER_OP_ROC_AUC = 12
+comptime CLUSTER_OP_PR_CURVE = 13
+comptime CLUSTER_OPERATION_COUNT = 14
 
 comptime ClusterWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime ClusterFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -74,6 +80,8 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         raise Error("metrics cluster ops: unknown operation " + String(operation))
     var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
     var ints = 5 if operation == CLUSTER_OP_TRUSTWORTHINESS else spans
+    if operation == CLUSTER_OP_PR_CURVE:
+        spans = 5
     if na != spans or np != ints or nf != 1 or not aa or not pp or not ff:
         raise Error("metrics cluster ops: request spans differ from operation " + String(operation))
 
@@ -242,3 +250,22 @@ def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, 
     var answer = value[0]
     _ = value
     return answer
+
+
+def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int, dst: Int) raises:
+    """THE TYPED RUN of CLUSTER_OP_ROC_AUC: the float32 AUC at `dst` (lane typed-core-L8 wave 4f; the bindings'
+    by-name `roc_auc_score` export)."""
+    var a: Array[Int, 3] = [flags, scores, dst]
+    var p: Array[Int, 3] = [n, 0, 0]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_ROC_AUC, a, p, f)
+
+
+def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, precision: Int, recall: Int,
+                         thresholds: Int) raises -> Int:
+    """THE TYPED RUN of CLUSTER_OP_PR_CURVE: m, the threshold count (lane typed-core-L8 wave 4f; the bindings'
+    by-name `precision_recall_curve` export)."""
+    var a: Array[Int, 5] = [flags, scores, precision, recall, thresholds]
+    var p: Array[Int, 3] = [n, 0, 0]
+    var f: Array[Float64, 1] = [0.0]
+    return entry_ref_call(entry, CLUSTER_OP_PR_CURVE, a, p, f)

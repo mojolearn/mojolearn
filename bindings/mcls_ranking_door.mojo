@@ -49,7 +49,19 @@ from bindings.mcls_common_unpack import (
 from bindings.metrics_program_door import MetricDoorProg, metric_door_run, metric_route_open
 from bindings.mcls_ranking_run import McAuc, RocMicro, mc_fold_auc_value, roc_ovr_micro_run_slot
 from std.python._cpython import GILReleased
-from bindings.metrics_program_pack import metric_arena_array
+from bindings.metrics_program_pack import metric_arena_array, metric_sized_store_f32, metric_prefix_typed
+from bindings.native_array_storage_door import native_array_unfilled
+from bindings.native_buffer_address_unpack import native_buffer_address
+from core.metrics_cluster_table import cluster_ops_entry, cluster_roc_auc_run, cluster_pr_curve_run
+from core.entry_table import EntryRef
+
+
+def _ranking_entry(binding: PythonObject) raises -> EntryRef:
+    """UNPACK: the metrics image's label table entry (core/metrics_cluster_table.mojo), from the key the image
+    published (`metrics_cluster_key = (mode, vendor)`), once per call (lane typed-core-L8 wave 4f; as
+    bindings/mcls_cluster_door.mojo `_cluster_entry`)."""
+    var key = binding.metrics_cluster_key
+    return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
 from bindings.mcls_ranking_run import (
     _CF_OUT, _CF_CHUNK, _OVO_WORDS, _RANK_ROW_SUM, _RANK_CURVE_SCORE, _RANK_AVERAGE, _RANK_OVO_MASK, _RANK_OVO_PAIR,
     _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS, mc_fold_stages, mc_stage_average, mc_roc_binary_stages, mc_roc_ovr_stages,
@@ -57,7 +69,6 @@ from bindings.mcls_ranking_run import (
 )
 from bindings.mcls_classify_door import mc_targets, mc_pos_label, mc_binary_sets
 from core.host_finite_scan import host_all_finite_f32
-from core.mcls_impl import mcls_copy_words
 from checks.numerics import pinned_mul_f64
 
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
@@ -441,8 +452,15 @@ def _roc_auc(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if device:
         return family_call(mc_b().float, device.value())
     var result = family_array(Python.tuple(1), "<f4", context)
-    _ = family_call(mc_entry(args[0], "roc_auc_score"), classical_address(encoded), classical_address(scores),
-                    classical_address(result), Python.list(PythonObject(true.n)))
+    # UNPACK -> CLUSTER_OP_ROC_AUC of the label table, GIL released (lane typed-core-L8 wave 4f; was the by-name
+    # `roc_auc_score` export with a params list)
+    var entry = _ranking_entry(args[0])
+    var fa = Int(py=classical_address(encoded))
+    var sa = Int(py=classical_address(scores))
+    var ra = Int(py=classical_address(result))
+    var count = true.n
+    with GILReleased(Python()):
+        cluster_roc_auc_run(entry, fa, sa, count, ra)
     _ = encoded  # keep the Python object alive through the native call above
     _ = scores  # keep the Python object alive through the native call above
     _ = result  # keep the Python object alive through the native call above
@@ -535,12 +553,14 @@ def _pr_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
         if true.kind != String(pos[1]):
             raise Error("pos_label must use the same type as y_true")
         positive = pos[0]
-    var precision = family_array(Python.tuple(n + 1), "<f4", context)
-    var recall = family_array(Python.tuple(n + 1), "<f4", context)
-    var thresholds = family_array(Python.tuple(n), "<f4", context)
+    # Sized outputs (lane typed-core-L8 wave 4f): float32 stores of the bounds, written once by the entry and cut in
+    # place to their counts below (were zero-filled bound arrays copied into new exact arrays: two copies).
+    var precision = metric_sized_store_f32(n + 1)
+    var recall = metric_sized_store_f32(n + 1)
+    var thresholds = metric_sized_store_f32(n)
     var curve_ints: List[Int] = [n]
-    var curve_outs: List[Int] = [Int(py=classical_address(precision)), Int(py=classical_address(recall)),
-                                 Int(py=classical_address(thresholds))]
+    var curve_outs: List[Int] = [native_buffer_address(precision), native_buffer_address(recall),
+                                 native_buffer_address(thresholds)]
     var encoded = PythonObject(None)
     var device = Optional[PythonObject]()
     if dev.live():
@@ -557,9 +577,17 @@ def _pr_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if device:
         size = mc_int(device.value())
     else:
-        size = mc_int(family_call(mc_entry(args[0], "precision_recall_curve"), classical_address(encoded),
-                                  classical_address(scores), classical_address(precision), classical_address(recall),
-                                  classical_address(thresholds), Python.list(PythonObject(n))))
+        # UNPACK -> CLUSTER_OP_PR_CURVE of the label table, GIL released (lane typed-core-L8 wave 4f; was the by-name
+        # `precision_recall_curve` export with a params list)
+        var entry = _ranking_entry(args[0])
+        var fa = Int(py=classical_address(encoded))
+        var sa = Int(py=classical_address(scores))
+        var pa = native_buffer_address(precision)
+        var ra = native_buffer_address(recall)
+        var ta = native_buffer_address(thresholds)
+        size = 0
+        with GILReleased(Python()):
+            size = cluster_pr_curve_run(entry, fa, sa, n, pa, ra, ta)
     _ = encoded  # keep the Python object alive through the native call above
     _ = recall  # keep the Python object alive through the native call above
     _ = precision  # keep the Python object alive through the native call above
@@ -574,37 +602,13 @@ def _pr_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = precision  # keep the Python object alive through the native calls above
     if not mc_in(positive, classes):
         mc_warn("No positive class found in y_true; recall is set to one for all thresholds.", mc_b().UserWarning, context)
-    # `precision[:size + 1].copy()`, `recall[:size + 1].copy()`, `thresholds[:size].copy()`
-    var p_out = family_array(Python.tuple(size + 1), "<f4", context)
-    _ = thresholds  # keep the Python object alive through the native call above
-    _ = recall  # keep the Python object alive through the native call above
-    _ = precision  # keep the Python object alive through the native call above
-    var r_out = family_array(Python.tuple(size + 1), "<f4", context)
-    _ = thresholds  # keep the Python object alive through the native call above
-    _ = recall  # keep the Python object alive through the native call above
-    _ = precision  # keep the Python object alive through the native call above
-    var t_out = family_array(Python.tuple(size), "<f4", context)
-    _ = thresholds  # keep the Python object alive through the native call above
-    _ = recall  # keep the Python object alive through the native call above
-    _ = precision  # keep the Python object alive through the native call above
-    mcls_copy_words(Int(py=classical_address(precision)), Int(py=classical_address(p_out)), size + 1)
-    _ = p_out  # keep the Python object alive through the native call above
-    _ = thresholds  # keep the Python object alive through the native call above
-    _ = recall  # keep the Python object alive through the native call above
-    _ = precision  # keep the Python object alive through the native call above
-    mcls_copy_words(Int(py=classical_address(recall)), Int(py=classical_address(r_out)), size + 1)
-    _ = r_out  # keep the Python object alive through the native call above
-    _ = thresholds  # keep the Python object alive through the native call above
-    _ = recall  # keep the Python object alive through the native call above
-    _ = precision  # keep the Python object alive through the native call above
-    mcls_copy_words(Int(py=classical_address(thresholds)), Int(py=classical_address(t_out)), size)
-    _ = t_out  # keep the Python object alive through the native call above
-    _ = thresholds  # keep the Python object alive through the native call above
-    _ = recall  # keep the Python object alive through the native call above
-    _ = precision  # keep the Python object alive through the native call above
-    _ = precision^
-    _ = recall^
-    _ = thresholds^
+    # `precision[:size + 1].copy()`, `recall[:size + 1].copy()`, `thresholds[:size].copy()`: each store cut in place
+    # to its count and wrapped (the entry's write is the only copy).
+    var empty = native_array_unfilled("f", 0)
+    var p_out = metric_prefix_typed(precision, n + 1, size + 1, 4, "<f4", empty, context)
+    var r_out = metric_prefix_typed(recall, n + 1, size + 1, 4, "<f4", empty, context)
+    var t_out = metric_prefix_typed(thresholds, n, size, 4, "<f4", empty, context)
+    _ = empty^
     return Python.tuple(p_out, r_out, t_out)
 
 

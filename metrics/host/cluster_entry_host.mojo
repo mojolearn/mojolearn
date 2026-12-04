@@ -17,17 +17,18 @@ from core.shared_slot import SharedSlot
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
-    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS,
+    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS, CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE,
     ClusterWordPtr, ClusterFloatPtr, cluster_ops_check_spans,
 )
 from metrics.host.metrics_oracle import (
     host_adjusted_rand_score, host_fowlkes_mallows, host_homogeneity_score, host_mutual_info_ptr, host_v_measure,
 )
 from metrics.host.classification_oracle import host_rand_score, host_kl_divergence, host_trustworthiness
+from metrics.host.metrics_host_entries_impl import binary_ranking_checked
 from metrics.host.metrics_oracle import host_entropy_ptr
 from metrics.label_pair_admission import metrics_check_float_pair
 from metrics.label_pair_admission import metrics_check_pair as _check_pair, metrics_check_range as _check_range
-from metrics.mojolearn_metrics_host_run import homogeneity_completeness_v_measure_run, silhouette_run
+from metrics.mojolearn_metrics_host_run import homogeneity_completeness_v_measure_run, silhouette_run, precision_recall_curve_run
 
 
 def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int, lower_word: Int, upper_word: Int,
@@ -103,6 +104,21 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var mean = metrics_silhouette_host_run(a[0], a[1], p[0], p[1], p[2], p[3], a[2])
             ClusterFloatPtr(unsafe_from_address=a[3])[] = Float64(mean)
             r[] = 1
+            return 0
+        if operation == CLUSTER_OP_ROC_AUC or operation == CLUSTER_OP_PR_CURVE:
+            # lane typed-core-L8 wave 4f: the bodies of the former `roc_auc_score` / `precision_recall_curve` exports.
+            var n = p[0]
+            if n <= 0 or n > 2147483647:
+                raise Error(("roc_auc_score" if operation == CLUSTER_OP_ROC_AUC else "precision_recall_curve")
+                            + ": invalid n")
+            var y = read_i32(a[0], n)
+            var scores = read_f32(a[1], n)
+            if operation == CLUSTER_OP_ROC_AUC:
+                var result = binary_ranking_checked(y, scores, n, False)
+                f32_ptr(a[2])[0] = result[0][0]
+                r[] = 1
+            else:
+                r[] = precision_recall_curve_run(y, scores, n, f32_ptr(a[2]), f32_ptr(a[3]), f32_ptr(a[4]))
             return 0
         if operation == CLUSTER_OP_ENTROPY:
             # lane typed-core-L8 wave 4f: the body of bindings/_mojolearn_metrics_host.mojo's former `entropy` export.
