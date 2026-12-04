@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""The trees family against its pinned scikit-learn fixtures (lane oracle-G2b, 2026-12-04).
+
+`DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`: one file each
+under checks/oracle_fixtures/trees/ (written once, offline, by tools/oracle/gen_trees.py, which says why the trees
+are the same: fewer than 128 rows, every node's best partition clear, the query rows off every node's gap). A case
+fits on the host image the way the door does (`py2mojo_forest_fits.rf_fit`: `_rf_config`, `forest_request`,
+`_rf_fit_forest`) and predicts on the STRICT route (`sequential`) or, with GROVES, the RESIDENT route
+(`parallel_groves`). The cases are independent fits across the host cores (`check_cases`), each with its own
+parallel builder.
+
+    pixi run mojo run -I . checks/native_tests/oracle_trees.mojo
+"""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, require
+from checks.native_tests.oracle_fixture import (
+    OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
+)
+from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, INT32_MAX
+from bindings.forest_config_run import FOREST_FEATURES_ALL
+
+#: One file per public name of the family covered here.
+comptime TREES_ORACLE_FILES = 4
+
+
+def _run(c: OracleCase) raises -> List[List[Float64]]:
+    if c.op != "TREE_FIT":
+        raise Error("unknown trees operation " + c.op)
+    var classifier = c.word("CLASSIFIER", 1) != 0
+    var n = c.word("N", 1)
+    var d = c.word("D", 1)
+    var k = c.word("K", 0)
+    var depth = c.word("DEPTH", 0)
+    var nt = c.word("NT", 1)
+    var spec: RfSpec
+    if c.word("FOREST", 0) != 0:
+        spec = RfSpec(classifier, c.word("TREES", 1), 0)
+        spec.bootstrap = False
+        spec.features = FOREST_FEATURES_ALL
+        spec.max_depth = depth if depth > 0 else INT32_MAX
+    else:
+        spec = RfSpec.decision_tree(classifier, depth if depth > 0 else INT32_MAX)
+    spec.criterion = c.word("CRIT", 0)
+    var x = c.ins[0].words.copy()
+    var y = c.ins[1].words.copy()
+    var q = c.ins[3].words.copy()
+    var weights = List[Float32]()
+    if c.word("WEIGHTED", 0) != 0:
+        weights = c.ins[2].words.copy()
+    var codes = List[Int32]()
+    var targets = List[Float32]()
+    if classifier:
+        codes = List[Int32](length=n, fill=Int32(0))
+        for i in range(n):  # driver-loop: over the fixture rows (the class codes as the door's int32 words)
+            codes[i] = Int32(Int(y[i]))
+    else:
+        targets = y.copy()
+    var forest = rf_fit(spec, x, n, d, codes, targets, k, weights)
+    var got = predict(forest, q, nt, c.word("GROVES", 0) != 0)
+    var res = List[List[Float64]]()
+    res.append(widen(got))
+    _ = x^
+    _ = q^
+    return res^
+
+
+def _run_case(c: OracleCase) raises:
+    var results = List[List[Float64]]()
+    try:
+        results = _run(c)
+    except e:
+        oracle_refused(c, String(e))
+        return
+    oracle_answered(c)
+    if len(c.outs) > len(results):
+        raise Error(c.label() + ": " + String(len(c.outs)) + " output slots, the call gives " + String(len(results)))
+    for o in range(len(c.outs)):  # small-loop(the case's output slots)
+        oracle_check_out(c, o, results[o])
+
+
+def _trees_file(unit: Int) raises:
+    var paths = oracle_index("trees")
+    var fx = oracle_read(paths[unit], "trees")
+    var failures = String("")
+    for k in range(len(fx.cases)):  # driver-loop: over one endpoint's cases
+        try:
+            _run_case(fx.cases[k])
+        except e:
+            failures += "\n      " + String(e)
+    if failures.byte_length() > 0:
+        raise Error(fx.endpoint + " (" + fx.reference + "):" + failures)
+
+
+def test_trees_oracle() raises:
+    var n = len(oracle_index("trees"))
+    require(n == TREES_ORACLE_FILES, "checks/oracle_fixtures/trees/INDEX lists " + String(n) + " files, expected "
+            + String(TREES_ORACLE_FILES))
+    check_cases("trees oracle", n, _trees_file)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
