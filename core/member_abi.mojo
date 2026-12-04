@@ -310,6 +310,11 @@ comptime MEMBER_X_UNTESTED = 4
 #: that door's entry did. 0 (the default, every other caller): the kind
 #: tests X as before.
 comptime MEMBER_X_TESTED = 8
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_SCORE to a `MEMBER_CAN_TEST_ROWS`
+#: kind: the caller's admission already tested the host sample weights'
+#: words (the estimator's public door's weight admission), so the kind
+#: skips its own host scan of them. 0 (the default): the kind scans as before.
+comptime MEMBER_WEIGHTS_TESTED = 16
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
