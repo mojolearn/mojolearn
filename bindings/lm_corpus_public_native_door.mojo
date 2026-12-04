@@ -12,7 +12,8 @@ from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import (native_error_raise, ERR_PENDING, ERR_KEY, ERR_OVERFLOW, ERR_STOP_ITERATION, ERR_TYPE,
+                                     ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_FILE_NOT_FOUND)
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.lm_corpus_metadata_door import (corpus_context, corpus_connect, corpus_int, corpus_dict,
@@ -37,7 +38,7 @@ from tokenizer.impl.tokenizer_host_shell_impl import BpeHandle
 from core.lm_batch_run import LmBatchRequest, lm_batch_dims, lm_batch_run, lm_batch_steps_run
 from bindings.native_json_door import native_json_parse
 from core.sha256 import sha256_hex_addr
-from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
+from bindings.optimizer_public_words_unpack import optimizer_python_error
 from bindings.parallel_byte_native_door import parallel_byte_shard_words, parallel_byte_step_shards
 from bindings.py_keys import py_op_code
 from bindings.lm_keys_unpack import (
@@ -69,7 +70,7 @@ from bindings.py_balanced import py_item
 def _prefix(value: PythonObject) raises -> String:
     if py_type(value) is not builtin_types()[].t_str:
         raise Error("TypeError: corpus fingerprints require ordinary strings")
-    return String(value[py_call(native_loaded_module("builtins").slice, 0, 16)])
+    return String(value[py_call(builtin_types()[].t_slice, 0, 16)])
 
 
 def _positive(value: PythonObject, name: String) raises -> Int:
@@ -94,13 +95,13 @@ def _default_cache() raises -> String:
 def _ranges_unpack(value: PythonObject) raises -> List[CorpusRange]:
     """UNPACK: the named byte ranges of the private tokenize step, in the
     dictionary's order."""
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     corpus_dict(value)
     var result = List[CorpusRange]()
-    var keys = py_call(bi.list, value.keys())
+    var keys = py_call(bi[].t_list, value.keys())
     for i in range(len(keys)):  # driver-loop: declared train/validation/test boundaries
         var span = value[keys[i]]
-        if py_type(span) is not bi.list and py_type(span) is not bi.tuple:
+        if py_type(span) is not bi[].t_list and py_type(span) is not bi[].t_tuple:
             raise Error("TypeError: corpus ranges require ordinary offset pairs")
         if len(span) != 2:
             raise Error("ValueError: corpus ranges require two offsets")
@@ -223,8 +224,8 @@ def _batch_method(owner: PythonObject, fields: PythonObject, context: PythonObje
     var nk = lm_keys()
     if py_contains(fields, nk[].k_ids):
         raise Error("TypeError: native prefetch cannot call an overridden Python ids method; request batches with the native ids operation")
-    var bi = native_loaded_module("builtins")
-    var ancestry = py_call(py_item(bi.type.__dict__, nk[].k___mro__).__get__, py_type(owner))
+    var bi = builtin_types()
+    var ancestry = py_call(py_item(bi[].t_type.__dict__, nk[].k___mro__).__get__, py_type(owner))
     for i in range(len(ancestry)):  # small-loop(pinned public batch operation ancestry)
         var namespace = _class_fields(ancestry[i])
         if py_contains(namespace, nk[].k_ids):
@@ -238,10 +239,10 @@ def _batch_verified(verified: PythonObject, token_file: String, size: Int, pinne
     # A verdict carried from prepare (N174) is used only for the same token
     # file, at the same size, against the manifest just read, and only in the
     # exact form prepare stored; anything else is verified afresh.
-    var bi = native_loaded_module("builtins")
-    if py_type(verified) is not bi.tuple or len(verified) != 4:
+    var bi = builtin_types()
+    if py_type(verified) is not bi[].t_tuple or len(verified) != 4:
         return False
-    if py_type(verified[0]) is not bi.str or py_type(verified[1]) is not bi.int or py_type(verified[2]) is not bi.str:
+    if py_type(verified[0]) is not bi[].t_str or py_type(verified[1]) is not bi[].t_int or py_type(verified[2]) is not bi[].t_str:
         return False
     if String(py=verified[0]) != token_file or Int(py=verified[1]) != size:
         return False
@@ -358,8 +359,8 @@ def _batch_parallel_step(owner: PythonObject, trainer: PythonObject, steps_value
     # the session copies at its start: no per-shard Python crossing by
     # operation name, no per-shard Array, and no second admission of the
     # ids by the trainer (it was ids() per shard, then train_step).
-    var bi = native_loaded_module("builtins")
-    if py_type(steps_value) is not bi.list and py_type(steps_value) is not bi.tuple:
+    var bi = builtin_types()
+    if py_type(steps_value) is not bi[].t_list and py_type(steps_value) is not bi[].t_tuple:
         raise Error("TypeError: steps must be a list or tuple of step indices")
     var words = parallel_byte_shard_words(trainer)
     var count = words[0]
@@ -491,31 +492,31 @@ def _batch_schedule(owner: PythonObject, extra: PythonObject, context: PythonObj
 
 def _expected_vocabulary(input: PythonObject) raises -> PythonObject:
     var nk = lm_keys()
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var model = input
-    if py_type(model) is not bi.dict:
+    if py_type(model) is not bi[].t_dict:
         # A trainer is a passive source of stored schedule metadata. Never
         # call its getter, __getattr__, descriptor, or schedule method.
-        var ancestry = py_call(py_item(bi.type.__dict__, nk[].k___mro__).__get__, py_type(model))
+        var ancestry = py_call(py_item(bi[].t_type.__dict__, nk[].k___mro__).__get__, py_type(model))
         for i in range(len(ancestry)):  # driver-loop: raw trainer schedule descriptor admission
             var namespace = _class_fields(ancestry[i])
             if py_contains(namespace, nk[].k_data_schedule):
                 var member = py_item(namespace, nk[].k_data_schedule)
-                var bases = py_call(py_item(bi.type.__dict__, nk[].k___mro__).__get__, py_type(member))
+                var bases = py_call(py_item(bi[].t_type.__dict__, nk[].k___mro__).__get__, py_type(member))
                 for j in range(len(bases)):  # small-loop(descriptor protocol ancestry)
                     if py_contains(_class_fields(bases[j]), nk[].k___get__):
                         raise Error("TypeError: vocabulary checks require a stored data_schedule or an explicit checkpoint/schedule dictionary")
         var fields = _fields(model)
         model = py_get(fields, nk[].k_data_schedule)
-    if model is None or py_type(model) is not bi.dict:
+    if model is None or py_type(model) is not bi[].t_dict:
         return PythonObject(None)
     corpus_dict(model)
     var nested = py_get(model, nk[].k_data_schedule)
-    if nested is not None and py_type(nested) is bi.dict:
+    if nested is not None and py_type(nested) is bi[].t_dict:
         model = nested
         corpus_dict(model)
     var vocabulary = py_get(model, nk[].k_vocabulary)
-    if vocabulary is not None and py_type(vocabulary) is bi.dict:
+    if vocabulary is not None and py_type(vocabulary) is bi[].t_dict:
         corpus_dict(vocabulary)
         if py_contains(vocabulary, nk[].k_sha256):
             return corpus_plain(vocabulary)
@@ -656,33 +657,19 @@ def lm_corpus_public_call(name: PythonObject, args: PythonObject) raises -> Pyth
 def lm_corpus_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var args = PythonObject(from_borrowed=args_ptr)
-        var bi = native_loaded_module("builtins")
-        if py_type(args) is not bi.tuple or len(args) != 2 or py_type(args[0]) is not bi.str:
+        var bi = builtin_types()
+        if py_type(args) is not bi[].t_tuple or len(args) != 2 or py_type(args[0]) is not bi[].t_str:
             raise Error("TypeError: corpus public binding requires an operation string and argument tuple")
         var result = lm_corpus_public_call(args[0], args[1])
         return result.steal_data()
     except error:
         var message = String(error)
-        if message == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
         if message.startswith(CORPUS_OS_ERROR):
-            # PACK of a native file failure: OSError(errno, strerror, path).
+            # PACK of a native file failure: OSError(errno, strerror, path). "OSError[" is no B3 prefix and is not
+            # PYTHON_ERROR_PENDING, so testing it before the ladder's pending rung keeps the old order's verdicts.
             try:
                 return optimizer_python_error(corpus_os_error_pending(message))
             except:
                 return raise_python_exception(Error(message), ExceptionType("PyExc_OSError"))
-        if message.startswith("KeyError:"):
-            return raise_python_exception(error_without_class(error, "KeyError"), ExceptionType("PyExc_KeyError"))
-        if message.startswith("OverflowError:"):
-            return raise_python_exception(error_without_class(error, "OverflowError"), ExceptionType("PyExc_OverflowError"))
-        if message.startswith("StopIteration:"):
-            return raise_python_exception(error_without_class(error, "StopIteration"), ExceptionType("PyExc_StopIteration"))
-        if message.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if message.startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if message.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if message.startswith("FileNotFoundError:"):
-            return raise_python_exception(error_without_class(error, "FileNotFoundError"), ExceptionType("PyExc_FileNotFoundError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_PENDING | ERR_KEY | ERR_OVERFLOW | ERR_STOP_ITERATION | ERR_TYPE
+                                  | ERR_NOT_IMPLEMENTED | ERR_RUNTIME | ERR_FILE_NOT_FOUND)

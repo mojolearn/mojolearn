@@ -17,11 +17,11 @@ float32 for every training op; int8 codes and int15 planes, int32 row exponents 
 conversions.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_fields, py_get, py_item, py_setitem
 from bindings.optimizer_device_array_door import device_entries, device_shape, device_allocate, device_set, shape_count
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.linalg_keys_unpack import linalg_keys
-from bindings.native_loaded_module_door import native_loaded_module
 from core.function_device import FunctionDevice
 from core.device_route import DEVICE_CPU
 from core.train_dev_pool import TRAIN_DEV_F32, train_dev_itemsize, train_dev_words
@@ -46,7 +46,7 @@ def lin_any_device_array(args: PythonObject, first: Int, stop: Int, held: Python
     if held is None:
         return False
     var cls = held[0]
-    var tuple_type = native_loaded_module("builtins").tuple if tuple_len > 0 else PythonObject(None)
+    var tuple_type = builtin_types()[].t_tuple if tuple_len > 0 else PythonObject(None)
     for i in range(first, stop):  # driver-loop: over the call's public arguments (at most seven)
         var kind = py_type(args[i])
         if kind is cls:

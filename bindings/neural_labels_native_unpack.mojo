@@ -4,12 +4,12 @@
 from std.memory import unsafe_memcpy
 from std.sys import size_of
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, ExternalFunction
 from std.ffi import c_int
 from bindings.py_balanced import py_call, py_type
 from bindings.py_cpython_table import cpython_table
 from core.borrowed_buffer import BorrowedBufferLayout
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.sequential_admission_door import sequential_admit_value, SequentialValueAdmitter
 from bindings.sequential_arrays_door import sequential_array
@@ -40,12 +40,12 @@ def _item(layout: BorrowedBufferLayout, i: Int) -> Int:
 
 
 def _flat(source: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var result = Python.list()
-    if py_type(source) is b.list or py_type(source) is b.tuple:
+    if py_type(source) is b[].t_list or py_type(source) is b[].t_tuple:
         # One native list copy of the exact sequence (its items are the same
         # objects), not one bound append call per label.
-        return py_call(b.list, source)
+        return py_call(b[].t_list, source)
     if py_type(source) is not context["ndarray"]:
         raise Error("TypeError: labels require a native numeric buffer or a text sequence")
     var dtype = source.dtype

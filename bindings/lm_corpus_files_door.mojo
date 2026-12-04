@@ -14,6 +14,7 @@ RUN file: this door holds no posix entry, no user-database entry, no JSON
 quoting entry and no clock entry any more.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_json_door import native_path
@@ -47,11 +48,11 @@ def corpus_files_initialize() raises:
     var s = CORPUS_FILES.get_or_create_ptr()
     if s[].path_slots is not None:
         return
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var cls = Python.import_module("pathlib").PosixPath
     var slots = Python.dict()
     var member = native_loaded_module("types").MemberDescriptorType
-    var mro = py_call(py_item(bi.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(bi[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     for i in range(len(mro)):  # small-loop(import-time native path storage ancestry)
         var row = _class_fields(mro[i])
         for name in ["_raw_paths", "_drv", "_root", "_parts"]:  # small-loop(supported CPython path storage versions)

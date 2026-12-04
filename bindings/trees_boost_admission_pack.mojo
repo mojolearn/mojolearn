@@ -3,7 +3,7 @@
 # The PACK half of the former `bindings/trees_boost_admission.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/trees_boost_admission_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_get, py_contains, py_call, py_fields
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -31,11 +31,11 @@ from bindings.py_balanced import py_item
 comptime _FITTED_SLOT = "trees_boost_fitted_v1"
 def boost_admit(model: PythonObject, context: PythonObject, fitting: Bool = False) raises -> PythonObject:
     var fields = classical_family_admit(model)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = trees_keys()
     if py_contains(fields, nk[].k__mojolearn_after_fit):
         raise Error("TypeError: native boosting refuses Python fit callbacks")
-    if py_contains(fields, nk[].k__mojolearn_fitting) and py_type(py_item(fields, nk[].k__mojolearn_fitting)) is not b.int:
+    if py_contains(fields, nk[].k__mojolearn_fitting) and py_type(py_item(fields, nk[].k__mojolearn_fitting)) is not b[].t_int:
         raise Error("TypeError: native boosting fit depth must be an exact integer")
     for name in ["numeric_mode", "_mojolearn_fitted"]:  # small-loop(public lifecycle scalar metadata)
         if py_contains(fields, name):
@@ -91,7 +91,7 @@ def boost_admit(model: PythonObject, context: PythonObject, fitting: Bool = Fals
     for name in ["_estimators", "estimators_", "trees_", "_batched"]:  # small-loop(fixed stored member sequences)
         var members = py_get(fields, name)
         if members is not None:
-            if py_type(members) is not b.list and py_type(members) is not b.tuple:
+            if py_type(members) is not b[].t_list and py_type(members) is not b[].t_tuple:
                 raise Error("TypeError: native boosting requires ordinary member sequences")
             for i in range(len(members)):  # driver-loop: each member's native storage before execution
                 boost_tree_admit(members[i], context)
@@ -124,7 +124,7 @@ def boost_fitted_stamp(model: PythonObject) raises:
     when a member sequence is not an ordinary list or tuple or a member
     has no instance dictionary: the full admission keeps its refusal."""
     var fields = py_fields(model)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var classes = Python.list()
     var reps = Python.list()
     var nk = trees_keys()
@@ -136,7 +136,7 @@ def boost_fitted_stamp(model: PythonObject) raises:
         var members = py_get(fields, name)
         if members is None:
             continue
-        if py_type(members) is not b.list and py_type(members) is not b.tuple:
+        if py_type(members) is not b[].t_list and py_type(members) is not b[].t_tuple:
             return
         for i in range(len(members)):  # driver-loop: each fitted member's class (pointer compares, once per fit)
             var m = members[i]
@@ -152,7 +152,7 @@ def boost_fitted_stamp(model: PythonObject) raises:
                     member_fields = py_fields(m)
                 except:
                     return
-                if py_type(member_fields) is not b.dict:
+                if py_type(member_fields) is not b[].t_dict:
                     return
                 _ = py_call(classes.append, cls)
                 _ = py_call(reps.append, m)

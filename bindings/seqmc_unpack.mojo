@@ -10,6 +10,7 @@ The admission is the shared path's: `classical_input`, then the input itself whe
 `admit_family_f64` for float32 words.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -97,13 +98,13 @@ def seq_f32(source: PythonObject, who: String, name: String, context: PythonObje
         return SeqIn(view, address, rows, cols, nd)
     if nd > 2:
         raise Error("ValueError: " + who + ": " + name + " must be C-order float32 when it has more than two axes")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var item = Int(py=view.itemsize)
     var kind = classical_cast_kind(view, item, name, context)
     var strides = view.strides if nd > 0 else PythonObject(None)
     var s0 = 0 if nd == 0 else Int(py=strides[0])
     var s1 = 0 if nd < 2 else Int(py=strides[1])
-    var result = admitted_array(py_call(b.tuple, view.shape), "<f4", context)
+    var result = admitted_array(py_call(b[].t_tuple, view.shape), "<f4", context)
     var address = Int(py=classical_address(result))
     var finite = admitted_cast_f32(Int(py=classical_address(view)), s0, s1, rows, cols, item, kind,
                                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address))

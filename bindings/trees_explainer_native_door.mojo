@@ -331,7 +331,7 @@ def _flat(model: PythonObject, fields: PythonObject, context: PythonObject,
             _ = py_call(_entry(table, "x_trees_spread_leaves"), trees_address(vals), trees_address(offsets), trees_address(expanded), Python.list(total, count, k))
             _ = vals  # read by address inside the call above (`expanded` no longer holds it): named again (lane lastuse-addr-arg)
         arrays = Python.list(offsets, columns, questions, children, expanded)
-    return Python.tuple(py_call(native_loaded_module("builtins").tuple, arrays), scales, initial)
+    return Python.tuple(py_call(builtin_types()[].t_tuple, arrays), scales, initial)
 
 
 struct TreeShapOwner(Movable, Writable):
@@ -388,8 +388,8 @@ def _admit_owner(owner: PythonObject) raises:
 
 
 def _replace(fields: PythonObject, changes: PythonObject, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    var names = py_call(b.list, changes)
+    var b = builtin_types()
+    var names = py_call(b[].t_list, changes)
     var todo = Python.list()
     for i in range(len(names)):  # driver-loop: admit displaced owners before any state mutation
         var old = _get(fields, String(names[i]))
@@ -416,7 +416,7 @@ def _replace(fields: PythonObject, changes: PythonObject, context: PythonObject)
             var previous_owner = value.downcast_value_ptr[TreeShapOwner]()
             if previous_owner[].state is not None:
                 native_release_admit(previous_owner[].state[5], context)
-        elif py_type(value) is b.list or py_type(value) is b.tuple:
+        elif py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
             native_release_weakrefs(value, context)
             for i in range(len(value)):  # driver-loop: over a displaced owner container
                 _ = py_call(todo.append, value[i])
@@ -425,21 +425,21 @@ def _replace(fields: PythonObject, changes: PythonObject, context: PythonObject)
             var tree = host is not None and py_type(value) is host
             for group_index in range(2):  # driver-loop: connected class tables
                 var group = "trees_classes" if group_index == 0 else "trees_boost_classes"
-                var keys = py_call(b.list, context[group])
+                var keys = py_call(b[].t_list, context[group])
                 for i in range(len(keys)):  # driver-loop: over connected exact tree classes
                     tree = tree or py_type(value) is keys[i]
             if tree:
                 native_release_weakrefs(value, context)
-                var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(value))
+                var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(value))
                 for i in range(len(mro)):  # driver-loop: over the model class ancestry
                     if py_contains(_class_fields(mro[i]), nk[].k___del__):
                         raise Error("TypeError: TreeExplainer reinitialization cannot release Python model finalizers")
                 var previous = _fields(value)
-                var values = py_call(b.list, previous.values())
+                var values = py_call(b[].t_list, previous.values())
                 for i in range(len(values)):  # driver-loop: over a displaced model's state fields
                     _ = py_call(todo.append, values[i])
             else:
-                _release_tree_values(Python.tuple(value), py_call(b.list, changes.values()), context)
+                _release_tree_values(Python.tuple(value), py_call(b[].t_list, changes.values()), context)
     _ = py_call(fields.update, changes)
 
 

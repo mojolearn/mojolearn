@@ -15,8 +15,8 @@
 # without the staging entries or a build that cannot stage answers 0 and the
 # members upload as before. Same kernels on the same bits: no output moves.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.trees_public_inputs_door import trees_table, trees_entry
 from bindings.trees_public_forest_door import forest_effective_mode, forest_kind, _engine, _ordered_export
 from bindings.py_optional import py_present
@@ -69,9 +69,9 @@ def _member_table(member: PythonObject, cols: Int, context: PythonObject) raises
 def _member_table_walk(member: PythonObject, cols: Int, context: PythonObject) raises -> PythonObject:
     """`(table or None, stampable, inner or None)` for `_member_table`; a
     non-None inner (a random-splitter tree's forest) is resolved there."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(member)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         return Python.tuple(PythonObject(None), PythonObject(False), PythonObject(None))
     var kind = String("")
     try:
@@ -93,7 +93,7 @@ def _member_table_walk(member: PythonObject, cols: Int, context: PythonObject) r
     if width is None:
         return Python.tuple(PythonObject(None), PythonObject(True), PythonObject(None))
     try:
-        if Int(py=py_call(b.int, width)) != cols:
+        if Int(py=py_call(b[].t_int, width)) != cols:
             return Python.tuple(PythonObject(None), PythonObject(True), PythonObject(None))
         var mode = forest_effective_mode(fields, context)
         var native = trees_table(context, mode, "_mojolearn_trees" if kind.startswith("et_") else "_mojolearn_rf")

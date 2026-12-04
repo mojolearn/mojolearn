@@ -208,16 +208,16 @@ def cholesky_archive_write(path: PythonObject, var factor: NativeArchiveMember,
     return path
 
 def _schema_dictionary(value: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.dict:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_dict:
         raise Error("TypeError: saved field storage requires an exact dictionary")
     # The key types are read through the dictionary's C iterator: no key
     # list is built and no key is boxed into a Python call per entry. Every
     # field access repeats this walk, so it stays pointer reads only.
     ref cpy = Python().cpython()
     var next = cpy.lib.get_function[Int32]("PyDict_Next")
-    var str_class = b.str
-    var int_class = b.int
+    var str_class = b[].t_str
+    var int_class = b[].t_int
     var position = 0
     var key = PyObjectPtr()
     var item = PyObjectPtr()
@@ -236,14 +236,14 @@ def _schema_dictionary(value: PythonObject) raises:
 
 
 def _schema_index(value: PythonObject, index: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(value)
-    if kind is b.dict:
+    if kind is b[].t_dict:
         _schema_dictionary(value)
-        if py_type(index) is not b.str and py_type(index) is not b.int:
+        if py_type(index) is not b[].t_str and py_type(index) is not b[].t_int:
             raise Error("TypeError: saved mapping indices require native strings or integers")
-    elif kind is b.tuple or kind is b.list:
-        if py_type(index) is not b.int:
+    elif kind is b[].t_tuple or kind is b[].t_list:
+        if py_type(index) is not b[].t_int:
             raise Error("TypeError: saved sequence indices require exact integers")
     else:
         raise Error("TypeError: saved field paths require exact native containers")
@@ -274,18 +274,18 @@ def _schema_shape(value: PythonObject, context: PythonObject) raises -> List[Int
 
 
 def _schema_length(value: PythonObject, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # Native container descriptors bypass subclass __len__, preserving e.g.
     # ClassLabels storage without invoking its Python public array facade.
     var ancestry = _type_mro(py_type(value))
     for i in range(len(ancestry)):  # driver-loop: admit a native container base without arbitrary protocols
-        if ancestry[i] is b.list:
-            return Int(py=py_call(b.list.__dict__["__len__"], value))
-        if ancestry[i] is b.tuple:
-            return Int(py=py_call(b.tuple.__dict__["__len__"], value))
-        if ancestry[i] is b.dict:
-            return Int(py=py_call(b.dict.__dict__["__len__"], value))
-    if py_type(value) is b.str or py_type(value) is b.bytes or py_type(value) is b.bytearray or py_type(value) is b.memoryview or py_type(value) is context["array_type"]:
+        if ancestry[i] is b[].t_list:
+            return Int(py=py_call(b[].t_list.__dict__["__len__"], value))
+        if ancestry[i] is b[].t_tuple:
+            return Int(py=py_call(b[].t_tuple.__dict__["__len__"], value))
+        if ancestry[i] is b[].t_dict:
+            return Int(py=py_call(b[].t_dict.__dict__["__len__"], value))
+    if py_type(value) is b[].t_str or py_type(value) is b[].t_bytes or py_type(value) is b[].t_bytearray or py_type(value) is b[].t_memoryview or py_type(value) is context["array_type"]:
         return len(value)
     var shape = _schema_shape(value, context)
     if len(shape) == 0:
@@ -295,8 +295,8 @@ def _schema_length(value: PythonObject, context: PythonObject) raises -> Int:
 
 def archive_schema_lookup(cls: PythonObject, table: PythonObject) raises -> PythonObject:
     """The entry of `table` for `cls` or its nearest connected ancestor, or None."""
-    var b = native_loaded_module("builtins")
-    var mro = py_call(b.type.__dict__["__mro__"].__get__, cls)
+    var b = builtin_types()
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
     for i in range(len(mro)):  # driver-loop: over the loading class's ancestry metadata
         if py_contains(table, mro[i]):
             return table[mro[i]]
@@ -317,17 +317,17 @@ def _schema_field(fields: PythonObject, key: PythonObject, name: String) raises 
 
 
 def _schema_has(fields: PythonObject, path: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    var key = path[0] if py_type(path) is b.tuple else path
-    if py_type(key) is not b.str:
+    var b = builtin_types()
+    var key = path[0] if py_type(path) is b[].t_tuple else path
+    if py_type(key) is not b[].t_str:
         raise Error("TypeError: saved field names require exact strings")
     return py_contains(fields, key)
 
 
 def _schema_value(fields: PythonObject, path: PythonObject, name: String) raises -> PythonObject:
     """The field a path names: an instance field, then keys and indices."""
-    var b = native_loaded_module("builtins")
-    if py_type(path) is not b.tuple:
+    var b = builtin_types()
+    if py_type(path) is not b[].t_tuple:
         return _schema_field(fields, path, name)
     # Optional, not a PythonObject read and reassigned in the loop (the
     # modular/modular#7546 pattern, suspected of a wrong reference drop under
@@ -372,8 +372,8 @@ def _schema_choice(fields: PythonObject, step: PythonObject, name: String, conte
     py_setitem(fields, step[2], Python.tuple(saved[code], code))
 def _schema_list(value: PythonObject, label: String) raises -> PythonObject:
     """A list or tuple field, refused otherwise (no Python iteration protocol runs)."""
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.list and py_type(value) is not b.tuple:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_list and py_type(value) is not b[].t_tuple:
         raise Error("TypeError: saved field " + label + " must be a list")
     return value
 
@@ -396,8 +396,8 @@ def _schema_truth(value: PythonObject, context: PythonObject) raises -> Bool:
 
 
 def _schema_label(path: PythonObject) raises -> String:
-    var b = native_loaded_module("builtins")
-    return String(path[0]) if py_type(path) is b.tuple else String(path)
+    var b = builtin_types()
+    return String(path[0]) if py_type(path) is b[].t_tuple else String(path)
 
 
 def _schema_real(fields: PythonObject, item: PythonObject, name: String,
@@ -466,10 +466,10 @@ def _schema_whole(fields: PythonObject, item: PythonObject, name: String,
     if kind == "strict":
         # An int and not a bool, as `isinstance(v, int)` after the bool
         # refusal (bool has no subclasses, so the type test is exact).
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var value = _schema_value(fields, item[1], name)
-        if py_type(value) is not b.int:
-            var held = String(py_call(b.type.__dict__["__name__"].__get__, py_type(value)))
+        if py_type(value) is not b[].t_int:
+            var held = String(py_call(b[].t_type.__dict__["__name__"].__get__, py_type(value)))
             raise Error(String(item[2]) + ": " + String(item[3]).replace("{cls}", name).replace("{type}", held))
         return Int(py=value)
     if kind == "none_or":
@@ -523,7 +523,7 @@ def _schema_vector(fields: PythonObject, dtype: String, items: PythonObject, nam
 def _schema_zeros(dtype: String, count: Int, context: PythonObject) raises -> PythonObject:
     """A zeroed C-order Array of `count` elements of `dtype`."""
     var store = py_call(context["array_type"], _store_code(dtype))
-    var raw = py_call(native_loaded_module("builtins").bytes, count * Int(py=store.itemsize))
+    var raw = py_call(builtin_types()[].t_bytes, count * Int(py=store.itemsize))
     _ = py_call(store.frombytes, raw)
     return classical_wrap_array(store, Python.tuple(count), dtype, "C", context)
 
@@ -579,7 +579,7 @@ def _schema_concat(fields: PythonObject, dtype: String, path: PythonObject, key:
     var joined = py_call(context["archive_bytearray_type"])
     for e in range(len(elements)):  # driver-loop: over the fitted sub-models of one list field
         var element = elements[e]
-        var block = _schema_field(element, key, name) if py_type(element) is native_loaded_module("builtins").dict else element[key]
+        var block = _schema_field(element, key, name) if py_type(element) is builtin_types()[].t_dict else element[key]
         var parts = _schema_bytes(block, context)
         if String(parts[0]) != dtype:
             raise Error("TypeError: saved block " + String(key) + " holds " + String(parts[0]) + ", the format stores " + dtype)
@@ -617,7 +617,7 @@ def _schema_copy(raw: PythonObject, dtype: String, first: Int, count: Int, conte
     """A C-order Array of `count` elements of `raw` from element `first`."""
     var store = py_call(context["array_type"], _store_code(dtype))
     var width = Int(py=store.itemsize)
-    var view = py_call(native_loaded_module("builtins").memoryview, raw)
+    var view = py_call(builtin_types()[].t_memoryview, raw)
     var builtins = native_loaded_module("builtins")
     var getitem = py_call(builtins.getattr, view, PythonObject("__getitem__"))
     var part = py_call(getitem, py_call(builtins.slice, first * width, (first + count) * width))
@@ -650,13 +650,13 @@ def _schema_text_member(value: PythonObject, lower: Bool) raises -> PythonObject
 def _schema_mode(fields: PythonObject, prefix: PythonObject, context: PythonObject) raises -> PythonObject:
     """The tier `predict` would run on now, persisted so a loaded model
     never silently changes tier (`numeric_mode` or the process default)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mode = py_get(fields, "numeric_mode")
     host_inference_scalar(mode, context, True)
     if mode is None or not Bool(py=mode):
         mode = context["backend_fields"]["_DEFAULT_MODE"]
-    if py_type(mode) is not b.str:
-        var shown = _archive_builtin_repr(mode) if mode is None or py_type(mode) is b.bool or py_type(mode) is b.int or py_type(mode) is b.float else String("<" + String(py_call(b.type.__dict__["__name__"].__get__, py_type(mode))) + ">")
+    if py_type(mode) is not b[].t_str:
+        var shown = _archive_builtin_repr(mode) if mode is None or py_type(mode) is b[].t_bool or py_type(mode) is b[].t_int or py_type(mode) is b[].t_float else String("<" + String(py_call(b[].t_type.__dict__["__name__"].__get__, py_type(mode))) + ">")
         raise Error("ValueError: " + String(prefix) + "cannot save invalid numeric_mode " + shown)
     var folded = py_call(py_call(mode.strip).lower)
     if String(folded) != "fast" and String(folded) != "identical":
@@ -667,11 +667,11 @@ def _schema_mode(fields: PythonObject, prefix: PythonObject, context: PythonObje
 def _schema_repr_shown(value: PythonObject) raises -> String:
     """repr(value) for a builtin scalar; `<type>` for anything whose repr
     would run Python code."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if value is None or cls is b.str or cls is b.bool or cls is b.int or cls is b.float:
+    if value is None or cls is b[].t_str or cls is b[].t_bool or cls is b[].t_int or cls is b[].t_float:
         return _archive_builtin_repr(value)
-    return "<" + String(py_call(b.type.__dict__["__name__"].__get__, cls)) + ">"
+    return "<" + String(py_call(b[].t_type.__dict__["__name__"].__get__, cls)) + ">"
 
 
 def _schema_classes(value: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
@@ -784,11 +784,11 @@ def _schema_class_table(value: PythonObject, integral: PythonObject, real: Pytho
     """`_labels.classes_member(value)`: int64 when every label is an integer
     (bools excluded) or every label is a bool, float64 when every label is a
     real number (bools excluded), the list of str when every label is a str."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var source = classifier_label_list(value, context)
     classical_admit_value(source, context)
     var kind = py_type(source)
-    var labels = py_call(b.list, source) if kind is b.list or kind is b.tuple else _label_list(source, context)
+    var labels = py_call(b[].t_list, source) if kind is b[].t_list or kind is b[].t_tuple else _label_list(source, context)
     # Object buffers may contain caller objects: refuse before comparison,
     # numeric conversion or error formatting can invoke any of their hooks.
     classical_admit_value(labels, context)
@@ -806,15 +806,15 @@ def _schema_class_table(value: PythonObject, integral: PythonObject, real: Pytho
     var packed = Python.list()
     if integers or bools:
         for i in range(count):  # driver-loop: over the distinct class labels
-            _ = py_call(packed.append, py_call(b.int, labels[i]))
+            _ = py_call(packed.append, py_call(b[].t_int, labels[i]))
         return _schema_label_store(packed, "q", "<i8", context)
     if reals:
         for i in range(count):  # driver-loop: over the distinct class labels
-            _ = py_call(packed.append, py_call(b.float, labels[i]))
+            _ = py_call(packed.append, py_call(b[].t_float, labels[i]))
         return _schema_label_store(packed, "d", "<f8", context)
     if texts:
         # str.__str__ gives the exact str of a str subclass without its hooks.
-        var exact = b.str.__dict__["__str__"]
+        var exact = b[].t_str.__dict__["__str__"]
         for i in range(count):  # driver-loop: over the distinct class labels
             _ = py_call(packed.append, py_call(exact, labels[i]))
         return packed
@@ -823,29 +823,29 @@ def _schema_class_table(value: PythonObject, integral: PythonObject, real: Pytho
 
 def _schema_kernel_layouts(table: PythonObject) raises:
     # Validate every import-connected layout before node capture or keyed lookup.
-    var b = native_loaded_module("builtins")
-    if py_type(table) is not b.dict:
+    var b = builtin_types()
+    if py_type(table) is not b[].t_dict:
         raise Error("TypeError: saved kernel layouts require native dictionary/list storage")
     var captured = gp_mapping_snapshot[False](table)
     for i in range(len(captured.keys)):  # driver-loop: all key identities before dictionary lookup can compare one
-        if py_type(captured.keys[i]) is not b.type:
+        if py_type(captured.keys[i]) is not b[].t_type:
             raise Error("TypeError: saved kernel layout keys require native classes")
     for i in range(len(captured.keys)):  # driver-loop: fixed layout words before shared GP node capture
         var layout = table[captured.keys[i]]
-        if py_type(layout) is not b.tuple or len(layout) == 0 or py_type(layout[0]) is not b.str:
+        if py_type(layout) is not b[].t_tuple or len(layout) == 0 or py_type(layout[0]) is not b[].t_str:
             raise Error("TypeError: saved kernel layouts require exact tuples and native names")
         var how = String(layout[0])
         if how == "leaf":
-            if len(layout) != 4 or py_type(layout[1]) is not b.int:
+            if len(layout) != 4 or py_type(layout[1]) is not b[].t_int:
                 raise Error("TypeError: saved leaf layouts require native integer kinds")
             for j in range(2, 4):  # small-loop(leaf parameter and length-scale field names)
-                if layout[j] is not None and py_type(layout[j]) is not b.str:
+                if layout[j] is not None and py_type(layout[j]) is not b[].t_str:
                     raise Error("TypeError: saved kernel fields require native names")
         elif how == "pair" or how == "nodes":
             if len(layout) != (4 if how == "pair" else 2):
                 raise Error("TypeError: saved kernel layout has an invalid field count")
             for j in range(1, len(layout)):  # small-loop(pair or saved-node field names)
-                if py_type(layout[j]) is not b.str:
+                if py_type(layout[j]) is not b[].t_str:
                     raise Error("TypeError: saved kernel fields require native names")
         else:
             raise Error("RuntimeError: unknown saved kernel layout")
@@ -853,8 +853,8 @@ def _schema_kernel_layouts(table: PythonObject) raises:
 
 def _schema_kernel_nodes(kernel: PythonObject, table: PythonObject, nodes: PythonObject) raises:
     # Archive destination admission retains its position before layout admission.
-    var b = native_loaded_module("builtins")
-    if py_type(table) is not b.dict or py_type(nodes) is not b.list:
+    var b = builtin_types()
+    if py_type(table) is not b[].t_dict or py_type(nodes) is not b[].t_list:
         raise Error("TypeError: saved kernel layouts require native dictionary/list storage")
     _schema_kernel_layouts(table)
     var captured = gp_kernel_nodes(kernel, table)
@@ -915,11 +915,11 @@ def _schema_stack(fields: PythonObject, step: PythonObject, name: String,
                   context: PythonObject) raises -> PythonObject:
     """`_gpc_impl._stacked`: the elements' storage bytes joined and read as
     one C-order (count, width) array of `dtype`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var parts = _schema_elements(fields, step[2], step[3], name)
     var dtype = String(step[4])
     var width = _schema_whole(fields, step[5], name, context)
-    var joined = py_call(b.bytearray)
+    var joined = py_call(b[].t_bytearray)
     for i in range(len(parts)):  # driver-loop: over a fitted model's sub-model list
         var part = parts[i]
         if classical_is_array(part, context):
@@ -953,7 +953,7 @@ def _schema_flatten(fields: PythonObject, step: PythonObject, values: PythonObje
                     context: PythonObject) raises:
     """A "flatten" step: `[int(c) for cl in field for c in cl]` and
     `[len(cl) for cl in field]`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var dtype = String(step[3])
     var elements = _schema_list(_schema_value(fields, step[4], name), _schema_label(step[4]))
     var packed = Python.list()
@@ -961,13 +961,13 @@ def _schema_flatten(fields: PythonObject, step: PythonObject, values: PythonObje
     for e in range(len(elements)):  # driver-loop: over a fitted model's per-output class lists
         var element = elements[e]
         var labels = element
-        if py_type(element) is not b.list and py_type(element) is not b.tuple:
+        if py_type(element) is not b[].t_list and py_type(element) is not b[].t_tuple:
             var parts = _schema_bytes(element, context)
             var store = py_call(context["array_type"], _store_code(parts[0]))
             _ = py_call(store.frombytes, parts[1])
-            labels = py_call(b.list, store)
+            labels = py_call(b[].t_list, store)
         for i in range(len(labels)):  # driver-loop: over one output's class labels
-            _ = py_call(packed.append, py_call(b.float if dtype == "<f8" else b.int, labels[i]))
+            _ = py_call(packed.append, py_call(b[].t_float if dtype == "<f8" else b[].t_int, labels[i]))
         _ = py_call(counts.append, PythonObject(len(labels)))
     py_setitem(values, step[1], _schema_packed(packed, dtype, context))
     py_setitem(values, step[2], _schema_packed(counts, "<i8", context))
@@ -1019,7 +1019,7 @@ def _schema_device_array(fields: PythonObject, step: PythonObject, name: String,
 
 def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, values: PythonObject,
                 name: String, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     for k in range(len(steps)):  # driver-loop: over the fixed save steps of one class
         var step = steps[k]
         var kind = String(step[0])
@@ -1042,7 +1042,7 @@ def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, 
             if not _schema_has(fields, step[1]) or not _schema_truth(_schema_value(fields, step[1], name), context):
                 _schema_fail(step[2], step[3], name)
         elif kind == "need_str":
-            if not _schema_has(fields, step[1]) or py_type(_schema_value(fields, step[1], name)) is not b.str:
+            if not _schema_has(fields, step[1]) or py_type(_schema_value(fields, step[1], name)) is not b[].t_str:
                 _schema_fail(step[2], step[3], name)
         elif kind == "refuse_set":
             if _schema_has(fields, step[1]) and _schema_value(fields, step[1], name) is not None:
@@ -1064,8 +1064,8 @@ def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, 
             var want = Python.list()
             for j in range(len(step[3])):  # driver-loop: over the fixed dimensions of one saved array check
                 _ = py_call(want.append, _schema_whole(fields, step[3][j], name, context))
-            var wanted = py_call(b.tuple, want)
-            var got = py_call(b.tuple, value.shape)
+            var wanted = py_call(b[].t_tuple, want)
+            var got = py_call(b[].t_tuple, value.shape)
             if parts[0] != String(step[2]) or not Bool(py=got == wanted):
                 var text = String(step[5]).replace("{want}", _archive_builtin_repr(wanted))
                 text = text.replace("{dtype}", parts[0]).replace("{shape}", _archive_builtin_repr(got))
@@ -1103,7 +1103,7 @@ def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, 
             py_setitem(values, step[1], _schema_text_member(_schema_value(fields, step[2], name), True))
         elif kind == "init_name":
             var value = _schema_value(fields, step[2], name)
-            py_setitem(values, step[1], value if py_type(value) is b.str else step[3])
+            py_setitem(values, step[1], value if py_type(value) is b[].t_str else step[3])
         elif kind == "array":
             py_setitem(values, step[1], _schema_value(fields, step[2], name))
         elif kind == "flat":
@@ -1126,7 +1126,7 @@ def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, 
                 var dim = _schema_whole(fields, step[3][i], name, context)
                 _ = py_call(dims.append, dim)
                 count *= dim
-            var shape = py_call(b.tuple, dims)
+            var shape = py_call(b[].t_tuple, dims)
             if count != total:
                 raise Error("ValueError: mojolearn: cannot reshape size " + String(total) + " into " + _archive_builtin_repr(shape))
             py_setitem(values, step[1], _schema_shaped(parts[1], parts[0], shape, context))
@@ -1138,7 +1138,7 @@ def _schema_run(model: PythonObject, fields: PythonObject, steps: PythonObject, 
                 py_setitem(values, step[1], _schema_classes(_schema_value(fields, step[2], name), name, context))
         elif kind == "utf8":
             var text = _schema_text_member(_schema_value(fields, step[2], name), False)
-            var raw = py_call(b.str.encode, text, "utf-8")
+            var raw = py_call(b[].t_str.encode, text, "utf-8")
             py_setitem(values, step[1], _schema_copy(raw, "<u1", 0, len(raw), context))
         elif kind == "forest_engine":
             if _schema_forest_engine(fields, context) == "parallel_groves":
@@ -1274,7 +1274,7 @@ def archive_schema_save(model: PythonObject, path: PythonObject, context: Python
             return _cholesky_archive_save(model, admitted, path, context)
         raise Error("TypeError: unsupported native saved schema")
     # A shallow copy: "choice" steps add derived fields, never to the model.
-    var fields = py_call(native_loaded_module("builtins").dict, admitted)
+    var fields = py_call(builtin_types()[].t_dict, admitted)
     _schema_gp_state(fields, steps, context)
     var values = Python.dict()
     _schema_run(model, fields, steps, values, String(cls.__name__), context)

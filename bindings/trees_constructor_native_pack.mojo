@@ -5,7 +5,7 @@
 # The PACK half of the former `bindings/trees_constructor_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/trees_constructor_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields
 
@@ -21,16 +21,16 @@ from providers.python.device_route_boundary_door import device_route_clear
 
 
 def tree_constructor_values(model: PythonObject, args: PythonObject, constructors: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var owner = args[0]
     var cls = py_type(model)
-    if py_type(owner) is not b.type or py_type(cls) is not b.type:
+    if py_type(owner) is not b[].t_type or py_type(cls) is not b[].t_type:
         raise Error("TypeError: native forest constructors require ordinary class metadata")
     var plan = py_get(constructors, owner)
     if plan is None:
         raise Error("TypeError: the forest constructor is not connected")
     var nk = trees_keys()
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var found = False
     for i in range(len(mro)):  # driver-loop: native constructor ancestry metadata
         found = found or mro[i] is owner
@@ -46,7 +46,7 @@ def tree_constructor_values(model: PythonObject, args: PythonObject, constructor
         # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
         var actual = Optional[PythonObject]()
         for j in range(len(mro)):  # driver-loop: inherited native storage metadata
-            var namespace = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[j])
+            var namespace = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[j])
             if py_contains(namespace, hooks[i][0]):
                 actual = namespace[hooks[i][0]]
                 break
@@ -56,11 +56,11 @@ def tree_constructor_values(model: PythonObject, args: PythonObject, constructor
             raise Error("TypeError: native forest constructors cannot invoke modified Python storage hooks")
     var positional = args[1]
     var keywords = args[2]
-    if py_type(positional) is not b.tuple or py_type(keywords) is not b.dict:
+    if py_type(positional) is not b[].t_tuple or py_type(keywords) is not b[].t_dict:
         raise Error("TypeError: native forest constructor arguments require ordinary tuple/dict storage")
-    var names = py_call(b.list, keywords)
+    var names = py_call(b[].t_list, keywords)
     for i in range(len(names)):  # driver-loop: validate keyword storage before hashing/comparing its keys
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: native forest parameter names must be exact strings")
         if String(names[i]) == "self":
             raise Error("TypeError: multiple values for argument 'self'")
@@ -91,7 +91,7 @@ def tree_constructor_values(model: PythonObject, args: PythonObject, constructor
         if not py_contains(values, names[i]):
             raise Error("TypeError: got an unexpected keyword argument '" + String(names[i]) + "'")
     var fields = py_call(plan[1], model, cls)
-    tree_parameter_storage(model, py_call(b.list, values))
+    tree_parameter_storage(model, py_call(b[].t_list, values))
     return Python.tuple(fields, values, rows)
 
 

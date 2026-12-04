@@ -3,7 +3,7 @@
 # constructors. Preserve parameter object identities and defer value checks
 # until fit, exactly as the public constructor contract requires.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.params_metadata_native_door import _resolved
 from bindings.trees_public_state_unpack import _release_tree_values
@@ -20,11 +20,11 @@ def tree_parameter_storage(model: PythonObject, names: PythonObject) raises:
 
 def tree_store_parameters(fields: PythonObject, values: PythonObject,
                           context: PythonObject, reset: Bool) raises:
-    var b = native_loaded_module("builtins")
-    var previous = py_call(b.dict, fields)
-    var replacement = Python.dict() if reset else py_call(b.dict, previous)
+    var b = builtin_types()
+    var previous = py_call(b[].t_dict, fields)
+    var replacement = Python.dict() if reset else py_call(b[].t_dict, previous)
     _ = py_call(replacement.update, values)
-    _release_tree_values(py_call(b.list, previous.values()), py_call(b.list, replacement.values()), context)
+    _release_tree_values(py_call(b[].t_list, previous.values()), py_call(b[].t_list, replacement.values()), context)
     if reset:
         _ = py_call(fields.clear)
     _ = py_call(fields.update, replacement)

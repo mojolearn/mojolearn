@@ -3,10 +3,10 @@
 # Only this edge reads the user's mutable array metadata. The fit/transform
 # stages share a frozen Array view and retain its original buffer owners.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.py_balanced import py_call, py_type, py_setattr, py_setitem
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.classical_arrays_door import classical_input, classical_is_array, classical_is_f32, classical_address, classical_typed
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, native_pandas_f32
@@ -93,7 +93,7 @@ def _scaler_float(value: PythonObject, context: PythonObject) raises -> Bool:
 def scaler_input_snapshot(source: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = prep_keys()
     classical_admit_value(source, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var pandas = native_pandas_exact(source)
     var prepared = source
     if pandas:
@@ -103,7 +103,7 @@ def scaler_input_snapshot(source: PythonObject, context: PythonObject) raises ->
     # Keep an Array in its native representation: converting it to ndarray
     # here would read the caller's mutable slots before the snapshot.
     var value = prepared if classical_is_array(prepared, context) else classical_input(prepared, context)
-    var sequence = py_type(source) is b.list or py_type(source) is b.tuple or py_type(source) is b.range
+    var sequence = py_type(source) is b[].t_list or py_type(source) is b[].t_tuple or py_type(source) is b[].t_range
     var shape = array_shape_once(value, context)
     if len(shape) != 2:
         # Preserve the dtype-before-rank refusal on an invalid input. A
@@ -122,7 +122,7 @@ def scaler_input_snapshot(source: PythonObject, context: PythonObject) raises ->
         raise Error("Scaler exceeds the native Int32 indexing bound")
     var original_owners = pin.owner
     var view = original_owners[3] if metadata.is_array else native_buffer_view(value)
-    if py_type(view) is not b.memoryview:
+    if py_type(view) is not b[].t_memoryview:
         raise Error("TypeError: scaler input storage requires an exact native memoryview")
     # Use the established classical exporter table, which includes mmap
     # buffers used by preprocessing's mapped arenas as well as NumPy/ctypes.
@@ -132,7 +132,7 @@ def scaler_input_snapshot(source: PythonObject, context: PythonObject) raises ->
         # Without NumPy, classical_input may have copied a memoryview to a
         # native Array. Copy-back still targets the original exported view.
         var destination = view if classical_is_array(source, context) else native_buffer_view(prepared)
-        if py_type(destination) is not b.memoryview:
+        if py_type(destination) is not b[].t_memoryview:
             raise Error("TypeError: scaler copy-back requires an exact native memoryview")
         sequential_admit_value(destination, context)
         var format = String(destination.format)
@@ -165,7 +165,7 @@ def scaler_snapshot_write_back(snapshot: PythonObject, output: PythonObject, cop
         return output
     var destination = py_call(captured[].write_view.cast, "B")
     var payload = py_call(output._mv.cast, "B")
-    py_setitem(destination, py_call(native_loaded_module("builtins").slice, PythonObject(None)), payload)
+    py_setitem(destination, py_call(builtin_types()[].t_slice, PythonObject(None)), payload)
     # write_view pins the original storage and its metadata for this whole
     # operation; never reacquire source._mv or source.shape after execution.
     return captured[].original
