@@ -24,7 +24,6 @@ from bindings.decomp_inputs_unpack import decomp_admit, decomp_input_copied
 from bindings.host_sparse_native_door import host_sparse_format
 from bindings.decomp_csr_unpack import DecompCsr, decomp_admit_densified
 from core.decomp_csr_impl import csr_rows_ascending
-from bindings.decomp_csr_door import decomp_csr_capable, decomp_csr_fit, decomp_csr_project
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
 from x_decomp.tsvd_run import (

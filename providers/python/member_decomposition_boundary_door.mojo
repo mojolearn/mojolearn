@@ -36,6 +36,16 @@ from bindings.tsvd_descriptor_boundary_door import tsvd_connect, tsvd_provider
 from bindings.tsvd_route_unpack import _route as tsvd_route, _decomp as tsvd_decomp, _algorithm as tsvd_algorithm
 from bindings.tsvd_route_unpack import _int as tsvd_int, _f32 as tsvd_f32, _address as tsvd_address
 from bindings.tsvd_route_unpack import _host_only as tsvd_host_only
+from bindings.tsvd_route_unpack import _attr as tsvd_attr
+from bindings.tsvd_keys_unpack import tsvd_keys
+from bindings.py_balanced import py_fields, py_contains
+from bindings.decomp_inputs_unpack import decomp_admit, decomp_input_copied
+from bindings.decomp_csr_door import decomp_csr_capable
+from x_decomp.tsvd_run import (
+    _too_small as tsvd_too_small, tsvd_component_count, tsvd_normalizer_check, tsvd_fold_route, tsvd_csr_fit_route,
+    tsvd_check_features, tsvd_check_components,
+)
+from core.decomposition_member import DECOMP_KIND_TSVD
 from bindings.tsvd_owner_boundary_unpack import tsvd_owner_drop
 from x_decomp.tsvd_run import tsvd_tol_refuse, tsvd_algorithm_code, TSVD_ALGO_RANDOMIZED, TSVD_QFIX_BIT
 from providers.python.pca_fit_scalar_pyapi_unpack import PCAFitScalar
@@ -281,6 +291,47 @@ def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     owner.pins = Python.tuple(PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection], mode)
 
 
+def _tsvd_member_route(held: DecompRoute, extra: Int, randomized: Bool, context: PythonObject,
+    strict: Bool) raises -> DeviceRoute:
+    """The TruncatedSVD member's route (moved out of `_tsvd_admit`, lane typed-core-L5 wave 4f): `entry` the
+    estimators image's TSVD driver, `second` the x_decomp image's (`extra`: randomized, TSQR and the CSR routes),
+    the FUSED / RESIDENT / TSQR / RANDOMIZED flags from the two capability words, THE RESIDENT ROUTE
+    (`_fold_route`) and, for a randomized fit, the x_decomp store. `strict` False (the public door): an
+    unreadable fold table leaves the route without its fold entry, as for PCA."""
+    var route = _route_of(held, tsvd_vendor(held.connection))
+    route.entry = EntryRef(tsvd_driver(held.connection).entry,
+        entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
+    var held_caps = tsvd_capabilities(held.connection)
+    var flags = DECOMP_ROUTE_FUSED if (held_caps & TSVD_CAP_FUSED) != 0 else 0
+    if (held_caps & TSVD_CAP_RESIDENT) != 0:
+        flags |= DECOMP_ROUTE_RESIDENT
+    if extra >= 0:
+        route.second = EntryRef(tsvd_driver(extra).entry, entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
+        route.has_second = True
+        var qfix = 0
+        try:
+            qfix = tsvd_qfix(extra)
+        except ignored:
+            # The door treats an unavailable flag entry as zero (the Gram fit).
+            qfix = 0
+        var second = tsvd_capabilities(extra)
+        if (qfix & TSVD_QFIX_BIT) != 0:
+            flags |= DECOMP_ROUTE_TSQR if (second & TSVD_CAP_TSQR) != 0 else DECOMP_ROUTE_TSQR_MISSING
+        if (second & TSVD_CAP_RANDOMIZED) != 0:
+            flags |= DECOMP_ROUTE_RANDOMIZED
+    route.flags = flags
+    if strict:
+        _fold_route(context, route, DECOMP_FOLD_TSVD)
+    else:
+        try:
+            _fold_route(context, route, DECOMP_FOLD_TSVD)
+        except ignored:
+            pass  # `_fold_route` writes the route only after both entries are read
+    if randomized and (route.flags & DECOMP_ROUTE_RANDOMIZED) != 0:
+        _xd_store_route(context, "tsvd_decomp_store", route)
+    return route^
+
+
 def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
     var b = builtin_types()
     if tsvd_host_only(model):
@@ -310,32 +361,7 @@ def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject
                 raise Error(String(decomp))
             extra = tsvd_connect(decomp, held.mode, decomp_route_expected_vendor(held.device, context))
         _randomized_words(fields, "n_iter", context, words)
-    var route = _route_of(held, tsvd_vendor(held.connection))
-    route.entry = EntryRef(tsvd_driver(held.connection).entry,
-        entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
-    var held_caps = tsvd_capabilities(held.connection)
-    var flags = DECOMP_ROUTE_FUSED if (held_caps & TSVD_CAP_FUSED) != 0 else 0
-    if (held_caps & TSVD_CAP_RESIDENT) != 0:
-        flags |= DECOMP_ROUTE_RESIDENT
-    if extra >= 0:
-        route.second = EntryRef(tsvd_driver(extra).entry, entry_ref_word(route.mode, route.vendor, TSVD_NATIVE_COUNT))
-        route.has_second = True
-        var qfix = 0
-        try:
-            qfix = tsvd_qfix(extra)
-        except ignored:
-            # The door treats an unavailable flag entry as zero (the Gram fit).
-            qfix = 0
-        var second = tsvd_capabilities(extra)
-        if (qfix & TSVD_QFIX_BIT) != 0:
-            flags |= DECOMP_ROUTE_TSQR if (second & TSVD_CAP_TSQR) != 0 else DECOMP_ROUTE_TSQR_MISSING
-        if (second & TSVD_CAP_RANDOMIZED) != 0:
-            flags |= DECOMP_ROUTE_RANDOMIZED
-    route.flags = flags
-    _fold_route(context, route, DECOMP_FOLD_TSVD)
-    if randomized and (flags & DECOMP_ROUTE_RANDOMIZED) != 0:
-        _xd_store_route(context, "tsvd_decomp_store", route)
-    owner.plan.route = route
+    owner.plan.route = _tsvd_member_route(held, extra, randomized, context, True)
     owner.plan.params = words^
     # The connections' images, as the door's provider pins hold them.
     owner.pins = Python.tuple(tsvd_provider(held.connection), tsvd_provider(extra) if extra >= 0 else PythonObject(None))
@@ -981,3 +1007,344 @@ def pca_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
     _ = x^
     _ = held.keeper
     return output
+
+
+# ---------------------------------------------------------- THE PUBLIC DOOR: TruncatedSVD (lane typed-core-L5, wave 4f)
+# UNPACK -> member_call -> PACK over the decomposition member with the view hold, as PCA above. The old door
+# (bindings/tsvd_native_door.mojo `tsvd_fit` for a non-host model, `_csr_fit`, `_csr_transform`, `_project`,
+# `tsvd_transform`, `tsvd_inverse_transform`, `_resident_lease`, `_reads_stored`; recoverable at a622721c6f) is
+# kept stage by stage: tol and algorithm, the input's kind, input_copied_, the shape refusal, the component count,
+# the randomized options in their order and words, its outputs and its attribute writes in its order. The member
+# runs the same requests on the same entries: the estimators image's TSVD driver (`route.entry`: Gram, fused,
+# explained, transform, inverse), the x_decomp image's (`route.second`, the door's `route.extra`: randomized,
+# TSQR, the CSR fit and projection), the base image's TSVD fold entry (`route.fourth`: a DeviceRows fold fit), and
+# the resident lease of the components (the member's own, opened at the first transform of a fitted state, as the
+# door's `tsvd_owner_lease` was opened at the first transform of a fitted model). The host class
+# (`_HOST_INFERENCE_ONLY`) keeps its own fit (bindings/tsvd_native_door.mojo `tsvd_fit`: its CPU connection and
+# late mode refusal); its transform and inverse_transform run here on the same route the old door used for it.
+#
+# Blocks: components_ -> DECOMP_BLOCK_COMPONENTS, singular_values_ -> DECOMP_BLOCK_SINGULAR,
+# explained_variance_ -> DECOMP_BLOCK_VARIANCE, explained_variance_ratio_ -> DECOMP_BLOCK_RATIO: all four views.
+# Compared per call: components_ (the one array the old door read per call, by address). Words compared:
+# n_features_in_, n_components_ (the old door read both per call), so a replaced array or count imports once.
+
+
+def _tsvd_pins(held: DecompRoute) raises -> PythonObject:
+    """The connections' images, as the door's provider pins hold them (the member plan's entries live in them)."""
+    return Python.tuple(tsvd_provider(held.connection),
+                        tsvd_provider(held.extra) if held.extra >= 0 else PythonObject(None))
+
+
+def _tsvd_new_plan(held: DecompRoute, extra: Int, randomized: Bool, context: PythonObject) raises -> MemberPlan:
+    """The member plan of the estimator's TruncatedSVD route, resolved ONCE per route (the caller first asks the
+    held owner)."""
+    var plan = MemberPlan()
+    plan.route = _tsvd_member_route(held, extra, randomized, context, False)
+    plan.family = MEMBER_FAMILY_DECOMPOSITION
+    plan.kind = DECOMP_KIND_TSVD
+    plan.member = member_resolve_family(MEMBER_FAMILY_DECOMPOSITION, plan.route)
+    return plan^
+
+
+def _tsvd_public_plan(model: PythonObject, held: DecompRoute, provider: PythonObject, randomized: Bool,
+    context: PythonObject) raises -> MemberPlan:
+    """The plan the held state was made with for this route (a refit resolves nothing), else resolved once. A
+    randomized fit on a plan made by an exact fit adds the x_decomp store once (kept with the next owner)."""
+    var prior = member_held_route_plan(model, provider, context)
+    if not prior.published:
+        return _tsvd_new_plan(held, held.extra, randomized, context)
+    var plan = prior.plan.copy()
+    if (randomized and (plan.route.flags & DECOMP_ROUTE_RANDOMIZED) != 0
+            and (plan.route.flags & DECOMP_ROUTE_XD_STORE) == 0):
+        _xd_store_route(context, "tsvd_decomp_store", plan.route)
+    return plan^
+
+
+def _tsvd_random_words(fields: PythonObject, context: PythonObject, mut words: List[Float64]) raises:
+    """The old door's randomized options (`_randomized` / `_csr_fit`), in its order and words:
+    power_iteration_normalizer, n_iter ('auto': -1), n_oversamples, random_state's type, the seed's low 32 bits.
+    A negative n_iter is passed as 0 iterations (the member's -1 is 'auto'; the drivers run no power iteration
+    for a count below 1, so the value is the old door's)."""
+    var nk = tsvd_keys()
+    var b = builtin_types()
+    var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
+    var name = String(normalizer) if py_type(normalizer) is b[].t_str else String("")
+    tsvd_normalizer_check(name)  # RUN
+    var n_iter = py_item(fields, nk[].k_n_iter)
+    var auto = py_type(n_iter) is b[].t_str and String(n_iter) == "auto"
+    var iterations = 0 if auto else tsvd_int(n_iter, context)
+    var oversamples = tsvd_int(py_item(fields, nk[].k_n_oversamples), context)
+    var seed = py_item(fields, nk[].k_random_state)
+    if seed is None:
+        seed = PythonObject(0)
+    elif py_type(seed) is not b[].t_int:
+        raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
+    # The Philox seed is taken mod 2^32, with Python integer semantics.
+    var word = py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
+    words[6] = Float64(oversamples)
+    words[7] = -1.0 if auto else Float64(max(iterations, 0))
+    words[8] = Float64(Int(py=word))
+
+
+def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    member_state: Int, provider: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one record write) and point the four
+    fitted arrays at views of its blocks, in the old door's order; `fit`: also n_components_, n_features_in_."""
+    var nk = tsvd_keys()
+    var call = MemberCall(plan.route, member_state)
+    var keep = 0
+    var cols = 0
+    var blocks = List[Int](length=4, fill=0)
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        keep = Int(scalars[0])
+        cols = Int(scalars[1])
+        blocks[0] = _export(plan, call, DECOMP_BLOCK_COMPONENTS).data
+        blocks[1] = _export(plan, call, DECOMP_BLOCK_SINGULAR).data
+        blocks[2] = _export(plan, call, DECOMP_BLOCK_VARIANCE).data
+        blocks[3] = _export(plan, call, DECOMP_BLOCK_RATIO).data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [blocks[0]]
+    var words: List[Float64] = [Float64(cols), Float64(keep)]
+    var owner = member_held_view_keep(model, provider, context, pins, plan, member_state, views^, words^)
+    py_setitem(fields, nk[].k_components_, member_view_array(owner, blocks[0], keep, cols, "<f4", context))
+    py_setitem(fields, nk[].k_singular_values_, member_view_array(owner, blocks[1], keep, 0, "<f4", context))
+    py_setitem(fields, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
+    py_setitem(fields, nk[].k_explained_variance_ratio_, member_view_array(owner, blocks[3], keep, 0, "<f4", context))
+    if fit:
+        py_setitem(fields, nk[].k_n_components_, PythonObject(keep))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    return owner
+
+
+def _tsvd_fit_run(model: PythonObject, fields: PythonObject, context: PythonObject, var plan: MemberPlan,
+    provider: PythonObject, pins: PythonObject, var call: MemberCall) raises:
+    """RUN the fit `call` (a NEW state of `plan`) with the GIL released, freed on failure, then PACK AS VIEWS."""
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = _tsvd_pack_views(model, fields, context, plan, call.state, provider, pins, True)
+
+
+def tsvd_public_fit(model: PythonObject, source: PythonObject, project: Bool, fold: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`TruncatedSVD.fit(X)` / `fit_transform(X)` of a non-host model: the old door's UNPACK in its order, a NEW
+    member state fitted (dense, CSR or the DeviceRows fold), PACK AS VIEWS. Returns the projection (else None).
+    `fold`: the operation may fit a DeviceRows fold on the device (fit only, as the old door)."""
+    var nk = tsvd_keys()
+    var b = builtin_types()
+    var fields = py_fields(model)
+    var tolerance = tsvd_attr(model, fields, "tol")
+    decomp_scalar_admit(tolerance, context)
+    tsvd_tol_refuse(Float64(py=py_call(b[].t_float, tolerance)))  # RUN
+    var algorithm = tsvd_algorithm_code(tsvd_algorithm(fields))  # RUN
+    if algorithm < 0:
+        raise Error("NotImplementedError: mojolearn TruncatedSVD: algorithm=" + decomp_scalar_repr(py_item(fields, nk[].k_algorithm), context)
+                    + " is not implemented; this class runs ('covariance_eigh', 'jacobi', 'randomized'). "
+                    + "'arpack' is scipy's svds (implicitly restarted Lanczos), a different algorithm; "
+                    + "accepting the name and running the Gram arm would be a silent substitution, which is "
+                    + "why this raises (decomposition/NOT_IMPLEMENTED.tsv)")
+    var randomized = algorithm == TSVD_ALGO_RANDOMIZED
+    # The estimator's route: one record read when resolved (the old door read it here and resolved it where it
+    # connected; a first fit's resolution now precedes X's admission).
+    var held = tsvd_route(model, fields, context)
+    var provider = tsvd_provider(held.connection)
+    var pins = _tsvd_pins(held)
+    # A DeviceRows fold of an identical exact fit is gathered on the device by the base image's fold entry (the
+    # old door's `tsvd_fold_route`, its entry now the plan's); read only for a DeviceRows X.
+    var fold_ok = False
+    var plan = MemberPlan()
+    var plan_ready = False
+    if (tsvd_fold_route(fold, True, False, held.mode, held.device == DEVICE_CPU, algorithm)  # RUN
+            and door_is_device_rows(source, context)):
+        plan = _tsvd_public_plan(model, held, provider, randomized, context)
+        plan_ready = True
+        fold_ok = (plan.route.flags & DECOMP_ROUTE_FOLD) != 0 and plan.route.has_fourth
+    var requested = py_item(fields, nk[].k_n_components)
+    var given = requested is not None
+    var words = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(DECOMP_KIND_TSVD)
+    words[4] = 2.0 if randomized else 0.0
+    var format = host_sparse_format(source)
+    var admitted: AdmittedX
+    if format.byte_length() > 0:
+        if tsvd_csr_fit_route(format == "csr", algorithm, False) and decomp_csr_capable(held.extra):  # RUN
+            var csr = DecompCsr(source, "TruncatedSVD", context)
+            # audit-9: a row storing a column twice or out of order is densified as before (nothing written yet)
+            if csr_rows_ascending(csr.ptr, csr.idx, csr.rows):
+                py_setitem(fields, nk[].k_input_copied_, PythonObject(csr.copied()))
+                var rows = csr.rows
+                var cols = csr.cols
+                if rows < 2 or cols < 2:
+                    raise Error(tsvd_too_small(rows, cols))
+                var nc = tsvd_component_count(given, tsvd_int(requested, context) if given else 0, rows, cols)  # RUN
+                words[1] = Float64(nc) if given else -1.0
+                _tsvd_random_words(fields, context, words)
+                if not plan_ready:
+                    plan = _tsvd_public_plan(model, held, provider, randomized, context)
+                plan.params = words^
+                var call = member_new(plan)
+                call.x = MemberMatrix(csr.request_block(False, 0, 0, 0), rows, cols)
+                call.flags = MEMBER_X_CSR
+                var projection = PythonObject(None)
+                if project:
+                    projection = tsvd_f32(Python.tuple(rows, nc), context)
+                    call.fit_output = MEMBER_OP_TRANSFORM
+                    call.dst = MemberMatrix(tsvd_address(projection, context), rows, nc)
+                _tsvd_fit_run(model, fields, context, plan^, provider, pins, call^)
+                csr.keep_alive()
+                return projection
+            csr.keep_alive()
+        admitted = decomp_admit_densified(source, format, context)
+    else:
+        admitted = admit_x_unrecorded(source, "TruncatedSVD", context, defer_finite=True, device_x=fold_ok)
+    py_setitem(fields, nk[].k_input_copied_, PythonObject(decomp_input_copied(admitted, context)))
+    var rows = admitted.rows
+    var cols = admitted.cols
+    if rows < 2 or cols < 2:
+        raise Error(tsvd_too_small(rows, cols))
+    var nc = tsvd_component_count(given, tsvd_int(requested, context) if given else 0, rows, cols)  # RUN
+    words[1] = Float64(nc) if given else -1.0
+    var on_device = admitted.store.active()
+    var extra = held.extra
+    if randomized and not on_device:
+        # The route's x_decomp connection; one that did not connect is refused in the old door's words.
+        if extra < 0:
+            var decomp = tsvd_decomp(held, context)
+            if py_type(decomp) is b[].t_str:
+                raise Error(String(decomp))
+        _tsvd_random_words(fields, context, words)
+        if extra < 0:
+            extra = tsvd_connect(tsvd_decomp(held, context), held.mode,
+                                 decomp_route_expected_vendor(held.device, context))
+            plan = _tsvd_new_plan(held, extra, True, context)
+            plan_ready = True
+    if not plan_ready:
+        plan = _tsvd_public_plan(model, held, provider, randomized, context)
+    plan.params = words^
+    var call = member_new(plan)
+    if on_device:
+        call.x = MemberMatrix(admitted.store.base_id, admitted.store.base_rows, cols)
+        call.x.home = MEMBER_HOME_DEVICE
+        call.row_index = MemberMatrix(admitted.store.index_id, rows, 1, MEMBER_I64)
+        call.row_index.home = MEMBER_HOME_DEVICE
+    else:
+        call.x = MemberMatrix(admitted.address, rows, cols)
+    call.flags = MEMBER_X_FINITE if admitted.finite else 0
+    var projection = PythonObject(None)
+    if project:
+        projection = tsvd_f32(Python.tuple(rows, nc), context)
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(tsvd_address(projection, context), rows, nc)
+    _tsvd_fit_run(model, fields, context, plan^, provider, pins, call^)
+    _ = admitted^
+    return projection
+
+
+def _tsvd_hold(model: PythonObject, fields: PythonObject, held: DecompRoute, features: Int, count: Int,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when components_ is still its view and n_features_in_ /
+    n_components_ are its own, for this route; else the fitted attributes imported ONCE into a new state, kept,
+    and the four arrays re-pointed to its views."""
+    var nk = tsvd_keys()
+    var provider = tsvd_provider(held.connection)
+    var words: List[Float64] = [Float64(features), Float64(count)]
+    var views: List[Int] = [_pca_field_address(py_get(fields, nk[].k_components_))]
+    var hold = member_held_view(model, provider, context, views, words)
+    if hold.published:
+        return hold^
+    var plan: MemberPlan
+    var prior = member_held_route_plan(model, provider, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan = _tsvd_new_plan(held, held.extra, False, context)
+    var params = List[Float64](length=DECOMP_PARAM_COUNT, fill=0.0)
+    params[0] = Float64(DECOMP_KIND_TSVD)
+    params[1] = -1.0
+    plan.params = params^
+    var state = decomposition_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = _tsvd_pack_views(model, fields, context, plan, state, provider, _tsvd_pins(held), False)
+    hold.plan = plan^
+    hold.state = state
+    hold.keeper = owner
+    hold.published = True
+    return hold^
+
+
+def tsvd_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`TruncatedSVD.transform(X)` / `inverse_transform(X)`: the old door's admissions, fitted-word reads and
+    refusals in its order, the hold, one member call with the GIL released."""
+    var nk = tsvd_keys()
+    var fields = py_fields(model)
+    var py = Python()
+    if inverse:
+        # X @ components_ (no mean); Z admitted with its finite test, as the old door's decomp_admit
+        var z = decomp_admit(source, "TruncatedSVD", context)
+        var z_rows = z.rows
+        var nc_in = tsvd_int(tsvd_attr(model, fields, "n_components_"), context)
+        tsvd_check_components(nc_in, z.cols)  # RUN
+        var nf = tsvd_int(tsvd_attr(model, fields, "n_features_in_"), context)
+        var restored = tsvd_f32(Python.tuple(z_rows, nf), context)
+        var hold = _tsvd_hold(model, fields, tsvd_route(model, fields, context), nf, nc_in, context)
+        var back = MemberCall(hold.plan.route, hold.state)
+        back.x = MemberMatrix(z.address, z_rows, nc_in)
+        back.dst = MemberMatrix(tsvd_address(restored, context), z_rows, nf)
+        with GILReleased(py):
+            _ = member_call(hold.plan.member, MEMBER_OP_INVERSE_TRANSFORM, back)
+        _ = z^
+        _ = hold.keeper
+        return restored
+    if not py_contains(fields, nk[].k_components_):
+        raise Error("mojolearn TruncatedSVD: call fit before transform")
+    # The input's kind, read once: a SciPy CSR X is projected without densifying when the route's x_decomp image
+    # exports the CSR routes (an explicit host inference class keeps its densified projection, its saved-model
+    # contract); every other sparse X is densified as before; a dense X's finite test is the entry's.
+    var format = host_sparse_format(source)
+    var admitted: AdmittedX
+    if format.byte_length() > 0:
+        if format == "csr" and not tsvd_host_only(model):
+            var held = tsvd_route(model, fields, context)
+            if decomp_csr_capable(held.extra):
+                var csr = DecompCsr(source, "TruncatedSVD", context)
+                var csr_features = tsvd_int(tsvd_attr(model, fields, "n_features_in_"), context)
+                tsvd_check_features(csr_features, csr.cols)  # RUN
+                var csr_nc = tsvd_int(tsvd_attr(model, fields, "n_components_"), context)
+                var csr_hold = _tsvd_hold(model, fields, held, csr_features, csr_nc, context)
+                var projected = tsvd_f32(Python.tuple(csr.rows, csr_nc), context)
+                var sparse = MemberCall(csr_hold.plan.route, csr_hold.state)
+                sparse.x = MemberMatrix(csr.request_block(False, 0, 0, 0), csr.rows, csr.cols)
+                sparse.dst = MemberMatrix(tsvd_address(projected, context), csr.rows, csr_nc)
+                sparse.flags = MEMBER_X_CSR
+                with GILReleased(py):
+                    _ = member_call(csr_hold.plan.member, MEMBER_OP_TRANSFORM, sparse)
+                csr.keep_alive()
+                _ = csr_hold.keeper
+                return projected
+        admitted = decomp_admit_densified(source, format, context)
+    else:
+        admitted = admit_x_unrecorded(source, "TruncatedSVD", context, defer_finite=True)
+    var rows = admitted.rows
+    var cols = admitted.cols
+    var features = tsvd_int(tsvd_attr(model, fields, "n_features_in_"), context)
+    tsvd_check_features(features, cols)  # RUN
+    var nc = tsvd_int(tsvd_attr(model, fields, "n_components_"), context)
+    var out = tsvd_f32(Python.tuple(rows, nc), context)
+    var hold = _tsvd_hold(model, fields, tsvd_route(model, fields, context), features, nc, context)
+    var call = MemberCall(hold.plan.route, hold.state)
+    call.x = MemberMatrix(admitted.address, rows, cols)
+    call.dst = MemberMatrix(tsvd_address(out, context), rows, nc)
+    call.flags = MEMBER_X_FINITE if admitted.finite else 0
+    with GILReleased(py):
+        _ = member_call(hold.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = admitted^
+    _ = hold.keeper
+    return out
