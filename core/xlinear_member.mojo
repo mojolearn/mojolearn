@@ -41,7 +41,9 @@ the kind's):
     is the tail from word 3 (lane mf-adm3, core/member_class_weight.mojo:
     'balanced' or a dict's table over the caller's codes).
   * kind 10, 5 + A words: [0] 10, [1] fit_intercept, [2] store_cv_results,
-    [3] the cv (0: cv=None, the one fit over the grid; else minus the
+    [3] the cv (0: cv=None, the one fit over the grid; > 0: an integer
+    cv's fold count for `_fit_kfold` only, unweighted with at least two rows
+    a fold, no spec (the public door's k-fold path); else minus the
     handle of its splitter spec, bindings/msel_split_spec_run.mojo: an
     integer cv is an unshuffled KFold spec marked int_cv, which runs
     `_fit_kfold` unweighted with at least two rows a fold and the split
@@ -690,9 +692,18 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         slot[].trained = True
         slot[].fitted = True
         return
-    var spec = msel_spec_copy(Int(-p[3]))
-    var folds = spec.k
-    if spec.int_cv and has_sw == 0 and folds >= 2 and n // folds >= 2:
+    # Word 3 > 0 (lane typed-core-L1 wave 4d): the public door's k-fold path
+    # with the integer cv's fold count taken straight (that door decided the
+    # path by the rule below and mints no spec); < 0: minus a spec's handle.
+    var direct = p[3] > 0.0
+    var spec = MselSplitSpec()
+    var folds = Int(p[3])
+    var int_cv = True
+    if not direct:
+        spec = msel_spec_copy(Int(-p[3]))
+        folds = spec.k
+        int_cv = spec.int_cv
+    if int_cv and has_sw == 0 and folds >= 2 and n // folds >= 2:
         # `_fit_kfold`: the k-fold scores on the binding, the first best
         # finite score chosen in Mojo (the door's choice of path, by the same
         # rule: an unweighted integer cv with at least two rows a fold)
@@ -713,6 +724,8 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         slot[].trained = True
         slot[].fitted = True
         return
+    if direct:
+        raise Error("member ABI: RidgeCV word 3 > 0 is the unweighted k-fold path of at least two rows a fold only")
     if spec.int_cv and not (2 <= folds and folds <= n):
         raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
     _ridge_cv_splits(slot, call, spec, alphas^, intercept, n, d, y, has_sw)
