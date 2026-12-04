@@ -14,7 +14,11 @@ MinMaxScaler (`_mojolearn_member = (34, kind)` on each class).
     own publications (`scaler_standard_publish`, `minmax_fit_publish`).
   * `scaler_member_state` (UNPACK): a member state from a fitted estimator.
     A StandardScaler whose n_samples_seen_ is a per-feature row (a fit over
-    NaN columns) is refused in words: refit it as a member.
+    NaN columns, weights or a partial_fit merge) imports it as the SEEN
+    (float32) or COUNTS (int64) block (lane pyout-w4c-L6; the door's
+    `_seen_view` admission, moved here as `scaler_seen_view`).
+  * `scaler_member_seen` (PACK): a state's n_samples_seen_ as the door
+    published it.
 
 SERIAL BY NATURE: one member's admission or publication (a few record reads
 and two or three block copies); a caller runs its members in parallel.
@@ -27,8 +31,13 @@ from bindings.member_owner_unpack import MemberOwner, member_host_only
 from bindings.py_balanced import py_call, py_get, py_item, py_type
 from bindings.scaler_keys_unpack import scaler_keys
 from bindings.scaler_native_door import (
-    _bool as scaler_bool, scaler_fit_entries, scaler_door_calls, scaler_standard_publish, scaler_answered_mode,
+    _bool as scaler_bool, scaler_fit_entries, scaler_door_calls, scaler_standard_publish_seen, scaler_answered_mode,
+    _copy_row,
 )
+from bindings.scaler_native_run import scaler_seen_source
+from bindings.scaler_lifecycle_run import ScalerSeenView, SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64
+from bindings.classical_arrays_door import classical_is_array, classical_typed
+from bindings.classical_pandas_door import classical_admit_value
 from bindings.py_scalars import builtin_types
 from bindings.minmax_configuration_unpack import (
     _configuration as minmax_configuration, _minmax_entries as minmax_entries, minmax_fit_publish,
@@ -36,12 +45,15 @@ from bindings.minmax_configuration_unpack import (
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
-from core.scaler_core import ScalerStandardFit, SCALER_SEEN_INT, SCALER_SEEN_FLOAT
-from core.scaler_member import SCALER_KIND_STANDARD, SCALER_BLOCK_STATS, SCALER_BLOCK_SEEN, SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
+from core.scaler_core import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
+from core.scaler_member import (
+    SCALER_KIND_STANDARD, SCALER_BLOCK_STATS, SCALER_BLOCK_SEEN, SCALER_BLOCK_COUNTS, SCALER_ROUTE_DIRECT,
+    SCALER_ROUTE_STORE,
+)
 from core.prep_entry_table import PrepEntryKey, prep_store_ref
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I64,
 )
 
 
@@ -139,16 +151,13 @@ def scaler_member_pack(model: PythonObject, fields: PythonObject, context: Pytho
     var d = Int(scalars[0])
     var mode = PythonObject("identical") if plan.params[5] != 0.0 else PythonObject("fast")
     if plan.kind == SCALER_KIND_STANDARD:
-        var fit = ScalerStandardFit(d)
-        fit.seen_kind = Int(scalars[1])
-        fit.seen_scalar = scalars[2]
+        var kind = Int(scalars[1])
+        var scalar = scalars[2]
+        var seen = scaler_member_seen(plan, call, kind, scalar, d, context)
         var stats = _export(plan, call, SCALER_BLOCK_STATS)
-        unsafe_memcpy(dest=fit.stats.unsafe_ptr(), src=f32_ptr(stats.data), count=3 * d)
-        var seen = _export(plan, call, SCALER_BLOCK_SEEN)
-        if seen.cols > 0:
-            fit.seen = List[Float32](length=seen.cols, fill=0.0)
-            unsafe_memcpy(dest=fit.seen.unsafe_ptr(), src=f32_ptr(seen.data), count=seen.cols)
-        scaler_standard_publish(fields, fit, d, plan.params[1] != 0.0, plan.params[2] != 0.0, mode, context)
+        # The rows are copied out of the state's block (`_copy_row`), as the fit door's publication copied them.
+        scaler_standard_publish_seen(fields, f32_ptr(stats.data), d, plan.params[1] != 0.0, plan.params[2] != 0.0,
+                                     mode, seen, context)
         return
     var n = Int(scalars[1])
     var view = _export(plan, call, SCALER_BLOCK_STATS)
@@ -156,6 +165,44 @@ def scaler_member_pack(model: PythonObject, fields: PythonObject, context: Pytho
     unsafe_memcpy(dest=rows.unsafe_ptr(), src=f32_ptr(view.data), count=5 * d)
     var configuration = Python.tuple(mode, plan.params[3], plan.params[4], True, plan.params[1] != 0.0)
     minmax_fit_publish(fields, rows, n, d, configuration, context)
+
+
+def scaler_member_seen(plan: MemberPlan, mut call: MemberCall, kind: Int, scalar: Float64, d: Int,
+    context: PythonObject) raises -> PythonObject:
+    """PACK: a StandardScaler state's n_samples_seen_ (seen kind `kind`, scalar word `scalar`) as the doors
+    published it: a native int or float, or a NEW per-feature row (float32 weights, `_copy_row`; int64 counts, a
+    "<i8" Array of the COUNTS block). One copy of d words for a row, as the doors made."""
+    if kind == SCALER_SEEN_INT:
+        return PythonObject(Int(scalar))
+    if kind == SCALER_SEEN_FLOAT:
+        return PythonObject(scalar)
+    if kind == SCALER_SEEN_FLOAT_ROW:
+        var weights = _export(plan, call, SCALER_BLOCK_SEEN)
+        return _copy_row(f32_ptr(weights.data), d, context)
+    var counts = _export(plan, call, SCALER_BLOCK_COUNTS)
+    var nk = scaler_keys()
+    var seen = classical_typed(Python.tuple(d), "<i8", py_item(context, nk[].k_output_context))
+    unsafe_memcpy(dest=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(seen))),
+                  src=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts.data), count=d)
+    _ = seen  # keep the Python object alive through the copy above
+    return seen
+
+
+def scaler_seen_view(value: PythonObject, d: Int, context: PythonObject) raises -> ScalerSeenView:
+    """UNPACK the fitted n_samples_seen_ (a native int or float, or a
+    per-feature int64 / float32 row, borrowed) with its refusals. Moved
+    unchanged from bindings/scaler_lifecycle_native_door.mojo `_seen_view`
+    (lane pyout-w4c-L6: its partial_fit is the public adapter now)."""
+    classical_admit_value(value,context)
+    var bt = builtin_types()
+    if py_type(value) is bt[].t_int:
+        return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, Float64(py=value), Int64(py=value), True, 0)
+    if py_type(value) is bt[].t_float:
+        return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, Float64(py=value), Int64(0), False, 0)
+    if not classical_is_array(value, context) or Int(py=value.ndim) != 1 or Int(py=value.size) != d:
+        raise Error("StandardScaler n_samples_seen_ must remain a scalar or per-feature count vector")
+    var source = scaler_seen_source(String(value.dtype))  # RUN: the row's kind and its refusal
+    return ScalerSeenView(source, 0, Int64(0), False, Int(py=classical_address(value)))
 
 
 def _row(fields: PythonObject, name: String, d: Int, mut stats: List[Float32], offset: Int,
@@ -183,14 +230,20 @@ def scaler_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     var standard = plan.kind == SCALER_KIND_STANDARD
     var stats = List[Float32](length=(3 if standard else 5) * d, fill=0.0)
     var scalars = List[Float64]()
+    var seen_row = MemberMatrix()
+    var seen_block = SCALER_BLOCK_SEEN
     if standard:
-        var kind = SCALER_SEEN_INT
-        if py_type(seen_source) is b.float:
-            kind = SCALER_SEEN_FLOAT
-        elif py_type(seen_source) is not b.int:
-            raise Error("NotImplementedError: mojolearn: a StandardScaler with a per-feature n_samples_seen_ "
-                        + "does not become a member state; fit it as a member")
-        scalars = [Float64(d), Float64(kind), Float64(py=seen_source)]
+        # The door's `_seen_view` admission and refusals; a row is imported in place from the borrowed field.
+        var seen = scaler_seen_view(seen_source, d, context)
+        var kind = SCALER_SEEN_INT if seen.integral else SCALER_SEEN_FLOAT
+        if seen.source == SCALER_SEEN_SOURCE_I64:
+            kind = SCALER_SEEN_INT_ROW
+            seen_block = SCALER_BLOCK_COUNTS
+            seen_row = MemberMatrix(seen.row, 1, d, MEMBER_I64)
+        elif seen.source != SCALER_SEEN_SOURCE_SCALAR:
+            kind = SCALER_SEEN_FLOAT_ROW
+            seen_row = MemberMatrix(seen.row, 1, d)
+        scalars = [Float64(d), Float64(kind), seen.scalar]
         _row(fields, "mean_", d, stats, 0, context)
         _row(fields, "var_", d, stats, d, context)
         _row(fields, "scale_", d, stats, 2 * d, context)
@@ -206,6 +259,10 @@ def scaler_member_state(model: PythonObject, fields: PythonObject, context: Pyth
         call.block = SCALER_BLOCK_STATS
         call.x = MemberMatrix(Int(stats.unsafe_ptr()), 1, len(stats))
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if seen_row.rows > 0:
+            call.block = seen_block
+            call.x = seen_row
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -215,4 +272,5 @@ def scaler_member_state(model: PythonObject, fields: PythonObject, context: Pyth
         raise error
     _ = len(stats)
     _ = len(scalars)
+    _ = seen_source  # the borrowed per-feature row lives past its import
     return call.state

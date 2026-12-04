@@ -228,7 +228,12 @@ def scaler_transform_calls(model: PythonObject, entries: PythonObject, context: 
 def scaler_standard_publish(fields: PythonObject, fit: ScalerStandardFit, d: Int, with_mean: Bool, with_std: Bool,
                             mode: PythonObject, context: PythonObject) raises:
     """PACK: a StandardScaler fit's fitted fields, one Array per row."""
-    var stats = F32P(unsafe_from_address=Int(fit.stats.unsafe_ptr()))
+    scaler_standard_publish_seen(fields, F32P(unsafe_from_address=Int(fit.stats.unsafe_ptr())), d, with_mean, with_std,
+                                 mode, scaler_standard_seen(fit, d, context), context)
+
+
+def scaler_standard_seen(fit: ScalerStandardFit, d: Int, context: PythonObject) raises -> PythonObject:
+    """PACK: a fit's n_samples_seen_ (a native int or float, or a new per-feature int64 / float32 row)."""
     var seen = PythonObject(None)
     var nk = scaler_keys()
     if fit.seen_kind == SCALER_SEEN_INT:
@@ -242,6 +247,15 @@ def scaler_standard_publish(fields: PythonObject, fit: ScalerStandardFit, d: Int
         var counts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(seen)))
         scaler_counts(F32P(unsafe_from_address=Int(fit.seen.unsafe_ptr())), counts, d)
         _ = seen  # keep the Python object alive through the native call above
+    return seen
+
+
+def scaler_standard_publish_seen(fields: PythonObject, stats: F32P, d: Int, with_mean: Bool, with_std: Bool,
+                                 mode: PythonObject, seen: PythonObject, context: PythonObject) raises:
+    """PACK: StandardScaler's fitted fields from the 3 x d rows at `stats` (copied, one Array per row) and the
+    published `seen`, in the fit's order (lane pyout-w4c-L6: shared with the member PACK, whose int64 counts are
+    not a fit's Float32 words)."""
+    var nk = scaler_keys()
     py_setitem(fields, nk[].k_mean_, _copy_row(stats, d, context) if with_mean or with_std else PythonObject(None))
     py_setitem(fields, nk[].k_var_, _copy_row(stats + d, d, context) if with_std else PythonObject(None))
     py_setitem(fields, nk[].k_scale_, _copy_row(stats + 2*d, d, context) if with_std else PythonObject(None))
