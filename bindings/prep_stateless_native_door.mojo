@@ -55,6 +55,7 @@ from bindings.prep_normalizer_fit_pack import normalizer_fit
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 # lane sc-prep-1 (2026-11-28): the count-data transformers, kinds "sc_*" (dense and CSR X)
 from bindings.prep_scprep_native_door import scprep_dispatch, scprep_csr_like
+from providers.python.prep_binarizer_public_door import binarizer_public_fit, binarizer_public_transform
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types
 
@@ -202,23 +203,8 @@ def _transform(model: PythonObject, kind: String, values: PythonObject, context:
     var caps = stateless_caps(model, entries)
     var inputs = Python.list(Python.tuple(0, values))
     var program = List[Int32]()
-    if kind == "binarizer":
-        # X, the threshold word, then the output as arena words.
-        var threshold = classical_typed(Python.tuple(1), "<f4", context["output_context"])
-        _ptr(threshold)[0] = Float32(Float64(py=py_call(builtin_types()[].t_float, fields["threshold"])))
-        _ = threshold  # keep the Python object alive through the native call above
-        _ = py_call(inputs.append, Python.tuple(n * d, Python.tuple(0, threshold, PythonObject(None), 1, 1)))
-        var out = n * d + 1
-        var host = out + n * d
-        if host > 2147483647:
-            raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-        _stage(program, OP_BINARIZE, n * d, 0, n * d, n * d, out)
-        var arena = xprep_storage(host, context)
-        xprep_run_caps(arena, host, 0, PythonObject(None), 0, program^, inputs, entries, context, caps)
-        var result = xprep_take(arena[0], out, n, d, context["output_context"])
-        _ = threshold^
-        _ = arena^
-        return result
+    # Binarizer's branch (X, the threshold word, OP_BINARIZE) moved into the Prep member (core/prep_member.mojo
+    # `_transform_stateless`, kind 2; lane pyout-w4d-L6): its public door is providers/python/prep_binarizer_public_door.mojo.
     if kind == "normalizer":
         var code = _norm_code(fields)
         var words = n * d
@@ -726,6 +712,13 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
         var values = xprep_values(args[0], stateless_entries(model, fields["numeric_mode_"], context), context)
         result = _quantile_apply(model, values, True, context) if kind == "quantile" else _power_apply(model, values, True, context)
         _ = values^
+    elif kind == "binarizer" and (operation == "fit" or operation == "fit_transform" or operation == "transform"):
+        # Lane pyout-w4d-L6: the public adapter over the Prep member (kind 2) on the view hold
+        # (providers/python/prep_binarizer_public_door.mojo); the door's binarizer program moved into the member.
+        if operation == "transform":
+            result = binarizer_public_transform(model, args[0], context)
+        else:
+            result = binarizer_public_fit(model, args[0], context, operation == "fit_transform")
     elif operation == "fit" or operation == "fit_transform" or operation == "transform":
         var mode = context["backend_fields"]["_DEFAULT_MODE"]
         if operation == "transform":

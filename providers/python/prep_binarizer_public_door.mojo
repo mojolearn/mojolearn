@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Binarizer's PUBLIC adapter (lane pyout-w4d-L6, docs/plans/PYTHON_OUT_OF_CORE.md wave 4): fit, fit_transform and
+transform as UNPACK -> `member_call` -> PACK over the Prep member kind 2 (core/prep_member.mojo), the one
+implementation, on THE VIEW HOLD (bindings/member_held_view_door.mojo; recipe: the lane typed-core-L1 RESULT
+"Lifetime scheme v2"). The estimator's door (bindings/prep_stateless_native_door.mojo `_stateless_kinds`) keeps the
+public lifecycle around these (lifecycle_begin / end / complete / result) and decides and computes nothing of its own.
+
+  UNPACK  the image selection of the door (`stateless_entries` on the process's default mode at fit, on
+          `numeric_mode_` at transform), X through the door's admission (`_binarizer_x` = `xprep_values`), the door's
+          fitted refusals at transform, in its words; the family's admission (`prep_stateless_admit`: the route words and
+          the threshold) on the estimator's FIRST fit only: a refit reuses the held plan (`member_held_route_plan`).
+  RUN     one member operation, the GIL released (kind 2 is MEMBER_GIL_DOOR: the door released it around its
+          transport): FIT (with `fit_output` = TRANSFORM for fit_transform) into a NEW state, or TRANSFORM on the held
+          state with the CURRENT threshold word (`call.params`: the door read `threshold` per transform).
+  PACK    `n_features_in_` and `numeric_mode_` in the door's `_fit` order; the output array (`xprep_storage` /
+          `xprep_take`, the door's type).
+
+THE BLOCK LIST of Binarizer: no fitted array; `n_features_in_` -> SCALARS[0] (a word, compared: the door's transform
+read it per call). The hold needs one view (bindings/member_held_view_door.mojo: an owner with no view never hits),
+so the constant `_NO_ARRAY` stands in for it on both sides. A MISS (no owner: unpickle, clone, copy; a changed
+`n_features_in_`) imports the width once (`prep_stateless_state`) and holds it. Without the owner type loaded
+(`member_held_type_ready` False) each transform imports once and frees (the meta callers' loose rule).
+
+SERIAL BY NATURE: one public operation's UNPACK and PACK; the member's program runs X's words on the image.
+"""
+from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
+from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_contains, py_fields
+from bindings.py_scalars import builtin_types
+from bindings.member_owner_unpack import MemberOwner
+from bindings.member_held_owner_unpack import member_held_type_ready
+from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_scope_door import member_pin_take, member_pin_return
+from bindings.prep_stateless_route_unpack import stateless_entries
+from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_pin_settle,
+    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE,
+)
+from core.member_families import MEMBER_FAMILY_PREP
+from core.prep_member import PREP_KIND_BINARIZER, PREP_ROUTE_RANGES
+from providers.python.member_prep_route_unpack import prep_stateless_admit, prep_stateless_state
+from bindings.x_prep_native_owner_door import xprep_values
+from bindings.classical_arrays_door import classical_address
+from core.member_abi import MEMBER_I64
+
+#: The view word of an estimator with no fitted array (see the module docstring); never an address.
+comptime _NO_ARRAY = 1
+
+
+struct _BinarizerX(Movable):
+    """X of one public operation as member views (the fields of providers/python/prep_public_member_door.mojo
+    `PrepPublicX`): `record` is the door's x_prep record (it owns X's admitted words: keep it named past the RUN)."""
+    var record: PythonObject
+    var x: MemberMatrix
+    var row_index: MemberMatrix
+    var rows: Int
+    var cols: Int
+
+    def __init__(out self, var record: PythonObject, x: MemberMatrix, row_index: MemberMatrix, rows: Int, cols: Int):
+        self.record = record^
+        self.x = x
+        self.row_index = row_index
+        self.rows = rows
+        self.cols = cols
+
+
+def _binarizer_x(source: PythonObject, entries: PythonObject, run: PythonObject) raises -> _BinarizerX:
+    """UNPACK X through the door's admission (`xprep_values`, unchanged), as `prep_public_x` does: a fold kept on
+    the device (record kind 1) is handed as its whole base and its int64 row numbers. `prep_public_x` itself is not
+    imported: its module imports the member boundary, which imports the stateless door, which imports this adapter
+    (a module cycle; AGENTS.md part 6). INTEGRATION: use `prep_public_x` once it lives in a leaf (ask to lane 8)."""
+    var record = xprep_values(source, entries, run)
+    var rows = Int(py=record[3])
+    var cols = Int(py=record[4])
+    var base = record[1]
+    var address = Int(py=classical_address(base))
+    var index = MemberMatrix()
+    var whole = rows
+    if Int(py=record[0]) == 1:
+        var indices = record[2]
+        index = MemberMatrix(Int(py=classical_address(indices)), rows, 1, MEMBER_I64)
+        _ = indices  # the record keeps the row numbers alive
+        whole = Int(py=base.shape[0])
+    _ = base  # the record keeps X's words alive
+    return _BinarizerX(record^, MemberMatrix(address, whole, cols), index, rows, cols)
+
+
+def _call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: _BinarizerX, run: PythonObject) raises:
+    """RUN of one member operation over X with the GIL released. The thread's resident scope is read where the door's
+    transport read it (an image with the range runner) and X's object is offered once as the cache's pin (THE PIN
+    RULE, core/member_abi.mojo), as MaxAbsScaler's program route."""
+    call.x = x.x
+    call.row_index = x.row_index
+    call.scope = MEMBER_SCOPE_NONE
+    call.pin = 0
+    var token = 0
+    if (plan.route.flags & PREP_ROUTE_RANGES) != 0:
+        var scope = _scope_word(run)
+        if scope >= 0:
+            call.scope = scope
+            token = member_pin_take(x.record[1], 1)
+            call.pin = token
+    try:
+        with GILReleased(Python()):
+            _ = member_call(plan.member, operation, call)
+    finally:
+        if token != 0:
+            member_pin_return(token, 1 - member_pin_settle(call))
+
+
+def _threshold(fields: PythonObject) raises -> Float64:
+    """The door's `float(threshold)` (its transform read it per call)."""
+    return Float64(py=py_call(builtin_types()[].t_float, fields["threshold"]))
+
+
+def _plan(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject,
+    serving: Bool) raises -> MemberPlan:
+    """The member plan of this estimator's route: the one its held state was made with on this image selection and
+    context (a refit resolves nothing), else admitted and resolved ONCE here."""
+    var prior = member_held_route_plan(model, entries, run)
+    if prior.published:
+        return prior.plan.copy()
+    var owner = MemberOwner()
+    owner.serving = serving
+    owner.plan.family = MEMBER_FAMILY_PREP
+    owner.plan.kind = PREP_KIND_BINARIZER
+    prep_stateless_admit(model, fields, PREP_KIND_BINARIZER, run, owner)
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.published = True
+    return owner.plan.copy()
+
+
+def _keep(model: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan, state: Int,
+    d: Int) raises -> PythonObject:
+    """Hand `state` to the estimator's held owner (one record write); the owner frees it from here."""
+    var views: List[Int] = [_NO_ARRAY]
+    var words: List[Float64] = [Float64(d)]
+    return member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+
+
+def binarizer_public_fit(model: PythonObject, source: PythonObject, run: PythonObject,
+    project: Bool) raises -> PythonObject:
+    """fit (`project` False: returns `model`) or fit_transform (returns the binarized training rows) of the public
+    Binarizer `model` on its route context `run`."""
+    var fields = py_fields(model)
+    # UNPACK, in the door's order: the selection on the default mode, X.
+    var mode = run["backend_fields"]["_DEFAULT_MODE"]
+    var entries = stateless_entries(model, mode, run)
+    var x = _binarizer_x(source, entries, run)
+    var plan = _plan(model, fields, entries, run, False)
+    if project:
+        # fit_transform binarizes with the current threshold (the door's transform read it); a plain fit reads none.
+        plan.params[1] = _threshold(fields)
+    var call = member_new(plan)
+    var dst = PythonObject(None)
+    try:
+        if project:
+            dst = xprep_storage(x.rows * x.cols, run)
+            call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
+            call.fit_output = MEMBER_OP_TRANSFORM
+        # RUN
+        _call(plan, call, MEMBER_OP_FIT, x, run)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # PACK, in the door's `_fit` order.
+    var output = PythonObject(None)
+    if project:
+        output = xprep_take(dst[0], 0, x.rows, x.cols, py_item(run, "output_context"))
+    _ = dst
+    if member_held_type_ready():
+        _ = _keep(model, entries, run, plan, call.state, x.cols)
+    else:
+        member_free(plan, call)
+    py_setitem(fields, "n_features_in_", x.cols)
+    py_setitem(fields, "numeric_mode_", mode)
+    _ = x^
+    _ = entries
+    if project:
+        return output
+    return model
+
+
+def binarizer_public_transform(model: PythonObject, source: PythonObject, run: PythonObject) raises -> PythonObject:
+    """transform of the public Binarizer `model` on its route context `run`, with the door's refusals in its words."""
+    var fields = py_fields(model)
+    var name = String(py_type(model).__name__)
+    if not py_contains(fields, "n_features_in_"):
+        raise Error("RuntimeError: mojolearn: this " + name + " instance is not fitted yet")
+    # UNPACK: the fitted mode's image (the door's order: X is admitted on it), X, the door's width check.
+    var mode = fields["numeric_mode_"]
+    var entries = stateless_entries(model, mode, run)
+    var x = _binarizer_x(source, entries, run)
+    var fitted = fields["n_features_in_"]
+    var bt = builtin_types()
+    if py_type(fitted) is not bt[].t_int or Int(py=fitted) != x.cols:
+        raise Error("mojolearn: X has " + String(x.cols) + " features, " + name + " was fitted with "
+                    + String(py_call(bt[].t_str, fitted)))
+    var views: List[Int] = [_NO_ARRAY]
+    var words: List[Float64] = [Float64(x.cols)]
+    var held = member_held_view(model, entries, run, views, words)
+    var plan = held.plan.copy()
+    var state = held.state
+    var keeper = held.keeper
+    var loose = False
+    if not held.published:
+        # A MISS: a serving admission on the fitted mode's image, the width imported ONCE, then held.
+        plan = _plan(model, fields, entries, run, True)
+        state = prep_stateless_state(fields, plan)
+        if member_held_type_ready():
+            keeper = _keep(model, entries, run, plan, state, x.cols)
+        else:
+            loose = True
+    plan.params[1] = _threshold(fields)
+    var output = PythonObject(None)
+    try:
+        var dst = xprep_storage(x.rows * x.cols, run)
+        var call = member_call_of(plan, state)
+        call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
+        # RUN
+        _call(plan, call, MEMBER_OP_TRANSFORM, x, run)
+        # PACK
+        output = xprep_take(dst[0], 0, x.rows, x.cols, py_item(run, "output_context"))
+        _ = dst
+    finally:
+        if loose:
+            var free_call = MemberCall(plan.route, state)
+            member_free(plan, free_call)
+    _ = keeper
+    _ = x^
+    _ = entries
+    return output

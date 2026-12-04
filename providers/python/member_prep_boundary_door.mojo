@@ -42,6 +42,11 @@ from bindings.classical_arrays_door import classical_address
 from bindings.py_balanced import py_call, py_get, py_type, py_setitem, py_contains
 from bindings.scaler_lifecycle_native_door import scaler_entries, scaler_requested_mode
 from bindings.scaler_door_unpack import scaler_door_calls
+# Lane pyout-w4d-L6: the route admission and the Binarizer / Normalizer admission and import moved unchanged to the
+# leaf providers/python/member_prep_route_unpack.mojo (the stateless door's adapters import it without a cycle).
+from providers.python.member_prep_route_unpack import (
+    prep_route_admit as _route_admit, prep_stateless_admit as _stateless_admit, prep_stateless_state as _stateless_state,
+)
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
 from bindings.prep_stateless_native_door import (
@@ -152,46 +157,6 @@ def prep_robust_fill(model: PythonObject, fields: PythonObject, mode: PythonObje
     owner.plan.params = words^
 
 
-def _route_admit(model: PythonObject, entries: PythonObject, context: PythonObject, mut owner: MemberOwner,
-    held_caps: XprepCaps, scaler_route: Bool) raises:
-    # The x_prep transport entry and its capability bits (the route's held
-    # selection, else read by name) and the preprocessing image's words.
-    # `scaler_route`: the estimator holds a scaler device route (the scalers);
-    # the stateless classes read the table from their entries.
-    var caps = held_caps
-    if not caps.held:
-        caps = xprep_caps(entries)
-    var flags = 0
-    if caps.has_out:
-        flags |= PREP_ROUTE_OUT
-    if caps.has_scratch:
-        flags |= PREP_ROUTE_SCRATCH
-    # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
-    if caps.has_ranges:
-        flags |= PREP_ROUTE_RANGES
-    if caps.dev_put:
-        flags |= PREP_ROUTE_DEV_PUT
-        # The device row gather of a fold (the door's DeviceRows test, read
-        # once here; the door per run).
-        if py_get(entries, "x_prep_dev_take_rows") is not None:
-            flags |= PREP_ROUTE_TAKE_ROWS
-    # The image words of the preprocessing route (the scaler member's): the
-    # member table key this family is published under.
-    var calls = scaler_door_calls(model, entries, context) if scaler_route else scaler_door_calls(entries)
-    if not calls.has_table:
-        raise Error("ImportError: mojolearn: this preprocessing image publishes no scaler kernel table entry")
-    var vendor = entry_ref_vendor(calls.table.scaler)
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = entry_ref_mode(calls.table.scaler)
-    route.vendor = vendor
-    route.second = caps.key
-    route.has_second = True
-    route.flags = flags
-    owner.plan.route = route
-    owner.pins = entries
-
-
 def _maxabs_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
     var mode = scaler_requested_mode(fields, context)
     var entries = scaler_entries(model, mode, context)
@@ -222,23 +187,6 @@ def prep_maxabs_words() raises -> List[Float64]:
     words[1] = 1.0
     words[2] = 1.0 if xprep_r3("work") else 0.0
     return words^
-
-
-def _stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    mut owner: MemberOwner) raises:
-    # The doors' fit runs on the process's default mode and the estimator's
-    # stateless route (bindings/prep_stateless_native_door.mojo, prep_normalizer_fit_pack.mojo).
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
-    var words = List[Float64](length=PREP_STATELESS_PARAM_COUNT, fill=0.0)
-    words[0] = Float64(kind)
-    if kind == PREP_KIND_BINARIZER:
-        # The door's float(threshold), read once (the door per transform).
-        words[1] = Float64(py=py_call(builtin_types()[].t_float, fields["threshold"]))
-    else:
-        words[1] = Float64(normalizer_norm(fields["norm"]))
-    _route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
-    owner.plan.params = words^
 
 
 def _poly_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
@@ -1076,26 +1024,6 @@ def prep_member_state(model: PythonObject, fields: PythonObject, context: Python
         _import(plan, call, fields, "scale_", PREP_BLOCK_SCALE, d, context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
-        call.flags = MEMBER_IMPORT_DONE
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-    except error:
-        member_free(plan, call)
-        raise error
-    _ = len(scalars)
-    return call.state
-
-
-def _stateless_state(fields: PythonObject, plan: MemberPlan) raises -> Int:
-    # A fitted Binarizer / Normalizer is its width.
-    if not py_contains(fields, "n_features_in_"):
-        raise Error("NotFittedError: this member is not fitted yet")
-    if py_type(fields["n_features_in_"]) is not builtin_types()[].t_int:
-        raise Error("TypeError: n_features_in_ must be a native integer")
-    var scalars: List[Float64] = [Float64(Int(py=fields["n_features_in_"]))]
-    var call = member_new(plan)
-    try:
-        call.block = MEMBER_BLOCK_SCALARS
-        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
