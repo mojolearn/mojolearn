@@ -301,6 +301,12 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (with any bit above):
+#: X is the dense copy of a SPARSE input (the caller densified it, as the
+#: estimator's public door does). A member whose door routes a sparse input
+#: differently takes that route (the random projections: no fused fit, the
+#: plain product). 0 (the default): X was given dense; nothing changes.
+comptime MEMBER_X_FROM_SPARSE = 8
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
