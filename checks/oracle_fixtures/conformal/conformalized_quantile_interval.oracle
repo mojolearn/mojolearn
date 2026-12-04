@@ -2,7 +2,7 @@
 oracle 1
 family conformal
 endpoint mojolearn.conformal.conformalized_quantile_interval
-reference numpy 2.5.5 float64 transcription of conformalized quantile regression (Romano et al. 2019, eqs. 6-8 and the asymmetric variant, theorem 2; MAPIE ConformalizedQuantileRegressor)
+reference MAPIE 1.6.0 ConformalizedQuantileRegressor and numpy 2.5.5 float64 transcription of its edges (Romano et al. 2019, eqs. 6-8 and the asymmetric variant, theorem 2)
 call conformal.conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, ...)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_conformal.py --write
 case symmetric_m40
@@ -22,7 +22,7 @@ word CLIP 1
 word USE 31
 float W0 4606281698874543309
 out 12 2 plain 0 0 -4618845026001865392 4612502785119515421 -4614688827519390118 4605486746211343125 4591277925239146272 4614788645194817210 -4614145023583355608 4612462439466333080 -4612183731252109822 4609788498147857763 4603017379501709816 4615452215391732438
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2); MAPIE ConformalizedQuantileRegressor(prefit).predict_interval
 end
 case asymmetric_m40
 items 6
@@ -41,7 +41,7 @@ word CLIP 1
 word USE 31
 float W0 4605380978949069210
 out 12 2 plain 0 0 -4612968051155984489 4608113516685599474 -4615355015913291440 4609450817258856036 -4616896591272042952 4608470796604382914 -4615515794347718664 4607364013693508510 -4612046625595476140 4576629115322945664 -4620007408518047067 4613452361166714028
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2); MAPIE ConformalizedQuantileRegressor(prefit).predict_interval
 end
 case asymmetric_past_m_infinite
 items 2
@@ -60,7 +60,7 @@ word CLIP 0
 word USE 31
 float W0 4606281698874543309
 out 4 2 plain 0 0 -4503599627370496 9218868437227405312 -4503599627370496 9218868437227405312
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2); k = 6 > m = 5: infinite ends
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2); transcription (MAPIE raises at this level); k = 6 > m = 5: infinite ends
 end
 case symmetric_one_row_clip
 items 2
@@ -79,5 +79,5 @@ word CLIP 1
 word USE 31
 float W0 4606281698874543309
 out 4 2 plain 0 0 4603119159210051580 4609012285541003914 -4616062960048888748 4603239451761974732
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c); asymmetric each tail at ceil((m + 1)(1 + c) / 2); transcription (MAPIE raises at this level)
 end

@@ -2,7 +2,7 @@
 oracle 1
 family conformal
 endpoint mojolearn.conformal.classification_coverage_score
-reference numpy 2.5.5 float64 transcription of mapie.metrics classification_coverage_score (the share of rows whose set holds the true class)
+reference MAPIE 1.6.0 mapie.metrics classification_coverage_score (the share of rows whose set holds the true class)
 call conformal.classification_coverage_score(y_true, y_pred_set)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_conformal.py --write
 case random_two_levels

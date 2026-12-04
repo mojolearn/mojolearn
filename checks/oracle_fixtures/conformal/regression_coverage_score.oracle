@@ -2,7 +2,7 @@
 oracle 1
 family conformal
 endpoint mojolearn.conformal.regression_coverage_score
-reference numpy 2.5.5 float64 transcription of mapie.metrics regression_coverage_score (the share of rows with lower <= y <= upper)
+reference MAPIE 1.6.0 mapie.metrics regression_coverage_score (the share of rows with lower <= y <= upper)
 call conformal.regression_coverage_score(y_true, y_intervals)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_conformal.py --write
 case random_two_levels
@@ -35,5 +35,5 @@ word N 3
 word NL 1
 word USE 3
 out 1 1 plain 0 4382569440205035030 4604180019048437077
-why a mean of n counts or widths: the fixed chunked sum may differ from numpy's pairwise sum in the last ulps; an end equal to y covers it (closed interval), the infinite interval covers every y
+why a mean of n counts or widths: the fixed chunked sum may differ from numpy's pairwise sum in the last ulps; an end equal to y covers it (closed interval), the infinite interval covers every y; transcription: MAPIE's regression_coverage_score refuses infinite ends, Mojolearn admits them (the infinite bounds its intervals return)
 end

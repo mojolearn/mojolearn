@@ -2,7 +2,7 @@
 oracle 1
 family medimg
 endpoint mojolearn.medimg.label
-reference scipy 1.18.1 scipy.ndimage.label per value, numbered as skimage.measure.label (raster order of each region's first voxel; scikit-image is not in the environment)
+reference scikit-image 0.26.0 skimage.measure.label(image, background, return_num=True, connectivity)
 call medimg.label(label_image, background=None, return_num=True, connectivity=...)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_medimg.py --write
 case binary_2d_full

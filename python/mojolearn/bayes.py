@@ -396,6 +396,7 @@ def rhat(data, *, var_names=None, method="rank", device=None):
     Returns
     -------
     float for a (chain, draw) array, Array of the parameter shape otherwise; a dict of those for a dict.
+    R-hat compares chains, so an array with a single chain gives NaN, as in ArviZ.
     """
     return _CALL(_RHAT, (data, var_names, method, False, device), _CONTEXT)
 
