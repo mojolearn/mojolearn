@@ -51,46 +51,6 @@ def decomp_csr_connection(device: Int, tier: Int, table: String, cpu_table: Stri
     return connection if decomp_csr_capable(connection) else -1
 
 
-def decomp_csr_fit(connection: Int, mut x: DecompCsr, center: Bool, exact: Bool, count: Int, oversamples: Int,
-                   iterations: Int, auto_iterations: Bool, seed: Int, components: Int, mean: Int, variance: Int,
-                   ratio: Int, singular: Int, projection: Int, est: String) raises -> Float64:
-    """The fit of the admitted CSR into the given float32 outputs (`mean` 0
-    for TruncatedSVD, `projection` 0 for a fit without one): `exact`, PCA's
-    covariance solver (TSVD_CSR_COV); else the randomized solver
-    (`center`: PCA, else TruncatedSVD). Returns the noise variance."""
-    var noise = List[Float64](length=1, fill=0.0)
-    var block = x.request_block(center, mean, projection, Int(noise.unsafe_ptr()))
-    var request = TSVDFitRequest(block, components, singular, variance, ratio, x.rows, x.cols, count,
-        oversamples, iterations, auto_iterations, seed, True, TSVD_CSR_COV if exact else TSVD_CSR_FIT,
-        PCAFoldStore())
-    var result = tsvd_run_fit(connection, request)
-    x.keep_alive()
-    # audit-9: the densified fit this route replaces (decomp_admit's sparse branch, admit_x(dense, 2, "X", ...))
-    # refused a non-finite sparse X in admit_x's plain words, without the estimator suffix; an existing sparse
-    # caller gets the same refusal text from the CSR route
-    if result.finite != 0:
-        raise Error("Input X contains NaN or infinity")
-    _ = est
-    return noise[0]
-
-
-def decomp_csr_project(connection: Int, mut x: DecompCsr, components: Int, mean: Int, dst: Int, count: Int,
-                       est: String) raises:
-    """dst (rows x count) = X components^T, minus the fitted mean's
-    projection when `mean` is nonzero (PCA), for the admitted CSR. The
-    stored values are tested finite by the route over its own upload and a
-    non-finite X is refused in admit_x's plain words (audit-9): the
-    densified transform these doors replaced (decomp_admit's sparse branch,
-    admit_x(dense, 2, "X") with its finite test) refused it. The host
-    inference classes, whose densified projection carries a NaN through
-    (python/mojolearn/tests/test_host_projection_native.py
-    `test_sparse_nonfinite_values_keep_existing_kernel_contract`), never
-    reach this route."""
-    var block = x.request_block(False, mean, dst, 0)
-    var request = TSVDFitRequest(block, components, 0, 0, 0, x.rows, x.cols, count, 0, 0, False, 0, True,
-        TSVD_CSR_PROJECT, PCAFoldStore())
-    var result = tsvd_run_fit(connection, request)
-    x.keep_alive()
-    if result.finite != 0:
-        raise Error("Input X contains NaN or infinity")
-    _ = est
+# `decomp_csr_fit` / `decomp_csr_project` (the CSR fit and projection of PCA and TruncatedSVD) moved into the
+# decomposition member (core/decomposition_member.mojo `_fit_pca_csr`, `_query_pca_csr`, `_fit_tsvd_csr`,
+# `_query_tsvd_csr`) by lane typed-core-L5 waves 4d-4f; recoverable at a622721c6f.

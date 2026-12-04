@@ -126,38 +126,6 @@ def _matrix(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: Str
     return decomp_door_input(door, kit, source, name, context)
 
 
-def _fitted_matrix(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: String,
-                   context: PythonObject) raises -> Int:
-    # UNPACK a fitted operand: on a query its device copy is kept across
-    # calls (the model's record), else borrowed as _matrix.
-    var hit = decomp_door_resident_hit(door, kit, source, name)  # frozen and resident: no re-admission
-    if hit >= 0:
-        return hit
-    var array = decomp_input(source, name, context)
-    var rows = Int(py=array.shape[0])
-    var cols = Int(py=array.shape[1])
-    var held = decomp_door_resident_input(door, kit, source, name, array, Int(py=classical_address(array)), array,
-                                          rows, cols)
-    if held >= 0:
-        return held
-    return decomp_door_borrow(door, kit, array, rows, cols)
-
-
-def _fitted_row(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: String,
-                context: PythonObject) raises -> Int:
-    # A fitted 1-D float32 vector as a 1 x n matrix, resident as _fitted_matrix.
-    var hit = decomp_door_resident_hit(door, kit, source, name)  # frozen and resident: no re-admission
-    if hit >= 0:
-        return hit
-    var array = admit_x(source, 1, name, context)
-    var cols = Int(py=array.shape[0])
-    var held = decomp_door_resident_input(door, kit, source, name, array, Int(py=classical_address(array)), array,
-                                          1, cols)
-    if held >= 0:
-        return held
-    return decomp_door_borrow(door, kit, array, 1, cols)
-
-
 # The dictionary learners' refusal of a Python `callback` (sklearn calls it
 # on every iteration: serving it would call back into Python). One text for
 # the fit doors (bindings/dict_learning_native_pack.mojo) and the member
@@ -167,24 +135,8 @@ comptime DL_CALLBACK_WORDS = ("NotImplementedError: callback is not carried (a P
     + "back on every iteration); construct the estimator with callback=None: n_iter_ records the iterations run")
 
 
-comptime _GRAM_NAME = "components_#gram"
-
-
-def _gram(mut door: DecompDoor, mut kit: DKit, gram_source: PythonObject, words: EncodeWords) raises -> Gram:
-    # UNPACK the Gram G = D D^T of a query's fitted components (N339, N333):
-    # served from the model's resident record while `gram_source` (the
-    # fitted components_ Array D was read from; None on every other call)
-    # is the same frozen object at the same generation. -1 on a miss, a
-    # host binding, or an algorithm that needs no Gram (threshold).
-    if gram_source is None or not dl_needs_gram(words):  # RUN: threshold reads no Gram
-        return Gram(-1)
-    return Gram(decomp_door_resident_derived(door, kit, gram_source, _GRAM_NAME))
-
-
-def _keep_gram(mut door: DecompDoor, mut kit: DKit, gram_source: PythonObject, gram: Gram) raises:
-    # PACK: a Gram RUN computed for a query goes to the model's record.
-    if gram_source is not None and gram.computed >= 0:
-        _ = decomp_door_resident_keep(door, kit, gram_source, _GRAM_NAME, gram.computed)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `_fitted_matrix`, `_gram`, `_keep_gram` (and `_GRAM_NAME`), and
+# `_coding_words` are gone with SparseCoder's old door (`sparse_coder`); recoverable at cfff2e2677.
 
 
 def _encode_words(m: Int, kc: Int, algorithm: PythonObject, alpha: PythonObject, nnz: PythonObject,
@@ -214,18 +166,6 @@ def _encode_words(m: Int, kc: Int, algorithm: PythonObject, alpha: PythonObject,
     return EncodeWords(index, count, reg, iterations, positive_word, positive_flag, split_sign)
 
 
-def _coding_words(m: Int, kc: Int, fields: PythonObject) raises -> EncodeWords:
-    var nk = dict_keys()
-    # UNPACK `_SparseCoding._encode`'s options.
-    var alpha = py_get(fields, nk[].k_transform_alpha)
-    if alpha is None:
-        alpha = py_get(fields, nk[].k_alpha, PythonObject(1.0))
-    var words = _encode_words(m, kc, py_item(fields, nk[].k_transform_algorithm), alpha, py_item(fields, nk[].k_transform_n_nonzero_coefs),
-                              py_item(fields, nk[].k_transform_max_iter), py_item(fields, nk[].k_positive_code), False)
-    words.split_sign = Bool(py=py_item(fields, nk[].k_split_sign))
-    return words^
-
-
 def _dict_words(nc: Int, alpha: PythonObject, max_iter: PythonObject, tol: PythonObject, method: Int,
                 random_state: PythonObject, positive_dict: Bool, positive_code: Bool,
                 method_max_iter: PythonObject) raises -> DictWords:
@@ -236,58 +176,10 @@ def _dict_words(nc: Int, alpha: PythonObject, max_iter: PythonObject, tol: Pytho
                      positive_code, decomp_int(method_max_iter))
 
 
-def _minibatch_words(n: Int, batch_size: PythonObject, random_state: PythonObject, shuffle: PythonObject,
-                     max_iter: PythonObject, patience: PythonObject, fit_algorithm: PythonObject,
-                     transform_max_iter: PythonObject, positive_dict: PythonObject, positive_code: PythonObject,
-                     alpha: PythonObject, tol: PythonObject, mut per_pass: Int) raises -> MiniBatchWords:
-    # UNPACK the mini-batch loop's options, in the order the Python fit read them.
-    var batch_size_word = decomp_int(batch_size)
-    var seed = decomp_seed(random_state)
-    var mix = Bool(py=shuffle)
-    var plan = dl_batch_plan(batch_size_word, n)  # RUN: min(batch_size, n), its refusal, ceil(n / batch)
-    per_pass = plan.per_pass
-    # max_iter * per_pass stays Python's product of the given object (an int, or whatever the caller set: a float
-    # product truncated by its own int read): the one read kept here so that no value changes.
-    var steps = Int(py=max_iter * PythonObject(per_pass))
-    var limit = -1 if patience is None else decomp_int(patience)
-    return MiniBatchWords(plan.batch, decomp_seed_word(seed), mix, steps, limit, _fit_index(fit_algorithm),
-                          decomp_int(transform_max_iter), Bool(py=positive_dict), Bool(py=positive_code),
-                          decomp_float(alpha), decomp_float(tol))
-
-
-def coding_transform(model: PythonObject, args: PythonObject, inverse: Bool, context: PythonObject) raises -> PythonObject:
-    var nk = dict_keys()
-    # DictionaryLearning / MiniBatchDictionaryLearning transform and inverse_transform.
-    var fields = py_fields(model)
-    _check_fitted(model, fields)
-    var entries = decomp_entries_routed(model, fields, py_get(fields, nk[].k_numeric_mode_), context)
-    var door = DecompDoor(entries, py_item(context, nk[].k_output_context))
-    # A query: the fitted dictionary stays on the device across calls.
-    door.owner = model
-    var kit = decomp_kit_unpack(entries)
-    try:
-        var py = Python()
-        if inverse:
-            var c = _matrix(door, kit, args[0], "code", context)
-            var d = _fitted_matrix(door, kit, py_item(fields, nk[].k_components_), "components_", context)
-            var split = Bool(py=py_item(fields, nk[].k_split_sign))
-            var out = -1
-            with GILReleased(py):
-                out = dl_inverse_run(kit, c, d, split)
-            return decomp_kit_publish(door, kit, out)
-        var x = _matrix(door, kit, args[0], "X", context)
-        var source = py_item(fields, nk[].k_components_)
-        var d = _fitted_matrix(door, kit, source, "components_", context)
-        var words = _coding_words(kit.ncols(x), kit.nrows(d), fields)
-        var gram = _gram(door, kit, source, words)
-        var code = -1
-        with GILReleased(py):
-            code = dl_encode_run(kit, x, d, words, gram)
-        _keep_gram(door, kit, source, gram)
-        return decomp_kit_publish(door, kit, code)
-    finally:
-        kit.close()
-        door.keep_alive()  # the borrowed owners outlive every RUN read
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4g): `coding_transform`, `sparse_pca_transform`, `_fitted_row` and
+# `_minibatch_words` are gone: the four dictionary-learning classes' queries and fits are the public door's
+# `dl_public_query` / `dl_public_fit` over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo,
+# the same reads in the same order; the member runs the same dl_* RUN); recoverable at e027d87d4c.
 
 
 def _coder_check(fields: PythonObject) raises:
@@ -303,38 +195,6 @@ def _coder_dictionary(fields: PythonObject, context: PythonObject) raises -> Pyt
     # SparseCoder's parameter check, then its dictionary as float32.
     _coder_check(fields)
     return decomp_input(py_item(fields, nk[].k_dictionary), "dictionary", context)
-
-
-def sparse_pca_transform(model: PythonObject, args: PythonObject, inverse: Bool, context: PythonObject) raises -> PythonObject:
-    var nk = dict_keys()
-    # `_BaseSparsePCA.transform` / `inverse_transform`.
-    var fields = py_fields(model)
-    _check_fitted(model, fields)
-    var entries = decomp_entries_routed(model, fields, py_get(fields, nk[].k_numeric_mode_), context)
-    var door = DecompDoor(entries, py_item(context, nk[].k_output_context))
-    # A query: the fitted mean and components stay on the device across calls.
-    door.owner = model
-    var kit = decomp_kit_unpack(entries)
-    try:
-        var x = _matrix(door, kit, args[0], "X", context)
-        var mean = _fitted_row(door, kit, py_item(fields, nk[].k_mean_), "mean_", context)
-        var source = py_item(fields, nk[].k_components_)
-        var comps = _fitted_matrix(door, kit, source, "components_", context)
-        var py = Python()
-        var out = -1
-        if inverse:
-            with GILReleased(py):
-                out = dl_spca_inverse(kit, x, mean, comps)
-            return decomp_kit_publish(door, kit, out)
-        var ridge = Float32(decomp_float(py_item(fields, nk[].k_ridge_alpha)))
-        var gram = Gram(decomp_door_resident_derived(door, kit, source, _GRAM_NAME))
-        with GILReleased(py):
-            out = dl_spca_project(kit, x, mean, comps, ridge, gram)
-        _keep_gram(door, kit, source, gram)
-        return decomp_kit_publish(door, kit, out)
-    finally:
-        kit.close()
-        door.keep_alive()  # the borrowed owners outlive every RUN read
 
 
 def sparse_encode_call(args: PythonObject, context: PythonObject) raises -> PythonObject:

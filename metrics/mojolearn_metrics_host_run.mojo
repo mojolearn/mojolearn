@@ -66,7 +66,7 @@ def precision_recall_curve_run(
     y: List[Int32], scores: List[Float32], n: Int,
     precision: MutPointer[Float32, MutUntrackedOrigin], recall: MutPointer[Float32, MutUntrackedOrigin], thresholds: MutPointer[Float32, MutUntrackedOrigin],
 ) raises -> Int:
-    # Called with the GIL released by the door (precision_recall_curve_binding).
+    # Called with the GIL released (CLUSTER_OP_PR_CURVE of the label table, lane typed-core-L8 wave 4f).
     var m = 0
     var result = binary_ranking_checked(y, scores, n, True)
     m = result[1]

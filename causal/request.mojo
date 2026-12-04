@@ -5,7 +5,7 @@
 The door (bindings/causal_*_door.mojo, in the host binding) admits the inputs, owns every input and output buffer
 for the call, and writes one request of Int64 words: [0] the operation (DOP_*), then the fields in the order
 causal/device.mojo reads them (addresses of host buffers, counts, flags, and float64 parameters as their words).
-The GPU binding's `x_causal_run(words, count)` (bindings/_mojolearn_x_causal.mojo) runs it on the device; the host
+The GPU binding's typed table (`x_causal_native_api_v1` operation 0, causal/native_entry.mojo) runs it on the device; the host
 column is the door's own call of the host bodies, which are the same bodies (causal/bodies.mojo).
 
 No module state.

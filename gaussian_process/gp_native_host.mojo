@@ -8,7 +8,7 @@ from core.gp_native_api import (
     GPNativeKernels, GPKernelView, GPQueryResult, GPRFitRequest, GPRQueryRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
-    GPCCombineRequest, GPThetaRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
+    GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -26,6 +26,8 @@ from gaussian_process.host.gp_host_fit_entries import (
     _gpr_predict_cov_run, _gpr_sample_y_run, gp_theta_params_list,
 )
 from gaussian_process.gp_grad_items import gp_free_count
+from gaussian_process.host.gp_host_fit_entries import _cholesky_factor_run
+from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned, chol_host_solve
 
 
 def _host_x(address: Int, what: String) raises:
@@ -290,3 +292,31 @@ struct GPHostKernels(GPNativeKernels):
         if r.count > 0:
             unsafe_memcpy(dest=f64_ptr(r.dst), src=result.unsafe_ptr(), count=r.count)
         return r.count
+
+    # lane typed-core-L8 wave 4f: the Cholesky door's three entries, the bodies of
+    # bindings/_mojolearn_gp_host.mojo's former `cholesky_factor_binding` / `cholesky_solve_binding` /
+    # `cholesky_profile_jitter_binding` (same kernels, same copies, same order). The caller released the GIL.
+    @staticmethod
+    def chol_factor(r: GPCholFactorRequest) raises -> Int:
+        var n = r.rows
+        var a = read_f32(r.source, max(0, n * n))
+        var info = _cholesky_factor_run(a, n, Float32(r.jitter), f32_ptr(r.factor), f64_ptr(r.scalars))
+        _ = a^
+        return info
+
+    @staticmethod
+    def chol_solve(r: GPCholSolveRequest) raises -> Int:
+        var n = r.rows
+        var l = read_f32(r.factor, max(0, n * n))
+        var b = read_f32(r.source, max(0, n * r.nrhs))
+        var factor = CholHostFactor(l^, n, r.info, Float32(r.logdet), r.nb, Float32(r.jitter))
+        var x = chol_host_solve(factor, b, r.nrhs)
+        unsafe_memcpy(dest=f32_ptr(r.dst), src=x.unsafe_ptr(), count=max(0, n * r.nrhs))
+        _ = x^
+        _ = factor^
+        _ = b^
+        return 0
+
+    @staticmethod
+    def chol_jitter() raises -> Float64:
+        return Float64(chol_host_jitter_pinned())

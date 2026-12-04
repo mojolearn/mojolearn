@@ -40,14 +40,6 @@ struct LinearSvcConnection(Movable):
     var flags: Int
 
 
-@fieldwise_init
-struct LinearSvcWeights(Movable):
-    # Python is retained only for admitted input storage. Generated ones,
-    # class rows and multiplication output live in native lists.
-    var input_pin: PythonObject
-    var state: LinearSvcWeightsState
-
-
 def linear_svc_connection(binding: PythonObject) raises -> LinearSvcConnection:
     var factory = neural_descriptor_entry(binding, "linear_svc_native_api_v1")
     var provider = neural_descriptor_connect_factory_once(factory,
@@ -105,40 +97,10 @@ def linear_svc_route(model: PythonObject, fields: PythonObject, context: PythonO
     return LinearSvcConnection(owner, LinearSvcDriver(route.entry.call), route.flags)
 
 
-def linear_svc_run_fit(connection: LinearSvcConnection, request: LinearSvcFitRequest,
-    mut plan: LinearSvcFitPlan) raises:
-    try:
-        with GILReleased(Python()):
-            connection.driver.fit(request, plan)
-    finally:
-        _ = connection
-        _ = plan
-
-
-def linear_svc_run_query(connection: LinearSvcConnection, operation: Int,
-    request: QnQueryRequest) raises:
-    try:
-        with GILReleased(Python()):
-            connection.driver.qn().query(operation, request)
-    finally:
-        _ = connection
-
-
-@fieldwise_init
-struct LinearSvrFitResult(Movable):
-    # Fitted public storage is retained at PACK; metadata is native.
-    var weights: PythonObject
-    var state: QnSingleFitPlan
-
-
-def linear_svr_run_fit(connection: LinearSvcConnection, var request: QnFitRequest,
-    mut plan: QnSingleFitPlan) raises:
-    try:
-        with GILReleased(Python()):
-            plan.run(connection.driver.qn(), request^)
-    finally:
-        _ = connection
-        _ = plan
+# `LinearSvcWeights`, `linear_svc_run_fit`, `linear_svc_run_query`, `LinearSvrFitResult` and
+# `linear_svr_run_fit` (the old public door's RUN) are deleted (lane typed-core-L2, wave 4;
+# recoverable at f2ed0dbf1e): the LinearSvm member (core/linear_svm_member.mojo) calls the same
+# driver of this route, the GIL released by its caller.
 
 
 @fieldwise_init

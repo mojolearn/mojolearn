@@ -32,6 +32,8 @@ from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entr
 
 from metrics.host.metrics_oracle import METRICS_ORACLE_HOST_SABOTAGE
 from metrics.host.r2_entry_host import publish_metrics_r2_host
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_balanced import py_setattr
 from bindings.score_entries_host_pack import (
     accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
 )
@@ -57,6 +59,12 @@ def build__mojolearn_score_host() -> PythonObject:
         module.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
         module.def_function[r2_score_binding]("r2_score")
         module.def_function[r2_score_weighted_binding]("r2_score_weighted")
-        return module.finalize()
+        var published_module = module.finalize()
+        # The R^2 table's key (core/metrics_entry_table.mojo, published above at vendor 0): the score door's
+        # UNPACK reads it once per call and calls the typed entry with the GIL released (lane typed-core-L8
+        # wave 4g; was the by-name `r2_score` / `r2_score_weighted` entries with a params list).
+        py_setattr(published_module, "metrics_r2_key",
+                   Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
+        return published_module
     except error:
         abort(String("failed to create _mojolearn_score_host: ", error))

@@ -120,6 +120,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
+    UMAP_FIT_WORD_IVF, umap_fit_supplied_call,
 )
 from x_ann.mani_umap_run import (
     umap_check_input, umap_check_neighbors, umap_check_spectral_samples, umap_continuous_target_dims,
@@ -160,6 +161,30 @@ comptime MF_INIT_WORD = 20
 comptime MF_EXACT_WORD = 30
 comptime MF_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
 comptime MF_BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY + 1
+#: THE PUBLIC DOOR's flags (lane typed-core-L5, wave 4i; family-local, noted in core/member_abi.mojo), all
+#: default off: every existing caller makes the calls it made. They carry what UMAP's public door
+#: (bindings/mani_umap_native_door.mojo `_umap_fit` / `_umap_fit_supplied` / `_umap_transform`, recoverable at
+#: the parent of the switch commit) did that the member did not:
+#: FIT: the neighbor search 'ivf' (the door's option bit `UMAP_FIT_WORD_IVF`; the extended layout, as the door).
+comptime MANIFOLD_FIT_IVF = 2251799813685248        # 2^51
+#: FIT: hand the entry the curve's words (the door's `out_ab` form, indptr 0) and keep a_, b_ in the state's
+#: words 33, 34: `MF_BLOCK_CURVE`, float64 1 x 2. Without it the curve is not asked, as before.
+comptime MANIFOLD_FIT_CURVE = 4503599627370496      # 2^52
+#: FIT: `call.y` is the door's categorical CODES (float32, one per row, labels numbered 0.. and the unknown label
+#: -1: `_umap_target`), for target word 16 = 0 ('categorical'); the whole X only (a fold's codes are not dense).
+comptime MANIFOLD_Y_CODES = 9007199254740992        # 2^53
+#: FIT from a SUPPLIED n x n CSR graph (`_umap_fit_supplied`): `call.params` = MANIFOLD_GRAPH_WORDS Int words
+#: [operation (UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN), indptr, indices, data, nnz, n, the fitted graph's indptr,
+#: indices and data stores (the caller packs them), X given (1 / 0)]; X (when given) the training rows.
+#: A fit without X keeps no rows: the state is left unfitted (only its curve is read), as the door kept no
+#: transform state.
+comptime MANIFOLD_FIT_GRAPH = 18014398509481984     # 2^54
+comptime MANIFOLD_GRAPH_WORDS = 10
+#: TRANSFORM: the caller's `dst` is zero-filled already (a new public Array): the zero copy is not made again.
+comptime MANIFOLD_DST_ZEROED = 36028797018963968    # 2^55
+#: The curve's two words in the state (past the thirty-three NEW words) and its block.
+comptime MF_CURVE_WORD = 33
+comptime MF_BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -250,7 +275,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].fitted = False
-        var params = List[Float64](length=count, fill=0.0)
+        # the NEW words, then the curve's two (MF_CURVE_WORD: written by a MANIFOLD_FIT_CURVE fit)
+        var params = List[Float64](length=count + 2, fill=0.0)
         for i in range(count):  # small-loop(params: the thirty-three NEW words)
             params[i] = words[i]
         slot[].params = params^
@@ -416,6 +442,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     RESIDENT-STORE ROUTE takes them on the device out of the scope's one copy of X in the metrics store and the
     fit entry reads that slot (the slot form, core/neighbors_entry_table_umap.mojo), which the state then keeps
     as its fitted rows; otherwise they are gathered on the host cores into rows the state owns."""
+    if (call[].flags & MANIFOLD_FIT_GRAPH) != 0:
+        _fit_graph(slot, call)
+        return
     _no_columns(call)
     if call[].row_index.rows == 0:
         _dense(call[].x, "X")
@@ -424,6 +453,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var y = call[].y
     var y_words = List[Float32]()
+    if (call[].flags & MANIFOLD_Y_CODES) != 0:
+        raise Error("member ABI: a UMAP member reads categorical codes over the whole X only")
     if y.rows > 0 and slot[].params[16] == 1.0:
         y = _fold_y(call, y_words)
     var store = _store(slot, call, True)
@@ -471,29 +502,28 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     var initial = Int(slot[].params[MF_INIT_WORD]) != MANIFOLD_INIT_SPECTRAL
     umap_check_spectral_samples(initial, n, nc)
     var has_target = y.rows > 0
-    var target = UmapTargetWords.none()
-    if has_target:
-        if slot[].params[16] != 1.0:
-            raise Error("member ABI: a UMAP member reads an l2 / euclidean target only; a categorical target "
-                + "(its label codes and the unknown label -1) or a refused target setting stays with the "
-                + "estimator's own fit")
-        _dense(y, "y")
-        var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
-        target = UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
+    var target = _target(slot, call, y, n)
     slot[].fitted = False
     # Zero-filled, as the door's `family_array` output.
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
     var entry = call[].route.entry.call
     var columns = 0
+    # THE PUBLIC DOOR's words (default off): the 'ivf' option bit, and the curve's words asked.
+    var options = UMAP_FIT_WORD_IVF if (call[].flags & MANIFOLD_FIT_IVF) != 0 else 0
+    var curve = (call[].flags & MANIFOLD_FIT_CURVE) != 0
+    var curve_words = List[Int32](length=4 if curve else 0, fill=Int32(0))
+    var curve_address = Int(curve_words.unsafe_ptr()) if curve else 0
     # The two released calls, as at 0f0842675b (lane umap-optin-1, 2026-11-28: lane sc-hotpath-fix-1 had every fit
     # hand over four output addresses and read two notice words). The legacy layout pays nothing for the option; the
     # extended layout pays the one integer compare that tells it from 'multi_component' (which is never legacy: its
     # `initial` is True).
-    if umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
-        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates())
+    if options == 0 and umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
+        columns = umap_fit_call(entry, x_word, embedding_address, n, d, cfg, not cfg.legacy_rates(),
+                                out_ab=curve_address)
     elif start != MF_START_COMPONENTS:
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target)
+        columns = umap_fit_ex_call(entry, x_word, embedding_address, start, n, d, cfg, target, options,
+                                   out_ab=curve_address)
     else:
         # init='multi_component': the spectral start by connected component (the fit's option word), no start
         # address. The fit is handed the curve's two words and two notice words, which that start always writes
@@ -503,17 +533,17 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
         var fit_words = List[Int32](length=4, fill=Int32(0))
         var ab_address = Int(fit_words.unsafe_ptr())
-        columns = umap_fit_ex_call(entry, x_word, embedding_address, 0, n, d, cfg, target, UMAP_FIT_WORD_COMPONENTS,
-                                   out_ab=ab_address)
-        var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address)  # the words the fit wrote
-        if notice[2] > Int32(0):
-            slot[].params[MF_NOTICE_WORD] = Float64(MEMBER_NOTICE_UMAP_INIT)
-            slot[].params[MF_NOTICE_WORD + 1] = Float64(Int(notice[2]))
-            slot[].params[MF_NOTICE_WORD + 2] = Float64(Int(notice[3]))
-            slot[].params[MF_NOTICE_PENDING_WORD] = 1.0   # this fit's notice, not yet read (`_export_notices`)
+        columns = umap_fit_ex_call(entry, x_word, embedding_address, 0, n, d, cfg, target,
+                                   options | UMAP_FIT_WORD_COMPONENTS, out_ab=ab_address)
+        _notice(slot, ab_address)
+        if curve:
+            _keep_curve(slot, ab_address)
         _ = len(fit_words)
     _ = len(start_words)   # the start's words stay alive through the fit call above
     umap_check_embedding(columns == nc, embedding_address, n * nc)
+    if curve and start != MF_START_COMPONENTS:
+        _keep_curve(slot, curve_address)
+    _ = len(curve_words)
     # The whole X is borrowed, never copied (LIFETIME in the module docstring); a fold's rows are the state's
     # own (gathered words, or THE FITTED-ROWS SLOT). A copy or slot a previous fit, import or export left is
     # dropped.
@@ -530,6 +560,123 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     slot[].n = n
     slot[].features = d
     slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
+            count=n * nc)
+
+
+def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int) raises -> UmapTargetWords:
+    """The fit's target words: none without y; an l2 / euclidean y after the door's shape and finite test
+    (`umap_continuous_target_dims`, at the door's place: after the start); the door's categorical CODES under
+    MANIFOLD_Y_CODES (the public door coded them, `_umap_target`). A categorical target without the codes, or a
+    refused target setting, stays refused in member words, as before."""
+    if y.rows == 0:
+        return UmapTargetWords.none()
+    if slot[].params[16] != 1.0:
+        if slot[].params[16] == 0.0 and (call[].flags & MANIFOLD_Y_CODES) != 0:
+            _dense(y, "y")
+            if y.rows * y.cols != n:
+                raise Error("UMAP categorical y must be one label per row")
+            return UmapTargetWords(1, 1, Int(slot[].params[17]), slot[].params[18], y.data)
+        raise Error("member ABI: a UMAP member reads an l2 / euclidean target only; a categorical target "
+            + "(its label codes and the unknown label -1) or a refused target setting stays with the "
+            + "estimator's own fit")
+    _dense(y, "y")
+    var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
+    return UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
+
+
+def _notice(slot: _SlotPtr, ab_address: Int):
+    """A 'multi_component' fit's FIT NOTICE from the two Int32 words after the curve's (module docstring)."""
+    var notice = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ab_address)  # the words the fit wrote
+    if notice[2] > Int32(0):
+        slot[].params[MF_NOTICE_WORD] = Float64(MEMBER_NOTICE_UMAP_INIT)
+        slot[].params[MF_NOTICE_WORD + 1] = Float64(Int(notice[2]))
+        slot[].params[MF_NOTICE_WORD + 2] = Float64(Int(notice[3]))
+        slot[].params[MF_NOTICE_PENDING_WORD] = 1.0   # this fit's notice, not yet read (`_export_notices`)
+
+
+def _keep_curve(slot: _SlotPtr, ab_address: Int):
+    """MANIFOLD_FIT_CURVE: the curve's two float32 words the fit wrote (the door's `a_`, `b_`), kept as Float64."""
+    var ab = _F32P(unsafe_from_address=ab_address)
+    slot[].params[MF_CURVE_WORD] = Float64(ab[0])
+    slot[].params[MF_CURVE_WORD + 1] = Float64(ab[1])
+
+
+def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
+    """MANIFOLD_FIT_GRAPH: the door's `_umap_fit_supplied` RUN (bindings/mani_umap_native_door.mojo, recoverable
+    at the parent of the switch commit): the fit from a supplied n x n CSR graph, entering at the fuzzy set
+    (UMAP_OP_FIT_KNN, k-NN distances) or at the layout (UMAP_OP_FIT_CONN). The same checks after the door's
+    admissions (neighbors for the graph's n, X's finite test and its rows, init='pca' without X), the same start,
+    the same entry on the same words (the metric word the euclidean -1: nothing is searched), the fitted graph
+    written to the caller's three stores and the curve to the state (MANIFOLD_FIT_CURVE or not: the door always
+    asked it). With X the state keeps X as its training rows (borrowed, as `_fit_rows`); without X it stays
+    unfitted. The caller has refused 'precomputed' with X and a target without 'precomputed'."""
+    if call[].param_count != MANIFOLD_GRAPH_WORDS or not call[].params:
+        raise Error("member ABI: a UMAP graph fit takes ten words (operation, the graph's indptr, indices, data "
+            + "and nnz, n, the fitted graph's three stores, X given)")
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a UMAP graph fit reads whole host views")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported("UMAP", call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a UMAP member fits no sample_weight")
+    var g = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var operation = g[0]
+    var n = g[5]
+    var has_x = g[9] != 0
+    var cfg = _config(slot)
+    var nc = cfg.n_components
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _dense(call[].dst, "the embedding buffer")
+        if call[].dst.rows != n or call[].dst.cols != nc:
+            raise Error("ValueError: the embedding buffer holds " + String(nc) + " components per row of X")
+    umap_check_neighbors(cfg.n_neighbors, n)
+    var x_word = 0
+    var d = n
+    if has_x:
+        _dense(call[].x, "X")
+        x_word = call[].x.data
+        umap_check_input(x_word, call[].x.rows * call[].x.cols)
+        if call[].x.rows != n:
+            raise Error("ValueError: UMAP X has " + String(call[].x.rows) + " rows but the graph has " + String(n))
+        d = call[].x.cols
+    elif Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_PCA:
+        raise Error("ValueError: UMAP init='pca' needs the rows X; pass fit(X, graph=...) or another init")
+    var start_words = List[Float32]()
+    var start = _start(slot, call, x_word, d, n, nc, start_words)
+    var initial = Int(slot[].params[MF_INIT_WORD]) != MANIFOLD_INIT_SPECTRAL
+    umap_check_spectral_samples(initial, n, nc)
+    var target = _target(slot, call, call[].y, n)
+    var components = start == MF_START_COMPONENTS
+    var options = UMAP_FIT_WORD_COMPONENTS if components else 0
+    var initial_address = 0 if components else start
+    # nothing is searched: the kernels take the euclidean word (the decode refuses any other metric code)
+    var send = cfg.copy()
+    send.metric = -1
+    slot[].fitted = False
+    if components:
+        slot[].params[MF_NOTICE_WORD + 1] = 0.0   # no notice unless this fit sets one
+        slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
+    var embedding = List[Float32](length=n * nc, fill=Float32(0.0))   # zero-filled, as the door's output
+    var embedding_address = Int(embedding.unsafe_ptr())
+    var fit_words = List[Int32](length=4, fill=Int32(0))   # the curve's two words (and the notice's two)
+    var ab_address = Int(fit_words.unsafe_ptr())
+    var columns = umap_fit_supplied_call(call[].route.entry.call, operation, embedding_address, initial_address, n,
+        send, target, options, g[1], g[2], g[3], g[4], g[6], g[7], g[8], ab_address)
+    if components:
+        _notice(slot, ab_address)
+    _ = len(start_words)   # the start's words stay alive through the fit call above
+    umap_check_embedding(columns == nc, embedding_address, n * nc)
+    _keep_curve(slot, ab_address)
+    _ = len(fit_words)
+    _drop_rows_slot(slot)
+    slot[].rows = List[Float32]()
+    slot[].rows_addr = x_word
+    slot[].embedding = embedding^
+    slot[].n = n
+    slot[].features = d
+    slot[].fitted = has_x
     if call[].fit_output == MEMBER_OP_TRANSFORM and n * nc > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
             count=n * nc)
@@ -583,7 +730,7 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
         tail = UMAP_TAIL_EXTRAS
     # The door hands the entry a zero-filled output (`family_array`): the
     # same one zero-filled allocation here, copied over the caller's buffer.
-    if count > 0:
+    if count > 0 and (call[].flags & MANIFOLD_DST_ZEROED) == 0:
         var zeros = List[Float32](length=count, fill=Float32(0.0))
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=zeros.unsafe_ptr(), count=count)
         _ = zeros^
@@ -617,6 +764,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         if _notices_asked(call):
             _export_notices(slot, call, False)   # no fit, no notice (rows 0), as every family answers
             return
+        if call[].block == MF_BLOCK_CURVE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and slot[].n > 0:
+            # a graph fit without X (MANIFOLD_FIT_GRAPH) stays unfitted: its curve is still read (refusal path only)
+            _export_curve(slot, call)
+            return
         raise Error("NotFittedError: this UMAP member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered.
@@ -632,6 +783,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].rows.unsafe_ptr()), slot[].n, slot[].features)
     elif block == MF_BLOCK_EMBEDDING:
         call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].n, Int(slot[].params[2]))
+    elif block == MF_BLOCK_CURVE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _export_curve(slot, call)
+        return
     elif _notices_asked(call):
         # behind the two fitted blocks: an export of the rows or the embedding makes no test for it
         _export_notices(slot, call, True)
@@ -640,6 +794,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a UMAP member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 2
+
+
+def _export_curve(slot: _SlotPtr, call: _CallPtr):
+    """`MF_BLOCK_CURVE`: the curve's (a, b) a MANIFOLD_FIT_CURVE fit kept, float64 1 x 2 (zeros otherwise). Never
+    part of a block-by-index walk (an import needs the rows and the embedding only)."""
+    call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_CURVE_WORD * size_of[Float64](), 1, 2, MEMBER_F64)
 
 
 def _notices_asked(call: _CallPtr) -> Bool:

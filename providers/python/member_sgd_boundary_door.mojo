@@ -90,30 +90,13 @@ def _sgd_words(model: PythonObject, kind: Int, loss_code: Int, penalty: PythonOb
         -3.0e38 if tol is None else _float(tol), 1.0 if balanced else 0.0, 1.0 if probability else 0.0]
 
 
-def sgd_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    b: PythonObject, mut owner: MemberOwner) raises -> Bool:
-    """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
-    from the unfitted estimator. False for a class_weight that is neither
-    None, 'balanced' nor an exact dict."""
+def sgd_member_words(model: PythonObject, fields: PythonObject, kind: Int, balanced: Bool,
+    context: PythonObject) raises -> List[Float64]:
+    """The kind's own refusals (`_xl_sgd_refuse`, the loss and C / nu checks,
+    then `_xl_sgd_build`'s penalty, learning-rate, eta0, alpha, seed and
+    batch_size words), then the 20 NEW words (`balanced`: word 18 = 1). Shared
+    by the member admission and the public fit (lane typed-core-L1 wave 4g)."""
     var nk = x_linear_keys()
-    var balanced = False
-    var keyed = False
-    var invalid = False
-    if kind >= SGD_MEMBER_CLASSIFIER and kind <= SGD_MEMBER_PA_CLASSIFIER:
-        # A dict is keyed by labels: its table is read over the caller's
-        # labels at the caller's UNPACK (lane mf-adm3, `member_cw_fill`).
-        var class_weight = py_item(fields, nk[].k_class_weight)
-        if class_weight is not None:
-            # THE FALLBACK RULE (lane mf-cal5): every value the fit door accepts is admitted (a dict or dict
-            # subclass, anything equal to 'balanced'); -1 is a value the door refuses: the INVALID tail, whose
-            # words the FIT caller's UNPACK raises (lane mf-left4).
-            var weighting = member_cw_kind_accepted(MEMBER_FAMILY_SGD, model, class_weight, b)
-            if weighting == MEMBER_CW_DICT:
-                keyed = True
-            elif weighting == MEMBER_CW_BALANCED:
-                balanced = True
-            else:
-                invalid = True
     var words: List[Float64]
     if kind == SGD_MEMBER_REGRESSOR or kind == SGD_MEMBER_PA_REGRESSOR:
         _xl_sgd_refuse(model, py_item(fields, nk[].k_early_stopping), py_item(fields, nk[].k_average),
@@ -201,6 +184,34 @@ def sgd_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
             py_item(fields, nk[].k_batch_size), False, 4096, False, False, context)
     else:
         raise Error("RuntimeError: mojolearn: unknown Sgd member kind " + String(kind))
+    return words^
+
+
+def sgd_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
+    b: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
+    from the unfitted estimator. False for a class_weight that is neither
+    None, 'balanced' nor an exact dict."""
+    var nk = x_linear_keys()
+    var balanced = False
+    var keyed = False
+    var invalid = False
+    if kind >= SGD_MEMBER_CLASSIFIER and kind <= SGD_MEMBER_PA_CLASSIFIER:
+        # A dict is keyed by labels: its table is read over the caller's
+        # labels at the caller's UNPACK (lane mf-adm3, `member_cw_fill`).
+        var class_weight = py_item(fields, nk[].k_class_weight)
+        if class_weight is not None:
+            # THE FALLBACK RULE (lane mf-cal5): every value the fit door accepts is admitted (a dict or dict
+            # subclass, anything equal to 'balanced'); -1 is a value the door refuses: the INVALID tail, whose
+            # words the FIT caller's UNPACK raises (lane mf-left4).
+            var weighting = member_cw_kind_accepted(MEMBER_FAMILY_SGD, model, class_weight, b)
+            if weighting == MEMBER_CW_DICT:
+                keyed = True
+            elif weighting == MEMBER_CW_BALANCED:
+                balanced = True
+            else:
+                invalid = True
+    var words = sgd_member_words(model, fields, kind, balanced, context)
     var ops = xl_route(model, fields, context, False)
     xl_ops_require(ops)
     var route = device_route_value(ops.owner)

@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A native resident-center owner with boundary-only storage/image pins."""
+"""KMeans' pickle state (`__getstate__` / `__setstate__`): the model's
+fields without `_resident_holder`, restored with it None.
+TOMBSTONE: `KMeansResidentOwner` (the old door's resident-center owner keyed by
+the frozen centers' identity) and its prepare / match / handle / pins functions
+deleted 2026-12-04 by lane typed-core-L4: the public adapter's member state
+keeps the resident centers (core/kmeans_member.mojo); code recoverable at
+f2ed0dbf1e."""
 from std.python import Python, PythonObject
-from bindings.native_owner_registry_pack import borrowed_native_owner
-from std.python._cpython import GILReleased, ExternalFunction, PyObjectPtr
+from std.python._cpython import ExternalFunction, PyObjectPtr
 from core.shared_slot import SharedSlot
-from core.kmeans_owner_state import KMeansResidentState
-from bindings.kmeans_descriptor_boundary_door import kmeans_provider
-from x_cluster.kmeans_descriptor_boundary_run import kmeans_driver
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_fields, py_contains, py_setitem, py_type
 from bindings.native_loaded_module_door import native_loaded_module
@@ -30,79 +32,6 @@ struct KMeansStateApi(Defaultable, Movable):
 
 
 comptime KMEANS_STATE_API = SharedSlot[KMeansStateApi, "MojolearnKMeansStateApiV1"]
-
-
-struct KMeansResidentOwner(Movable, Writable):
-    var state: KMeansResidentState
-    # Only lifetime pins: RUN receives the state's typed driver and handle.
-    var provider: PythonObject
-    var centers: PythonObject
-
-    def __init__(out self, var state: KMeansResidentState,
-                 provider: PythonObject, centers: PythonObject):
-        self.state = state^
-        self.provider = provider
-        self.centers = centers
-
-    def __del__(deinit self):
-        # Each query retains this owner across its native call. Replacing the
-        # model's owner therefore releases only after in-flight queries finish.
-        var handle = self.state.take_handle()
-        if handle >= 0:
-            try:
-                with GILReleased(Python()):
-                    self.state.driver.release(handle)
-            except:
-                pass  # Preserve quiet handle teardown/interpreter shutdown.
-        _ = self.provider
-        _ = self.centers
-
-    def write_to(self, mut writer: Some[Writer]):
-        writer.write("KMeansResidentOwner(", self.state.clusters, ", ", self.state.features, ")")
-
-    def write_repr_to(self, mut writer: Some[Writer]):
-        self.write_to(writer)
-
-
-def kmeans_owner_matching(value: PythonObject, model: PythonObject,
-    centers: PythonObject, binding: PythonObject, connection: Int,
-    clusters: Int, features: Int) raises -> Bool:
-    if value is None:
-        return False
-    # Legacy dictionaries and manually replaced private values are not a
-    # native owner. They never provide a handle to a numerical operation.
-    try:
-        var record = value.downcast_value_ptr[KMeansResidentOwner]()
-        return record[].state.matches(Int(model._obj_ptr), Int(centers._obj_ptr),
-            Int(binding._obj_ptr), connection, clusters, features)
-    except:
-        return False
-
-
-def kmeans_owner_handle(value: PythonObject) raises -> Int:
-    return value.downcast_value_ptr[KMeansResidentOwner]()[].state.handle
-
-
-def kmeans_owner_prepare(model: PythonObject, centers: PythonObject, binding: PythonObject,
-    connection: Int, address: Int, clusters: Int, features: Int) raises -> PythonObject:
-    var provider = kmeans_provider(connection)
-    var driver = kmeans_driver(connection)
-    var handle = -1
-    try:
-        with GILReleased(Python()):
-            handle = driver.prepare(address, clusters, features)
-        var state = KMeansResidentState(Int(model._obj_ptr), Int(centers._obj_ptr),
-            Int(binding._obj_ptr), connection, clusters, features, handle, driver.copy())
-        # Allocation transfers cleanup ownership only after it succeeds.
-        var owner = KMeansResidentOwner(state^, provider, centers)
-        handle = -1
-        return PythonObject(alloc=owner^)
-    finally:
-        if handle >= 0:
-            with GILReleased(Python()):
-                driver.release(handle)
-        _ = provider
-        _ = centers
 
 
 def kmeans_owner_getstate(model: PythonObject) raises -> PythonObject:
@@ -139,21 +68,3 @@ def kmeans_owner_setstate(model: PythonObject, state: PythonObject) raises:
         raise failure^
     var nk = cluster_keys()
     py_setitem(fields, nk[].k__resident_holder, PythonObject(None))
-
-
-def kmeans_resident_owner_pins(value: Int, index: Int) abi("C") -> Int:
-    # Native registry inspection only; the caller retains the exact owner.
-    if value == 0 or index < -1 or index >= 2:
-        return -1
-    try:
-        var owner = borrowed_native_owner(value)
-        var native = owner.downcast_value_ptr[KMeansResidentOwner]()
-        var result = 2
-        if index == 0:
-            result = Int(native[].provider._obj_ptr)
-        elif index == 1:
-            result = Int(native[].centers._obj_ptr)
-        _ = owner
-        return result
-    except:
-        return -1

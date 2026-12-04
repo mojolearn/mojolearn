@@ -17,8 +17,11 @@ from core.discriminant_member import discriminant_member_publish
 from x_prep.device import run_program_device, run_program_device_ranges
 from core.store_transport_device import store_transport_op
 from x_prep.transport_abi import (
-    XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, xp_validate_call, xp_vendor_word,
+    XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_MAXABS_FIT_DIRECT,
+    xp_validate_call, xp_vendor_word,
 )
+from x_prep.prep3 import PREP3_MAXABS
+from x_prep.fastmaxabs import maxabs_fit_direct
 
 
 def _xp_device_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -43,6 +46,17 @@ def _xp_device_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
             raise Error("x_prep: invalid program buffers")
         run_program_device_ranges(a[0], p[0], a[1], p[3], p[1], a[2], p[2], a[3], p[4], a[4], p[5])
         return p[3]
+    comptime if PREP3_MAXABS:
+        if op == XP_MAXABS_FIT_DIRECT:
+            # The body of bindings/_mojolearn_x_prep.mojo `maxabs_fit_direct_binding` on typed words (lane
+            # pyout-w4-L6: the Prep member's MaxAbsScaler fit runs this measured route): the same checks, the same
+            # call. Registered where that entry is (PREP3_MAXABS); elsewhere the store's "unknown operation".
+            var n = p[0]
+            var d = p[1]
+            if a[0] == 0 or a[1] == 0 or n <= 0 or d <= 0 or n > (2 ** 31 - 1) // d:
+                raise Error("x_prep maxabs_fit_direct: invalid buffers or shape")
+            maxabs_fit_direct(a[0], n, d, a[1])
+            return 2 * d
     # The store operations (XP_DEV_PUT, _FREE, _TAKE_ROWS, _LIVE, _READ): the five branches that stood here
     # moved byte for byte to core/store_transport_device.mojo `store_transport_op` (lane lane-loads-3,
     # 2026-11-28), the one body this entry and the base binding's store entry both run on the one store. It

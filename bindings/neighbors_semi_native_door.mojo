@@ -48,12 +48,9 @@ from core.fit_loop_clock import FitLoop
 from neighbors.neighbors_graph_run import xn_f32_word, xn_rows_match_check
 from std.python._cpython import GILReleased
 from bindings.lof_provider_unpack import LofConnection
-from neighbors.chi2_run import (
-    Achi2FitRequest, Achi2Request, Schi2FitRequest, Schi2Request, achi2_fit_run, achi2_interval_check,
-    achi2_transform_run, achi2_csr_run, schi2_fit_run, schi2_check_run, schi2_transform_run,
-)
+from neighbors.chi2_run import achi2_csr_run
 from neighbors.neighbors_semi_run import (
-    xn_achi2_width, xn_schi2_missing_fit, xn_semi_knn_k, xn_lp_alpha_check, xn_lp_static_weight,
+    xn_semi_knn_k, xn_lp_alpha_check, xn_lp_static_weight,
 )
 from neighbors.label_propagation_run import LpFitRequest, LpFitOutcome, lp_fit_run, lp_query_run
 from bindings.neighbors_lp_query_unpack import lp_query_unpack
@@ -257,81 +254,42 @@ def _achi2_interval_unpack(fields: PythonObject) raises -> Tuple[Float64, Bool]:
     return (Float64(py=table[steps]), True)
 
 
-def _achi2_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`AdditiveChi2Sampler.fit(X)`."""
-    # UNPACK
-    var fields = py_fields(model)
-    var x = _semi_x(args[1], context)
-    var count = Int(py=x.size)
-    # XN_FAST_ACHI2_DEVSCAN: the device scan; it answers -2 below its size gate.
-    var scan = count != 0 and (_semi_kfeat_flags(args[0], context) & 1) != 0
-    var request = Achi2FitRequest(_semi_at(x), count, scan)
-    var connection = LofConnection(args[0])
-    # RUN
-    with GILReleased(Python()):
-        achi2_fit_run(connection.driver, request)
-    _ = x  # keep the Python object alive through the native call above
-    # PACK
-    achi2_interval_check(_achi2_interval_unpack(fields)[1])
-    py_setitem(fields, "n_features_in_", PythonObject(Int(py=x.shape[1])))
+# TOMBSTONE: `_achi2_fit` / `_achi2_transform` (the AdditiveChi2Sampler public
+# fit, transform and fit_transform) deleted 2026-12-04 by lane typed-core-L4
+# (wave 4b): the public methods are an adapter over the XNEIGHBORS member
+# (providers/python/xneighbors_public_door.mojo; RUN core/xneighbors_member.mojo
+# `_ac_fit`, `_ac_transform`: the same requests and kernels). Plain deletion,
+# no define; code recoverable at ac1617edbe.
+# Restore: git show ac1617edbe:bindings/neighbors_semi_native_door.mojo.
 
 
-def _achi2_transform(model: PythonObject, args: PythonObject, context: PythonObject,
-                     checked: Bool = False) raises -> PythonObject:
-    """`AdditiveChi2Sampler.transform(X)`: the dense map; a sparse input
-    gives the map's nonzeros as a csr matrix, built by SciPy as before.
-    `checked`: `_achi2_fit` has just refused a negative entry of this same X
-    (fit_transform), so the transform's own scan is not repeated."""
-    # UNPACK
+def achi2_csr_pack(dst: PythonObject, n: Int, width: Int, nnz: Int, context: PythonObject) raises -> PythonObject:
+    """The CSR result of a sparse input's map (moved from the old door's
+    transform PACK, unchanged): the CSR arrays are built natively from the
+    dense map `dst` (count from the member, then fill: the entries SciPy's
+    dense conversion keeps, row-major, columns ascending; `eliminate_zeros`
+    had nothing left to drop), and SciPy is handed the three finished
+    buffers. A sparse input implies SciPy is already loaded (the input is its
+    matrix), so no import runs here."""
     var b = _semi_b()
-    var fields = py_fields(model)
-    var source = args[1]
-    var sparse = (Bool(py=py_call(b.hasattr, source, PythonObject("toarray")))
-                  and Bool(py=py_call(b.hasattr, source, PythonObject("nnz"))))
-    var x = _semi_x(source, context)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var steps = _semi_int(family_field(fields, "sample_steps"))
-    var width = xn_achi2_width(d, steps)
-    # Perf (lane fb12-rows, 2026-11-17; algos/additive-chi2 fit_transform):
-    # in fit_transform the fit's check (the device scan, or the same host
-    # minimum) already refused a negative entry of this X, so the second full
-    # pass over X is skipped there (`checked`). transform alone keeps it.
-    var dst = _semi_out_written(Python.tuple(n, width), context)
-    var interval = _achi2_interval_unpack(fields)
-    var request = Achi2Request(_semi_at(x), _semi_at(dst), n, d, steps, interval[0], interval[1], checked, sparse)
-    var connection = LofConnection(args[0])
-    var nnz = 0
-    # RUN
+    var sp = py_get(native_loaded_module("sys").modules, "scipy.sparse")
+    if sp is None:
+        _ = family_call(b.__import__, PythonObject("scipy.sparse"))
+        sp = native_loaded_module("sys").modules["scipy.sparse"]
+    var data = _semi_out(Python.tuple(nnz), "<f4", context)
+    var indices = _semi_out(Python.tuple(nnz), "<i4", context)
+    var indptr = _semi_out(Python.tuple(n + 1), "<i4", context)
+    var dense_at = _semi_at(dst)
+    var data_at = _semi_at(data)
+    var indices_at = _semi_at(indices)
+    var indptr_at = _semi_at(indptr)
     with GILReleased(Python()):
-        nnz = achi2_transform_run(connection.driver, request)
-    _ = x  # keep the Python object alive through the native call above
-    _ = dst  # keep the Python object alive through the native call above
-    # PACK
-    if sparse:
-        # p3-neighbors-cluster: the CSR arrays are built natively (count, then
-        # fill: the entries SciPy's dense conversion keeps, row-major, columns
-        # ascending; `eliminate_zeros` had nothing left to drop), and SciPy is
-        # handed the three finished buffers. A sparse input implies SciPy is
-        # already loaded (the input is its matrix), so no import runs here.
-        var sp = py_get(native_loaded_module("sys").modules, "scipy.sparse")
-        if sp is None:
-            _ = family_call(b.__import__, PythonObject("scipy.sparse"))
-            sp = native_loaded_module("sys").modules["scipy.sparse"]
-        var data = _semi_out(Python.tuple(nnz), "<f4", context)
-        var indices = _semi_out(Python.tuple(nnz), "<i4", context)
-        var indptr = _semi_out(Python.tuple(n + 1), "<i4", context)
-        var data_at = _semi_at(data)
-        var indices_at = _semi_at(indices)
-        var indptr_at = _semi_at(indptr)
-        with GILReleased(Python()):
-            achi2_csr_run(request.dst, n, width, data_at, indices_at, indptr_at)
-        _ = dst  # keep the Python object alive through the native pass above
-        var keywords = Python.dict()
-        py_setitem(keywords, "shape", Python.tuple(n, width))
-        return family_call_kw(family_call(b.getattr, sp, PythonObject("csr_matrix")), keywords,
-                              Python.tuple(data, indices, indptr))
-    return dst
+        achi2_csr_run(dense_at, n, width, data_at, indices_at, indptr_at)
+    _ = dst  # keep the Python object alive through the native pass above
+    var keywords = Python.dict()
+    py_setitem(keywords, "shape", Python.tuple(n, width))
+    return family_call_kw(family_call(b.getattr, sp, PythonObject("csr_matrix")), keywords,
+                          Python.tuple(data, indices, indptr))
 
 
 # ---------------------------------------------------------------- SkewedChi2Sampler
@@ -370,87 +328,12 @@ def schi2_public_set_weights(model: PythonObject, value: PythonObject) raises:
     _schi2_set_weights(py_fields(model), value)
 
 
-def _schi2_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`SkewedChi2Sampler.fit(X)`: the weights and offsets from the
-    counter-based draw of the bound image (the `schi2_fit` operation)."""
-    # UNPACK
-    var operator = native_loaded_module("operator")
-    var fields = py_fields(model)
-    var x = _semi_x(args[1], context)
-    var d = Int(py=x.shape[1])
-    var nc = _semi_int(family_field(fields, "n_components"))
-    var seed = _semi_seed(family_field(fields, "random_state"), context)
-    var usable = family_is_int(seed) and d > 0 and nc > 0
-    if not usable:
-        xn_schi2_missing_fit(d, nc)
-        return
-    var w = _semi_out(Python.tuple(d, nc), "<f4", context)
-    var off = _semi_out(Python.tuple(nc), "<f4", context)
-    var word = Int(py=family_call(operator.and_, seed, PythonObject(0xFFFFFFFF)))
-    var request = Schi2FitRequest(word, d, nc, _semi_at(w), _semi_at(off))
-    var connection = LofConnection(args[0])
-    # RUN
-    with GILReleased(Python()):
-        schi2_fit_run(connection.driver, request)
-    _ = w  # keep the Python object alive through the native call above
-    _ = off  # keep the Python object alive through the native call above
-    # PACK
-    _schi2_set_weights(fields, w)
-    py_setitem(fields, "random_offset_", off)
-    py_setitem(fields, "n_features_in_", PythonObject(d))
-
-
-def _schi2_transform(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`SkewedChi2Sampler.transform(X)`."""
-    # UNPACK, with the entry refusal where the public method made it (before
-    # n_components and the fitted arrays are read).
-    var b = _semi_b()
-    var fields = py_fields(model)
-    var binding = args[0]
-    var x = _semi_x(args[1], context)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var count = Int(py=x.size)
-    var x_at = _semi_at(x)
-    var skew = Float64(0.0)
-    if count != 0:
-        skew = _semi_float(family_field(fields, "skewedness"))
-        with GILReleased(Python()):
-            schi2_check_run(x_at, count, skew)
-    var nc = _semi_int(family_field(fields, "n_components"))
-    var lazy = (_semi_kfeat_flags(binding, context) & 4) != 0
-    # SCHI2_LAZYW (FAST + Apple): log and the map over the stored weights: one operation.
-    lazy = lazy and _semi_eq(PythonObject(d), py_get(fields, PythonObject("n_features_in_"), PythonObject(None)))
-    var w = PythonObject(None)
-    var scratch = PythonObject(None)
-    var scratch_at = 0
-    var dst: PythonObject
-    if lazy:
-        w = _schi2_weights(fields)
-        dst = _semi_out(Python.tuple(n, nc), "<f4", context)
-    else:
-        if count == 0:
-            skew = _semi_float(family_field(fields, "skewedness"))
-        # `_unary(X, _U_LOG, 1.0, skewedness)` into the scratch, then the map.
-        scratch = _semi_out(py_call(b.tuple, x.shape), "<f4", context)
-        scratch_at = _semi_at(scratch)
-        dst = _semi_out(Python.tuple(n, nc), "<f4", context)
-        w = _schi2_weights(fields)
-    var offset = family_field(fields, "random_offset_")
-    if lazy and count == 0:
-        skew = _semi_float(family_field(fields, "skewedness"))
-    var request = Schi2Request(x_at, _semi_at(w), 0, _semi_at(offset), scratch_at, _semi_at(dst), n, d, nc,
-                               skew, lazy, False)
-    var connection = LofConnection(binding)
-    # RUN
-    with GILReleased(Python()):
-        schi2_transform_run(connection.driver, request)
-    _ = x  # keep the Python object alive through the native call above
-    _ = w  # keep the Python object alive through the native call above
-    _ = scratch  # keep the Python object alive through the native call above
-    _ = offset  # keep the Python object alive through the native call above
-    _ = dst  # keep the Python object alive through the native call above
-    return dst
+# TOMBSTONE: `_schi2_fit` / `_schi2_transform` (the SkewedChi2Sampler public fit,
+# transform and fit_transform) deleted 2026-12-04 by lane typed-core-L4 (wave 4b):
+# adapters over the XNEIGHBORS member (providers/python/xneighbors_public_door.mojo;
+# RUN core/xneighbors_member.mojo `_sc_fit`, `_sc_transform`: the same requests and
+# kernels). Plain deletion, no define; recoverable at e0300d75fe.
+# Restore: git show e0300d75fe:bindings/neighbors_semi_native_door.mojo.
 
 
 # ---------------------------------------------------------------- label propagation
@@ -658,22 +541,8 @@ def _neighbors_semi_operation_route(model: PythonObject, operation: String, var 
                                     context: PythonObject) raises -> PythonObject:
     args = xn_admit_arguments(args, context)
     classical_connect_numpy(context)
-    if operation == "family_xn_semi_achi2_fit":
-        _achi2_fit(model, args, context)
-        return model
-    if operation == "family_xn_semi_achi2_transform":
-        return _achi2_transform(model, args, context)
-    if operation == "family_xn_semi_achi2_fit_transform":
-        _achi2_fit(model, args, context)
-        return _achi2_transform(model, args, context, True)
-    if operation == "family_xn_semi_schi2_fit":
-        _schi2_fit(model, args, context)
-        return model
-    if operation == "family_xn_semi_schi2_transform":
-        return _schi2_transform(model, args, context)
-    if operation == "family_xn_semi_schi2_fit_transform":
-        _schi2_fit(model, args, context)
-        return _schi2_transform(model, args, context)
+    # family_xn_semi_achi2_* / _schi2_*: providers/python/xneighbors_public_door.mojo
+    # (bindings/neighbors_native_pack.mojo routes them there first).
     if operation == "family_xn_semi_lp_fit":
         _lp_fit(model, args, context)
         return model

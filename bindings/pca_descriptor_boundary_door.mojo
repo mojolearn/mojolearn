@@ -5,10 +5,9 @@ The typed connection records and their capability reads are in
 `x_decomp/pca_descriptor_boundary_run.mojo`; the provider pins stay here."""
 from core.mode_answer import MODE_FAMILY_PCA, answer_mode_word
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
 from core.pca_native_api import (
-    PCA_NATIVE_ABI, PCA_NATIVE_COUNT, PCANativeDriver, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult,
+    PCA_NATIVE_ABI, PCA_NATIVE_COUNT, PCANativeDriver,
 )
 from x_decomp.pca_descriptor_boundary_run import (
     pca_connection_index, pca_connection_add, pca_mode, pca_vendor, pca_driver,
@@ -132,29 +131,6 @@ def pca_connection_matches(connection: Int, mode: String, context: PythonObject)
     return cpu is not None and _pca_table_admitted(cpu) and py_get(cpu, PythonObject(mode)) is factory
 
 
-def pca_fold_connection(context: PythonObject) raises -> Int:
-    var nk = pca_keys()
-    var factory = py_get(context, nk[].k_pca_fold_factory)
-    if factory is None:
-        return -1
-    return _pca_connect(factory, String(py_item(context, nk[].k_vendor)), 1)
-
-
-def pca_run_fit(connection: Int, request: PCAFitRequest) raises -> PCAFitResult:
-    var pin = PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
-    var driver = pca_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.fit(request)
-    finally:
-        _ = pin
-
-
-def pca_run_query(connection: Int, request: PCAQueryRequest) raises -> PCAQueryResult:
-    var pin = PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
-    var driver = pca_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.query(request)
-    finally:
-        _ = pin
+# TOMBSTONE (lane typed-core-L5 wave 4e): pca_fold_connection, pca_run_fit and pca_run_query deleted with the old
+# public PCA door (bindings/pca_fit_native_door.mojo, bindings/pca_query_native_unpack.mojo): the decomposition
+# member runs the same entries (core/decomposition_member.mojo); code recoverable at 73fa5f3076.

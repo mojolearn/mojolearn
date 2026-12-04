@@ -29,7 +29,7 @@ from core.csr_structure_check import csr_structure_code, csr_structure_words, CS
 from core.column_subset import column_mask_excl, column_indices_narrow
 from bindings.admitted_input_unpack import classical_view
 from bindings.family_common_pack import family_array
-from bindings.scaler_native_door import _ptr
+from bindings.scaler_door_unpack import _ptr
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_labels_door import classical_encode_labels

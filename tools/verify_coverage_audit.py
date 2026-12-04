@@ -1458,7 +1458,8 @@ NEW_LANE_PURPOSE = {
                         "CausalLM.load(...).parameters() and CausalLM(plan, weights): `model_config_*`, "
                         "`model_plan_init`, `tensor_info_*`, `safetensors_map`, `causal_model_read_weights`",
     "training-device-cross-entropy": "training.cross_entropy, linear_forward and linear_backward on device arrays "
-                                     "(GPU columns): `ce_loss_dev`, `linear_forward_dev`, `linear_backward_dev`",
+                                     "(GPU columns): `optimizer_native_api_v1` (OPT_NATIVE_CE_LOSS_DEV, "
+                                     "OPT_NATIVE_LINEAR_FORWARD_DEV, OPT_NATIVE_LINEAR_BACKWARD_DEV)",
     "sequence-layernorm-backward": "the functional layer_norm_backward",
     "x-metrics-classification-report": "metrics.classification_report, dict and text",
     "x-metrics-permutation-test-score": "model_selection.permutation_test_score, with and without groups",
@@ -1608,10 +1609,11 @@ ANNOTATIONS = {
     **{e: ("n/a", [], _SAMBA_GONE)
        for e in ("neural_rng", "lr_schedule_exact")},
     "ols_predict": ("covered", ["ols", "ridge", "ols-no-intercept", "ridge-no-intercept"],
-                    "the native classical owner's classical_linear_predict calls it for every "
-                    "LinearRegression and Ridge predict (_native_classical_bridge connect)"),
+                    "the linear member's predict (glm/linear_member.mojo, through "
+                    "providers/python/member_linear_boundary_door.mojo linear_public_predict) calls it for "
+                    "every LinearRegression and Ridge predict (_native_classical_bridge connect)"),
     "x_decomp_ols_tsqr_r": ("covered", ["ols"],
-                            "the native classical owner (bindings/classical_ols.mojo) calls it through the "
+                            "the linear member (glm/linear_member.mojo, linear_ols_run) calls it through the "
                             "connected decomp entries for an unweighted LinearRegression.fit with an "
                             "intercept and at most 511 columns"),
 }
@@ -1970,11 +1972,8 @@ ANNOTATIONS_BY_SRC.update({
         "covered", ["cross-val", "x-metrics-search", "x-metrics-classification"],
         "model_selection's import connects it (_native_arena_rows.connect sets _arena_io._ROWS_CALL); "
         "DeviceCache.supports, id_of, get and DeviceRows call it on the cross-validation and metrics paths"),
-    ("ce_loss_dev", "bindings/_mojolearn_training.mojo"): (
-        "covered (new lane)", ["training-device-cross-entropy"],
-        "_native_optimizer_bridge retains it at import with the training binding's entries; "
-        "training.cross_entropy on a TrainDeviceArray of logits takes it "
-        "(bindings/training_cross_entropy_native_door.mojo, `ce_loss_dev`); GPU columns only"),
+    # ("ce_loss_dev", ...): the entry is deleted (lane typed-core-L8 wave 4f); training.cross_entropy on a
+    # TrainDeviceArray runs OPT_NATIVE_CE_LOSS_DEV of optimizer_native_api_v1 (lane training-device-cross-entropy).
 })
 
 
@@ -2123,12 +2122,8 @@ for _src in ("bindings/_mojolearn_training.mojo", "bindings/_mojolearn_training_
             + _owner + " -> retained numerical entry. The existing training-primitives "
             "lane consumes these results; current native preparation, installed-package and "
             "matching reference/fault qualification remain separately pending.")
-for _entry in ("linear_forward_dev", "linear_backward_dev"):
-    ANNOTATIONS_BY_SRC[(_entry, "bindings/_mojolearn_training.mojo")] = (
-        "owed", [],
-        "Public native linear owner routes all-device inputs to this existing GPU entry. "
-        "Selected consumed-output and rollback tests are authored; a matching verifier lane, "
-        "reference/fault/restoration and installed-package admission remain pending.")
+# linear_forward_dev / linear_backward_dev: rows deleted (lane typed-core-L8 wave 4g; the exports are gone, the device
+# linear runs OPT_NATIVE_LINEAR_*_DEV of optimizer_native_api_v1)
 
 
 # The user-object reader is new (lane purge-user-objects): it reads label lists,

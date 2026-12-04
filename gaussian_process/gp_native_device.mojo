@@ -8,7 +8,7 @@ from core.gp_native_api import (
     GPNativeKernels, GPKernelView, GPQueryResult, GPRFitRequest, GPRQueryRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
-    GPCCombineRequest, GPThetaRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
+    GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -35,6 +35,8 @@ from gaussian_process.classifier import gpc_ovr_combine_host
 from gaussian_process.gp_resident_state import gp_resident_lease_open, gpr_predict_resident_device
 from gaussian_process.gp_resident_store import gp_resident_store
 from core.fitted_resident_store import fitted_lease_close
+from gaussian_process.gp_binding_entries import _cholesky_factor_run, _cholesky_solve_run
+from cholesky.estimator import CHOL_FAST_DEVIO, cholesky_factor_devio, CholeskyFactor, cholesky_profile_jitter
 
 
 def _x_list(address: Int, words: Int) raises -> List[Float32]:
@@ -521,3 +523,34 @@ struct GPDeviceKernels(GPNativeKernels):
         if r.count > 0:
             unsafe_memcpy(dest=f64_ptr(r.dst), src=result.unsafe_ptr(), count=r.count)
         return r.count
+
+    # lane typed-core-L8 wave 4f: the Cholesky door's three entries, the bodies of
+    # bindings/_mojolearn_gp.mojo's former `cholesky_factor_binding` / `cholesky_solve_binding` /
+    # `cholesky_profile_jitter_binding` (same kernels, same copies, same order). The caller released the GIL.
+    @staticmethod
+    def chol_factor(r: GPCholFactorRequest) raises -> Int:
+        var n = r.rows
+        var jitter = Float32(r.jitter)
+        comptime if CHOL_FAST_DEVIO:
+            # CHOL_FAST_DEVIO (FAST + Apple default, cholesky/estimator.mojo;
+            # -D MOJOLEARN_CHOL_FAST_DEVIO_OFF reverts)
+            return cholesky_factor_devio(_f32_ptr(r.source), _f32_ptr(r.factor), _f64_ptr(r.scalars), n, jitter)
+        var a = read_f32(r.source, max(0, n * n))
+        var info = _cholesky_factor_run(a, n, jitter, _f32_ptr(r.factor), _f64_ptr(r.scalars))
+        _ = a^
+        return info
+
+    @staticmethod
+    def chol_solve(r: GPCholSolveRequest) raises -> Int:
+        var n = r.rows
+        var l = read_f32(r.factor, max(0, n * n))
+        var b = read_f32(r.source, max(0, n * r.nrhs))
+        var factor = CholeskyFactor(l^, n, r.info, Float32(r.logdet), r.nb, Float32(r.jitter))
+        _cholesky_solve_run(factor, b, r.nrhs, _f32_ptr(r.dst))
+        _ = factor^
+        _ = b^
+        return 0
+
+    @staticmethod
+    def chol_jitter() raises -> Float64:
+        return Float64(cholesky_profile_jitter())

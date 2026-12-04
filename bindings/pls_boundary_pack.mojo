@@ -1,75 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
-# PACK of the PLS family (the door is bindings/pls_native_door.mojo): the
-# fitted fields of a fit (published once, into the settings snapshot and the
-# instance state together), the public arrays of a query, and the instance
-# marks of the fit envelope (the fit depth, the annotated one-row /
+# PACK of the PLS family (the door is bindings/pls_native_door.mojo; the
+# fitted fields and the public arrays are the member door's views, providers/
+# python/member_pls_boundary_door.mojo): the instance marks of the fit envelope (the fit depth, the annotated one-row /
 # one-feature refusal, the feature names, the fitted mark). Same fields,
 # same order, same words as the door held before the split.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_item
 from bindings.metrics_native_support_door import metric_warn
-from bindings.decomp_kit_native_door import DecompDoor, decomp_kit_publish, decomp_kit_out_shape
-from bindings.decomp_kit_run import DKit
-from bindings.pls_run import PlsFit
+from bindings.native_loaded_module_door import native_loaded_module
 from bindings.pls_keys_unpack import pls_keys
-from bindings.pls_boundary_unpack import PlsFitUnpacked, pls_store
 
 
-def pls_fit_pack(model: PythonObject, mut door: DecompDoor, mut kit: DKit, fit: PlsFit, unpacked: PlsFitUnpacked,
-                 transform: Bool, fields: PythonObject, state: PythonObject,
-                 context: PythonObject) raises -> PythonObject:
-    """The warning, the iteration counts and the fitted fields, once; the
-    estimator, or fit_transform's projections of the X and Y the fit held."""
-    var nk = pls_keys()
-    var p = unpacked.p
-    var q = unpacked.q
-    if fit.done < unpacked.words.components:
-        metric_warn("y residual is constant at iteration " + String(fit.done),
-                    native_loaded_module("builtins").UserWarning, context)
-    var all_iterations = Python.list()
-    for index in range(len(fit.iterations)):  # driver-loop: publish completed component iteration counts
-        _ = py_call(all_iterations.append, PythonObject(Int(fit.iterations[index])))
-    pls_store(fields, state, "n_iter_", all_iterations)
-    pls_store(fields, state, "x_weights_", decomp_kit_publish(door, kit, fit.outs[0]))
-    pls_store(fields, state, "y_weights_", decomp_kit_publish(door, kit, fit.outs[1]))
-    pls_store(fields, state, "x_loadings_", decomp_kit_publish(door, kit, fit.outs[4]))
-    pls_store(fields, state, "y_loadings_", decomp_kit_publish(door, kit, fit.outs[5]))
-    pls_store(fields, state, "x_rotations_", decomp_kit_publish(door, kit, fit.x_rotations))
-    pls_store(fields, state, "y_rotations_", decomp_kit_publish(door, kit, fit.y_rotations))
-    pls_store(fields, state, "coef_", decomp_kit_publish(door, kit, fit.coef))
-    pls_store(fields, state, "intercept_", decomp_kit_out_shape(door, kit, fit.y_mean, Python.tuple(q)))
-    pls_store(fields, state, "_x_scores", decomp_kit_publish(door, kit, fit.outs[2]))
-    pls_store(fields, state, "_y_scores", decomp_kit_publish(door, kit, fit.outs[3]))
-    pls_store(fields, state, "_x_mean", decomp_kit_out_shape(door, kit, fit.x_mean, Python.tuple(p)))
-    pls_store(fields, state, "_x_std", decomp_kit_out_shape(door, kit, fit.x_std, Python.tuple(p)))
-    pls_store(fields, state, "_y_mean", decomp_kit_out_shape(door, kit, fit.y_mean, Python.tuple(q)))
-    pls_store(fields, state, "_y_std", decomp_kit_out_shape(door, kit, fit.y_std, Python.tuple(q)))
-    pls_store(fields, state, "n_features_in_", PythonObject(p))
-    if Bool(py=py_item(fields, nk[].k__pls_regression)):
-        pls_store(fields, state, "x_scores_", py_item(fields, nk[].k__x_scores))
-        pls_store(fields, state, "y_scores_", py_item(fields, nk[].k__y_scores))
-    if not transform:
-        return model
-    # fit_transform: the projections of the X and Y the fit held.
-    return Python.tuple(decomp_kit_publish(door, kit, fit.tx), decomp_kit_publish(door, kit, fit.ty))
-
-
-def pls_pair_pack(mut door: DecompDoor, mut kit: DKit, first: Int, second: Int, paired: Bool) raises -> PythonObject:
-    """transform / inverse_transform: the X result, or (X result, Y result)
-    when the call carried the second operand."""
-    if not paired:
-        return decomp_kit_publish(door, kit, first)
-    return Python.tuple(decomp_kit_publish(door, kit, first), decomp_kit_publish(door, kit, second))
-
-
-def pls_predict_pack(mut door: DecompDoor, mut kit: DKit, prediction: Int, fields: PythonObject) raises -> PythonObject:
-    """predict: 1-D when the fit's target was a vector."""
-    var nk = pls_keys()
-    if Bool(py=py_item(fields, nk[].k__predict_1d)):
-        return decomp_kit_out_shape(door, kit, prediction, Python.tuple(kit.nrows(prediction)))
-    return decomp_kit_publish(door, kit, prediction)
+def pls_fit_warn(done: Int, context: PythonObject) raises:
+    """The fit's "y residual is constant" UserWarning (the member's notice:
+    `done` components completed of the requested), before anything is
+    published, as the old `pls_fit_pack` warned."""
+    metric_warn("y residual is constant at iteration " + String(done),
+                native_loaded_module("builtins").UserWarning, context)
 
 
 # ---------------------------------------------------------------- the fit envelope's instance marks

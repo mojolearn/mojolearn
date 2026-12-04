@@ -19,7 +19,8 @@ from bindings.xcnn_pool_native_door import xcnn_pool_layers
 from bindings.xcnn_bn_native_door import xcnn_bn_layers
 from bindings.xcnn_conv_native_door import xcnn_conv_layers, xcnn_layer_state, xcnn_layer_parameters
 from bindings.xcnn_graph_native_door import xcnn_graph_layers, xcnn_graph_state, xcnn_graph_parameters
-from bindings.xcnn_classifier_native_door import cnnclf_fit, cnnclf_predict, cnnclf_predict_proba, cnnclf_initialize, cnnclf_weights
+from bindings.xcnn_classifier_native_door import cnnclf_initialize, cnnclf_weights
+from providers.python.member_cnn_boundary_door import cnn_public_fit, cnn_public_predict, cnn_public_predict_labels
 from bindings.xcnn_classifier_native_door import cnnclf_adopt, cnnclf_vendor_used, cnnclf_numeric_mode_used
 from bindings.xcnn_keys_unpack import (
     xcnn_keys, XCNN_OPN_TENSOR_FINALIZE, XCNN_OPN_TENSOR_RESHAPE, XCNN_OPN_DEV_FINALIZE, XCNN_OPN_BLOCK_INIT,
@@ -161,11 +162,11 @@ def xcnn_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         if operation == XCNN_OPN_CNNCLF_WEIGHTS:
             return cnnclf_weights(owner, context).steal_data()
         if operation == XCNN_OPN_CNNCLF_FIT:
-            return cnnclf_fit(owner, args, context).steal_data()
+            return cnn_public_fit(owner, args, context).steal_data()
         if operation == XCNN_OPN_CNNCLF_PREDICT:
-            return cnnclf_predict(owner, args, context).steal_data()
+            return cnn_public_predict_labels(owner, args, context).steal_data()
         if operation == XCNN_OPN_CNNCLF_PREDICT_PROBA:
-            return cnnclf_predict_proba(owner, args, context).steal_data()
+            return cnn_public_predict(owner, args[0], False, context).steal_data()
         if owner_group == _XCNN_GRAPH:
             return xcnn_graph_layers(owner, operation, name, args, context).steal_data()
         if owner_group == _XCNN_BN:

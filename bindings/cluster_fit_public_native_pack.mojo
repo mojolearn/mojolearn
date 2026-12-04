@@ -13,14 +13,11 @@
 # Array's store. Same entries, same operands, same order: the bits do not
 # move.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_unpack import family_isinstance
-from bindings.family_common_pack import family_call
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.hdbscan_fit_boundary_pack import hdbscan_fit
-from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM
 from bindings.operation_names_cfa import (
     CFA_OPN_FAMILY_CFA_MBK_FIT, CFA_OPN_FAMILY_CFA_MBK_PARTIAL_FIT, CFA_OPN_FAMILY_CFA_BISECT_FIT,
     CFA_OPN_FAMILY_CFA_FIT_PREDICT, CFA_OPN_FAMILY_CFA_FIT_TRANSFORM, CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT,
@@ -31,44 +28,24 @@ from bindings.operation_names_cfa import (
     CFA_OPN_FAMILY_CFA_FLOWSOM_FIT_PREDICT)
 from bindings.harmony_native_door import harmony_fit
 from bindings.flowsom_native_door import som_fit, flowsom_fit
-from core.kmeans_variants_api import VariantsResultSlot
-from bindings.kmeans_variants_boundary_door import VariantsPackedResult, variants_connection
-from core.cluster_centroid_fit_api import CentroidFitResultSlot
-from bindings.cluster_centroid_fit_boundary_door import CentroidPackedResult
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_fields
 from bindings.classical_arrays_door import classical_address
 from bindings.member_owner_unpack import MemberOwner
 from providers.python.member_xcluster_boundary_door import optics_member_admit_x, xcluster_member_pack
 from core.member_abi import MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT
-from cluster.cluster_fit_door_run import bisect_tree_rows, cluster_fit_unknown_code
-from bindings.cluster_public_native_pack import cluster_operation
-from bindings.family_common_array_pack import _xc_array
-from bindings.cluster_fit_public_native_unpack import (
-    _set, _attr,
-    meanshift_fit_stage, meanshift_fit_call,
-    bisect_fit_stage, bisect_fit_call,
-    affinity_fit_stage, affinity_fit_call,
-    minibatch_fit_stage, minibatch_fit_call, minibatch_partial_stage, minibatch_partial_call,
+from cluster.cluster_fit_door_run import cluster_fit_unknown_code
+from providers.python.member_xcluster_public_door import (
+    bisect_public_fit, meanshift_public_fit, affinity_public_fit, BISECT_PUBLIC_FIT, BISECT_PUBLIC_FIT_PREDICT, BISECT_PUBLIC_FIT_TRANSFORM,
 )
+from providers.python.member_xcluster_public_door import minibatch_public_fit, minibatch_public_partial_fit
+from bindings.cluster_fit_public_native_unpack import _attr
 
 
 # ---------------------------------------------------------------- MeanShift
-def meanshift_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-                  context: PythonObject) raises:
-    """`MeanShift.fit(X)`."""
-    var stage = meanshift_fit_stage(model, source, context)
-    var result = CentroidFitResultSlot()
-    meanshift_fit_call(binding, stage, result)
-    var n = stage.n
-    var d = stage.d
-    var packed = CentroidPackedResult(result, False)
-    var kc = result.storage[0].clusters
-    _set(model, "cluster_centers_", _xc_array(packed.centers, Python.tuple(kc, d), "<f4", "f", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    _set(model, "bandwidth_", PythonObject(result.storage[0].bandwidth))
-    _set(model, "n_iter_", PythonObject(result.storage[0].iterations))
-    _set(model, "n_features_in_", PythonObject(d))
+# MeanShift.fit and fit_predict are the member adapter (providers/python/member_xcluster_public_door.mojo
+# `meanshift_public_fit`, lane typed-core-L4 wave 4e).
+# TOMBSTONE: meanshift_fit (the door's own fit: meanshift_fit_stage, meanshift_fit_call, the packed copies) deleted
+# by lane typed-core-L4 wave 4e; code recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- OPTICS
@@ -93,9 +70,10 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
         with GILReleased(Python()):
             _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
         _ = x  # the borrowed X stays alive through the fit above
-        # The OPTICS pack reads no builtins module (its `b` is for the kinds that
-        # read one): no lookup of it here.
-        xcluster_member_pack(model, py_fields(model), context, PythonObject(None), owner.plan, call.state)
+        # The OPTICS pack reads neither the fields table nor a builtins module
+        # (both are for the kinds that read one): no lookup of either here
+        # (lane typed-core-L8 wave 4: the fields read was added per fit).
+        xcluster_member_pack(model, PythonObject(None), context, PythonObject(None), owner.plan, call.state)
     finally:
         member_free(owner.plan, call)
     _ = x
@@ -103,105 +81,35 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
 
 
 # ---------------------------------------------------------------- BisectingKMeans
-def bisect_fit(model: PythonObject, binding: PythonObject, source: PythonObject, sample_weight: PythonObject,
-               context: PythonObject) raises:
-    """`BisectingKMeans.fit(X, sample_weight)`."""
-    var stage = bisect_fit_stage(model, source, sample_weight, context)
-    var result = VariantsResultSlot()
-    bisect_fit_call(binding, stage, result)
-    var n = stage.n
-    var d = stage.d
-    var k = stage.k
-    var packed = VariantsPackedResult(result, True)
-    _set(model, "cluster_centers_", _xc_array(packed.centers, Python.tuple(k, d), "<f4", "f", context))
-    var m = bisect_tree_rows(len(result.storage[0].tree_nodes))
-    _set(model, "_tree_centers", _xc_array(packed.tree_centers, Python.tuple(m, d), "<f4", "f", context))
-    _set(model, "tree_nodes_", _xc_array(packed.tree_nodes, Python.tuple(m, 3), "<i4", "i", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    _set(model, "inertia_", PythonObject(result.storage[0].inertia))
-    _set(model, "n_features_in_", PythonObject(d))
+# BisectingKMeans.fit, fit_predict and fit_transform are the member adapter
+# (providers.python.member_xcluster_public_door.mojo `bisect_public_fit`, lane typed-core-L4 wave 4e).
+# TOMBSTONE: bisect_fit (the door's own fit: bisect_fit_stage, bisect_fit_call, the packed copies) deleted
+# by lane typed-core-L4 wave 4e; code recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- AffinityPropagation
-def affinity_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-                 context: PythonObject) raises:
-    """`AffinityPropagation.fit(X)`."""
-    var stage = affinity_fit_stage(model, source, context)
-    var result = CentroidFitResultSlot()
-    affinity_fit_call(binding, stage, result)
-    var n = stage.n
-    var d = stage.d
-    var packed = CentroidPackedResult(result, True)
-    var k = len(result.storage[0].center_indices)
-    _set(model, "cluster_centers_indices_", _xc_array(packed.center_indices, Python.tuple(k), "<i4", "i", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    _set(model, "affinity_matrix_", _xc_array(packed.affinity, Python.tuple(n, n), "<f4", "f", context))
-    # Observable final availability/responsibility diagonals stay public.
-    _set(model, "message_diag_", _xc_array(packed.message_diagonal, Python.tuple(len(result.storage[0].message_diagonal)), "<f4", "f", context))
-    _set(model, "n_iter_", PythonObject(result.storage[0].iterations))
-    _set(model, "n_features_in_", PythonObject(d))
-    if not stage.precomputed:
-        _set(model, "cluster_centers_", _xc_array(packed.centers, Python.tuple(k, d), "<f4", "f", context))
+# AffinityPropagation.fit and fit_predict are the member adapter (providers/python/member_xcluster_public_door.mojo
+# `affinity_public_fit`, lane typed-core-L4 wave 4e).
+# TOMBSTONE: affinity_fit (the door's own fit: affinity_fit_stage, affinity_fit_call, the packed copies) deleted by
+# lane typed-core-L4 wave 4e; code recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- MiniBatchKMeans
-def minibatch_fit(model: PythonObject, binding: PythonObject, source: PythonObject, sample_weight: PythonObject,
-                  context: PythonObject) raises:
-    """`MiniBatchKMeans.fit(X, sample_weight)`. The provider is connected
-    first, once: its capabilities decide who refuses a non-finite X."""
-    var connection = variants_connection(binding)
-    var stage = minibatch_fit_stage(model, source, sample_weight, connection.capabilities, context)
-    var result = VariantsResultSlot()
-    minibatch_fit_call(connection, stage, result)
-    var n = stage.n
-    var d = stage.d
-    var k = stage.k
-    var packed = VariantsPackedResult(result, False)
-    _set(model, "cluster_centers_", _xc_array(packed.centers, Python.tuple(k, d), "<f4", "f", context))
-    _set(model, "counts_", _xc_array(packed.counts, Python.tuple(k), "<f4", "f", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    _set(model, "inertia_", PythonObject(result.storage[0].inertia))
-    _set(model, "n_steps_", PythonObject(result.storage[0].steps))
-    _set(model, "n_iter_", PythonObject(result.storage[0].iterations))
-    # `fit_loop_` (lane ab-loop-mode): (mini-batch steps, step loop
-    # milliseconds) from the fit's FitLoop; not saved in the archive.
-    _set(model, "fit_loop_", Python.tuple(result.storage[0].loop.iterations,
-        result.storage[0].loop.milliseconds()))
-    _set(model, "n_features_in_", PythonObject(d))
+# MiniBatchKMeans.fit, fit_predict, fit_transform and partial_fit are the member adapter
+# (providers/python/member_xcluster_public_door.mojo `minibatch_public_fit`, `minibatch_public_partial_fit`, lane
+# typed-core-L4 wave 4f).
+# TOMBSTONE: minibatch_fit and minibatch_partial_fit (the door's own fit and step: minibatch_fit_stage /
+# minibatch_fit_call, minibatch_partial_stage / minibatch_partial_call, the VariantsPackedResult copies, the per-call
+# connection of partial_fit, fit_transform's second admission of X) deleted by lane typed-core-L4 wave 4f; code
+# recoverable at its parent commit.
 
 
-def minibatch_partial_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-                          sample_weight: PythonObject, context: PythonObject) raises:
-    """`MiniBatchKMeans.partial_fit(X, sample_weight)`: one step on all of X;
-    the random stream and the reassignment counter carry over."""
-    var stage = minibatch_partial_stage(model, source, sample_weight, context)
-    var result = VariantsResultSlot()
-    minibatch_partial_call(binding, stage, result)
-    var n = stage.n
-    var d = stage.d
-    var k = stage.k
-    var packed = VariantsPackedResult(result, False)
-    _set(model, "cluster_centers_", _xc_array(packed.centers, Python.tuple(k, d), "<f4", "f", context))
-    _set(model, "counts_", _xc_array(packed.counts, Python.tuple(k), "<f4", "f", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    _set(model, "inertia_", PythonObject(result.storage[0].inertia))
-    _set(model, "_partial_state", Python.tuple(Python.tuple(PythonObject(result.storage[0].state_hi),
-        PythonObject(result.storage[0].state_lo)), PythonObject(result.storage[0].since_reassignment)))
-    var steps = family_call(native_loaded_module("builtins").getattr, model, PythonObject("n_steps_"),
-                            PythonObject(0))
-    _set(model, "n_steps_", family_call(native_loaded_module("operator").add, steps, PythonObject(1)))
-    _set(model, "n_features_in_", PythonObject(d))
-
-
-def _centers_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-                 context: PythonObject) raises:
-    """`self.fit(X)` of a centers estimator (fit_predict and fit_transform
-    pass no sample_weight)."""
+def _is_minibatch(model: PythonObject, context: PythonObject) raises -> Bool:
+    """The centers estimator of fit_predict / fit_transform: MiniBatchKMeans,
+    else BisectingKMeans (both member adapters, different UNPACK). The same
+    one test the old `_centers_fit` made per fit."""
     var nk = cluster_keys()
-    if family_isinstance(model, py_item(context, nk[].k_family_cfa_minibatch)):
-        minibatch_fit(model, binding, source, PythonObject(None), context)
-    else:
-        bisect_fit(model, binding, source, PythonObject(None), context)
+    return family_isinstance(model, py_item(context, nk[].k_family_cfa_minibatch))
 
 
 # ---------------------------------------------------------------- HDBSCAN
@@ -221,26 +129,25 @@ def cluster_fit_a_operation(model: PythonObject, operation: Int, args: PythonObj
     classical_connect_numpy(context)
     var binding = args[0]
     if operation == CFA_OPN_FAMILY_CFA_MBK_FIT:
-        minibatch_fit(model, binding, args[1], args[2], context)
-        return model
+        return minibatch_public_fit(model, binding, args[1], args[2], BISECT_PUBLIC_FIT, context)
     if operation == CFA_OPN_FAMILY_CFA_MBK_PARTIAL_FIT:
-        minibatch_partial_fit(model, binding, args[1], args[2], context)
-        return model
+        return minibatch_public_partial_fit(model, binding, args[1], args[2], context)
     if operation == CFA_OPN_FAMILY_CFA_BISECT_FIT:
-        bisect_fit(model, binding, args[1], args[2], context)
-        return model
+        return bisect_public_fit(model, binding, args[1], args[2], BISECT_PUBLIC_FIT, context)
     if operation == CFA_OPN_FAMILY_CFA_FIT_PREDICT:
-        _centers_fit(model, binding, args[1], context)
-        return _attr(model, "labels_")
+        # fit_predict and fit_transform pass no sample_weight.
+        if not _is_minibatch(model, context):
+            return bisect_public_fit(model, binding, args[1], PythonObject(None), BISECT_PUBLIC_FIT_PREDICT, context)
+        return minibatch_public_fit(model, binding, args[1], PythonObject(None), BISECT_PUBLIC_FIT_PREDICT, context)
     if operation == CFA_OPN_FAMILY_CFA_FIT_TRANSFORM:
-        _centers_fit(model, binding, args[1], context)
-        return cluster_operation(model, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM, Python.tuple(binding, args[1]), context)
+        if not _is_minibatch(model, context):
+            return bisect_public_fit(model, binding, args[1], PythonObject(None), BISECT_PUBLIC_FIT_TRANSFORM, context)
+        # The fitted rows' distances are written by the fit call (the old door fitted, then ran its transform door).
+        return minibatch_public_fit(model, binding, args[1], PythonObject(None), BISECT_PUBLIC_FIT_TRANSFORM, context)
     if operation == CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT:
-        meanshift_fit(model, binding, args[1], context)
-        return model
+        return meanshift_public_fit(model, binding, args[1], False, context)
     if operation == CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT_PREDICT:
-        meanshift_fit(model, binding, args[1], context)
-        return _attr(model, "labels_")
+        return meanshift_public_fit(model, binding, args[1], True, context)
     if operation == CFA_OPN_FAMILY_CFA_OPTICS_FIT:
         optics_fit(model, binding, args[1], context)
         return model
@@ -248,11 +155,9 @@ def cluster_fit_a_operation(model: PythonObject, operation: Int, args: PythonObj
         optics_fit(model, binding, args[1], context)
         return _attr(model, "labels_")
     if operation == CFA_OPN_FAMILY_CFA_AP_FIT:
-        affinity_fit(model, binding, args[1], context)
-        return model
+        return affinity_public_fit(model, binding, args[1], False, context)
     if operation == CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT:
-        affinity_fit(model, binding, args[1], context)
-        return _attr(model, "labels_")
+        return affinity_public_fit(model, binding, args[1], True, context)
     if operation == CFA_OPN_FAMILY_CFA_HDBSCAN_FIT:
         _ = hdbscan_fit(model, binding, args[1], context)
         return model

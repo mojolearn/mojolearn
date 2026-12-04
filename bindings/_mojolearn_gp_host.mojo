@@ -85,17 +85,10 @@ from checks.kernel_matrix import (
     column_name,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from cholesky.host.chol_oracle import (
-    CholHostFactor,
-    chol_host_jitter_pinned,
-    chol_host_potrf,
-    chol_host_solve,
-)
 from gaussian_process.unnorm import GP_UNNORM_COV, GP_UNNORM_MEAN, gp_unnorm_cell, gpc_ovr_targets
 from gaussian_process.host.gp_host_entries import _rebuild_kernel_spec
 # The typed bodies (lane thin-trees-metrics, 2026-10-21), moved word for word.
 from gaussian_process.host.gp_host_fit_entries import (
-    _cholesky_factor_run,
     _gpc_fit_run,
     _gpr_fit_run,
     _gpr_host_optimize,
@@ -469,80 +462,8 @@ def gp_theta_params_binding(values: PythonObject) raises -> PythonObject:
     return py_list_f64(gp_theta_params_list(vals))
 
 
-# ===========================================================================
-# THE CHOLESKY DOOR, on the host (the GPU binding's workstream D entries).
-# ===========================================================================
-
-
-def cholesky_profile_jitter_binding() raises -> PythonObject:
-    """The profile's pinned ridge, 2^-20, as a Python float."""
-    return PythonObject(Float64(chol_host_jitter_pinned()))
-
-
-def cholesky_factor_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_factor_host(a, n, jitter)` on the host. `addrs`: 0 a,
-    1 l_out, 2 scalars_out (info, nb, logdet, jitter). `params`: 0 n,
-    1 jitter (unclamped). Returns `info`."""
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_factor: addrs must contain 3 addresses (a, l_out,"
-            " scalars_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2:
-        raise Error(
-            "cholesky_factor: params must contain 2 values (n, jitter), got "
-            + String(len(params))
-        )
-    var lp = f32_ptr(Int(py=addrs[1]))
-    var sp = f64_ptr(Int(py=addrs[2]))
-    var n = Int(py=params[0])
-    var jitter = Float32(Float64(py=params[1]))
-    var a = read_f32(Int(py=addrs[0]), max(0, n * n))
-    var info = 0
-    with GILReleased(Python()):
-        info = _cholesky_factor_run(a, n, jitter, lp, sp)
-    _ = a^
-    return PythonObject(info)
-
-
-def cholesky_solve_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_solve_host(factor, b, nrhs)` on the host. `addrs`: 0 l,
-    1 b, 2 x_out. `params`: 0 n, 1 nrhs, 2 info (passed through), 3 nb,
-    4 logdet, 5 jitter. Returns 0."""
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_solve: addrs must contain 3 addresses (l, b, x_out),"
-            " got "
-            + String(len(addrs))
-        )
-    if len(params) != 6:
-        raise Error(
-            "cholesky_solve: params must contain 6 values (n, nrhs, info,"
-            " nb, logdet, jitter), got "
-            + String(len(params))
-        )
-    var xp = f32_ptr(Int(py=addrs[2]))
-    var n = Int(py=params[0])
-    var nrhs = Int(py=params[1])
-    var info = Int(py=params[2])
-    var nb = Int(py=params[3])
-    var logdet = Float32(Float64(py=params[4]))
-    var jitter = Float32(Float64(py=params[5]))
-    var l = read_f32(Int(py=addrs[0]), max(0, n * n))
-    var b = read_f32(Int(py=addrs[1]), max(0, n * nrhs))
-    var factor = CholHostFactor(l^, n, info, logdet, nb, jitter)
-    with GILReleased(Python()):
-        var x = chol_host_solve(factor, b, nrhs)
-        unsafe_memcpy(dest=xp, src=x.unsafe_ptr(), count=max(0, n * nrhs))
-        _ = x^
-    _ = factor^
-    _ = b^
-    return PythonObject(0)
+# TOMBSTONE: the by-name Cholesky entries `cholesky_profile_jitter` / `cholesky_factor` / `cholesky_solve` (made unnecessary: the door calls GP_CHOL_* of the GP table, gaussian_process/gp_native_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 59c9326b88.
+# Restore: git show 59c9326b88:bindings/_mojolearn_gp_host.mojo
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_gp_host.mojo
@@ -592,9 +513,6 @@ def build__mojolearn_gp_host() -> PythonObject:
         module.def_function[gp_theta_params_binding]("gp_theta_params")
         module.def_function[gpc_fit_binding]("gpc_fit")
         module.def_function[gpc_predict_binding]("gpc_predict")
-        module.def_function[cholesky_profile_jitter_binding]("cholesky_profile_jitter")
-        module.def_function[cholesky_factor_binding]("cholesky_factor")
-        module.def_function[cholesky_solve_binding]("cholesky_solve")
         var published = module.finalize()
         _publish_gp_table(published)
         # The family's member entry (gaussian_process/gp_member.mojo), vendor 0 (CPU).

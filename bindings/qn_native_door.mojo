@@ -7,9 +7,10 @@
 # stores the fitted attributes. score predicts and scores in the same call: the prediction stays
 # a native buffer handed straight to the R^2 program.
 # Split (lane doorsplit-linear, 2026-11-11): fit and predict are UNPACK and
-# PACK in bindings/qn_boundary.mojo around a Python-free RUN in
-# glm/qn_door_run.mojo; this file keeps the registered entry, the public
-# lifecycle admission and the composition.
+# PACK around a Python-free RUN; since lane typed-core-L1 wave 4h that RUN is
+# QNRegressor's member (core/qn_regressor_member.mojo) and UNPACK / PACK are
+# providers/python/member_qn_regressor_boundary_door.mojo; this file keeps the
+# registered entry, the public lifecycle admission and the composition.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -26,13 +27,12 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entr
 from bindings.native_array_view_pack import native_array_ndarray_view
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end, estimator_fit_complete, estimator_feature_check
 from providers.python.estimator_tabular_boundary_pyapi_unpack import _refusal
-from std.python._cpython import PyObjectPtr, GILReleased
-from glm.qn_door_run import QnDoorFitResult, qn_door_fit_run, qn_door_predict_run
-from bindings.qn_boundary_unpack import qn_fit_unpack, qn_predict_unpack, qn_predict_pack, qn_route
+from std.python._cpython import PyObjectPtr
+from bindings.qn_boundary_unpack import qn_route
+from providers.python.member_qn_regressor_boundary_door import qn_public_fit, qn_public_predict
 from core.device_route import device_vendor_word, device_mode_word
 from core.estimators_entry_table import estimators_vendor_word
 from providers.python.device_route_boundary_door import device_admit, device_route_clear
-from bindings.qn_boundary_pack import qn_fit_pack
 from bindings.py_error_raise import (
     native_error_raise_ctx, ERR_NOT_FITTED_CTX, ERR_WARNING_CTX, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED,
     ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
@@ -70,21 +70,15 @@ def _metric_table(metric: PythonObject, context: PythonObject) raises:
 
 
 def qn_regressor_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    # UNPACK (GIL held), RUN (GIL released, glm/qn_door_run.mojo), PACK.
-    var fit = qn_fit_unpack(model, args, context)
-    var result = QnDoorFitResult(0.0, 0.0, 0)
-    var py = Python()
-    with GILReleased(py):
-        result = qn_door_fit_run(fit.run)
-    return qn_fit_pack(model, fit^, result)
+    # On QNRegressor's member (lane typed-core-L1 wave 4h): UNPACK, the
+    # member's FIT with the GIL released, PACK as views
+    # (providers/python/member_qn_regressor_boundary_door.mojo).
+    return qn_public_fit(model, args, context)
 
 
 def qn_regressor_predict(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    var predict = qn_predict_unpack(model, source, context)
-    var py = Python()
-    with GILReleased(py):
-        qn_door_predict_run(predict.run)
-    return qn_predict_pack(predict^)
+    # The held member state's PREDICT (THE VIEW HOLD; imported once on a miss).
+    return qn_public_predict(model, source, context)
 
 
 def qn_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:

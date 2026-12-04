@@ -6,7 +6,8 @@
 # metric-programs-2 (2026-11-12): moved from mcls_classify.mojo, where they
 # built on the Python-holding `McProg`; same stage records in the same order.
 from core.metrics_program_plan import MetricProgramPlan
-from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run
+from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
+from std.memory import unsafe_memcpy
 from bindings.mcls_common_run import MC_NONE
 from bindings.metrics_exp_rank_run import labels_rank
 from std.memory import bitcast
@@ -853,3 +854,141 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
     if pick == 0:
         return 1.0 if (flags & CLR_POS_UNDEFINED) != 0 else arena.f64(out + 2)
     return 1.0 if (flags & CLR_NEG_UNDEFINED) != 0 else arena.f64(out + 4)
+
+
+# ---------------------------------------------------------------- the public classification metrics' RUN
+# (lane typed-core-L8, wave 4b, 2026-12-04.) THE ONE BODY of the public
+# classification metrics (python/mojolearn/_expansion_metrics.py shells through
+# bindings/metrics_exp_cls_door.mojo): the door's program builders (`_sums`,
+# `MxSums.add_epi`, `_cm_stage`, `_wsum_sf64`, the report's total stage, and
+# the kappa / likelihood-ratio programs) over typed words, built and run here
+# for the entry core/metrics_cls_entry.mojo. The door keeps the label work
+# (classes, the chosen order, the codes: host or mapped on the device) as its
+# UNPACK and reads the result words this copies out as its PACK. Same stages,
+# same parameters, same order as the door built them: no value change.
+
+#: The program of a request (the entry's operation word, METRICS_CLS_*).
+comptime CLS_PRFS = 0        # precision_recall_fscore_support, fbeta_score: cls_epi kind 2
+comptime CLS_JACCARD = 1     # jaccard_score: cls_epi kind 0
+comptime CLS_BALANCED = 2    # balanced_accuracy_score: cls_epi kind 1
+comptime CLS_MCC = 3         # matthews_corrcoef: the cm_epi MCC tail
+comptime CLS_MLCM = 4        # multilabel_confusion_matrix: the cm_epi MLCM tail
+comptime CLS_COUNT = 5       # hamming_loss, zero_one_loss: the cm_epi COUNT tail
+comptime CLS_KAPPA = 6       # cohen_kappa_score: `kappa_stages`
+comptime CLS_CLR = 7         # class_likelihood_ratios: `clr_stages`
+comptime CLS_REPORT = 8      # classification_report: four PRFS epilogues and the support total
+comptime CLS_PROGRAMS = 9
+#: The result head: the result slot's raw arena words (an epilogue's 8, the
+#: MCC / kappa 4, the likelihood ratios' 6, the COUNT 11; the report's four
+#: epilogues at 0, 8, 16, 24 and its support total's 2 at 32).
+comptime CLS_HEAD_WORDS = 34
+comptime _CM_MLCM = 0
+comptime _CM_TOTAL = 6
+
+
+def _cls_words(arena: MetricArenaOwner, off: Int, words: Int, dst: Int):
+    """`words` raw arena words from `off` to `dst` (the door's
+    `metric_arena_array` copy, without the Array)."""
+    if words > 0 and dst:
+        unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst),
+                      src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * off),
+                      count=words)
+
+
+def _cls_per_label(arena: MetricArenaOwner, s: McSums, eo: Int, k: Int, p: Int, r: Int, f: Int, support: Int):
+    """`_prf_result(average=None)`'s arrays: precision, recall and F (k
+    binary64 each, the epilogue's words at +8, +8+2k, +8+4k) and the support
+    (`_support_array`: the weighted true PairSums widened to binary64, or the
+    true counts as int64). An address 0 is not written."""
+    _cls_words(arena, eo + 8, 2 * k, p)
+    _cls_words(arena, eo + 8 + 2 * k, 2 * k, r)
+    _cls_words(arena, eo + 8 + 4 * k, 2 * k, f)
+    if not support:
+        return
+    if s.weighted:
+        var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=support)
+        for j in range(k):  # driver-loop: over the reported labels
+            dst[j] = arena.f32(s.groups[3] + j)
+    else:
+        var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=support)
+        for j in range(k):  # driver-loop: over the reported labels
+            dst[j] = Int64(arena.i32(s.cnt[1] + j))
+
+
+def cls_request_run(route: MetricRoute, program: Int, t: Int, p: Int, w: Int, n: Int, labels: Int, k: Int,
+                    avg: Int, zd: Int, fmode: Int, b2: Float64, wm: Int, slots: List[Int], head: Int,
+                    a0: Int, a1: Int, a2: Int, a3: Int) raises:
+    """One public classification metric's program over its typed inputs: `t`
+    and `p` the true and predicted codes (n int32 words each, in the door's
+    label order; ignored where `slots` names a resident slot), `w` the
+    weights (n float32 words, 0: none), `labels` the codes' label count (the
+    sums' groupings), `k` the reported labels, (`avg`, `zd`, `fmode`, `b2`)
+    the epilogue's words (`McEpi`), `wm` kappa's weighting. The result slot's
+    raw words go to `head` (CLS_HEAD_WORDS UInt32 words); the arrays to
+    `a0`..`a3` (0: not wanted): CLS_PRFS / CLS_REPORT precision, recall, F,
+    support; CLS_JACCARD the per-label scores (a0); CLS_MLCM the k x 2 x 2
+    matrix's 8k words (a0)."""
+    var plan = MetricProgramPlan()
+    var weighted = w != 0
+    var out = MC_NONE
+    var words = 0
+    var s = McSums()
+    if program == CLS_KAPPA:
+        out = kappa_stages(plan, n, k, weighted, wm)
+        words = 4
+    elif program == CLS_CLR:
+        out = clr_stages(plan, n, weighted)
+        words = 6
+    else:
+        s = mc_sums_stages(plan, n, labels, weighted)
+        var col = 1 if weighted else 0
+        if program == CLS_PRFS or program == CLS_JACCARD or program == CLS_BALANCED:
+            var kind = 2 if program == CLS_PRFS else (0 if program == CLS_JACCARD else 1)
+            out = mc_epi_stage(plan, s, McEpi(kind, k, avg, zd, fmode, b2))
+            words = 8
+        elif program == CLS_REPORT:
+            for i in range(4):  # small-loop(4: the report's four averages): fixed
+                _ = mc_epi_stage(plan, s, McEpi(2, k, i, zd, 2, 1.0))
+            # The support total over the k support words (a plain alloc, never
+            # `want`: this program declares no outputs, so every epilogue slot
+            # and this total download; the door's comment, p3-labels-metrics).
+            var total_src = s.groups[3] if weighted else s.cnt[1]
+            out = plan.alloc(2)
+            plan.stage_op("cm_epi", 1, [_CM_TOTAL, total_src, k, 1 if weighted else 0, out])
+        elif program == CLS_MCC:
+            out = mc_mcc_words(plan, s.groups[col], s.groups[2 + col], s.groups[4 + col], k, col)
+            words = 4
+        elif program == CLS_MLCM:
+            out = plan.alloc(max(8 * k, 1))
+            var tot = s.groups[7] if weighted else n
+            if k:
+                plan.stage_op("cm_epi", k, [_CM_MLCM, s.groups[col], s.groups[2 + col], s.groups[4 + col], k, col,
+                                            tot, out])
+        elif program == CLS_COUNT:
+            out = mc_count_tail(plan, s, k)
+            words = 11
+        else:
+            raise Error("RuntimeError: unknown classification metric " + String(program))
+    var inputs = 3 if weighted else 2
+    var addresses = List[Int](capacity=inputs)
+    var sizes = List[Int](capacity=inputs)
+    addresses.append(t)
+    addresses.append(p)
+    if weighted:
+        addresses.append(w)
+    for _ in range(inputs):  # driver-loop: over the program's buffer inputs
+        sizes.append(n)
+    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    if program == CLS_REPORT:
+        for i in range(4):  # small-loop(4: the report's four epilogues): fixed
+            _cls_words(arena, s.eos[i], 8, head + 32 * i)
+        _cls_words(arena, out, 2, head + 4 * 32)
+        _cls_per_label(arena, s, s.eos[0], k, a0, a1, a2, a3)
+    elif program == CLS_MLCM:
+        _cls_words(arena, out, 8 * k, a0)
+    else:
+        _cls_words(arena, out, words, head)
+        if program == CLS_PRFS:
+            _cls_per_label(arena, s, out, k, a0, a1, a2, a3)
+        elif program == CLS_JACCARD:
+            _cls_words(arena, out + 8, 2 * k, a0)

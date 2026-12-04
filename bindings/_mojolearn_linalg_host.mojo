@@ -49,17 +49,11 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from gemm.contract import GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION
 
-from core.hostptr import f32_ptr, f64_ptr, read_f32
+from core.hostptr import f32_ptr, f64_ptr
 from checks.kernel_matrix import (
     COLUMN_CPU,
     TARGET_COLUMN,
     column_name,
-)
-from cholesky.host.chol_oracle import (
-    CholHostFactor,
-    chol_host_jitter_pinned,
-    chol_host_potrf,
-    chol_host_solve,
 )
 from gemm.host.identical_gemm import (
     GEMM_ORACLE_HOST_SABOTAGE,
@@ -68,8 +62,6 @@ from gemm.host.identical_gemm import (
     OP_TN,
     gemm_oracle,
 )
-from x_decomp.cells import F32Ptr
-from x_decomp.host import HostExec
 from decomposition.host.linalg_public import (
     host_qr_r,
     host_svdvals,
@@ -101,8 +93,6 @@ from gemm.host.gemm_int15_oracle import (
 
 from decomposition.linalg_host_impl import (
     gemm_host_run,
-    cholesky_factor_host_run,
-    cholesky_solve_host_run,
     gemm_bf16_host_run,
     gemm_int8_host_run,
     quantize_int8_host_run,
@@ -110,8 +100,6 @@ from decomposition.linalg_host_impl import (
     to_bf16_host_run,
     from_bf16_host_run,
     from_f16_host_run,
-    qr_r_host_run,
-    svdvals_host_at_run,
     gemm_int15_host_run,
     quantize_int15_host_run,
     dequantize_int15_host_run,
@@ -223,93 +211,8 @@ def gemm_binding(
     return PythonObject(wrote)
 
 
-# ===========================================================================
-# THE CHOLESKY DOOR, on the host (the GPU gp binding's workstream D entries,
-# the same contract word for word; see the module docstring).
-# ===========================================================================
-
-
-def cholesky_profile_jitter_binding() raises -> PythonObject:
-    """The profile's pinned ridge, 2^-20, as a Python float."""
-    return PythonObject(Float64(chol_host_jitter_pinned()))
-
-
-def cholesky_factor_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_factor_host(a, n, jitter)` on the host. `addrs`: 0 a,
-    1 l_out, 2 scalars_out (info, nb, logdet, jitter). `params`: 0 n,
-    1 jitter (unclamped, so the pin refuses by name). Returns `info`."""
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_factor: addrs must contain 3 addresses (a, l_out,"
-            " scalars_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2:
-        raise Error(
-            "cholesky_factor: params must contain 2 values (n, jitter), got "
-            + String(len(params))
-        )
-    var lp = f32_ptr(_index(addrs[1]))
-    var sp = f64_ptr(_index(addrs[2]))
-    var n = _index(params[0])
-    if n < 1 or n > 46340:
-        raise Error(
-            "cholesky_factor: n must be in [1, 46340] so n * n cells stay"
-            " addressable, got " + String(n)
-        )
-    var jitter = Float32(Float64(py=params[1]))
-    # The owned input copy is made with the GIL released (p3 rank 513).
-    var a_address = _index(addrs[0])
-    var a = List[Float32]()
-    var info = 0
-    with GILReleased(Python()):
-        a = read_f32(a_address, n * n)
-        info = cholesky_factor_host_run(a, n, jitter, lp, sp)
-    _ = a^
-    return PythonObject(info)
-
-
-def cholesky_solve_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_solve_host(factor, b, nrhs)` on the host. `addrs`: 0 l,
-    1 b, 2 x_out. `params`: 0 n, 1 nrhs, 2 info (passed through, so the
-    refusal to solve against a failed factor fires by name), 3 nb, 4 logdet,
-    5 jitter. Returns 0."""
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_solve: addrs must contain 3 addresses (l, b, x_out),"
-            " got "
-            + String(len(addrs))
-        )
-    if len(params) != 6:
-        raise Error(
-            "cholesky_solve: params must contain 6 values (n, nrhs, info,"
-            " nb, logdet, jitter), got "
-            + String(len(params))
-        )
-    var xp = f32_ptr(_index(addrs[2]))
-    var n = _index(params[0])
-    var nrhs = _index(params[1])
-    if n < 1 or n > 46340 or nrhs < 1 or nrhs > LINALG_HOST_MAX_EXTENT // n:
-        raise Error(
-            "cholesky_solve: n must be in [1, 46340] and nrhs in [1, 2^30 / n],"
-            " got n=" + String(n) + " nrhs=" + String(nrhs)
-        )
-    var info = _index(params[2])
-    var nb = _index(params[3])
-    var logdet = Float32(Float64(py=params[4]))
-    var jitter = Float32(Float64(py=params[5]))
-    var l = read_f32(_index(addrs[0]), n * n)
-    var b = read_f32(_index(addrs[1]), n * nrhs)
-    var factor = CholHostFactor(l^, n, info, logdet, nb, jitter)
-    with GILReleased(Python()):
-        cholesky_solve_host_run(factor, b, n, nrhs, xp)
-    _ = factor^
-    _ = b^
-    return PythonObject(0)
+# TOMBSTONE: the by-name Cholesky entries `cholesky_profile_jitter` / `cholesky_factor` / `cholesky_solve` (made unnecessary: the door calls LIN_OP_CHOL_* of the linalg table, gemm/host/linalg_dispatch.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 59c9326b88.
+# Restore: git show 59c9326b88:bindings/_mojolearn_linalg_host.mojo
 
 
 # ===========================================================================
@@ -487,88 +390,16 @@ def from_f16_binding(
 # decomposition/host/linalg_public.mojo, which adds none of its own.
 
 
-def qr_r_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`host_qr_r(a, n_rows, n_cols)`. `addrs`: 0 a, 1 r_out (n_cols x
-    n_cols). `params`: 0 n_rows, 1 n_cols. Returns n_cols."""
-    if len(addrs) != 2:
-        raise Error(
-            "qr_r: addrs must contain 2 addresses (a, r_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2:
-        raise Error(
-            "qr_r: params must contain 2 values (n_rows, n_cols), got "
-            + String(len(params))
-        )
-    var rp = f32_ptr(_index(addrs[1]))
-    var n_rows = _index(params[0])
-    var n_cols = _index(params[1])
-    var a = read_f32(_index(addrs[0]), n_rows * n_cols)
-    with GILReleased(Python()):
-        qr_r_host_run(a, n_rows, n_cols, rp)
-    _ = a^
-    return PythonObject(n_cols)
+# TOMBSTONE (lane typed-core-L8 wave 4e): `qr_r_binding` deleted; its body is gemm/host/linalg_dispatch.mojo `linalg_decomp_host_address` op 31 of the typed table
+# (LIN_OP_QR_R, the door bindings/linalg_ops_decomp_door.mojo calls it); code recoverable at 1109c603a7.
 
 
-def eigh_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """numpy's eigh: x_decomp's eigh (`HostExec.eigh`: in IDENTICAL the tridiagonal
-    route from n = 64, the round-robin Jacobi below it; DevExec.eigh's words, the one eigh
-    order of every column; cgr-decomp 2026-10-03 replaced the one-block cyclic
-    solver here). `addrs`: 0 a, 1 w_out (n, ASCENDING), 2 v_out (n x n,
-    eigenvector i in COLUMN i), 3 scalars_out (converged = 1, executed = 0:
-    an unconverged solve raises). `params`: 0 n, 1 (optional) UPLO: 0 the
-    whole matrix, 1 the lower triangle, 2 the upper. Returns n."""
-    if len(addrs) != 4:
-        raise Error(
-            "eigh: addrs must contain 4 addresses (a, w_out, v_out,"
-            " scalars_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 1 and len(params) != 2:
-        raise Error(
-            "eigh: params must contain 1 or 2 values (n, UPLO), got " + String(len(params))
-        )
-    var n = Int(py=params[0])
-    var uplo = Int(py=params[1]) if len(params) == 2 else 0
-    if n < 1 or uplo < 0 or uplo > 2:
-        raise Error("eigh: n must be >= 1 and UPLO 0, 1 or 2")
-    var ap = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[0]))))
-    var wp = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[1]))))
-    var vp = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[2]))))
-    var sp = f64_ptr(Int(py=addrs[3]))
-    with GILReleased(Python()):
-        HostExec.eigh(ap, wp, vp, n, uplo)
-        sp.unsafe_store(0, Float64(1.0))
-        sp.unsafe_store(1, Float64(0.0))
-    return PythonObject(n)
+# TOMBSTONE: the by-name `eigh` export (no reader: linalg.eigh runs through the x_decomp kit) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1fc2ef7b1f.
+# Restore: git show 1fc2ef7b1f:bindings/_mojolearn_linalg_host.mojo
 
 
-def svdvals_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`host_svdvals(a, n_rows, n_cols)`. `addrs`: 0 a, 1 s_out (n_cols,
-    DESCENDING). `params`: 0 n_rows, 1 n_cols, optional 2 wide (1: `a` is
-    the wide n_cols x n_rows matrix; its transpose is read). Returns
-    n_cols."""
-    if len(addrs) != 2:
-        raise Error(
-            "svdvals: addrs must contain 2 addresses (a, s_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2 and len(params) != 3:
-        raise Error(
-            "svdvals: params must contain 2 or 3 values (n_rows, n_cols[, wide]), got "
-            + String(len(params))
-        )
-    var sp = f32_ptr(_index(addrs[1]))
-    var n_rows = _index(params[0])
-    var n_cols = _index(params[1])
-    var wide = len(params) == 3 and _index(params[2]) != 0
-    # lane vdf-linalg2 (2026-11-24): a wide operand is transposed in the
-    # host column's own read (data movement; the GPU image transposes on the
-    # device), so the door needs no x_decomp kit round trip for it.
-    var a_address = _index(addrs[0])
-    with GILReleased(Python()):
-        svdvals_host_at_run(a_address, n_rows, n_cols, wide, sp)
-    return PythonObject(n_cols)
+# TOMBSTONE (lane typed-core-L8 wave 4e): `svdvals_binding` deleted; its body is gemm/host/linalg_dispatch.mojo `linalg_decomp_host_address` op 30 of the typed table
+# (LIN_OP_SVDVALS, the door bindings/linalg_ops_decomp_door.mojo calls it); code recoverable at 1109c603a7.
 
 
 # ===========================================================================
@@ -679,9 +510,6 @@ def build__mojolearn_linalg_host() -> PythonObject:
         module.def_function[linalg_profile_version_binding]("linalg_profile_version")
         module.def_function[linalg_numerical_profile_binding]("linalg_numerical_profile")
         module.def_function[gemm_binding]("gemm")
-        module.def_function[cholesky_profile_jitter_binding]("cholesky_profile_jitter")
-        module.def_function[cholesky_factor_binding]("cholesky_factor")
-        module.def_function[cholesky_solve_binding]("cholesky_solve")
         module.def_function[gemm_bf16_binding]("gemm_bf16")
         module.def_function[gemm_int8_binding]("gemm_int8")
         module.def_function[quantize_int8_binding]("quantize_int8")
@@ -692,9 +520,6 @@ def build__mojolearn_linalg_host() -> PythonObject:
         module.def_function[to_bf16_binding]("to_bf16")
         module.def_function[from_bf16_binding]("from_bf16")
         module.def_function[from_f16_binding]("from_f16")
-        module.def_function[qr_r_binding]("qr_r")
-        module.def_function[eigh_binding]("eigh")
-        module.def_function[svdvals_binding]("svdvals")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_linalg_host: ", error))

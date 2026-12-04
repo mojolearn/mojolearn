@@ -47,6 +47,7 @@ from bindings.metrics_program_door import metric_entry_open
 from bindings.metrics_program_pack import metric_f64_array
 from bindings.metrics_reg_run import (
     reg_check_alpha, reg_check_target, reg_check_weights, reg_check_custom, reg_metric_shape_check, reg_metric_d2,
+    reg_tweedie_power_refuse,
     REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE, REG_EXPLAINED_VARIANCE,
     REG_MAX_ERROR, REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE, REG_PINBALL, REG_TWEEDIE, REG_D2_TWEEDIE,
     REG_D2_PINBALL, REG_REPORT, REG_MO_UNIFORM, REG_MO_RAW, REG_MO_VARIANCE, REG_MO_CUSTOM,
@@ -361,6 +362,11 @@ def _reg_metric(metric: Int, args: PythonObject, multioutput: PythonObject, call
         var what = String("D^2") if reg_metric_d2(metric) else String("R^2")
         _undefined(what + " score is not well-defined with less than two samples.", context)
         return _nan()
+    if metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE:
+        # The door's power refusal, before any input is opened or uploaded into
+        # a `resident()` scope (wave 3 raised it inside the entry, after
+        # `metric_entry_open`; lane typed-core-L8 wave 4 restored the order).
+        reg_tweedie_power_refuse(param, caller)
     var shown = family_str(shown_source) if shown_source is not None else String("")
     return _reg_value(metric, req^, flags, param, shown, source, mode, context)
 

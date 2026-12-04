@@ -406,11 +406,11 @@ class KMeans(_NumericModeMixin):
         """
         return _NATIVE(self, "family_kmeans_fit_transform", (None, X, sample_weight), _NATIVE_CONTEXT)
 
-    # The fitted centroids live on the device after the first query, under
-    # `_resident_holder` (bindings/kmeans_native_unpack.mojo `_kmeans_resident`).
-    # A pickle or a deepcopy carries no device handle; the copy uploads its
-    # own at its first query. The Mojo resident owner releases its native
-    # handle after the last query drops its reference.
+    # The fitted centroids live on the device after the first query, in the
+    # held KMeans member state (providers/python/member_kmeans_boundary_door.mojo,
+    # the view hold: `cluster_centers_` and `labels_` are views of its blocks).
+    # A pickle or a deepcopy carries no device handle; the copy imports its
+    # centers once at its first query. The state is freed with its owner.
     def __getstate__(self):
         return _NATIVE(self, "family_kmeans_getstate", (), _NATIVE_CONTEXT)
 

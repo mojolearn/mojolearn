@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Fixed private ABI metadata shared by provider admission and native engine.
 comptime KERNEL_METHOD_ABI = "mojolearn.kernel_methods.native.v1"
-comptime KERNEL_METHOD_OPERATIONS = 17
+comptime KERNEL_METHOD_OPERATIONS = 18
 
 
 # Operation ids (the by-name lookup `kernel_method_operation` is gone: the door
@@ -11,7 +11,10 @@ comptime KERNEL_METHOD_OPERATIONS = 17
 # 5 kernel_ridge_resident_release, 6 kernel_ridge_predict_resident,
 # 7 nystroem_fit_transform_ptr, 8 nystroem_fit, 9 nystroem_fit_ptr,
 # 10 nystroem_transform, 11 rbf_sampler_fit, 12 rbf_sampler_transform;
-# 13 to 16 are the metadata words and the scale-gamma limbs.
+# 13 to 16 are the metadata words and the scale-gamma limbs; 17
+# rbf_sampler_fit_transform_resident (KM_FAST_RBF_RESIDENT builds only, flag
+# word bit 8; lane typed-core-L2, wave 4b: the RBFSampler member's fit_output,
+# the request the `fast` door handed its list entry).
 
 
 def kernel_method_scalar_mask(operation: Int) raises -> Tuple[Int, Int]:
@@ -41,4 +44,6 @@ def kernel_method_scalar_mask(operation: Int) raises -> Tuple[Int, Int]:
         return (4, 4)
     if operation == 12:
         return (7, 52)
+    if operation == 17:
+        return (5, 4)
     raise Error("kernel methods provider: unknown operation schema")

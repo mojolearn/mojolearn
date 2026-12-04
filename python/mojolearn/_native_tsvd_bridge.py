@@ -31,16 +31,8 @@ def connect(tsvd_class):
                 table[mode] = type(error).__name__ + ": " + str(error)
     # Fitted arrays are mojolearn Arrays, as `_buffer.empty` made them.
     context["output_context"] = _numpy_free_context()
-    # glue (lane a8d): the Gram fit of a cross-validation fold resident on
-    # the device, exported by the identical GPU base binding next to the
-    # fold store it reads (bindings/msel_device_unpack.mojo); a build without it
-    # (the CPU column) leaves None and the door gathers host rows.
-    from ._buffer import _native
-    try:
-        fold = _native('tsvd_fold_native_api_v1')
-    except (ImportError, AttributeError, TypeError, RuntimeError):
-        fold = None
-    context["tsvd_fold_factory"] = fold if isinstance(fold, BuiltinFunctionType) else None
+    # (lane typed-core-L5, wave 4g) `tsvd_fold_factory` removed: no door reads it; the member takes the same
+    # tsvd_fold_native_api_v1 from the base image's fold table (`connect_fold_bases` below).
     # glue (lane vdf-tail-a): the base image of every mode imported now (its fold table published at init)
     from ._native_decomp_device_bridge import connect_fold_bases
     connect_fold_bases(context, "tsvd_fold_native_api_v1")

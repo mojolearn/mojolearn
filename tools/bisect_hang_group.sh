@@ -98,7 +98,6 @@ bindings/mcls_common_unpack.mojo
 bindings/native_scalar_decode_unpack.mojo
 bindings/neighbors_ann_native_door.mojo
 bindings/neighbors_semi_native_door.mojo
-bindings/pca_fit_native_door.mojo
 bindings/prep_classify_native_door.mojo
 bindings/prep_composition_lifecycle_door.mojo
 bindings/prep_labels_native_door.mojo
@@ -107,8 +106,7 @@ bindings/prep_stateless_native_door.mojo
 bindings/trees_bagging_members_native_pack.mojo
 bindings/trees_public_meta_door.mojo
 bindings/trees_public_native_door.mojo
-providers/python/estimator_lifecycle_pyapi_unpack.mojo
-providers/python/pca_input_pyapi_unpack.mojo"
+providers/python/estimator_lifecycle_pyapi_unpack.mojo"
 
 die() { echo "bisect_hang_group: $*" >&2; exit 2; }
 usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }

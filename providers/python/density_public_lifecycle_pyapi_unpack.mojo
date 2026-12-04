@@ -10,7 +10,6 @@ from bindings.cluster_side_records_unpack import cluster_is_subclass, cluster_re
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_owner_lifetime_door import native_release_admit
-from bindings.dbscan_native_boundary_unpack import dbscan_holder_admit, dbscan_holder_empty, dbscan_release
 from bindings.kde_native_boundary_unpack import kde_owner_admit
 from bindings.kde_admission_boundary_unpack import kde_admission_hit, kde_admission_remember, kde_admission_drop
 from bindings.cluster_keys_unpack import cluster_keys
@@ -29,9 +28,8 @@ def _keys(value: PythonObject) raises -> PythonObject:
 
 
 def _resident(value: PythonObject, dbscan: Bool, context: PythonObject) raises:
-    if dbscan:
-        dbscan_holder_admit(value)
-    else:
+    # DBSCAN keeps no resident field (lane typed-core-L4 wave 4d: its member state owns the core rows).
+    if not dbscan:
         kde_owner_admit(value)
 
 
@@ -39,7 +37,7 @@ def _admit(model: PythonObject, names: PythonObject, dbscan: Bool, fitting: Bool
            slot: String) raises -> Bool:
     """The public admission. Perf (lane perf2-cluster): a query whose `key`
     matches this model's admission record skips the per-value admissions of
-    every setting, fitted field and the residency holder; the flag checks and
+    every setting, fitted field and (KDE) the resident owner; the flag checks and
     the callback refusal (its ancestry walk once per class state) run on
     every call. Returns whether the record matched."""
     var b = builtin_types()
@@ -84,6 +82,6 @@ def _admit(model: PythonObject, names: PythonObject, dbscan: Bool, fitting: Bool
     cluster_refuse_fit_callbacks(py_type(model), "TypeError: density execution cannot invoke Python fit callbacks")
     if py_contains(fields, nk[].k__mojolearn_after_fit):
         raise Error("TypeError: density execution cannot invoke Python fit callbacks")
-    if not recorded:
-        _resident(py_get(fields, "_resident_holder" if dbscan else "_resident"), dbscan, context)
+    if not recorded and not dbscan:
+        kde_owner_admit(py_get(fields, "_resident"))
     return recorded

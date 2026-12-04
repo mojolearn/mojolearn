@@ -207,7 +207,11 @@ def PyInit_{name}() abi("C") -> PythonObject:
 # binding already imports (so every cache's source closure of the binding holds it). The rows are
 # keyed with this script. One CPU image is wired today.
 NATIVE_RESOLVERS = {
-    "_mojolearn_runtime_metrics_host": (0, (("core.metrics_reg_entry", "metrics_reg_resolve"),)),
+    "_mojolearn_runtime_metrics_host": (0, (("core.metrics_reg_entry", "metrics_reg_resolve"),
+                                            ("core.metrics_cls_entry", "metrics_cls_resolve"),
+                                            ("core.metrics_cluster_entry", "metrics_cluster_resolve"),
+                                            ("core.metrics_rank_entry", "metrics_rank_resolve"),
+                                            ("core.metrics_curve_entry", "metrics_curve_resolve"))),
 }
 
 RESOLVER = '''

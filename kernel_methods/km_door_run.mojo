@@ -53,10 +53,12 @@ comptime KM_KERNEL_PRECOMPUTED = 4
 comptime KM_KERNEL_CHI2 = 7
 comptime KM_KERNEL_ADDITIVE_CHI2 = 8
 #: The provider's flag word (kernel_method_metadata(native, 14)): the KernelRidge pointer entries; the Nystroem
-#: pointer fit; the Nystroem fit-and-transform entry (with the pointer fit).
+#: pointer fit; the Nystroem fit-and-transform entry (with the pointer fit); RBFSampler's resident
+#: fit-and-transform (operation 17, KM_FAST_RBF_RESIDENT builds only; lane typed-core-L2, wave 4b).
 comptime KM_FLAG_KRR_POINTER = 1
 comptime KM_FLAG_NYS_POINTER = 2
 comptime KM_FLAG_NYS_JOINT = 6
+comptime KM_FLAG_RBF_JOINT = 8
 #: The py2mojo linear flags' scale_gamma_limbs bit.
 comptime KM_FLAG_SCALE_GAMMA = 1
 

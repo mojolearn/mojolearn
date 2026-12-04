@@ -109,6 +109,9 @@ def _publish_score_key(module: PythonObject) raises:
     if word < 0:
         return
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
+    # The R^2 table's key (core/metrics_entry_table.mojo, `publish_metrics_r2_device` at module init, the same
+    # vendor word): the score door's UNPACK reads it once per call (lane typed-core-L8 wave 4g).
+    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_score.mojo

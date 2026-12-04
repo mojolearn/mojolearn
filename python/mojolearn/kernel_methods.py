@@ -268,12 +268,10 @@ class KernelRidge(_KernelMethodBase):
                        (None, X, y, sample_weight),
                        _NATIVE_CONTEXT)
 
-    # The fitted X and dual live on the device after the first predict,
-    # under `_resident_holder` (bindings/kernel_methods_native_door.mojo). A
-    # pickle or a deepcopy carries no device handle (the state hooks of
-    # _KernelMethodBase); the copy uploads its own at its first predict.
-    # Dropping an instance releases the handle through the native finalizer
-    # connected below the classes.
+    # The fitted X and dual live in the member state the model's owner holds
+    # (providers/python/member_kernel_ridge_boundary_door.mojo), with its
+    # device copy; dropping the owner frees the state. A pickle or a deepcopy
+    # carries no handle: the copy imports its fields once at its first predict.
 
     # Maintainer note, file layout: `X_fit_` and `dual_coef_` (flat,
     # `n * n_targets`) as fitted, `hyper` `<f8` [gamma, coef0, alpha] as the fit
@@ -706,11 +704,6 @@ _bridge.register(RBFSampler, _RBF_SAMPLER_FORMAT, (
 ))
 del _bridge
 
-
-# Dropping a fitted KernelRidge releases its resident X and dual through the
-# minting binding's `kernel_ridge_resident_release` (bindings/
-# host_archive_lifetime.mojo "entry" plans), held in `_resident_holder["index"]`.
-_native_archive_bridge.lifetime(KernelRidge, "kernel_ridge_resident_release", "_resident_holder")
 
 # The classes the multi-GPU kernel-method drivers admit
 # (bindings/kernel_methods_native_door.mojo `family_km_par_*`).

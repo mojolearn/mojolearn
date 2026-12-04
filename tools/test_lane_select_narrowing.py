@@ -1288,7 +1288,9 @@ def test_a_lane_is_charged_with_the_one_classical_door_its_operations_enter():
     assert _doors_kept(_door_ops(dr.PACK, "an_unrelated_name")) == set()
     ops = _door_ops(dr.PACK, "ridge_fit", "vendor_used", "archive_save")
     assert _doors_kept(ops) == set()
-    assert "classical_ridge_fit" in _idents(ls.dispatch_view(defs["classical_c"], ops)[0])
+    # The ridge_fit branch calls the linear member's public fit (lane typed-core-L1 wave 3 deleted the door's own
+    # `classical_ridge_fit`, providers/python/linear_fit_boundary_unpack.mojo).
+    assert "linear_public_fit" in _idents(ls.dispatch_view(defs["classical_c"], ops)[0])
 
 
 def test_a_family_door_keeps_the_owner_of_the_operation_only():

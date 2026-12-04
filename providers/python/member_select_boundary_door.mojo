@@ -33,8 +33,8 @@ from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.py_typed_call import py_call_typed
 from bindings.scaler_lifecycle_native_door import scaler_entries
-from bindings.prep_encode_native_door import enc_caps, _is_str as enc_is_str
-from bindings.prep_stateless_native_door import _fam as stateless_fam
+from bindings.prep_encode_words_unpack import enc_caps, _is_str as enc_is_str
+from bindings.prep_stateless_words_unpack import _fam as stateless_fam
 from providers.python.member_prep_boundary_door import _route_admit as prep_route_admit, _vector as prep_vector
 from core.select_member import (
     SELECT_KIND_VARIANCE, SELECT_VARIANCE_PARAM_COUNT, SELECT_BLOCK_VARIANCES, SELECT_BLOCK_SUPPORT,

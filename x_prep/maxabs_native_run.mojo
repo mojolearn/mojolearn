@@ -2,14 +2,12 @@
 """RUN of MaxAbsScaler: every decision of its fit and transform as typed Mojo (docs/plans/TYPED_CORE.md; the
 template family of lane typed-core-pilot, 2026-12-04). Imports no Python.
 
-The door (bindings/maxabs_native_door.mojo) is UNPACK (the fields, the image's entries and capability bits, X as an
-x_prep record), then the plan built here, the transport run of the plan's program, then PACK (the fitted arrays).
-The native member (core/prep_member.mojo `_fit_maxabs`, `_transform_maxabs`), and through it the oracle check
+The native member (core/prep_member.mojo `_fit_maxabs`, `_transform_maxabs`; the public door's adapter
+providers/python/prep_maxabs_public_door.mojo runs it, lane pyout-w4-L6), and through it the oracle check
 (checks/native_tests/oracle_prep.mojo) and the native check (checks/native_tests/prep_scalers_sklearn.mojo), build
 the SAME plan: one definition of the route, the arena layout, the program and the refusals, where the door and the
 member each wrote their own copy before.
 
-    maxabs_fit_route(has_direct)            MAXABS_ROUTE_DIRECT (the image's direct fit entry) or MAXABS_ROUTE_PROGRAM
     maxabs_fit_plan(n, d, work, project, route_scratch) -> MaxAbsFitPlan
                                             the fit's arena layout and, with `project` (fit_transform), whether the
                                             affine stage is fused into the fit's program
@@ -34,14 +32,8 @@ comptime MAXABS_FUSED_LIMIT = 134217728
 #: The x_prep program's word offsets are Int32.
 comptime MAXABS_INT32_BOUND = 2147483647
 
-comptime MAXABS_ROUTE_PROGRAM = 0
-comptime MAXABS_ROUTE_DIRECT = 1
-
-
-def maxabs_fit_route(has_direct: Bool) -> Int:
-    """The fit's route: the image's own direct fit entry where it publishes one (the Apple fast image's
-    `x_prep_maxabs_fit_direct`, which owns its upload), else the x_prep program."""
-    return MAXABS_ROUTE_DIRECT if has_direct else MAXABS_ROUTE_PROGRAM
+# `maxabs_fit_route` / MAXABS_ROUTE_* (the door's route word) removed by lane pyout-w4-L6: the route is the member's
+# PREP_ROUTE_MAXABS_DIRECT flag (core/prep_member.mojo), set where the image ships the direct fit.
 
 
 @fieldwise_init

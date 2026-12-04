@@ -21,15 +21,13 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from providers.python.estimator_binding_pyapi_door import estimator_binding, estimator_binding_device
 from core.function_device import FunctionDevice, function_device_default
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
 from bindings.py_balanced import py_call, py_type
 from bindings.classical_arrays_door import classical_address
 from bindings.family_common_unpack import family_repr
-from bindings.family_common_pack import family_call
 from bindings.linalg_ops_buffers_unpack import lin_truth
 from bindings.admitted_input_unpack import AdmittedBuf, admitted_zeros, admitted_unfilled
 from bindings.linalg_ops_lowbit_door import (
-    lin_operand, lin_state, lin_ints, lin_device, lin_device_binding, lin_device_context, LIN_HAS_GPU, LIN_HAS_CPU,
+    lin_operand, lin_state, lin_device, lin_device_binding, lin_device_context, LIN_HAS_GPU, LIN_HAS_CPU,
 )
 from providers.python.linalg_result_pyapi_door import linalg_result_new
 from bindings.kit_call_unpack import kit_capabilities, kit_entry_ref
@@ -50,7 +48,7 @@ from bindings.linalg_dev_arrays_unpack import (
     lin_dev_handle,
 )
 from bindings.linalg_ops_lowbit_door import lin_call
-from bindings.linalg_ops_lowbit_run import LIN_OP_SVDVALS_DEV, LIN_OP_QR_R_DEV
+from bindings.linalg_ops_lowbit_run import LIN_OP_SVDVALS_DEV, LIN_OP_QR_R_DEV, LIN_OP_SVDVALS, LIN_OP_QR_R
 from core.train_dev_pool import TRAIN_DEV_F32
 
 
@@ -230,11 +228,15 @@ def lin_svdvals_of(a: AdmittedBuf, device: FunctionDevice, context: PythonObject
     # vdf-linalg2 (2026-11-24): was the x_decomp kit's device transpose,
     # downloaded here and handed back to the entry, which uploaded it again.
     var wide = rows < cols
-    var params = lin_ints(cols, rows, 1) if wide else lin_ints(rows, cols)
+    var params: List[Int] = [rows, cols]
+    if wide:
+        params = [cols, rows, 1]
     var n_values = rows if wide else cols
     var out = admitted_zeros([n_values], "<f4", context)
-    _ = family_call(neural_descriptor_entry(_lin_door(device, context), "svdvals"),
-                    Python.list(PythonObject(a.addr), PythonObject(out.addr)), params)
+    # lane typed-core-L8 wave 4e: the binding's typed table (LIN_OP_SVDVALS), GIL released; was the by-name
+    # `svdvals` entry called with boxed addresses and a Python list of the shape words.
+    _ = _lin_door(device, context)  # publishes the tier's table provider into `context`'s state
+    _ = lin_call(context, LIN_OP_SVDVALS, [a.addr, out.addr], params)
     _ = out  # keep the Python object alive through the native call above
     _ = a  # keep the admitted owner alive through the native call above
     return out.keep
@@ -488,8 +490,10 @@ def _lin_qr(args: PythonObject, device: FunctionDevice, context: PythonObject) r
     var out = admitted_zeros([cols, cols], "<f4", context)
     # ORDER MATCHES qr_r_binding IN BOTH BINDINGS: addrs (a, r_out), params
     # (n_rows, n_cols); swapping the addresses writes R over the caller's matrix
-    _ = family_call(neural_descriptor_entry(_lin_door(device, context), "qr_r"),
-                    Python.list(PythonObject(a.addr), PythonObject(out.addr)), lin_ints(rows, cols))
+    # lane typed-core-L8 wave 4e: LIN_OP_QR_R on the typed table, GIL released (the operand copy too); was the
+    # by-name `qr_r` entry with boxed words.
+    _ = _lin_door(device, context)  # publishes the tier's table provider into `context`'s state
+    _ = lin_call(context, LIN_OP_QR_R, [a.addr, out.addr], [rows, cols])
     _ = out  # keep the Python object alive through the native call above
     _ = a^
     return out.keep

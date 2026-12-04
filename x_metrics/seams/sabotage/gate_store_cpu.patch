@@ -1,25 +1,18 @@
-diff --git a/bindings/_mojolearn_metrics_host.mojo b/bindings/_mojolearn_metrics_host.mojo
-index 02cc99c3f0..9c69d5ed08 100644
---- a/bindings/_mojolearn_metrics_host.mojo
-+++ b/bindings/_mojolearn_metrics_host.mojo
-@@ -65,6 +65,8 @@ lands them.
- from core.experiment_guards_base import BASE_GUARDS_OK
- from std.math import isfinite
- from std.memory import unsafe_memcpy
-+from std.memory import bitcast
-+from std.sys.compile import is_defined
- from std.os import abort
- from std.python import Python, PythonObject
- # `_index`: this binding's, now the leaf the UMAP host binding imports too (lane binding-split-3).
-@@ -134,6 +136,27 @@ from metrics.host.classification_oracle import (
- # `_index` moved whole to bindings/host_metrics_index_unpack.mojo (lane binding-split-3), imported above.
-
-
+diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_host.mojo
+--- a/metrics/host/cluster_entry_host.mojo
++++ b/metrics/host/cluster_entry_host.mojo
+@@ -27,6 +27,26 @@
+ from metrics.host.metrics_host_entries_impl import binary_ranking_checked
+ from metrics.host.metrics_oracle import host_entropy_ptr
+ from metrics.label_pair_admission import metrics_check_float_pair
++from std.memory import bitcast  # SABOTAGE gate-cpu
++from std.sys.compile import is_defined  # SABOTAGE gate-cpu
 +
++
++# SABOTAGE gate-cpu (coverage-gate-x_metrics-store-cpu; moved here from the host binding's entropy / kl_divergence /
++# silhouette / trustworthiness exports by lane typed-core-L8 wave 4f): a normal finite answer one ulp up, host column only.
 +@always_inline
 +def _sab_up32(v: Float32) -> Float32:
-+    """SABOTAGE gate-cpu (coverage-gate-x_metrics-store-cpu, lane w3-fix-9-s5): a normal finite float32 answer one
-+    ulp up, the host binding only (MOJOLEARN_COLUMN_CPU)."""
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +        if abs(v) >= Float32(1.17549435e-38) and v - v == Float32(0):
 +            return bitcast[DType.float32](bitcast[DType.uint32](v) + UInt32(1))
@@ -28,55 +21,53 @@ index 02cc99c3f0..9c69d5ed08 100644
 +
 +@always_inline
 +def _sab_up64(v: Float64) -> Float64:
-+    """SABOTAGE gate-cpu (coverage-gate-x_metrics-store-cpu, lane w3-fix-9-s5): a normal finite float64 answer one
-+    ulp up, the host binding only (MOJOLEARN_COLUMN_CPU)."""
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
 +        if abs(v) >= Float64(2.2250738585072014e-308) and v - v == Float64(0):
 +            return bitcast[DType.float64](bitcast[DType.uint64](v) + UInt64(1))
 +    return v
-+
-+
- def _want(name: String, params: PythonObject, k: Int) raises:
-     """`_want`, `bindings/_mojolearn_metrics.mojo`, verbatim."""
-     if len(params) != k:
-@@ -267,7 +290,7 @@ def entropy_binding(
-         if n <= 0:
-             raise Error("entropy: n must be positive, got " + String(n))
-         _check_range(lower, upper)
--        out = host_entropy_ptr(lab, n, lower, upper)
-+        out = _sab_up64(host_entropy_ptr(lab, n, lower, upper))  # SABOTAGE gate-cpu (lane w3-fix-9-s5)
-     return PythonObject(out)
+ from metrics.label_pair_admission import metrics_check_pair as _check_pair, metrics_check_range as _check_range
+ from metrics.mojolearn_metrics_host_run import homogeneity_completeness_v_measure_run, silhouette_run, precision_recall_curve_run
+ 
+@@ -89,7 +109,11 @@
+     mean. Called with the GIL released; no Python."""
+     var x = read_f32(x_addr, n_rows * n_cols)
+     var lab = read_i32(labels_addr, n_rows)
+-    return silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, f32_ptr(scores_addr))
++    var sp = f32_ptr(scores_addr)  # SABOTAGE gate-cpu
++    var mean = _sab_up32(silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, sp))  # SABOTAGE gate-cpu
++    for i in range(n_rows):  # SABOTAGE gate-cpu: every per-sample coefficient
++        sp[i] = _sab_up32(sp[i])
++    return mean
  
  
-@@ -451,7 +474,9 @@ def silhouette_binding(
-     var sp = f32_ptr(_index(scores_addr))
-     var mean = Float32(0.0)
-     with GILReleased(Python()):
--        mean = silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, sp)
-+        mean = _sab_up32(silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, sp))  # SABOTAGE gate-cpu (lane w3-fix-9-s5)
-+        for i in range(n_rows):  # SABOTAGE gate-cpu (lane w3-fix-9-s5): every per-sample coefficient
-+            sp[i] = _sab_up32(sp[i])
-     return PythonObject(Float64(mean))
- 
- 
-@@ -642,7 +667,7 @@ def kl_divergence_binding(
-     var out = Float32(0.0)
-     with GILReleased(Python()):
-         _check_float_pair(p, q, n)
--        out = host_kl_divergence(p, q, n)
-+        out = _sab_up32(host_kl_divergence(p, q, n))  # SABOTAGE gate-cpu (lane w3-fix-9-s5)
-     return PythonObject(Float64(out))
- 
- 
-@@ -669,7 +694,7 @@ def trustworthiness_binding(
-                 "trustworthiness: n, n_features and n_components must all be"
-                 " positive, got " + String(n) + ", " + String(m) + ", " + String(d)
-             )
--        out = host_trustworthiness(x, emb, n, m, d, n_neighbors, batch_size)
-+        out = _sab_up64(host_trustworthiness(x, emb, n, m, d, n_neighbors, batch_size))  # SABOTAGE gate-cpu (lane w3-fix-9-s5)
-     return PythonObject(out)
- 
- 
+ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+@@ -125,7 +149,7 @@
+             if p[0] <= 0:
+                 raise Error("entropy: n must be positive, got " + String(p[0]))
+             _check_range(Int32(p[1]), Int32(p[2]))
+-            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(i32_ptr(a[0]), p[0], Int32(p[1]), Int32(p[2]))
++            ClusterFloatPtr(unsafe_from_address=a[2])[] = _sab_up64(host_entropy_ptr(i32_ptr(a[0]), p[0], Int32(p[1]), Int32(p[2])))  # SABOTAGE gate-cpu
+             r[] = 1
+             return 0
+         if operation == CLUSTER_OP_KL_DIVERGENCE:
+@@ -133,7 +157,7 @@
+             var pv = read_f32(a[0], max(0, p[0]))
+             var qv = read_f32(a[1], max(0, p[0]))
+             metrics_check_float_pair(pv, qv, p[0])
+-            ClusterFloatPtr(unsafe_from_address=a[2])[] = Float64(host_kl_divergence(pv, qv, p[0]))
++            ClusterFloatPtr(unsafe_from_address=a[2])[] = Float64(_sab_up32(host_kl_divergence(pv, qv, p[0])))  # SABOTAGE gate-cpu
+             r[] = 1
+             return 0
+         if operation == CLUSTER_OP_TRUSTWORTHINESS:
+@@ -143,7 +167,7 @@
+             if p[0] <= 0 or p[1] <= 0 or p[2] <= 0:
+                 raise Error("trustworthiness: n, n_features and n_components must all be positive, got "
+                             + String(p[0]) + ", " + String(p[1]) + ", " + String(p[2]))
+-            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_trustworthiness(x, emb, p[0], p[1], p[2], p[3], p[4])
++            ClusterFloatPtr(unsafe_from_address=a[2])[] = _sab_up64(host_trustworthiness(x, emb, p[0], p[1], p[2], p[3], p[4]))  # SABOTAGE gate-cpu
+             r[] = 1
+             return 0
+         r[] = metrics_cluster_host_run(operation, a[0], a[1], p[0], p[1], p[2], f[0],
 diff --git a/metrics/host/r2_entry_host.mojo b/metrics/host/r2_entry_host.mojo
 index e20fe10245..af7beeef2b 100644
 --- a/metrics/host/r2_entry_host.mojo

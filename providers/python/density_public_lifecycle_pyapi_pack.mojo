@@ -17,7 +17,6 @@ from bindings.classical_exceptions_door import classical_require_fitted
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.native_array_view_pack import native_array_ndarray_view
 from bindings.dbscan_public_native_pack import cfb_dbscan_operation
-from bindings.dbscan_native_boundary_unpack import dbscan_holder_admit, dbscan_holder_empty, dbscan_release
 from bindings.kde_public_native_pack import neighbors_kde_operation, _kde_release
 from bindings.kde_admission_boundary_unpack import kde_admission_hit, kde_admission_remember, kde_admission_drop
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
@@ -73,10 +72,13 @@ def _initialize(model: PythonObject, args: PythonObject, names: PythonObject, co
 
 def _state(model: PythonObject, args: PythonObject, dbscan: Bool, restore: Bool, context: PythonObject) raises -> PythonObject:
     var fields = py_fields(model)
-    var resident_name = String("_resident_holder") if dbscan else String("_resident")
+    # DBSCAN has no resident field since lane typed-core-L4 wave 4d (its member state owns the core
+    # rows; the hold re-imports a restored model once): its state is the fields as they are.
+    var resident_name = String("") if dbscan else String("_resident")
     if not restore:
         var state = py_call(builtin_types()[].t_dict, fields)
-        _ = py_call(state.pop, resident_name, PythonObject(None))
+        if not dbscan:
+            _ = py_call(state.pop, resident_name, PythonObject(None))
         return state
     var state = args[0]
     var keys = _keys(state)
@@ -85,10 +87,8 @@ def _state(model: PythonObject, args: PythonObject, dbscan: Bool, restore: Bool,
     for i in range(len(keys)):  # driver-loop: restoring ordinary stored values never invokes input protocols
         if String(keys[i]) != resident_name and py_contains(fields, keys[i]) and fields[keys[i]] is not state[keys[i]]:
             native_release_admit(fields[keys[i]], context)
-    _resident(py_get(fields, resident_name), dbscan, context)
-    if dbscan:
-        dbscan_release(model)
-    else:
+    if not dbscan:
+        _resident(py_get(fields, resident_name), dbscan, context)
         _kde_release(fields)
     lifecycle_admit_fields(fields)
     lifecycle_admit_fields(state)
@@ -99,8 +99,9 @@ def _state(model: PythonObject, args: PythonObject, dbscan: Bool, restore: Bool,
             if py_contains(fields, keys[i]) and fields[keys[i]] is not state[keys[i]]:
                 native_release_admit(fields[keys[i]], context)
             py_setitem(fields, keys[i], state[keys[i]])
-    _resident(py_get(fields, resident_name), dbscan, context)
-    py_setitem(fields, resident_name, dbscan_holder_empty() if dbscan else PythonObject(None))
+    if not dbscan:
+        _resident(py_get(fields, resident_name), dbscan, context)
+        py_setitem(fields, resident_name, PythonObject(None))
     return PythonObject(None)
 
 

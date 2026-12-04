@@ -24,9 +24,22 @@ VIEWS: X dense row-major host float32; y host float32 rows x targets
 (MEMBER_CAN_MULTI_OUTPUT). predict -> dst rows x targets; transform -> dst
 rows x components (X only); inverse_transform: x = rows x components ->
 dst rows x features. No sample weights; no score (the R^2 runs on the
-metrics owner, not split from Python: the caller predicts and runs its own
-metric). A device-home view, a column index and a nonzero `fit_output` are
-refused in words.
+score binding, `_mojolearn_score`, whose r2 entries are Python-callable
+bindings with no native table a member can call: the caller predicts and
+runs that metric). A device-home view and a column index are refused in
+words.
+
+THE PUBLIC DOOR'S FORMS (lane typed-core-L2, wave 4d; default off), moved in
+from bindings/pls_native_door.mojo with the same kit operations in the same
+order: `MEMBER_X_UNTESTED` (FIT / PREDICT / TRANSFORM / INVERSE_TRANSFORM):
+the host X is uploaded by the kit's tested upload (`DKit.borrow_tested`, the
+door's `decomp_door_tested`), refused where the image has none in the door's
+words; `fit_output = MEMBER_OP_TRANSFORM` with `MEMBER_PAIRED` (FIT): the
+fit's own projections of the X and y it holds (`pls_fit_run` transform:
+fit_transform's (x, y) scores) to `dst` and `weights`; `MEMBER_PAIRED`
+(TRANSFORM: y = Y, rows x targets; INVERSE_TRANSFORM: y = the Y scores, rows x
+components): the second result to `weights`, with the y mean, y std and the
+y rotations / y loadings, as the door's second operand.
 
 THE RESIDENT ROUTE (lane vdf-scope-pls, as core/xdecomp_member.mojo's): a GPU
 image exports its device pool as a scope transport (x_decomp/member_store.mojo
@@ -61,8 +74,8 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks
 (lock only for mint, free and lookup). RESIDENT OPERANDS (lane fx-audit 8): on
 a GPU image a query operand's device copy (x mean, x std, y mean, coef,
 x rotations, x loadings) is uploaded at the first query that reads it and kept
-in the slot, as the door's resident record keeps it
-(bindings/pls_boundary_unpack.mojo `_fitted_matrix`), and freed at the next
+in the slot, as the old door's resident record kept it (`_fitted_matrix`,
+deleted in wave 4e when the public door moved onto this member), and freed at the next
 fit, import or free; it is added to each query's kit as the door adds it
 (`add_resident`: same routes, same words). After the first query: one
 acquire load per operand. SERIAL BY NATURE: the store's
@@ -86,7 +99,7 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE, MEMBER_X_UNTESTED, MEMBER_PAIRED,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_PLS
@@ -305,22 +318,42 @@ def _rows(call: _CallP, y_cols: Int, estimator: String) raises -> SeqRows:
     return member_rows_open(call, y_cols, estimator, String(PLS_STORE_PREFIX))
 
 
-def _kit_x(mut kit: DKit, rows: SeqRows) -> Int:
+def _kit_x(mut kit: DKit, rows: SeqRows, call: _CallP, estimator: String) raises -> Int:
     """The call's X in the kit: the borrowed host words, or the pool id read
     in place (`borrow_device`: a host matrix by route, so every route is the
-    borrowed X's; every PLS operation reads it on the device)."""
+    borrowed X's; every PLS operation reads it on the device). A host X the
+    caller did not test (MEMBER_X_UNTESTED) is borrowed through the kit's
+    tested upload, as the public door's `decomp_door_tested`."""
     if rows.x >= 0:
+        if (call[].flags & MEMBER_X_UNTESTED) != 0:
+            if not kit.defers_finite():
+                raise Error("RuntimeError: mojolearn " + estimator
+                    + ": X was admitted untested but this binding has no tested upload")
+            return kit.borrow_tested(rows.x, rows.n, rows.d, estimator)
         return kit.borrow(rows.x, rows.n, rows.d)
     return kit.borrow_device(-(rows.x + 1), rows.n, rows.d)
 
 
-def _keep(mut kit: DKit, slot: _SlotP, index: Int, a: Int) raises:
-    """Copy kit matrix `a` into the slot's block `index` (host words)."""
+def _take(mut kit: DKit, a: Int, dst: Int, count: Int) raises:
+    """Kit matrix `a`'s `count` words into `dst`, once: a device-only matrix
+    comes down straight into them (the door's `decomp_kit_out_shape`, lane
+    fb2-neighbors: no kit store and no second pass), else one copy of its
+    host words. A read only: the matrix keeps its device / host state."""
+    if count == 0:
+        return
+    if kit.matrices[a].device >= 0 and not kit._has_host(a):
+        kit.dev_download(kit.matrices[a].device, dst, count)
+        return
     kit.host(a)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=kit.ptr(a), count=count)
+
+
+def _keep(mut kit: DKit, slot: _SlotP, index: Int, a: Int) raises:
+    """Copy kit matrix `a` into the slot's block `index` (host words; a
+    device-only result comes down into them directly, `_take`)."""
     var count = kit.size(a)
-    var words = List[Float32](length=count, fill=0.0)
-    if count:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=kit.ptr(a), count=count)
+    var words = List[Float32](unsafe_uninit_length=count)
+    _take(kit, a, Int(words.unsafe_ptr()), count)
     slot[].blocks[index] = words^
     slot[].rows[index] = kit.nrows(a)
     slot[].cols[index] = kit.ncols(a)
@@ -366,19 +399,17 @@ def _write(mut kit: DKit, a: Int, dst: MemberMatrix, estimator: String) raises:
     if dst.rows != kit.nrows(a) or dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer of a " + estimator + " member holds " + String(kit.nrows(a))
             + " x " + String(kit.ncols(a)) + " values")
-    kit.host(a)
-    var count = kit.size(a)
-    if count:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.data), src=kit.ptr(a), count=count)
+    _take(kit, a, dst.data, kit.size(a))
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot[].kind)
     if not seq_rows_route(call[].route):
         _whole(call, estimator)
-    if call[].fit_output != 0:
+    var paired = (call[].flags & MEMBER_PAIRED) != 0
+    if call[].fit_output != 0 and (call[].fit_output != MEMBER_OP_TRANSFORM or not paired):
         member_unsupported(estimator, call[].fit_output)
-    if call[].weights.rows > 0:
+    if call[].weights.rows > 0 and not paired:
         raise Error("TypeError: a " + estimator + " member fits without sample weights")
     _dense(call[].x, "X", estimator)
     _dense(call[].y, "y", estimator)
@@ -404,9 +435,15 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var held = _rows(call, q, estimator)
     var kit = _kit(call[].route)
     try:
-        var x = _kit_x(kit, held)
+        var x = _kit_x(kit, held, call, estimator)
         var ym = kit.borrow(held.y, n, q)
-        var fit = pls_fit_run(kit, x, ym, words, False)
+        var transform = call[].fit_output == MEMBER_OP_TRANSFORM
+        var fit = pls_fit_run(kit, x, ym, words, transform)
+        if transform:
+            # fit_transform (the door's `pls_fit_pack`): the projections of
+            # the X and y this fit holds, written before the blocks are kept.
+            _write(kit, fit.tx, call[].dst, estimator)
+            _write(kit, fit.ty, call[].weights, estimator)
         _keep(kit, slot, _I_COEF, fit.coef)
         _keep(kit, slot, _I_YMEAN, fit.y_mean)
         _keep(kit, slot, _I_XMEAN, fit.x_mean)
@@ -444,29 +481,66 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     _dense(call[].x, "X", estimator)
     var p = Int(slot[].scalars[1])
+    var paired = (call[].flags & MEMBER_PAIRED) != 0 and operation != MEMBER_OP_PREDICT
+    if paired:
+        _dense(call[].y, "the second operand", estimator)
     var held = _rows(call, 0, estimator)
     var kit = _kit(call[].route)
     try:
         var result: Int
+        var second = -1
         if operation == MEMBER_OP_INVERSE_TRANSFORM:
             if call[].x.cols != slot[].cols[_I_XLOAD]:
                 raise Error("ValueError: X has " + String(call[].x.cols) + " components, the model has "
                     + String(slot[].cols[_I_XLOAD]))
-            var z = _kit_x(kit, held)
-            result = pls_rebuild(kit, z, _block(kit, slot, _I_XLOAD, estimator), _block(kit, slot, _I_XSTD, estimator),
-                _block(kit, slot, _I_XMEAN, estimator))
+            # The door's order: the scores, the x loadings, std, mean; then
+            # the Y scores with the y loadings, std, mean.
+            var z = _kit_x(kit, held, call, estimator)
+            var basis = _block(kit, slot, _I_XLOAD, estimator)
+            var scale = _block(kit, slot, _I_XSTD, estimator)
+            var mean = _block(kit, slot, _I_XMEAN, estimator)
+            var b = -1
+            var b_basis = -1
+            var b_scale = -1
+            var b_mean = -1
+            if paired:
+                b = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
+                b_basis = _block(kit, slot, 9, estimator)
+                b_scale = _block(kit, slot, _I_YSTD, estimator)
+                b_mean = _block(kit, slot, _I_YMEAN, estimator)
+            result = pls_rebuild(kit, z, basis, scale, mean)
+            if paired:
+                second = pls_rebuild(kit, b, b_basis, b_scale, b_mean)
         else:
             if call[].x.cols != p:
                 raise Error("X has " + String(call[].x.cols) + " features, but " + estimator + " is expecting "
                     + String(p) + " features as input.")
-            var x = _kit_x(kit, held)
+            var x = _kit_x(kit, held, call, estimator)
             if operation == MEMBER_OP_PREDICT:
                 result = pls_predict_run(kit, x, _block(kit, slot, _I_XMEAN, estimator),
                     _block(kit, slot, _I_COEF, estimator), _block(kit, slot, _I_YMEAN, estimator))
             else:
-                result = pls_project(kit, x, _block(kit, slot, _I_XMEAN, estimator),
-                    _block(kit, slot, _I_XSTD, estimator), _block(kit, slot, _I_XROT, estimator))
+                # The door's order: X, Y, then the x mean, std, rotations and
+                # the y mean, std, rotations.
+                var b = -1
+                if paired:
+                    b = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
+                var mean = _block(kit, slot, _I_XMEAN, estimator)
+                var scale = _block(kit, slot, _I_XSTD, estimator)
+                var basis = _block(kit, slot, _I_XROT, estimator)
+                var b_mean = -1
+                var b_scale = -1
+                var b_basis = -1
+                if paired:
+                    b_mean = _block(kit, slot, _I_YMEAN, estimator)
+                    b_scale = _block(kit, slot, _I_YSTD, estimator)
+                    b_basis = _block(kit, slot, 11, estimator)
+                result = pls_project(kit, x, mean, scale, basis)
+                if paired:
+                    second = pls_project(kit, b, b_mean, b_scale, b_basis)
         _write(kit, result, call[].dst, estimator)
+        if second >= 0:
+            _write(kit, second, call[].weights, estimator)
     finally:
         kit.close()
         seq_rows_close(call, held)

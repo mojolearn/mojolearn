@@ -1206,12 +1206,12 @@ def _(ml, X, yc, yr, Xh=None):
 
 @lane("training-device-cross-entropy")
 def _(ml, X, yc, yr, Xh=None):
-    """training.cross_entropy on device-resident logits (`ce_loss_dev`): a
+    """training.cross_entropy on device-resident logits (OPT_NATIVE_CE_LOSS_DEV): a
     64 x 16 activation and a 40 x 16 weight uploaded once
     (`train_to_device`), the logits made on the device by `linear_forward`
-    (`linear_forward_dev`), the loss and its gradient by `cross_entropy` with
+    (OPT_NATIVE_LINEAR_FORWARD_DEV), the loss and its gradient by `cross_entropy` with
     `return_grad=True`, and the input and weight gradients by
-    `linear_backward` (`linear_backward_dev`). Every device result is held
+    `linear_backward` (OPT_NATIVE_LINEAR_BACKWARD_DEV). Every device result is held
     byte for byte in the cell to the same calls on host arrays, which is the
     device path's claim (the host entries' own arithmetic). GPU columns only:
     the CPU training binding has no device pool. Parts: the loss, the logits

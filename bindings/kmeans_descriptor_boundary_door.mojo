@@ -56,31 +56,6 @@ def kmeans_provider(connection: Int) raises -> PythonObject:
     return KMEANS_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
 
 
-def kmeans_run_fit(connection: Int, request: KMeansFitRequest) raises -> KMeansFitResult:
-    var pin = kmeans_provider(connection)
-    var driver = kmeans_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.fit(request)
-    finally:
-        _ = pin
-
-
-def kmeans_run_query(connection: Int, request: KMeansQueryRequest) raises -> KMeansQueryResult:
-    var pin = kmeans_provider(connection)
-    var driver = kmeans_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.query(request)
-    finally:
-        _ = pin
-
-
-def kmeans_run_score(connection: Int, request: KMeansScoreRequest) raises -> KMeansScoreResult:
-    var pin = kmeans_provider(connection)
-    var driver = kmeans_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.score(request)
-    finally:
-        _ = pin
+# TOMBSTONE: kmeans_run_fit / kmeans_run_query / kmeans_run_score (the old public door's GIL-released
+# driver calls) deleted 2026-12-04 by lane typed-core-L4: the member runs the same driver calls
+# (core/kmeans_member.mojo); code recoverable at f2ed0dbf1e.
