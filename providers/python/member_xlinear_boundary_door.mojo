@@ -88,6 +88,7 @@ from bindings.py_balanced import py_fields
 from bindings.x_linear_common_unpack import _xl_matrix, _xl_vector, _xl_check_fitted, _xl_width
 from bindings.x_linear_route_unpack import XLinearOps
 from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES
+from core.member_abi import MEMBER_OP_PREDICT_STD
 from bindings.x_linear_regressors_pack import _xl_huber_mask
 from core.admitted_refusals import admitted_finite_wording
 
@@ -147,9 +148,15 @@ def _xl_huber_words(fields: PythonObject) raises -> List[Float64]:
 
 
 def _xl_bayes_words(model: PythonObject, fields: PythonObject) raises -> List[Float64]:
-    """Kind 4: `xl_fit_bayes_unpack`'s refusals, then the ten words."""
-    var nk = x_linear_keys()
+    """Kind 4: the old `xl_fit_bayes_unpack`'s refusals, then the ten words."""
     _xl_bayes_refuse(model, fields)
+    return _xl_bayes_param_words(fields)
+
+
+def _xl_bayes_param_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 4's ten words, no checks (the public fit's, after its refusals,
+    and a fitted model's import)."""
+    var nk = x_linear_keys()
     return [Float64(XL_MEMBER_BAYES), _intercept_word(fields), Float64(_int(py_item(fields, nk[].k_max_iter))),
         _float(py_item(fields, nk[].k_tol)), _float(py_item(fields, nk[].k_alpha_1)),
         _float(py_item(fields, nk[].k_alpha_2)), _float(py_item(fields, nk[].k_lambda_1)),
@@ -158,10 +165,15 @@ def _xl_bayes_words(model: PythonObject, fields: PythonObject) raises -> List[Fl
 
 
 def _xl_ard_words(model: PythonObject, fields: PythonObject) raises -> List[Float64]:
-    """Kind 5: `xl_fit_ard_unpack`'s refusals (the two-sample rule runs at
-    the member's fit), then the nine words."""
-    var nk = x_linear_keys()
+    """Kind 5: the old `xl_fit_ard_unpack`'s refusals (the two-sample rule
+    runs at the member's fit), then the nine words."""
     _xl_bayes_refuse(model, fields)
+    return _xl_ard_param_words(fields)
+
+
+def _xl_ard_param_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 5's nine words, no checks."""
+    var nk = x_linear_keys()
     return [Float64(XL_MEMBER_ARD), _intercept_word(fields), Float64(_int(py_item(fields, nk[].k_max_iter))),
         _float(py_item(fields, nk[].k_tol)), _float(py_item(fields, nk[].k_alpha_1)),
         _float(py_item(fields, nk[].k_alpha_2)), _float(py_item(fields, nk[].k_lambda_1)),
@@ -1066,8 +1078,11 @@ def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: Member
 # composition (this predict, then the metrics door's R^2).
 #
 # Converted: PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0..2),
-# HuberRegressor (3), Lars, LassoLars (6, 7) and QuantileRegressor (8). Old door deleted (code
-# recoverable at f2b535acaf): bindings/x_linear_regressors_unpack.mojo
+# HuberRegressor (3), Lars, LassoLars (6, 7) and QuantileRegressor (8); wave 4d:
+# BayesianRidge (4) and ARDRegression (5), their posterior fields views too and
+# predict(return_std=True) the held state's PREDICT_STD (`xl_bayes_public_predict_std`;
+# old `xl_fit_bayes_unpack` / `_pack`, `xl_fit_ard_unpack` / `_pack` deleted, code
+# recoverable at 419a8874a2). Old door deleted (code recoverable at f2b535acaf): bindings/x_linear_regressors_unpack.mojo
 # `xl_fit_glm_unpack`, `xl_fit_huber_unpack` (and `XlHuberFit`),
 # `xl_fit_lars_unpack`, `xl_fit_quantile_unpack`;
 # bindings/x_linear_regressors_pack.mojo `xl_fit_glm_pack`, `xl_fit_huber_pack`,
@@ -1115,6 +1130,10 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         return _xl_huber_param_words(fields)
     if kind == XL_MEMBER_LARS or kind == XL_MEMBER_LASSO_LARS:
         return _xl_lars_param_words(model, fields, kind == XL_MEMBER_LASSO_LARS)
+    if kind == XL_MEMBER_BAYES:
+        return _xl_bayes_param_words(fields)
+    if kind == XL_MEMBER_ARD:
+        return _xl_ard_param_words(fields)
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
 
 
@@ -1130,11 +1149,13 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     var coef_address = 0
     var cols = 0
     var scalars_address = 0
+    var blocks = 0
     try:
         call.block = MEMBER_BLOCK_COEF
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         coef_address = call.dst.data
         cols = call.dst.cols
+        blocks = call.out_cols
         call.block = MEMBER_BLOCK_SCALARS
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         scalars_address = call.dst.data
@@ -1151,14 +1172,33 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     var words: List[Float64] = [scalars[0], Float64(link)]
     var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context)
+    var posterior = plan.kind == XL_MEMBER_BAYES or plan.kind == XL_MEMBER_ARD
     if not fit:
         py_setitem(fields, nk[].k_coef_, coef)
+        if posterior:
+            # the re-point of an import: the posterior fields too, so the
+            # next predict(return_std=True) finds its views
+            _xl_posterior_views(fields, context, plan, call, owner, cols, blocks, False)
         return owner
     py_setitem(fields, nk[].k_coef_, coef)
     py_setitem(fields, nk[].k_intercept_, PythonObject(scalars[0]))
     if plan.kind == XL_MEMBER_HUBER:
         # the old `xl_fit_huber_pack`: scale_ (the float32 word), then n_iter_
         py_setitem(fields, nk[].k_scale_, PythonObject(Float64(Float32(scalars[1]))))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[2])))
+    elif plan.kind == XL_MEMBER_BAYES:
+        # the old `xl_fit_bayes_pack`: alpha_, lambda_ (float32 words), n_iter_
+        py_setitem(fields, nk[].k_alpha_, PythonObject(Float64(Float32(scalars[1]))))
+        py_setitem(fields, nk[].k_lambda_, PythonObject(Float64(Float32(scalars[2]))))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[3])))
+    elif plan.kind == XL_MEMBER_ARD:
+        # the old `xl_fit_ard_pack`: alpha_, lambda_ (one per feature: a view
+        # of the LAMBDA block), n_iter_
+        py_setitem(fields, nk[].k_alpha_, PythonObject(Float64(Float32(scalars[1]))))
+        call.block = XL_MEMBER_BLOCK_LAMBDA
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        py_setitem(fields, nk[].k_lambda_, member_view_native_array(owner, call.dst.data, call.dst.cols, 0, "<f4",
+            context))
         py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[2])))
     else:
         py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
@@ -1174,6 +1214,8 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
             active.append(Int(active_words[i]))
         py_setitem(fields, nk[].k_active_, py_list_int(active))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    if posterior:
+        _xl_posterior_views(fields, context, plan, call, owner, cols, blocks, True)
     if plan.kind == XL_MEMBER_HUBER:
         # outliers_: one bool per training row, published straight from the
         # fit's flag bytes (MEMBER_EXPORT_BYTES; the old door's
@@ -1185,6 +1227,48 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         py_setitem(fields, nk[].k_outliers_, _xl_huber_mask(PythonObject(None), call.dst.data, call.dst.cols))
     py_setitem(fields, nk[].k__link, PythonObject(link))
     return owner
+
+
+def _xl_posterior_views(fields: PythonObject, context: PythonObject, plan: MemberPlan, mut call: MemberCall,
+    owner: PythonObject, cols: Int, blocks: Int, fit: Bool) raises:
+    """The posterior fields of BayesianRidge (`_bayes_v`, `_bayes_ev`: views
+    of the FACTOR block's rows; a kept `sigma_` dropped on a fit) or
+    ARDRegression (`sigma_`: a view of SIGMA, (0, 0) when the fit kept no
+    feature), then `X_offset_` (a view of X_OFFSET) and, on a fit,
+    `X_scale_`, in the old packs' order. `blocks` is the state's block
+    count: 4 or more when it holds the posterior (an import of a model
+    without one holds none, and nothing is written). Not a fit: ARD's
+    `lambda_` is re-pointed first (a fit wrote it in its own place)."""
+    var nk = x_linear_keys()
+    var ard = plan.kind == XL_MEMBER_ARD
+    if ard and not fit and (blocks == 3 or blocks == 5):
+        call.block = XL_MEMBER_BLOCK_LAMBDA
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        py_setitem(fields, nk[].k_lambda_, member_view_native_array(owner, call.dst.data, call.dst.cols, 0, "<f4",
+            context))
+    if blocks < 4:
+        return
+    if ard:
+        call.block = XL_MEMBER_BLOCK_SIGMA
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var dk = call.dst.rows
+        if dk == 0:
+            py_setitem(fields, nk[].k_sigma_, admitted_array(Python.tuple(0, 0), "<f4", context))
+        else:
+            py_setitem(fields, nk[].k_sigma_, member_view_native_array(owner, call.dst.data, dk, dk, "<f4", context))
+    else:
+        call.block = XL_MEMBER_BLOCK_FACTOR
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        py_setitem(fields, nk[].k__bayes_v, member_view_native_array(owner, call.dst.data, cols, cols, "<f4", context))
+        py_setitem(fields, nk[].k__bayes_ev, member_view_native_array(owner, call.dst.data + 4 * cols * cols, cols, 0,
+            "<f4", context))
+        if fit:
+            _ = py_call(_b().dict.pop, fields, nk[].k__bayes_sigma, PythonObject(None))
+    call.block = XL_MEMBER_BLOCK_X_OFFSET
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    py_setitem(fields, nk[].k_X_offset_, member_view_native_array(owner, call.dst.data, cols, 0, "<f4", context))
+    if fit:
+        py_setitem(fields, nk[].k_X_scale_, labels_full_f32(cols, 1.0, context))
 
 
 def _xl_member_fit(model: PythonObject, fields: PythonObject, plan: MemberPlan, x: AdmittedX, y: AdmittedX,
@@ -1306,6 +1390,54 @@ def xl_lars_public_fit(model: PythonObject, args: PythonObject, lasso: Bool, ent
     return model
 
 
+def xl_bayes_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """BayesianRidge.fit(X, y, sample_weight): the old door's refusals in its
+    order (the estimator's checks, the route, X, y, the weights); the member
+    joins targets and weights and runs the same ALGO_BAYES request."""
+    var fields = py_fields(model)
+    _xl_bayes_refuse(model, fields)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var y = _xl_vector(args[1], x.rows, context)
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], x.rows, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_bayes_param_words(fields)
+    _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
+    _ = x
+    _ = y
+    _ = w_keep
+    return model
+
+
+def xl_ard_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """ARDRegression.fit(X, y): the old door's refusals in its order (the
+    estimator's checks, the route, X, the two-sample rule, y); no sample
+    weights (the old door read none). The two-sample rule is refused here,
+    before y, where the old door refused it (the member's own test of the
+    same integer stays for its other callers: one compare per fit)."""
+    var fields = py_fields(model)
+    _xl_bayes_refuse(model, fields)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    if x.rows < 2:
+        raise Error("mojolearn ARDRegression: at least 2 samples are required")
+    var y = _xl_vector(args[1], x.rows, context)
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_ard_param_words(fields)
+    _xl_member_fit(model, fields, plan, x, y, 0, entries, context)
+    _ = x
+    _ = y
+    return model
+
+
 def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when `coef_` is still its
@@ -1323,8 +1455,17 @@ def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, ent
     var held = member_held_view(model, entries.owner, context, views, words)
     if held.published:
         return held^
-    # THE FALLBACK: the old door read coef_, intercept_ and _link on every
-    # call; the imported state holds the same values.
+    return _xl_regressor_import(model, fields, link, entries, context)
+
+
+def _xl_regressor_import(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
+    context: PythonObject) raises -> MemberHeldView:
+    """THE FALLBACK of the hold: the fields imported ONCE into a new state
+    (BayesianRidge / ARDRegression with their posterior when the fields hold
+    it), kept, and its views re-pointed. The old door read coef_,
+    intercept_ and _link (and, for return_std, the posterior) on every call;
+    the imported state holds the same values."""
+    var held = MemberHeldView()
     var plan = _xl_public_plan(model, entries, context)
     plan.params = _xl_import_words(model, fields, plan.kind, link)
     var state = xlinear_member_state(model, fields, context, PythonObject(None), plan)
@@ -1338,7 +1479,7 @@ def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, ent
 
 def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, source: PythonObject,
     stored_link: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """`predict(X)` of a regressor fitted on its member (kinds 0..3, 6..8):
+    """`predict(X)` of a regressor fitted on its member (kinds 0..8):
     link(X @ coef_ + intercept_), (n,) float32, RUN by the held member state.
     The old door's checks in its order (fitted, route, X, width); X's finite
     test stays deferred to the decision entry (MEMBER_X_UNTESTED)."""
@@ -1376,3 +1517,94 @@ def _xl_refuse_as_model(var error: Error, model: PythonObject) raises:
     if text.startswith("Input X contains NaN or infinity ("):
         raise Error(admitted_finite_wording(_name(model)))
     raise error^
+
+
+def _xl_posterior_same(fields: PythonObject, held: MemberHeldView, ard: Bool, s_source: PythonObject,
+    offset_source: PythonObject) raises -> Bool:
+    """THE POSTERIOR HOLD of predict(return_std=True): True when the fields
+    the old door read on every such call (X_offset_, BayesianRidge's factor
+    `_bayes_v` / `_bayes_ev`, alpha_, lambda_; ARDRegression's sigma_,
+    lambda_, alpha_) are still the held state's views and words. One EXPORT
+    per block (no copy) and one compare each; any miss (an assigned field, a
+    state imported without its posterior) is False and the caller imports
+    once."""
+    var nk = x_linear_keys()
+    var call = MemberCall(held.plan.route, held.state)
+    try:
+        call.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        if _float(py_item(fields, nk[].k_alpha_)) != Float64(Float32(scalars[1])):
+            return False
+        call.block = XL_MEMBER_BLOCK_X_OFFSET
+        _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+        if Int(py=classical_address(offset_source)) != call.dst.data:
+            return False
+        if ard:
+            call.block = XL_MEMBER_BLOCK_SIGMA
+            _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+            if call.dst.rows == 0:
+                if Int(py=s_source.size) != 0:
+                    return False
+            elif Int(py=classical_address(s_source)) != call.dst.data:
+                return False
+            call.block = XL_MEMBER_BLOCK_LAMBDA
+            _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+            return Int(py=classical_address(py_item(fields, nk[].k_lambda_))) == call.dst.data
+        if _float(py_item(fields, nk[].k_lambda_)) != Float64(Float32(scalars[2])):
+            return False
+        call.block = XL_MEMBER_BLOCK_FACTOR
+        _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+        if Int(py=classical_address(s_source)) != call.dst.data:
+            return False
+        var ev = py_get(fields, nk[].k__bayes_ev)
+        if ev is None:
+            return False
+        return Int(py=classical_address(ev)) == call.dst.data + 4 * call.dst.cols * call.dst.cols
+    except:
+        # a field that is not an array, or a state without the block
+        return False
+
+
+def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, source: PythonObject,
+    stored_link: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
+    """BayesianRidge / ARDRegression `predict(X, return_std=True)` of a model
+    fitted on its member: (mean, std), both (n,) float32, RUN by the held
+    member state's PREDICT_STD (one call writes the mean through the same
+    decision entry and the standard deviations through `xl_bayes_std_run`,
+    GIL released). The old door's checks in its order (fitted, route, X,
+    width, a posterior held); X's finite test stays deferred to the decision
+    entry (MEMBER_X_UNTESTED)."""
+    var nk = x_linear_keys()
+    _xl_check_fitted(fields, model)
+    xl_ops_require(entries)
+    var x = _xl_matrix(source, _name(model), context)
+    _xl_width(x.view(), fields, model)
+    # the old door told ARD by its threshold field (one read, as before)
+    var ard = py_get(fields, nk[].k_threshold_lambda) is not None
+    var s_source = py_get(fields, nk[].k_sigma_ if ard else nk[].k__bayes_v)
+    var offset_source = py_get(fields, nk[].k_X_offset_)
+    if s_source is None or offset_source is None:
+        raise Error("AttributeError: mojolearn " + _name(model) + ": this model holds no fitted posterior (fit it again)")
+    var mean = admitted_vector(x.rows, "<f4", context)
+    var std = admitted_vector(x.rows, "<f4", context)
+    if x.rows == 0:
+        return Python.tuple(mean, std)
+    var link = _int(stored_link)
+    var held = _xl_regressor_hold(model, fields, link, entries, context)
+    if not _xl_posterior_same(fields, held, ard, s_source, offset_source):
+        held = _xl_regressor_import(model, fields, link, entries, context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.address, x.rows, x.cols)
+    call.y = MemberMatrix(labels_address(mean), x.rows, 1)
+    call.dst = MemberMatrix(labels_address(std), x.rows, 1)
+    call.flags = 0 if x.finite else MEMBER_X_UNTESTED
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT_STD, call)
+    except error:
+        _xl_refuse_as_model(error^, model)
+    _ = x
+    _ = held.keeper
+    return Python.tuple(mean, std)

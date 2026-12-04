@@ -8,21 +8,10 @@
 # hyperparameters, the result words), one function per public operation.
 # RUN (`xl_fit_run`, `xl_huber_fit_run`) holds no Python object; PACK is
 # bindings/x_linear_regressors_pack.mojo.
-from bindings.x_linear_common_unpack import XlFit, xl_fit_build, _xl_bayes_refuse, _xl_or
-from std.python import Python, PythonObject
-from x_linear.door_run import (
-    ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, xl_fit_sizes,
-)
-from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
-from bindings.x_linear_common_unpack import (
-    _op, _truth, _float, _int, _str, _ge, _lt, _eq, _name, _class_attr, _attr, _xl_matrix, _xl_vector,
-    _xl_with_weights,
-)
-from bindings.py_balanced import py_call, py_contains
-from bindings.admitted_input_unpack import admitted_vector
+from std.python import PythonObject
+from bindings.x_linear_common_unpack import _float, _str, _eq
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.py_balanced import py_item
-from bindings.classical_labels_door import labels_address
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `XlHuberFit` and
@@ -58,45 +47,12 @@ def _xl_tweedie_link(fields: PythonObject) raises -> Int:
 # core/xlinear_member.mojo `_fit`). Code recoverable at f2b535acaf.
 
 
-def xl_fit_bayes_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                        context: PythonObject) raises -> XlFit:
-    """BayesianRidge.fit(X, y, sample_weight)."""
-    var nk = x_linear_keys()
-    _xl_bayes_refuse(model, fields)
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    var has_sw = 0
-    var yy = _xl_with_weights(y, args[2], n, has_sw, context)
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, has_sw]
-    var fp: List[Float64] = [_float(py_item(fields, nk[].k_tol)), _float(py_item(fields, nk[].k_alpha_1)), _float(py_item(fields, nk[].k_alpha_2)),
-                             _float(py_item(fields, nk[].k_lambda_1)), _float(py_item(fields, nk[].k_lambda_2)),
-                             _xl_or(py_item(fields, nk[].k_alpha_init), -1.0), _xl_or(py_item(fields, nk[].k_lambda_init), -1.0)]
-    var sz = xl_fit_sizes(ALGO_BAYES, n, d, False)
-    return xl_fit_build(entries, ALGO_BAYES, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^,
-                        fp^, sz.out, sz.fw, sz.iw, context)
-
-
-def xl_fit_ard_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                      context: PythonObject) raises -> XlFit:
-    """ARDRegression.fit(X, y)."""
-    var nk = x_linear_keys()
-    _xl_bayes_refuse(model, fields)
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    if n < 2:
-        raise Error("mojolearn ARDRegression: at least 2 samples are required")
-    var y = _xl_vector(args[1], n, context)
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0]
-    var fp: List[Float64] = [_float(py_item(fields, nk[].k_tol)), _float(py_item(fields, nk[].k_alpha_1)), _float(py_item(fields, nk[].k_alpha_2)),
-                             _float(py_item(fields, nk[].k_lambda_1)), _float(py_item(fields, nk[].k_lambda_2)), _float(py_item(fields, nk[].k_threshold_lambda))]
-    var sz = xl_fit_sizes(ALGO_ARD, n, d, False)
-    return xl_fit_build(entries, ALGO_ARD, x.address, n * d, n, d, x.array, y.address, y.rows, y.array, ip^, fp^,
-                        sz.out, sz.fw, sz.iw, context)
+# TOMBSTONE (lane typed-core-L1, wave 4d, 2026-12-04): `xl_fit_bayes_unpack` and
+# `xl_fit_ard_unpack` are deleted: BayesianRidge / ARDRegression fit through the
+# XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# `xl_bayes_public_fit` / `xl_ard_public_fit`, same refusals in the same order,
+# same ALGO_BAYES / ALGO_ARD request words in core/xlinear_member.mojo `_plain_fit`).
+# Code recoverable at 419a8874a2.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_lars_unpack` is
