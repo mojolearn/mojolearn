@@ -322,7 +322,6 @@ DEBT = {
     'bindings/metrics_native_support_door.mojo': {'cpython': 2},
     'bindings/metrics_reg_door.mojo': {'native_loaded_module': 9},
     'bindings/minmax_metadata_pack.mojo': {'native_loaded_module': 1},
-    'bindings/minmax_metadata_unpack.mojo': {'native_loaded_module': 2},
     'bindings/minmax_native_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/mixture_public_native_pack.mojo': {'native_loaded_module': 2},
     'bindings/mixture_public_native_unpack.mojo': {'native_loaded_module': 14},
