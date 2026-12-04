@@ -34,20 +34,10 @@ from std.os import abort
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.nlme_native_door import nlme_door
 from nlme.route_device import NlmeDeviceRoute
 from nlme.route_cpu import NlmeCpuRoute
-
-
-def nlme_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code: 1 IDENTICAL."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def nlme_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def nlme_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -62,8 +52,8 @@ def build__mojolearn_nlme() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_nlme")
-        m.def_function[nlme_numeric_mode_binding]("nlme_numeric_mode")
-        m.def_function[nlme_vendor_binding]("nlme_vendor")
+        m.def_function[entry_numeric_mode]("nlme_numeric_mode")
+        m.def_function[entry_vendor]("nlme_vendor")
         m.def_py_c_function(nlme_c, "nlme_native_call")
         return m.finalize()
     except e:

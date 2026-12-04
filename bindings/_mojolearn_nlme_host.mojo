@@ -35,43 +35,11 @@ from std.os import abort
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.nlme_native_door import nlme_door
 from nlme.route_host import NlmeHostRoute
 from nlme.unit_base_host import nlme_unit_base_host_publish
 from nlme.host_backend import NLME_HOST_SABOTAGE
-
-
-def nlme_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def nlme_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def nlme_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`: "cpu". THE COLUMN IS THE CPU COLUMN, OR
-    THIS DOES NOT BUILD (bindings/build_nlme_host.sh passes
-    -D MOJOLEARN_COLUMN_CPU through bindings/build_host_family.sh)."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "nlme host: this binding compiles the CPU column only; pass -D MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def nlme_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(NLME_HOST_SABOTAGE)
-
-
-def nlme_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def nlme_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
 
 
 def nlme_host_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -82,12 +50,12 @@ def build__mojolearn_nlme_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_nlme_host")
-        module.def_function[nlme_host_numeric_mode_binding]("nlme_host_numeric_mode")
-        module.def_function[nlme_host_vendor_binding]("nlme_host_vendor")
-        module.def_function[nlme_host_column_binding]("nlme_host_column")
-        module.def_function[nlme_host_sabotage_binding]("nlme_host_sabotage")
-        module.def_function[nlme_vendor_binding]("nlme_vendor")
-        module.def_function[nlme_numeric_mode_binding]("nlme_numeric_mode")
+        module.def_function[entry_numeric_mode]("nlme_host_numeric_mode")
+        module.def_function[entry_host_vendor]("nlme_host_vendor")
+        module.def_function[entry_host_column]("nlme_host_column")
+        module.def_function[entry_flag[NLME_HOST_SABOTAGE]]("nlme_host_sabotage")
+        module.def_function[entry_host_vendor]("nlme_vendor")
+        module.def_function[entry_numeric_mode]("nlme_numeric_mode")
         module.def_py_c_function(nlme_host_c, "nlme_native_call")
         # the base unit's entry, for the GPU binary's device='cpu' route (lane nlme-light-1)
         nlme_unit_base_host_publish()

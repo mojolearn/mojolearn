@@ -12,6 +12,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from hierarchy.cluster_descriptor_device import HIERARCHY_CLUSTER_DEVICE_API
 from x_cluster.variants_device import KMEANS_VARIANTS_DEVICE_API
 from x_cluster.centroid_fit_device import CENTROID_FIT_DEVICE_API
@@ -125,16 +126,8 @@ def mbk_policy_binding() raises -> PythonObject:
     return PythonObject(Int(MBK_W2_SUMCMP) + 2 * Int(MBK_CLS2_POOL))
 
 
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
 # TOMBSTONE: x_cluster_py2mojo (dead native entry: a constant A/B probe nothing reads) deleted 2026-10-26 by 15b81c461; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_x_cluster.patch
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_cluster.mojo
@@ -156,10 +149,10 @@ def build__mojolearn_x_cluster() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[numeric_mode_binding]("x_cluster_numeric_mode")
+        m.def_function[entry_numeric_mode]("x_cluster_numeric_mode")
         m.def_function[mbk_devscan_binding]("x_cluster_mbk_devscan")
         m.def_function[mbk_policy_binding]("x_cluster_mbk_policy")
-        m.def_function[vendor_binding]("x_cluster_vendor")
+        m.def_function[entry_vendor]("x_cluster_vendor")
         m.def_function[centers_count_binding]("x_cluster_centers_count")
         # TOMBSTONE: x_cluster_py2mojo (dead native entry: a constant A/B probe nothing reads) deleted 2026-10-26 by 15b81c461; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_cluster.patch

@@ -4,6 +4,7 @@
 # feature-name checks and output conversion. NaN X remains the learner's policy.
 from bindings.native_typed_context_pack import native_typed_context
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.mode_metadata_native_door import _fields
 from bindings.params_metadata_native_door import _read, _resolved
@@ -122,7 +123,7 @@ def _state_key(fields: PythonObject) raises -> PythonObject:
 
 
 def _adapter_state(model: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     classical_check_layout(model, context)
     var fields = _fields(model)
     # Once per stored state (lane perf-trees-owed, 2026-11-06): every public
@@ -157,10 +158,10 @@ def _adapter_state(model: PythonObject, context: PythonObject) raises -> PythonO
 
 
 def _adapter_admit(model: PythonObject, fields: PythonObject, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = Python.tuple("numeric_mode", "numeric_mode_", "model_", "n_features_in_", "n_classes_",
                              "_label_kind_", "_mojolearn_fitting", "_mojolearn_fitted")
-    tree_parameter_storage(model, py_call(b.list, names))
+    tree_parameter_storage(model, py_call(b[].t_list, names))
     for i in range(len(names)):  # driver-loop: native prediction and fitted-check scalar state
         if py_contains(fields, names[i]):
             classical_admit_value(fields[names[i]], context)

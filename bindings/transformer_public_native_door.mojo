@@ -4,11 +4,10 @@
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_TYPE
 from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _class_fields
-from bindings.native_error_class import error_without_class
 from bindings.generation_buffers_door import generation_initialize_binding, generation_array, py_ints
 from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
 from bindings.neural_block_admission_door import neural_native_scalar, neural_array_slots
@@ -410,8 +409,4 @@ def transformer_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -
         var result = transformer_public_call(mods, String(args[0]), args[1], args[2], args[3])
         return result.steal_data()
     except problem:
-        if String(problem).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(problem, "TypeError"), ExceptionType.TypeError)
-        if String(problem).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(problem, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        return raise_python_exception(error_without_class(problem, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(problem, ERR_TYPE | ERR_NOT_IMPLEMENTED)

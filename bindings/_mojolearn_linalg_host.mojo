@@ -46,6 +46,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call as _balanced_call, py_type as _balanced_type
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from gemm.contract import GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION
 
 from core.hostptr import f32_ptr, f64_ptr, read_f32
@@ -54,7 +55,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from cholesky.host.chol_oracle import (
     CholHostFactor,
     chol_host_jitter_pinned,
@@ -139,28 +139,6 @@ def _index(value: PythonObject) raises -> Int:
     return Int(py=_balanced_call(operator_module.index, value))
 
 
-def linalg_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def linalg_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def linalg_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD. The assert lives
-    in a function body because Mojo takes `comptime assert` there only, and
-    PyInit registers this function, so it is compiled in every build of the
-    module. `bindings/build_linalg_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "linalg host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_linalg_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `linalg_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build, so its name would land
@@ -176,24 +154,7 @@ def fast_bf16_available_binding() raises -> PythonObject:
     return PythonObject(False)
 
 
-def linalg_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every leaf descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(GEMM_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def linalg_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def linalg_vendor_binding() raises -> PythonObject:
-    """"cpu". See the module docstring."""
-    return PythonObject(String("cpu"))
 
 
 def linalg_profile_version_binding() raises -> PythonObject:
@@ -708,13 +669,13 @@ def build__mojolearn_linalg_host() -> PythonObject:
         # entries remain for their other callers and the boundary tests.
         publish_causal_linalg_host()
         module.def_function[linalg_native_api_v1_binding]("linalg_native_api_v1")
-        module.def_function[linalg_host_numeric_mode_binding]("linalg_host_numeric_mode")
-        module.def_function[linalg_host_vendor_binding]("linalg_host_vendor")
-        module.def_function[linalg_host_column_binding]("linalg_host_column")
-        module.def_function[linalg_host_sabotage_binding]("linalg_host_sabotage")
+        module.def_function[entry_numeric_mode]("linalg_host_numeric_mode")
+        module.def_function[entry_host_vendor]("linalg_host_vendor")
+        module.def_function[entry_host_column]("linalg_host_column")
+        module.def_function[entry_flag[GEMM_ORACLE_HOST_SABOTAGE]]("linalg_host_sabotage")
         module.def_function[fast_bf16_available_binding]("fast_bf16_available")
-        module.def_function[linalg_vendor_binding]("linalg_vendor")
-        module.def_function[linalg_numeric_mode_binding]("linalg_numeric_mode")
+        module.def_function[entry_host_vendor]("linalg_vendor")
+        module.def_function[entry_numeric_mode]("linalg_numeric_mode")
         module.def_function[linalg_profile_version_binding]("linalg_profile_version")
         module.def_function[linalg_numerical_profile_binding]("linalg_numerical_profile")
         module.def_function[gemm_binding]("gemm")

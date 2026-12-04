@@ -7,6 +7,7 @@
 # `param_group_optimizer`, `learning_rates`, `optimizer_state_dict`, `load_optimizer_state_dict`
 # (autograd/nn_pg.mojo). Python objects only here; RUN is OpsSession's typed methods.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_item, py_setitem, py_type, py_contains
 from bindings.autograd_keys_unpack import autograd_keys
@@ -181,7 +182,7 @@ def _pg_keys(group: PythonObject, where: String) raises -> PythonObject:
     var types = program_builtin_types()
     if py_type(group) is not types[].dict_type:
         raise Error("TypeError: " + where + " must be a dict")
-    var keys = py_call(native_loaded_module("builtins").list, group)
+    var keys = py_call(builtin_types()[].t_list, group)
     for k in range(len(keys)):  # driver-loop: over one group's keys (construction, once)
         if py_type(keys[k]) is not types[].str_type:
             raise Error("TypeError: " + where + " has a key that is not a str")

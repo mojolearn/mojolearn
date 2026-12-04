@@ -11,8 +11,7 @@ schedule string or mutable attribute selects what runs.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 from std.memory import unsafe_memcpy
 from std.math import isfinite
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_array, py_ints
@@ -31,10 +30,12 @@ from bindings.parallel_byte_native_run import (
     parallel_session_ownership_width, parallel_session_require_split, parallel_session_rollback,
     parallel_session_schedule_name, parallel_session_set_lr, parallel_session_shard_gradient,
     parallel_session_step_begin, parallel_session_step_commit,
+    byte_shape_admit, byte_tensor_count, byte_tensor_name, byte_tensor_shape, byte_registry_add,
+    byte_profile_base, byte_optimizer_scalar_admit, byte_devices_admit, byte_pool_optimizer,
+    byte_model_pool_admit,
 )
 from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer, admit_native_buffer_exporter
 from training.parallel_byte_impl import (
-    _parallel_span,
     parallel_copy_words,
     parallel_require_binary_i32,
     parallel_require_finite_f32,
@@ -610,52 +611,22 @@ def _parallel_shape(state: PythonObject) raises -> PythonObject:
     var ff = Int(py=dims[6])
     var layers = Int(py=dims[7])
     var vocab = Int(py=dims[8])
-    if l > 8192 or dm != h * hd or h % kv != 0 or hd % 2 != 0:
-        raise Error("Byte-LM requires L <= 8192, DM = H*HD, H divisible by KV and even HD")
-    if Bool(py=chunked) and vocab < 2:
-        raise Error("chunked_lm_head_v2 requires vocabulary size >= 2")
-    _ = _parallel_span([b, l, vocab])
-    _ = _parallel_span([b, l, dm])
-    _ = _parallel_span([b, l, ff])
-    _ = _parallel_span([b, h, l, l])
-    _ = _parallel_span([b, kv, l, hd])
-    _ = _parallel_span([b, l + 1])
+    var chunked_on = Bool(py=chunked)
+    byte_shape_admit(b, l, dm, h, kv, hd, ff, vocab, chunked_on)
     var names_out = p[].bi.list()
     var shapes_out = p[].bi.list()
     var offsets = p[].bi.list()
     var total = 0
     _ = py_call(offsets.append, 0)
-    var block_names = [String("norm1_w"), String("w_q"), String("w_k"), String("w_v"), String("w_o"),
-                       String("norm2_w"), String("w_gate"), String("w_up"), String("w_down")]
-    for tensor in range(2 + layers * 9):  # driver-loop: over the portable model parameter registry
-        var key = String()
-        var tensor_shape = List[Int]()
-        if tensor == 0 or tensor == 1 + layers * 9:
-            key = "embed" if tensor == 0 else "lm_head"
-            tensor_shape.append(vocab)
-            tensor_shape.append(dm)
-        else:
-            var local = (tensor - 1) % 9
-            key = "block" + String((tensor - 1) // 9) + "." + block_names[local]
-            tensor_shape.append(dm if local <= 5 else (dm if local == 8 else ff))
-            if local != 0 and local != 5:
-                tensor_shape.append(ff if local == 8 else dm)
-                if local == 2 or local == 3:
-                    tensor_shape[0] = kv * hd
-        var count = _parallel_span(tensor_shape)
-        if count > 2147483647 or total > 2147483647 - count:
-            raise Error("Byte-LM parameter registry exceeds signed 32-bit indexing")
-        total += count
-        _ = py_call(names_out.append, key)
+    var n_tensors = byte_tensor_count(layers)
+    for tensor in range(n_tensors):  # driver-loop: over the portable model parameter registry
+        var tensor_shape = byte_tensor_shape(tensor, layers, vocab, dm, ff, kv, hd)
+        total = byte_registry_add(total, tensor_shape)
+        _ = py_call(names_out.append, byte_tensor_name(tensor, layers))
         _ = py_call(shapes_out.append, py_ints(tensor_shape))
         _ = py_call(offsets.append, total)
-    var base = String("mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1")
-    if Bool(py=chunked) or b != 2 or l != 32 or dm != 32 or h != 4 or kv != 2 or hd != 8 or ff != 64 or layers != 2 or vocab != 256:
-        var suffix = "-v256-blocks2.fp32.v2" if layers == 2 and vocab == 256 else "-v" + String(vocab) + "-blocks" + String(layers) + ".fp32.v3"
-        base = "mojolearn.byte-lm.b" + String(b) + "-l" + String(l) + "-d" + String(dm) + "-h" + String(h) + "-kv" + String(kv) + "-hd" + String(hd) + "-ff" + String(ff) + suffix
-        if Bool(py=chunked):
-            base += "-lmhead-chunk256-v2"
-    if Bool(py=chunked):
+    var base = byte_profile_base(b, l, dm, h, kv, hd, ff, layers, vocab, chunked_on)
+    if chunked_on:
         _ = py_call(dims.append, 1)
     var result = p[].bi.dict()
     py_setitem(result, nk[].k_dims, dims)
@@ -664,7 +635,7 @@ def _parallel_shape(state: PythonObject) raises -> PythonObject:
     py_setitem(result, nk[].k_shapes, shapes_out)
     py_setitem(result, nk[].k_offsets, offsets)
     py_setitem(result, nk[].k_n_total, PythonObject(total))
-    py_setitem(result, nk[].k_n_tensors, PythonObject(2 + layers * 9))
+    py_setitem(result, nk[].k_n_tensors, PythonObject(n_tensors))
     py_setitem(result, nk[].k_profile_base, PythonObject(base))
     return result
 
@@ -720,12 +691,7 @@ def _parallel_validate_state(value: PythonObject, shape: PythonObject, exported:
     for name in [String("lr"), String("beta1"), String("beta2"), String("eps"), String("weight_decay"),  # driver-loop: over names: eight optimizer scalars
                  String("momentum"), String("dampening"), String("max_norm")]:
         var number = _parallel_float(cfg[name], name)
-        if ((name == "lr" or name == "eps") and number <= 0) or (name == "weight_decay" and number < 0):
-            raise Error("Byte-LM requires lr > 0, eps > 0 and weight_decay >= 0")
-        if (name == "beta1" or name == "beta2") and (number < 0 or number >= 1):
-            raise Error("Byte-LM betas must remain in [0, 1) in float32")
-        if (name == "momentum" or name == "dampening" or name == "max_norm") and number != 0:
-            raise Error("Byte-LM first profile requires AdamW without clipping or SGD options")
+        byte_optimizer_scalar_admit(name, number)
         py_setitem(config, name, PythonObject(Float64(number)))
     var completed = _parallel_int(py_item(value, nk[].k_completed_steps), 0, 999999, "completed_steps", False)
     if _parallel_int(py_item(value, nk[].k_next_batch_index), 0, 999999, "next_batch_index", False) != completed:
@@ -779,10 +745,7 @@ def parallel_byte_init(owner: PythonObject, state: PythonObject, devices: Python
     if py_type(devices) is not p[].bi.tuple and py_type(devices) is not p[].bi.list:
         raise Error("TypeError: devices must be a tuple or list of device indices")
     var ids = py_call(p[].bi.tuple, devices)
-    if schedule == PARALLEL_REPLICA and (len(ids) < 1 or len(ids) > count):
-        raise Error("require 1 <= device count <= logical_shards <= 1024")
-    if schedule == PARALLEL_OFFLOAD and len(ids) != 1:
-        raise Error("offloaded replay requires exactly one device")
+    byte_devices_admit(schedule, len(ids), count)
     var device_ids = List[Int]()
     for i in range(len(ids)):  # driver-loop: over ids: physical device indices
         var id = _parallel_int(ids[i], 0, 2147483647, "device index")
@@ -791,24 +754,17 @@ def parallel_byte_init(owner: PythonObject, state: PythonObject, devices: Python
                 raise Error("devices must be distinct nonnegative integer indices")
         device_ids.append(id)
     # None: pooled optimizer state for replicas, none for the other schedules.
-    var pooled = schedule == PARALLEL_REPLICA
-    if pool_optimizer is not None:
-        if py_type(pool_optimizer) is not p[].bi.bool:
-            raise Error("pool_optimizer must be bool or None")
-        pooled = Bool(py=pool_optimizer)
-    if schedule != PARALLEL_REPLICA and pooled:
-        raise Error("pool_optimizer applies to schedule='replica' only")
+    var pool_given = pool_optimizer is not None
+    if pool_given and py_type(pool_optimizer) is not p[].bi.bool:
+        raise Error("pool_optimizer must be bool or None")
+    var pooled = byte_pool_optimizer(schedule, pool_given, Bool(py=pool_optimizer) if pool_given else False)
     if py_type(state) is not p[].bi.dict:
         raise Error("Byte-LM state must be a dict")
     var shape = _parallel_shape(state)
     var admitted = _parallel_validate_state(state, shape)
     var nk = parallel_keys()
-    if schedule == PARALLEL_MODEL_POOL:
-        # Each decoder layer has one owner and the embedding/head share
-        # devices[0], so more than n_layers + 1 devices would leave one empty.
-        var owners = min(64, Int(py=py_item(shape, nk[].k_dims)[7]) + 1)
-        if len(ids) < 1 or len(ids) > owners:
-            raise Error("require 1 <= device count <= min(64, n_layers + 1)")
+    # The layer count is read only for the model-pool schedule, as before.
+    byte_model_pool_admit(schedule, len(ids), Int(py=py_item(shape, nk[].k_dims)[7]) if schedule == PARALLEL_MODEL_POOL else 0)
     var table = p[].modes[py_item(admitted, nk[].k_numeric_mode)]
     var owner_id = Int(py=py_call(p[].bi.id, owner))
     var record = PythonObject(alloc=ParallelByteOwner(owner_id, schedule, table, pooled, device_ids^, ids,
@@ -1251,11 +1207,4 @@ def parallel_byte_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyO
         var result = parallel_byte_call(py_op_code(nk[].ops_byte, args[0]), args[0], args[1])
         return result.steal_data()
     except error:
-        var message = String(error)
-        if message.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if message.startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if message.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_RUNTIME)

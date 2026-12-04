@@ -2,6 +2,7 @@
 # Shallow parameter mutation preserves keyword order and fitted state. This is
 # deliberately separate from the constructor/reset semantics of ParamsMixin.
 from std.python import Python, PythonObject
+from bindings.py_c_entry import c_entry_args
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module
@@ -139,9 +140,7 @@ def _assign(model: PythonObject, keywords: PythonObject, context: PythonObject) 
 
 def declared_params_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 3:
-            raise Error("TypeError: declared parameter assignment expects model, keywords and context")
+        var args = c_entry_args(args_ptr, 3, "TypeError: declared parameter assignment expects model, keywords and context")
         var result = _assign(args[0], args[1], args[2])
         return result.steal_data()
     except error:

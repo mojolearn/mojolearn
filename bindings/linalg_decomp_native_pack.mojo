@@ -12,11 +12,13 @@
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from std.memory import unsafe_memcpy
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.native_error_class import error_without_class
-from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setattr, py_contains
+from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setattr, py_contains, _is_exact_dict
+from bindings.py_scalars import builtin_types
+from bindings.py_c_entry import c_entry_args
+from bindings.py_error_raise import (
+    native_error_raise, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
+)
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_wrap_array, classical_typed
 from bindings.native_array_storage_door import native_array_unfilled
@@ -501,11 +503,11 @@ def _ld_public_name(operation: Int) -> String:
 
 def linalg_decomp_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 4:
-            raise Error("TypeError: linalg_decomp_native_call requires model, operation, arguments and connected context")
-        var b = native_loaded_module("builtins")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple or py_type(call[3]) is not b.dict:
+        var call = c_entry_args(args_ptr, 4, "TypeError: linalg_decomp_native_call requires model, operation, arguments and connected context")
+        var bt = builtin_types()
+        # `call` is this entry's own argument tuple, an exact tuple, so its type is the `tuple` the old check read
+        # from builtins; the context is an exact dict as before.
+        if py_type(call[1]) is not bt[].t_str or py_type(call[2]) is not py_type(call) or not _is_exact_dict(call[3]):
             raise Error("TypeError: native linear algebra requires an operation, an argument tuple and its context")
         var context = call[3]
         classical_connect_numpy(context)
@@ -558,16 +560,6 @@ def linalg_decomp_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyO
             raise Error("unknown native linear algebra operation")
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # The family's ladder before the conversion: these classes, else ValueError.
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT
+                                  | ERR_RUNTIME)

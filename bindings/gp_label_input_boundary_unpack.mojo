@@ -2,6 +2,7 @@
 """Exact primitive scalar UNPACK into native words; no Python array staging."""
 from std.memory import bitcast
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
@@ -27,10 +28,10 @@ def gp_label_input(value: List[PythonObject], kind: Int) raises -> Optional[GPLa
 
 def _gp_label_input[native: Bool](value: PythonObject, pins: List[PythonObject], tuple_input: Bool,
                                  kind: Int) raises -> Optional[GPLabelInput]:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if kind != LABELS_LIST_INT and kind != LABELS_LIST_FLOAT and kind != LABELS_LIST_BOOL:
         return None
-    var expected_type = b.float if kind == LABELS_LIST_FLOAT else b.bool if kind == LABELS_LIST_BOOL else b.int
+    var expected_type = bt[].t_float if kind == LABELS_LIST_FLOAT else bt[].t_bool if kind == LABELS_LIST_BOOL else bt[].t_int
     var expected = Int(expected_type._obj_ptr)
     ref cpy = Python().cpython()
     var api = cpython_table()

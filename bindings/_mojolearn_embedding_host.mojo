@@ -25,10 +25,10 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 
 from core.hostptr import f32_ptr, read_i32
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from embedding.checks.embedding_oracle import (
     EMB_NO_PADDING_IDX,
     emb_refuse_ids,
@@ -52,47 +52,7 @@ from embedding.host.embedding_host import (
 )
 
 
-def embedding_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "embedding host: this binding restates the IDENTICAL arms only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def embedding_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def embedding_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "embedding host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_embedding_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def embedding_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary stores `-0.0` over the padding row on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(EMBEDDING_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def embedding_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def embedding_vendor_binding() raises -> PythonObject:
-    """"cpu", the answer `_backend.read_vendor` expects from a host binding."""
-    return PythonObject(String("cpu"))
 
 
 def embedding_host_backward_words(a: List[Int], p: List[Int]) raises -> Int:
@@ -157,7 +117,6 @@ def embedding_backward_binding(
     return PythonObject(embedding_host_backward_words(embedding_host_words(addrs), embedding_host_words(params)))
 
 
-
 def embedding_host_neural_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
         result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """This image's Embedding descriptor entry (core/neural_entry_table.mojo
@@ -209,12 +168,12 @@ def build__mojolearn_embedding_host() -> PythonObject:
         # Neural-blocks entry table (core/neural_entry_table.mojo); the Python
         # entries remain for their other callers and the boundary tests.
         publish_neural_embedding_host()
-        m.def_function[embedding_host_numeric_mode_binding]("embedding_host_numeric_mode")
-        m.def_function[embedding_host_vendor_binding]("embedding_host_vendor")
-        m.def_function[embedding_host_column_binding]("embedding_host_column")
-        m.def_function[embedding_host_sabotage_binding]("embedding_host_sabotage")
-        m.def_function[embedding_vendor_binding]("embedding_vendor")
-        m.def_function[embedding_numeric_mode_binding]("embedding_numeric_mode")
+        m.def_function[entry_host_numeric_mode]("embedding_host_numeric_mode")
+        m.def_function[entry_host_vendor]("embedding_host_vendor")
+        m.def_function[entry_host_column]("embedding_host_column")
+        m.def_function[entry_flag[EMBEDDING_HOST_SABOTAGE]]("embedding_host_sabotage")
+        m.def_function[entry_host_vendor]("embedding_vendor")
+        m.def_function[entry_numeric_mode]("embedding_numeric_mode")
         m.def_function[embedding_forward_binding]("embedding_forward")
         m.def_function[embedding_backward_binding]("embedding_backward")
         return m.finalize()

@@ -6,6 +6,7 @@ bindings/host_tree_native_door.mojo), lane thin-edges-1, 2026-11-28. Both files 
 linear, kernel or density owner that only admits its input imports this file, not the archive reader of every
 family or the tree owner behind it."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.memory import bitcast
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_item
@@ -129,10 +130,10 @@ def host_tree_cast(value: PythonObject, context: PythonObject) raises -> PythonO
 def host_tree_constructor_fields(model: PythonObject, context: PythonObject) raises -> PythonObject:
     host_archive_check_layout(py_type(model), context)
     var fields = sequential_fields(model)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var keys = py_call(py_type(Python.list()), fields.keys())
     for i in range(len(keys)):  # driver-loop: native constructor dictionary admission
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not bt[].t_str:
             raise Error("TypeError: tree state names must be native strings")
     return fields
 

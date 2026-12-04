@@ -3,7 +3,7 @@
 # The PACK half of the former `bindings/host_logistic_query_boundary.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/host_logistic_query_boundary_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_exceptions_door import classical_require_fitted
@@ -22,8 +22,8 @@ def host_logistic_operation(model: PythonObject, fields: PythonObject, operation
     var labels = PythonObject(None)
     if py_contains(fields, nk[].k_classes_):
         labels = host_logistic_classes(py_item(fields, nk[].k_classes_), context)
-    var b = native_loaded_module("builtins")
-    var keys = py_call(b.list, fields.keys())
+    var bt = builtin_types()
+    var keys = py_call(bt[].t_list, fields.keys())
     for i in range(len(keys)):  # driver-loop: admitted public model fields
         if String(keys[i]) != "classes_":
             classical_admit_value(fields[keys[i]], context)
@@ -46,6 +46,6 @@ def host_logistic_operation(model: PythonObject, fields: PythonObject, operation
         method = "score"
     classical_require_fitted(model, False, method, error_context)
     var mode = py_get(fields, nk[].k_numeric_mode)
-    if mode is not None and (py_type(mode) is not b.str or String(mode) != "identical"):
+    if mode is not None and (py_type(mode) is not bt[].t_str or String(mode) != "identical"):
         raise Error("explicit host models run identical mode only")
     return host_logistic_inference(model, fields, labels, operation, source, context, public)

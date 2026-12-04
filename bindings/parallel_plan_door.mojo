@@ -14,6 +14,7 @@ door's `finally`). No Python frame runs: every call below is a compiled
 entry or a builtin.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields
 from bindings.family_common_pack import family_call
@@ -91,8 +92,8 @@ def plan_require_identical(model: PythonObject, message: String, family: Int) ra
     var mode = plan_field(model, "numeric_mode")
     if mode is None:
         return
-    var b = native_loaded_module("builtins")
-    if py_type(mode) is not b.str:
+    var b = builtin_types()
+    if py_type(mode) is not b[].t_str:
         raise Error("ValueError: " + message)
     if not plan_mode_admitted(String(mode), family):
         raise Error("ValueError: " + message)

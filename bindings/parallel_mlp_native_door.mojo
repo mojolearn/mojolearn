@@ -19,8 +19,7 @@ core/ordered_gradient_sum_host.mojo (CPU).
 # `parallel_mlp_call` entry keep their names: the ordered sum is what they hold now.
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_RUNTIME, ERR_TYPE
 from std.memory import unsafe_memcpy
 from bindings.optimizer_admission_door import opt_guards, opt_value
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_array
@@ -33,7 +32,10 @@ from core.samba_entry_table import SambaEntryKey, samba_ref, samba_vendor_word, 
 from core.function_device import FunctionDevice, function_device_decide
 from core.ordered_gradient_sum_host import ordered_gradient_sum_cpu
 from providers.python.device_route_boundary_door import device_unpack
-from bindings.parallel_mlp_native_run import mlp_registry_extent, mlp_ordered_fold
+from bindings.parallel_mlp_native_run import (
+    mlp_registry_extent, mlp_ordered_fold, mlp_fold_on_host, mlp_shards_admit, mlp_fold_admit,
+    mlp_tensor_count_admit,
+)
 from bindings.parallel_keys_unpack import (
     parallel_keys,
     PARALLEL_MLP_OPN_INITIALIZE,
@@ -178,10 +180,9 @@ def neural_ordered_sum_on(parts: PythonObject, device: FunctionDevice) raises ->
     # a CPU-only installation for every admitted word (its one device is the
     # host; it ran the host training image's `accumulate` before lane ogs-cpu:
     # the same per-element step, so the same bits). Decided once per call.
-    var host = device.host_beside or b[].host_process
+    var host = mlp_fold_on_host(device.host_beside, b[].host_process)
     var shards = py_call(b[].bi.list, parts)
-    if len(shards) == 0:
-        raise Error("ordered reduction needs at least one shard")
+    mlp_shards_admit(len(shards))
     var first = py_call(b[].bi.list, shards[0])
     var total = b[].bi.list()
     var dims = List[List[Int]]()
@@ -203,8 +204,7 @@ def neural_ordered_sum_on(parts: PythonObject, device: FunctionDevice) raises ->
         dims.append(axes^)
     if len(shards) == 1:
         return total
-    if len(first) == 0 or count == 0:
-        raise Error("ordered reduction needs nonempty gradient tensors")
+    mlp_fold_admit(len(first), count)
     # Row N093: every shard is copied ONCE into one [S, count] buffer (slot
     # k = shard k), then the same pair fold as before runs in the same
     # ascending order IN PLACE: step k reads slots k-1 (the running total)
@@ -222,8 +222,7 @@ def neural_ordered_sum_on(parts: PythonObject, device: FunctionDevice) raises ->
         offset += counts[j]
     for shard in range(1, n_shards):  # driver-loop: over logical gradient shards (one copy each)
         var current = py_call(b[].bi.list, shards[shard])
-        if len(current) != len(total):
-            raise Error("ordered reduction gradient tensor count mismatch")
+        mlp_tensor_count_admit(len(current), len(total))
         offset = 0
         for j in range(len(total)):  # driver-loop: over this shard's gradient tensors
             var value = _parallel_array(current[j], dims[j], False, False)
@@ -279,10 +278,4 @@ def parallel_mlp_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
         var result = mlp_call(py_op_code(nk[].ops_mlp, args[0]), args[0], args[1])
         return result.steal_data()
     except error:
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT)

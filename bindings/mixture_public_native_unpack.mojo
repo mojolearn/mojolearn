@@ -11,6 +11,7 @@
 # bindings/mixture_public_native_pack.mojo.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family, admit_family_refuse_empty
 from bindings.admitted_input_unpack import classical_view
@@ -92,12 +93,12 @@ def _get_or(model: PythonObject, name: String, default: PythonObject) raises -> 
 
 def _int(value: PythonObject) raises -> PythonObject:
     """`int(value)`, its exception unchanged."""
-    return family_call(native_loaded_module("builtins").int, value)
+    return family_call(builtin_types()[].t_int, value)
 
 
 def _float(value: PythonObject) raises -> PythonObject:
     """`float(value)`, its exception unchanged."""
-    return family_call(native_loaded_module("builtins").float, value)
+    return family_call(builtin_types()[].t_float, value)
 
 
 def _f32_ready(source: PythonObject, context: PythonObject) raises -> Bool:
@@ -852,7 +853,7 @@ def _gmm_public_admit(model: PythonObject, context: PythonObject, fitting: Bool,
     already passed for an identical key, the per-value admissions (every
     parameter, scalar, array and the extension state) are not repeated. The
     flag checks and the callback refusal run on every call."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var nk = svm_keys()
     var parameters = py_item(context, nk[].k_gmm_public_parameters)
@@ -881,10 +882,10 @@ def _gmm_public_admit(model: PythonObject, context: PythonObject, fitting: Bool,
                 if fitting:
                     native_release_admit(fields[arrays[i]], context)
     var fitted = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not b[].t_bool and py_type(fitted) is not b[].t_int:
         raise Error("TypeError: native fitted flags cannot invoke Python boolean hooks")
     var depth = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
-    if py_type(depth) is not b.int:
+    if py_type(depth) is not b[].t_int:
         raise Error("TypeError: native fitting depth requires an exact integer")
     if fitting and py_contains(fields, nk[].k_feature_names_in_):
         native_release_admit(py_item(fields, nk[].k_feature_names_in_), context)

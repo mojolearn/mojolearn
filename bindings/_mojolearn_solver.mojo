@@ -38,6 +38,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from checks.vendor import COMPILED_VENDOR
@@ -173,26 +174,6 @@ def cd_predict_binding(
     return PythonObject(0)
 
 
-def solver_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL; the same read-back as `svm_numeric_mode`.
-    box-run-2 (2026-10-05): this binding exported no `*_numeric_mode`, so the
-    wave native import smoke (tools/identical_wave_native_build.py) refused it
-    in both arms. Read-back only; no kernel or bits change."""
-    return PythonObject(_DEVCTX_MODE)
-
-
-def solver_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
 
@@ -223,8 +204,8 @@ def build__mojolearn_solver() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[solver_vendor_binding]("solver_vendor")
-        m.def_function[solver_numeric_mode_binding]("solver_numeric_mode")
+        m.def_function[entry_vendor]("solver_vendor")
+        m.def_function[entry_numeric_mode]("solver_numeric_mode")
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
         m.def_function[cd_fit_binding]("cd_fit")

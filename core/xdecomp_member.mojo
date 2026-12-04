@@ -234,7 +234,7 @@ from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
 )
 from core.admitted_refusals import admitted_finite_refuse
-from std.math import sqrt
+from bindings.rp_native_run import rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled
 from core.decomp_factor_api import (
     RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call,
     ICAFitRequest, ICAProjectRequest, ica_fit_call, ica_project_call,
@@ -244,8 +244,12 @@ from core.decomp_factor_api import (
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
+from x_decomp.fa_native_run import (
+    fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
+)
 from x_decomp.nmf import NmfArgs
-from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR, NMF_TRANSFORM
+from x_decomp.nmf_owner import NMF_INIT_NNDSVDAR, NMF_TRANSFORM
+from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -760,15 +764,13 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         member_unsupported(estimator, call[].fit_output)
     var n = held.n
     var d = call[].x.cols
-    var nc = d if slot[].words[1] < 0.0 else Int(slot[].words[1])
-    var smaller = min(n, d)
+    var nc_auto = slot[].words[1] < 0.0
+    var nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
     var init = Int(slot[].words[2])
-    if init < 0:
-        init = NMF_INIT_NNDSVDA if nc <= smaller else NMF_INIT_RANDOM
     if init > NMF_INIT_NNDSVDAR:
         raise Error("member ABI: unknown NMF init code " + String(init))
-    if init != NMF_INIT_RANDOM and nc > smaller:
-        raise Error("init = 'nndsvd' can only be used when n_components <= min(n_samples, n_features)")
+    # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
+    init = nmf_fit_init(init, nc, n, d)
     var w_output = 0
     var w_scratch = List[Float32]()
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -784,7 +786,7 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     var h_output = _address(slot, 0)
-    var request = NMFFitRequest(held.x, h_output, h_output, w_output, h_output, n, d, nc, init,
+    var request = nmf_fit_request(held.x, -1, -1, w_output, h_output, n, d, nc, init,
         Int(slot[].words[3]), _nmf_args(slot, n, d, True), True)
     var result = NMFNativeDriver(call[].route.entry.call).fit(request)
     _ = w_scratch^
@@ -825,8 +827,8 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
             raise Error("NotImplementedError: mojolearn NMF: this build of _mojolearn_x_decomp does not export "
                         + "x_decomp_nmf_inverse; rebuild it with bindings/build_x_decomp.sh")
         decomp_gemm_check(call[].x.cols, nc)
-    elif call[].x.cols != d:
-        raise Error("X has " + String(call[].x.cols) + " features, but NMF is expecting " + String(d))
+    else:
+        nmf_check_features(call[].x.cols, d)
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     var driver = NMFNativeDriver(call[].route.entry.call)
@@ -1091,23 +1093,22 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         member_unsupported(estimator, call[].fit_output)
     var n = held.n
     var d = call[].x.cols
-    var nc = Int(slot[].words[1]) if slot[].words[1] >= 0.5 else d
-    if nc < 0:
-        raise Error("ValueError: negative dimensions are not allowed")
     var max_iter = Int(slot[].words[2])
+    # RUN (x_decomp/fa_native_run.mojo): the door's plan and refusals.
+    var plan = fa_fit_plan(d, slot[].words[1] >= 0.5, Int(slot[].words[1]), max_iter)
+    var nc = plan.nc
+    fa_check_count(nc)
     var given = Int(slot[].words[5])
     var psi0 = List[Float32](length=max(d, 1), fill=Float32(1.0))
     if given >= 0:
-        if given != d:
-            raise Error("noise_variance_init dimension does not match the number of features : " + String(given)
-                        + " != " + String(d))
+        fa_check_noise_init(given, d)
         for j in range(d):  # driver-loop: over the features' initial noise variances (model structure)
-            psi0[j] = Float32(slot[].words[XDECOMP_FA_PARAM_COUNT + j])
+            psi0[j] = fa_psi_word(slot[].words[XDECOMP_FA_PARAM_COUNT + j])
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
-    var ll = List[Float64](length=max(max_iter, 1), fill=Float64(0))
+    var ll = List[Float64](length=plan.loglike, fill=Float64(0))
     var rotation = Int(slot[].words[3])
     var request = FAFitRequest(_host_x(held), Int(psi0.unsafe_ptr()), _address(slot, 0), _address(slot, 1),
         _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4], 0, _pool_of(held))
@@ -1116,8 +1117,7 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     if iterations == 0:
         # The door's `_fit_store` refusal with no fitted W.
         slot[].clear()
-        raise Error("AttributeError: 'NoneType' object has no attribute '"
-                    + (String("T") if rotation != 0 else String("out")) + "'")
+        fa_fit_refuse(iterations, rotation)
     var scalars = List[Float64](capacity=3 + iterations)
     scalars.append(Float64(nc))
     scalars.append(Float64(d))
@@ -1157,8 +1157,7 @@ def _query_fa_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
     var width = call[].x.cols
     var nc = slot[].count
     var d = slot[].features
-    if width != d:
-        raise Error("x_decomp: cannot broadcast 1x" + String(d) + " against " + String(n) + "x" + String(width))
+    fa_check_width(d, n, width)
     var dst = _address(slot, 0)
     if op != _FA_SCORE:
         _dense(call[].dst, "the output buffer", estimator)
@@ -1979,7 +1978,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var n = rows.n
     var d = rows.d
     var sparse = slot[].kind() == XDECOMP_KIND_SRP
-    var auto = slot[].words[1] < 0.0
+    var nc_auto = slot[].words[1] < 0.0
     var kc = 0
     if auto:
         var eps = slot[].words[2]
@@ -1999,8 +1998,9 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
         kc = Int(slot[].words[1])
     var density = Float64(0.0)
     if sparse:
-        density = 1.0 / sqrt(Float64(d)) if slot[].words[3] < 0.0 else slot[].words[3]
-        if not (density > 0 and density <= 1):
+        # RUN (bindings/rp_native_run.mojo): the door's density decision and range (lane typed-core-L5).
+        density = rp_density(d, slot[].words[3] < 0.0, slot[].words[3])
+        if not rp_density_ok(density):
             raise Error("Expected density in range ]0, 1], got: " + String(density))
     var inverse = slot[].words[4] != 0.0
     _release(slot)
@@ -2011,7 +2011,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var host_x = rows.x >= 0
     # A resident X: the whole host view's address fills the never-null word; the unfused fit reads no X value.
     var request = RPFitRequest(rows.x if host_x else call[].x.data, components, _address(slot, 1) if inverse else components,
-        n, d, kc, sparse, Int(slot[].words[5]), inverse, host_x and not auto and not inverse, density)
+        n, d, kc, sparse, Int(slot[].words[5]), inverse, host_x and rp_fit_fused_ok(auto, inverse, False), density)
     var bad = rp_fit_call(call[].route.entry, request)
     if bad >= 0:
         slot[].clear()
@@ -2073,15 +2073,15 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
         if slot[].scalars[3] == 0.0:
             raise Error("inverse_transform needs compute_inverse_components=True")
         decomp_gemm_check(call[].x.cols, kc)
-    elif call[].x.cols != d:
-        raise Error("X has " + String(call[].x.cols) + " features, but " + estimator + " is expecting " + String(d))
+    else:
+        rp_check_features(call[].x.cols, d, estimator)  # RUN: the door's refusal
     var width = d if inverse else kc
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     var k = 1 if inverse else 0
     var pool = _rp_pool(slot, call, k, kc * d)
     var request = RPProjectRequest(held.x if held.x >= 0 else 0, _address(slot, k), call[].dst.data, rows,
-        call[].x.cols, width, 0 if inverse else 1, pool, _pool_of(held))
+        call[].x.cols, width, rp_project_tiled(inverse, False, False), pool, _pool_of(held))
     if rp_project_call(call[].route.entry, request) != 0:
         raise Error("X: input must be finite; NaN/inf are unsupported")
 

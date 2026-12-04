@@ -9,6 +9,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from hierarchy.cluster_descriptor_host import HIERARCHY_CLUSTER_HOST_API
 from x_cluster.variants_host import KMEANS_VARIANTS_HOST_API
 from x_cluster.xcluster_member import xcluster_member_publish
@@ -19,7 +20,6 @@ from x_cluster.optics_fit_host import OPTICS_FIT_HOST_API
 from x_cluster.bgmm_native_host import BGMM_NATIVE_HOST_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.host.execution import cluster_host_execute
 from x_cluster.host.host_ops import X_CLUSTER_HOST_SABOTAGE
@@ -100,33 +100,8 @@ def call_binding(
     return cluster_out_to_py(result)
 
 
-def x_cluster_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_cluster_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_cluster_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_cluster host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_cluster_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_CLUSTER_HOST_SABOTAGE)
-
-
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
 # TOMBSTONE: x_cluster_py2mojo (dead native entry: a constant A/B probe nothing reads) deleted 2026-10-26 by 15b81c461; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_x_cluster.patch
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_cluster_host.mojo
@@ -136,10 +111,10 @@ def build__mojolearn_x_cluster_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_cluster_host")
-        m.def_function[x_cluster_host_numeric_mode_binding]("x_cluster_host_numeric_mode")
-        m.def_function[x_cluster_host_vendor_binding]("x_cluster_host_vendor")
-        m.def_function[x_cluster_host_column_binding]("x_cluster_host_column")
-        m.def_function[x_cluster_host_sabotage_binding]("x_cluster_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_cluster_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_cluster_host_vendor")
+        m.def_function[entry_host_column]("x_cluster_host_column")
+        m.def_function[entry_flag[X_CLUSTER_HOST_SABOTAGE]]("x_cluster_host_sabotage")
         m.def_function[call_binding]("x_cluster_call")
         m.def_function[hierarchy_cluster_native_api_v1_binding]("hierarchy_cluster_native_api_v1")
         m.def_function[kmeans_variants_native_api_v1_binding]("kmeans_variants_native_api_v1")
@@ -149,8 +124,8 @@ def build__mojolearn_x_cluster_host() -> PythonObject:
         m.def_function[optics_fit_native_api_v1_binding]("optics_fit_native_api_v1")
         m.def_function[bgmm_native_api_v1_binding]("bgmm_native_api_v1")
         m.def_function[spectral_assign_native_api_v1_binding]("spectral_assign_native_api_v1")
-        m.def_function[numeric_mode_binding]("x_cluster_numeric_mode")
-        m.def_function[vendor_binding]("x_cluster_vendor")
+        m.def_function[entry_numeric_mode]("x_cluster_numeric_mode")
+        m.def_function[entry_host_vendor]("x_cluster_vendor")
         # TOMBSTONE: x_cluster_py2mojo (dead native entry: a constant A/B probe nothing reads) deleted 2026-10-26 by 15b81c461; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_cluster.patch
         var published_module = m.finalize()

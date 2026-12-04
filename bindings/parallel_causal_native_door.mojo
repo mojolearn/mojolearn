@@ -5,6 +5,7 @@ from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.torch_parameter_form_pack import torch_parameter_form
 from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_initialize_binding, generation_copy, generation_array, generation_array_snapshot, generation_address, py_ints
 from bindings.causal_lm_construct_door import causal_model_read_weights_binding, _causal_model_prepare_snapshot, _model_construction_set, _model_options_snapshot, _model_weights_snapshot, _model_block, _model_bindings, _model_profile, _model_quantize15, _model_parts_mask
 from core.numeric_profile_parts import NP_PART_HEAD, np_part_on
@@ -39,6 +40,7 @@ from bindings.parallel_causal_native_run import (
     causal_worker_route, causal_worker_route_admit, causal_top_tensor_admit,
     causal_step_word, causal_run_request, causal_layers_request, causal_layers_count,
     causal_run_joins, causal_run_embeds, causal_run_final,
+    causal_norm_rows, causal_primitive_device_at, causal_block_uses_options,
 )
 from core.shared_slot import SharedSlot
 from std.collections import Dict
@@ -553,7 +555,7 @@ def _parallel_causal_worker_request(mut mods: NativeModules, mut registry: Causa
             dims.append(Int(py=x.shape[i]))
         var out = generation_array(dims)
         var keep = List[PythonObject]()
-        var params = py_ints([Int(py=x.size) // Int(py=top.d_model), Int(py=top.d_model)])
+        var params = py_ints([causal_norm_rows(Int(py=x.size), Int(py=top.d_model)), Int(py=top.d_model)])
         _ = py_call(params.append, args[1])
         _ = py_call(py_item(top._native_entries, nk[].k_rms_norm_forward), py_ints([generation_address(out, keep), generation_address(x, keep), generation_address(top._norm, keep)]), params)
         mods.released()
@@ -913,7 +915,7 @@ def _parallel_causal_init(mut mods: NativeModules, owner: PythonObject, input_pl
     _model_construction_set(mods, live, fields, "_blocks", blocks)
     _model_construction_set(mods, live, fields, "_head_int15", PythonObject(None))
     _model_construction_set(mods, live, fields, "_block_class", py_item(p[].classes, nk[].k_block))
-    _model_construction_set(mods, live, fields, "_block_kwargs", py_call(bi.dict, py_item(plan, nk[].k_block_options) if String(py_item(plan, nk[].k_kind)) == "transformer" else py_item(plan, nk[].k_block_kwargs)))
+    _model_construction_set(mods, live, fields, "_block_kwargs", py_call(bi.dict, py_item(plan, nk[].k_block_options) if causal_block_uses_options(String(py_item(plan, nk[].k_kind))) else py_item(plan, nk[].k_block_kwargs)))
     var prims = py_call(bi.object.__new__, py_item(p[].classes, nk[].k_primitives))
     py_setitem(model_record_fields(mods, prims, py_item(p[].classes, nk[].k_primitives), Python.tuple("model")), nk[].k_model, owner)
     _model_construction_set(mods, live, fields, "_prims", prims)
@@ -1445,7 +1447,7 @@ def parallel_causal_call(mut mods: NativeModules, operation: Int, name: PythonOb
         var captured = _parallel_owner_snapshot(mods, owner)
         var devices = py_item(causal_snapshot_fields(mods, captured), nk[].k_layer_devices)
         var name = model_string(mods, args[1])
-        var device = devices[0 if name == "embedding" else len(devices) - 1]
+        var device = devices[causal_primitive_device_at(name == "embedding", len(devices))]
         var typed = _parallel_causal_typed(mods, name, args[2])
         return _parallel_causal_rpc(mods, owner, device, typed.request, typed.payload, captured)
     # The "resident" operation (ParallelCausalLM._generate_resident, always
@@ -1489,16 +1491,12 @@ def parallel_causal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
             var nil = PythonObject(None)
             return nil.steal_data()
         var message = String(error)
+        # The family-only classes first (no ERR_* bit holds them), then the one ladder (B3) with the classes the
+        # old ladder raised; the prefixes are disjoint, so the order decides no class.
         if message.startswith("InterruptedError:"):
             return raise_python_exception(error_without_class(error, "InterruptedError"), ExceptionType("PyExc_InterruptedError"))
-        if message.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if message.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
         if message.startswith("FileNotFoundError:"):
             return raise_python_exception(error_without_class(error, "FileNotFoundError"), ExceptionType("PyExc_FileNotFoundError"))
-        if message.startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
         if message.startswith("UnsupportedModel:"):
             try:
                 ref cpy = Python().cpython()
@@ -1507,4 +1505,4 @@ def parallel_causal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
                 return causal_set_exception(error_without_class(error, "UnsupportedModel"), causal_borrowed_item(config, "unsupported_class"))
             except nested:
                 return raise_python_exception(nested)
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_RUNTIME | ERR_TYPE | ERR_NOT_IMPLEMENTED)

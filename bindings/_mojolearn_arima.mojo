@@ -85,9 +85,9 @@ from std.python import PythonObject
 # `arima_product_df_count` reach counter.
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_K3_DF_PROBE.patch
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 
 from arima.arima_ops_device import publish_arima_ops_device, ARIMA_OPS_DEVICE_API, _VENDOR_CODE
 from tsa.forecast_member import forecast_member_publish
@@ -103,27 +103,6 @@ from arima.resident_state import arima_resident_count
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_CSS_SEARCH.patch; record in docs/TOMBSTONES.md.
 
 
-def arima_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself, 0 FAST, 1
-    IDENTICAL. The same shape as `gbdt_numeric_mode`, and
-    with the same reason: the wrapper reads it once and refuses to run if the
-    binary it loaded disagrees with the mode the package asked for. A
-    wrong-arm measurement that is correctly labelled by accident is the
-    failure this prevents."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def arima_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR, 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back. The answer
-    comes from the binary that actually loaded, never from the directory it
-    sat in and never from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def arima_resident_count_binding() raises -> PythonObject:
     """Live resident fitted states (the tools/ lifetime check reads it)."""
     return PythonObject(arima_resident_count())
@@ -133,8 +112,8 @@ def build__mojolearn_arima() -> PythonObject:
     comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_arima")
-        m.def_function[arima_vendor_binding]("arima_vendor")
-        m.def_function[arima_numeric_mode_binding]("arima_numeric_mode")
+        m.def_function[entry_vendor]("arima_vendor")
+        m.def_function[entry_numeric_mode]("arima_numeric_mode")
         m.def_function[arima_resident_count_binding]("arima_resident_count")
         # TOMBSTONE: dead Python exports arima_fit, arima_ic_from_loglike, arima_order_batch_enabled, arima_order_search, arima_order_caps, arima_order_search_device, arima_search_reuse_enabled, arima_order_search_fit, arima_fast_search_mode, arima_ndiffs_kpss, arima_predict, arima_forecast, arima_resident_prepare, arima_resident_release, arima_predict_resident, arima_forecast_resident (no product caller: the ARIMA and AutoARIMA owners reach these kernels through the published ARIMA operations table, core/arima_entry_table.mojo; lane dw-forecast-tail) deleted 2026-11-21; code recoverable at d8f4bf534c.
         # Restore: git apply experiments/removed/dead_entries_arima_calls.patch

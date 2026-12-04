@@ -8,6 +8,7 @@
 # or vendor identity lane is introduced by these boundary repairs.
 from bindings.function_scope_door import FunctionScope, ScopeBlock
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from core.shared_slot import SharedSlot
 from bindings.py_keys import py_key
 from x_ann.neighbors_ann_run import (
@@ -157,8 +158,8 @@ comptime IVF_QUERY_STATE_SLOT = "neighbor_ivf_query_state_v1"
 def _ann_int(owner: String, name: String, value: PythonObject) raises -> PythonObject:
     """`_expansion_ann._ann_int` (and `_ivf_impl._int_param`, the same rule
     under owner "IVFIndex"): an int that is not a bool, as `int(v)`."""
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.int:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_int:
         raise Error("TypeError: mojolearn " + owner + ": " + name + " must be an int, got " + family_type_name(value))
     return value
 

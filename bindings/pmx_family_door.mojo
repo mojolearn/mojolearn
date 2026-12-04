@@ -9,6 +9,7 @@ the door or to pmx/words.mojo rebuilt the shared core and so re-recorded every f
 the error mapping are the linalg door's. No module state.
 """
 from std.python import PythonObject
+from bindings.py_c_entry import c_entry_args
 from std.python._cpython import PyObjectPtr
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.py_balanced import py_type
@@ -19,9 +20,8 @@ from bindings.linalg_ops_pmx_door import pm_operation, PMX_CALL_VPC, PMX_CALL_NP
 def x_pmx_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_pmx_call(model, op, args, context)`: one public pharmacometrics diagnostic (UNPACK, RUN, PACK in the door)."""
     try:
-        var request = PythonObject(from_borrowed=args_ptr)
-        if len(request) != 4:
-            raise Error("TypeError: x_pmx_call requires model, operation, arguments and context")
+        var request = c_entry_args(
+            args_ptr, 4, "TypeError: x_pmx_call requires model, operation, arguments and context")
         # the linalg door's admission of the same four arguments: an exact int word and a context dictionary
         var call = AdmittedCall()
         var b = call.builtins()

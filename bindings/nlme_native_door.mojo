@@ -32,6 +32,7 @@ Codes 4..6 are tested after 0..3, so the family's own operations pay nothing for
 built by from_nmtran also packs its NONMEM-order outputs (one dictionary lookup per fit for every other fit).
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from core.host_parallel import host_parallelize
@@ -854,8 +855,8 @@ def _nlme_simulate[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObj
     var stacked = not (reps is None)
     req.n_rep = 1
     if stacked:
-        var b = native_loaded_module("builtins")
-        if py_type(reps) is not b.int:
+        var bt = builtin_types()
+        if py_type(reps) is not bt[].t_int:
             raise Error("TypeError: n_replicates must be an int or None")
         req.n_rep = Int(py=reps)
         if req.n_rep < 1:

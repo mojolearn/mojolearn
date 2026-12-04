@@ -26,6 +26,7 @@
 # own operation. RidgeCV's split path is the one loop driven from here (a
 # RUN per cv split): bindings/x_linear_cv_unpack.mojo says why.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.x_linear_route_unpack import XLinearOps, xl_route, xl_route_host, xl_host_only, xl_device_admit, xl_route_drop, xl_route_vendor_used
 from bindings.x_linear_route_unpack import xl_route_numeric_mode_used
@@ -92,7 +93,7 @@ from bindings.x_linear_cv_pack import (
     xl_fit_lasso_cv_pack, xl_fit_elastic_net_cv_pack, xl_fit_logistic_cv_pack,
 )
 from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -824,21 +825,9 @@ def x_linear_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
     except error:
         if String(error).startswith("NotFittedError:"):
             return classical_python_error(error^, args_ptr)
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
         if String(error).startswith("ZeroDivisionError:"):
             return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME)
 
 
 def _xl_method(operation: Int) -> Int:
@@ -986,11 +975,11 @@ def _xl_dispatch(model: PythonObject, operation: Int, name: PythonObject, args: 
 
 def _xl_lifecycle_admit(model: PythonObject, fields: PythonObject) raises:
     var nk = x_linear_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b.int:
+    var b = builtin_types()
+    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b[].t_int:
         raise Error("TypeError: linear fitting depth requires an exact integer")
     var fitted = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not b[].t_bool and py_type(fitted) is not b[].t_int:
         raise Error("TypeError: linear fitted state requires a native boolean or integer")
     # The class rows' verdict (no `_mojolearn_after_fit` anywhere in the MRO)
     # is kept per class state (native_class_admission: any class or ancestor

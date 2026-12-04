@@ -62,6 +62,7 @@ from core.cd_member import cd_member_publish
 from solver.ops_entry_host import SOLVER_OPS_HOST_API, solver_ops_host_v1
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from checks.kernel_matrix import (
@@ -80,48 +81,13 @@ from solver.impl.cd_gram_rule import cd_idn_gram_shape
 from std.os import getenv
 
 
-
-def solver_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def solver_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def solver_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_solver_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "solver host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_solver_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `solver_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build, so its name would land
 # in the vendor-neutral binary. The comptime assert above is the check.
 
 
-def solver_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every GEMM leaf descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control; every
-    reduction of the CD oracle is a gemm_oracle_cell, so the arm reaches
-    this family through gemm/host/gemm_oracle.mojo)."""
-    return PythonObject(GEMM_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def solver_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
 
 
 def cd_fit_binding(
@@ -244,11 +210,11 @@ def build__mojolearn_solver_host() -> PythonObject:
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_solver_host")
-        module.def_function[solver_host_numeric_mode_binding]("solver_host_numeric_mode")
-        module.def_function[solver_host_vendor_binding]("solver_host_vendor")
-        module.def_function[solver_host_column_binding]("solver_host_column")
-        module.def_function[solver_host_sabotage_binding]("solver_host_sabotage")
-        module.def_function[solver_vendor_binding]("solver_vendor")
+        module.def_function[entry_numeric_mode]("solver_host_numeric_mode")
+        module.def_function[entry_host_vendor]("solver_host_vendor")
+        module.def_function[entry_host_column]("solver_host_column")
+        module.def_function[entry_flag[GEMM_ORACLE_HOST_SABOTAGE]]("solver_host_sabotage")
+        module.def_function[entry_host_vendor]("solver_vendor")
         module.def_function[cd_fit_binding]("cd_fit")
         module.def_function[cd_predict_binding]("cd_predict")
         # linkage_fit and hierarchy_solver_native_api_v1 moved with their bodies to

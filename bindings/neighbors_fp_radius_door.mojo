@@ -29,8 +29,8 @@ reason) and the parallel shard wrappers (they read `_index`).
 """
 from std.math import isfinite
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.family_common_pack import family_array
 from bindings.classical_arrays_door import classical_address, classical_is_array
@@ -53,7 +53,7 @@ def radius_fp_metric_code(metric: PythonObject) raises -> Int:
     """The k-NN fingerprint metric code (neighbors/fp_run.mojo
     KNN_DIST_FP_*) of the `metric` setting, -1 for every other value. Asked
     once per fit; a non-string is left to the older refusals."""
-    if py_type(metric) is not native_loaded_module("builtins").str:
+    if py_type(metric) is not builtin_types()[].t_str:
         return -1
     return fp_knn_metric_code(String(py=py_call(metric.lower)))
 
@@ -63,28 +63,28 @@ def radius_fp_refusals(settings: PythonObject, cls_name: String) raises:
     in the older metrics' order (metric, then algorithm, then radius): `p` is
     inert unless left at 2; the search is brute force, so 'auto' and 'brute'
     are accepted; the radius is positive and finite."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var head = "mojolearn " + cls_name + ": "
     var metric = settings["metric"]
     var shown = _archive_builtin_repr(metric)
     var p = settings["p"]
     var is_default = False
-    if py_type(p) is not b.bool:
+    if py_type(p) is not b[].t_bool:
         try:
-            is_default = Float64(py=py_call(b.float, p)) == 2.0
+            is_default = Float64(py=py_call(b[].t_float, p)) == 2.0
         except:
             is_default = False
     if not is_default:
         raise Error(head + "p is read only by metric='minkowski' (or 'lp'); metric=" + shown + " never reads it, "
                     + "so p=" + _archive_builtin_repr(p) + " would change nothing. Leave p at its default (2).")
     var algorithm = settings["algorithm"]
-    if not (py_type(algorithm) is b.str and (String(algorithm) == "auto" or String(algorithm) == "brute")):
+    if not (py_type(algorithm) is b[].t_str and (String(algorithm) == "auto" or String(algorithm) == "brute")):
         raise Error(head + "algorithm=" + _archive_builtin_repr(algorithm) + " is refused with metric=" + shown
                     + ". The fingerprint metrics are searched by brute force (every query row against every "
                     + "fitted row), so 'auto' and 'brute' are the two accepted; the random ball cover ('rbc') "
                     + "carries the Minkowski family only, and 'kd_tree' / 'ball_tree' are not built")
     var radius = settings["radius"]
-    var value = Float64(py=py_call(b.float, radius))
+    var value = Float64(py=py_call(b[].t_float, radius))
     if not isfinite(value) or value <= 0:
         raise Error(head + "radius=" + _archive_builtin_repr(radius) + " is refused; it must be positive and "
                     + "finite")

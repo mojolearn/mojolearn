@@ -18,6 +18,7 @@ from bindings.params_metadata_native_door import _connected_plan, _resolved
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from providers.python.device_route_boundary_door import device_admit, device_route_clear
+from bindings.py_c_entry import c_entry_args
 
 
 def _constructor_plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -196,9 +197,7 @@ def _initialize(model: PythonObject, positional: PythonObject, keywords: PythonO
 
 def linear_constructor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 4:
-            raise Error("TypeError: native constructor expects model, positional arguments, keywords and context")
+        var args = c_entry_args(args_ptr, 4, "TypeError: native constructor expects model, positional arguments, keywords and context")
         var result = _initialize(args[0], args[1], args[2], args[3])
         return result.steal_data()
     except error:

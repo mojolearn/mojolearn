@@ -31,46 +31,18 @@ from survx.reads import (
     ReadWords, READ_AFT, R_M, R_P, R_NT, R_KIND, R_READ, R_EPS, R_LOGS, R_X, R_PARAMS, R_TIMES, R_DST, R_NPARAMS,
     R_NDST,
 )
+from survx.aft_run import aft_kind_check, aft_who, aft_location_name, aft_ancillary_name
 from survx.aft import (
     AftFit, aft_fit, aft_quantile_eps, aft_param_count, aft_read_back, RUN_AFT_FIT, FW_LEN, FW_OP, FW_KIND, FW_N,
     FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_PARAMS, FW_VAR, FW_GRAD, FW_MEAN, FW_STD,
-    FW_TIMELINE, FW_SCALARS, AFT_SCALARS, aft_has_scale, aft_ancillary_sign, AFT_WEIBULL, AFT_EXPONENTIAL,
-    AFT_LOGNORMAL, AFT_LOGLOGISTIC, AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD, AFT_PERCENTILE, AFT_EXPECTATION,
+    FW_TIMELINE, FW_SCALARS, AFT_SCALARS, aft_has_scale, aft_ancillary_sign,
+    AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD, AFT_PERCENTILE, AFT_EXPECTATION,
 )
 
 
-def _aft_who(kind: Int) -> String:
-    if kind == AFT_WEIBULL:
-        return "WeibullAFTFitter"
-    if kind == AFT_EXPONENTIAL:
-        return "ExponentialAFTFitter"
-    if kind == AFT_LOGNORMAL:
-        return "LogNormalAFTFitter"
-    return "LogLogisticAFTFitter"
-
-
-def _location_name(kind: Int) -> String:
-    """lifelines' name of the location parameter group."""
-    if kind == AFT_LOGNORMAL:
-        return "mu_"
-    if kind == AFT_LOGLOGISTIC:
-        return "alpha_"
-    return "lambda_"
-
-
-def _ancillary_name(kind: Int) -> String:
-    if kind == AFT_LOGNORMAL:
-        return "sigma_"
-    if kind == AFT_LOGLOGISTIC:
-        return "beta_"
-    return "rho_"
-
-
 def _kind(word: PythonObject, b: PythonObject) raises -> Int:
-    var kind = Int(py=py_call(b.int, word))
-    if kind < AFT_WEIBULL or kind > AFT_LOGLOGISTIC:
-        raise Error("RuntimeError: unknown accelerated failure time model " + String(kind))
-    return kind
+    """UNPACK: `int(word)`; RUN refuses an unknown kind."""
+    return aft_kind_check(Int(py=py_call(b.int, word)))
 
 
 def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -81,7 +53,7 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var b = mods.module("builtins")
     var model = args[0]
     var kind = _kind(args[1], b)
-    var who = _aft_who(kind)
+    var who = aft_who(kind)
     var device = survx_device(family_raw_get(model, "device"), "mojolearn." + who, context, b)
     var image = survx_image(device, context, who, b)
     var alpha = _alpha(family_raw_get(model, "alpha"), who, b)
@@ -253,12 +225,12 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     py_setattr(model, "summary", summary)
     # the parameter names, lifelines' (parameter, covariate) pairs; covariates are x0 .. x{p-1}
     var names = Python.list()
-    var loc = _location_name(kind)
+    var loc = aft_location_name(kind)
     for j in range(p):  # small-loop(p: covariate names)
         _ = py_call(names.append, Python.tuple(PythonObject(loc), PythonObject("x" + String(j))))
     _ = py_call(names.append, Python.tuple(PythonObject(loc), PythonObject("Intercept")))
     if aft_has_scale(kind):
-        _ = py_call(names.append, Python.tuple(PythonObject(_ancillary_name(kind)), PythonObject("Intercept")))
+        _ = py_call(names.append, Python.tuple(PythonObject(aft_ancillary_name(kind)), PythonObject("Intercept")))
     py_setattr(model, "param_names_", py_call(b.tuple, names))
     var ll = fit.loglik
     py_setattr(model, "log_likelihood_", PythonObject(ll))
@@ -291,7 +263,7 @@ def survx_aft_predict(args: PythonObject, context: PythonObject) raises -> Pytho
     var b = mods.module("builtins")
     var model = args[0]
     var kind = _kind(args[1], b)
-    var who = _aft_who(kind)
+    var who = aft_who(kind)
     var fitted = family_raw_get_or(model, "params_", PythonObject(None))
     if fitted is None:
         raise Error("ValueError: This " + who + " instance is not fitted yet. Call 'fit' first.")

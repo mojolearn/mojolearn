@@ -6,6 +6,7 @@
 # `qn_decision_function` / `gmm_sample` with the argument lists their
 # bindings document. Same entries, same inputs: the bits do not move.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_raw_attr_unpack import family_raw_has
@@ -48,13 +49,13 @@ struct QnScoreInput(Movable):
 
 
 def _qn_score_input(model: PythonObject, source: PythonObject, context: PythonObject) raises -> QnScoreInput:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var x = admit_family(source, 2, "X", context).array
     var n = Int(py=x.shape[0])
     var d = Int(py=x.shape[1])
     if d != Int(py=family_raw_get(model, "n_features_in_")):
         raise Error("mojolearn " + String(py_type(model).__name__) + " feature count differs from fit")
-    var intercept = Bool(py=py_call(b.bool, family_raw_get(model, "fit_intercept")))
+    var intercept = Bool(py=py_call(bt[].t_bool, family_raw_get(model, "fit_intercept")))
     return QnScoreInput(x, n, d, intercept)
 
 
@@ -104,7 +105,7 @@ def _class_count(classes: PythonObject) raises -> Int:
 def _gmm_sample(model: PythonObject, binding: PythonObject, n_samples: PythonObject,
                 context: PythonObject) raises -> PythonObject:
     """`GaussianMixture.sample(n_samples)`: (X, y)."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var operator = native_loaded_module("operator")
     if family_raw_get_or(model, "_ext", PythonObject(None)) is not None:
         raise Error("NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with "
@@ -121,7 +122,7 @@ def _gmm_sample(model: PythonObject, binding: PythonObject, n_samples: PythonObj
     if not seed_ok:
         raise Error("mojolearn GaussianMixture: sample needs random_state to be an int in "
                     + "[0, 2**64), got " + family_repr(seed) + "; it is the key of every draw (DEVIATION 2791)")
-    var n = Int(py=family_call(b.int, n_samples))
+    var n = Int(py=family_call(bt[].t_int, n_samples))
     var weights = family_raw_get(model, "weights_")
     var k = Int(py=weights.shape[0])
     var d = Int(py=family_raw_get(model, "n_features_in_"))
@@ -137,18 +138,18 @@ def _gmm_sample(model: PythonObject, binding: PythonObject, n_samples: PythonObj
     var fields = py_fields(model)
     var nk = svm_keys()
     var want = py_get(fields, nk[].k_numeric_mode, PythonObject(None))
-    if want is None or not Bool(py=py_call(b.bool, want)):
+    if want is None or not Bool(py=py_call(bt[].t_bool, want)):
         want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
     var getter = neural_descriptor_entry(binding, "mixture_numeric_mode", False)
     if getter is not None:
-        var got = Int(py=family_call(b.int, family_call(getter)))
+        var got = Int(py=family_call(bt[].t_int, family_call(getter)))
         var wanted = py_get(py_item(context, nk[].k_family_gmm_mode_codes), want, PythonObject(None))
         if (wanted is None or Int(py=wanted) != got) and not fast_answers_compiled_code(
                 want, py_item(context, nk[].k_family_gmm_mode_codes), got, MODE_FAMILY_MIXTURE):
             raise Error("RuntimeError: mojolearn GaussianMixture: numeric_mode=" + family_repr(want) + " was requested "
                         + "but " + String(py_item(py_fields(binding), nk[].k___name__)) + " reports compile-time mode code "
                         + String(got) + "; rebuild it with bash bindings/build_mixture.sh")
-    var converged = 1 if Bool(py=py_call(b.bool, family_raw_get(model, "converged_"))) else 0
+    var converged = 1 if Bool(py=py_call(bt[].t_bool, family_raw_get(model, "converged_"))) else 0
     # ORDER MATCHES bindings/_mojolearn_mixture.mojo::gmm_sample_binding:
     # weights, means, covariances, precisions_chol, log_det_chol, X out, y out;
     # k, d, n_iter, converged, lower_bound, n (0: no X is read);

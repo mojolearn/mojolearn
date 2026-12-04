@@ -17,9 +17,8 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.py_type_registry import py_type_absent, py_type_attach
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.sys.compile import is_defined
 from bindings.classical_family_door import classical_family_c
 from bindings.host_svr_native_door import host_svr_attribute_c
@@ -32,28 +31,6 @@ from bindings.gp_state_cache_boundary_unpack import GPPreparedState
 from bindings.gp_class_table_boundary_unpack import GPPreparedClassTable
 
 comptime RUNTIME_FAMILY_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_family_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime family host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_family_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_family_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime family host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_family_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_FAMILY_SABOTAGE)
 
 
 def register_SvrPreparedLease(mut module: PythonModuleBuilder) raises:
@@ -141,10 +118,10 @@ def build__mojolearn_runtime_family_host() -> PythonObject:
         module.def_py_c_function(classical_family_c, "family_native_call")
         module.def_py_c_function(host_svr_attribute_c, "host_svr_attribute_call")
         module.def_py_c_function(host_svc_attribute_c, "host_svc_attribute_call")
-        module.def_function[runtime_family_host_numeric_mode_binding]("runtime_family_host_numeric_mode")
-        module.def_function[runtime_family_host_vendor_binding]("runtime_family_host_vendor")
-        module.def_function[runtime_family_host_column_binding]("runtime_family_host_column")
-        module.def_function[runtime_family_host_sabotage_binding]("runtime_family_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_family_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_family_host_vendor")
+        module.def_function[entry_host_column]("runtime_family_host_column")
+        module.def_function[entry_flag[RUNTIME_FAMILY_SABOTAGE]]("runtime_family_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_family_host: ", error))

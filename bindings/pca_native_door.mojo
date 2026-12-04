@@ -3,15 +3,16 @@
 from std.python import Python, PythonObject
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import (
+    native_error_raise_ctx, ERR_PENDING, ERR_NOT_FITTED_CTX, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_IMPORT, ERR_ATTRIBUTE,
+    ERR_RUNTIME,
+)
+from bindings.py_c_entry import c_entry_args
 from bindings.py_balanced import py_call, py_get, py_type
 from bindings.sequential_admission_door import sequential_admit_value
 from providers.python.linear_metadata_boundary_door import classical_is_fitted
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.pca_metadata_unpack import pca_dictionary, pca_fields, pca_entries
 from bindings.pca_metadata_pack import pca_initialize, pca_get_params, pca_set_params
 from bindings.pca_fit_native_door import pca_fit_operation
@@ -25,6 +26,11 @@ from bindings.pca_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
+
+#: The classes pca_c's ladder raised before the B3 conversion (bindings/py_error_raise.mojo): a pending caller
+#: exception restored; NotFittedError as the context's class (args item 3); these; else ValueError.
+comptime _PCA_ERRORS = (ERR_PENDING | ERR_NOT_FITTED_CTX | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_IMPORT | ERR_ATTRIBUTE
+                        | ERR_RUNTIME)
 
 
 def _pca_admitted(b: PythonObject, model: PythonObject, loading: Bool, context: PythonObject) raises -> Bool:
@@ -48,9 +54,8 @@ def _pca_admitted(b: PythonObject, model: PythonObject, loading: Bool, context: 
 
 def pca_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 4:
-            raise Error("TypeError: pca_native_call requires model, operation, arguments and connected context")
+        var call = c_entry_args(args_ptr, 4,
+                                "TypeError: pca_native_call requires model, operation, arguments and connected context")
         var model = call[0]
         var b = native_loaded_module("builtins")
         if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:
@@ -107,25 +112,4 @@ def pca_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
                 raise Error("unknown private PCA operation")
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("NotFittedError:"):
-            try:
-                ref cpy = Python().cpython()
-                var context = cpy.PyTuple_GetItem(args_ptr, 3)
-                var cls = causal_borrowed_item(context, "active_not_fitted_class")
-                var message = String(error)
-                return causal_set_exception(Error(String(message[byte=16:])), cls)
-            except nested:
-                return raise_python_exception(nested)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise_ctx(error, _PCA_ERRORS, args_ptr, 3)

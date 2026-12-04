@@ -155,6 +155,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from core.archive_entry_table import archive_export_family, archive_ref, archive_resident_export
 from core.parallel_entry_table import ParallelEntryKey
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.classical_attributes_door import _type_mro
@@ -339,7 +340,7 @@ def _schema_value(fields: PythonObject, path: PythonObject, name: String) raises
 
 def _schema_shown(fields: PythonObject, msg: PythonObject, shown: PythonObject, name: String) raises -> PythonObject:
     """`msg` with {0}, {1}, ... replaced by repr() of the fields `shown` names."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var text = String(msg)
     for i in range(len(shown)):  # driver-loop: over the fixed fields one refusal message names
         var shown_value = _schema_value(fields, shown[i], name)
@@ -380,11 +381,11 @@ def _schema_list(value: PythonObject, label: String) raises -> PythonObject:
 def _schema_int(value: PythonObject, label: String, context: PythonObject) raises -> Int:
     """int(value) for the builtin numbers a fitted field holds (a float
     truncates toward zero, as int() does)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     host_inference_scalar(value, context)
     if value is None:
         raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType' (" + label + ")")
-    if py_type(value) is b.float:
+    if py_type(value) is b[].t_float:
         return Int(Float64(py=value))
     return Int(py=value)
 
@@ -634,12 +635,12 @@ def _schema_shaped(raw: PythonObject, dtype: String, shape: PythonObject, contex
 def _schema_text_member(value: PythonObject, lower: Bool) raises -> PythonObject:
     """str(value) for a builtin scalar; refuses a value whose str would run
     Python code."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     var text = PythonObject(None)
-    if cls is b.str:
+    if cls is b[].t_str:
         text = value
-    elif value is None or cls is b.bool or cls is b.int or cls is b.float:
+    elif value is None or cls is b[].t_bool or cls is b[].t_int or cls is b[].t_float:
         text = PythonObject(_archive_builtin_repr(value))
     else:
         raise Error("TypeError: a saved name field must be a str")
@@ -874,7 +875,7 @@ def _schema_kernel(model_fields: PythonObject, step: PythonObject, values: Pytho
                    context: PythonObject) raises:
     """The four kernel members of a "kernel" step, as `_kernel_arrays` and
     GaussianProcessRegressor.save packed them with Array.from_list."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nodes = _schema_kernel_snapshot(_schema_value(model_fields, step[1], name), step[2], context)
     var dtype = String(step[3])
     var code = _store_code(dtype)
@@ -884,11 +885,11 @@ def _schema_kernel(model_fields: PythonObject, step: PythonObject, values: Pytho
     var scales = Python.list()
     for i in range(len(nodes)):  # driver-loop: over the kernel's postfix nodes
         var node = nodes[i]
-        _ = py_call(kinds.append, py_call(b.int, node[0]))
-        _ = py_call(params.append, py_call(b.float, node[1]))
+        _ = py_call(kinds.append, py_call(b[].t_int, node[0]))
+        _ = py_call(params.append, py_call(b[].t_float, node[1]))
         _ = py_call(lengths.append, len(node[2]))
         for j in range(len(node[2])):  # driver-loop: over one node's length scales
-            _ = py_call(scales.append, py_call(b.float, node[2][j]))
+            _ = py_call(scales.append, py_call(b[].t_float, node[2][j]))
     if len(scales) == 0:
         _ = py_call(scales.append, PythonObject(Float64(1.0)))
     py_setitem(values, step[4], _schema_label_store(kinds, "i", "<i4", context))
@@ -901,8 +902,8 @@ def _schema_elements(fields: PythonObject, field: PythonObject, attr: PythonObje
                      name: String) raises -> PythonObject:
     """`attr` of every element of the list field `field`, from each
     element's instance dictionary."""
-    var b = native_loaded_module("builtins")
-    var items = py_call(b.list, _schema_value(fields, field, name))
+    var b = builtin_types()
+    var items = py_call(b[].t_list, _schema_value(fields, field, name))
     var result = Python.list()
     for i in range(len(items)):  # driver-loop: over a fitted model's sub-model list
         var own = py_fields(items[i])
@@ -939,12 +940,12 @@ def _schema_stack(fields: PythonObject, step: PythonObject, name: String,
 def _schema_each(fields: PythonObject, step: PythonObject, name: String,
                  context: PythonObject) raises -> PythonObject:
     """`Array.from_list([int|float(e.attr) for e in field], dtype)`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var parts = _schema_elements(fields, step[2], step[3], name)
     var dtype = String(step[4])
     var packed = Python.list()
     for i in range(len(parts)):  # driver-loop: over a fitted model's sub-model list
-        _ = py_call(packed.append, py_call(b.float if dtype == "<f8" else b.int, parts[i]))
+        _ = py_call(packed.append, py_call(b[].t_float if dtype == "<f8" else b[].t_int, parts[i]))
     return _schema_label_store(packed, _store_code(dtype), dtype, context)
 
 

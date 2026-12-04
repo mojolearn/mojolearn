@@ -25,13 +25,12 @@ from std.os import abort
 from std.sys.compile import is_defined
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.parallel_ivf_entry_device import (
     ivf_finalize_distances_device_run, ivf_flat_index_export_device_run, publish_parallel_ivf_device,
 )
 from bindings.py_balanced import py_setattr
 from ivf.ops_entry_device import publish_ivf_ops_device
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 from bindings.ivf_index_arrays_unpack import (
     ivf_arrays_extent,
     ivf_build_extents,
@@ -52,16 +51,6 @@ from bindings.ivf_device_run import (
     ivf_flat_build_resident_run,
     ivf_flat_build_run,
 )
-
-
-def ivf_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def ivf_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # TOMBSTONE: ivf_flat_build_and_search (dead native entry: the retired one-call door; IVFIndex fits and searches through ivf_flat_build / ivf_flat_search) deleted 2026-10-26 by e760c256b; code recoverable at a88745022.
@@ -240,11 +229,11 @@ def build__mojolearn_ivf() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_ivf")
-        m.def_function[ivf_vendor_binding]("ivf_vendor")
+        m.def_function[entry_vendor]("ivf_vendor")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[ivf_numeric_mode_binding]("ivf_numeric_mode")
+        m.def_function[entry_numeric_mode]("ivf_numeric_mode")
         # TOMBSTONE: MOJOLEARN_IVF_FAST_BALANCED_TASKS (never measured, deleted) deleted 2026-11-09 by 0c3399062b; code
         # recoverable at f59d913b0b (with its MOJOLEARN_IVF_FAST_BALANCED_AUDIT export ivf_fast_balanced_hits).
         # Restore: git apply experiments/removed/MOJOLEARN_IVF_FAST_BALANCED_TASKS.patch

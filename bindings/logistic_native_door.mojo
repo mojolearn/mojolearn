@@ -22,11 +22,13 @@
 # The device. `device=None | "gpu" | "cpu"` is read once into the estimator's
 # route owner; every operation below calls through `routed.route`. No
 # operation tests the device, builds a mode word or reads an entry table.
+from bindings.py_error_raise import (
+    native_error_raise, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_KEY, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
+)
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from bindings.causal_exception_unpack import causal_set_exception
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
@@ -97,6 +99,9 @@ from bindings.py_balanced import py_item
 
 
 
+
+#: The classes logistic_c raised through its ladder (besides NotFittedError, ZeroDivisionError, OverflowError).
+comptime _LOGISTIC_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_KEY | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
 
 def host_logistic_score_predict(model: PythonObject, source: PythonObject,
                                 error_context: PythonObject) raises -> PythonObject:
@@ -719,8 +724,6 @@ def logistic_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
         result = _predict_result(result, context) if operation == LOGISTIC_OPN_PREDICT else _public_result(result, context)
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
         if String(error).startswith("NotFittedError:"):
             try:
                 var call = PythonObject(from_borrowed=args_ptr)
@@ -729,20 +732,10 @@ def logistic_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
                 return causal_set_exception(error_without_class(error, "NotFittedError"), cls._obj_ptr)
             except nested:
                 return raise_python_exception(nested)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("KeyError:"):
-            return raise_python_exception(error_without_class(error, "KeyError"), ExceptionType("PyExc_KeyError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
+        # The two classes the shared ladder does not name, then the one ladder (bindings/py_error_raise.mojo) with
+        # the classes this entry's own ladder raised; every other prefix is ValueError, as before.
         if String(error).startswith("ZeroDivisionError:"):
             return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
         if String(error).startswith("OverflowError:"):
             return raise_python_exception(error_without_class(error, "OverflowError"), ExceptionType("PyExc_OverflowError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, _LOGISTIC_ERRORS)

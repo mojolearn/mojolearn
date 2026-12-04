@@ -20,6 +20,7 @@ on reinitialization and when the model is collected."""
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.mode_metadata_native_door import _fields
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.trees_public_inputs_door import trees_table, trees_call, trees_address, trees_reshape
@@ -59,34 +60,34 @@ def _imp_entry(table: PythonObject, name: String) raises -> PythonObject:
 
 
 def _bool(value: PythonObject, name: String) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.bool:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_bool:
         raise Error("TypeError: " + _NAME + "." + name + " must be True or False")
     return Bool(py=value)
 
 
 def _exact_int(value: PythonObject, name: String) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.int:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_int:
         raise Error("TypeError: " + _NAME + "." + name + " must be an int")
     return Int(py=value)
 
 
 def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (model_file, model_str, format, numeric_mode, device)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var model_file = args[0]
     var model_str = args[1]
     var fmt = args[2]
     if (model_file is None) == (model_str is None):
         raise Error("TypeError: " + _NAME + " takes exactly one of model_file and model_str")
     var source = model_file if model_file is not None else model_str
-    if py_type(source) is not b.str:
+    if py_type(source) is not b[].t_str:
         if model_file is not None:
             raise Error("TypeError: " + _NAME + " model_file must be a str path (pass os.fspath(path))")
         raise Error("TypeError: " + _NAME + " model_str must be a str (decode bytes first; UBJSON and binary"
                     " models are not read)")
-    if py_type(fmt) is not b.str:
+    if py_type(fmt) is not b[].t_str:
         raise Error("TypeError: " + _NAME + " format must be a str")
     var fs = String(py=fmt)
     var code = IMP_FORMAT_AUTO
@@ -205,7 +206,7 @@ def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, l
     bias the last column; interactions (n, [k,] d + 1, d + 1), the bias the last row and column, the expected value
     in its corner. LightGBM basic.py:4867 (pred_contrib): (n, k (d + 1)), each output's block ending in its bias.
     One prepared explainer per call (its parents, slots and expected value), released before returning."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var owner = held.downcast_value_ptr[TreeShapOwner]()
     var state = owner[].state
     if _bool(args[14], "training"):
@@ -213,7 +214,7 @@ def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, l
                     " predict in inference mode")
     var strict = _bool(args[13], "strict_shape")
     var missing = args[7]
-    if py_type(missing) is not b.float and py_type(missing) is not b.int:
+    if py_type(missing) is not b[].t_float and py_type(missing) is not b[].t_int:
         raise Error("TypeError: " + _NAME + ".predict missing must be a float")
     var mv = Float64(py=missing)
     if mv == mv:
@@ -285,7 +286,7 @@ def _predict(held: PythonObject, args: PythonObject, context: PythonObject) rais
     start_iteration, num_iteration, missing, pred_contribs,
     pred_interactions, approx_contribs, pred_contrib, validate_features,
     strict_shape, training)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var owner = held.downcast_value_ptr[TreeShapOwner]()
     var state = owner[].state
     var margin = _bool(args[1], "output_margin") or _bool(args[4], "raw_score")
@@ -312,7 +313,7 @@ def _predict(held: PythonObject, args: PythonObject, context: PythonObject) rais
         raise Error("NotImplementedError: " + _NAME + ".predict(pred_leaf=True, strict_shape=True) is not supported")
     var lightgbm = Int(py=state[8]) == IMP_FORMAT_LIGHTGBM
     var missing = args[7]
-    if py_type(missing) is not b.float and py_type(missing) is not b.int:
+    if py_type(missing) is not b[].t_float and py_type(missing) is not b[].t_int:
         raise Error("TypeError: " + _NAME + ".predict missing must be a float")
     var mv = Float64(py=missing)
     var missing_set = mv == mv
@@ -360,7 +361,7 @@ def trees_import_operation(model: PythonObject, operation: Int, args: PythonObje
         if args[4] is not None and device.host_beside:
             var nk = trees_keys()
             var mode = args[3] if args[3] is not None else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-            if py_type(mode) is native_loaded_module("builtins").str and String(py=mode) == "fast":
+            if py_type(mode) is builtin_types()[].t_str and String(py=mode) == "fast":
                 device_cpu_fast()
             run = trees_cpu_context(context)
         return _construct(fields, args, run)

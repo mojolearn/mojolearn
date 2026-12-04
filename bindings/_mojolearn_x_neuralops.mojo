@@ -19,8 +19,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.neuralops_door import (
     x_neuralops_prepare, x_neuralops_finish, x_neuralops_python_error, x_neuralops_run_elsewhere,
 )
@@ -63,14 +62,6 @@ def x_neuralops_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObj
         return x_neuralops_python_error(error)
 
 
-def x_neuralops_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_neuralops_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_neuralops.mojo (the per-binding build,
 # the per-binding build (`tools/merged_bindings.py entry`)) and in the merged roots tools/merged_bindings.py writes from
 # bindings/merged_groups.json.
@@ -81,8 +72,8 @@ def build__mojolearn_x_neuralops() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_neuralops_c, "x_neuralops_call")
         m.def_function[x_neuralops_run_binding]("x_neuralops_run")
-        m.def_function[x_neuralops_numeric_mode_binding]("x_neuralops_numeric_mode")
-        m.def_function[x_neuralops_vendor_binding]("x_neuralops_vendor")
+        m.def_function[entry_numeric_mode]("x_neuralops_numeric_mode")
+        m.def_function[entry_vendor]("x_neuralops_vendor")
         var published = m.finalize()
         register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)
         return published

@@ -18,8 +18,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.pde_door import x_pde_prepare, x_pde_finish, x_pde_python_error, x_pde_run_elsewhere
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
@@ -59,31 +58,6 @@ def x_pde_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr
         return x_pde_python_error(error)
 
 
-def x_pde_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_pde_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_pde_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_pde host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_pde_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(PDE_HOST_SABOTAGE)
-
-
-def x_pde_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_pde_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_pde_host.mojo (the per-binding
 # build, the per-binding build (`tools/merged_bindings.py entry`)) and in the merged roots tools/merged_bindings.py writes from
 # bindings/merged_groups.json.
@@ -91,17 +65,17 @@ def build__mojolearn_x_pde_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_pde_host")
-        m.def_function[x_pde_host_numeric_mode_binding]("x_pde_host_numeric_mode")
-        m.def_function[x_pde_host_vendor_binding]("x_pde_host_vendor")
-        m.def_function[x_pde_host_column_binding]("x_pde_host_column")
-        m.def_function[x_pde_host_sabotage_binding]("x_pde_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_pde_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_pde_host_vendor")
+        m.def_function[entry_host_column]("x_pde_host_column")
+        m.def_function[entry_flag[PDE_HOST_SABOTAGE]]("x_pde_host_sabotage")
         # the borrowed-buffer pin type the door allocates for a foreign exporter (a NumPy input), once per process
         # (bindings/admitted_input_unpack.mojo `register_admitted_buffer_pin`)
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_pde_c, "x_pde_call")
         m.def_function[x_pde_run_binding]("x_pde_run")
-        m.def_function[x_pde_numeric_mode_binding]("x_pde_numeric_mode")
-        m.def_function[x_pde_vendor_binding]("x_pde_vendor")
+        m.def_function[entry_numeric_mode]("x_pde_numeric_mode")
+        m.def_function[entry_host_vendor]("x_pde_vendor")
         var published = m.finalize()
         register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)
         return published

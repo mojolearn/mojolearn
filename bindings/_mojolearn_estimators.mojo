@@ -41,11 +41,10 @@ from std.math import isfinite
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_device_binding
 from core.py2mojo_linear import py2mojo_linear_flags
 
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 
 from glm.linear_route_controls import RIDGE_FAST_RESIDENT
 
@@ -341,27 +340,6 @@ def qn_proba_binding(
 # owner). The CPU binding keeps its own exports. Recoverable at af2d8329e6.
 
 
-def estimators_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL. The same shape as `svm_numeric_mode`. This
-    binding had no read-back until 2026-09-10, so
-    `NumericModeMixin.numeric_mode_used()` fell through to the module path
-    hint, which for the FAST tier is the package directory itself and read
-    back as the word 'mojolearn' rather than a tier."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def estimators_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def py2mojo_rows_binding(mode: PythonObject, src_addr: PythonObject, dst_addr: PythonObject,
                          params: PythonObject) raises -> PythonObject:
     """lane/apple-fast-py2mojo-linear: per-row probability glue on the
@@ -387,8 +365,8 @@ def build__mojolearn_estimators() -> PythonObject:
         m.def_function[device_plan_log_binding]("device_plan_log")
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-        m.def_function[estimators_vendor_binding]("estimators_vendor")
-        m.def_function[estimators_numeric_mode_binding]("estimators_numeric_mode")
+        m.def_function[entry_vendor]("estimators_vendor")
+        m.def_function[entry_numeric_mode]("estimators_numeric_mode")
         m.def_function[py2mojo_rows_binding]("py2mojo_rows")
         m.def_function[py2mojo_linear_flags_binding]("py2mojo_linear_flags")
         # TOMBSTONE: estimators_py2mojo_cluster, pca_rank_finish, pca_fast_pool_on (dead native entries: constant probes nothing reads; pca_rank_finish runs inside the PCA owners) deleted 2026-10-26 by 65f812332; code recoverable at a88745022.

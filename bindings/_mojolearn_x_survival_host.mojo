@@ -22,37 +22,14 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag, entry_numeric_mode
 from std.sys.compile import is_defined
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.python import Python
 from std.python._cpython import GILReleased
 from bindings.survival_family_door import x_survival_c
 from survival.run import run_host
 
 comptime X_SURVIVAL_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def x_survival_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "survival host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_survival_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def x_survival_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "survival host requires MOJOLEARN_COLUMN_CPU (bindings/build_x_survival_host.sh passes it)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_survival_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_SURVIVAL_HOST_SABOTAGE)
 
 
 def x_survival_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
@@ -70,10 +47,6 @@ def x_survival_run_binding(words: PythonObject, count: PythonObject) raises -> P
     return PythonObject(None)
 
 
-def x_survival_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_survival_host.mojo (the per-binding
 # build) and in the merged root tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_x_survival_host() -> PythonObject:
@@ -81,13 +54,13 @@ def build__mojolearn_x_survival_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_x_survival_host")
         module.def_py_c_function(x_survival_c, "x_survival_call")
-        module.def_function[x_survival_host_numeric_mode_binding]("x_survival_host_numeric_mode")
-        module.def_function[x_survival_host_vendor_binding]("x_survival_host_vendor")
-        module.def_function[x_survival_host_column_binding]("x_survival_host_column")
-        module.def_function[x_survival_host_sabotage_binding]("x_survival_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("x_survival_host_numeric_mode")
+        module.def_function[entry_host_vendor]("x_survival_host_vendor")
+        module.def_function[entry_host_column]("x_survival_host_column")
+        module.def_function[entry_flag[X_SURVIVAL_HOST_SABOTAGE]]("x_survival_host_sabotage")
         module.def_function[x_survival_run_binding]("x_survival_run")
-        module.def_function[x_survival_numeric_mode_binding]("x_survival_numeric_mode")
-        module.def_function[x_survival_host_vendor_binding]("x_survival_vendor")
+        module.def_function[entry_numeric_mode]("x_survival_numeric_mode")
+        module.def_function[entry_host_vendor]("x_survival_vendor")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_x_survival_host: ", error))

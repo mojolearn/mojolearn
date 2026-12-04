@@ -15,7 +15,7 @@ The same kernels in the same order, so the score keeps its bits.
 from core.device_route import device_mode_word
 from bindings.labels_descriptor_boundary_door import labels_scope
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_contains
 from std.python._cpython import GILReleased
 from core.metrics_entry_table import MetricsEntryKey, MR_R2, MR_R2_WEIGHTED
@@ -75,10 +75,10 @@ def _metrics_key(route: XseqRoute) raises -> MetricsEntryKey:
     """The metrics image of the estimator's route (its device and numeric
     mode), as its native R^2 table key (the bridge records it at import),
     checked against its compiled mode."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if route.metrics is None:
         raise Error("ImportError: device='cpu' is not connected in this installation")
-    if py_type(route.metrics) is b.str:
+    if py_type(route.metrics) is bt[].t_str:
         raise Error("ImportError: " + String(py=route.metrics))
     # The compiled-mode word the bridge read once at import replaced the
     # per-call `metrics_numeric_mode` Python call (lane calltable-xseq).

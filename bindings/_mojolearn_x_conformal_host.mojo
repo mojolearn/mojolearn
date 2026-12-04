@@ -24,35 +24,12 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bindings.conformal_family_door import x_conformal_c
 from conformal.run import run_host
 
 comptime X_CONFORMAL_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def x_conformal_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "conformal host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_conformal_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def x_conformal_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "conformal host requires MOJOLEARN_COLUMN_CPU (bindings/build_x_conformal_host.sh passes it)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_conformal_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_CONFORMAL_HOST_SABOTAGE)
 
 
 def x_conformal_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
@@ -78,14 +55,14 @@ def build__mojolearn_x_conformal_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_x_conformal_host")
         module.def_py_c_function(x_conformal_c, "x_conformal_call")
-        module.def_function[x_conformal_host_numeric_mode_binding]("x_conformal_host_numeric_mode")
-        module.def_function[x_conformal_host_vendor_binding]("x_conformal_host_vendor")
-        module.def_function[x_conformal_host_column_binding]("x_conformal_host_column")
-        module.def_function[x_conformal_host_sabotage_binding]("x_conformal_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("x_conformal_host_numeric_mode")
+        module.def_function[entry_host_vendor]("x_conformal_host_vendor")
+        module.def_function[entry_host_column]("x_conformal_host_column")
+        module.def_function[entry_flag[X_CONFORMAL_HOST_SABOTAGE]]("x_conformal_host_sabotage")
         # the GPU binding's names, the host column behind them
         module.def_function[x_conformal_run_binding]("x_conformal_run")
-        module.def_function[x_conformal_host_numeric_mode_binding]("x_conformal_numeric_mode")
-        module.def_function[x_conformal_host_vendor_binding]("x_conformal_vendor")
+        module.def_function[entry_host_numeric_mode]("x_conformal_numeric_mode")
+        module.def_function[entry_host_vendor]("x_conformal_vendor")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_x_conformal_host: ", error))

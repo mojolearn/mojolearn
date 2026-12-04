@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native owner of the existing Sequential model-description interface."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_loaded_module_door import NativeModules
 from std.python._cpython import PyObjectPtr
@@ -234,10 +235,10 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             var device = torch_to_device(mods, args[0], args[1], "Sequential")
             result = model
             if device is not None:
-                var b = native_loaded_module("builtins")
+                var bt = builtin_types()
                 var fields = sequential_fields(model)
                 var held = py_item(fields, nk[].k_device)
-                if not (held is not None and py_type(held) is b.str and py_type(device) is b.str
+                if not (held is not None and py_type(held) is bt[].t_str and py_type(device) is bt[].t_str
                         and String(held) == String(device)):
                     sequential_device_admit(device, context)
                     _ = bump_model_generation(model)

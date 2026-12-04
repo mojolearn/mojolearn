@@ -17,34 +17,11 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from optimize.host.native import OPTIMIZE_NATIVE_TABLE
 from optimize.host.host import OPTIMIZE_HOST_SABOTAGE
 from bindings.optimize_door import x_optimize_c
-
-
-def x_optimize_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "x_optimize host: this binding builds the IDENTICAL column only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_optimize_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_optimize_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_optimize host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_optimize_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary was built with -D MOJOLEARN_HOST_SABOTAGE=1 (the gate's negative control)."""
-    return PythonObject(OPTIMIZE_HOST_SABOTAGE)
 
 
 def x_optimize_native_api_v1_binding() raises -> PythonObject:
@@ -59,12 +36,12 @@ def build__mojolearn_x_optimize_host() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_optimize_host")
         m.def_py_c_function(x_optimize_c, "x_optimize_call")
-        m.def_function[x_optimize_host_numeric_mode_binding]("x_optimize_host_numeric_mode")
-        m.def_function[x_optimize_host_vendor_binding]("x_optimize_host_vendor")
-        m.def_function[x_optimize_host_column_binding]("x_optimize_host_column")
-        m.def_function[x_optimize_host_sabotage_binding]("x_optimize_host_sabotage")
-        m.def_function[x_optimize_host_numeric_mode_binding]("x_optimize_numeric_mode")
-        m.def_function[x_optimize_host_vendor_binding]("x_optimize_vendor")
+        m.def_function[entry_host_numeric_mode]("x_optimize_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_optimize_host_vendor")
+        m.def_function[entry_host_column]("x_optimize_host_column")
+        m.def_function[entry_flag[OPTIMIZE_HOST_SABOTAGE]]("x_optimize_host_sabotage")
+        m.def_function[entry_host_numeric_mode]("x_optimize_numeric_mode")
+        m.def_function[entry_host_vendor]("x_optimize_vendor")
         m.def_function[x_optimize_native_api_v1_binding]("optimize_native_api_v1")
         return m.finalize()
     except e:

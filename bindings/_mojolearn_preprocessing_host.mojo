@@ -29,6 +29,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call as _balanced_call, py_type as _py_type
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from core.shared_slot import SharedSlot
 from core.scaler_native_api import ScalerProviderAPI
 from preprocessing.scaler_native_host import ScalerHostKernels
@@ -40,7 +41,6 @@ from core.select_member import select_member_publish
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from core.hostptr import copy_f32, f32_ptr, read_f32
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from preprocessing.host.scaler_oracle import (
     SCALER_ORACLE_HOST_SABOTAGE,
@@ -71,26 +71,6 @@ def _index(value: PythonObject) raises -> Int:
     return Int(py=_balanced_call(operator_module.index, value))
 
 
-def preprocessing_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def preprocessing_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def preprocessing_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_preprocessing_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "preprocessing host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_preprocessing_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `preprocessing_host_detected_column` read-back, for the reason
 # 8d16ce2f removed it from the forest and byte LM host bindings: the
 # detected column folds to the GPU of the machine that ran the build, so
@@ -98,23 +78,7 @@ def preprocessing_host_column_binding() raises -> PythonObject:
 # above is the check.
 
 
-def preprocessing_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary was built with -D MOJOLEARN_HOST_SABOTAGE=1 (the
-    gate's negative control): the slab tree's chunk boundaries shifted by
-    one value and the min-max offset's subtraction turned into an
-    addition; refused outside the gate as one set."""
-    return PythonObject(SCALER_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def preprocessing_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def preprocessing_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
 
 
 def minmax_fit_binding(x_addr: PythonObject, out_addr: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -241,16 +205,16 @@ def build__mojolearn_preprocessing_host() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_preprocessing_host")
         m.def_function[scaler_native_api_v1_binding]("scaler_native_api_v1")
-        m.def_function[preprocessing_host_numeric_mode_binding]("preprocessing_host_numeric_mode")
-        m.def_function[preprocessing_host_vendor_binding]("preprocessing_host_vendor")
-        m.def_function[preprocessing_host_column_binding]("preprocessing_host_column")
-        m.def_function[preprocessing_host_sabotage_binding]("preprocessing_host_sabotage")
+        m.def_function[entry_numeric_mode]("preprocessing_host_numeric_mode")
+        m.def_function[entry_host_vendor]("preprocessing_host_vendor")
+        m.def_function[entry_host_column]("preprocessing_host_column")
+        m.def_function[entry_flag[SCALER_ORACLE_HOST_SABOTAGE]]("preprocessing_host_sabotage")
         m.def_function[standard_fit_binding]("standard_fit")
         m.def_function[standard_transform_binding]("standard_transform")
         m.def_function[minmax_fit_binding]("minmax_fit")
         m.def_function[minmax_transform_binding]("minmax_transform")
-        m.def_function[preprocessing_numeric_mode_binding]("preprocessing_numeric_mode")
-        m.def_function[preprocessing_vendor_binding]("preprocessing_vendor")
+        m.def_function[entry_numeric_mode]("preprocessing_numeric_mode")
+        m.def_function[entry_host_vendor]("preprocessing_vendor")
         var published_module = m.finalize()
         publish_scaler_table_host()
         return published_module

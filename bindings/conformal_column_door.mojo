@@ -16,10 +16,10 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.py_attr import py_attr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.conformal_unpack import conf_device_admit
 from conformal.request import ConfReq
 from conformal.run import run_host
+from bindings.py_scalars import builtin_types
 
 
 def conf_image(word: PythonObject, who: String, context: PythonObject) raises -> PythonObject:
@@ -30,7 +30,7 @@ def conf_image(word: PythonObject, who: String, context: PythonObject) raises ->
     var image = py_get(context, PythonObject("conformal_gpu_image"), PythonObject(None))
     if image is None:
         return image
-    if py_type(image) is native_loaded_module("builtins").str:
+    if py_type(image) is builtin_types()[].t_str:
         raise Error("ImportError: " + who + " needs the compiled GPU binding _mojolearn_x_conformal: "
                     + String(image))
     return image

@@ -10,6 +10,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_column, entry_numeric_mode, entry_host_vendor, entry_flag
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from providers.python.x_ann_abi_pyapi_unpack import a_int, p_int, ptr_f32, ptr_i32, py_int_list
 from x_ann.host.ivf_pq_host import X_ANN_HOST_SABOTAGE, refine_host
@@ -26,7 +27,6 @@ from x_ann.ops_entry_host import (
 from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_ann import ann_ops_publish
 from bindings.py_balanced import py_setattr
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from core.host_finite_scan import host_finite_status
 
 
@@ -222,23 +222,6 @@ def ivf_rabitq_search_binding(addrs: PythonObject, params: PythonObject) raises 
 # Restore: git apply experiments/removed/dead_entries_x_ann.patch
 
 
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_ann host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_ANN_HOST_SABOTAGE)
-
-
 def _publish_ann_ops(module: PythonObject) raises:
     # The CPU column of the ANN operations table
     # (core/neighbors_entry_table_ann.mojo): the ANN search and TSNE owners
@@ -270,12 +253,12 @@ def build__mojolearn_x_ann_host() -> PythonObject:
         # Restore: git apply experiments/removed/dead_entries_x_ann.patch
         m.def_function[ivf_rabitq_build_binding]("x_ann_ivf_rabitq_build")
         m.def_function[ivf_rabitq_search_binding]("x_ann_ivf_rabitq_search")
-        m.def_function[numeric_mode_binding]("x_ann_numeric_mode")
-        m.def_function[vendor_binding]("x_ann_vendor")
-        m.def_function[numeric_mode_binding]("x_ann_host_numeric_mode")
-        m.def_function[vendor_binding]("x_ann_host_vendor")
-        m.def_function[host_column_binding]("x_ann_host_column")
-        m.def_function[host_sabotage_binding]("x_ann_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_ann_numeric_mode")
+        m.def_function[entry_host_vendor]("x_ann_vendor")
+        m.def_function[entry_numeric_mode]("x_ann_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_ann_host_vendor")
+        m.def_function[entry_host_column]("x_ann_host_column")
+        m.def_function[entry_flag[X_ANN_HOST_SABOTAGE]]("x_ann_host_sabotage")
         var published_module = m.finalize()
         _publish_ann_ops(published_module)
         return published_module

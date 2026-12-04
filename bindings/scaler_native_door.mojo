@@ -7,8 +7,9 @@ from std.memory import unsafe_memcpy
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_scalars import builtin_types, BuiltinTypes
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_IMPORT, ERR_RUNTIME
+from bindings.scaler_native_run import scaler_mode_code, scaler_host_refuse
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
@@ -37,8 +38,12 @@ from bindings.scaler_route_unpack import (
     ScalerHeld, SCALER_CAP_TRANSPORT, SCALER_CAP_KERNEL, SCALER_CAP_KERNEL_DIRECT, SCALER_CAP_STANDARD_FIT,
 )
 from bindings.py_balanced import py_item
+from bindings.py_c_entry import c_entry_args
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _TYPES = UnsafePointer[BuiltinTypes, MutUntrackedOrigin]
+#: The classes StandardScaler.fit's C entry raises (its ladder before the conversion: these, else ValueError).
+comptime _SCALER_FIT_ERRORS = ERR_TYPE | ERR_IMPORT | ERR_RUNTIME
 
 
 def _ptr(value: PythonObject) raises -> F32P:
@@ -248,9 +253,32 @@ def scaler_standard_publish(fields: PythonObject, fit: ScalerStandardFit, d: Int
     py_setitem(fields, nk[].k_with_std_, with_std)
 
 
+def scaler_answered_mode(requested: PythonObject, bt: _TYPES) raises -> PythonObject:
+    """UNPACK a requested mode word (a str, stripped and lower-cased) and answer it under MODE_FAMILY_SCALER; RUN
+    `scaler_mode_code` refuses any word but fast or identical. The one copy of what StandardScaler's fit and
+    partial_fit, its `_mode`, MinMaxScaler's configuration and MaxAbsScaler/RobustScaler (`scaler_requested_mode`)
+    each wrote; once per operation, in no loop."""
+    if py_type(requested) is not bt[].t_str:
+        raise Error("numeric_mode must be fast, identical or None")
+    var mode = py_call(py_call(requested.strip).lower)
+    var mode_word = String(mode)
+    _ = scaler_mode_code(mode_word)
+    answer_mode_object(mode, mode_word, MODE_FAMILY_SCALER)
+    return mode
+
+
+def scaler_forget_fitted(fields: PythonObject, bt: _TYPES) raises:
+    """A refit forgets every fitted attribute (a name ending in `_`) before X is read, through the native dict
+    operations only (never a model hook). The one copy of the four refit loops of StandardScaler's and
+    MinMaxScaler's fit and fit_transform."""
+    var names = py_call(bt[].t_list, fields)
+    for i in range(len(names)):  # driver-loop: over the fitted attribute names being invalidated
+        if String(names[i]).endswith("_"):
+            _ = py_call(fields.pop, names[i])
+
+
 def _bool(value: PythonObject, context: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.bool:
+    if py_type(value) is not builtin_types()[].t_bool:
         var nk = scaler_keys()
         var numpy = py_get(context, nk[].k_bool_types)
         if numpy is None or py_type(value) is not numpy[1]:
@@ -283,10 +311,9 @@ struct ScalerFitInput(Movable):
 def scaler_fit_entries(mode: PythonObject, context: PythonObject) raises -> PythonObject:
     """UNPACK: the mode's connected preprocessing entries for a fit, with the
     training-entry and mode-probe refusals."""
-    var b = native_loaded_module("builtins")
     var nk = scaler_keys()
     var entries = py_item(context, nk[].k_scaler_bindings)[mode]
-    if py_type(entries) is b.str:
+    if py_type(entries) is builtin_types()[].t_str:
         raise Error("ImportError: " + String(entries))
     if py_get(entries,nk[].k_standard_fit) is None:
         raise Error("ImportError: HostStandardScaler training requires _mojolearn_preprocessing_host: " + String(py_get(entries,nk[].k_scaler_training_error,"standard_fit is unavailable")))
@@ -315,7 +342,7 @@ def scaler_fit_input(source: PythonObject, weight_source: PythonObject, context:
                      input_cache: PythonObject) raises -> ScalerFitInput:
     """UNPACK: X's snapshot and the admitted weights (refusals in the order
     the fit made them)."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var snapshot = scaler_operation_input(source, context, input_cache)
     var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
     var x = captured[].values
@@ -328,9 +355,9 @@ def scaler_fit_input(source: PythonObject, weight_source: PythonObject, context:
         var raw = classical_input(weight_source, context, "sample_weight")
         var scalar_rank = Int(py=raw.ndim) == 0
         var weight_type = py_type(weight_source)
-        if weight_type is b.bool:
+        if weight_type is bt[].t_bool:
             raise Error("sample_weight must be one-dimensional")
-        var scalar = weight_type is b.int or weight_type is b.float
+        var scalar = weight_type is bt[].t_int or weight_type is bt[].t_float
         var nk = scaler_keys()
         var scalar_types = py_get(context, nk[].k_scalar_types)
         var bool_types = py_get(context, nk[].k_bool_types)
@@ -360,7 +387,7 @@ def scaler_fit(model: PythonObject, source: PythonObject, weight_source: PythonO
 def scaler_fit(model: PythonObject, source: PythonObject, weight_source: PythonObject, context: PythonObject,
                input_cache: PythonObject) raises -> PythonObject:
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = py_fields(model)
     var nk = scaler_keys()
     _ = _bool(py_item(fields, nk[].k_copy), context)
@@ -369,21 +396,13 @@ def scaler_fit(model: PythonObject, source: PythonObject, weight_source: PythonO
     var mode = py_item(fields, nk[].k_numeric_mode)
     if mode is None:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(mode) is not b.str:
-        raise Error("numeric_mode must be fast, identical or None")
-    mode = py_call(py_call(mode.strip).lower)
-    var mode_word = String(mode)
-    if mode_word != "fast" and mode_word != "identical":
-        raise Error("numeric_mode must be fast, identical or None")
-    answer_mode_object(mode, mode_word, MODE_FAMILY_SCALER)
-    if Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)) and String(mode) != "identical":
-        raise Error("HostStandardScaler runs identical only on the host")
+    mode = scaler_answered_mode(mode, bt)
+    # RUN: the explicit host's mode refusal.
+    scaler_host_refuse(Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)), scaler_mode_code(String(mode)),
+                       "HostStandardScaler runs identical only on the host")
     # Preserve refit's invalidation semantics, including failure after a valid
     # configuration. Use only the native dict operations, never model hooks.
-    var names = py_call(b.list, fields)
-    for i in range(len(names)):  # driver-loop: over the fitted attribute names being invalidated
-        if String(names[i]).endswith("_"):
-            _ = py_call(fields.pop, names[i])
+    scaler_forget_fitted(fields, bt)
     var entries = scaler_fit_entries(model, mode, context)
     var batch = scaler_fit_input(source, weight_source, context, input_cache)
     var calls = scaler_door_calls(model, entries, context)
@@ -404,9 +423,7 @@ def scaler_fit(model: PythonObject, source: PythonObject, weight_source: PythonO
 
 def scaler_fit_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 5:
-            raise Error("TypeError: StandardScaler.fit requires model, X, y, sample_weight and context")
+        var args = c_entry_args(args_ptr, 5, "TypeError: StandardScaler.fit requires model, X, y, sample_weight and context")
         classical_check_layout(args[0], args[4])
         # The estimator's route (bindings/scaler_route_unpack.mojo): the
         # process's context, the CPU one of `device="cpu"`, or an explicit Host*
@@ -415,10 +432,4 @@ def scaler_fit_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
         var context = scaler_route_context(args[0], args[4])
         return scaler_fit(args[0], args[1], args[3], context).steal_data()
     except error:
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, _SCALER_FIT_ERRORS)

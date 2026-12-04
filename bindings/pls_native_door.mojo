@@ -55,6 +55,7 @@ from bindings.pls_boundary_unpack import (
 from bindings.pls_boundary_pack import (
     pls_fit_pack, pls_pair_pack, pls_predict_pack, pls_fit_enter, pls_fit_leave, pls_fit_annotate, pls_fit_mark,
 )
+from bindings.py_c_entry import c_entry_args
 
 
 def _pls_fit(model: PythonObject, x_source: PythonObject, y_source: PythonObject, transform: Bool,
@@ -180,9 +181,7 @@ def pls_public_operation(model: PythonObject, operation: Int, operation_name: Py
 
 def pls_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 4:
-            raise Error("TypeError: pls_native_call requires model, operation, arguments and connected context")
+        var call = c_entry_args(args_ptr, 4, "TypeError: pls_native_call requires model, operation, arguments and connected context")
         var b = native_loaded_module("builtins")
         if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple or py_type(call[3]) is not b.dict:
             raise Error("TypeError: native PLS requires an operation, an argument tuple and its context")

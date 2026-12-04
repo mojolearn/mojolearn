@@ -6,6 +6,7 @@
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_NEURAL
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 from providers.python.framework_metadata_pyapi_pack import framework_metadata_operation
 from providers.python.autograd_reader_frontend_pyapi_door import reader_frontend_operation
@@ -39,9 +40,9 @@ def _initialize(program: PythonObject, session: PythonObject, info: PythonObject
     _ = _fields(session, py_item(context, nk[].k_layouts)[py_item(context, nk[].k_session)])
     var target = program
     _program_initialize(target, session, info)
-    var b = native_loaded_module("builtins")
-    py_setattr(target, "inputs", py_call(b.list, inputs))
-    py_setattr(target, "outputs", py_call(b.list, outputs))
+    var bt = builtin_types()
+    py_setattr(target, "inputs", py_call(bt[].t_list, inputs))
+    py_setattr(target, "outputs", py_call(bt[].t_list, outputs))
     py_setattr(target, "_run_native", py_item(entries, nk[].k_ops_imported_run))
     py_setattr(target, "_run_device", py_item(entries, nk[].k_ops_imported_run_device))
     py_setattr(target, "_run_torch_native", py_item(entries, nk[].k_ops_torch_program_run))

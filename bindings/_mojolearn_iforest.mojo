@@ -30,6 +30,7 @@ from core.shared_slot import SharedSlot
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.vendor import COMPILED_VENDOR
 from isolation_forest.isolation_forest_member import isolation_forest_member_publish
@@ -424,20 +425,6 @@ def iforest_device_scan_binding() raises -> PythonObject:
     return PythonObject(0)
 
 
-def iforest_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none' (`checks/vendor.mojo`), as `svm_vendor` answers for the
-    svm binding. `python/mojolearn/_backend.py` refuses at import when this
-    disagrees with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
-def iforest_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL, as `svm_numeric_mode` answers for the svm binding."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
 #: The member entry's publisher word (core/member_abi.mojo `member_publish`:
 #: "any stable nonzero address of the image"). The svm binding passed its SVC
 #: table's slot; this image holds no SVC table, so it names its own word.
@@ -454,8 +441,8 @@ def build__mojolearn_iforest() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[iforest_vendor_binding]("iforest_vendor")
-        m.def_function[iforest_numeric_mode_binding]("iforest_numeric_mode")
+        m.def_function[entry_vendor]("iforest_vendor")
+        m.def_function[entry_numeric_mode]("iforest_numeric_mode")
         m.def_function[iforest_resident_release_binding]("iforest_resident_release")
         m.def_function[iforest_device_scan_binding]("iforest_device_scan")
         m.def_function[iforest_device_finite_scan_binding]("iforest_device_finite_scan")

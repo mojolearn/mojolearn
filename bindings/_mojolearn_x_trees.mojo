@@ -8,8 +8,8 @@ from core.experiment_guards_trees import TREES_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from xtrees.glue_runs import publish_x_trees_glue, x_trees_glue_vendor
 # The DART entry and the DART member entry moved to bindings/_mojolearn_dart.mojo
 # (lane binding-split-e-1, 2026-11-28), with their two publication lines.
@@ -26,14 +26,6 @@ from bindings.x_trees_import_args_unpack import ImportPredictArgs, import_load_a
 # F13 measurement audit lives in the binding used by public TreeExplainer.
 # The original recipe compiled the separate trees binding, so its counter
 # could never observe the public x_trees execution.
-
-
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def _shap_forest(forest: PythonObject) raises -> List[Int]:
@@ -258,8 +250,8 @@ def build__mojolearn_x_trees() -> PythonObject:
         m.def_function[tree_import_shap_release_binding]("x_trees_import_shap_release")
         m.def_function[tree_import_shap_release_model_binding]("x_trees_import_shap_release_model")
         m.def_function[tree_import_shap_contribs_binding]("x_trees_import_shap_contribs")  # lane api-gaps-tab
-        m.def_function[numeric_mode_binding]("x_trees_numeric_mode")
-        m.def_function[vendor_binding]("x_trees_vendor")
+        m.def_function[entry_numeric_mode]("x_trees_numeric_mode")
+        m.def_function[entry_vendor]("x_trees_vendor")
         # The DART entry and the DART member entry: bindings/_mojolearn_dart.mojo.
         # The META member kind (Voting / Stacking as members), lane mf-meta3.
         ensemble_member_publish_image(x_trees_glue_vendor(COMPILED_VENDOR))

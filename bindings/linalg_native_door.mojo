@@ -26,6 +26,7 @@ from bindings.family_common_pack import (
 from bindings.py_balanced import py_contains, py_type
 from bindings.parallel_plan_door import plan_devices, plan_enter, plan_exit, plan_require_identical
 from core.device_plan import DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -169,13 +170,13 @@ def _chol_admit_state_once(model: PythonObject, fields: PythonObject, context: P
     _chol_admit_state(fields, context)
     if not (py_fields(model) is fields) or not records_stampable(model):
         return
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     for i in range(7):  # small-loop(fixed Cholesky metadata fields)
         var name = _chol_meta_key(nk, i)
         if py_contains(fields, name):
             var value = py_item(fields, name)
             var cls = py_type(value)
-            if not (value is None or cls is b.bool or cls is b.int or cls is b.float or cls is b.str):
+            if not (value is None or cls is b[].t_bool or cls is b[].t_int or cls is b[].t_float or cls is b[].t_str):
                 return
     _ = records_stamped_put(RECORDS_PREPARED, model, _CHOL_STAMP, ContentRecord(), Python.tuple(fields))
 
@@ -228,12 +229,12 @@ def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonO
     # The public route is resolved from the connected registry. Legacy internal
     # callers may still provide the exact module; read its dictionary directly,
     # never an optional Python module __getattr__ hook.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var want = py_get(fields, nk[].k_numeric_mode)
     if want is None:
         want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(want) is not b.str:
+    if py_type(want) is not b[].t_str:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     # The module it was handed answers which image it is: the GP image
     # exports `gp_numeric_mode`, the linalg CPU image `linalg_numeric_mode`.
@@ -256,7 +257,7 @@ def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) ra
     """`Cholesky.fit(A)`: factor A + jitter * I."""
     var nk = linalg_keys()
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     for i in range(7):  # driver-loop: admit replaced fit owners before numerical work or publication
         var name = _chol_fit_key(nk, i)
@@ -271,7 +272,7 @@ def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) ra
     var jitter = _chol_field(fields, nk[].k_jitter, "jitter")
     if jitter is None:
         var profile = neural_descriptor_entry(binding, "cholesky_profile_jitter")
-        jitter = family_call(b.float, family_call(profile))
+        jitter = family_call(b[].t_float, family_call(profile))
     else:
         jitter = PythonObject(Float64(py=jitter))
     var l_out = family_array(Python.tuple(n, n), "<f4", context)
@@ -290,7 +291,7 @@ def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) ra
     _ = scalars  # keep the Python object alive through the native call above
     py_setitem(fields, nk[].k_n_, PythonObject(n))
     py_setitem(fields, nk[].k_L_, l_out)
-    py_setitem(fields, nk[].k_info_, family_call(b.int, info))
+    py_setitem(fields, nk[].k_info_, family_call(b[].t_int, info))
     _ = scalars  # keep the Python object alive through the native call above
     _ = l_out  # keep the Python object alive through the native call above
     py_setitem(fields, nk[].k_nb_, PythonObject(Int(words[1])))

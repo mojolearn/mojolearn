@@ -29,6 +29,7 @@ each of them (`_need_sealed`): its fingerprint is record lengths only, which oth
 `BatchSource.seal(path)` ("seal") writes the digests, natively, once.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_setitem, py_setattr, py_item
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_json_door import native_path
@@ -137,8 +138,8 @@ def _int(value: PythonObject, what: String, low: Int) raises -> Int:
 
 
 def _flag(value: PythonObject, what: String) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.bool:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_bool:
         raise Error("TypeError: BatchSource: " + what + " must be True or False")
     return Bool(py=value)
 

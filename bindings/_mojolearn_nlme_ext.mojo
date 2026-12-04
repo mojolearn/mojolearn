@@ -20,18 +20,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from nlme.unit_kx_device import nlme_unit_kx_device_publish
-
-
-def nlme_ext_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code: 1 IDENTICAL."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def nlme_ext_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_nlme_ext.mojo
@@ -41,8 +31,8 @@ def build__mojolearn_nlme_ext() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_nlme_ext")
-        m.def_function[nlme_ext_numeric_mode_binding]("nlme_ext_numeric_mode")
-        m.def_function[nlme_ext_vendor_binding]("nlme_ext_vendor")
+        m.def_function[entry_numeric_mode]("nlme_ext_numeric_mode")
+        m.def_function[entry_vendor]("nlme_ext_vendor")
         nlme_unit_kx_device_publish()
         return m.finalize()
     except e:

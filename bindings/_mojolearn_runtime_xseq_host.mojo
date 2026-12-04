@@ -10,8 +10,7 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
 from bindings.xseq_native_pack import xseq_c
 from bindings.xcnn_native_pack import xcnn_c
@@ -20,28 +19,6 @@ from providers.python.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_R
 from autograd.session_lifetime import SESSION_MODE
 
 comptime RUNTIME_XSEQ_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_xseq_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime xseq host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_xseq_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_xseq_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime xseq host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_xseq_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_XSEQ_SABOTAGE)
 
 
 def build__mojolearn_runtime_xseq_host() -> PythonObject:
@@ -56,10 +33,10 @@ def build__mojolearn_runtime_xseq_host() -> PythonObject:
         # the recurrent estimators' fit(source=) keeps its opened source on the handle (lane w3i11-source-keep;
         # bindings/xseq_neural_native_door.mojo _rnn_fit_source): this image's own owner type
         _ = module.add_type[BatchSourceOwner[False, SESSION_MODE, BS_DOOR_RECURRENT]]("_BatchSourceOwner")
-        module.def_function[runtime_xseq_host_numeric_mode_binding]("runtime_xseq_host_numeric_mode")
-        module.def_function[runtime_xseq_host_vendor_binding]("runtime_xseq_host_vendor")
-        module.def_function[runtime_xseq_host_column_binding]("runtime_xseq_host_column")
-        module.def_function[runtime_xseq_host_sabotage_binding]("runtime_xseq_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_xseq_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_xseq_host_vendor")
+        module.def_function[entry_host_column]("runtime_xseq_host_column")
+        module.def_function[entry_flag[RUNTIME_XSEQ_SABOTAGE]]("runtime_xseq_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_xseq_host: ", error))

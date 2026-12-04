@@ -165,6 +165,7 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.native_process_pool_type_door import register_process_pool_owner
 from checks.mode_policy import mode_policy_mask
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -1006,22 +1007,6 @@ def mojolearn_mode_policy_mask_binding() raises -> PythonObject:
     return PythonObject(Int(mode_policy_mask()))
 
 
-def mojolearn_numeric_mode_binding() raises -> PythonObject:
-    """Read the compiled numeric mode of the reached kNN/kmeans binary."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def mojolearn_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def radius_neighbors_count_binding(
     index_addr: PythonObject,
     queries_addr: PythonObject,
@@ -1716,13 +1701,13 @@ def build__mojolearn() -> PythonObject:
         # The process pool's record type (bindings/native_process_pool_type_door.mojo).
         register_process_pool_owner(m)
         m.def_function[spectral_preparation_native_api_v1_binding]("spectral_preparation_native_api_v1")
-        m.def_function[mojolearn_vendor_binding]("mojolearn_vendor")
+        m.def_function[entry_vendor]("mojolearn_vendor")
         # TOMBSTONE: LABELS_NATIVE_API_V1_V2 registrations deleted 2026-11-12 by round2-fixes-2; code recoverable at 8c8e62f56b. Restore: git apply experiments/removed/LABELS_NATIVE_API_V1_V2.patch
         m.def_function[labels_native_api_v3_binding]("labels_native_api_v3")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[mojolearn_numeric_mode_binding]("mojolearn_numeric_mode")
+        m.def_function[entry_numeric_mode]("mojolearn_numeric_mode")
         m.def_function[mojolearn_mode_policy_mask_binding]("mojolearn_mode_policy_mask")
         m.def_function[knn_search_binding]("knn_search")
         m.def_function[knn_index_prepare_binding]("knn_index_prepare")

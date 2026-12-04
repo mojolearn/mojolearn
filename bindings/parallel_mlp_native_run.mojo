@@ -48,3 +48,29 @@ def mlp_ordered_fold(primitives: EntryRef, base: Int, count: Int, shards: Int) r
         var ints: Array[Int, 3] = [count, 2, -1]
         var floats: Array[Float64, 0] = []
         _ = entry_ref_call(primitives, SAMBA_PRIM_ACCUMULATE, addresses, ints, floats)
+
+
+# ---------------------------------------------------------------- the fold plan (typed-core L6b)
+# The route and the shard-count rules of `neural_ordered_sum_on`, moved out of the door (same expressions).
+
+def mlp_fold_on_host(host_beside: Bool, host_process: Bool) -> Bool:
+    """The CPU fold runs for an explicit device="cpu" beside a GPU set and on
+    a CPU-only installation for every admitted word; the device pair fold
+    otherwise."""
+    return host_beside or host_process
+
+
+def mlp_shards_admit(shards: Int) raises:
+    if shards == 0:
+        raise Error("ordered reduction needs at least one shard")
+
+
+def mlp_fold_admit(tensors: Int, count: Int) raises:
+    """A fold of more than one shard needs a nonempty registry."""
+    if tensors == 0 or count == 0:
+        raise Error("ordered reduction needs nonempty gradient tensors")
+
+
+def mlp_tensor_count_admit(tensors: Int, first: Int) raises:
+    if tensors != first:
+        raise Error("ordered reduction gradient tensor count mismatch")

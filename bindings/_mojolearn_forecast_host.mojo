@@ -41,13 +41,13 @@ from core.experiment_guards_series import SERIES_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 
 from checks.kernel_matrix import (
     COLUMN_CPU,
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from arima.host.arima_oracle import ARIMA_ORACLE_PREDICT_SABOTAGE
 from arima.arima_ops_forecast_host import publish_arima_ops_forecast_host
 from holtwinters.holtwinters_host_predict_impl import HW_PREDICT_SABOTAGE
@@ -56,52 +56,8 @@ from tsa.checks.kpss_oracle import KPSS_ORACLE_HOST_SABOTAGE
 from tsa.tsa_ops_forecast_host import publish_tsa_hw_ops_forecast_host
 
 
-def forecast_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "forecast host: this binding restates the IDENTICAL arms only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def forecast_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def forecast_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu"."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "forecast host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_forecast_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def forecast_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary flips the lowest bit of every prediction on
-    purpose (MOJOLEARN_HOST_SABOTAGE, MOJOLEARN_ARIMA_PREDICT_SABOTAGE or
-    MOJOLEARN_HW_PREDICT_SABOTAGE), or walks the KPSS series sums descending
-    (KPSS_ORACLE_HOST_SABOTAGE, since lane/expose-inference-surface): one
-    read-back over every arm this binary carries, so a sabotage build of it
-    is refused outside the gate whichever arm was raised."""
-    return PythonObject(
-        ARIMA_ORACLE_PREDICT_SABOTAGE or HW_PREDICT_SABOTAGE or KPSS_ORACLE_HOST_SABOTAGE or KPSS_DECISION_SABOTAGE
-    )
-
-
-def arima_vendor_binding() raises -> PythonObject:
-    """"cpu", as every host binding answers."""
-    return PythonObject(String("cpu"))
-
-
 # TOMBSTONE: hdbscan_host_predict_sabotage and the host tsa_vendor aliases (dead native entries: the host loader reads <prefix>_sabotage / <prefix>_vendor) deleted 2026-10-26 by 2013bdd1e; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_host_aliases.patch
-
-
-def arima_numeric_mode_binding() raises -> PythonObject:
-    """The build's tier as the `NUMERIC_*` code, which `_arima_impl.py`
-    cross-checks against the mode the saved model records."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_forecast_host.mojo
@@ -111,12 +67,12 @@ def build__mojolearn_forecast_host() -> PythonObject:
     comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_forecast_host")
-        module.def_function[forecast_host_numeric_mode_binding]("forecast_host_numeric_mode")
-        module.def_function[forecast_host_vendor_binding]("forecast_host_vendor")
-        module.def_function[forecast_host_column_binding]("forecast_host_column")
-        module.def_function[forecast_host_sabotage_binding]("forecast_host_sabotage")
-        module.def_function[arima_vendor_binding]("arima_vendor")
-        module.def_function[arima_numeric_mode_binding]("arima_numeric_mode")
+        module.def_function[entry_host_numeric_mode]("forecast_host_numeric_mode")
+        module.def_function[entry_host_vendor]("forecast_host_vendor")
+        module.def_function[entry_host_column]("forecast_host_column")
+        module.def_function[entry_flag[ARIMA_ORACLE_PREDICT_SABOTAGE or HW_PREDICT_SABOTAGE or KPSS_ORACLE_HOST_SABOTAGE or KPSS_DECISION_SABOTAGE]]("forecast_host_sabotage")
+        module.def_function[entry_host_vendor]("arima_vendor")
+        module.def_function[entry_numeric_mode]("arima_numeric_mode")
         # TOMBSTONE: dead Python exports arima_predict, arima_forecast (no product caller: the ARIMA and AutoARIMA owners reach these kernels through the published ARIMA operations table, core/arima_entry_table.mojo; lane dw-forecast-tail) deleted 2026-11-21; code recoverable at d8f4bf534c.
         # Restore: git apply experiments/removed/dead_entries_arima_calls.patch
         # TOMBSTONE: hdbscan_host_predict_sabotage and the host tsa_vendor aliases (dead native entries: the host loader reads <prefix>_sabotage / <prefix>_vendor) deleted 2026-10-26 by 2013bdd1e; code recoverable at a88745022.

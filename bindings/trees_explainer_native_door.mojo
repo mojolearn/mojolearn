@@ -4,6 +4,7 @@
 # prepares the flat forest and owns cache release without Python finalizers.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_attr import py_attr
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
 from bindings.mode_metadata_native_door import _fields, _class_fields, _mode
@@ -60,7 +61,7 @@ def _get(fields: PythonObject, name: String) raises -> PythonObject:
 
 
 def _int(value: PythonObject, name: String, positive: Bool = False) raises -> Int:
-    if py_type(value) is not native_loaded_module("builtins").int:
+    if py_type(value) is not builtin_types()[].t_int:
         raise Error("TypeError: TreeExplainer " + name + " must be an exact integer")
     var result = Int(py=value)
     if positive and result < 1:
@@ -91,7 +92,7 @@ def _kind(model: PythonObject, context: PythonObject) raises -> String:
     for group_index in range(2):  # driver-loop: two connected class tables
         var group = "trees_classes" if group_index == 0 else "trees_boost_classes"
         var table = context[group]
-        var keys = py_call(native_loaded_module("builtins").list, table)
+        var keys = py_call(builtin_types()[].t_list, table)
         for i in range(len(keys)):  # driver-loop: connected exact tree classes
             if cls is keys[i]:
                 var kind = String(table[keys[i]])
@@ -694,7 +695,7 @@ def _gbdt_kind(model: PythonObject, context: PythonObject) raises -> String:
     else the empty string."""
     var cls = py_type(model)
     var table = context["trees_classes"]
-    var keys = py_call(native_loaded_module("builtins").list, table)
+    var keys = py_call(builtin_types()[].t_list, table)
     for i in range(len(keys)):  # driver-loop: connected exact tree classes
         if cls is keys[i]:
             var kind = String(table[keys[i]])
@@ -726,7 +727,7 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
     var text = _get(lfields, "model_")
     if text is None:
         raise Error("RuntimeError: the model is not fitted yet")
-    if py_type(text) is not native_loaded_module("builtins").str:
+    if py_type(text) is not builtin_types()[].t_str:
         raise Error("TypeError: TreeExplainer: the GradientBoosting model text (model_) must be a str")
     if _get(lfields, "category_map_") is not None:
         raise Error("NotImplementedError: TreeExplainer: this GradientBoosting model has categorical features"

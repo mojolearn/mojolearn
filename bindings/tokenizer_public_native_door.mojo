@@ -27,7 +27,9 @@
 # unicodedata entry at UNPACK (a native NFC needs the Unicode composition
 # tables in Mojo first).
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
+from bindings.py_c_entry import c_entry_args
 from std.python.bindings import ExceptionType, raise_python_exception
 from std.ffi import c_int
 from std.memory import unsafe_memcpy
@@ -192,19 +194,19 @@ def _owner_names() raises -> PythonObject:
 
 
 def _int(value: PythonObject, name: String) raises -> Int:
-    if py_type(value) is not native_loaded_module("builtins").int:
+    if py_type(value) is not builtin_types()[].t_int:
         raise Error("TypeError: tokenizer " + name + " requires an exact int; Python scalar callbacks are unsupported")
     return Int(py=value)
 
 
 def _bool(value: PythonObject, name: String) raises -> Bool:
-    if py_type(value) is not native_loaded_module("builtins").bool:
+    if py_type(value) is not builtin_types()[].t_bool:
         raise Error("TypeError: tokenizer " + name + " must be a bool, got " + _type_name(value))
     return Bool(py=value)
 
 
 def _str(value: PythonObject, name: String) raises -> String:
-    if py_type(value) is not native_loaded_module("builtins").str:
+    if py_type(value) is not builtin_types()[].t_str:
         raise Error("TypeError: tokenizer " + name + " requires an exact str")
     return String(py=value)
 
@@ -355,7 +357,7 @@ def _bytes_append(value: PythonObject, mut arena: List[UInt8], allow_text: Bool 
     # (formerly a temporary List, then a byte-by-byte append). Returns the
     # number of bytes appended.
     var raw = value
-    if py_type(raw) is native_loaded_module("builtins").str:
+    if py_type(raw) is builtin_types()[].t_str:
         if not allow_text:
             raise Error("TypeError: encode_bytes takes bytes; use encode for str")
         # Exact str uses CPython's native UTF-8 conversion, with no overridable
@@ -646,7 +648,7 @@ def _tokenizer_device(value: PythonObject, context: PythonObject) raises -> Int:
     if record is not None:
         device_gpu_absent()
     var gpu = tokenizer_gpu_connection(context[8])
-    if py_type(gpu[0]) is native_loaded_module("builtins").str:
+    if py_type(gpu[0]) is builtin_types()[].t_str:
         raise Error(String(gpu[0]))
     return request
 
@@ -1172,7 +1174,7 @@ def _py_repr(obj: PythonObject) raises -> String:
 def _py_str_bytes(text: PythonObject, mut out: List[UInt8], mut err: String) raises -> Int:
     """A Python object's spelling bytes: 0 a str (bytes in `out`), 1 not a
     str, 2 the conversion raised (its message in `err`)."""
-    if py_type(text) is not native_loaded_module("builtins").str:
+    if py_type(text) is not builtin_types()[].t_str:
         return 1
     try:
         out = string_bytes(String(py=text))
@@ -1342,7 +1344,7 @@ def _vocab_settle(tokenizer: PythonObject, options: PythonObject, context: Pytho
         _dictionary(options[1])
         added = py_call(native_loaded_module("builtins").dict, options[1])
     var by_id = Python.dict()
-    var keys = py_call(native_loaded_module("builtins").list, added.keys())
+    var keys = py_call(builtin_types()[].t_list, added.keys())
     for i in range(len(keys)):  # driver-loop: over admitted added-token configuration entries
         var id = _int(added[keys[i]], "added token id")
         if len(keys[i]) == 0 or id < 0:
@@ -1391,7 +1393,7 @@ def _vocab_gpu_load(tok: VocabTokenizer) raises -> Int:
 
 def _vocab_finish(fields: PythonObject, var tok: VocabTokenizer, device: Int) raises:
     var added = native_instance_item(fields, PythonObject("added"))
-    var keys = py_call(native_loaded_module("builtins").list, added.keys())
+    var keys = py_call(builtin_types()[].t_list, added.keys())
     var arena = List[UInt8]()
     var lengths = List[Int]()
     var ids = List[Int]()
@@ -1460,7 +1462,7 @@ def _vocab_encode(tokenizer: PythonObject, data: PythonObject, add_special: Pyth
     if normalizer is not None and _str(normalizer, "normalizer") != "NFC":
         raise Error("ValueError: tokenizer normalizer must be null or NFC")
     var text = data
-    if py_type(text) is native_loaded_module("builtins").str and not bytes_only and normalizer is not None:
+    if py_type(text) is builtin_types()[].t_str and not bytes_only and normalizer is not None:
         var normalize = context[4]
         _native(normalize)
         text = py_call(normalize, "NFC", text)
@@ -1649,7 +1651,7 @@ def tokenizer_vocab_fingerprint(tokenizer: PythonObject) raises -> PythonObject:
     var settings = Python.tuple(pattern, normalizer, unicode_version, bos, eos)
     var tail = List[UInt8]()
     for i in range(5):  # driver-loop: over the five historical tokenizer fingerprint settings
-        var text = py_call(native_loaded_module("builtins").str, settings[i])
+        var text = py_call(builtin_types()[].t_str, settings[i])
         tokenizer_append_bytes(tail, _bytes(text))
         tail.append(10)
     var result = PythonObject(vocab_fingerprint_hex(owner[].tok.value(), tail))
@@ -2076,7 +2078,7 @@ def tokenizer_public_call(operation: String, args: PythonObject, context: Python
     if operation == "vocab_pattern":
         # `pattern_name` is total: anything but an exact str is simply not a
         # known pattern spelling (its documented None), never a refusal.
-        if py_type(args[0]) is not native_loaded_module("builtins").str:
+        if py_type(args[0]) is not builtin_types()[].t_str:
             return PythonObject(None)
         var name = _str(args[0], "regex")
         _dictionary(context[2])
@@ -2107,9 +2109,7 @@ def tokenizer_public_call(operation: String, args: PythonObject, context: Python
 
 def tokenizer_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 3:
-            raise Error("TypeError: tokenizer public binding requires operation, values and context")
+        var args = c_entry_args(args_ptr, 3, "TypeError: tokenizer public binding requires operation, values and context")
         var result = tokenizer_public_call(_str(args[0], "operation"), args[1], args[2])
         return result.steal_data()
     except error:

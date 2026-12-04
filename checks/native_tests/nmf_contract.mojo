@@ -18,6 +18,12 @@ from core.nmf_native_api import (
     NMFNativeKernels, NMFNativeDriver, NMFFitRequest, NMFFitResult, NMFInverseRequest,
     nmf_native_dispatch, nmf_regularization,
 )
+from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVD, NMF_INIT_NNDSVDA
+from x_decomp.nmf_native_run import (
+    nmf_beta, nmf_solver_refuse, nmf_solver, nmf_components, nmf_fit_init, nmf_check_custom, nmf_check_features,
+    nmf_fit_request, NMF_LOSS_OTHER, NMF_LOSS_FROBENIUS, NMF_LOSS_KULLBACK_LEIBLER, NMF_LOSS_ITAKURA_SAITO,
+    NMF_LOSS_NUMBER, NMF_INIT_WORD_DEFAULT, NMF_SOLVER_UNKNOWN,
+)
 
 comptime NMF_CONTRACT_FIXTURES = 28
 
@@ -199,6 +205,56 @@ def fixture(unit: Int) raises:
 
 def test_fixtures() raises:
     check_cases("fixture", NMF_CONTRACT_FIXTURES, fixture)
+
+
+def test_run_decisions() raises:
+    """The RUN decisions the door and the member call (x_decomp/nmf_native_run.mojo, lane typed-core-L4)."""
+    require(nmf_beta(NMF_LOSS_FROBENIUS, 9.0) == 2.0 and nmf_beta(NMF_LOSS_KULLBACK_LEIBLER, 9.0) == 1.0
+            and nmf_beta(NMF_LOSS_ITAKURA_SAITO, 9.0) == 0.0 and nmf_beta(NMF_LOSS_NUMBER, 1.0) == 1.0,
+            "NMF loss words map to their beta")
+    var refused = False
+    try:
+        _ = nmf_beta(NMF_LOSS_OTHER, 0.5)
+    except error:
+        refused = String(error).startswith("beta_loss: 'frobenius'")
+    require(refused, "NMF refuses a general beta")
+    refused = False
+    try:
+        nmf_solver_refuse(1.0, False)
+    except error:
+        refused = String(error).startswith("Invalid beta_loss parameter")
+    require(refused, "NMF cd refuses a beta other than 2")
+    nmf_solver_refuse(1.0, True)
+    require(nmf_solver(True, False) == 1 and nmf_solver(False, True) == 0
+            and nmf_solver(False, False) == NMF_SOLVER_UNKNOWN, "NMF solver codes")
+    require(nmf_components(True, 7, 4) == 4 and nmf_components(False, 3, 4) == 3, "NMF component count")
+    require(nmf_fit_init(NMF_INIT_WORD_DEFAULT, 2, 5, 3) == NMF_INIT_NNDSVDA
+            and nmf_fit_init(NMF_INIT_WORD_DEFAULT, 4, 5, 3) == NMF_INIT_RANDOM
+            and nmf_fit_init(NMF_INIT_RANDOM, 4, 5, 3) == NMF_INIT_RANDOM, "NMF default initialization route")
+    refused = False
+    try:
+        _ = nmf_fit_init(NMF_INIT_NNDSVD, 4, 5, 3)
+    except error:
+        refused = String(error).startswith("init = 'nndsvd' can only be used")
+    require(refused, "NMF nndsvd above min(n, d) is refused")
+    require(nmf_check_custom(5, 3, 5, 2, 2, 3) == 2, "NMF custom factors give n_components")
+    refused = False
+    try:
+        _ = nmf_check_custom(5, 3, 5, 2, 2, 4)
+    except error:
+        refused = String(error).startswith("NMF: W must be")
+    require(refused, "NMF custom factor shapes are checked")
+    nmf_check_features(3, 3)
+    refused = False
+    try:
+        nmf_check_features(2, 3)
+    except error:
+        refused = String(error) == "X has 2 features, but NMF is expecting 3"
+    require(refused, "NMF transform width is checked")
+    var given = nmf_fit_request(1, 2, 3, 4, 5, 6, 7, 8, 0, 1, NmfArgs(2.0, True, 3, 1e-4, 0, 0, 0, 0, False, 7), True)
+    var held = nmf_fit_request(1, -1, -1, 4, 5, 6, 7, 8, 0, 1, NmfArgs(2.0, True, 3, 1e-4, 0, 0, 0, 0, False, 7), True)
+    require(given.w_initial == 2 and given.h_initial == 3 and held.w_initial == 5 and held.h_initial == 5,
+            "NMF fit request reads the H output for a factor not given")
 
 
 def main() raises:

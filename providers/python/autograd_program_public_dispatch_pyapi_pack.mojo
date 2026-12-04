@@ -3,8 +3,8 @@
 # The PACK half of the former `providers/python/autograd_program_public_dispatch_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/autograd_program_public_dispatch_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_setitem
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_json_door import native_path
 from sequence.exec_trait import Exec
 from autograd.ops_api import ops_session
@@ -68,7 +68,7 @@ def ops_program_public_execute_py[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("TypeError: Program requires native captured storage")
     if output_fields is not program_owner_fields(owner):
         raise Error("TypeError: Program output storage differs from its admitted owner")
-    var keys = py_call(native_loaded_module("builtins").list, fields)
+    var keys = py_call(builtin_types()[].t_list, fields)
     for i in range(len(keys)):  # driver-loop: direct native callers cannot supply key comparison callbacks
         if py_type(keys[i]) is not py_type(PythonObject("")):
             raise Error("TypeError: Program snapshot requires native string keys")

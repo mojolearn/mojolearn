@@ -2,6 +2,7 @@
 # Whole-operation CPU tree inference: native input admission, saved-state
 # validation, buffer ownership, kernel calls and completed output publication.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import NativeModules
@@ -195,8 +196,8 @@ def host_tree_wide(value: PythonObject, context: PythonObject) raises -> PythonO
 def host_tree_labels(classes: PythonObject, vote: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     var vote_owner = vote
-    var b = native_loaded_module("builtins")
-    if py_type(classes) is not b.list or len(classes) != Int(py=vote.shape[1]):
+    var bt = builtin_types()
+    if py_type(classes) is not bt[].t_list or len(classes) != Int(py=vote.shape[1]):
         raise Error("stored forest classes do not match its output count")
     classical_admit_value(classes, context)
     var integers = True
@@ -204,8 +205,8 @@ def host_tree_labels(classes: PythonObject, vote: PythonObject, context: PythonO
     var fits = True
     for i in range(len(classes)):  # driver-loop: distinct saved class label metadata
         var cls = py_type(classes[i])
-        var integer = _one_of(cls, py_item(context, nk[].k_integer_types)) and cls is not b.bool
-        var number = integer or cls is b.float
+        var integer = _one_of(cls, py_item(context, nk[].k_integer_types)) and cls is not bt[].t_bool
+        var number = integer or cls is bt[].t_float
         if not number and _one_of(cls, py_item(context, nk[].k_scalar_types)):
             var kind = String(classes[i].dtype.kind)
             integer = kind == "i" or kind == "u"
@@ -213,7 +214,7 @@ def host_tree_labels(classes: PythonObject, vote: PythonObject, context: PythonO
         integers = integers and integer
         numbers = numbers and number
         if integer:
-            var value = py_call(b.int, classes[i])
+            var value = py_call(bt[].t_int, classes[i])
             fits = fits and Bool(py=value >= PythonObject(-9223372036854775807 - 1)) and Bool(py=value <= PythonObject(9223372036854775807))
     var rows = Int(py=vote.shape[0])
     var indices = host_tree_argmax(Int(py=classical_address(vote)), rows, Int(py=vote.shape[1]))
@@ -534,7 +535,7 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
     var connected = py_get(context, nk[].k__host_tree_scalar_types)
     if numpy is not None and py_type(numpy) is py_item(context, nk[].k_native_module_type) and not (
             connected is not None and connected is py_item(context, nk[].k_scalar_types)):
-        var scalars = py_call(native_loaded_module("builtins").list, py_item(context, nk[].k_scalar_types))
+        var scalars = py_call(builtin_types()[].t_list, py_item(context, nk[].k_scalar_types))
         var dtype_class = native_numpy_dtype(context)
         var codes = Python.tuple("U", "S")
         for i in range(2):  # driver-loop: fixed native label scalar ABI types
@@ -553,7 +554,7 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
         return PythonObject(None)
     if operation == "host_tree_parse" or operation == "host_tree_ctr_dim":
         host_tree_scalar(args[0], context)
-        var text = py_call(native_loaded_module("builtins").str, args[0])
+        var text = py_call(builtin_types()[].t_str, args[0])
         var state = host_archive_gbdt_state(text, py_item(context, nk[].k_output_context))
         return py_item(state, nk[].k_dim) if operation == "host_tree_ctr_dim" else state
     if operation == "host_tree_ctr_predict":

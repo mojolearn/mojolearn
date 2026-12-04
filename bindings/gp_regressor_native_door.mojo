@@ -11,6 +11,7 @@ from bindings.gp_native_boundary_door import GPConnection, gp_kernel_view, gp_ru
 from gaussian_process.gp_native_boundary_run import gp_require
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.gp_argument_pins_unpack import GPArgumentPins
 from bindings.admitted_family_door import admit_family, admit_family_f64, admit_family_owned
 from bindings.native_loaded_module_door import native_loaded_module
@@ -104,7 +105,6 @@ def _gpr_default_kernel(context: PythonObject) raises -> PythonObject:
 
 def _is_integral(value: PythonObject, context: PythonObject) raises -> Bool:
     """Native integral scalar admission; never call numbers.Integral hooks."""
-    var b = native_loaded_module("builtins")
     return metric_is_integral(value, context) and not metric_is_bool(value, context)
 
 
@@ -413,9 +413,9 @@ def _gpr_query(fields: PythonObject, source: PythonObject, context: PythonObject
     return q^
 
 def _gpr_normalization(fields: PythonObject) raises -> GPRNormalization:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var nk = gp_keys()
-    var enabled = Bool(py=py_call(b.bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
+    var enabled = Bool(py=py_call(bt[].t_bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
     if enabled:
         return GPRNormalization(True, read_float_like(py_item(fields, nk[].k__y_train_std)),
             read_float_like(py_item(fields, nk[].k__y_train_mean)))
@@ -425,7 +425,6 @@ def _gpr_normalization(fields: PythonObject) raises -> GPRNormalization:
 def _gpr_predict(model: PythonObject, args: GPArgumentPins, context: PythonObject) raises -> PythonObject:
     """`predict(X, return_std, return_cov)`; args = (binding, X, return_std, return_cov)."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
     var fields = py_fields(model)
     var return_std = read_bool(args[2])
     var return_cov = read_bool(args[3])
@@ -543,7 +542,6 @@ def _gpr_predict_result(model: PythonObject, fields: PythonObject,
 
 def _gpr_predict_cov(model: PythonObject, args: GPArgumentPins, context: PythonObject) raises -> PythonObject:
     """`predict(X, return_cov=True)`: (mean, cov) through `gpr_predict_cov`."""
-    var b = native_loaded_module("builtins")
     var fields = py_fields(model)
     _gpr_fitted(fields, "call fit() first (the unfitted-prior arm of sklearn's predict is not implemented)")
     # This entry returns no status word: the query is tested here (lane a7a).
@@ -588,7 +586,7 @@ def _gpr_predict_cov(model: PythonObject, args: GPArgumentPins, context: PythonO
 def _gpr_sample_y(model: PythonObject, args: GPArgumentPins, context: PythonObject) raises -> PythonObject:
     """`sample_y(X, n_samples, random_state)`; args = (binding, X, n_samples, random_state)."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = py_fields(model)
     _gpr_fitted(fields, "call fit() first (sampling the unfitted prior is not implemented)")
     if not _is_integral(args[2], context):
@@ -597,14 +595,14 @@ def _gpr_sample_y(model: PythonObject, args: GPArgumentPins, context: PythonObje
     var bad = not _is_integral(seed, context)
     var nk = gp_keys()
     if not bad:
-        var value = family_call(b.int, seed)
-        bad = not (Bool(py=py_call(py_attr(b.int, "__ge__"), value, PythonObject(0)))
-                   and Bool(py=py_call(py_attr(b.int, "__lt__"), value, py_item(context, nk[].k_family_gp_seed_bound))))
+        var value = family_call(bt[].t_int, seed)
+        bad = not (Bool(py=py_call(py_attr(bt[].t_int, "__ge__"), value, PythonObject(0)))
+                   and Bool(py=py_call(py_attr(bt[].t_int, "__lt__"), value, py_item(context, nk[].k_family_gp_seed_bound))))
     if bad:
         raise Error(String(_GPR) + ": sample_y needs random_state to "
                     + "be an int in [0, 2**64), got " + family_repr(seed) + "; it is the key of every "
                     + "draw (DEVIATION 2793)")
-    seed = family_call(b.int, seed)
+    seed = family_call(bt[].t_int, seed)
     var n = read_int_like(args[2])
     # This entry returns no status word: the query is tested here (lane a7a).
     var gq = _gpr_query(fields, args[1], context)
@@ -650,9 +648,9 @@ def _gpr_sample_y(model: PythonObject, args: GPArgumentPins, context: PythonObje
 
 def _gpr_theta(theta: PythonObject, context: PythonObject) raises -> List[Float64]:
     """`[float(t) for t in _flatten(theta)] if _shape_of(theta) else [float(theta)]`."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var values = List[Float64]()
-    if py_type(theta) is b.int or py_type(theta) is b.float:
+    if py_type(theta) is bt[].t_int or py_type(theta) is bt[].t_float:
         values.append(read_float_like(theta))
         return values^
     var view = classical_view(theta, context, "theta")
@@ -676,7 +674,7 @@ def _gpr_log_marginal_likelihood(model: PythonObject, args: GPArgumentPins, cont
     """`log_marginal_likelihood(theta, eval_gradient, clone_kernel)`;
     args = (binding, theta, eval_gradient, clone_kernel)."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = py_fields(model)
     _gpr_fitted(fields, "call fit() first")
     var eval_gradient = args[2]
@@ -708,11 +706,11 @@ def _gpr_log_marginal_likelihood(model: PythonObject, args: GPArgumentPins, cont
         var grad = List[Float64]()
         swap(grad, result.gradient)
         if info != 0:
-            lml = Float64(py=py_call(b.float, PythonObject("-inf")))
+            lml = Float64(py=py_call(bt[].t_float, PythonObject("-inf")))
             grad = List[Float64](length=len(theta), fill=0.0)
         _ = xt^
         _ = yt^
-        if Bool(py=py_call(b.bool, eval_gradient)):
+        if Bool(py=py_call(bt[].t_bool, eval_gradient)):
             var packed = Python.list()
             for i in range(len(grad)):  # driver-loop: pack the public hyperparameter gradient
                 _ = py_call(packed.append, PythonObject(grad[i]))

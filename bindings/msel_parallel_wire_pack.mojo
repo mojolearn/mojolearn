@@ -6,6 +6,7 @@
 from bindings.native_array_storage_door import native_array_empty
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.native_buffer_owner_pack import native_storage_allocate, native_buffer_view
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
@@ -29,7 +30,7 @@ comptime MSEL_WIRE_VERSION = "native-parallel-cv-v1"
 
 def _dtype_pack(dtype: PythonObject, context: PythonObject, depth: Int = 0) raises -> PythonObject:
     _depth(depth)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if Bool(py=dtype.hasobject):
         raise Error("TypeError: native CV parameters cannot contain Python object references")
     var metadata = dtype.metadata
@@ -37,7 +38,7 @@ def _dtype_pack(dtype: PythonObject, context: PythonObject, depth: Int = 0) rais
     if metadata is not None:
         # Iterate the native dictionary's item view without rehashing its
         # keys. Admission/encoding must precede any new dictionary insertion.
-        var pairs = py_call(b.list, py_call(metadata.items))
+        var pairs = py_call(bt[].t_list, py_call(metadata.items))
         var encoded = Python.list()
         for i in range(len(pairs)):  # driver-loop: native dtype metadata without arbitrary mapping hooks
             _ = py_call(encoded.append, Python.tuple(msel_wire_pack(pairs[i][0], context, depth + 1),

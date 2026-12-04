@@ -35,13 +35,13 @@ from core.hostptr import i32_ptr, read_f32
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from resample.resample_native import RESAMPLE_NATIVE_TABLE
 from resample.resample_store import RESAMPLE_STORE_API
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from checks.numerics import NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.vendor import COMPILED_VENDOR
 from core.resample_statistics import MC_DIMS
 from resample.mojolearn_resample_run import (
     _f32_ptr,
@@ -59,11 +59,6 @@ from resample.estimator import (
 )
 
 
-def resample_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
 def resample_fast_defines_binding() raises -> PythonObject:
     """The FAST + Apple candidate defines this build was compiled with, as
     resample/estimator.mojo `resample_fast_defines`' bit mask (0 unless the
@@ -71,11 +66,6 @@ def resample_fast_defines_binding() raises -> PythonObject:
     MOJOLEARN_CV_FAST_*` define). Python switches on this, never on an
     environment variable (lane apple-fast-rec-resample, 2026-10-04)."""
     return PythonObject(resample_fast_defines())
-
-
-def resample_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
@@ -124,8 +114,8 @@ def build__mojolearn_resample() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[resample_vendor_binding]("resample_vendor")
-        m.def_function[resample_numeric_mode_binding]("resample_numeric_mode")
+        m.def_function[entry_vendor]("resample_vendor")
+        m.def_function[entry_numeric_mode]("resample_numeric_mode")
         m.def_function[resample_native_api_v1_binding]("resample_native_api_v1")
         m.def_function[resample_store_v1_binding]("resample_store_v1")
         m.def_function[resample_fast_defines_binding]("resample_fast_defines")

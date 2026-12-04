@@ -45,6 +45,7 @@ from std.python import Python, PythonObject
 from bindings.native_identity_type_unpack import native_identity_type
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 
 from core.hostptr import f32_ptr, read_f32
 from checks.kernel_matrix import (
@@ -52,7 +53,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE
 from mamba.checks.mamba_fixture import D_CONV, D_STATE, MambaDims, MambaWeights
 from mamba.checks.mamba_oracle import MambaState, mamba_block_oracle
@@ -96,7 +96,6 @@ from mamba.host.mamba_host_shell_impl import (
 from mamba.host.neural_entry_host import publish_neural_mamba_host
 
 
-
 def _addrs(addrs: PythonObject, n: Int, what: String) raises -> List[Int]:
     if len(addrs) != n:
         raise Error(
@@ -115,40 +114,6 @@ def _addrs(addrs: PythonObject, n: Int, what: String) raises -> List[Int]:
 # ===========================================================================
 # THE READ-BACK
 # ===========================================================================
-
-
-def mamba_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "mamba host: this binding restates the IDENTICAL arms only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def mamba_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def mamba_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "mamba host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_mamba_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def mamba_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every GEMM leaf descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(GEMM_ORACLE_HOST_SABOTAGE)
-
-
-def mamba_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def mamba_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
 
 
 def mamba1_forward_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -322,12 +287,12 @@ def build__mojolearn_mamba_host() -> PythonObject:
         native_identity_type(m)
         m.def_function[mamba_block_api_binding]("mamba_block_api_v1")
         m.def_function[mamba_state_api_binding]("mamba_state_api_v1")
-        m.def_function[mamba_host_numeric_mode_binding]("mamba_host_numeric_mode")
-        m.def_function[mamba_host_vendor_binding]("mamba_host_vendor")
-        m.def_function[mamba_host_column_binding]("mamba_host_column")
-        m.def_function[mamba_host_sabotage_binding]("mamba_host_sabotage")
-        m.def_function[mamba_vendor_binding]("mamba_vendor")
-        m.def_function[mamba_numeric_mode_binding]("mamba_numeric_mode")
+        m.def_function[entry_host_numeric_mode]("mamba_host_numeric_mode")
+        m.def_function[entry_host_vendor]("mamba_host_vendor")
+        m.def_function[entry_host_column]("mamba_host_column")
+        m.def_function[entry_flag[GEMM_ORACLE_HOST_SABOTAGE]]("mamba_host_sabotage")
+        m.def_function[entry_host_vendor]("mamba_vendor")
+        m.def_function[entry_numeric_mode]("mamba_numeric_mode")
         m.def_function[mamba1_profile_binding]("mamba1_profile")
         m.def_function[mamba1_forward_binding]("mamba1_forward")
         m.def_function[mamba1_backward_binding]("mamba1_backward")

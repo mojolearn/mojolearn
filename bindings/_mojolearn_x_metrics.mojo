@@ -12,11 +12,10 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from std.memory import bitcast
 from x_metrics.epilogue import expected_mi, row_sum_range
 from x_metrics.epilogue import scatter_rows, first_rows_i32
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_metrics.device import (
     run_program_device, run_program_device_out, run_program_device_ranges,
 )
@@ -90,14 +89,6 @@ def run_ranges_binding(arena_addr: PythonObject, prog_addr: PythonObject, sizes:
 # length out. Each raises on any case its Python fallback decides.
 
 
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_metrics.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -113,8 +104,8 @@ def build__mojolearn_x_metrics() -> PythonObject:
         m.def_function[run_ranges_binding]("x_metrics_run_ranges")
         # TOMBSTONE: x_metrics_dev_put/_free/_live/_take_rows, x_metrics_py2mojo_core, x_metrics_idn_fam2 (dead native entries: no public call reaches them) deleted 2026-10-26 by c209716bf; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_metrics.patch
-        m.def_function[numeric_mode_binding]("x_metrics_numeric_mode")
-        m.def_function[vendor_binding]("x_metrics_vendor")
+        m.def_function[entry_numeric_mode]("x_metrics_numeric_mode")
+        m.def_function[entry_vendor]("x_metrics_vendor")
         # TOMBSTONE: x_metrics_dev_put/_free/_live/_take_rows, x_metrics_py2mojo_core, x_metrics_idn_fam2 (dead native entries: no public call reaches them) deleted 2026-10-26 by c209716bf; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_metrics.patch
         var published_module = m.finalize()

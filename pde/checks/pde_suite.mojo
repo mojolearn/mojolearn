@@ -23,10 +23,12 @@ from pde.pde_body import (
     PDE_TERM_SQ, pde_tree_combine, pde_dot_term,
 )
 from pde.pde_plan import (
-    PdeRequest, PDE_OP_HEAT, PDE_OP_ADVECTION, PDE_OP_WAVE, PDE_OP_SHALLOW_WATER, PDE_OP_POISSON_SPECTRAL,
-    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG, PDE_ADV_UPWIND,
-    PDE_ADV_LAX_WENDROFF, PDE_SW_FIXED, PDE_SW_ADAPTIVE, pde_request_heat, pde_request_advection, pde_request_wave,
-    pde_request_shallow_water, pde_request_spectral, pde_request_heat_spectral, pde_request_burgers,
+    PdeRequest, PDE_OP_POISSON_SPECTRAL,
+    PDE_OP_HEAT_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG, PDE_ADV_UPWIND,
+    PDE_ADV_LAX_WENDROFF,
+)
+from pde.pde_run import (
+    pde_heat_plan, pde_advection_plan, pde_wave_plan, pde_shallow_water_plan, pde_spectral_plan, pde_burgers_plan,
 )
 from pde.host.pde_host import pde_run_host, pde_host_reduce
 from pde.device.pde_device import pde_run_device
@@ -144,10 +146,7 @@ def test_heat_explicit_factor() raises:
         u0[i] = sin(k * x[i])
     var src = _f32(u0)
     var y_out = List[Float32](length=n, fill=Float32(0))
-    var r = PdeRequest(PDE_OP_HEAT, [n])
-    r.steps = steps
-    r.scheme = PDE_HEAT_EXPLICIT
-    pde_request_heat(r, d, dt, _one(h), 0.0)
+    var r = pde_heat_plan([n], d, dt, steps, _one(h), PDE_BC_PERIODIC, 0.0, PDE_HEAT_EXPLICIT, 0)
     r.in0 = _addr(src)
     r.out0 = _addr(y_out)
     _run(r, n, y_out)
@@ -178,12 +177,8 @@ def _heat_implicit(scheme: Int, iters: Int) raises:
             u0[i * n + j] = cos(kx * x[j] + ky * x[i])
     var src = _f32(u0)
     var y_out = List[Float32](length=n * n, fill=Float32(0))
-    var r = PdeRequest(PDE_OP_HEAT, [n, n])
-    r.steps = steps
-    r.iters = iters
-    r.scheme = scheme
     var dx: List[Float64] = [h, h]
-    pde_request_heat(r, d, dt, dx, 0.0)
+    var r = pde_heat_plan([n, n], d, dt, steps, dx, PDE_BC_PERIODIC, 0.0, scheme, iters)
     r.in0 = _addr(src)
     r.out0 = _addr(y_out)
     _run(r, n * n, y_out)
@@ -212,12 +207,7 @@ def test_heat_neumann_mass_and_dirichlet_edges() raises:
     for i in range(n):  # small-loop: the grid
         u0[i] = Float32(sin(Float64(i) * 1.3) + 0.2 * Float64(i % 3))
     var y_out = List[Float32](length=n, fill=Float32(0))
-    var r = PdeRequest(PDE_OP_HEAT, [n])
-    r.steps = 5
-    r.iters = 40
-    r.scheme = PDE_HEAT_CG
-    r.bc = PDE_BC_NEUMANN
-    pde_request_heat(r, 0.2, 1.0, _one(1.0), 0.0)
+    var r = pde_heat_plan([n], 0.2, 1.0, 5, _one(1.0), PDE_BC_NEUMANN, 0.0, PDE_HEAT_CG, 40)
     r.in0 = _addr(u0)
     r.out0 = _addr(y_out)
     _run(r, n, y_out)
@@ -233,12 +223,8 @@ def test_heat_neumann_mass_and_dirichlet_edges() raises:
     var nx = 7
     var p0 = List[Float32](length=ny * nx, fill=Float32(1))
     var pout = List[Float32](length=ny * nx, fill=Float32(0))
-    var q = PdeRequest(PDE_OP_HEAT, [ny, nx])
-    q.steps = 2
-    q.bc = PDE_BC_DIRICHLET
-    q.scheme = PDE_HEAT_EXPLICIT
     var dx: List[Float64] = [1.0, 1.0]
-    pde_request_heat(q, 0.1, 1.0, dx, 0.5)
+    var q = pde_heat_plan([ny, nx], 0.1, 1.0, 2, dx, PDE_BC_DIRICHLET, 0.5, PDE_HEAT_EXPLICIT, 0)
     q.in0 = _addr(p0)
     q.out0 = _addr(pout)
     _run(q, ny * nx, pout)
@@ -259,10 +245,7 @@ def test_upwind_shift_and_lax_wendroff_factor() raises:
     for i in range(n):  # small-loop: the grid
         u0[i] = Float32(cos(Float64(i) * 0.9) + 0.3)
     var y_out = List[Float32](length=n, fill=Float32(0))
-    var r = PdeRequest(PDE_OP_ADVECTION, [n])
-    r.steps = 3
-    r.scheme = PDE_ADV_UPWIND
-    pde_request_advection(r, _one(1.0), 1.0, _one(1.0), 0.0)
+    var r = pde_advection_plan([n], _one(1.0), 1.0, 3, _one(1.0), PDE_BC_PERIODIC, 0.0, PDE_ADV_UPWIND)
     r.in0 = _addr(u0)
     r.out0 = _addr(y_out)
     _run(r, n, y_out)
@@ -287,12 +270,9 @@ def test_upwind_shift_and_lax_wendroff_factor() raises:
             mode[i * m + j] = cos(phase[i * m + j])
     var src = _f32(mode)
     var lw = List[Float32](length=m * m, fill=Float32(0))
-    var q = PdeRequest(PDE_OP_ADVECTION, [m, m])
-    q.steps = 4
-    q.scheme = PDE_ADV_LAX_WENDROFF
     var vel: List[Float64] = [cy, cx]
     var dx: List[Float64] = [h, h]
-    pde_request_advection(q, vel, dt, dx, 0.0)
+    var q = pde_advection_plan([m, m], vel, dt, 4, dx, PDE_BC_PERIODIC, 0.0, PDE_ADV_LAX_WENDROFF)
     q.in0 = _addr(src)
     q.out0 = _addr(lw)
     _run(q, m * m, lw)
@@ -325,10 +305,7 @@ def test_wave_standing_mode() raises:
         u0[i] = sin(Float64(i) * h)
     var src = _f32(u0)
     var y_out = List[Float32](length=n + 1, fill=Float32(0))
-    var r = PdeRequest(PDE_OP_WAVE, [n + 1])
-    r.steps = steps
-    r.bc = PDE_BC_DIRICHLET
-    pde_request_wave(r, 1.0, dt, _one(h), 0.0)
+    var r = pde_wave_plan([n + 1], 1.0, dt, steps, _one(h), PDE_BC_DIRICHLET, 0.0)
     r.in0 = _addr(src)
     r.out0 = _addr(y_out)
     _run(r, n + 1, y_out)
@@ -350,11 +327,7 @@ def test_wave_standing_mode() raises:
 def _sw(ny: Int, nx: Int, bc: Int, adaptive: Bool, steps: Int, h0: List[Float32], hu0: List[Float32],
         hv0: List[Float32], mut h: List[Float32], mut hu: List[Float32], mut hv: List[Float32],
         mut t: List[Float32]) raises:
-    var r = PdeRequest(PDE_OP_SHALLOW_WATER, [ny, nx])
-    r.steps = steps
-    r.bc = bc
-    r.scheme = PDE_SW_ADAPTIVE if adaptive else PDE_SW_FIXED
-    pde_request_shallow_water(r, 9.81, 1.0, 1.0, 0.0 if adaptive else 0.02, 0.45)
+    var r = pde_shallow_water_plan([ny, nx], adaptive, 0.0 if adaptive else 0.02, 0.45, steps, 1.0, 1.0, 9.81, bc)
     r.in0 = Int(h0.unsafe_ptr())
     r.in1 = Int(hu0.unsafe_ptr())
     r.in2 = Int(hv0.unsafe_ptr())
@@ -416,8 +389,7 @@ def test_spectral_poisson_and_heat() raises:
         want[i] = sin(x[i]) + cos(2.0 * x[i])
     var src = _f32(f)
     var y_out = List[Float32](length=n, fill=Float32(0))
-    var r = PdeRequest(PDE_OP_POISSON_SPECTRAL, [n])
-    pde_request_spectral(r, _one(2.0 * _PI))
+    var r = pde_spectral_plan(PDE_OP_POISSON_SPECTRAL, [n], _one(2.0 * _PI), 0.0, 0.0)
     r.in0 = _addr(src)
     r.out0 = _addr(y_out)
     _run(r, n, y_out)
@@ -438,9 +410,8 @@ def test_spectral_poisson_and_heat() raises:
                 bwant[(i * b1 + j) * b2 + k] = v * exp(-d * 5.0 * tt)
     var bsrc = _f32(box)
     var bout = List[Float32](length=b0 * b1 * b2, fill=Float32(0))
-    var q = PdeRequest(PDE_OP_HEAT_SPECTRAL, [b0, b1, b2])
     var lengths: List[Float64] = [2.0 * _PI, 2.0 * _PI, 2.0 * _PI]
-    pde_request_heat_spectral(q, lengths, d, tt)
+    var q = pde_spectral_plan(PDE_OP_HEAT_SPECTRAL, [b0, b1, b2], lengths, d, tt)
     q.in0 = _addr(bsrc)
     q.out0 = _addr(bout)
     _run(q, b0 * b1 * b2, bout)
@@ -464,9 +435,7 @@ def test_spectral_burgers_cole_hopf() raises:
         want[i] = 2.0 * nu * e1 * sin(x[i]) / (1.0 + e1 * cos(x[i]))
     var src = _f32(u0)
     var y_out = List[Float32](length=n, fill=Float32(0))
-    var r = PdeRequest(PDE_OP_BURGERS_SPECTRAL, [n])
-    r.steps = steps
-    pde_request_burgers(r, 2.0 * _PI, nu, dt)
+    var r = pde_burgers_plan([n], steps, 2.0 * _PI, nu, dt)
     r.in0 = _addr(src)
     r.out0 = _addr(y_out)
     _run(r, n, y_out)

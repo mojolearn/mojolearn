@@ -3,6 +3,7 @@
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_slice_native import py_slice, py_slice_from
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.msel_inputs_unpack import msel_input, msel_admit
@@ -146,10 +147,10 @@ def _search_release(values: PythonObject, retained: PythonObject,
 
 def msel_search_update(fields: PythonObject, updates: PythonObject,
                        context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    var names = py_call(b.list, updates)
-    var existing = py_call(b.list, fields)
-    var retained = py_call(b.list, updates.values())
+    var bt = builtin_types()
+    var names = py_call(bt[].t_list, updates)
+    var existing = py_call(bt[].t_list, fields)
+    var retained = py_call(bt[].t_list, updates.values())
     var previous = Python.list()
     for i in range(len(existing)):  # driver-loop: preserve owners reachable through unchanged public fields
         var name = existing[i]

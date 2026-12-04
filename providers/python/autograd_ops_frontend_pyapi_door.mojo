@@ -2,6 +2,7 @@
 # Native normalization for the existing Session API. Public wrappers hand
 # over objects unchanged; this boundary owns descriptors, options and outputs.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_item, py_setattr, py_setitem, py_type, py_contains
 from sequence.exec_trait import Exec
@@ -343,8 +344,8 @@ def _spx_norm(x: PythonObject) raises -> Int:
     """None or "backward" / "ortho" / "forward" (torch.fft's words)."""
     if _nil(x):
         return 0
-    var b = native_loaded_module("builtins")
-    if py_type(x) is b.str:
+    var bt = builtin_types()
+    if py_type(x) is bt[].t_str:
         var s = String(py=x)
         if s == "backward":
             return 0
@@ -1635,12 +1636,12 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
         hs = [_int(args[0], "input", 1), _int(args[1], "weight", 1)]
         fs.append(Float32(py=args[2]))
     elif op == _SOP_ROTARY:
-        var b = native_loaded_module("builtins")
+        var bt = builtin_types()
         for j in range(3):  # small-loop(3: rotary handle/position metadata): exact native scalar admission
-            if not (py_type(args[j]) is b.int):
+            if not (py_type(args[j]) is bt[].t_int):
                 raise Error("TypeError: rotary handles and positions must be exact native integers")
         var kind = py_type(args[3])
-        if not (kind is b.float or kind is b.int):
+        if not (kind is bt[].t_float or kind is bt[].t_int):
             raise Error("TypeError: rotary theta must be an exact native scalar")
         code = 78
         hs = [_int(args[0], "input", 1)]

@@ -16,21 +16,10 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from portfolio.native import PORTFOLIO_NATIVE_TABLE
 from bindings.portfolio_door import x_portfolio_c
-
-
-def x_portfolio_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_portfolio_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def x_portfolio_native_api_v1_binding() raises -> PythonObject:
@@ -46,8 +35,8 @@ def build__mojolearn_x_portfolio() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_portfolio")
         m.def_py_c_function(x_portfolio_c, "x_portfolio_call")
-        m.def_function[x_portfolio_vendor_binding]("x_portfolio_vendor")
-        m.def_function[x_portfolio_numeric_mode_binding]("x_portfolio_numeric_mode")
+        m.def_function[entry_vendor]("x_portfolio_vendor")
+        m.def_function[entry_numeric_mode]("x_portfolio_numeric_mode")
         m.def_function[x_portfolio_native_api_v1_binding]("portfolio_native_api_v1")
         return m.finalize()
     except e:

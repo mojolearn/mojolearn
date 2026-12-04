@@ -6,6 +6,7 @@
 # that left it share the one body. The body and its error text are the svm
 # host's, character for character.
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call as _balanced_call, py_type as _svm_host_type
 
@@ -14,7 +15,7 @@ def _index(value: PythonObject) raises -> Int:
     # An exact int (every address and count the owners pass) is read
     # directly (lane p3-svm-gp-kernel, row 469): no class-name build, module
     # lookup or operator.index call. Anything else keeps the full path.
-    if _svm_host_type(value) is native_loaded_module("builtins").int:
+    if _svm_host_type(value) is builtin_types()[].t_int:
         return Int(py=value)
     var type_name = String(py=value.__class__.__name__)
     if type_name == "bool" or type_name == "bool_":

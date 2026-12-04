@@ -39,6 +39,7 @@ from core.device_query_x import QueryFold
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
@@ -98,18 +99,6 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_caps
 def kernel_methods_api_v1_binding() raises -> PythonObject:
     var api = KERNEL_METHOD_NATIVE_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
-
-
-def kernel_methods_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL (the GP's shape, for its reason)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def kernel_methods_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
@@ -802,8 +791,8 @@ def build__mojolearn_kernel_methods() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[kernel_methods_vendor_binding]("kernel_methods_vendor")
-        m.def_function[kernel_methods_numeric_mode_binding](
+        m.def_function[entry_vendor]("kernel_methods_vendor")
+        m.def_function[entry_numeric_mode](
             "kernel_methods_numeric_mode"
         )
         m.def_function[kernel_methods_api_v1_binding]("kernel_methods_api_v1")

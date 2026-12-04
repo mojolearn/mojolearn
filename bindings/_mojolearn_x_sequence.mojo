@@ -8,6 +8,8 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_c_entry import c_entry_args
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from std.python._cpython import PyObjectPtr
 from sequence.model_device_dispatch import NATIVE_MODEL_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -125,14 +127,6 @@ from core.shared_slot import SharedSlot
 #: host zero-filled outputs per call removed; same launches, no bit moves).
 # TOMBSTONE: MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF (old path, A/B owed and never run) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at 193542c352.
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
-
-
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def resident_release_binding(owner: PythonObject) raises -> PythonObject:
@@ -484,9 +478,7 @@ def owned_program_public_api_binding() raises -> PythonObject:
 
 def ops_owned_program_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 3:
-            raise Error("TypeError: ops_owned_program_call expects three arguments")
+        var args = c_entry_args(packed, 3, "TypeError: ops_owned_program_call expects three arguments")
         var answer = ops_owned_program_call_py(args[0], args[1], args[2])
         return answer.steal_data()
     except error:
@@ -497,9 +489,7 @@ def batch_source_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("
     # lane batch-source: mojolearn.ops.BatchSource's one entry (providers/python/batch_source_pyapi_door.mojo);
     # the handle holds no executor state, so both executors' bindings run the same door
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 3:
-            raise Error("TypeError: batch_source_call expects three arguments")
+        var args = c_entry_args(packed, 3, "TypeError: batch_source_call expects three arguments")
         var result = batch_source_call_py(args[0], args[1], args[2])
         return result.steal_data()
     except error:
@@ -508,9 +498,7 @@ def batch_source_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("
 
 def ops_program_public_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 3:
-            raise Error("TypeError: ops_program_public_call expects three arguments")
+        var args = c_entry_args(packed, 3, "TypeError: ops_program_public_call expects three arguments")
         var result = ops_program_public_call_py[DeviceExec, OPS_DEVICE](args[0], args[1], args[2])
         return result.steal_data()
     except error:
@@ -519,9 +507,7 @@ def ops_program_public_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr)
 
 def ops_session_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 3:
-            raise Error("TypeError: ops_session_call expects three arguments")
+        var args = c_entry_args(packed, 3, "TypeError: ops_session_call expects three arguments")
         var result = ops_session_public_call_py[DeviceExec, OPS_DEVICE](args[0], args[1], args[2])
         return result.steal_data()
     except error:
@@ -530,9 +516,7 @@ def ops_session_call_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C
 
 def ops_program_execute_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 7:
-            raise Error("TypeError: ops_program_execute expects 7 arguments")
+        var args = c_entry_args(packed, 7, "TypeError: ops_program_execute expects 7 arguments")
         var result = ops_program_execute_binding(args[0], args[1], args[2], args[3], args[4], args[5], args[6])
         return result.steal_data()
     except error:
@@ -541,9 +525,7 @@ def ops_program_execute_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi
 
 def ops_torch_program_run_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 4:
-            raise Error("TypeError: ops_torch_program_run expects 4 arguments")
+        var args = c_entry_args(packed, 4, "TypeError: ops_torch_program_run expects 4 arguments")
         var result = ops_torch_program_run_py(args[0], args[1], args[2], Bool(py=args[3]))
         return result.steal_data()
     except error:
@@ -553,9 +535,7 @@ def ops_torch_program_run_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) a
 def ops_imported_run_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     # mojolearn.importers.ImportedProgram.run: (program, arrays, named).
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 3:
-            raise Error("TypeError: ops_imported_run expects 3 arguments")
+        var args = c_entry_args(packed, 3, "TypeError: ops_imported_run expects 3 arguments")
         var result = ops_imported_run_py(args[0], args[1], args[2])
         return result.steal_data()
     except error:
@@ -565,9 +545,7 @@ def ops_imported_run_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C
 def ops_imported_run_device_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     # the torch.compile backend's device route: (program, inputs, outputs), CUDA and ROCm device buffers
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 3:
-            raise Error("TypeError: ops_imported_run_device expects 3 arguments")
+        var args = c_entry_args(packed, 3, "TypeError: ops_imported_run_device expects 3 arguments")
         var result = ops_imported_run_device_py[OPS_DEVICE](args[0], args[1], args[2])
         return result.steal_data()
     except error:
@@ -576,9 +554,7 @@ def ops_imported_run_device_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr)
 
 def ops_program_inspect_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 3:
-            raise Error("TypeError: ops_program_inspect expects 3 arguments")
+        var args = c_entry_args(packed, 3, "TypeError: ops_program_inspect expects 3 arguments")
         var result = ops_program_inspect_binding(args[0], args[1], args[2])
         return result.steal_data()
     except error:
@@ -587,9 +563,7 @@ def ops_program_inspect_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi
 
 def ops_session_initialize_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 6:
-            raise Error("TypeError: ops_session_initialize expects 6 arguments")
+        var args = c_entry_args(packed, 6, "TypeError: ops_session_initialize expects 6 arguments")
         return ops_session_initialize_py(args[0], args[1], args[2], args[3], args[4], args[5]).steal_data()
     except error:
         return graph_python_error(error)
@@ -597,9 +571,7 @@ def ops_session_initialize_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) 
 
 def ops_program_control_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 6:
-            raise Error("TypeError: ops_program_control expects 6 arguments")
+        var args = c_entry_args(packed, 6, "TypeError: ops_program_control expects 6 arguments")
         var result = ops_program_control_binding(args[0], args[1], args[2], args[3], args[4], args[5])
         return result.steal_data()
     except error:
@@ -608,9 +580,7 @@ def ops_program_control_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi
 
 def ops_program_fit_native_c_binding(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=packed)
-        if len(args) != 5:
-            raise Error("TypeError: ops_program_fit_native expects 5 arguments")
+        var args = c_entry_args(packed, 5, "TypeError: ops_program_fit_native expects 5 arguments")
         var result = ops_program_fit_native_binding(args[0], args[1], args[2], args[3], args[4])
         return result.steal_data()
     except error:
@@ -776,8 +746,8 @@ def build__mojolearn_x_sequence() -> PythonObject:
         cnn_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
         sequence_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
         forecast_seq_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
-        m.def_function[numeric_mode_binding]("x_sequence_numeric_mode")
-        m.def_function[vendor_binding]("x_sequence_vendor")
+        m.def_function[entry_numeric_mode]("x_sequence_numeric_mode")
+        m.def_function[entry_vendor]("x_sequence_vendor")
         m.def_function[resident_release_binding]("x_sequence_resident_release")
         m.def_function[resident_slots_binding]("x_sequence_resident_slots")
         m.def_function[rnn_fit_binding]("rnn_fit")

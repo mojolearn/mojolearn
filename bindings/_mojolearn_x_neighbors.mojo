@@ -25,6 +25,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.xneighbors_member import xneighbors_member_publish
@@ -77,10 +78,6 @@ def _f(v: PythonObject, k: Int) raises -> Float32:
 
 # TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
-
-
-def x_neighbors_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
 
 
 def sqdist_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
@@ -1143,13 +1140,9 @@ def _add_ops(mut m: PythonModuleBuilder) raises:
     m.def_function[louvain_csr_binding]("xn_louvain_csr")
     # TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
     # Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
-    m.def_function[x_neighbors_numeric_mode_binding]("x_neighbors_numeric_mode")
+    m.def_function[entry_numeric_mode]("x_neighbors_numeric_mode")
     # TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
     # Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
-
-
-def x_neighbors_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_neighbors.mojo
@@ -1160,7 +1153,7 @@ def build__mojolearn_x_neighbors() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_neighbors")
         _add_ops(m)
-        m.def_function[x_neighbors_vendor_binding]("x_neighbors_vendor")
+        m.def_function[entry_vendor]("x_neighbors_vendor")
         m.def_function[nc_fit_lean_binding]("x_neighbors_nc_fit_lean")
         # TOMBSTONE: x_neighbors_purity_flags (dead native entry: no reader of the PURITY_3/PURITY_6 switch word) deleted 2026-10-26 by 1d3757533; code recoverable at 485ba9cc1.
         # Restore: git apply experiments/removed/x_neighbors_purity_flags.patch

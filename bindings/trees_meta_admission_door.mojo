@@ -21,6 +21,7 @@
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.prep_native_estimator_door import prep_estimator_call, prep_estimator_plan
@@ -115,7 +116,7 @@ def _held_count(held: PythonObject, mut pos: Int, count: Int) raises -> Bool:
     if pos >= len(held):
         return False
     var item = _held_at(held, pos)
-    if py_type(item) is not native_loaded_module("builtins").int or Int(py=item) != count:
+    if py_type(item) is not builtin_types()[].t_int or Int(py=item) != count:
         return False
     pos += 1
     return True
@@ -196,7 +197,7 @@ def _match_into(held: PythonObject, mut pos: Int, value: PythonObject, context: 
 
 def _held_matches(held: PythonObject, model: PythonObject, context: PythonObject) raises -> Bool:
     """True when `held` (a record `_record_of` built) still describes `model`."""
-    if py_type(held) is not native_loaded_module("builtins").list:
+    if py_type(held) is not builtin_types()[].t_list:
         return False
     var plan = prep_estimator_plan(model, context)
     if plan is None:

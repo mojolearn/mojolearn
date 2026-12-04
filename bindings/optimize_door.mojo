@@ -42,8 +42,6 @@
 from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_get, py_type, py_call, py_setitem, py_setattr, py_contains, py_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
@@ -62,17 +60,21 @@ from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from optimize.words import (
-    OPT_OPERATIONS, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, OPTIMIZE_NATIVE_ABI_NAME,
-    QI_STATUS, QI_ITER, QI_OBJ, QI_PRI, QI_DUA, QI_RHO, QI_LEN,
-    QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
-    LI_STATUS, LI_ITER, LI_FUN, LI_LEN, LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED,
+    OPT_OPERATIONS, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_SIMPLEX, OPTIMIZE_NATIVE_ABI_NAME, QI_LEN, LI_LEN,
     OPT_OP_MINIMIZE, MIN_LBFGS, MIN_NELDER_MEAD, OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC,
-    MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_MAXFEV, MIN_MAXITER, MIN_LINE_SEARCH,
+    MI_LEN,
 )
 # lane nf-usermodels (2026-12-01): mojolearn.optimize.UserObjective (an objective stated as a program)
 from optimize.usermodel_objective import OBJ_USER
-from optimize.words import MIN_SLSQP, MIN_INFEASIBLE  # lane nf-leftovers-2: the constrained method
+from optimize.words import MIN_SLSQP  # lane nf-leftovers-2: the constrained method
 from bindings.optimize_usermodel_door import optimize_usermodel_is, optimize_usermodel_buf, optimize_usermodel_scratch
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
+from bindings.py_c_entry import c_entry_args
+from bindings.py_scalars import builtin_types
+from optimize.opt_run import (
+    opt_qp_info, opt_qp_info_row, opt_qp_status_text, opt_lp_info, opt_lp_info_row, opt_lp_success, opt_lp_message,
+    opt_min_info, opt_min_info_row, opt_min_message,
+)
 
 # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
 comptime OPT_DOOR_QP = 1
@@ -95,16 +97,16 @@ def _where(name: String) -> String:
 
 
 def _opt_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or py_type(v) is b[].t_float or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Int(py=v)
 
 
 def _opt_real(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be a real number, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Float64(py=v)
@@ -296,21 +298,6 @@ def _mirror_answers(result: PythonObject) raises:
 # ---------------------------------------------------------------------------------------------------- solve_qp
 
 
-def _qp_status_text(code: Int) -> String:
-    """osqp's status strings."""
-    if code == QP_SOLVED:
-        return "solved"
-    if code == QP_MAX_ITER:
-        return "maximum iterations reached"
-    if code == QP_PRIMAL_INFEASIBLE:
-        return "primal infeasible"
-    if code == QP_DUAL_INFEASIBLE:
-        return "dual infeasible"
-    if code == QP_NON_CONVEX:
-        return "problem non convex"
-    return "unsolved"
-
-
 def _opt_qp(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args: result, P, q, A, l, u, rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf, max_iter,
     scaling, adaptive_rho, adaptive_rho_interval, adaptive_rho_tolerance, check_termination, polish, verbose,
@@ -453,14 +440,14 @@ def _opt_qp(args: PythonObject, context: PythonObject) raises -> PythonObject:
     py_setattr(result, "y", y.keep)
     var details = result.info
     if not is_batch:
-        var code = Int(_f32_at(info.addr, QI_STATUS))
-        py_setattr(details, "status", PythonObject(_qp_status_text(code)))
-        py_setattr(details, "status_val", PythonObject(code))
-        py_setattr(details, "iter", PythonObject(Int(_f32_at(info.addr, QI_ITER))))
-        py_setattr(details, "obj_val", PythonObject(Float64(_f32_at(info.addr, QI_OBJ))))
-        py_setattr(details, "pri_res", PythonObject(Float64(_f32_at(info.addr, QI_PRI))))
-        py_setattr(details, "dua_res", PythonObject(Float64(_f32_at(info.addr, QI_DUA))))
-        py_setattr(details, "rho_estimate", PythonObject(Float64(_f32_at(info.addr, QI_RHO))))
+        var one = opt_qp_info(info.addr)  # RUN: the info words as typed values
+        py_setattr(details, "status", PythonObject(opt_qp_status_text(one.code)))
+        py_setattr(details, "status_val", PythonObject(one.code))
+        py_setattr(details, "iter", PythonObject(one.iter))
+        py_setattr(details, "obj_val", PythonObject(one.obj))
+        py_setattr(details, "pri_res", PythonObject(one.pri))
+        py_setattr(details, "dua_res", PythonObject(one.dua))
+        py_setattr(details, "rho_estimate", PythonObject(one.rho))
     else:
         var texts = Python.list()
         var codes = admitted_unfilled([B], "<i4", context)
@@ -469,22 +456,10 @@ def _opt_qp(args: PythonObject, context: PythonObject) raises -> PythonObject:
         var pris = admitted_unfilled([B], "<f4", context)
         var duas = admitted_unfilled([B], "<f4", context)
         var rhos = admitted_unfilled([B], "<f4", context)
-        var ci = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes.addr)
-        var ii = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=iters.addr)
-        var oo = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=objs.addr)
-        var pp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=pris.addr)
-        var dd = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=duas.addr)
-        var rr = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rhos.addr)
-        for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
-            var row = t * QI_LEN
-            var code = Int(_f32_at(info.addr, row + QI_STATUS))
-            ci[t] = Int32(code)
-            ii[t] = Int32(Int(_f32_at(info.addr, row + QI_ITER)))
-            oo[t] = _f32_at(info.addr, row + QI_OBJ)
-            pp[t] = _f32_at(info.addr, row + QI_PRI)
-            dd[t] = _f32_at(info.addr, row + QI_DUA)
-            rr[t] = _f32_at(info.addr, row + QI_RHO)
-            _ = py_call(texts.append, PythonObject(_qp_status_text(code)))
+        for t in range(B):  # driver-loop: over the problems of the batch (RUN fills row t; PACK wraps its text)
+            var code = opt_qp_info_row(info.addr, t, codes.addr, iters.addr, objs.addr, pris.addr, duas.addr,
+                                       rhos.addr)
+            _ = py_call(texts.append, PythonObject(opt_qp_status_text(code)))
         py_setattr(details, "status", texts)
         py_setattr(details, "status_val", codes.keep)
         py_setattr(details, "iter", iters.keep)
@@ -504,19 +479,6 @@ def _opt_qp(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------------------------------------------- linprog
-
-
-def _lp_message(code: Int) -> String:
-    """scipy.optimize.linprog's messages, in its words."""
-    if code == LP_SUCCESS:
-        return "Optimization terminated successfully."
-    if code == LP_ITERATION_LIMIT:
-        return "The iteration limit was reached before the algorithm converged."
-    if code == LP_INFEASIBLE:
-        return "The algorithm terminated successfully and determined that the problem is infeasible."
-    if code == LP_UNBOUNDED:
-        return "The algorithm terminated successfully and determined that the problem is unbounded."
-    return "Numerical difficulties were encountered."
 
 
 def _bound_value(v: PythonObject, lower: Bool, where: String, context: PythonObject) raises -> Float64:
@@ -701,8 +663,8 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
         raise Error("NotImplementedError: " + where + ": x0 is not available; the methods start from their own "
                     + "first iterate")
     if args[11] is not None:
-        var b = native_loaded_module("builtins")
-        if py_type(args[11]) is b.bool or py_type(args[11]) is not b.int or Int(py=args[11]) != 0:
+        var b = builtin_types()
+        if py_type(args[11]) is b[].t_bool or py_type(args[11]) is not b[].t_int or Int(py=args[11]) != 0:
             raise Error("NotImplementedError: " + where + ": integrality must be None or 0: integer programming"
                         + " is not available")
     var opts = _lp_options(args[9], simplex, where, context)
@@ -836,38 +798,22 @@ def _opt_linprog(args: PythonObject, context: PythonObject) raises -> PythonObje
     py_setitem(result, PythonObject("ineqlin"), ineq)
     py_setitem(result, PythonObject("eqlin"), eq)
     if not is_batch:
-        var code = Int(_f64_at(info.addr, LI_STATUS)) if simplex else Int(_f32_at(info.addr, LI_STATUS))
-        var nit = Int(_f64_at(info.addr, LI_ITER)) if simplex else Int(_f32_at(info.addr, LI_ITER))
-        var fun = _f64_at(info.addr, LI_FUN) if simplex else Float64(_f32_at(info.addr, LI_FUN))
-        py_setitem(result, PythonObject("fun"), PythonObject(fun))
-        py_setitem(result, PythonObject("status"), PythonObject(code))
-        py_setitem(result, PythonObject("success"), PythonObject(code == LP_SUCCESS))
-        py_setitem(result, PythonObject("message"), PythonObject(_lp_message(code)))
-        py_setitem(result, PythonObject("nit"), PythonObject(nit))
+        var one = opt_lp_info(info.addr, simplex)  # RUN: the info words as typed values
+        py_setitem(result, PythonObject("fun"), PythonObject(one.fun))
+        py_setitem(result, PythonObject("status"), PythonObject(one.code))
+        py_setitem(result, PythonObject("success"), PythonObject(opt_lp_success(one.code)))
+        py_setitem(result, PythonObject("message"), PythonObject(opt_lp_message(one.code)))
+        py_setitem(result, PythonObject("nit"), PythonObject(one.nit))
     else:
         var funs = admitted_unfilled([B], ts, context)
         var codes = admitted_unfilled([B], "<i4", context)
         var nits = admitted_unfilled([B], "<i4", context)
         var oks = Python.list()
         var texts = Python.list()
-        var ci = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes.addr)
-        var ni = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=nits.addr)
-        for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
-            var row = t * LI_LEN
-            var code = 0
-            if simplex:
-                code = Int(_f64_at(info.addr, row + LI_STATUS))
-                ni[t] = Int32(Int(_f64_at(info.addr, row + LI_ITER)))
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=funs.addr)[t] = _f64_at(
-                    info.addr, row + LI_FUN)
-            else:
-                code = Int(_f32_at(info.addr, row + LI_STATUS))
-                ni[t] = Int32(Int(_f32_at(info.addr, row + LI_ITER)))
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=funs.addr)[t] = _f32_at(
-                    info.addr, row + LI_FUN)
-            ci[t] = Int32(code)
-            _ = py_call(oks.append, PythonObject(code == LP_SUCCESS))
-            _ = py_call(texts.append, PythonObject(_lp_message(code)))
+        for t in range(B):  # driver-loop: over the problems of the batch (RUN fills row t; PACK wraps its words)
+            var code = opt_lp_info_row(info.addr, t, simplex, funs.addr, codes.addr, nits.addr)
+            _ = py_call(oks.append, PythonObject(opt_lp_success(code)))
+            _ = py_call(texts.append, PythonObject(opt_lp_message(code)))
         py_setitem(result, PythonObject("fun"), funs.keep)
         py_setitem(result, PythonObject("status"), codes.keep)
         py_setitem(result, PythonObject("success"), oks)
@@ -1006,40 +952,6 @@ def _min_options(v: PythonObject, lbfgs: Bool, n: Int, tol: PythonObject, where:
     return o^
 
 
-def _min_message(code: Int, lbfgs: Bool) -> String:
-    if code == MIN_SUCCESS:
-        return "Optimization terminated successfully."
-    if code == MIN_LINE_SEARCH:
-        return "ABNORMAL_TERMINATION_IN_LNSRCH"
-    if code == MIN_MAXFEV:
-        return "Maximum number of function evaluations has been exceeded."
-    if lbfgs:
-        return "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT"
-    return "Maximum number of iterations has been exceeded."
-
-
-def _sqp_status(code: Int) -> Int:
-    """lane nf-leftovers-2: scipy's SLSQP status words: 0 success, 4 constraints incompatible (here: violated at the
-    stop), 8 a non-descent direction for the line search, 9 the iteration limit."""
-    if code == MIN_SUCCESS:
-        return 0
-    if code == MIN_INFEASIBLE:
-        return 4
-    if code == MIN_LINE_SEARCH:
-        return 8
-    return 9
-
-
-def _sqp_message(code: Int) -> String:
-    if code == MIN_SUCCESS:
-        return "Optimization terminated successfully"
-    if code == MIN_INFEASIBLE:
-        return "Inequality constraints incompatible"
-    if code == MIN_LINE_SEARCH:
-        return "Positive directional derivative for linesearch"
-    return "Iteration limit reached"
-
-
 def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
                context: PythonObject) raises -> Tuple[List[Float32], Int, Int]:
     """lane nf-leftovers-2: SLSQP's constraint block (optimize/slsqp_body.mojo): `constraints` a dict or a sequence of
@@ -1137,16 +1049,6 @@ def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
     return (block^, meq, mineq)
 
 
-def _min_status(code: Int, lbfgs: Bool) -> Int:
-    """scipy's status: 0 success; L-BFGS-B 1 for its iteration limit and 2 for an abnormal line search;
-    Nelder-Mead 1 for its evaluation limit and 2 for its iteration limit."""
-    if code == MIN_SUCCESS:
-        return 0
-    if lbfgs:
-        return 2 if code == MIN_LINE_SEARCH else 1
-    return 1 if code == MIN_MAXFEV else 2
-
-
 def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args: result, fun, x0, args, method, jac, bounds, tol, options, constraints, numeric_mode, device."""
     var where = _where("minimize")
@@ -1160,8 +1062,8 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
                     + "'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'")
     var jac = args[5]
     if jac is not None:
-        var b = native_loaded_module("builtins")
-        if py_type(jac) is not b.bool or not Bool(py=jac) or not lbfgs:
+        var b = builtin_types()
+        if py_type(jac) is not b[].t_bool or not Bool(py=jac) or not lbfgs:
             raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B, SLSQP): the objectives' "
                         + "analytic gradients are used; a Python function is never called during the solve")
     # lane verify-fix (2026-12-04): `constraints` sits before numeric_mode and device, which `_provider` reads as the
@@ -1268,14 +1170,13 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     if lbfgs:
         py_setitem(result, PythonObject("jac"), g.keep)
     if not is_batch:
-        var code = Int(_f32_at(info.addr, MI_STATUS))
-        var st = _sqp_status(code) if slsqp else _min_status(code, lbfgs)
-        py_setitem(result, PythonObject("fun"), PythonObject(Float64(_f32_at(info.addr, MI_FUN))))
-        py_setitem(result, PythonObject("status"), PythonObject(st))
-        py_setitem(result, PythonObject("success"), PythonObject(st == 0))
-        py_setitem(result, PythonObject("message"), PythonObject(_sqp_message(code) if slsqp else _min_message(code, lbfgs)))
-        py_setitem(result, PythonObject("nit"), PythonObject(Int(_f32_at(info.addr, MI_ITER))))
-        py_setitem(result, PythonObject("nfev"), PythonObject(Int(_f32_at(info.addr, MI_NFEV))))
+        var one = opt_min_info(info.addr, lbfgs, slsqp)  # RUN: the info words, scipy's status
+        py_setitem(result, PythonObject("fun"), PythonObject(one.fun))
+        py_setitem(result, PythonObject("status"), PythonObject(one.status))
+        py_setitem(result, PythonObject("success"), PythonObject(one.success))
+        py_setitem(result, PythonObject("message"), PythonObject(opt_min_message(one.code, lbfgs, slsqp)))
+        py_setitem(result, PythonObject("nit"), PythonObject(one.nit))
+        py_setitem(result, PythonObject("nfev"), PythonObject(one.nfev))
     else:
         var funs = admitted_unfilled([B], "<f4", context)
         var codes = admitted_unfilled([B], "<i4", context)
@@ -1283,20 +1184,10 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
         var nfevs = admitted_unfilled([B], "<i4", context)
         var oks = Python.list()
         var texts = Python.list()
-        var fp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=funs.addr)
-        var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes.addr)
-        var ip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=nits.addr)
-        var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=nfevs.addr)
-        for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
-            var row = t * MI_LEN
-            var code = Int(_f32_at(info.addr, row + MI_STATUS))
-            var st = _sqp_status(code) if slsqp else _min_status(code, lbfgs)
-            fp[t] = _f32_at(info.addr, row + MI_FUN)
-            cp[t] = Int32(st)
-            ip[t] = Int32(Int(_f32_at(info.addr, row + MI_ITER)))
-            ep[t] = Int32(Int(_f32_at(info.addr, row + MI_NFEV)))
-            _ = py_call(oks.append, PythonObject(st == 0))
-            _ = py_call(texts.append, PythonObject(_sqp_message(code) if slsqp else _min_message(code, lbfgs)))
+        for t in range(B):  # driver-loop: over the problems of the batch (RUN fills row t; PACK wraps its words)
+            var row = opt_min_info_row(info.addr, t, lbfgs, slsqp, funs.addr, codes.addr, nits.addr, nfevs.addr)
+            _ = py_call(oks.append, PythonObject(row.success))
+            _ = py_call(texts.append, PythonObject(opt_min_message(row.code, lbfgs, slsqp)))
         py_setitem(result, PythonObject("fun"), funs.keep)
         py_setitem(result, PythonObject("status"), codes.keep)
         py_setitem(result, PythonObject("success"), oks)
@@ -1330,25 +1221,13 @@ def x_optimize_operation(operation: Int, var args: PythonObject, context: Python
 def _python_error(error: Error) -> PyObjectPtr:
     """The Python exception of a refusal: its class from the message's prefix (bindings/x_image_door.mojo's
     mapping), ValueError when it names none."""
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED)
 
 
 def x_optimize_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_optimize_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_optimize_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_optimize_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_optimize_operation(op, call[1], call[2])
         return result.steal_data()

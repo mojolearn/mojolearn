@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native corpus records, passive metadata capture and int32 array ownership."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
@@ -315,7 +316,7 @@ def corpus_mapped(path: PythonObject, size: Int, context: PythonObject) raises -
         var cls = py_item(context, nk[].k_mmap_class)
         var hooks = corpus_mmap_hooks(cls)
         var expected = py_item(context, nk[].k_mmap_hooks)
-        var keys = py_call(native_loaded_module("builtins").list, hooks.keys())
+        var keys = py_call(builtin_types()[].t_list, hooks.keys())
         for i in range(len(keys)):  # small-loop(import-pinned native mmap lifecycle slots)
             if hooks[keys[i]] is not expected[keys[i]]:
                 raise Error("TypeError: corpus mmap native lifecycle slots changed")

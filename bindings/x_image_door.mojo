@@ -31,9 +31,10 @@
 # Every output is float32 (the references keep an integer input's dtype or compute in float64): FIXED.
 # Defines read here: none.
 from std.python import Python, PythonObject
+from bindings.py_c_entry import c_entry_args
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 from bindings.py_balanced import py_get, py_type
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
@@ -62,7 +63,8 @@ from image.image_plan import (
     IMG_OPERATIONS, IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER, IMG_OP_PIL, IMG_OP_AREA,
     IMG_OP_LABELS, IMAGE_NATIVE_ABI_NAME, img_pil_ksize, IMG_GAUSS_MAX_RADIUS, img_gauss_radius,
     IMG_OP_PIL_REDUCED, img_scipy_mode_word, img_round_half_even, img_identity_ok, img_zoom_out_dims, img_zoom_ints,
-    img_zoom_floats, img_map_ints, img_spline_ints,
+    img_zoom_floats, img_map_ints, img_spline_ints, img_dims_words, img_count, img_skimage_mode,
+    img_spacing_length, img_separate_z,
 )
 
 # The operation codes python/mojolearn/image.py passes (literals there, in this order).
@@ -91,16 +93,16 @@ def _where(name: String) -> String:
 
 
 def _img_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or py_type(v) is b[].t_float or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Int(py=v)
 
 
 def _img_real(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or family_is_str(v) or v is None:
+    var b = builtin_types()
+    if py_type(v) is b[].t_bool or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be a real number, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Float64(py=v)
@@ -162,11 +164,6 @@ def _img_reals(v: PythonObject, n: Int, what: String, where: String, context: Py
     return out^
 
 
-def _img_round_half_even(x: Float64) -> Int:
-    """Python's round() of a non-negative float64 (half to even): image/image_plan.mojo `img_round_half_even`."""
-    return img_round_half_even(x)
-
-
 # ---------------------------------------------------------------------------------------------------- modes
 
 
@@ -176,27 +173,6 @@ def _scipy_mode(v: PythonObject, where: String) raises -> Int:
         raise Error("RuntimeError: " + where + ": boundary mode not supported: " + family_repr(v) + " (reflect, grid-mirror,"
                     + " mirror, nearest, constant, grid-constant, wrap, grid-wrap)")
     return w
-
-
-def _skimage_mode(m: String, where: String, mut fmode: Int) raises -> Int:
-    """skimage `_to_ndimage_mode` (the numpy.pad names) with scipy's grid modes, and its filter mode."""
-    if m == "constant":
-        fmode = IMG_FMODE_CONSTANT
-        return IMG_MODE_GRID_CONSTANT
-    if m == "edge":
-        fmode = IMG_FMODE_NEAREST
-        return IMG_MODE_NEAREST
-    if m == "symmetric":
-        fmode = IMG_FMODE_REFLECT
-        return IMG_MODE_REFLECT
-    if m == "reflect":
-        fmode = IMG_FMODE_MIRROR
-        return IMG_MODE_MIRROR
-    if m == "wrap":
-        fmode = IMG_FMODE_WRAP
-        return IMG_MODE_GRID_WRAP
-    raise Error("ValueError: " + where + ": Unknown mode, or cannot translate mode. The mode should be one of"
-                + " 'constant', 'edge', 'symmetric', 'reflect', or 'wrap'. Got " + m)
 
 
 def _pil_filter(v: PythonObject, where: String, context: PythonObject) raises -> Int:
@@ -261,27 +237,8 @@ def _img_admit(source: PythonObject, what: String, where: String, context: Pytho
     return admitted_typed_c(view, pin^, "<f4", what, context)
 
 
-def _img_dims_words(mut ints: List[Int], d: List[Int]):
-    for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
-        ints.append(d[a] if a < len(d) else 1)
-
-
-def _img_pad5(d: List[Int]) -> List[Int]:
-    var out = List[Int](length=IMG_MAX_RANK, fill=1)
-    for a in range(len(d)):  # small-loop(rank <= IMG_MAX_RANK)
-        out[a] = d[a]
-    return out^
-
-
-def _img_count(d: List[Int]) -> Int:
-    var n = 1
-    for a in range(len(d)):  # small-loop(rank <= IMG_MAX_RANK)
-        n *= d[a]
-    return n
-
-
 def _img_out(shape: List[Int], where: String, context: PythonObject) raises -> AdmittedBuf:
-    var n = _img_count(shape)
+    var n = img_count(shape, len(shape))
     if n > IMG_MAX_ELEMENTS:
         raise Error("ValueError: " + where + ": the output would have " + String(n) + " elements; at most "
                     + String(IMG_MAX_ELEMENTS) + " are supported")
@@ -306,11 +263,6 @@ def _img_provider(args: PythonObject, where: String, context: PythonObject) rais
 def _img_run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises:
     """One operation of the table with the GIL released; the kernel's own refusal propagates unchanged."""
     _ = neural_descriptor_execute(provider, op, addresses, ints, floats)
-
-
-def _identity_ok(order: Int, prefilter: Bool, mode: Int) -> Bool:
-    """image/image_plan.mojo `img_identity_ok`."""
-    return img_identity_ok(order, prefilter, mode)
 
 
 # ---------------------------------------------------------------------------------------------------- skimage
@@ -338,7 +290,7 @@ def _skimage_zoom(in_d: List[Int], out_d: List[Int], order_obj: PythonObject,
                     + " type. Please set order to 0 or explicitly cast input image to another data type.")
     var mode_name = _img_str(mode_obj, "mode", where)
     var fmode = 0
-    var mode = _skimage_mode(mode_name, where, fmode)
+    var mode = img_skimage_mode(mode_name, where, fmode)
     var cval = _img_real(cval_obj, "cval", where, context)
     var clip = _img_flag(clip_obj, "clip", where, context)
     var preserve_range = _img_flag(pr_obj, "preserve_range", where, context)
@@ -399,13 +351,13 @@ def _skimage_zoom(in_d: List[Int], out_d: List[Int], order_obj: PythonObject,
     ints.append(1)  # one stage
     ints.append(mode)
     ints.append(0)  # one clip range: the whole image's
-    _img_dims_words(ints, in_d)
-    _img_dims_words(ints, out_d)  # the intermediate lengths (unused with one stage)
-    _img_dims_words(ints, out_d)
+    img_dims_words(ints, in_d)
+    img_dims_words(ints, out_d)  # the intermediate lengths (unused with one stage)
+    img_dims_words(ints, out_d)
     for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words): stage 1 orders, identity where unchanged
         if a >= rank:
             ints.append(-1)
-        elif in_d[a] == out_d[a] and _identity_ok(order, True, mode):
+        elif in_d[a] == out_d[a] and img_identity_ok(order, True, mode):
             ints.append(-1)
         else:
             ints.append(order)
@@ -487,8 +439,8 @@ def _img_resize(args: PythonObject, context: PythonObject) raises -> PythonObjec
             raise Error("ValueError: " + where + ": resample, box and reducing_gap apply to convention='pil' only")
         var ints = List[Int]()
         ints.append(rank)
-        _img_dims_words(ints, in_d)
-        _img_dims_words(ints, out_d)
+        img_dims_words(ints, in_d)
+        img_dims_words(ints, out_d)
         var y = _img_out(out_d, where, context)
         var provider = _img_provider(args, where, context)
         _img_run(provider, IMG_OP_AREA, [x.addr, y.addr], ints, List[Float64]())
@@ -562,8 +514,8 @@ def _img_resize(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var ints = List[Int]()
     ints.append(rank)
     ints.append(filt)
-    _img_dims_words(ints, in_d)
-    _img_dims_words(ints, out_d)
+    img_dims_words(ints, in_d)
+    img_dims_words(ints, out_d)
     for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
         # the lengths the passes read: the reduced ones after a reduce (red_d is in_d otherwise)
         var need = a < rank and (out_d[a] != red_d[a] or box0[a] != Float64(0) or box1[a] != Float64(red_d[a]))
@@ -574,7 +526,7 @@ def _img_resize(args: PythonObject, context: PythonObject) raises -> PythonObjec
                 raise Error("ValueError: " + where + ": a downscale by " + String(Float64(red_d[a]) / Float64(out_d[a]))
                             + " on axis " + String(a) + " needs more than " + String(IMG_PIL_MAX_TAPS) + " taps")
     if reduce:
-        _img_dims_words(ints, red_d)
+        img_dims_words(ints, red_d)
         for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
             ints.append(fac[a])
         for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
@@ -632,7 +584,7 @@ def _img_rescale(args: PythonObject, context: PythonObject) raises -> PythonObje
         k += 1
         if not (s > Float64(0)):
             raise Error("ValueError: " + where + ": scale must be positive, got " + String(s))
-        var n = _img_round_half_even(s * Float64(in_d[a]))
+        var n = img_round_half_even(s * Float64(in_d[a]))
         out_d.append(n if n > 1 else 1)
     return _skimage_zoom(in_d, out_d, args[3], args[4], args[5], args[6], args[7], args[8], args[9], x^,
                          kind, item, args, where, context)
@@ -701,7 +653,7 @@ def _img_map_coordinates(args: PythonObject, context: PythonObject) raises -> Py
     var out_shape = List[Int]()
     for a in range(1, len(c.shape)):  # small-loop(the coordinates' rank)
         out_shape.append(c.shape[a])
-    var npts = _img_count(out_shape)
+    var npts = img_count(out_shape, len(out_shape))
     var mode = _scipy_mode(args[5], where)
     var cval = _img_real(args[6], "cval", where, context)
     var prefilter = _img_flag(args[7], "prefilter", where, context)
@@ -751,31 +703,6 @@ def _img_spline_filter(args: PythonObject, one_axis: Bool, context: PythonObject
 # ---------------------------------------------------------------------------------------------------- nnU-Net
 
 
-def _lowres_axes(spacing: List[Float64]) -> List[Int]:
-    """nnU-Net `get_lowres_axis`: the axes whose spacing is the largest (max / s == 1)."""
-    var m = spacing[0]
-    for a in range(len(spacing)):  # small-loop(the spatial axes)
-        if spacing[a] > m:
-            m = spacing[a]
-    var out = List[Int]()
-    for a in range(len(spacing)):  # small-loop(the spatial axes)
-        if m / spacing[a] == Float64(1):
-            out.append(a)
-    return out^
-
-
-def _anisotropic(spacing: List[Float64], thr: Float64) -> Bool:
-    """nnU-Net `get_do_separate_z`: max(spacing) / min(spacing) > threshold."""
-    var lo = spacing[0]
-    var hi = spacing[0]
-    for a in range(len(spacing)):  # small-loop(the spatial axes)
-        if spacing[a] < lo:
-            lo = spacing[a]
-        if spacing[a] > hi:
-            hi = spacing[a]
-    return hi / lo > thr
-
-
 def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args: binding slot, data, current_spacing, new_spacing, is_seg, order, order_z, force_separate_z,
     separate_z_anisotropy_threshold, channel_axis, numeric_mode, device."""
@@ -816,29 +743,18 @@ def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -
     # nnU-Net compute_new_shape: int(round(old_spacing / new_spacing * old_shape))
     var out_d = in_d.copy()
     for k in range(spatial):  # small-loop(the spatial axes)
-        var n = _img_round_half_even((cur[k] / target[k]) * Float64(in_d[sp[k]]))
-        out_d[sp[k]] = n if n > 1 else 1
-    # the separate-z rule
-    var sep = False
-    var axes = List[Int]()
-    if args[7] is not None:
-        sep = _img_flag(args[7], "force_separate_z", where, context)
-        if sep:
-            axes = _lowres_axes(cur)
-    elif _anisotropic(cur, thr):
-        sep = True
-        axes = _lowres_axes(cur)
-    elif _anisotropic(target, thr):
-        sep = True
-        axes = _lowres_axes(target)
-    if sep and (len(axes) != 1 or spatial != 3):
-        sep = False  # nnU-Net: two or three low-resolution axes resample together; a 2-D image has no z
+        out_d[sp[k]] = img_spacing_length(cur[k], target[k], in_d[sp[k]])
+    # the separate-z rule (RUN: image/image_plan.mojo `img_separate_z`); the flag is read only when given
+    var forced_given = args[7] is not None
+    var forced = _img_flag(args[7], "force_separate_z", where, context) if forced_given else False
+    var z = img_separate_z(forced_given, forced, cur, target, thr, spatial)
+    var sep = z >= 0
     var y = _img_out(out_d, where, context)
     var same = True
     for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         if in_d[a] != out_d[a]:
             same = False
-    var zaxis = sp[axes[0]] if sep else -1
+    var zaxis = sp[z] if sep else -1
     var mid_d = in_d.copy()
     for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         if a != ch and a != zaxis:
@@ -859,9 +775,9 @@ def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -
     if is_seg:
         ints.append(rank)
         ints.append(stages)
-        _img_dims_words(ints, in_d)
-        _img_dims_words(ints, mid_d if stages == 2 else out_d)
-        _img_dims_words(ints, out_d)
+        img_dims_words(ints, in_d)
+        img_dims_words(ints, mid_d if stages == 2 else out_d)
+        img_dims_words(ints, out_d)
         for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
             ints.append(ord1[a])
         for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
@@ -886,9 +802,9 @@ def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -
     if sep:
         gmask |= 1 << zaxis
     ints.append(gmask)
-    _img_dims_words(ints, in_d)
-    _img_dims_words(ints, mid_d if stages == 2 else out_d)
-    _img_dims_words(ints, out_d)
+    img_dims_words(ints, in_d)
+    img_dims_words(ints, mid_d if stages == 2 else out_d)
+    img_dims_words(ints, out_d)
     for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
         ints.append(ord1[a])
     for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
@@ -931,25 +847,13 @@ def x_image_operation(operation: Int, var args: PythonObject, context: PythonObj
 def _python_error(error: Error) -> PyObjectPtr:
     """The Python exception of a refusal: its class from the message's prefix (bindings/x_fft_door.mojo's
     mapping), ValueError when it names none."""
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED)
 
 
 def x_image_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_image_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_image_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_image_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_image_operation(op, call[1], call[2])
         return result.steal_data()

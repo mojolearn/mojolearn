@@ -481,18 +481,26 @@ def host_maxmin_into(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: In
     _ = best_i^
 
 
+def maxmin_seed_picks(mut picks: List[Int32], first: List[Int], pick_size: Int, seed: UInt64, n: Int) -> Int:
+    """The run's starting picks: the caller's first picks, or (none given, at least one asked) the seed's first draw.
+    Returns how many picks are fixed before the run. The one copy: the door (bindings/chem_door.mojo `chem_maxmin`)
+    and `host_maxmin` (the native checks) call it (lane typed-core-L5)."""
+    var n_first = len(first)
+    for q in range(n_first):  # small-loop(the caller's first picks)
+        picks[q] = Int32(first[q])
+    if n_first == 0 and pick_size > 0:
+        picks[0] = maxmin_first_pick(seed, n)
+        n_first = 1
+    return n_first
+
+
 def host_maxmin(
     x_addr: Int, n: Int, width: Int, metric: Int, pick_size: Int, first: List[Int], seed: UInt64,
 ) -> List[Int32]:
     """`host_maxmin_into` as a list (the native checks' form): `first` the caller's first picks (distinct, in range),
     else one drawn pick; pick_size <= n."""
     var picks = List[Int32](length=max(pick_size, 1), fill=Int32(-1))
-    var k = len(first)
-    for q in range(k):
-        picks[q] = Int32(first[q])
-    if k == 0 and pick_size > 0:
-        picks[0] = maxmin_first_pick(seed, n)
-        k = 1
+    var k = maxmin_seed_picks(picks, first, pick_size, seed, n)  # the door's starting picks (one copy)
     host_maxmin_into(x_addr, n, width, metric, pick_size, k, Int(picks.unsafe_ptr()))
     var got = List[Int32]()
     for q in range(pick_size):

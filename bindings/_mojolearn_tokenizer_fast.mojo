@@ -35,8 +35,8 @@ from bindings.p3_lm_tokenizer_cpython_unpack import lm_try_index
 from bindings.py_balanced import py_call as _balanced_call
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode
 
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from tokenizer.fast.bpe_device import BPE_MAX_VOCAB
 from tokenizer.fast.bpe_fast_impl import (
     FastBpeHandle,
@@ -75,10 +75,6 @@ def _flag(value: PythonObject, name: String) raises -> Bool:
         return False
     var type_name = String(py=value.__class__.__name__)
     raise Error("tokenizer fast: " + name + " must be a bool, got " + type_name)
-
-
-def tokenizer_fast_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def bpe_fast_flags_binding() raises -> PythonObject:
@@ -206,7 +202,7 @@ def build__mojolearn_tokenizer_fast() -> PythonObject:
     comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_tokenizer_fast")
-        module.def_function[tokenizer_fast_numeric_mode_binding]("tokenizer_fast_numeric_mode")
+        module.def_function[entry_numeric_mode]("tokenizer_fast_numeric_mode")
         module.def_function[bpe_fast_flags_binding]("bpe_fast_flags")
         _ = module.add_type[FastTrainedHandle]("_FastTrainedHandle")
         module.def_function[bpe_train_binding]("bpe_train")

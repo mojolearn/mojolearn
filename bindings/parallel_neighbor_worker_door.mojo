@@ -10,6 +10,7 @@
 # table, the x_neighbors row sort), no `family_call`. The IVF entries are
 # still reached through `family_call` (boundary calls).
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family, admit_family_meta
 from bindings.labels_descriptor_boundary_door import labels_scope
@@ -72,6 +73,7 @@ from bindings.parallel_neighbor_worker_run import (
     neighbor_radius_offsets_admit, neighbor_class_sets_admit, neighbor_ivf_features_admit,
     neighbor_ivf_mode_admit, neighbor_ivf_metric_admit, neighbor_ivf_counts_admit, neighbor_ivf_binding_admit,
     neighbor_ivf_data_admit, neighbor_ivf_lists_admit,
+    NEIGHBOR_VOTE_REGRESS, neighbor_knn_rbc, neighbor_ids_dtype, neighbor_vote_route,
 )
 
 
@@ -133,7 +135,7 @@ def _wide(source: PythonObject, shape: PythonObject, context: PythonObject) rais
 def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: PythonObject,
                         distance_arg: PythonObject, binding: PythonObject, context: PythonObject) raises -> PythonObject:
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var nk = parallel_keys()
     var index = py_get(fields, nk[].k__index)
@@ -144,7 +146,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
             return knn_fp_kneighbors(model, source, k_arg, distance_arg, context)
         raise Error("ValueError: mojolearn: call fit before kneighbors")
     var k_obj = py_item(fields, nk[].k_n_neighbors) if k_arg is None else k_arg
-    var integral = py_type(k_obj) is b.bool
+    var integral = py_type(k_obj) is b[].t_bool
     var integers = py_item(context, nk[].k_integer_types)
     for i in range(len(integers)):  # driver-loop: connected native integer scalar identities
         integral = integral or py_type(k_obj) is integers[i]
@@ -157,7 +159,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
     # across public calls or shard requests; mutable/released inputs re-admit.
     var query_pin = ArrayPin()
     var query = knn_admit_x(source, model, context, query_pin)
-    var rbc = String(py_item(fields, nk[].k_algorithm)) == "rbc"
+    var rbc = neighbor_knn_rbc(String(py_item(fields, nk[].k_algorithm)))
     var cls_name = String(py_type(model).__name__)
     # UNPACK: every public value once, into the typed request of
     # neighbors/neighbors_knn_run.mojo. RUN is that module (no Python import):
@@ -173,7 +175,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
     var return_distance = _flag(distance_arg, "return_distance", context)
     var nq = query.shape[0]
     var dist = family_array(Python.tuple(nq, k), "<f4", context)
-    var ids = family_array(Python.tuple(nq, k), "<i4" if rbc else "<u4", context)
+    var ids = family_array(Python.tuple(nq, k), neighbor_ids_dtype(rbc), context)
     var dist_address = Int(py=classical_address(dist))
     var ids_address = Int(py=classical_address(ids))
     # Lane a7b: a borrowed query is tested behind the resident entry's upload
@@ -240,7 +242,7 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     for itself (bindings/radius_estimators_door.mojo), whose index it scanned
     finite once; nothing else differs."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var nk = parallel_keys()
     var index = py_get(fields, nk[].k__index)
@@ -384,7 +386,12 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
     var distances_address = Int(py=classical_address(distances))
     var indices_address = Int(py=classical_address(indices))
     var targets_address = Int(py=classical_address(targets))
-    if py_type(model) is py_item(tables, nk[].k_knr_class) and method == "predict":
+    var cls = py_type(model)
+    # The class tests are UNPACK (two identity compares, the classifier one
+    # read only when not a regressor's predict, as before); the route is RUN's.
+    var regressor = cls is py_item(tables, nk[].k_knr_class)
+    var classifier = False if (regressor and method == "predict") else cls is py_item(tables, nk[].k_knc_class)
+    if neighbor_vote_route(regressor, classifier, method) == NEIGHBOR_VOTE_REGRESS:
         var out = family_array(Python.tuple(nq, outputs), "<f4", context)
         var out_address = Int(py=classical_address(out))
         with GILReleased(Python()):
@@ -394,8 +401,6 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
         _ = distances
         _ = indices
         return out if Bool(py=py_item(fields, nk[].k_outputs_2d_)) else labels_reshape(out, Python.tuple(nq), context)
-    if py_type(model) is not py_item(tables, nk[].k_knc_class) or (method != "predict" and method != "predict_proba"):
-        raise Error("ValueError: unsupported reference-sharded vote")
     var classes = py_item(fields, nk[].k__classes_list)
     var total = 0
     var class_counts = List[Int](capacity=len(classes))

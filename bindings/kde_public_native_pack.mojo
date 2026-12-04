@@ -26,9 +26,9 @@
 from providers.python.estimator_binding_pyapi_door import estimator_arguments
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family, admit_family_weights
 from providers.python.array_metadata_pyapi_door import ArrayPin
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.kde_native_boundary_unpack import KDEConnection, KDEResidentOwner, kde_owner_admit, kde_run_query, kde_run_resident
 from bindings.kde_native_boundary_pack import kde_owner_prepare, kde_array
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
@@ -121,14 +121,14 @@ def _kde_handle(model: PythonObject, fields: PythonObject, connection: KDEConnec
         _kde_validate(fields, context)
     if not kde_resident_capable(connection.capabilities):
         return KDEResidentLookup(PythonObject(None), False)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var x = family_field(fields, "_x")
     var w = family_field(fields, "_w")
     var w_address = 0 if w is None else Int(py=classical_address(w))
     var kernel = family_field(fields, "kernel")
     var metric = family_field(fields, "metric")
     var key = kde_fit_key(Int(py=classical_address(x)), Int(py=x.shape[0]), Int(py=x.shape[1]), w_address,
-                        _kde_text(kernel, context), _kde_text(metric, context), Float64(py=family_call(b.float, bandwidth)))
+                        _kde_text(kernel, context), _kde_text(metric, context), Float64(py=family_call(bt[].t_float, bandwidth)))
     var cached = py_get(fields, "_resident")
     kde_owner_admit(cached)
     if cached is not None:
@@ -204,8 +204,8 @@ def _kde_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
         # fill is already a fresh buffer nobody else holds: kept as is (the
         # door copied it a second time on every fit; deleted 2026-11-21 by
         # lane ma-pub-cluster, recoverable at b8b6a8edda).
-        var builtins = native_loaded_module("builtins")
-        var filled = py_type(sample_weight) is builtins.int or py_type(sample_weight) is builtins.float
+        var bt = builtin_types()
+        var filled = py_type(sample_weight) is bt[].t_int or py_type(sample_weight) is bt[].t_float
         if not w_meta.copied and not filled:
             w = _kde_copy(w, context)
         _ = fitted_freeze(w, context)
@@ -221,7 +221,7 @@ def _kde_scores(model: PythonObject, args: PythonObject, want_total: Bool,
     install: `device_sum_f32_fixed`; the host binding's
     `host_sum_f32_fixed`, the same order)."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = py_fields(model)
     lifecycle_admit_fields(fields)
     var binding = args[0]
@@ -251,8 +251,8 @@ def _kde_scores(model: PythonObject, args: PythonObject, want_total: Bool,
         var status = List[Int32](length=1, fill=Int32(0))
         var query_address = Int(py=classical_address(q))
         var dst_address = Int(py=classical_address(dst))
-        var d = Int(py=family_call(b.int, features))
-        var width = Float64(py=family_call(b.float, family_field(fields, "bandwidth")))
+        var d = Int(py=family_call(bt[].t_int, features))
+        var width = Float64(py=family_call(bt[].t_float, family_field(fields, "bandwidth")))
         var request = kde_resident_query(owner.downcast_value_ptr[KDEResidentOwner]()[].state.handle,
             query_address, dst_address, Int(status.unsafe_ptr()), rows, d, width, want_total,
             _kde_text(family_field(fields, "kernel"), context), _kde_text(family_field(fields, "metric"), context))
@@ -271,8 +271,8 @@ def _kde_scores(model: PythonObject, args: PythonObject, want_total: Bool,
         var query_address = Int(py=classical_address(q))
         var dst_address = Int(py=classical_address(dst))
         var train_rows = Int(py=x.shape[0])
-        var d = Int(py=family_call(b.int, features))
-        var width = Float64(py=family_call(b.float, family_field(fields, "bandwidth")))
+        var d = Int(py=family_call(bt[].t_int, features))
+        var width = Float64(py=family_call(bt[].t_float, family_field(fields, "bandwidth")))
         var request = kde_query_request(train_address, query_address, weights_address, dst_address,
             train_rows, rows, d, width, w is not None, want_total,
             _kde_text(family_field(fields, "kernel"), context), _kde_text(family_field(fields, "metric"), context))

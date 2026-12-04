@@ -18,35 +18,12 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag, entry_numeric_mode
 from std.sys.compile import is_defined
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bindings.geostat_door import x_geostat_c
 from geostat.run import run_host
 
 comptime X_GEOSTAT_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def x_geostat_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "geostat host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_geostat_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def x_geostat_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "geostat host requires MOJOLEARN_COLUMN_CPU (bindings/build_geostat_host.sh passes it)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_geostat_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_GEOSTAT_HOST_SABOTAGE)
 
 
 def x_geostat_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
@@ -64,22 +41,18 @@ def x_geostat_run_binding(words: PythonObject, count: PythonObject) raises -> Py
     return PythonObject(None)
 
 
-def x_geostat_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
 def build__mojolearn_geostat_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_geostat_host")
         module.def_py_c_function(x_geostat_c, "x_geostat_call")
-        module.def_function[x_geostat_host_numeric_mode_binding]("geostat_host_numeric_mode")
-        module.def_function[x_geostat_host_vendor_binding]("geostat_host_vendor")
-        module.def_function[x_geostat_host_column_binding]("geostat_host_column")
-        module.def_function[x_geostat_host_sabotage_binding]("geostat_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("geostat_host_numeric_mode")
+        module.def_function[entry_host_vendor]("geostat_host_vendor")
+        module.def_function[entry_host_column]("geostat_host_column")
+        module.def_function[entry_flag[X_GEOSTAT_HOST_SABOTAGE]]("geostat_host_sabotage")
         module.def_function[x_geostat_run_binding]("x_geostat_run")
-        module.def_function[x_geostat_numeric_mode_binding]("geostat_numeric_mode")
-        module.def_function[x_geostat_host_vendor_binding]("geostat_vendor")
+        module.def_function[entry_numeric_mode]("geostat_numeric_mode")
+        module.def_function[entry_host_vendor]("geostat_vendor")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_geostat_host: ", error))

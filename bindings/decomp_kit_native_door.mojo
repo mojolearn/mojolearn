@@ -10,6 +10,7 @@
 # Python, is bindings/decomp_kit_run.mojo (DKit).
 from core.mode_answer import MODE_FAMILY_DECOMP_KIT, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from providers.python.device_route_boundary_door import device_cpu_connect_late
 from bindings.decomp_device_route_door import (
     decomp_route_table_hit, decomp_route_keep_table, decomp_route_resolve_device, decomp_route_on_cpu_image,
@@ -58,12 +59,12 @@ def _repr(value: PythonObject) raises -> String:
 
 def decomp_int(value: PythonObject) raises -> Int:
     """`int(value)`."""
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def decomp_float(value: PythonObject) raises -> Float64:
     """`float(value)`."""
-    return Float64(py=py_call(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call(builtin_types()[].t_float, value))
 
 
 def decomp_seed(random_state: PythonObject) raises -> PythonObject:
@@ -78,7 +79,7 @@ def decomp_seed(random_state: PythonObject) raises -> PythonObject:
 
 def decomp_seed_word(seed: PythonObject) raises -> Int:
     """`int(seed) & 0xFFFFFFFF`, with Python's integer semantics."""
-    var masked = py_call(native_loaded_module("operator").and_, py_call(native_loaded_module("builtins").int, seed),
+    var masked = py_call(native_loaded_module("operator").and_, py_call(builtin_types()[].t_int, seed),
                          PythonObject(4294967295))
     return Int(py=masked)
 
@@ -120,9 +121,9 @@ def decomp_mode(value: PythonObject, context: PythonObject) raises -> PythonObje
 def decomp_entries(mode_value: PythonObject, context: PythonObject) raises -> PythonObject:
     """The connected x_decomp entries of a numeric mode, refused as
     `_backend.binding` refuses the mode (or as it refused at connection)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mode = decomp_mode(mode_value, context)
-    if py_type(mode) is not b.str:
+    if py_type(mode) is not b[].t_str:
         raise Error("numeric_mode must be fast, identical or None")
     # An exact canonical spelling needs no strip()/lower() calls (both would
     # return it unchanged); any other spelling is normalized as before.
@@ -133,7 +134,7 @@ def decomp_entries(mode_value: PythonObject, context: PythonObject) raises -> Py
         raise Error("numeric_mode must be fast, identical or None")
     answer_mode_word(name, MODE_FAMILY_DECOMP_KIT)
     var entries = context["decomp_bindings"][name]
-    if py_type(entries) is b.str:
+    if py_type(entries) is b[].t_str:
         raise Error(String(py=entries))
     return entries
 

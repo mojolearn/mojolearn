@@ -20,10 +20,9 @@ from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 
 from core.hostptr import read_f32
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bindings.parallel_ivf_entry_host import publish_parallel_ivf_host
 from bindings.py_balanced import py_setattr
 from ivf.ops_entry_host_build import publish_ivf_ops_host
@@ -39,48 +38,7 @@ from bindings.ivf_index_arrays_unpack import ivf_build_extents, ivf_write_index_
 from ivf.host.ivf_host import IVF_HOST_SABOTAGE, host_ivf_build
 
 
-def ivf_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "ivf host: this binding restates the IDENTICAL arms only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def ivf_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def ivf_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "ivf host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_ivf_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def ivf_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every candidate distance's feature axis
-    descending and moves the bits of every returned distance on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(IVF_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def ivf_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def ivf_vendor_binding() raises -> PythonObject:
-    """"cpu", the answer `_backend.read_vendor` expects from a host binding."""
-    return PythonObject(String("cpu"))
 
 
 # TOMBSTONE: ivf_flat_build_and_search (dead native entry: the retired one-call door; IVFIndex fits and searches through ivf_flat_build / ivf_flat_search) deleted 2026-10-26 by e760c256b; code recoverable at a88745022.
@@ -114,12 +72,12 @@ def build__mojolearn_ivf_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_ivf_host")
-        m.def_function[ivf_host_numeric_mode_binding]("ivf_host_numeric_mode")
-        m.def_function[ivf_host_vendor_binding]("ivf_host_vendor")
-        m.def_function[ivf_host_column_binding]("ivf_host_column")
-        m.def_function[ivf_host_sabotage_binding]("ivf_host_sabotage")
-        m.def_function[ivf_vendor_binding]("ivf_vendor")
-        m.def_function[ivf_numeric_mode_binding]("ivf_numeric_mode")
+        m.def_function[entry_host_numeric_mode]("ivf_host_numeric_mode")
+        m.def_function[entry_host_vendor]("ivf_host_vendor")
+        m.def_function[entry_host_column]("ivf_host_column")
+        m.def_function[entry_flag[IVF_HOST_SABOTAGE]]("ivf_host_sabotage")
+        m.def_function[entry_host_vendor]("ivf_vendor")
+        m.def_function[entry_numeric_mode]("ivf_numeric_mode")
         # TOMBSTONE: ivf_flat_build_and_search (dead native entry: the retired one-call door; IVFIndex fits and searches through ivf_flat_build / ivf_flat_search) deleted 2026-10-26 by e760c256b; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_ivf.patch
         m.def_function[ivf_flat_build_binding]("ivf_flat_build")

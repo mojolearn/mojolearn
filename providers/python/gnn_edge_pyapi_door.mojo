@@ -6,6 +6,7 @@
 # (python/mojolearn/ops.py, the gnn-edge-1 group); the operation itself runs in Mojo (OpsSession._gnn_op). Options
 # that cannot be honoured are refused by name. Reached only on the ops door's no-match path.
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
 from providers.python.autograd_program_pyapi_door import _integer
@@ -41,11 +42,11 @@ def _gnn_number(x: PythonObject, name: String) raises -> Float32:
 
 def _gnn_flag(x: PythonObject, name: String) raises -> Int:
     """An exact bool (or the integers 0 and 1) as 0 / 1."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var kind = py_type(x)
-    if kind is b.bool:
+    if kind is bt[].t_bool:
         return 1 if Bool(py=x) else 0
-    if kind is b.int:
+    if kind is bt[].t_int:
         var v = Int(py=x)
         if v == 0 or v == 1:
             return v
@@ -53,8 +54,8 @@ def _gnn_flag(x: PythonObject, name: String) raises -> Int:
 
 
 def _gnn_word(x: PythonObject, name: String) raises -> String:
-    var b = native_loaded_module("builtins")
-    if not (py_type(x) is b.str):
+    var bt = builtin_types()
+    if not (py_type(x) is bt[].t_str):
         raise Error("TypeError: " + name + " must be a string")
     return String(py=x)
 

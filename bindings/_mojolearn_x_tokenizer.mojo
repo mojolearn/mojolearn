@@ -40,6 +40,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.p3_lm_tokenizer_cpython_unpack import lm_try_index
 from bindings.py_balanced import py_call as _balanced_call
@@ -122,14 +123,6 @@ def _flag(value: PythonObject, name: String) raises -> Bool:
     if value is PythonObject(False):
         return False
     raise Error("tokenizer gpu: " + name + " must be a bool, got " + String(py=value.__class__.__name__))
-
-
-def x_tokenizer_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_tokenizer_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def bpe_gpu_load_binding(ranks_text: PythonObject) raises -> PythonObject:
@@ -305,8 +298,8 @@ def build__mojolearn_x_tokenizer() -> PythonObject:
     comptime assert NEURAL_GUARDS_OK, "invalid integrated experiment configuration (neural guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_x_tokenizer")
-        module.def_function[x_tokenizer_numeric_mode_binding]("x_tokenizer_numeric_mode")
-        module.def_function[x_tokenizer_vendor_binding]("x_tokenizer_vendor")
+        module.def_function[entry_numeric_mode]("x_tokenizer_numeric_mode")
+        module.def_function[entry_vendor]("x_tokenizer_vendor")
         _ = module.add_type[GpuBpeHandle]("_GpuBpeHandle")
         module.def_function[bpe_gpu_load_binding]("bpe_gpu_load")
         module.def_function[bpe_gpu_encode_batch_binding]("bpe_gpu_encode_batch")

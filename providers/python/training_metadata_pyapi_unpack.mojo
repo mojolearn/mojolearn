@@ -3,6 +3,7 @@
 # scalars/descriptors; no training/batch loop calls these helpers back.
 from std.math import isfinite
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_transport_door import _transport_json
@@ -12,13 +13,13 @@ from bindings.classical_pandas_door import classical_admit_value
 def training_f32_scalar(value: PythonObject, name: String, context: PythonObject,
                         allow_string: Bool = False) raises -> Float64:
     classical_admit_value(value, context)
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var cls = py_type(value)
-    if cls is bi.bool or String(py=cls.__name__) == "bool_":
+    if cls is bi[].t_bool or String(py=cls.__name__) == "bool_":
         raise Error(name + " must be a finite float32 scalar")
     var number: Float64
     try:
-        number = Float64(py=py_call(bi.float, value)) if allow_string else Float64(py=value.__getattr__("__float__")())
+        number = Float64(py=py_call(bi[].t_float, value)) if allow_string else Float64(py=value.__getattr__("__float__")())
     except:
         raise Error(name + " must be a scalar")
     if not isfinite(number) or abs(number) > Float64(3.4028234663852886e38):

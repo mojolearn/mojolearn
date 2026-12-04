@@ -17,8 +17,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from survival.survival_device import run_device
 
 
@@ -37,14 +36,6 @@ def x_survival_run_binding(words: PythonObject, count: PythonObject) raises -> P
     return PythonObject(None)
 
 
-def x_survival_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_survival_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_survival.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -53,8 +44,8 @@ def build__mojolearn_x_survival() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_survival")
         m.def_function[x_survival_run_binding]("x_survival_run")
-        m.def_function[x_survival_numeric_mode_binding]("x_survival_numeric_mode")
-        m.def_function[x_survival_vendor_binding]("x_survival_vendor")
+        m.def_function[entry_numeric_mode]("x_survival_numeric_mode")
+        m.def_function[entry_vendor]("x_survival_vendor")
         return m.finalize()
     except e:
         abort(String("failed to create _mojolearn_x_survival: ", e))

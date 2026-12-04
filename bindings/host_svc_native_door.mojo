@@ -2,6 +2,7 @@
 # Explicit CPU SVC owns its binary/pair-machine sequence, calibration,
 # class decoding and computed attributes. Existing numerical entries are reused.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
@@ -26,6 +27,12 @@ from core.host_helpers_impl import argmax_rows_f64
 from core.host_archive_impl import host_archive_copy_f32
 from core.host_svr_impl import host_svr_indices, host_svr_bias
 from bindings.host_rest_keys_unpack import host_rest_keys
+from bindings.host_svc_run import (
+    host_svc_op, host_svc_probability, host_svc_kernel_code, host_svc_check_machine, host_svc_check_classes,
+    host_svc_check_decisions, host_svc_check_pair, host_svc_proba_mode, host_svc_decision_mode, host_svc_predict_mode,
+    host_svc_epilogue_plan, host_svc_check_coefficients, host_svc_check_support, HOST_SVC_OP_PREDICT, HOST_SVC_OP_DECISION, HOST_SVC_KERNEL_PRECOMPUTED, HOST_SVC_I8,
+    HOST_SVC_F4,
+)
 from bindings.py_balanced import py_item
 
 
@@ -130,18 +137,14 @@ def _svc_machine(query: PythonObject, dual_value: PythonObject, support_value: P
     var x = query
     var features = Int(py=py_item(fields, nk[].k_n_features_in_))
     var rows = Int(py=x.shape[0])
-    if features < 1 or count < 0 or count > 2147483647 // features or rows > 2147483647 // max(count, 1):
-        raise Error("SVC support dimensions exceed native indexing")
-    var kernel = String(py_item(fields, nk[].k__hp_kernel))
-    var code = 0 if kernel == "linear" else (1 if kernel == "poly" else (2 if kernel == "rbf" else (3 if kernel == "sigmoid" else (4 if kernel == "precomputed" else -1))))
-    if code < 0:
-        raise Error("SVC kernel name is not recognized")
+    host_svc_check_machine(features, count, rows)  # RUN
+    var code = host_svc_kernel_code(String(py_item(fields, nk[].k__hp_kernel)))  # RUN
     var dual = PythonObject(None)
     var support = PythonObject(None)
     var columns = PythonObject(None)
     if count > 0:
         dual = _kernel_buffer(dual_value, count, "<f4", context)
-        if code == 4:
+        if code == HOST_SVC_KERNEL_PRECOMPUTED:
             columns = _svc_binary_support(columns_value, count, features, context) if binary else _svr_support(columns_value, count, features, context)
             var gathered = host_archive_typed(Python.tuple(rows, count), "<f4", py_item(context, nk[].k_output_context))
             _ = py_call(_kernel_entry("svc_pair_epilogue", context), classical_address(x), 0,
@@ -153,7 +156,7 @@ def _svc_machine(query: PythonObject, dual_value: PythonObject, support_value: P
         else:
             support = _svr_matrix(support_value, count, features, context)
     var params = Python.list(rows, features, count, bias, label0, label1, code, py_item(fields, nk[].k__gamma), Int(classify),
-        py_item(fields, nk[].k__hp_cache_size), py_call(native_loaded_module("builtins").int, py_item(fields, nk[].k__hp_degree)), Float64(py=py_item(fields, nk[].k__hp_coef0)))
+        py_item(fields, nk[].k__hp_cache_size), py_call(builtin_types()[].t_int, py_item(fields, nk[].k__hp_degree)), Float64(py=py_item(fields, nk[].k__hp_coef0)))
     _ = py_call(_kernel_entry("svc_predict", context), classical_address(x),
         classical_address(dual) if count > 0 else PythonObject(0),
         classical_address(support) if count > 0 else PythonObject(0), destination, params)
@@ -174,8 +177,9 @@ def _svc_pair_count(pair: PythonObject, context: PythonObject) raises -> Int:
 def _svc_epilogue(mode: Int, decisions: PythonObject, pair_codes: PythonObject, rows: Int, pairs: Int, classes: Int,
                   ab: PythonObject, label1: Float64, context: PythonObject) raises -> PythonObject:
     var nk = host_rest_keys()
-    var shape = Python.tuple(rows) if mode == 2 or mode == 5 else Python.tuple(rows, pairs if mode == 0 else classes)
-    var dtype = "<i8" if mode == 2 or mode == 5 else ("<f4" if mode == 0 else "<f8")
+    var plan = host_svc_epilogue_plan(mode, rows, pairs, classes)  # RUN: the layout; PACK wraps it
+    var shape = Python.tuple(plan.rows) if plan.rank == 1 else Python.tuple(plan.rows, plan.cols)
+    var dtype = "<i8" if plan.dtype == HOST_SVC_I8 else ("<f4" if plan.dtype == HOST_SVC_F4 else "<f8")
     var out = host_archive_typed(shape, dtype, py_item(context, nk[].k_output_context))
     var decision_owner = decisions
     var code_owner = pair_codes
@@ -240,7 +244,8 @@ def _svc_calibration(value: PythonObject, count: Int, context: PythonObject) rai
 def host_svc_inference(model: PythonObject, fields: PythonObject, labels: PythonObject, operation: String,
                        source: PythonObject, context: PythonObject, public: Bool) raises -> PythonObject:
     var nk = host_rest_keys()
-    var probability = operation == "host_infer_predict_proba" or operation == "host_infer_predict_log_proba"
+    var op = host_svc_op(operation)  # RUN: the operation code
+    var probability = host_svc_probability(op)
     if probability:
         # Availability is checked by attribute lookup. A previously bound
         # method (or class-level call) keeps the original fitted-calibration
@@ -254,12 +259,10 @@ def host_svc_inference(model: PythonObject, fields: PythonObject, labels: Python
     if not Bool(py=py_get(fields, nk[].k__mojolearn_fitting, False)):
         host_inference_feature_names(model, fields, context)
     var classes = len(labels)
-    if classes < 2:
-        raise Error("SVC requires at least two fitted classes")
+    host_svc_check_classes(classes)  # RUN
     var pairs = py_get(fields, nk[].k__pairs)
     var count = 1 if pairs is None else len(pairs)
-    if count < 1 or rows > 2147483647 // count or rows > 2147483647 // classes:
-        raise Error("SVC decision dimensions exceed native indexing")
+    host_svc_check_decisions(count, rows, classes)  # RUN
     var decisions = host_archive_typed(Python.tuple(count, rows), "<f4", py_item(context, nk[].k_output_context))
     var codes = host_archive_typed(Python.tuple(count, 2), "<i4", py_item(context, nk[].k_output_context))
     var code_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(codes)))
@@ -269,14 +272,13 @@ def host_svc_inference(model: PythonObject, fields: PythonObject, labels: Python
         code_words[1] = 1
         _svc_machine(x, py_item(fields, nk[].k_dual_coef_), py_item(fields, nk[].k_support_vectors_), py_item(fields, nk[].k_support_),
             Int(py=py_item(fields, nk[].k_n_support_)), _svr_bias(py_item(fields, nk[].k_intercept_), context), Float64(py=py_item(fields, nk[].k__label0)),
-            Float64(py=py_item(fields, nk[].k__label1)), operation == "host_infer_predict", True, base, fields, context)
+            Float64(py=py_item(fields, nk[].k__label1)), op == HOST_SVC_OP_PREDICT, True, base, fields, context)
     else:
         for i in range(count):  # driver-loop: existing one-vs-one machine order and pair-major writes
             var pair = pairs[i]
             var low = Int(py=py_item(pair, nk[].k_i))
             var high = Int(py=py_item(pair, nk[].k_j))
-            if low < 0 or high < 0 or low >= classes or high >= classes:
-                raise Error("SVC pair class index exceeds fitted classes")
+            host_svc_check_pair(low, high, classes)  # RUN
             code_words[2 * i] = Int32(low)
             code_words[2 * i + 1] = Int32(high)
             _svc_machine(x, py_item(pair, nk[].k_dual), py_item(pair, nk[].k_sv), py_item(pair, nk[].k_support), _svc_pair_count(pair, context),
@@ -285,14 +287,14 @@ def host_svc_inference(model: PythonObject, fields: PythonObject, labels: Python
     var ab = PythonObject(None)
     if probability:
         ab = _svc_calibration(py_item(fields, nk[].k__prob_ab), count, context)
-        out = _svc_epilogue(4 if operation == "host_infer_predict_log_proba" else 3, decisions, codes, rows, count, classes, ab, 0.0, context)
-    elif operation == "host_infer_decision_function":
+        out = _svc_epilogue(host_svc_proba_mode(op), decisions, codes, rows, count, classes, ab, 0.0, context)
+    elif op == HOST_SVC_OP_DECISION:
         if pairs is None:
             # Copy completed words without changing binary margin bits.
             out = host_archive_typed(Python.tuple(rows), "<f4", py_item(context, nk[].k_output_context))
             host_archive_copy_f32(base, 4, 4, rows, 1, Int(py=classical_address(out)))
         else:
-            out = _svc_epilogue(0 if String(py_item(fields, nk[].k_decision_function_shape)) == "ovo" else 1,
+            out = _svc_epilogue(host_svc_decision_mode(String(py_item(fields, nk[].k_decision_function_shape)) == "ovo"),
                 decisions, codes, rows, count, classes, ab, 0.0, context)
     else:
         var indices = List[Int]()
@@ -304,7 +306,7 @@ def host_svc_inference(model: PythonObject, fields: PythonObject, labels: Python
                 MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(index_array))))
             _ = scores^
         else:
-            index_array = _svc_epilogue(5 if pairs is None else 2, decisions, codes, rows, count, classes, ab,
+            index_array = _svc_epilogue(host_svc_predict_mode(pairs is None), decisions, codes, rows, count, classes, ab,
                 Float64(py=py_item(fields, nk[].k__label1)) if pairs is None else 0.0, context)
         var values = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(index_array)))
         for i in range(rows):  # driver-loop: completed native class code publication
@@ -315,7 +317,7 @@ def host_svc_inference(model: PythonObject, fields: PythonObject, labels: Python
     _ = decisions^
     _ = codes^
     _ = ab^
-    return classical_input(out, context, "SVC result") if py_type(out) is not native_loaded_module("builtins").list and public and py_get(context, nk[].k_ndarray) is not None else out
+    return classical_input(out, context, "SVC result") if py_type(out) is not builtin_types()[].t_list and public and py_get(context, nk[].k_ndarray) is not None else out
 
 
 def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -323,9 +325,9 @@ def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var fields = host_tree_constructor_fields(model, context)
     if not py_contains(fields, nk[].k_dual_coef_):
         raise Error("AttributeError: SVC coef_ requires a fitted model")
-    var builtins = native_loaded_module("builtins")
-    var string_type = builtins.str
-    var keys = py_call(builtins.list, fields.keys())
+    var bt = builtin_types()
+    var string_type = bt[].t_str
+    var keys = py_call(bt[].t_list, fields.keys())
     for i in range(len(keys)):  # driver-loop: state admission before the computed property
         if String(keys[i]) == "classes_":
             _ = host_logistic_classes(fields[keys[i]], context)
@@ -337,13 +339,11 @@ def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var features = Int(py=py_item(fields, nk[].k_n_features_in_))
     var pairs = py_get(fields, nk[].k__pairs)
     var rows = 1 if pairs is None else len(pairs)
-    if features < 1 or rows < 1 or rows > 2147483647 // features:
-        raise Error("SVC coefficient dimensions exceed native indexing")
+    host_svc_check_coefficients(features, rows)  # RUN
     var out = host_archive_typed(Python.tuple(rows, features), "<f4", py_item(context, nk[].k_output_context))
     for i in range(rows):  # driver-loop: pair coefficient orientation matches the existing public property
         var count = Int(py=py_item(fields, nk[].k_n_support_)) if pairs is None else _svc_pair_count(pairs[i], context)
-        if count < 0 or count > 2147483647 // features:
-            raise Error("SVC support dimensions exceed native indexing")
+        host_svc_check_support(features, count)  # RUN
         if count == 0:
             continue
         # svc_dual_gemv_host_binding releases the GIL between rows. Fields

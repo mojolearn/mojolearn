@@ -11,10 +11,9 @@
 # of the estimator's image (`decomp_entries_routed`: the device image, or the
 # CPU image for `device="cpu"`), the GIL released; PACK stores the fitted
 # fields. No Python parameter list and no Python-callable driver entry.
-from std.math import sqrt
 from std.python import Python, PythonObject
 from bindings.fitted_resident_door import fitted_reads_stored
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem, py_contains
 from std.python._cpython import GILReleased
 from bindings.classical_arrays_door import classical_address
@@ -29,13 +28,17 @@ from bindings.decomp_owner_common_unpack import (
 from core.decomp_factor_api import RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call
 from x_decomp.decomp_owner_common_run import decomp_gemm_check
 from bindings.jl_native_pack import jl_min_dim
+from bindings.rp_native_run import (
+    rp_check_components, rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled,
+)
 from bindings.decomp_kit_native_door import (
     decomp_resident_cached, decomp_resident_operand, decomp_resident_drop, decomp_entries_routed, decomp_entries_ref,
 )
 
 
 def _str(value: PythonObject) raises -> String:
-    return String(py_call(native_loaded_module("builtins").str, value))
+    # The refusal words' `str(value)` (raise path only): the process's builtin `str` (B1), one slot fetch.
+    return String(py_call(builtin_types()[].t_str, value))
 
 
 def _components(fields: PythonObject) raises -> PythonObject:
@@ -71,13 +74,14 @@ def rp_fit(model: PythonObject, source: PythonObject, sparse: Bool, context: Pyt
         kc = Int(py=bound)
     else:
         kc = decomp_int(requested)
-        if kc <= 0:
-            raise Error("n_components must be greater than 0, got " + String(kc))
+        rp_check_components(kc)  # RUN
     var density = Float64(0.0)
     if sparse:
         var given = fields["density"]
-        density = 1.0 / sqrt(Float64(d)) if decomp_eq(given, PythonObject("auto")) else decomp_float(given)
-        if not (density > 0 and density <= 1):
+        var density_auto = decomp_eq(given, PythonObject("auto"))
+        # UNPACK reads the given value only when it is not "auto" (as before); RUN decides the density.
+        density = rp_density(d, density_auto, Float64(0.0) if density_auto else decomp_float(given))
+        if not rp_density_ok(density):
             raise Error("Expected density in range ]0, 1], got: " + _str(PythonObject(density)))
     var seed = decomp_seed(fields["random_state"])
     var inverse = Bool(py=fields["compute_inverse_components"])
@@ -86,7 +90,7 @@ def rp_fit(model: PythonObject, source: PythonObject, sparse: Bool, context: Pyt
     var request = RPFitRequest(
         Int(py=classical_address(x)), Int(py=classical_address(components)),
         Int(py=classical_address(inverse_m)) if inverse else Int(py=classical_address(components)),
-        n, d, kc, sparse, seed, inverse, not auto and not inverse and not sparse_input, density)
+        n, d, kc, sparse, seed, inverse, rp_fit_fused_ok(auto, inverse, sparse_input), density)
     var bad = -1
     with GILReleased(Python()):
         bad = rp_fit_call(entry, request)
@@ -126,7 +130,9 @@ def rp_set_components(model: PythonObject, value: PythonObject) raises:
 
 def rp_getstate(model: PythonObject) raises -> PythonObject:
     """`__getstate__`: a shallow copy of the instance fields."""
-    return py_call(native_loaded_module("builtins").dict, py_fields(model))
+    # `fields.copy()` is `dict(fields)` for the instance's plain dict: the same shallow copy, no builtins lookup.
+    var fields = py_fields(model)
+    return py_call(fields.copy)
 
 
 def _check(model: PythonObject, fields: PythonObject) raises:
@@ -154,9 +160,8 @@ def rp_project(model: PythonObject, fields: PythonObject, source: PythonObject, 
         stored = fields["inverse_components_"]
     else:
         var fitted = decomp_int(decomp_attr(model, fields, "n_features_in_"))
-        if width != fitted:
-            raise Error("X has " + String(width) + " features, but " + String(py_type(model).__name__)
-                        + " is expecting " + String(fitted))
+        if width != fitted:  # the name is built on the refusal path only, as before
+            rp_check_features(width, fitted, String(py_type(model).__name__))  # RUN
         stored = _components(fields)
     # A fitted matrix already resident as its own frozen words is not
     # admitted again (N350); otherwise the per-call admission, as before.
@@ -169,7 +174,7 @@ def rp_project(model: PythonObject, fields: PythonObject, source: PythonObject, 
         decomp_gemm_check(width, Int(py=matrix.shape[1]))
     var rows = Int(py=matrix.shape[0])
     var out = decomp_f32(Python.tuple(m, rows), context)
-    var tiled = not inverse and host_sparse_format(source).byte_length() == 0
+    var sparse_input = host_sparse_format(source).byte_length() > 0
     # The device copy of the fitted matrix (its pool id, GPU bindings only; lane
     # ne1-a-decomp-resident, N350): uploaded at the first projection of a
     # fitted state and kept in the model's resident record
@@ -191,7 +196,7 @@ def rp_project(model: PythonObject, fields: PythonObject, source: PythonObject, 
         pool = Int(py=held[5])
     var request = RPProjectRequest(
         Int(py=classical_address(x)), Int(py=classical_address(matrix)), Int(py=classical_address(out)),
-        m, width, rows, (2 if unchecked else 1) if tiled else 0, pool, -1)
+        m, width, rows, rp_project_tiled(inverse, sparse_input, unchecked), pool, -1)
     var flagged = 0
     with GILReleased(Python()):
         flagged = rp_project_call(entry, request)

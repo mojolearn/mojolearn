@@ -3,7 +3,7 @@
 # The PACK half of the former `providers/python/forecast_initialize_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/forecast_initialize_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_setitem, py_contains
 from providers.python.autoarima_lifecycle_pyapi_door import _fields, _integer
 from providers.python.forecast_owner_pyapi_unpack import forecast_commit
@@ -50,7 +50,7 @@ def forecast_initialize(model: PythonObject, kind: String, args: PythonObject, c
     for i in range(settings):  # driver-loop: over constructor scalar argument words
         _scalar(args[i], lifecycle)
     py_setitem(updates, "device", device)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if kind == "theta":
         var decomposition = args[1]
         if not Bool(py=decomposition == "multiplicative") and not Bool(py=decomposition == "additive"):
@@ -97,7 +97,7 @@ def forecast_initialize(model: PythonObject, kind: String, args: PythonObject, c
     var error = args[1]
     if damped_ctor and py_type(error) is not py_type(PythonObject("")):
         raise Error("TypeError: DampedETS error requires a native string")
-    var text = String(error) + "AN" if damped_ctor else String(py=py_call(b.str, args[1]))
+    var text = String(error) + "AN" if damped_ctor else String(py=py_call(bt[].t_str, args[1]))
     if text.byte_length() != 3:
         raise Error("ValueError: ETS: model is three letters, error / trend / season")
     var e = String(text[byte=0:1])

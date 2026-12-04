@@ -1,0 +1,26 @@
+# MaxAbsScaler (bindings/maxabs_native_door.mojo): every name its door reads or writes, once.
+family  maxabs
+struct  MaxAbsKeys
+slot    MojolearnMaxAbsKeysV1
+prefix  MAXABS
+key     _mojolearn_fitted
+key     copy
+key     device
+key     feature_names_in_
+key     max_abs_
+key     n_features_in_
+key     n_samples_seen_
+key     numeric_mode
+key     numeric_mode_
+key     output_context
+key     scale_
+key     x_prep_maxabs_fit_direct
+op      init
+op      get_params
+op      vendor_used
+op      set_params
+op      is_fitted
+op      fit
+op      fit_transform
+op      transform
+op      numeric_mode_used

@@ -256,3 +256,23 @@ def ann_full_addresses(kind: Int, stored: List[Int], mask: Int, queries: Int, di
 def ann_filter_params(m: Int, n: Int, selected: Int, k: Int) -> List[Int]:
     """`x_ann_filter_topk`'s parameter words."""
     return [m, n, selected, k]
+
+
+# ---------------------------------------------------------------- routes (typed-core L6b)
+# Moved out of bindings/neighbors_ann_query_native_door.mojo (same expressions). The operation codes are the
+# ANN table's (core/neighbors_entry_table_ann.mojo), passed in so this file keeps its imports.
+
+def ann_device_codes(kind: Int, has_device_codes: Bool, has_codes: Bool) -> Bool:
+    """An IVF-PQ index fitted on the device keeps its codes resident (`_device_codes`, no `codes_`)."""
+    return kind == ANN_SEARCH_PQ and has_device_codes and not has_codes
+
+
+def ann_search_full_mask(kind: Int, given: Bool) -> Bool:
+    """The full (non-resident) search of an IVF index needs an all-ones host mask when the caller gave no
+    filter; CAGRA takes none."""
+    return kind != ANN_SEARCH_CAGRA and not given
+
+
+def ann_search_operation(kind: Int, pq: Int, sq: Int, rabitq: Int, cagra: Int) -> Int:
+    """The full search operation of `kind` among the table's four codes."""
+    return pq if kind == ANN_SEARCH_PQ else (sq if kind == ANN_SEARCH_SQ else (rabitq if kind == ANN_SEARCH_RABITQ else cagra))

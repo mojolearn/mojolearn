@@ -21,34 +21,11 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bindings.stats_family_door import x_stats_c
 
 comptime X_STATS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def x_stats_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "statistics host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_stats_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def x_stats_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "statistics host requires MOJOLEARN_COLUMN_CPU (bindings/build_x_stats_host.sh passes it)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_stats_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_STATS_HOST_SABOTAGE)
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_stats_host.mojo (the per-binding
@@ -58,10 +35,10 @@ def build__mojolearn_x_stats_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_x_stats_host")
         module.def_py_c_function(x_stats_c, "x_stats_call")
-        module.def_function[x_stats_host_numeric_mode_binding]("x_stats_host_numeric_mode")
-        module.def_function[x_stats_host_vendor_binding]("x_stats_host_vendor")
-        module.def_function[x_stats_host_column_binding]("x_stats_host_column")
-        module.def_function[x_stats_host_sabotage_binding]("x_stats_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("x_stats_host_numeric_mode")
+        module.def_function[entry_host_vendor]("x_stats_host_vendor")
+        module.def_function[entry_host_column]("x_stats_host_column")
+        module.def_function[entry_flag[X_STATS_HOST_SABOTAGE]]("x_stats_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_x_stats_host: ", error))

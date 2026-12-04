@@ -5,7 +5,7 @@
 # The seed is admitted over the whole of [0, 2^64) as a Python integer (it does not fit a signed
 # native word); the draw door splits it into its two 32-bit words. The counter rule is typed.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_setitem
 
 
@@ -17,10 +17,10 @@ from bindings.generator_device_unpack import generator_device_admit
 
 
 def generator_validate(seed: PythonObject, counter: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    var s = py_call(bi.int, seed)
-    var c = py_call(bi.int, counter)
-    if Bool(py=s < 0) or Bool(py=s >= py_call(bi.int, "18446744073709551616")):
+    var bi = builtin_types()
+    var s = py_call(bi[].t_int, seed)
+    var c = py_call(bi[].t_int, counter)
+    if Bool(py=s < 0) or Bool(py=s >= py_call(bi[].t_int, "18446744073709551616")):
         raise Error("Generator: seed must be in [0, 2^64)")
     # Actual stream IDs are uint32. The next-stream counter also represents
     # exhaustion after the final valid draw, so that state can be saved.

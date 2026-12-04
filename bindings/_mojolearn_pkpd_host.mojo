@@ -9,51 +9,14 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pkpd.pkpd_host import PKPD_HOST_API
 from pkpd.pkpd_host_run import PKPD_HOST_SABOTAGE
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.pkpd_family_door import x_pkpd_c
-
-
-def pkpd_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "pkpd host: this binding compiles the IDENTICAL tier only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def pkpd_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def pkpd_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`: "cpu", or this does not build."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "pkpd host: this binding compiles the CPU column only; pass -D MOJOLEARN_COLUMN_CPU"
-        " (bindings/build_pkpd_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def pkpd_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary flips the lowest bit of every unit's first output word on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(PKPD_HOST_SABOTAGE)
-
-
-def pkpd_vendor_binding() raises -> PythonObject:
-    """"cpu": this binary computes on the host."""
-    return PythonObject(String("cpu"))
-
-
-def pkpd_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def pkpd_native_api_v1_binding() raises -> PythonObject:
@@ -70,12 +33,12 @@ def build__mojolearn_pkpd_host() -> PythonObject:
         # first, added here otherwise (bindings/admitted_input_unpack.mojo, once per process either way).
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_pkpd_c, "x_pkpd_call")
-        m.def_function[pkpd_host_numeric_mode_binding]("pkpd_host_numeric_mode")
-        m.def_function[pkpd_host_vendor_binding]("pkpd_host_vendor")
-        m.def_function[pkpd_host_column_binding]("pkpd_host_column")
-        m.def_function[pkpd_host_sabotage_binding]("pkpd_host_sabotage")
-        m.def_function[pkpd_vendor_binding]("pkpd_vendor")
-        m.def_function[pkpd_numeric_mode_binding]("pkpd_numeric_mode")
+        m.def_function[entry_host_numeric_mode]("pkpd_host_numeric_mode")
+        m.def_function[entry_host_vendor]("pkpd_host_vendor")
+        m.def_function[entry_host_column]("pkpd_host_column")
+        m.def_function[entry_flag[PKPD_HOST_SABOTAGE]]("pkpd_host_sabotage")
+        m.def_function[entry_host_vendor]("pkpd_vendor")
+        m.def_function[entry_numeric_mode]("pkpd_numeric_mode")
         m.def_function[pkpd_native_api_v1_binding]("pkpd_native_api_v1")
         # The pin's owner inspection needs the finalized type (bindings/admitted_buffer_pin_owner_unpack.mojo); once per import.
         var published = m.finalize()

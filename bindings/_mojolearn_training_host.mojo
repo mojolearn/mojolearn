@@ -87,6 +87,7 @@ from training.mojolearn_training_host_impl import (
 )
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.optimizer_public_door import (
@@ -103,7 +104,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from training.checks.loss_oracle import (
     REDUCTION_MEAN,
     REDUCTION_NONE,
@@ -153,46 +153,6 @@ def _index(value: PythonObject) raises -> Int:
     # reference on each argument (bindings/py_balanced.mojo), which leaked every
     # buffer address passed to a host entry.
     return Int(py=_balanced_call(operator_module.index, value))
-
-
-def training_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "training host: this binding restates the IDENTICAL arms only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def training_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def training_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "training host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_training_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def training_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every MLP row sum descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(MLP_ORACLE_HOST_SABOTAGE)
-
-
-def training_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def training_vendor_binding() raises -> PythonObject:
-    """"cpu", the answer `_backend.read_vendor` expects from a host binding."""
-    return PythonObject(String("cpu"))
 
 
 # ===========================================================================
@@ -603,8 +563,6 @@ def residual_dropout_backward_binding(dy_addr: PythonObject,dx_addr: PythonObjec
 # the UNPACK half is `bindings/optimizer_public_host_pyapi_unpack.mojo`.
 
 
-
-
 def optimizer_resident_open_host_binding(n_total: PythonObject) raises -> PythonObject:
     """A host slot of `n_total` floats per moment, zero filled. Returns the handle."""
     return PythonObject(host_open(Int(py=n_total)))
@@ -679,12 +637,12 @@ def build__mojolearn_training_host() -> PythonObject:
         module.def_function[neural_primitives_api_binding]("neural_primitives_api_v1")
         module.def_function[optimizer_native_api_binding]("optimizer_native_api_v1")
         module.def_function[sha256_hex_binding]("sha256_hex")
-        module.def_function[training_host_numeric_mode_binding]("training_host_numeric_mode")
-        module.def_function[training_host_vendor_binding]("training_host_vendor")
-        module.def_function[training_host_column_binding]("training_host_column")
-        module.def_function[training_host_sabotage_binding]("training_host_sabotage")
-        module.def_function[training_numeric_mode_binding]("training_numeric_mode")
-        module.def_function[training_vendor_binding]("training_vendor")
+        module.def_function[entry_host_numeric_mode]("training_host_numeric_mode")
+        module.def_function[entry_host_vendor]("training_host_vendor")
+        module.def_function[entry_host_column]("training_host_column")
+        module.def_function[entry_flag[MLP_ORACLE_HOST_SABOTAGE]]("training_host_sabotage")
+        module.def_function[entry_numeric_mode]("training_numeric_mode")
+        module.def_function[entry_host_vendor]("training_vendor")
         module.def_function[optimizer_step_binding]("optimizer_step")
         module.def_function[optimizer_resident_open_host_binding]("optimizer_resident_open")
         module.def_function[optimizer_resident_close_host_binding]("optimizer_resident_close")

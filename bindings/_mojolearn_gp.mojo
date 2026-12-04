@@ -103,6 +103,7 @@ from gaussian_process.host.gp_theta import (
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from std.memory import unsafe_memcpy
 
 from bindings.py_lists import py_list_f64
@@ -189,28 +190,6 @@ from cholesky.estimator import (
 # Restored 2026-11-09 by lane r1-restore-measured-winners: the reach counter alone, for MOJOLEARN_CHOL_FAST_SHARED_SUB
 # (cholesky/checks/fast_trsm.mojo); the LU define stays deleted.
 from gemm.scoped_dispatch import shared_sub_count
-
-
-def gp_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL. The same shape as `gbdt_numeric_mode`, and
-    with the same reason: the wrapper reads it once (`_gp_impl.py::
-    GaussianProcessRegressor._extension`) and refuses to run if the binary
-    it loaded disagrees with the mode the package asked for. A wrong-arm
-    measurement that is correctly labelled by accident is the failure this
-    prevents."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def gp_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back: the answer
-    comes from the binary that actually loaded, never from the directory it
-    sat in and never from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def gpr_fit_binding(
@@ -1481,8 +1460,8 @@ def build__mojolearn_gp() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[gp_vendor_binding]("gp_vendor")
-        m.def_function[gp_numeric_mode_binding]("gp_numeric_mode")
+        m.def_function[entry_vendor]("gp_vendor")
+        m.def_function[entry_numeric_mode]("gp_numeric_mode")
         m.def_function[gpr_fit_binding]("gpr_fit")
         m.def_function[gpr_predict_binding]("gpr_predict")
         m.def_function[gpr_sample_y_binding]("gpr_sample_y")

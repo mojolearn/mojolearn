@@ -34,6 +34,7 @@ from bindings.device_plan_binding_pack import device_plan_enter_binding, device_
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -64,21 +65,6 @@ def spectral_native_api_v1_binding() raises -> PythonObject:
     return neural_descriptor_capsule(api[].name, api[].entries)
 
 
-def spectral_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL; the same read-back as `metrics_numeric_mode`."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def spectral_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none' (`checks/vendor.mojo`), as `metrics_vendor` answers for
-    the metrics binding. `python/mojolearn/_backend.py` refuses at import
-    when this disagrees with the vendor directory the set was loaded from;
-    the spectral doors read it for the image's vendor word."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_spectral.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -90,8 +76,8 @@ def build__mojolearn_spectral() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[spectral_vendor_binding]("spectral_vendor")
-        m.def_function[spectral_numeric_mode_binding]("spectral_numeric_mode")
+        m.def_function[entry_vendor]("spectral_vendor")
+        m.def_function[entry_numeric_mode]("spectral_numeric_mode")
         m.def_function[spectral_predict_count_binding]("spectral_predict_count")
         var published_module = m.finalize()
         # SpectralClustering's member entry (spectral/spectral_member.mojo): its predict runs on this

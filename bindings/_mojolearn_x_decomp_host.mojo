@@ -10,8 +10,8 @@ from core.experiment_guards_decomposition import DECOMPOSITION_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from providers.python.x_decomp_api_pyapi_pack import (
     colsum_py, eigh_py, ew_py, gemm_py, lu_py, lu_solve_py, numeric_mode_py, orth_py, orth_diag_py, rand_py, svd_py, lasso_rows_py, lars_rows_py, lu_aux_py, omp_rows_py, absmax_sign_py, geqrf_py, orgqr_py, move_py, select_smallest_py, argmin_all_py, pca_mle_rank_host_py, rowsum_py, sqdist_py, vendor_py, idn_flags_py, ols_tsqr_r_py,
@@ -24,23 +24,6 @@ from providers.python.x_decomp_ipca_owner_pyapi_door import ipca_fit_py, ipca_pa
 from x_decomp.decomp_owner_host import HostDecomp
 from providers.python.x_decomp_decomp_owner_pyapi_pack import nmf_fit_py, nmf_inverse_py
 from providers.python.x_decomp_select_ops_pyapi_pack import order_small_py, reduce_py
-
-
-def x_decomp_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_decomp_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_decomp_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_decomp host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_decomp_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_DECOMP_HOST_SABOTAGE)
 
 
 from x_decomp.descriptor_host import X_DECOMP_HOST_API
@@ -111,10 +94,10 @@ def build__mojolearn_x_decomp_host() -> PythonObject:
         m.def_function[nmf_native_api_v1_binding]("nmf_native_api_v1")
         m.def_function[ipca_native_api_v1_binding]("ipca_native_api_v1")
         m.def_function[kpca_decomp_native_api_v1_binding]("kpca_decomp_native_api_v1")
-        m.def_function[x_decomp_host_numeric_mode_binding]("x_decomp_host_numeric_mode")
-        m.def_function[x_decomp_host_vendor_binding]("x_decomp_host_vendor")
-        m.def_function[x_decomp_host_column_binding]("x_decomp_host_column")
-        m.def_function[x_decomp_host_sabotage_binding]("x_decomp_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_decomp_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_decomp_host_vendor")
+        m.def_function[entry_host_column]("x_decomp_host_column")
+        m.def_function[entry_flag[X_DECOMP_HOST_SABOTAGE]]("x_decomp_host_sabotage")
         m.def_function[gemm_py[HostExec]]("x_decomp_gemm")
         m.def_function[ew_py[HostExec]]("x_decomp_ew")
         m.def_function[colsum_py[HostExec]]("x_decomp_colsum")

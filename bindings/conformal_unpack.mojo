@@ -15,6 +15,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f64
 from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, first_bad_code, first_not_positive
+from bindings.py_scalars import builtin_types
 
 #: The conformal family runs on the host cores and on the device from one set of bodies (conformal/words.mojo; lane
 #: cov-nf-c-gpu-conformal, 2026-12-01): None runs on the installation's device (the GPU when there is one), "gpu" on
@@ -123,10 +124,10 @@ def conf_level_one(value: PythonObject, who: String, context: PythonObject) rais
 
 
 def conf_float(value: PythonObject, who: String, name: String) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.bool or py_type(value) is b.str:
+    var b = builtin_types()
+    if py_type(value) is b[].t_bool or py_type(value) is b[].t_str:
         raise Error("TypeError: " + who + ": " + name + " must be a number")
-    var x = Float64(py=py_call(b.float, value))
+    var x = Float64(py=py_call(b[].t_float, value))
     if not (x - x == 0.0):  # NaN and the infinities give NaN here
         raise Error("ValueError: " + who + ": " + name + " must be finite")
     return x
@@ -134,8 +135,8 @@ def conf_float(value: PythonObject, who: String, name: String) raises -> Float64
 
 def conf_int(value: PythonObject, who: String, name: String) raises -> Int:
     """An integer (a Python int or any integer with __index__, such as a NumPy integer); a bool is refused."""
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.bool or py_type(value) is b.float or py_type(value) is b.str:
+    var b = builtin_types()
+    if py_type(value) is b[].t_bool or py_type(value) is b[].t_float or py_type(value) is b[].t_str:
         raise Error("TypeError: " + who + ": " + name + " must be an integer")
     try:
         return Int(py=py_call(native_loaded_module("operator").index, value))
@@ -144,8 +145,8 @@ def conf_int(value: PythonObject, who: String, name: String) raises -> Int:
 
 
 def conf_flag(value: PythonObject, who: String, name: String) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.bool:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_bool:
         raise Error("TypeError: " + who + ": " + name + " must be True or False")
     return value is PythonObject(True)
 

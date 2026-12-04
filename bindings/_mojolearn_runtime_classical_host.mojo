@@ -17,8 +17,7 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
 from std.python.bindings import lookup_py_type_object
 from bindings.py_type_registry import py_type_absent, py_type_attach
@@ -44,28 +43,6 @@ from providers.python.device_route_boundary_door import register_device_route_ow
 from bindings.member_held_owner_unpack import register_member_held_owner
 
 comptime RUNTIME_CLASSICAL_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_classical_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "classical host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_classical_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_classical_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "classical host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_classical_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_CLASSICAL_SABOTAGE)
 
 
 # This host's own Python types. Its PyInit can run twice in one process (see
@@ -153,10 +130,10 @@ def build__mojolearn_runtime_classical_host() -> PythonObject:
         # The ONE held fitted member state owner (bindings/member_held_door.mojo): same rule, registered here only.
         register_member_held_owner(module)
         module.def_py_c_function(linear_entry_connect_c, "linear_entry_connection_v1")
-        module.def_function[runtime_classical_host_numeric_mode_binding]("runtime_classical_host_numeric_mode")
-        module.def_function[runtime_classical_host_vendor_binding]("runtime_classical_host_vendor")
-        module.def_function[runtime_classical_host_column_binding]("runtime_classical_host_column")
-        module.def_function[runtime_classical_host_sabotage_binding]("runtime_classical_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_classical_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_classical_host_vendor")
+        module.def_function[entry_host_column]("runtime_classical_host_column")
+        module.def_function[entry_flag[RUNTIME_CLASSICAL_SABOTAGE]]("runtime_classical_host_sabotage")
         # Owner identities need the finalized type objects (Mojo 1.2 creates
         # them in finalize(); see bindings/native_owner_registry.mojo).
         var published = module.finalize()

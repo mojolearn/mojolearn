@@ -2,6 +2,7 @@
 # Native NotFittedError class selection preserves the existing optional sklearn
 # relationship. No imports of sklearn or calls to Python exception factories.
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.py_slice_native import py_slice
@@ -83,8 +84,8 @@ def classical_require_fitted(model: PythonObject, ridge: Bool, operation: String
 
 
 def classical_error_restore(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    if len(args) != 1 or py_type(args[0]) is not bi.str:
+    var bi = builtin_types()
+    if len(args) != 1 or py_type(args[0]) is not bi[].t_str:
         raise Error("TypeError: NotFittedError restoration requires a native message string")
     var cls = classical_not_fitted_class(context)
     return py_call(cls, args[0])

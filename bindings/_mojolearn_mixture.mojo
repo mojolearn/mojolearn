@@ -34,6 +34,7 @@ from core.hostptr import f32_ptr, i32_ptr
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from mixture.gmm_native_device import GMM_NATIVE_DEVICE_API
 from mixture.mixture_store import MIXTURE_STORE_API
@@ -46,16 +47,6 @@ from core.device_route import device_vendor_code
 from mixture.mixture_member import mixture_member_publish
 from mixture.estimator import GaussianMixtureModel
 from mixture.mixture_binding_run import rebuild_model_run
-
-
-def mixture_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL (the GP's shape, for its reason)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def mixture_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
@@ -157,8 +148,8 @@ def build__mojolearn_mixture() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[mixture_vendor_binding]("mixture_vendor")
-        m.def_function[mixture_numeric_mode_binding]("mixture_numeric_mode")
+        m.def_function[entry_vendor]("mixture_vendor")
+        m.def_function[entry_numeric_mode]("mixture_numeric_mode")
         # TOMBSTONE: the GaussianMixture Python entries gmm_fit, gmm_fit_predict, gmm_score_samples, gmm_predict_proba, gmm_predict and gmm_score_bic_aic (dead: the mixture door calls mixture_native_api_v1 and no Python, tool or verify code calls them) deleted 2026-11-11 by 04229c83d5; code recoverable at 04229c83d5^.
         # Restore: git apply experiments/removed/dead_entries_gmm_python.patch
         m.def_function[gmm_sample_binding]("gmm_sample")

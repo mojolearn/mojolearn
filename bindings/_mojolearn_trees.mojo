@@ -34,6 +34,7 @@ from ensemble.instruments import StageTimes
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from forest_inference_binding_door import (
     forest_prepare_gpu_binding, forest_release_gpu_binding,
@@ -295,17 +296,6 @@ def et_predict_binding(
 # Restore: git apply experiments/removed/dead_entries_trees.patch
 
 
-def trees_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def trees_stage_copy_policy_binding() raises -> PythonObject:
     # TOMBSTONE: MOJOLEARN_ET_SCALAR_STAGE_COMPARE (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-01-base; code recoverable at 337c096a5b.
     # Restore: git apply experiments/removed/MOJOLEARN_ET_SCALAR_STAGE_COMPARE.patch
@@ -317,11 +307,6 @@ def trees_device_finite_scan_binding() raises -> PythonObject:
     a device scan in `upload_dataset` (FOREST_DEVICE_FINITE, FAST on Apple),
     so the Python fit skips its host scan of the same cells; 0 otherwise."""
     return PythonObject(1 if FOREST_DEVICE_FINITE else 0)
-
-
-def trees_numeric_mode_binding() raises -> PythonObject:
-    """Compiled numeric tier, independent of the package directory label."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
 
 
 def trees_shared_counts_mask_binding() raises -> PythonObject:
@@ -592,8 +577,8 @@ def build__mojolearn_trees() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[trees_vendor_binding]("trees_vendor")
-        m.def_function[trees_numeric_mode_binding]("trees_numeric_mode")
+        m.def_function[entry_vendor]("trees_vendor")
+        m.def_function[entry_numeric_mode]("trees_numeric_mode")
         m.def_function[trees_device_finite_scan_binding]("trees_device_finite_scan")
         m.def_function[trees_stage_copy_policy_binding]("trees_stage_copy_policy")
         m.def_function[trees_shared_counts_mask_binding]("trees_shared_counts_mask")

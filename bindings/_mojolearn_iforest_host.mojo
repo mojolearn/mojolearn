@@ -29,6 +29,7 @@ from std.python import PythonObject
 # import (the body and its error text unchanged; lane binding-split-1).
 from bindings.host_index_unpack import _index
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from core.shared_slot import SharedSlot
 from isolation_forest.isolation_forest_member import isolation_forest_member_publish
 from core.native_descriptor_abi import NativeDescriptorError
@@ -72,46 +73,7 @@ from isolation_forest.forest_io_host import (
 )
 
 
-def iforest_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def iforest_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def iforest_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_iforest_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "iforest host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_iforest_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def iforest_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary advances the isolation forest's XORWOW one extra
-    step per split fraction on purpose (-D MOJOLEARN_HOST_SABOTAGE=1, the
-    gate's negative control)."""
-    return PythonObject(XORWOW_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def iforest_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
-def iforest_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def _iforest_run(r: IFRunRequest) raises -> Int:
@@ -354,12 +316,12 @@ def build__mojolearn_iforest_host() -> PythonObject:
     comptime assert TREES_GUARDS_OK, "invalid integrated experiment configuration (trees guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_iforest_host")
-        module.def_function[iforest_host_numeric_mode_binding]("iforest_host_numeric_mode")
-        module.def_function[iforest_host_vendor_binding]("iforest_host_vendor")
-        module.def_function[iforest_host_column_binding]("iforest_host_column")
-        module.def_function[iforest_host_sabotage_binding]("iforest_host_sabotage")
-        module.def_function[iforest_vendor_binding]("iforest_vendor")
-        module.def_function[iforest_numeric_mode_binding]("iforest_numeric_mode")
+        module.def_function[entry_numeric_mode]("iforest_host_numeric_mode")
+        module.def_function[entry_host_vendor]("iforest_host_vendor")
+        module.def_function[entry_host_column]("iforest_host_column")
+        module.def_function[entry_flag[XORWOW_HOST_SABOTAGE]]("iforest_host_sabotage")
+        module.def_function[entry_host_vendor]("iforest_vendor")
+        module.def_function[entry_numeric_mode]("iforest_numeric_mode")
         module.def_function[iforest_resident_release_binding]("iforest_resident_release")
         # The IsolationForest entry (core/iforest_entry.mojo), CPU vendor 0.
         if_entry_publish["MojolearnSvmHostIForestEntryOwnerV1"](Int(GLOBAL_NUMERIC_MODE), 0, svm_host_iforest_entry_v1)

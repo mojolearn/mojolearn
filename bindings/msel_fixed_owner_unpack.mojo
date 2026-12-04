@@ -2,11 +2,11 @@
 # Admission/parameter updates for exact built-in estimator schemas whose
 # constructors only store the supplied parameter objects. Numerical work
 # continues through each estimator's existing native owner.
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_model_records import (
     RECORDS_PREPARED, ContentRecord, content_fields, content_object, records_stamped_get, records_stamped_put,
 )
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.classical_attributes_door import classical_check_layout, _type_fields
 from bindings.classical_pandas_door import classical_admit_value
@@ -19,9 +19,9 @@ def _parameter(name: PythonObject, value: PythonObject, context: PythonObject) r
     classical_admit_value(value, context)
     if py_contains(context["cv_fixed_owner"]["sequence_parameters"], name):
         return
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var cls = py_type(value)
-    if value is not None and cls is not b.int and cls is not b.float and cls is not b.bool and cls is not b.str and not _one_of(cls, context["scalar_types"]):
+    if value is not None and cls is not bt[].t_int and cls is not bt[].t_float and cls is not bt[].t_bool and cls is not bt[].t_str and not _one_of(cls, context["scalar_types"]):
         raise Error("TypeError: native CV scalar configuration cannot invoke conversion or array computation hooks")
 
 

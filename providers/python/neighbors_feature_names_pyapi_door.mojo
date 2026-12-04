@@ -8,6 +8,7 @@
 # slot), holding str values (read from their unicode storage) or exact ints
 # (formatted natively, as `str(int)` formats them).
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.classical_attributes_door import classical_connect_numpy, _type_mro
@@ -35,9 +36,9 @@ def _fitted(model: PythonObject, fields: PythonObject, name: String) raises -> P
 
 def _int_value(value: PythonObject, context: PythonObject) raises -> Int:
     # `int(value)` over an admitted primitive scalar only.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     host_inference_scalar(value, context)
-    return Int(py=py_call(b.int, host_inference_primitive_number(value, context, True)))
+    return Int(py=py_call(b[].t_int, host_inference_primitive_number(value, context, True)))
 
 
 def _truth_value(value: PythonObject, context: PythonObject) raises -> Bool:
@@ -47,10 +48,10 @@ def _truth_value(value: PythonObject, context: PythonObject) raises -> Bool:
 
 
 def _is_str(value: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mro = _type_mro(py_type(value))
     for i in range(len(mro)):  # driver-loop: over native class ancestry metadata
-        if mro[i] is b.str:
+        if mro[i] is b[].t_str:
             return True
     return False
 
@@ -134,11 +135,11 @@ def _imputer_names(model: PythonObject, fields: PythonObject, source: PythonObje
                    context: PythonObject) raises -> PythonObject:
     """KNNImputer: the kept input names, then `missingindicator_<name>` for
     each indicator column when `add_indicator` is True."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = _names_in(model, fields, source, context)
     var valid = _fitted(model, fields, "_valid")
     var keep_empty = _truth_value(_fitted(model, fields, "keep_empty_features"), context)
-    if py_type(valid) is not b.list:
+    if py_type(valid) is not b[].t_list:
         raise Error("TypeError: KNNImputer fitted column masks must be the native list fit stored")
     if len(valid) < len(names):
         raise Error("IndexError: list index out of range")
@@ -148,7 +149,7 @@ def _imputer_names(model: PythonObject, fields: PythonObject, source: PythonObje
             out.append(names[f])
     if _truth_value(_fitted(model, fields, "add_indicator"), context):
         var miss = _fitted(model, fields, "_miss_cols")
-        if py_type(miss) is not b.list:
+        if py_type(miss) is not b[].t_list:
             raise Error("TypeError: KNNImputer indicator columns must be the native list fit stored")
         for i in range(len(miss)):  # driver-loop: finished public feature-name metadata over the indicator columns
             var f = _int_value(miss[i], context)

@@ -33,6 +33,8 @@ from bindings.umap_parameters_native_door import umap_parameters_fields, umap_ne
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from providers.python.device_route_boundary_door import device_admit_class
+from bindings.py_c_entry import c_entry_args
+from bindings.py_scalars import builtin_types
 
 
 def _quoted_names(names: PythonObject) raises -> String:
@@ -65,10 +67,10 @@ def _missing(label: String, kind: String, names: PythonObject) raises:
 def _bind(positional: PythonObject, keywords: PythonObject, plan: PythonObject) raises -> PythonObject:
     """The public signature's bound arguments, raising the original
     constructor's exact argument errors in CPython's order."""
-    var b = native_loaded_module("builtins")
-    var keys = py_call(b.list, keywords.keys())
+    var b = builtin_types()
+    var keys = py_call(b[].t_list, keywords.keys())
     for i in range(len(keys)):  # driver-loop: reject user-key hashing/equality before argument lookup
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: native constructor keyword names must be exact strings")
     var names = plan["names"]
     var allowed = plan["positional"]
@@ -267,9 +269,7 @@ def _construct(model: PythonObject, positional: PythonObject, keywords: PythonOb
 
 def full_reset_constructor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 5:
-            raise Error("TypeError: native constructor expects model, positional arguments, keywords, context and owner")
+        var args = c_entry_args(args_ptr, 5, "TypeError: native constructor expects model, positional arguments, keywords, context and owner")
         var result = _construct(args[0], args[1], args[2], args[3], args[4])
         return result.steal_data()
     except error:

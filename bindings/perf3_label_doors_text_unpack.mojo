@@ -6,9 +6,9 @@
 # reader only when every label is exactly a str, so its classes, codes and
 # refusals are the ORDER RULE's.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.label_sequence_source_unpack import label_source_count, label_source_raw
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
 from bindings.p3_labels_metrics_native_door import p3_item, p3_type_word
 
@@ -26,15 +26,15 @@ def _labels_all_exact_str_source[native: Bool](flat: PythonObject, pins: List[Py
     """True for a nonempty list whose every label is exactly a str, read by
     class pointer through the list's C storage (no label boxed into a Python
     call), stopping at the first other label."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var n = label_source_count[native](flat, pins)
     if n == 0:
         return False
     comptime if not native:
-        if py_type(flat) is not b.list:
+        if py_type(flat) is not bt[].t_list:
             return False
-    var str_word = Int(b.str._obj_ptr)
-    var str_type = b.str
+    var str_word = Int(bt[].t_str._obj_ptr)
+    var str_type = bt[].t_str
     for i in range(n):  # driver-loop: exact str label classes by pointer, one C read per label
         # p3-labels-metrics: PyList_GetItem from the process-wide table (it
         # was resolved by name, dlsym, on every call).

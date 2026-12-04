@@ -16,10 +16,9 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_host_binding
 from providers.python.svm_host_scale_gamma_host_pyapi_pack import py2mojo_linear_flags_binding
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_linear.ops import FP, IP, X_LINEAR_HOST_SABOTAGE
 from x_linear.x_linear_host_impl import x_linear_fit_host, x_linear_decision_host, x_linear_decision_codes_host, x_linear_decision_rows_host, x_linear_decision_huber_out_host
 
@@ -88,31 +87,6 @@ def decision_binding(x_addr: PythonObject, wb_addr: PythonObject, dims: PythonOb
     return PythonObject(cells)
 
 
-def x_linear_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_linear_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_linear_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_linear host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_linear_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_LINEAR_HOST_SABOTAGE)
-
-
-def x_linear_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_linear_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_linear_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -122,10 +96,10 @@ def build__mojolearn_x_linear_host() -> PythonObject:
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_linear_host")
-        m.def_function[x_linear_host_numeric_mode_binding]("x_linear_host_numeric_mode")
-        m.def_function[x_linear_host_vendor_binding]("x_linear_host_vendor")
-        m.def_function[x_linear_host_column_binding]("x_linear_host_column")
-        m.def_function[x_linear_host_sabotage_binding]("x_linear_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_linear_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_linear_host_vendor")
+        m.def_function[entry_host_column]("x_linear_host_column")
+        m.def_function[entry_flag[X_LINEAR_HOST_SABOTAGE]]("x_linear_host_sabotage")
         m.def_function[fit_binding]("x_linear_fit")
         m.def_function[ridge_fit_native_api_v1_binding]("ridge_fit_native_api_v1")
         m.def_function[x_linear_tsqr_native_api_v1_binding]("x_linear_tsqr_native_api_v1")
@@ -133,8 +107,8 @@ def build__mojolearn_x_linear_host() -> PythonObject:
         # TOMBSTONE: x_linear_glm_ydom, x_linear_cls1_flags (dead native entries: constant / switch-word probes nothing reads) deleted 2026-10-26 by 44fc3b5bb; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_linear.patch
         m.def_function[decision_binding]("x_linear_decision")
-        m.def_function[x_linear_numeric_mode_binding]("x_linear_numeric_mode")
-        m.def_function[x_linear_vendor_binding]("x_linear_vendor")
+        m.def_function[entry_numeric_mode]("x_linear_numeric_mode")
+        m.def_function[entry_host_vendor]("x_linear_vendor")
         m.def_function[py2mojo_rows_host_binding]("py2mojo_rows")
         m.def_function[py2mojo_linear_flags_binding]("py2mojo_linear_flags")
         var published_module = m.finalize()

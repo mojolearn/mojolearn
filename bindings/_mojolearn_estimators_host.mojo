@@ -88,6 +88,7 @@ from std.python import Python, PythonObject
 from bindings.host_estimators_index_unpack import _index
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_host_binding
 from providers.python.svm_host_scale_gamma_host_pyapi_pack import py2mojo_linear_flags_binding
 
@@ -98,7 +99,7 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, ftz
+from checks.numerics import ftz
 from core.classical_host_predict import CLASSICAL_HOST_SABOTAGE
 from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE, OP_TN, gemm_oracle
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
@@ -115,66 +116,13 @@ from glm.estimators_host_impl import (
 # entries to bindings/_mojolearn_decomp_host.mojo.
 
 
-
-
-def estimators_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def estimators_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def estimators_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_estimators_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "estimators host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_estimators_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `estimators_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build, so its name would land
 # in the vendor-neutral binary. The comptime assert above is the check.
 
 
-def estimators_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary sums every logsumexp row, walks every dot
-    product descending, folds the split-K Gram's chunks descending and
-    increments the first final DBSCAN label on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control; one define,
-    every arithmetic this binding carries)."""
-    # Lane binding-split-2: PCA_ORACLE_HOST_SABOTAGE left with the PCA entries
-    # (bindings/_mojolearn_decomp_host.mojo answers for it), KDE_ORACLE_,
-    # DBSCAN_ORACLE_ and LABELED_PREDICT_HOST_SABOTAGE with the density entries
-    # (bindings/_mojolearn_density_host.mojo); every arm reads the one define,
-    # so the answer is unchanged. SCALER_ORACLE_HOST_SABOTAGE left with the saved
-    # scaler copies (the preprocessing host binding answers for it).
-    return PythonObject(
-        CLASSICAL_HOST_SABOTAGE
-        or QN_ORACLE_HOST_SABOTAGE
-        or GEMM_ORACLE_HOST_SABOTAGE
-    )
-
-
 # The GPU binding's names, same contract.
-
-
-def estimators_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def estimators_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
 
 
 # ===========================================================================
@@ -313,7 +261,6 @@ def ridge_fit_binding(
 
 # The classical inference entries (the classical host inference lane,
 # 2026-09-13). Each keeps the GPU binding's name, arity and params list.
-
 
 
 def linear_fit_native_api_v1_binding() raises -> PythonObject:
@@ -512,14 +459,14 @@ def build__mojolearn_estimators_host() -> PythonObject:
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_estimators_host")
-        module.def_function[estimators_host_numeric_mode_binding]("estimators_host_numeric_mode")
+        module.def_function[entry_numeric_mode]("estimators_host_numeric_mode")
         module.def_function[py2mojo_rows_host_binding]("py2mojo_rows")
         module.def_function[py2mojo_linear_flags_binding]("py2mojo_linear_flags")
-        module.def_function[estimators_host_vendor_binding]("estimators_host_vendor")
-        module.def_function[estimators_host_column_binding]("estimators_host_column")
-        module.def_function[estimators_host_sabotage_binding]("estimators_host_sabotage")
-        module.def_function[estimators_vendor_binding]("estimators_vendor")
-        module.def_function[estimators_numeric_mode_binding]("estimators_numeric_mode")
+        module.def_function[entry_host_vendor]("estimators_host_vendor")
+        module.def_function[entry_host_column]("estimators_host_column")
+        module.def_function[entry_flag[CLASSICAL_HOST_SABOTAGE or QN_ORACLE_HOST_SABOTAGE or GEMM_ORACLE_HOST_SABOTAGE]]("estimators_host_sabotage")
+        module.def_function[entry_host_vendor]("estimators_vendor")
+        module.def_function[entry_numeric_mode]("estimators_numeric_mode")
         # Lane binding-split-2 (2026-11-28): kde_score_samples, dbscan_fit, dbscan_fit_core,
         # dbscan_core_arrays, labeled_reference_predict, kde_native_api_v1, dbscan_native_api_v1 and the
         # DBSCAN and AgglomerativeClustering member publications moved with their bodies to

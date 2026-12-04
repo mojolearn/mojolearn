@@ -14,8 +14,7 @@ from bindings.py_cpython_table import cpython_table
 comptime _TPFLAGS_LIST_SUBCLASS = UInt64(1) << 25  # Py_TPFLAGS_LIST_SUBCLASS
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (opt-in arm, default off; record EXP:1943 read) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 9418a556ae.
 # Restore: git apply experiments/removed/MOJOLEARN_NN14_BOUNDED_IM2COL.expdel2-25-neural.patch.
 
@@ -376,14 +375,6 @@ def neural_numerical_profile_binding() raises -> PythonObject:
     return PythonObject(neural_numerical_profile())
 
 
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # ------------------------------------------------ the table operations' Python entries
 # lane calltable-xcnn (2026-11-11): UNPACK only. Each entry turns its Python
 # arguments into the plain words of `core/xcnn_entry_table.mojo` and runs
@@ -687,8 +678,8 @@ def build__mojolearn_x_cnn() -> PythonObject:
         m.def_function[pad2d_backward_binding]("x_cnn_pad2d_backward")
         m.def_function[adaptive_pool_binding]("x_cnn_adaptive_pool")
         m.def_function[graph_op_binding]("x_cnn_graph_op")
-        m.def_function[numeric_mode_binding]("x_cnn_numeric_mode")
-        m.def_function[vendor_binding]("x_cnn_vendor")
+        m.def_function[entry_numeric_mode]("x_cnn_numeric_mode")
+        m.def_function[entry_vendor]("x_cnn_vendor")
         m.def_function[res_alloc_binding]("x_cnn_res_alloc")
         m.def_function[res_alloc_nofill_binding]("x_cnn_res_alloc_nofill")
         m.def_function[res_free_binding]("x_cnn_res_free")

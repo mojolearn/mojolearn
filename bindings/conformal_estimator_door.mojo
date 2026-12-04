@@ -48,6 +48,7 @@ from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_FOLDS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV,
 )
 from bindings.conformal_column_door import conf_image, conf_run
+from bindings.py_scalars import builtin_types
 
 
 # ---------------------------------------------------------------- the native estimator ABI
@@ -510,8 +511,8 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
         fold_words(ip, n, wp)
         table = group_by_fold(wp, n, k)
     var est = wrapper_estimator(model, "conformal_default_regressor", context)
-    var b = native_loaded_module("builtins")
-    var fitted = py_call(b.list)
+    var b = builtin_types()
+    var fitted = py_call(b[].t_list)
     var oof = List[Float64](length=n, fill=0.0)
     var op = F64P(unsafe_from_address=Int(oof.unsafe_ptr()))
     for f in range(k):  # driver-loop: over the folds (each fold model's fit runs across the cores inside it)
@@ -699,8 +700,8 @@ def cqr_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var c = conf_level_one(family_raw_get(model, "confidence_level"), who, context)
     var fit_kw = keywords_of(args[3], who, "fit_params")
     var given = family_raw_get(model, "estimator")
-    var b = native_loaded_module("builtins")
-    var fitted = py_call(b.list)
+    var b = builtin_types()
+    var fitted = py_call(b[].t_list)
     var listed = three_estimators(given, who)
     if listed is not None:
         for j in range(3):  # driver-loop: over the three quantile models (each fit runs across the cores inside it)

@@ -5,8 +5,7 @@ of every migrated public operation of the CNN layers
 operations are in bindings/xcnn_pool_native.mojo)."""
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_IMPORT, ERR_ATTRIBUTE, ERR_NOT_IMPLEMENTED, ERR_INDEX
 from bindings.xcnn_common_door import xcnn_connect_numpy, xcnn_builtins, xcnn_dev_fields, xcnn_module_entries, xcnn_ref, xcnn_word
 from bindings.xcnn_common_door import xcnn_at, xcnn_exact, XT_TUPLE
 from std.python._cpython import GILReleased
@@ -181,17 +180,4 @@ def xcnn_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
             return cnnclf_numeric_mode_used(owner, context).steal_data()
         return xcnn_pool_layers(owner, operation, name, args, context).steal_data()
     except error:
-        var text = String(error)
-        if text.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if text.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if text.startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if text.startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if text.startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if text.startswith("IndexError:"):
-            return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_ATTRIBUTE | ERR_NOT_IMPLEMENTED | ERR_INDEX)

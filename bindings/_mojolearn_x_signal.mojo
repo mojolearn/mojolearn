@@ -12,8 +12,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.signal_door import x_signal_prepare, x_signal_finish, x_signal_python_error, x_signal_run_elsewhere
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
@@ -48,14 +47,6 @@ def x_signal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
         return x_signal_python_error(error)
 
 
-def x_signal_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_signal_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_signal.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -69,8 +60,8 @@ def build__mojolearn_x_signal() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_signal_c, "x_signal_call")
         m.def_function[x_signal_run_binding]("x_signal_run")
-        m.def_function[x_signal_numeric_mode_binding]("x_signal_numeric_mode")
-        m.def_function[x_signal_vendor_binding]("x_signal_vendor")
+        m.def_function[entry_numeric_mode]("x_signal_numeric_mode")
+        m.def_function[entry_vendor]("x_signal_vendor")
         # The pin's owner inspection needs the finalized type (bindings/admitted_buffer_pin_owner_unpack.mojo); once per import.
         var published = m.finalize()
         register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)

@@ -146,6 +146,7 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -154,7 +155,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
 from core.device_scan import device_first_nonfinite
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
-from checks.vendor import COMPILED_VENDOR
 
 from mamba.checks.mamba_fixture import (
     D_CONV,
@@ -291,28 +291,9 @@ from mamba.neural_entry_device import publish_neural_mamba_device
 from mamba.causal_entry_device import publish_causal_mamba_device
 
 
-
-def mamba_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL. The same shape as `gp_numeric_mode`,
-    with the same reason: `_mamba_impl.py` reads it once and refuses to
-    run if the binary it loaded disagrees with the mode the package
-    asked for."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def mamba_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none' -- the accelerator API this
-    binary was compiled for, folded in from `checks/vendor.mojo`. The
-    answer comes from the binary that actually loaded, never from the
-    directory it sat in."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # ===========================================================================
 # Mamba-1: profile mojolearn.identical.mamba1.fp32.v1
 # ===========================================================================
-
 
 
 def mamba1_profile_binding() -> PythonObject:
@@ -349,7 +330,6 @@ def mamba_state_api_binding() raises -> PythonObject:
     if not capsule:
         raise cpy.unsafe_get_error()
     return PythonObject(from_owned=capsule)
-
 
 
 def mamba3_tape_create_native_binding() raises -> PythonObject:
@@ -1042,7 +1022,6 @@ def mamba3_prefill_session_backward_binding(session: PythonObject, addrs: Python
     return _m3_b_arm(session, 7, addrs, _m3_b_arm_words(params))
 
 
-
 def mamba3_session_create_binding() raises -> PythonObject:
     return PythonObject(alloc=Mamba3DecodeSession())
 
@@ -1252,8 +1231,8 @@ def build__mojolearn_mamba() -> PythonObject:
         # CausalLM entry table (core/causal_lm_entry_table.mojo); the Python
         # entries remain for their other callers and the boundary tests.
         publish_causal_mamba_device()
-        m.def_function[mamba_vendor_binding]("mamba_vendor")
-        m.def_function[mamba_numeric_mode_binding]("mamba_numeric_mode")
+        m.def_function[entry_vendor]("mamba_vendor")
+        m.def_function[entry_numeric_mode]("mamba_numeric_mode")
         m.def_function[mamba1_profile_binding]("mamba1_profile")
         m.def_function[mamba_state_api_binding]("mamba_state_api_v1")
         m.def_function[mamba_block_api_binding]("mamba_block_api_v1")

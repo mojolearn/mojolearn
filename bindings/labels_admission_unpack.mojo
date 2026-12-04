@@ -69,8 +69,10 @@ from core.admitted_f32_plan import admitted_x_shape_refuse, admitted_target_pres
 from core.admitted_refusals import admitted_finite_wording
 from core.hotpath_impl import HpStat
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from bindings.labels_admission_run import (
+    labels_int_width, labels_widen_ints, labels_argmax_cast_route, labels_argmax_check_rank, labels_argmax_check_cols,
+    LABELS_CAST_NONE, LABELS_CAST_WIDEN_F64,
+)
 from bindings.py_balanced import py_get
 from bindings.classical_arrays_door import classical_wrap_array
 from bindings.native_array_storage_door import native_array_from_values
@@ -114,81 +116,11 @@ def _la_helper_error(var error: Error) -> Error:
     return Error(LABELS_BARE_EXCEPTION + " " + message)
 
 
-def _la_int_width(typestr: String) -> Int:
-    """The item width of an integer typestr (any width NumPy hands over), 0
-    for any other dtype."""
-    if typestr == "<i1" or typestr == "<u1":
-        return 1
-    if typestr == "<i2" or typestr == "<u2":
-        return 2
-    if typestr == "<i4" or typestr == "<u4":
-        return 4
-    if typestr == "<i8" or typestr == "<u8":
-        return 8
-    return 0
-
-
-def _la_widen_ints(src: Int, typestr: String, dst: Int, count: Int) raises:
-    """`count` integers of `typestr` (int8 / uint8 / int16 / uint16 / int32 /
-    uint32 / int64 / uint64) at `src` as int64 words at `dst`: the exact
-    values `Array.astype("<i8")` gave, in element ranges across the host's
-    cores. A uint64 value above int64's range is refused (OverflowError)."""
-    var width = _la_int_width(typestr)
-    if width == 0:
-        raise Error("TypeError: mojolearn: " + typestr + " is not an integer dtype")
-    if count <= 0:
-        return
-    var signed = typestr.startswith("<i")
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var flags = List[UInt8](length=tasks, fill=UInt8(0))
-    var flag_ptr = rebind[MutPointer[UInt8, MutUntrackedOrigin]](flags.unsafe_ptr())
-
-    def _range(t: Int) {imm src, imm dst, imm count, imm chunk, imm width, imm signed, imm flag_ptr}:
-        var lo = t * chunk
-        if lo >= count:
-            return
-        var hi = min(lo + chunk, count)
-        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for i in range(lo, hi):
-            if width == 1:
-                if signed:
-                    out[i] = MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i).cast[DType.int64]()
-                else:
-                    out[i] = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i).cast[DType.int64]()
-            elif width == 2:
-                if signed:
-                    out[i] = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i).cast[DType.int64]()
-                else:
-                    out[i] = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i).cast[DType.int64]()
-            elif width == 4:
-                if signed:
-                    out[i] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i).cast[DType.int64]()
-                else:
-                    out[i] = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i).cast[DType.int64]()
-            elif signed:
-                out[i] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i)
-            else:
-                var v = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(i)
-                if v > UInt64(9223372036854775807):
-                    flag_ptr.unsafe_store(t, UInt8(1))
-                out[i] = v.cast[DType.int64]()
-
-    host_parallelize(_range, tasks)
-    var fits = True
-    for t in range(tasks):  # driver-loop: over the widening tasks' flags (at most one per core)
-        if flags[t] != UInt8(0):
-            fits = False
-    _ = flags^
-    if not fits:
-        raise Error("OverflowError: mojolearn: a uint64 label does not fit int64")
-
-
 def _la_to_i64(src: Int, typestr: String, dst: Int, count: Int, context: PythonObject) raises:
     """Any integer or float words as int64 (floats by the native cast,
     `Array.astype("<i8")`'s rule)."""
-    if _la_int_width(typestr) > 0:
-        _la_widen_ints(src, typestr, dst, count)
+    if labels_int_width(typestr) > 0:
+        labels_widen_ints(src, typestr, dst, count)
     else:
         labels_cast(src, typestr, dst, "<i8", count, context)
 
@@ -340,7 +272,7 @@ def _la_widened_label_vector(y: PythonObject, context: PythonObject) raises -> O
     var wide = admitted_vector(n, target, context)
     var address = Int(py=classical_address(view))
     if target == "<i8":
-        _la_widen_ints(address, typestr, labels_address(wide), n)
+        labels_widen_ints(address, typestr, labels_address(wide), n)
     else:
         labels_cast(address, typestr, labels_address(wide), target, n, context)
     _ = view
@@ -400,7 +332,7 @@ def _la_unique_numeric(view: PythonObject, owner: PythonObject, context: PythonO
         var target = String("<f8") if String(typestr[byte=1]) == "f" else String("<i8")
         keep = admitted_vector(n, target, context)
         if target == "<i8":
-            _la_widen_ints(address, typestr, labels_address(keep), n)
+            labels_widen_ints(address, typestr, labels_address(keep), n)
         else:
             labels_cast(address, typestr, labels_address(keep), target, n, context)
         _ = view
@@ -459,27 +391,23 @@ def labels_argmax_op(scores: PythonObject, context: PythonObject) raises -> Pyth
     widened to float64 (exact below 2**53)."""
     var view = admit_c_view(scores, "scores", context)
     var typestr = admitted_dtype(view, context)
-    var nd = Int(py=view.ndim)
-    if nd < 2:
-        raise Error("not enough values to unpack (expected 2, got " + String(nd) + ")")
-    if nd > 2:
-        raise Error("too many values to unpack (expected 2)")
+    labels_argmax_check_rank(Int(py=view.ndim))
     var rows = Int(py=view.shape[0])
     var cols = Int(py=view.shape[1])
     var out = admitted_vector(rows, "<i8", context)
     if rows == 0:
         _ = view
         return out
-    if cols == 0:
-        raise Error("argmax_rows: scores have no columns")
+    labels_argmax_check_cols(cols)
     var keep = view
     var address = Int(py=classical_address(view))
-    if typestr != "<f4" and typestr != "<f8":
+    var route = labels_argmax_cast_route(typestr)
+    if route != LABELS_CAST_NONE:
         keep = admitted_vector(rows * cols, "<f8", context)
-        if _la_int_width(typestr) > 0:
+        if route == LABELS_CAST_WIDEN_F64:
             # any integer width: exact int64 first, then the native float64 cast
             var exact = admitted_vector(rows * cols, "<i8", context)
-            _la_widen_ints(address, typestr, labels_address(exact), rows * cols)
+            labels_widen_ints(address, typestr, labels_address(exact), rows * cols)
             labels_cast(labels_address(exact), "<i8", labels_address(keep), "<f8", rows * cols, context)
             _ = exact
         else:

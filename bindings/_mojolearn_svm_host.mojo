@@ -54,6 +54,7 @@ from std.python import Python, PythonObject
 from bindings.host_index_unpack import _index
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from svm.host.native_descriptor_dispatch import SVC_HOST_NATIVE_API
 from svm.kernel_svm_member import kernel_svm_member_publish
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -103,55 +104,13 @@ from providers.python.svm_host_scale_gamma_host_pyapi_pack import scale_gamma_li
 from providers.python.svm_host_svc_ovo_host_pyapi_pack import svc_ovo_layout_host_binding, svc_dual_gemv_host_binding
 
 
-
-def svm_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def svm_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def svm_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_svm_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "svm host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_svm_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `svm_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build, so its name would land
 # in the vendor-neutral binary. The comptime assert above is the check.
 
 
-def svm_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every GEMM leaf of the SMO oracle
-    descending on purpose (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's
-    negative control). The isolation forest's XORWOW arm of the same define
-    is answered by `iforest_host_sabotage` (bindings/_mojolearn_iforest_host.mojo,
-    lane binding-split-1)."""
-    return PythonObject(SMO_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def svm_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
-def svm_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def _c_rows(params: PythonObject, slot: Int, n_rows: Int) raises -> List[Float32]:
@@ -426,7 +385,6 @@ def svr_predict_binding(
     return PythonObject(n_rows)
 
 
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_svm_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -444,12 +402,12 @@ def build__mojolearn_svm_host() -> PythonObject:
     comptime assert KERNEL_GUARDS_OK, "invalid integrated experiment configuration (kernel guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_svm_host")
-        module.def_function[svm_host_numeric_mode_binding]("svm_host_numeric_mode")
-        module.def_function[svm_host_vendor_binding]("svm_host_vendor")
-        module.def_function[svm_host_column_binding]("svm_host_column")
-        module.def_function[svm_host_sabotage_binding]("svm_host_sabotage")
-        module.def_function[svm_vendor_binding]("svm_vendor")
-        module.def_function[svm_numeric_mode_binding]("svm_numeric_mode")
+        module.def_function[entry_numeric_mode]("svm_host_numeric_mode")
+        module.def_function[entry_host_vendor]("svm_host_vendor")
+        module.def_function[entry_host_column]("svm_host_column")
+        module.def_function[entry_flag[SMO_ORACLE_HOST_SABOTAGE]]("svm_host_sabotage")
+        module.def_function[entry_host_vendor]("svm_vendor")
+        module.def_function[entry_numeric_mode]("svm_numeric_mode")
         module.def_function[svc_fit_binding]("svc_fit")
         module.def_function[svm_native_api_binding]("svm_binary_api_v1")
         module.def_function[svr_native_api_binding]("svr_native_api_v1")

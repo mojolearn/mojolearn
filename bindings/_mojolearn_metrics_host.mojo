@@ -71,9 +71,9 @@ from std.python import Python, PythonObject
 from bindings.host_metrics_index_unpack import _index
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from core.hostptr import f32_ptr, read_f32, read_i32
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import i32_ptr
 from metrics.mojolearn_metrics_host_run import (
@@ -165,26 +165,6 @@ def _cluster_export(operation: Int, y_true_addr: PythonObject, y_pred_addr: Pyth
     return PythonObject(out[0])
 
 
-def metrics_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def metrics_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def metrics_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_metrics_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "metrics host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_metrics_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `metrics_host_detected_column` read-back, for the reason
 # 8d16ce2f removed it from the forest and byte LM host bindings: the detected
 # column folds to the GPU of the machine that ran the build, so its name
@@ -192,32 +172,7 @@ def metrics_host_column_binding() raises -> PythonObject:
 # check.
 
 
-def metrics_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary was built with -D MOJOLEARN_HOST_SABOTAGE=1 (the
-    gate's negative control): every slab tree's chunk boundaries shifted by
-    one value, a perturbed value read by accuracy, the adjusted Rand index,
-    entropy, mutual information, r2 and the silhouette
-    (`metrics/host/metrics_oracle.mojo`, THE NEGATIVE CONTROL); refused outside
-    the gate as one set. The spectral recluster, spectral predict and UMAP
-    perturbations this probe also answered left with their code for the
-    spectral and UMAP host bindings (`spectral_host_sabotage`,
-    `umap_host_sabotage`, lane binding-split-3)."""
-    return PythonObject(METRICS_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def metrics_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
-def metrics_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 # ===========================================================================
@@ -649,12 +604,12 @@ def build__mojolearn_metrics_host() -> PythonObject:
         # lane metrics-split-1 (2026-11-28): `publish_metrics_r2_host()` (the CPU R^2 table for native callers in
         # other modules, core/metrics_entry_table.mojo) stood here; the score host binding publishes it.
         # The Python r2_score entries below stay for mojolearn.metrics.
-        module.def_function[metrics_host_numeric_mode_binding]("metrics_host_numeric_mode")
-        module.def_function[metrics_host_vendor_binding]("metrics_host_vendor")
-        module.def_function[metrics_host_column_binding]("metrics_host_column")
-        module.def_function[metrics_host_sabotage_binding]("metrics_host_sabotage")
-        module.def_function[metrics_vendor_binding]("metrics_vendor")
-        module.def_function[metrics_numeric_mode_binding]("metrics_numeric_mode")
+        module.def_function[entry_numeric_mode]("metrics_host_numeric_mode")
+        module.def_function[entry_host_vendor]("metrics_host_vendor")
+        module.def_function[entry_host_column]("metrics_host_column")
+        module.def_function[entry_flag[METRICS_ORACLE_HOST_SABOTAGE]]("metrics_host_sabotage")
+        module.def_function[entry_host_vendor]("metrics_vendor")
+        module.def_function[entry_numeric_mode]("metrics_numeric_mode")
         module.def_function[accuracy_score_binding]("accuracy_score")
         module.def_function[adjusted_rand_score_binding]("adjusted_rand_score")
         module.def_function[entropy_binding]("entropy")
@@ -681,7 +636,7 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[trustworthiness_binding]("trustworthiness")
         # `umap_numeric_mode` stays registered here as the tier read-back alias the GPU binding keeps; the
         # UMAP entries left with their bodies for bindings/_mojolearn_umap_host.mojo (lane binding-split-3).
-        module.def_function[metrics_numeric_mode_binding]("umap_numeric_mode")
+        module.def_function[entry_numeric_mode]("umap_numeric_mode")
         var published_module = module.finalize()
         _publish_cluster_ops(published_module)
         # lane binding-split-3: SpectralClustering's member entry is published by the spectral host binding

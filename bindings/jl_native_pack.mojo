@@ -11,7 +11,6 @@
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from bindings.native_error_class import error_without_class
 from bindings.py_typed_call import typed_python_error
 from bindings.py_cpython_table import cpython_table, CPythonTable
@@ -21,6 +20,7 @@ from providers.python.jl_scalar_pyapi_unpack import (
     JlTypeWords, jl_type_words, jl_type_word, jl_builtin_scalar, jl_scalar_word,
 )
 from x_decomp.jl_run import jl_bound
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_TYPE
 
 
 def _jl_publish(bound: Float64, table: UnsafePointer[CPythonTable, MutAnyOrigin]) raises -> PyObjectPtr:
@@ -108,10 +108,6 @@ def jl_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var n = jl_scalar_word(n_samples, n_cls, False, context, table, words)
         return _jl_publish(jl_bound(e, n), table)
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
         if String(error).startswith("OverflowError:"):
             return raise_python_exception(error_without_class(error, "OverflowError"), ExceptionType("PyExc_OverflowError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE)
