@@ -128,7 +128,7 @@ step, call `zero_grad`, then `backward(loss, accumulate=True)` for each loss.
 | Metrics | `loss_curve_` | `accuracy`, `log_loss`, `roc_auc` |
 | Optimizers | `sgd`, `momentum` (optionally Nesterov), `adam`, `adamw`, with weight decay | `optimizer` (`sgd` with optional momentum and Nesterov, `adam`, `adamw`, with weight decay) and `step`, in place on the device; `zero_grad`; `optimizer_state` and `load_optimizer_state` for checkpoints |
 | Schedules and stopping | `constant`, `step`, `exponential`; stop after `n_iter_no_change` epochs without improvement | `constant`, `step`, `exponential`, advanced by `scheduler_step`; your own stopping rule |
-| Shapes | `Sequential(input_shape=...)`, `conv2d`, `max_pool2d`, `avg_pool2d`, `reshape`, `permute`, `flatten` | tensors of up to 8 dimensions; `shape`; batched `matmul`; `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose` of any two axes; `sum`, `mean`, `max` over axes; `softmax`, `log_softmax` along an axis; `concat`, `split`, `take`; `conv2d`, `max_pool2d`, `avg_pool2d` |
+| Shapes | `Sequential(input_shape=...)`, `conv2d`, `max_pool2d`, `avg_pool2d`, `reshape`, `permute`, `flatten` | tensors of up to 8 dimensions; `shape`; batched `matmul`; `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose` of any two axes; `sum`, `mean`, `max` over axes; `softmax`, `log_softmax` along an axis; `concat`, `stack`, `split`, `take`, `index_select`, `slice`, `roll`, `tile`, `repeat_interleave`, `tril`, `triu`; `einsum`; `conv2d`, `max_pool2d`, `avg_pool2d` |
 | Data | shuffling and batching from `seed` | `permutation` (a seeded row order), `gather_rows` (a batch of rows), `dropout` (a seeded mask) |
 | Import weights | `load_state_dict` (a PyTorch `state_dict` or a safetensors checkpoint) | `load_weights` |
 
@@ -216,6 +216,10 @@ conventions:
 - `linear` acts on the last axis, and `cross_entropy` takes `(..., classes)` logits with one class
   code per position of the leading axes.
 - `conv2d`, `max_pool2d` and `avg_pool2d` work on `(N, C, H, W)` images.
+- `einsum` takes NumPy's equations (`"bij,bjk->bik"`, `"...ij,jk->...ik"`, `"ii"`); `stack`, `slice`
+  (start, stop and a step), `index_select`, `roll`, `tile`, `repeat_interleave`, `tril` and `triu` rearrange
+  and pick; `sort`, `argsort`, `cumprod`, `cummax`, `cummin`, `min`, `argmin`, `var` and `std` take an axis.
+  [Compose your own models](custom_models.md#tensor-operations) lists every tensor operation.
 
 Every one of these records its gradient in a recording session. A small image classifier and an
 attention-style product, each with one backward pass:

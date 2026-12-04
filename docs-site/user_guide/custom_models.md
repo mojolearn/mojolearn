@@ -124,6 +124,51 @@ The optimizers and schedules are the ones `Sequential` uses. Second derivatives 
 `jvp`), a model captured as a `Program` and trained in one call with `Program.fit`, and imported
 weights are covered in [Build your own model](autograd.md), with a complete mixture-of-experts example.
 
+## Tensor operations
+
+Most research ideas are a graph of tensor operations. `ops.Session` has the ones PyTorch and NumPy users
+reach for, under the same names and with the same broadcasting rules as NumPy. Every one of them records
+its gradient in a recording session, is captured into a `Program` like any other operation, and keeps the
+guarantee: in `identical` mode, it returns the same bits on Apple, NVIDIA and AMD GPUs and on the CPU.
+
+| Group | Operations |
+|---|---|
+| Arithmetic | `add`, `sub`, `mul`, `div`, `neg`, `square`, `sqrt`, `rsqrt`, `pow`, `exp`, `log`, `abs`, `sign`, `reciprocal`, `minimum`, `maximum`, `clip`, `clamp` (tensor bounds), `matmul`, `outer`, `einsum` |
+| Comparison and logic | `equal`, `not_equal`, `greater`, `greater_equal`, `less`, `less_equal`, `logical_not`, `logical_and`, `logical_or`, `logical_xor`, `any`, `all` |
+| Selection | `where` (a tensor `select`), `masked_fill`, `index`, `index_select`, `take`, `gather`, `scatter`, `scatter_add`, `scatter_reduce`, `scatter_nd`, `slice`, `topk` |
+| Layout | `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose`, `expand`, `concat`, `stack`, `split`, `pad`, `flip`, `roll`, `tile` (`repeat`), `repeat_interleave`, `tril`, `triu` |
+| Reductions and scans | `sum`, `mean`, `max`, `min`, `argmax`, `argmin`, `var`, `std`, `logsumexp`, `cumsum`, `cumprod`, `cummax`, `cummin`, `sort`, `argsort` |
+| Constructors | `full`, `arange`, `eye`, `one_hot` |
+
+`einsum` contracts its operands from left to right, one matrix product per pair, and `cumprod` multiplies in
+one fixed tree order (pairs, then pairs of pairs); both orders are the same on every device, so their results
+are within rounding of PyTorch's and identical across GPUs. `sort` is stable. `scatter` writes the last of
+several values that name one position (in row-major order of the index), where PyTorch leaves that choice
+open. Shapes are fixed when an operation is recorded, so operations whose result size depends on the values,
+such as `masked_select`, `nonzero` and `unique`, are not offered: keep the shape with `where` or
+`masked_fill` and a mask. For a branch on a value, `where` selects between two tensors elementwise, and a
+captured `Program` takes a condition with `run_if` and `while_loop`.
+
+A causal attention score with `einsum`, a mask from `tril`, and the gradient of the queries:
+
+```python
+import numpy as np
+from mojolearn import ops
+
+rng = np.random.default_rng(0)
+Q = rng.standard_normal((2, 5, 4), dtype=np.float32)    # (batch, steps, features)
+K = rng.standard_normal((2, 5, 4), dtype=np.float32)
+
+with ops.Session(record=True) as s:
+    q, k = s.tensor(Q, requires_grad=True), s.tensor(K)
+    scores = s.scale(s.einsum("bqd,bkd->bqk", q, k), 0.5)
+    causal = s.tril(s.full((5, 5), 1.0))                 # 1.0 on and below the diagonal
+    scores = s.masked_fill(scores, s.equal(causal, s.full((1, 1), 0.0)), -1e9)
+    out = s.einsum("bqk,bkd->bqd", s.softmax(scores), k)
+    s.backward(s.mean(s.square(out)))
+    grad_q = s.grad(q)                                   # (2, 5, 4)
+```
+
 ## A recurrent cell of your own
 
 `scan` runs a cell you capture once at every step of a sequence, on the device, carrying its state
