@@ -711,6 +711,9 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ### Correctness nets (Andrew, 2026-12-04)
 
+- Lanes do not run the pre-build audits or any other full check suite (Andrew, 2026-12-04): the audits, the native
+  checks and the compile run once, on the integration branch's build, and everything is fixed from there.
+
 - The full native Mojo checks (CPU column, `.github/workflows/native-checks.yml` suite=checks) run with every
   integration build and with the release's freeze build; a release does not publish with a failing native check.
 - Correctness against reference libraries is tested in Mojo: an offline tool calls the reference library once and pins
