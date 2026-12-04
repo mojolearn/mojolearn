@@ -49,17 +49,11 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from gemm.contract import GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION
 
-from core.hostptr import f32_ptr, f64_ptr, read_f32
+from core.hostptr import f32_ptr, f64_ptr
 from checks.kernel_matrix import (
     COLUMN_CPU,
     TARGET_COLUMN,
     column_name,
-)
-from cholesky.host.chol_oracle import (
-    CholHostFactor,
-    chol_host_jitter_pinned,
-    chol_host_potrf,
-    chol_host_solve,
 )
 from gemm.host.identical_gemm import (
     GEMM_ORACLE_HOST_SABOTAGE,
@@ -101,8 +95,6 @@ from gemm.host.gemm_int15_oracle import (
 
 from decomposition.linalg_host_impl import (
     gemm_host_run,
-    cholesky_factor_host_run,
-    cholesky_solve_host_run,
     gemm_bf16_host_run,
     gemm_int8_host_run,
     quantize_int8_host_run,
@@ -221,93 +213,8 @@ def gemm_binding(
     return PythonObject(wrote)
 
 
-# ===========================================================================
-# THE CHOLESKY DOOR, on the host (the GPU gp binding's workstream D entries,
-# the same contract word for word; see the module docstring).
-# ===========================================================================
-
-
-def cholesky_profile_jitter_binding() raises -> PythonObject:
-    """The profile's pinned ridge, 2^-20, as a Python float."""
-    return PythonObject(Float64(chol_host_jitter_pinned()))
-
-
-def cholesky_factor_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_factor_host(a, n, jitter)` on the host. `addrs`: 0 a,
-    1 l_out, 2 scalars_out (info, nb, logdet, jitter). `params`: 0 n,
-    1 jitter (unclamped, so the pin refuses by name). Returns `info`."""
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_factor: addrs must contain 3 addresses (a, l_out,"
-            " scalars_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2:
-        raise Error(
-            "cholesky_factor: params must contain 2 values (n, jitter), got "
-            + String(len(params))
-        )
-    var lp = f32_ptr(_index(addrs[1]))
-    var sp = f64_ptr(_index(addrs[2]))
-    var n = _index(params[0])
-    if n < 1 or n > 46340:
-        raise Error(
-            "cholesky_factor: n must be in [1, 46340] so n * n cells stay"
-            " addressable, got " + String(n)
-        )
-    var jitter = Float32(Float64(py=params[1]))
-    # The owned input copy is made with the GIL released (p3 rank 513).
-    var a_address = _index(addrs[0])
-    var a = List[Float32]()
-    var info = 0
-    with GILReleased(Python()):
-        a = read_f32(a_address, n * n)
-        info = cholesky_factor_host_run(a, n, jitter, lp, sp)
-    _ = a^
-    return PythonObject(info)
-
-
-def cholesky_solve_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_solve_host(factor, b, nrhs)` on the host. `addrs`: 0 l,
-    1 b, 2 x_out. `params`: 0 n, 1 nrhs, 2 info (passed through, so the
-    refusal to solve against a failed factor fires by name), 3 nb, 4 logdet,
-    5 jitter. Returns 0."""
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_solve: addrs must contain 3 addresses (l, b, x_out),"
-            " got "
-            + String(len(addrs))
-        )
-    if len(params) != 6:
-        raise Error(
-            "cholesky_solve: params must contain 6 values (n, nrhs, info,"
-            " nb, logdet, jitter), got "
-            + String(len(params))
-        )
-    var xp = f32_ptr(_index(addrs[2]))
-    var n = _index(params[0])
-    var nrhs = _index(params[1])
-    if n < 1 or n > 46340 or nrhs < 1 or nrhs > LINALG_HOST_MAX_EXTENT // n:
-        raise Error(
-            "cholesky_solve: n must be in [1, 46340] and nrhs in [1, 2^30 / n],"
-            " got n=" + String(n) + " nrhs=" + String(nrhs)
-        )
-    var info = _index(params[2])
-    var nb = _index(params[3])
-    var logdet = Float32(Float64(py=params[4]))
-    var jitter = Float32(Float64(py=params[5]))
-    var l = read_f32(_index(addrs[0]), n * n)
-    var b = read_f32(_index(addrs[1]), n * nrhs)
-    var factor = CholHostFactor(l^, n, info, logdet, nb, jitter)
-    with GILReleased(Python()):
-        cholesky_solve_host_run(factor, b, n, nrhs, xp)
-    _ = factor^
-    _ = b^
-    return PythonObject(0)
+# TOMBSTONE: the by-name Cholesky entries `cholesky_profile_jitter` / `cholesky_factor` / `cholesky_solve` (made unnecessary: the door calls LIN_OP_CHOL_* of the linalg table, gemm/host/linalg_dispatch.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 59c9326b88.
+# Restore: git show 59c9326b88:bindings/_mojolearn_linalg_host.mojo
 
 
 # ===========================================================================
@@ -634,9 +541,6 @@ def build__mojolearn_linalg_host() -> PythonObject:
         module.def_function[linalg_profile_version_binding]("linalg_profile_version")
         module.def_function[linalg_numerical_profile_binding]("linalg_numerical_profile")
         module.def_function[gemm_binding]("gemm")
-        module.def_function[cholesky_profile_jitter_binding]("cholesky_profile_jitter")
-        module.def_function[cholesky_factor_binding]("cholesky_factor")
-        module.def_function[cholesky_solve_binding]("cholesky_solve")
         module.def_function[gemm_bf16_binding]("gemm_bf16")
         module.def_function[gemm_int8_binding]("gemm_int8")
         module.def_function[quantize_int8_binding]("quantize_int8")

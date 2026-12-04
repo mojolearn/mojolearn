@@ -42,6 +42,13 @@ from providers.python.device_route_boundary_door import (
 )
 from core.device_route import DEVICE_CPU
 from core.mode_answer import MODE_FAMILY_LINALG
+from bindings.gp_native_boundary_door import gp_entry_key
+from core.gp_entry_table import gp_table_resolve
+from core.gp_native_api import GPDriver, GPCholFactorRequest, GPCholSolveRequest
+from bindings.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_CHOL_JITTER, LIN_OPERATION_COUNT
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from std.python._cpython import GILReleased
+from std.memory import bitcast
 from bindings.operation_names_chol import (
     CHOL_OPN_FAMILY_CHOL_INITIALIZE, CHOL_OPN_FAMILY_CHOL_LOGDET, CHOL_OPN_FAMILY_CHOL_BINDING,
     CHOL_OPN_FAMILY_CHOL_DOOR, CHOL_OPN_FAMILY_CHOL_VENDOR, CHOL_OPN_FAMILY_CHOL_PROFILE_JITTER,
@@ -170,7 +177,6 @@ def _chol_admit_state_once(model: PythonObject, fields: PythonObject, context: P
     _chol_admit_state(fields, context)
     if not (py_fields(model) is fields) or not records_stampable(model):
         return
-    var b = builtin_types()
     for i in range(7):  # small-loop(fixed Cholesky metadata fields)
         var name = _chol_meta_key(nk, i)
         if py_contains(fields, name):
@@ -224,7 +230,7 @@ def _chol_initialize(model: PythonObject, args: PythonObject, context: PythonObj
     return PythonObject(None)
 
 
-def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonObject) raises -> PythonObject:
+def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonObject) raises -> CholImage:
     var nk = linalg_keys()
     # The public route is resolved from the connected registry. Legacy internal
     # callers may still provide the exact module; read its dictionary directly,
@@ -239,6 +245,7 @@ def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonO
     # The module it was handed answers which image it is: the GP image
     # exports `gp_numeric_mode`, the linalg CPU image `linalg_numeric_mode`.
     var getter = neural_descriptor_entry(binding, "gp_numeric_mode", False)
+    var gp = getter is not None
     if getter is None:
         getter = neural_descriptor_entry(binding, "linalg_numeric_mode", False)
     if getter is not None:
@@ -250,14 +257,52 @@ def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonO
             # passes on the mismatch branch only; a matching call pays nothing.
             if not fast_answers_compiled_code(want, codes, got, MODE_FAMILY_LINALG):
                 raise Error("RuntimeError: mojolearn Cholesky: requested numeric mode differs from the compiled binding")
-    return binding
+    return CholImage(binding, gp)
+
+
+# lane typed-core-L8 wave 4f: the three Cholesky entries run on the image's typed table, the GIL released: the GP image
+# (device route, `gp_numeric_mode`) through GP_CHOL_* of its published GP table (core/gp_native_api.mojo), the linalg
+# CPU image (`linalg_numeric_mode`) through LIN_OP_CHOL_* of its operations table (gemm/host/linalg_dispatch.mojo). Was
+# the by-name `cholesky_factor` / `cholesky_solve` / `cholesky_profile_jitter` called with two Python lists of boxed
+# words, which the binding read back word by word.
+
+
+def _chol_gp(module: PythonObject) raises -> GPDriver:
+    """The GP image's published table entry: one read of its `gp_native_key` and one table resolve."""
+    return GPDriver(gp_table_resolve(gp_entry_key(module)).call)
+
+
+def _chol_lin(module: PythonObject) raises -> PythonObject:
+    """The linalg CPU image's operations-table provider, connected once per process (a hit is one entry read and
+    one identity compare)."""
+    return neural_descriptor_connect_once(module, "linalg_native_api_v1", String("mojolearn.linalg.v1"), LIN_OPERATION_COUNT)
+
+
+def _f64_bits(value: Float64) -> Int:
+    """A binary64 value as its bit pattern in the linalg table's integer span (exact)."""
+    return Int(bitcast[DType.int64](value))
+
+
+def _chol_jitter(image: CholImage) raises -> Float64:
+    """The profile's pinned ridge, read from the image's table."""
+    if image.gp:
+        var driver = _chol_gp(image.module)
+        var value = Float64(0)
+        with GILReleased(Python()):
+            value = driver.chol_jitter()
+        return value
+    var word = List[Float64](length=1, fill=0.0)
+    _ = neural_descriptor_execute(_chol_lin(image.module), LIN_OP_CHOL_JITTER, [Int(word.unsafe_ptr())], List[Int](),
+                                  List[Float64]())
+    var value = word[0]
+    _ = word^
+    return value
 
 
 def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
     """`Cholesky.fit(A)`: factor A + jitter * I."""
     var nk = linalg_keys()
     classical_connect_numpy(context)
-    var b = builtin_types()
     var fields = py_fields(model)
     for i in range(7):  # driver-loop: admit replaced fit owners before numerical work or publication
         var name = _chol_fit_key(nk, i)
@@ -268,21 +313,23 @@ def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) ra
     var m = Int(py=a.shape[1])
     if n != m:
         raise Error("mojolearn Cholesky: A must be square, got shape " + family_shape_repr(a))
-    var binding = _chol_extension(model, args[0], context)
-    var jitter = _chol_field(fields, nk[].k_jitter, "jitter")
-    if jitter is None:
-        var profile = neural_descriptor_entry(binding, "cholesky_profile_jitter")
-        jitter = family_call(b[].t_float, family_call(profile))
-    else:
-        jitter = PythonObject(Float64(py=jitter))
+    var image = _chol_extension(model, args[0], context)
+    var given = _chol_field(fields, nk[].k_jitter, "jitter")
+    var jitter = _chol_jitter(image) if given is None else Float64(py=given)
     var l_out = family_array(Python.tuple(n, n), "<f4", context)
     # info, nb, logdet, jitter -- in that order.
     var scalars = family_array(Python.tuple(4), "<f8", context)
-    var factor = neural_descriptor_entry(binding, "cholesky_factor")
-    # ORDER MATCHES bindings/_mojolearn_gp.mojo::cholesky_factor_binding:
-    # a, l_out, scalars_out; n, jitter.
-    var info = family_call(factor, Python.list(classical_address(a), classical_address(l_out), classical_address(scalars)),
-                           Python.list(PythonObject(n), jitter))
+    var a_addr = Int(py=classical_address(a))
+    var l_addr = Int(py=classical_address(l_out))
+    var s_addr = Int(py=classical_address(scalars))
+    var info = 0
+    if image.gp:
+        var driver = _chol_gp(image.module)
+        with GILReleased(Python()):
+            info = driver.chol_factor(GPCholFactorRequest(a_addr, l_addr, s_addr, n, jitter))
+    else:
+        info = neural_descriptor_execute(_chol_lin(image.module), LIN_OP_CHOL_FACTOR, [a_addr, l_addr, s_addr],
+                                         [n, _f64_bits(jitter)], List[Float64]())
     _ = scalars  # keep the Python object alive through the native call above
     _ = l_out  # keep the Python object alive through the native call above
     _ = a  # keep the Python object alive through the native call above
@@ -291,7 +338,7 @@ def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) ra
     _ = scalars  # keep the Python object alive through the native call above
     py_setitem(fields, nk[].k_n_, PythonObject(n))
     py_setitem(fields, nk[].k_L_, l_out)
-    py_setitem(fields, nk[].k_info_, family_call(b[].t_int, info))
+    py_setitem(fields, nk[].k_info_, PythonObject(info))
     _ = scalars  # keep the Python object alive through the native call above
     _ = l_out  # keep the Python object alive through the native call above
     py_setitem(fields, nk[].k_nb_, PythonObject(Int(words[1])))
@@ -333,13 +380,22 @@ def _chol_solve(model: PythonObject, args: PythonObject, context: PythonObject) 
     if Int(py=l.size) != n * n:
         raise Error("ValueError: mojolearn Cholesky: L_ size differs from its fitted matrix dimensions")
     var x_out = family_array(Python.tuple(n) if rank == 1 else Python.tuple(n, nrhs), "<f4", context)
-    var solve = neural_descriptor_entry(_chol_extension(model, args[0], context), "cholesky_solve")
-    # ORDER MATCHES bindings/_mojolearn_gp.mojo::cholesky_solve_binding:
-    # l, b, x_out; n, nrhs, info, nb, logdet, jitter.
-    _ = family_call(solve, Python.list(classical_address(l), classical_address(b), classical_address(x_out)),
-                    Python.list(PythonObject(n), PythonObject(nrhs), _chol_field(fields, nk[].k_info_, "info_"),
-                                _chol_field(fields, nk[].k_nb_, "nb_"), _chol_field(fields, nk[].k__logdet, "_logdet"),
-                                _chol_field(fields, nk[].k_jitter_, "jitter_")))
+    var image = _chol_extension(model, args[0], context)
+    # l, b, x_out; n, nrhs, info, nb, logdet, jitter: the fitted words, read once here.
+    var info = Int(py=_chol_field(fields, nk[].k_info_, "info_"))
+    var nb = Int(py=_chol_field(fields, nk[].k_nb_, "nb_"))
+    var logdet = Float64(py=_chol_field(fields, nk[].k__logdet, "_logdet"))
+    var jitter = Float64(py=_chol_field(fields, nk[].k_jitter_, "jitter_"))
+    var l_addr = Int(py=classical_address(l))
+    var b_addr = Int(py=classical_address(b))
+    var x_addr = Int(py=classical_address(x_out))
+    if image.gp:
+        var driver = _chol_gp(image.module)
+        with GILReleased(Python()):
+            _ = driver.chol_solve(GPCholSolveRequest(l_addr, b_addr, x_addr, n, nrhs, info, nb, logdet, jitter))
+    else:
+        _ = neural_descriptor_execute(_chol_lin(image.module), LIN_OP_CHOL_SOLVE, [l_addr, b_addr, x_addr],
+                                      [n, nrhs, info, nb, _f64_bits(logdet), _f64_bits(jitter)], List[Float64]())
     _ = x_out  # keep the Python object alive through the native call above
     _ = l^
     _ = b^
@@ -413,7 +469,8 @@ def linalg_operation(model: PythonObject, operation: Int, var args: PythonObject
         return _chol_field(fields, nk[].k__logdet, "_logdet")
     if operation >= CHOL_OPN_FAMILY_CHOL_BINDING and operation <= CHOL_OPN_FAMILY_CHOL_PROFILE_JITTER:
         var image = _chol_image(model, context)
-        var binding = _chol_extension(model, image.module, context)
+        var routed = _chol_extension(model, image.module, context)
+        var binding = routed.module
         if operation == CHOL_OPN_FAMILY_CHOL_BINDING:
             return binding
         if operation == CHOL_OPN_FAMILY_CHOL_DOOR:
@@ -422,7 +479,7 @@ def linalg_operation(model: PythonObject, operation: Int, var args: PythonObject
             var name = "gp_vendor" if image.gp else "linalg_host_vendor"
             var getter = neural_descriptor_entry(binding, name, False)
             return PythonObject(None) if getter is None else family_call(getter)
-        return PythonObject(Float64(py=family_call(neural_descriptor_entry(binding, "cholesky_profile_jitter"))))
+        return PythonObject(_chol_jitter(routed))
     if len(args) > 0 and args[0] is None:
         # The public form names no binding: the estimator's image takes the
         # first slot. Fixed public argument counts (fit and solve two, the

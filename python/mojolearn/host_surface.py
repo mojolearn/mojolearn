@@ -2430,8 +2430,9 @@ FAMILIES = (
         exports=(
             "linalg_host_numeric_mode", "linalg_host_vendor", "linalg_host_column",
             "linalg_host_sabotage", "linalg_vendor", "linalg_numeric_mode",
-            "linalg_profile_version", "gemm", "cholesky_profile_jitter",
-            "cholesky_factor", "cholesky_solve",
+            "linalg_profile_version", "gemm",
+            # lane typed-core-L8 wave 4f: cholesky_profile_jitter / cholesky_factor / cholesky_solve deleted (the
+            # Cholesky door runs LIN_OP_CHOL_* of linalg_native_api_v1).
             # lane/identical-lowbit-inference (2026-09-17): the bf16f32.v1 and
             # int8i32.v1 profiles, gemm/IDENTICAL_LOWBIT_CONTRACT.md.
             "gemm_bf16", "gemm_int8", "quantize_int8",
@@ -3277,8 +3278,9 @@ FAMILIES = (
             "gp_host_numeric_mode", "gp_host_vendor", "gp_host_column",
             "gp_host_sabotage", "gp_vendor", "gp_numeric_mode", "gp_native_api_v1",
             "gpr_fit", "gpr_predict", "gpr_sample_y", "gpr_lml_grad", "gp_theta_params", "gpr_predict_cov",
-            "gpc_fit", "gpc_predict", "cholesky_profile_jitter",
-            "cholesky_factor", "cholesky_solve", "gpr_optimize",
+            "gpc_fit", "gpc_predict", "gpr_optimize",
+            # lane typed-core-L8 wave 4f: cholesky_profile_jitter / cholesky_factor / cholesky_solve deleted (the
+            # Cholesky door runs GP_CHOL_* of gp_native_api_v1).
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",

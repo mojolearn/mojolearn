@@ -48,4 +48,10 @@ comptime LIN_OP_COPY_DEV = 29
 # lane typed-core-L8 wave 4e: svdvals and qr(mode='r') on host addresses (the by-name `svdvals` / `qr_r` entries).
 comptime LIN_OP_SVDVALS = 30
 comptime LIN_OP_QR_R = 31
-comptime LIN_OPERATION_COUNT = 32
+# lane typed-core-L8 wave 4f: the Cholesky estimator's CPU image entries (were the by-name `cholesky_factor`,
+# `cholesky_solve`, `cholesky_profile_jitter`). Float words cross as their binary64 bit patterns in the integer span
+# (the table carries no float span): exact.
+comptime LIN_OP_CHOL_FACTOR = 32
+comptime LIN_OP_CHOL_SOLVE = 33
+comptime LIN_OP_CHOL_JITTER = 34
+comptime LIN_OPERATION_COUNT = 35

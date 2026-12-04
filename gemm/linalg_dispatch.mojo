@@ -17,7 +17,7 @@ from core.hostptr import f32_ptr, read_f32
 from decomposition.linalg_door_impl import qr_r_device_into, svdvals_device_at_into
 
 comptime LINALG_NATIVE_ABI_NAME = "mojolearn.linalg.v1"
-comptime LINALG_NATIVE_OPERATION_COUNT = 32  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses)
+comptime LINALG_NATIVE_OPERATION_COUNT = 35  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -144,6 +144,11 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return copy_dev_native(a[0], a[1], p)
     if op == 30 or op == 31:
         return linalg_decomp_host_address(op, a, p)
+    if op >= 32 and op <= 34:
+        # lane typed-core-L8 wave 4f: the Cholesky door reaches this table on its CPU image only
+        # (`_mojolearn_linalg_host`); a device route runs the GP image's GP_CHOL_* (this image never exported
+        # `cholesky_*`).
+        raise Error("RuntimeError: mojolearn Cholesky: the device linalg image has no Cholesky entries")
     raise Error("linalg native ABI: unknown operation")
 
 
