@@ -1,0 +1,42 @@
+[
+ {
+  "databaseId": 5003,
+  "displayTitle": "native-checks aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checks cpu *",
+  "status": "completed",
+  "conclusion": "cancelled",
+  "createdAt": "2026-12-04T10:05:00Z",
+  "url": "https://github.com/o/r/actions/runs/5003"
+ },
+ {
+  "databaseId": 5002,
+  "displayTitle": "native-checks aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa host-parse cpu *",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-04T10:04:00Z",
+  "url": "https://github.com/o/r/actions/runs/5002"
+ },
+ {
+  "databaseId": 5001,
+  "displayTitle": "native-checks aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checks cpu *",
+  "status": "completed",
+  "conclusion": "failure",
+  "createdAt": "2026-12-04T09:00:00Z",
+  "url": "https://github.com/o/r/actions/runs/5001"
+ },
+ {
+  "databaseId": 4999,
+  "displayTitle": "native-checks bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb checks cpu *",
+  "status": "in_progress",
+  "conclusion": "",
+  "createdAt": "2026-12-04T10:06:00Z",
+  "url": "https://github.com/o/r/actions/runs/4999"
+ },
+ {
+  "databaseId": 4990,
+  "displayTitle": "native-checks aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa checks cpu spectral_*",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-12-04T08:00:00Z",
+  "url": "https://github.com/o/r/actions/runs/4990"
+ }
+]

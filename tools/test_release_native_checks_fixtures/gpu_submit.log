@@ -1,0 +1,3 @@
+  $ bash tools/nvidia_central.sh submit release-gate --cap 240 ...
+box_persist: job nvc-release-gate-20261204T120001Z-ab12cd persists to R2 box-persist/nvc-release-gate-20261204T120001Z-ab12cd/ (fetch: tools/box_persist.py fetch --tag nvc-release-gate-20261204T120001Z-ab12cd)
+nvc1-42

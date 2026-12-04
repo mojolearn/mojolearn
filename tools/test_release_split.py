@@ -66,8 +66,9 @@ class Switch(SplitBase):
         # Andrew 2026-10-10: identity runs ONCE; linux-joint-diff is deleted
         # e1f7f8e24: every publish also needs both candidate gates (before any publication)
         # 2026-11-06: and every publish needs the TestPyPI rehearsal of its bytes (release.REHEARSAL_STEP)
-        gates = {"gate-nvidia", "gate-amd", release.REHEARSAL_STEP}
-        self.assertEqual(set(r.NEEDS[release.REHEARSAL_STEP]), {"gate-nvidia", "gate-amd"})
+        # 2026-12-04: and the full native checks of the frozen commit (release.NATIVE_CHECKS_STEP)
+        gates = {"gate-nvidia", "gate-amd", release.NATIVE_CHECKS_STEP, release.REHEARSAL_STEP}
+        self.assertEqual(set(r.NEEDS[release.REHEARSAL_STEP]), {"gate-nvidia", "gate-amd", release.NATIVE_CHECKS_STEP})
         self.assertEqual(set(r.NEEDS["publish-core-linux"]), {"linux-pack"} | gates)
         # Andrew 2026-11-05: every publish also waits for every identity-lane step (release.DEVICE_LANE_STEPS)
         self.assertEqual(set(r.AFTER["publish-core-linux"]), {"gpu-column-nvidia", "gpu-column-amd"}

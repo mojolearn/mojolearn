@@ -365,6 +365,7 @@ import release_box_watch  # noqa: E402
 import release_tooling  # noqa: E402
 import release_verdicts  # noqa: E402
 import release_github_build  # noqa: E402
+import release_native_checks  # noqa: E402
 import runpy
 GPU_PACKAGES = runpy.run_path(str(ROOT / "python/mojolearn/gpu_plugins.py"))
 
@@ -1419,6 +1420,25 @@ DEVICE_LANE_STEPS = ("macos-smoke", "gpu-column-nvidia", "gpu-column-nvidia-hopp
 for _publish in PUBLISH_STEPS:
     AFTER[_publish] = list(dict.fromkeys(AFTER.get(_publish, []) + list(DEVICE_LANE_STEPS)))
 
+# THE FULL NATIVE CHECKS WITH EVERY BUILD (Andrew, 2026-12-04; lane ci-native-checks; tools/release_native_checks.py).
+# native-checks dispatches .github/workflows/native-checks.yml suite=checks (the CPU column) for the frozen commit
+# right after freeze-commit, beside the Linux legs, and waits for it while they compile; every publish (and so the
+# TestPyPI rehearsal, wire_rehearsal below) NEEDS it, so a release refuses to publish on any failing native check. A
+# measurement build (tools/release.py candidate) runs the same step and reports without refusing. From 2026-11-26
+# only host-parse ran in CI and 97 failing checks went unseen. native-checks-gpu submits the GPU column
+# (tools/ops/native_checks_gpu_job.sh, NVIDIA only) to the pod gate-boxes holds, as owed evidence: it waits for
+# nothing and gates nothing; boxes-down waits for it to settle (the pod also refuses to go down with a queued job).
+NATIVE_CHECKS_STEP = "native-checks"
+NATIVE_CHECKS_GPU_STEP = "native-checks-gpu"
+STEP_TABLE.insert(STEP_TABLE.index(next(r for r in STEP_TABLE if r[0] == "readiness")),
+                  (NATIVE_CHECKS_STEP, "common", ["freeze-commit"], None))
+STEP_TABLE.insert(STEP_TABLE.index(next(r for r in STEP_TABLE if r[0] == "boxes-down")),
+                  (NATIVE_CHECKS_GPU_STEP, "finish", ["gate-boxes"], None))
+STEP_TABLE = [(name, pipeline, needs + ([NATIVE_CHECKS_STEP] if name in PUBLISH_STEPS else []), resource)
+              for name, pipeline, needs, resource in STEP_TABLE]
+AFTER["boxes-down"] = AFTER["boxes-down"] + [NATIVE_CHECKS_GPU_STEP]
+AFTER["record"] = AFTER["record"] + [NATIVE_CHECKS_STEP, NATIVE_CHECKS_GPU_STEP]
+
 # THE TESTPYPI REHEARSAL (lane release-testpypi-rehearsal, Andrew 2026-11-06: everything that can be checked
 # before the real publish is checked before it). Inside --publish pypi, testpypi-rehearsal runs after every check
 # a publish needs or waits for (the gates, the one verification round) and BEFORE the first publish step; every
@@ -1660,7 +1680,10 @@ class Release(release_identity_wheels.IdentityOnWheels):
     #: (finish-line and record: when the platforms they covered are still the
     #: published ones).
     SKIP_IF_RECORDED = {"identity-at-freeze", "rehearsal", "cross-compile", "finish-line", "published", "record",
-                        "identity-cpu", "identity-admit", *PUBLISH_STEPS}
+                        "identity-cpu", "identity-admit", *PUBLISH_STEPS,
+                        # recorded done only at this commit: a release's when every check passed (it refuses
+                        # otherwise), a measurement build's with its verdict; the GPU column's job was submitted
+                        NATIVE_CHECKS_STEP, NATIVE_CHECKS_GPU_STEP}
 
     def __init__(self, args, runner=None):
         self.args = args
@@ -6479,6 +6502,67 @@ class Release(release_identity_wheels.IdentityOnWheels):
             return False, "the published report compared other files than this release's published wheels"
         return True, "PASSED " + " ".join("%s=%s/%s" % (r.get("id"), r.get("completed"), r.get("expected"))
                                           for r in doc.get("coverage", [])) + (f" ({doc['runner']})" if doc.get("runner") else "")
+
+    def step_native_checks(self):
+        """THE FULL NATIVE CHECKS (Andrew, 2026-12-04; tools/release_native_checks.py): native-checks.yml suite=checks
+        (the CPU column) for this commit on the free GitHub runners, dispatched at the start beside the Linux legs
+        (or a run of the same commit reused: the one recorded in the state, else a finished or running one on
+        GitHub), waited for, its SUMMARY.md downloaded to <rel>/native-checks/. A release REFUSES on any failing or
+        missing check (every publish needs this step); a measurement build reports "native checks P/N" with the
+        failing names and never refuses, even when no summary could be had."""
+        measurement = bool(getattr(self.args, "candidate_version", ""))
+        c12 = self.commit[:12]
+        if self.dry:
+            return (f"would dispatch (or reuse a run of {c12}) gh workflow run {release_native_checks.WORKFLOW} --ref "
+                    f"{release_native_checks.WORKFLOW_REF} -f ref={self.commit} -f suite=checks -f column=cpu, wait "
+                    "beside the legs and judge its SUMMARY.md" + ("" if measurement else " (any failure refuses publish)"))
+        redo = set((getattr(self.args, "redo", "") or "").split(","))
+
+        def on_run(rec):
+            with self._lock:
+                self.state["native_checks"] = dict(rec, at=now())
+                self.save()
+
+        try:
+            res = release_native_checks.run(self.commit, self.rel / "native-checks", say=self.say,
+                                            recorded=self.state.get("native_checks"),
+                                            reuse=NATIVE_CHECKS_STEP not in redo, on_run=on_run)
+        except (RuntimeError, ValueError, OSError) as exc:
+            if measurement:
+                return (f"native checks: NO SUMMARY ({str(exc)[:300]}); reported, a measurement build does not "
+                        "refuse", dict(native_checks=dict(self.state.get("native_checks") or {}, error=str(exc))))
+            raise StepFailed(f"native checks: no summary ({exc}); a release publishes only on a full native-checks "
+                             "pass")
+        with self._lock:
+            self.state["native_checks"] = dict(res, at=now())
+            self.save()
+        line = f"{release_native_checks.verdict_line(res)} ({res.get('url')})"
+        if not release_native_checks.ok(res) and not measurement:
+            raise StepFailed(line + f"; SUMMARY {res.get('summary')}: a release refuses to publish on any failing "
+                             "native check (fix them, freeze again)")
+        return line, dict(native_checks=res)
+
+    def step_native_checks_gpu(self):
+        """The GPU column of the native checks (tools/ops/native_checks_gpu_job.sh, NVIDIA only: the script has no
+        ROCm path) as OWED evidence on the pod gate-boxes holds: one persisted job in the gate lane's tree (synced
+        to the frozen source by gate-boxes), submitted, never waited for, gating nothing. Read it with
+        `tools/box_persist.py fetch --tag <tag>` and `tools/ops/native_checks_report.py report <dir>`."""
+        held = self.held_boxes().get("nvidia")
+        if not held and not self.dry:
+            return ("owed: no NVIDIA pod held (gate-boxes did not run or found none): submit "
+                    f"{release_native_checks.GPU_JOB} with NC_EXPECT_COMMIT={self.commit} on the next held pod")
+        cmd = release_native_checks.gpu_submit_argv(self.nvc(), self.BOX_LANE, self.commit)
+        log = self.rel / "boxes" / "native-checks-gpu-submit.log"
+        if not self.dry:
+            log.parent.mkdir(parents=True, exist_ok=True)
+        self.must(cmd, log=log, what="nvidia_central.sh submit (the GPU native checks)")
+        if self.dry:
+            return "would submit the GPU native checks to the held NVIDIA pod (owed evidence, gates nothing)"
+        job = release_native_checks.parse_gpu_submit(log.read_text(errors="replace") if log.is_file() else "")
+        fetch = f"python3 tools/box_persist.py fetch --tag {job['tag']}" if job.get("tag") else f"see {log}"
+        return (f"owed: GPU native checks submitted as {job.get('job') or '?'} on {held.get('pod')}; read: {fetch}, "
+                "then python3 tools/ops/native_checks_report.py report <dir>",
+                dict(native_checks_gpu=dict(job, commit=self.commit, pod=held.get("pod"), log=str(log))))
 
     def step_published(self):
         """published: ONE CPU job on a free GitHub runner (.github/workflows/published-check.yml): every published
