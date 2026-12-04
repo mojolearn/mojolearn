@@ -46,11 +46,15 @@ def _data(x: List[Float64], t: List[Float64]) -> CoxData:
 
 
 def test_tails() raises:
-    require(_near(chi2_sf(3.0, 2), exp(-1.5), 1e-13), "chi2_sf(3, 2) = exp(-3/2)")
-    require(_near(chi2_sf(0.5, 2), exp(-0.25), 1e-13), "chi2_sf(1/2, 2) (the series branch)")
+    # the references are the correctly rounded words (mpmath), not the build's std.math exp: on the Linux CPU column
+    # that oracle missed by more than the 1e-13 asked while the product's word was right (Mac probe 0.22313016014843)
+    var c3 = chi2_sf(3.0, 2)
+    require(_near(c3, 0.22313016014842982, 1e-13), "chi2_sf(3, 2) = exp(-3/2): " + String(c3))
+    var c05 = chi2_sf(0.5, 2)
+    require(_near(c05, 0.7788007830714049, 1e-13), "chi2_sf(1/2, 2) (the series branch): " + String(c05))
     require(_near(normal_sf2(1.959963984540054), 0.05, 1e-12), "the normal two-sided tail at z(0.975)")
-    require(_near(log_gamma(5.0), log(24.0), 1e-13), "log Gamma(5) = log 24")
-    require(_near(log_gamma(0.5), 0.5 * log(3.141592653589793), 1e-13), "log Gamma(1/2) = log sqrt(pi)")
+    require(_near(log_gamma(5.0), 3.1780538303479458, 1e-13), "log Gamma(5) = log 24: " + String(log_gamma(5.0)))
+    require(_near(log_gamma(0.5), 0.5723649429247001, 1e-13), "log Gamma(1/2) = log sqrt(pi): " + String(log_gamma(0.5)))
 
 
 def test_cox_step_at_zero() raises:

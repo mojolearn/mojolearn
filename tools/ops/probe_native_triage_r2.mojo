@@ -3,7 +3,7 @@
 """Probe (lane native-triage round 2): the words behind three native-check failures that reading the code and a float64
 simulation of the same algorithms could not explain. Prints only; asserts nothing.
 
-    tools/with_identical_mode.sh pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 \
+    tools/with_identical_mode.sh pixi run mojo run -I . -D MOJOLEARN_COLUMN_CPU=1 \
         tools/ops/probe_native_triage_r2.mojo > ~/mojolearn-evidence/briefs-20261203/nt/probe_r2.txt
 
 Expected if the product is right (a Python float64 simulation of core/tails64.mojo and x_prep/scorecard.mojo):
