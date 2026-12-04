@@ -12,7 +12,6 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from bindings.native_error_class import error_without_class
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
@@ -71,6 +70,7 @@ from core.host_finite_scan import host_all_finite_f64
 from core.hotpath_impl import check_indices_i64
 from core.hotpath_impl_rows import assign_fold_i64, count_fold_hits_i64
 from bindings.py_optional import py_or_none, py_present
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -3073,19 +3073,7 @@ def prep_encode_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObj
         lifecycle_complete(model, operation, args[0], False, context)
         return lifecycle_result(model, operation, result, "", context).steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
         if String(error).startswith("UserWarning:"):
             # an "error" warning filter on the unknown-category warning
             return raise_python_exception(error_without_class(error, "UserWarning"), ExceptionType("PyExc_UserWarning"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME)

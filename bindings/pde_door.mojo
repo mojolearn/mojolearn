@@ -23,8 +23,6 @@ The operation codes belong to this door alone: no existing dispatch chain reads 
 from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type
@@ -46,6 +44,7 @@ from pde.pde_plan import (
     PDE_ADV_LAX_WENDROFF, PDE_SW_FIXED, PDE_SW_ADAPTIVE, pde_request_heat, pde_request_advection, pde_request_wave,
     pde_request_shallow_water, pde_request_spectral, pde_request_heat_spectral, pde_request_burgers,
 )
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_RUNTIME, ERR_TYPE
 
 #: The binding name the image of a call is selected under (python/mojolearn/pde.py connects it at import).
 comptime _PDE_BINDING = "_mojolearn_x_pde"
@@ -525,11 +524,4 @@ def x_pde_finish(var job: PdeJob) raises -> PythonObject:
 
 
 def x_pde_python_error(error: Error) -> PyObjectPtr:
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT)

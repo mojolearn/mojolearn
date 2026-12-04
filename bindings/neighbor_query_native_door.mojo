@@ -41,6 +41,7 @@ from bindings.py_optional import py_present
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from providers.python.x_neighbors_admission_pyapi_door import xn_module
 from bindings.radius_estimators_door import radius_estimator_query
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_RUNTIME, ERR_TYPE
 
 
 def _query_kind(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -823,13 +824,7 @@ def neighbor_query_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> Py
                 return causal_set_exception(error_without_class(error, "NotFittedError"), cls)
             except:
                 return raise_python_exception(error_without_class(error, "NotFittedError"), ExceptionType.ValueError)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT)
 
 
 def neighbor_query_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:

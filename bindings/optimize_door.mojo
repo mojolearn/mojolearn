@@ -42,8 +42,6 @@
 from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_get, py_type, py_call, py_setitem, py_setattr, py_contains, py_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
@@ -72,6 +70,7 @@ from optimize.words import (
 from optimize.usermodel_objective import OBJ_USER
 from optimize.words import MIN_SLSQP, MIN_INFEASIBLE  # lane nf-leftovers-2: the constrained method
 from bindings.optimize_usermodel_door import optimize_usermodel_is, optimize_usermodel_buf, optimize_usermodel_scratch
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 
 # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
 comptime OPT_DOOR_QP = 1
@@ -1310,17 +1309,7 @@ def x_optimize_operation(operation: Int, var args: PythonObject, context: Python
 def _python_error(error: Error) -> PyObjectPtr:
     """The Python exception of a refusal: its class from the message's prefix (bindings/x_image_door.mojo's
     mapping), ValueError when it names none."""
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED)
 
 
 def x_optimize_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
