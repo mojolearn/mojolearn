@@ -25,6 +25,7 @@ from bindings.native_loaded_module_door import native_loaded_module, NativeModul
 from bindings.optimizer_real_unpack import optimizer_real
 from bindings.native_identity_key_door import NativeIdentityKey
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
+from bindings.member_held_view_door import member_held_drop
 from bindings.py_model_records import records_open, model_generation
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider
@@ -63,7 +64,7 @@ from sequence.xseq_neural_run import (
     xseq_run_copy_f32,
     xseq_run_mlp_layers_check, xseq_run_mlp_layer_check, xseq_run_mlp_pack, xseq_run_mlp_output_check,
     XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options,
-    xseq_run_rnn_predict_options, xseq_run_rnn_layout_dirs, xseq_run_rnn_fit_stream, xseq_run_balanced_class_weights, xseq_run_remap_codes,
+    xseq_run_rnn_predict_options, xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream, xseq_run_balanced_class_weights, xseq_run_remap_codes,
     xseq_run_step_weights, xseq_run_lengths_check, xseq_run_class_counts, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE,
     RNN_REVIEW_SABOTAGE_LENGTHS_HOST, RNN_REVIEW_SABOTAGE_PADDING_DEVICE, RNN_REVIEW_SABOTAGE_PADDING_HOST,
 )
@@ -239,79 +240,10 @@ def _buffer_address(value: PythonObject) raises -> PythonObject:
 
 # ---------------------------------------------------------------- fitted-weight records
 #
-# perf2-neural (2026-11-06): one native record per fitted model in the
-# prepared registry (weak on the model, outside its `__dict__`, so pickling,
-# cloning and scikit-learn's dict checks see nothing). It holds the identities
-# of the fitted fields predict reads (`params_`, or `coefs_` / `intercepts_`
-# and every array in them) plus the admitted operand built from them, so a
-# predict on an unchanged model skips the per-layer admission, private views,
-# dtype casts and the weight repacking. Any replaced field (refit, set
-# attribute, a list item swapped, unpickling) misses the identity compare and
-# takes the full path, which also writes the new record.
-#
-# p3-cnn-sequence-tsa (2026-11-06, replaces the pass 2 H2 per-predict
-# FNV-1a64 hash of every fitted host byte): fits publish `params_`,
-# `coefs_[i]` and `intercepts_[i]` as read-only views that cannot be made
-# writeable again (`xseq_readonly_view`), so an in-place value edit
-# (`coefs_[0][:] = W`, `params_[:] = p`) raises NumPy's read-only error
-# instead of running on the stale packed / resident copy; assigning new
-# arrays misses the identity compare and repacks and re-uploads. A recording
-# predict marks any still-writeable fitted array read-only (an unpickled or
-# user-assigned one) and records only when all are; a hit re-checks one
-# flags word per array, so turning one writeable again drops the record. A
-# fitted field that is not exact ndarrays is never recorded (full path every
-# call). Still not noticed: header edits inside the SAME ndarray objects
-# (`params_.shape = ...`), and an array made writeable, edited and made
-# read-only again between two predicts.
-
-comptime _RNN_PARAMS_SLOT = "xseq_rnn_params_v1"
-
-
-def _record_get(mut mods: NativeModules, slot: String, model: PythonObject, first: PythonObject,
-                second: PythonObject) raises -> PythonObject:
-    """The model's record in `slot` when `first` (and `second`, unless None)
-    are the very objects, with the same container items, it was built from;
-    None otherwise (a stale record is dropped)."""
-    var record = prepared_get(mods, slot, model)
-    if record is None:
-        return record
-    var saved = record[0]
-    var key = saved.downcast_value_ptr[NativeIdentityKey]()
-    var offset = 0
-    var same = False
-    try:
-        same = key[].matches(first, offset)
-        if same and second is not None:
-            same = key[].matches(second, offset)
-        same = same and key[].complete(offset)
-    except:
-        same = False
-    # Lane ne1-e-records (lesson 9: identity key plus generation word, no
-    # content stamp): the record's last word is the model's generation when
-    # it was kept (bindings/py_model_records.mojo); any later assignment,
-    # deletion, set_params, __setstate__ or load moves the model's word on.
-    # 0 (no dictionary watcher) leaves the identity key alone deciding.
-    if same:
-        var kept = Int(py=record[len(record) - 1])
-        if kept == 0 or model_generation(model) == kept:
-            return record
-    prepared_drop(mods, slot, model)
-    return PythonObject(None)
-
-
-def _record_put(mut mods: NativeModules, slot: String, model: PythonObject, first: PythonObject,
-                second: PythonObject, operands: PythonObject) raises:
-    """Store `(identity key of first[, second], *operands)` for `model`."""
-    var key = NativeIdentityKey(mods)
-    key.add(first)
-    if second is not None:
-        key.add(second)
-    if key.retains(model):
-        return  # a self-referential field must not keep its weak owner alive
-    var record = Python.list(PythonObject(alloc=key^))
-    for i in range(len(operands)):  # small-loop(record operands)
-        _ = py_call(record.append, operands[i])
-    prepared_put(mods, slot, model, py_call(builtin_types()[].t_tuple, record))
+# The per-model packed-weight records (`_record_get`, `_record_put`, `_record_put_token`,
+# `_xseq_params_frozen`, `_RNN_PARAMS_SLOT`) were read only by the recurrent and MLP predict
+# doors; both now run on the member state the model holds (providers/python/member_rnn_boundary_door.mojo,
+# member_mlp_boundary_door.mojo: lane typed-core-L7 waves 4c and 4e), so they are deleted.
 
 
 def xseq_readonly_view(value: PythonObject) raises -> PythonObject:
@@ -323,80 +255,6 @@ def xseq_readonly_view(value: PythonObject) raises -> PythonObject:
     # a memoryview of a non-writeable ndarray is itself read-only
     var view = py_call(builtin_types()[].t_memoryview, value)
     return py_call(py_type(value), value.shape, dtype=value.dtype, buffer=view)
-
-
-def _xseq_array_frozen(value: PythonObject, freeze: Bool, ndarray: PythonObject) raises -> Bool:
-    """Whether `value` is an exact ndarray that is read-only (after marking
-    it so when `freeze`); False for anything else. `ndarray` is the type the
-    bridge connected (`context["xseq_ndarray"]`): NumPy is not an
-    import-time module connection, so `native_loaded_module("numpy")`
-    refuses."""
-    if py_type(value) is not ndarray:
-        return False
-    var flags = value.flags
-    if freeze and Bool(py=flags.writeable):
-        _ = py_call(native_loaded_module("builtins").setattr, flags, "writeable", PythonObject(False))
-    return not Bool(py=flags.writeable)
-
-
-def _xseq_field_frozen(value: PythonObject, freeze: Bool, ndarray: PythonObject) raises -> Bool:
-    """One fitted field: an array, or the arrays of an exact list or tuple
-    (`coefs_`, `intercepts_`)."""
-    var b = builtin_types()
-    var kind = py_type(value)
-    if kind is b[].t_list or kind is b[].t_tuple:
-        for i in range(len(value)):  # driver-loop: over fitted layer arrays
-            if not _xseq_array_frozen(value[i], freeze, ndarray):
-                return False
-        return True
-    return _xseq_array_frozen(value, freeze, ndarray)
-
-
-def _xseq_params_frozen(first: PythonObject, second: PythonObject, freeze: Bool, context: PythonObject) raises -> Int:
-    """p3-cnn-sequence-tsa: replaces the per-predict FNV-1a64 hash of every
-    fitted host byte (pass 2 H2). The record stamp is 1 when every fitted
-    array of `first` (and `second`, unless None) is read-only (made so here
-    when `freeze`, which a recording predict passes), else 0 (nothing is
-    recorded; the full path and per-call upload run as before). Fits publish
-    read-only views that cannot be made writeable again (`xseq_readonly_view`),
-    so an in-place edit raises instead of running on a stale resident copy; an
-    array made read-only here (an unpickled or user-assigned one) that the
-    caller turns writeable again fails the check on the next predict and the
-    record is rebuilt. Cost: one flags read per array, not one pass over the
-    bytes."""
-    var nk = xseq_keys()
-    var ndarray = py_item(context, nk[].k_xseq_ndarray)
-    if not _xseq_field_frozen(first, freeze, ndarray):
-        return 0
-    if second is not None and not _xseq_field_frozen(second, freeze, ndarray):
-        return 0
-    return 1
-
-
-def _record_put_token(mut mods: NativeModules, slot: String, model: PythonObject, first: PythonObject,
-                      second: PythonObject, operands: PythonObject, stamp: Int) raises -> Int:
-    """`_record_put` of `(*operands, token, stamp)` with a new resident-block
-    token (perf3-seq-neural, sequence/perf3_seq_resident_words.mojo) and the
-    read-only stamp of `first` / `second` (`_xseq_params_frozen`), then the
-    model's generation word; the token, or 0 when no record was kept (a
-    self-referential field, or `stamp` 0: a fitted array that is not
-    read-only): an unrecorded block is never named, so it is uploaded per
-    call as before."""
-    if stamp == 0:
-        return 0
-    var token = seq_resident_token()
-    var record = Python.list()
-    for i in range(len(operands)):  # small-loop(record operands)
-        _ = py_call(record.append, operands[i])
-    _ = py_call(record.append, PythonObject(token))
-    _ = py_call(record.append, PythonObject(stamp))
-    # The generation word last (read by `_record_get`); 0 when none is kept.
-    _ = records_open(model)
-    _ = py_call(record.append, PythonObject(model_generation(model)))
-    _record_put(mods, slot, model, first, second, record)
-    if prepared_get(mods, slot, model) is None:
-        return 0
-    return token
 
 
 # ---------------------------------------------------------------- recurrent models
@@ -652,10 +510,7 @@ def _rnn_start_params(model: PythonObject, fields: PythonObject, route: XseqRout
     """`_RnnStart` of a fit: writes params_ (a read-only view) and returns its buffer."""
     var nk = xseq_keys()
     var stream = XseqStream(py_get(fields, nk[].k_random_state), context)
-    var mods = NativeModules()
-    var total = xseq_run_rnn_param_count(xseq_run_rnn_gates(cell), d, hidden, layers, outputs)
-    if fo.dirs == 2:
-        total = _bidi_count(cell, d, hidden, layers, outputs)
+    var total = xseq_run_rnn_param_count_dirs(cell, d, hidden, layers, outputs, fo.dirs)
     # warm_start / partial_fit: start from the fitted parameters when they fit this layout
     var params = PythonObject(None)
     var warm = (fo.warm_start or partial) and py_contains(fields, nk[].k_params_)
@@ -668,7 +523,7 @@ def _rnn_start_params(model: PythonObject, fields: PythonObject, route: XseqRout
             _ = old
         else:
             warm = False
-    prepared_drop(mods, _RNN_PARAMS_SLOT, model)  # the new params_ is a new object
+    member_held_drop(model)  # the new params_ is not the held state's (the public predict imports it once)
     if not warm:
         var bound = xseq_run_rnn_bound(xseq_float(py_item(fields, nk[].k_hidden_size)))
         params = xseq_zeros(Python.tuple(total), context)
@@ -681,195 +536,6 @@ def _rnn_start_params(model: PythonObject, fields: PythonObject, route: XseqRout
         _ = output_provider
     py_setitem(fields, nk[].k_params_, xseq_readonly_view(params))
     return _RnnStart(params, stream^, warm, total)
-
-
-def _rnn_fit_full(model: PythonObject, fields: PythonObject, x_source: PythonObject, target_in: PythonObject,
-                  route: XseqRoute, context: PythonObject, lengths_in: PythonObject, sw_in: PythonObject,
-                  h0_source: PythonObject, c0_source: PythonObject, validation: PythonObject,
-                  vtarget_in: PythonObject, restore_best: Bool, partial: Bool) raises -> PythonObject:
-    """`_RecurrentBase._fit(X, target)` with every option (lane rnn-parity). `target_in` is the admitted float32
-    target, N rows (N T with output="sequence") of n_outputs_ values or one class code; `validation` the admitted
-    (X_val, lengths_val) pair or None and `vtarget_in` its target likewise; `lengths_in` and lengths_val are
-    admitted and checked by _rnn_fit_op (_rnn_fit_lengths) or None. `partial`: partial_fit, one epoch from the
-    fitted parameters and optimizer state."""
-    var fo = rnn_field_options(fields)
-    var sw_source = sw_in
-    var x_full = _rnn_x(x_source, fields, True, context)
-    var target = target_in
-    var lengths_source = lengths_in
-    var x = x_full
-    var n_all = Int(py=x_full.shape[0])
-    var nk = xseq_keys()
-    # early_stopping without validation_data: the last validation_fraction of the sequences, in their order
-    var vx = PythonObject(None)
-    var vlen = PythonObject(None)
-    var vy = vtarget_in
-    if validation is not None:
-        vx = _rnn_x(validation[0], fields, False, context)
-        vlen = validation[1]
-    elif fo.early_stopping and not partial:
-        var nv = max(1, Int(fo.validation_fraction * Float64(n_all)))
-        if nv >= n_all:
-            raise Error("ValueError: early_stopping needs more sequences than validation_fraction holds out")
-        var cut = n_all - nv
-        var b = builtin_types()
-        var head_s = py_call(b[].t_slice, PythonObject(0), PythonObject(cut))
-        var tail_s = py_call(b[].t_slice, PythonObject(cut), PythonObject(None))
-        vx = x_full[tail_s]
-        x = x_full[head_s]
-        # the target holds one row per sequence, or with output="sequence" one per step (n T rows): cut at the
-        # held-out sequences' first row
-        var rows_per = Int(py=x_full.shape[1]) if fo.seq_out else 1
-        var yhead = py_call(b[].t_slice, PythonObject(0), PythonObject(cut * rows_per))
-        var ytail = py_call(b[].t_slice, PythonObject(cut * rows_per), PythonObject(None))
-        vy = target[ytail]
-        target = target[yhead]
-        if sw_source is not None:
-            # the held-out sequences' weights leave with them (validation is unweighted)
-            sw_source = xseq_input(sw_source, context)[head_s]
-        if lengths_source is not None:
-            # admitted and checked by _rnn_fit_op (_rnn_fit_lengths): float32, C order, one per sequence
-            vlen = lengths_source[tail_s]
-            lengths_source = lengths_source[head_s]
-    var n = Int(py=x.shape[0])
-    var steps_t = Int(py=x.shape[1])
-    xseq_run_rnn_dims_check(n, steps_t)
-    var lengths = lengths_source  # admitted by _rnn_fit_op (_rnn_fit_lengths), cut above when held out
-    var lengths_address = _rnn_lengths_address(lengths)
-    var cell = _rnn_cell(model, fields)
-    var hidden = xseq_int(py_item(fields, nk[].k_hidden_size))
-    var layers = xseq_int(py_item(fields, nk[].k_num_layers))
-    var d = Int(py=py_item(fields, nk[].k_n_features_in_))
-    var outputs = Int(py=py_item(fields, nk[].k_n_outputs_))
-    var task = Int(py=_attr(py_type(model), "_TASK"))
-    var steps_y = steps_t if fo.seq_out else 1
-    var sw = PythonObject(None)
-    var sw_steps = False
-    if sw_source is not None:
-        sw = _rnn_f32(sw_source, "sample_weight", context)
-        if Int(py=sw.ndim) == 2 and fo.seq_out and Int(py=sw.shape[0]) == n and Int(py=sw.shape[1]) == steps_t:
-            sw_steps = True
-        elif not (Int(py=sw.ndim) == 1 and Int(py=sw.shape[0]) == n):
-            raise Error("ValueError: sample_weight must have shape (n_samples,)"
-                        + String(" or (n_samples, n_timesteps)" if fo.seq_out else ""))
-    var cw = PythonObject(None)
-    if task == 1:
-        cw = _rnn_class_weights(fields, target, n, steps_y, lengths if fo.seq_out else PythonObject(None),
-                                outputs, context)
-    elif _field(fields, "class_weight", PythonObject(None)) is not None:
-        raise Error("ValueError: class_weight is for classifiers")
-    var slots = layers * fo.dirs
-    var h0 = _rnn_state_arg(h0_source, slots, n, hidden, "h_0", context)
-    var c0 = _rnn_state_arg(c0_source, slots, n, hidden, "c_0", context)
-    _rnn_c0_check(h0, c0, cell)
-    var plain = fo.plain() and sw is None and cw is None and h0 is None and vx is None and not partial
-    var start = _rnn_start_params(model, fields, route, fo, cell, d, hidden, layers, outputs, partial, context)
-    var total = start.total
-    var params = start.params
-    var warm = start.warm
-    var batch_size = xseq_int(py_item(fields, nk[].k_batch_size))
-    var epochs = 1 if partial else xseq_int(py_item(fields, nk[].k_max_epochs))
-    var schedule = xseq_run_rnn_schedule(batch_size, n, epochs)
-    var seed = start.stream.child_seed()
-    var shuffle = xseq_truth(py_item(fields, nk[].k_shuffle))
-    var steps = schedule.steps
-    var optimizer = _rnn_optimizer(py_get(fields, nk[].k_optimizer), py_get(fields, nk[].k_optimizer_options), context)
-    # partial_fit's optimizer state (3 n_params + 4 words), kept on the model between calls
-    var state = PythonObject(None)
-    var t0 = 0
-    if partial:
-        var kept = _field(fields, "_optimizer_state_", PythonObject(None))
-        state = xseq_zeros(Python.tuple(3 * total + 4), context)
-        if kept is not None and warm and Int(py=kept.size) == 3 * total + 4:
-            unsafe_memcpy(dest=xseq_f32p(state), src=xseq_f32p(kept), count=3 * total + 4)
-            t0 = Int(xseq_f32p(state)[3 * total + 3])
-        else:
-            var sp = xseq_f32p(state)
-            sp[3 * total] = Float32(1.0)
-            sp[3 * total + 1] = Float32(1.0)
-            sp[3 * total + 2] = Float32(1.0)
-    var rates = _rnn_rates_from(fields, t0, steps, context)
-    var losses = xseq_zeros(Python.tuple(steps), context)
-    var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, task, n, steps_t, epochs, schedule.batch,
-                                    shuffle, seed)
-    var provider = xseq_neural_provider(route.entries)
-    var entry = _entry(provider)
-    var loop_words = fit_loop_words()
-    var loop_address = Int(loop_words.unsafe_ptr())
-    var vcurve = PythonObject(None)
-    var nv = 0
-    var vlengths = PythonObject(None)
-    if vx is not None:
-        nv = Int(py=vx.shape[0])
-        if Int(py=vx.shape[1]) != steps_t:
-            raise Error("ValueError: the validation sequences must have the training sequences' n_timesteps")
-        vlengths = vlen  # admitted by _rnn_fit_op, or cut from the admitted training lengths
-        vcurve = xseq_zeros(Python.tuple(epochs + 2), context)
-    var addresses: List[Int] = [Int(py=xseq_addr(x)), Int(py=xseq_addr(target)), Int(py=xseq_addr(params)),
-                                Int(py=xseq_addr(losses)), Int(py=_buffer_address(rates))]
-    var py = Python()
-    if plain:
-        with GILReleased(py):
-            xseq_run_rnn_fit(entry, request, optimizer, addresses[0], addresses[1], addresses[2], addresses[3],
-                             addresses[4], lengths_address, loop_address)
-    else:
-        var o = XseqRnnFitOptions(
-            fo.dirs, fo.seq_out, fo.no_bias, 0 if sw is None else Int(py=xseq_addr(sw)), sw_steps,
-            0 if cw is None else Int(py=xseq_addr(cw)), 0 if h0 is None else Int(py=xseq_addr(h0)),
-            0 if c0 is None else Int(py=xseq_addr(c0)), nv,
-            fo.n_iter_no_change if (fo.early_stopping and nv > 0) else 0, restore_best and nv > 0,
-            0 if vx is None else Int(py=xseq_addr(vx)), 0 if vy is None else Int(py=xseq_addr(vy)),
-            _rnn_lengths_address(vlengths), 0 if vcurve is None else Int(py=xseq_addr(vcurve)),
-            0 if state is None else Int(py=xseq_addr(state)), fo.dropout, fo.clip, fo.tol)
-        with GILReleased(py):
-            xseq_run_rnn_fit_options(entry, request, optimizer, addresses[0], addresses[1], addresses[2],
-                                     addresses[3], addresses[4], lengths_address, loop_address, o)
-    _ = lengths  # keep the Python objects alive through the native call above
-    _ = vlengths
-    _ = provider
-    _ = target
-    _ = params
-    _ = x
-    _ = vx
-    _ = vy
-    _ = sw
-    _ = cw
-    _ = h0
-    _ = c0
-    _ = state
-    _ = losses
-    _ = rates
-    _ = x_full
-    _ = route.owner  # the route's images stay loaded through the calls above
-    var per = (n + schedule.batch - 1) // schedule.batch
-    var run = epochs
-    if vcurve is not None:
-        var vp = xseq_f32p(vcurve)
-        run = Int(vp[epochs])
-        py_setitem(fields, PythonObject("validation_loss_"), vcurve[py_call(builtin_types()[].t_slice,
-                                                                             PythonObject(0), PythonObject(run))])
-        py_setitem(fields, PythonObject("best_epoch_"), Int(vp[epochs + 1]))
-        _ = vcurve^  # keep-alive: an address helper's argument (LASTUSE helpers)
-    var curve = losses
-    if run != epochs:
-        curve = losses[py_call(builtin_types()[].t_slice, PythonObject(0), PythonObject(run * per))]
-    if partial:
-        py_setitem(fields, PythonObject("_optimizer_state_"), state)
-    py_setitem(fields, nk[].k_loss_curve_, curve)
-    py_setitem(fields, nk[].k_n_iter_, (t0 if partial else 0) + run * per)
-    py_setitem(fields, nk[].k_n_timesteps_, steps_t)
-    py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop_words))
-    return model
-
-
-def _bidi_count(cell: Int, d: Int, hidden: Int, layers: Int, outputs: Int) -> Int:
-    """The parameter count with two directions (sequence/recurrent.mojo Net with dirs 2)."""
-    var g = xseq_run_rnn_gates(cell)
-    var total = 0
-    for l in range(layers):  # driver-loop: over recurrent layers of the parameter layout
-        var din = d if l == 0 else 2 * hidden
-        total += 2 * (g * hidden * din + g * hidden * hidden + 2 * g * hidden)
-    return total + outputs * 2 * hidden + outputs
 
 
 def _rnn_rates_from(fields: PythonObject, t0: Int, steps: Int, context: PythonObject) raises -> PythonObject:
@@ -886,109 +552,10 @@ def _rnn_rates_from(fields: PythonObject, t0: Int, steps: Int, context: PythonOb
     return part
 
 
-def _rnn_run(model: PythonObject, fields: PythonObject, source: PythonObject, want_seq: Bool,
-             route: XseqRoute, context: PythonObject, lengths_source: PythonObject) raises -> PythonObject:
-    """`_RecurrentBase._run(X, want_seq)`: `(out, seq)`, on the estimator's
-    route (resolved by the caller, first, as the entries were), with the
-    optional sequence lengths."""
-    var x = _rnn_x(source, fields, False, context)
-    var n = Int(py=x.shape[0])
-    var steps_t = Int(py=x.shape[1])
-    var lengths = _rnn_lengths(lengths_source, n, context)
-    var lengths_address = _rnn_lengths_address(lengths)
-    var nk = xseq_keys()
-    var out = xseq_zeros(Python.tuple(n, py_item(fields, nk[].k_n_outputs_)), context)
-    var seq = xseq_zeros(Python.tuple(n, steps_t, xseq_int(py_item(fields, nk[].k_hidden_size))) if want_seq else Python.tuple(1), context)
-    # The admitted float32 view of `params_`, kept per model while `params_`
-    # is the same object (see "fitted-weight records" above).
-    var mods = NativeModules()
-    var source_params = py_item(fields, nk[].k_params_)
-    var params: PythonObject
-    var record = _record_get(mods, _RNN_PARAMS_SLOT, model, source_params, PythonObject(None))
-    # a record is valid while params_ stays read-only (p3-cnn-sequence-tsa)
-    if record is not None and _xseq_params_frozen(source_params, PythonObject(None), False, context) == 0:
-        prepared_drop(mods, _RNN_PARAMS_SLOT, model)
-        record = PythonObject(None)
-    var token = 0
-    if record is not None:
-        params = record[1]
-        token = Int(py=record[2])
-    else:
-        params = admit_nd_f32(xseq_private_input(source_params, context, "params_"), "params_", False, context)
-        var stamp = _xseq_params_frozen(source_params, PythonObject(None), True, context)
-        token = _record_put_token(mods, _RNN_PARAMS_SLOT, model, source_params, PythonObject(None), Python.tuple(params), stamp)
-    var ints = _rnn_ints(model, fields)
-    var n_params = xseq_run_rnn_layout(ints, Int(py=params.size))
-    var task = Int(py=_attr(py_type(model), "_TASK"))
-    var request = XseqRnnPredictRequest(ints^, n_params, task, n, steps_t, xseq_int(py_item(fields, nk[].k_predict_chunk)), want_seq,
-                                        Int(model._obj_ptr), token)
-    var addresses: List[Int] = [Int(py=xseq_addr(x)), Int(py=xseq_addr(params)), Int(py=xseq_addr(out)), Int(py=xseq_addr(seq))]
-    var provider = xseq_neural_provider(route.entries)
-    var entry = _entry(provider)
-    var py = Python()
-    with GILReleased(py):
-        xseq_run_rnn_predict(entry, request, addresses[0], addresses[1], addresses[2], addresses[3], lengths_address)
-    _ = lengths  # keep the Python object alive through the native call above
-    _ = provider
-    _ = params  # keep the Python object alive through the native call above
-    _ = seq  # keep the Python object alive through the native call above
-    _ = out  # keep the Python object alive through the native call above
-    _ = x  # keep the Python object alive through the native call above
-    _ = x^
-    _ = params^
-    _ = route.owner  # the route's images stay loaded through the call above
-    return Python.tuple(out, seq)
-
-
-def _rnn_run_options(model: PythonObject, fields: PythonObject, source: PythonObject, want_seq: Bool,
-                     route: XseqRoute, context: PythonObject, lengths_source: PythonObject, fo: RnnFieldOptions,
-                     h0_source: PythonObject, c0_source: PythonObject, want_state: Bool) raises -> PythonObject:
-    """_rnn_run with the options (lane rnn-parity): two directions, every step's head ((n, T, O)), initial states
-    and, with `want_state` (streaming), the final states: `(out, seq, (h_n, c_n))` (c_n None but for the LSTM)."""
-    var x = _rnn_x(source, fields, False, context)
-    var n = Int(py=x.shape[0])
-    var steps_t = Int(py=x.shape[1])
-    var lengths = _rnn_lengths(lengths_source, n, context)
-    var nk = xseq_keys()
-    var hidden = xseq_int(py_item(fields, nk[].k_hidden_size))
-    var layers = xseq_int(py_item(fields, nk[].k_num_layers))
-    var outputs = Int(py=py_item(fields, nk[].k_n_outputs_))
-    var slots = layers * fo.dirs
-    var out = xseq_zeros(Python.tuple(n, steps_t, outputs) if fo.seq_out else Python.tuple(n, outputs), context)
-    var seq = xseq_zeros(Python.tuple(n, steps_t, fo.dirs * hidden) if want_seq else Python.tuple(1), context)
-    var h0 = _rnn_state_arg(h0_source, slots, n, hidden, "h_0", context)
-    var c0 = _rnn_state_arg(c0_source, slots, n, hidden, "c_0", context)
-    var cell = _rnn_cell(model, fields)
-    _rnn_c0_check(h0, c0, cell)
-    var hn = xseq_zeros(Python.tuple(slots, n, hidden), context) if want_state else PythonObject(None)
-    var cn = xseq_zeros(Python.tuple(slots, n, hidden), context) if want_state and cell == 2 else PythonObject(None)
-    var params = admit_nd_f32(xseq_private_input(py_item(fields, nk[].k_params_), context, "params_"), "params_",
-                              False, context)
-    var ints = _rnn_ints(model, fields)
-    var n_params = xseq_run_rnn_layout_dirs(ints, fo.dirs, Int(py=params.size))
-    var task = Int(py=_attr(py_type(model), "_TASK"))
-    var request = XseqRnnPredictRequest(ints^, n_params, task, n, steps_t, xseq_int(py_item(fields, nk[].k_predict_chunk)),
-                                        want_seq, Int(model._obj_ptr), 0)
-    var o = XseqRnnPredictOptions(fo.dirs, fo.seq_out, 0 if h0 is None else Int(py=xseq_addr(h0)),
-                                  0 if c0 is None else Int(py=xseq_addr(c0)), 0 if hn is None else Int(py=xseq_addr(hn)),
-                                  0 if cn is None else Int(py=xseq_addr(cn)))
-    var addresses: List[Int] = [Int(py=xseq_addr(x)), Int(py=xseq_addr(params)), Int(py=xseq_addr(out)), Int(py=xseq_addr(seq))]
-    var provider = xseq_neural_provider(route.entries)
-    var entry = _entry(provider)
-    # the lengths address is read under the GIL (it touches the Python object), then the GIL is released
-    var lengths_address = _rnn_lengths_address(lengths)
-    var py = Python()
-    with GILReleased(py):
-        xseq_run_rnn_predict_options(entry, request, addresses[0], addresses[1], addresses[2], addresses[3],
-                                     lengths_address, o)
-    _ = lengths  # keep the Python objects alive through the native call above
-    _ = provider
-    _ = params
-    _ = x
-    _ = h0
-    _ = c0
-    _ = route.owner
-    return Python.tuple(out, seq, Python.tuple(hn, cn))
+# TOMBSTONE (not an experiment): the recurrent public fit and predict (`_rnn_fit_op`, `_rnn_fit_full`,
+# `_rnn_run`, `_rnn_run_options`, `xseq_rnn`) moved to the member (lane typed-core-L7 wave 4e):
+# providers/python/member_rnn_boundary_door.mojo (UNPACK, PACK) and sequence/sequence_member.mojo
+# MEMBER_FIT_OPTIONS (RUN); `_bidi_count` is sequence/xseq_neural_run.mojo xseq_run_rnn_param_count_dirs.
 
 
 def _arg(args: PythonObject, i: Int) raises -> PythonObject:
@@ -1417,105 +984,6 @@ def _rnn_fit_source(model: PythonObject, fields: PythonObject, args: PythonObjec
     py_setitem(fields, nk[].k_n_timesteps_, longest)
     py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop_words))
     return model
-
-
-def _rnn_fit_op(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """fit(X, y, lengths, sample_weight, h_0, c_0, validation_data, restore_best, partial) (lane rnn-parity:
-    every argument after lengths optional; partial is partial_fit's one epoch). The lengths (training and
-    validation) are admitted and checked here once, before the target encoder or the class histogram reads one
-    (lane rnn-review-fixes)."""
-    if _arg(args, 9) is not None:
-        return _rnn_fit_source(model, fields, args, context)  # lane stream-fits: fit(source=) / partial_fit(source=)
-    var fo = rnn_field_options(fields)
-    var route = xseq_route(model, fields, context)
-    var partial = xseq_truth(_arg(args, 8))
-    var nk = xseq_keys()
-    var x = _rnn_x(args[0], fields, not (partial and py_contains(fields, nk[].k_params_)), context)
-    var n = Int(py=x.shape[0])
-    var steps_t = Int(py=x.shape[1])
-    var steps = steps_t if fo.seq_out else 1
-    var lengths = _rnn_fit_lengths(_arg(args, 2), n, steps_t, "fit", context,
-                                   not _rnn_side(route, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE,
-                                                 RNN_REVIEW_SABOTAGE_LENGTHS_HOST))
-    # the target's labels at valid steps only; a sabotaged side reads every step (RNN_REVIEW_SABOTAGE_PADDING_*)
-    var pad_fault = _rnn_side(route, RNN_REVIEW_SABOTAGE_PADDING_DEVICE, RNN_REVIEW_SABOTAGE_PADDING_HOST)
-    var keep = partial and py_contains(fields, nk[].k_classes_)
-    var target = _rnn_target(model, fields, args[1], n, steps, fo.seq_out, keep, route, context, not partial or
-                             not py_contains(fields, nk[].k_n_outputs_),
-                             PythonObject(None) if pad_fault else lengths)
-    var validation = PythonObject(None)
-    var vtarget = PythonObject(None)
-    var vd = _arg(args, 6)
-    if vd is not None:
-        if len(vd) != 2 and len(vd) != 3:
-            raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
-        var vx = _rnn_x(vd[0], fields, False, context)
-        var nv = Int(py=vx.shape[0])
-        var vsteps = Int(py=vx.shape[1])
-        var vlengths = _rnn_fit_lengths(vd[2] if len(vd) == 3 else PythonObject(None), nv, vsteps, "validation",
-                                        context, True)
-        vtarget = _rnn_target(model, fields, vd[1], nv, vsteps if fo.seq_out else 1, fo.seq_out, True,
-                              route, context, False, PythonObject(None) if pad_fault else vlengths)
-        validation = Python.tuple(vd[0], vlengths)
-    var restore = True if _arg(args, 7) is None else xseq_truth(args[7])
-    # every option at its default runs the RNN_FIT call of before (_rnn_fit_full's `plain`)
-    return _rnn_fit_full(model, fields, args[0], target, route, context, lengths, _arg(args, 3), _arg(args, 4),
-                         _arg(args, 5), validation, vtarget, restore, partial)
-
-
-def xseq_rnn(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    # bw2-sequence (2026-11-20): `operation` is the xseq code (bindings/xseq_keys_unpack.mojo); it was
-    # the name String, compared per call. A code that is not one of these (an unknown `rnn_` name
-    # is -1) predicts, as the name chain did.
-    var fields = py_fields(model)
-    if operation == XSEQ_OPN_RNN_FIT:
-        return _rnn_fit_op(model, fields, args, context)
-    # predictions: (X, lengths, h_0, c_0, want_state) (lane rnn-parity: every word after lengths optional)
-    var lengths_source = _arg(args, 1)
-    var route = xseq_route(model, fields, context)
-    # the two words a prediction needs (output, bidirectional), not the fit's whole option set
-    var fo = _rnn_predict_options_of(fields)
-    var h0 = _arg(args, 2)
-    var c0 = _arg(args, 3)
-    var want_state = xseq_truth(_arg(args, 4))
-    if want_state and h0 is not None:
-        # step(X, state): the state is the (h_n, c_n) pair a previous step returned
-        var b = native_loaded_module("builtins")
-        if not Bool(py=py_call(b.isinstance, h0, b.tuple)) or len(h0) != 2:
-            raise Error("TypeError: state must be the (h, c) pair step returned, or None")
-        c0 = h0[1]
-        h0 = h0[0]
-    if c0 is not None and h0 is None:
-        raise Error("ValueError: c_0 needs h_0")
-    var options = not (fo.seq_out == False and fo.dirs == 1 and h0 is None and not want_state)
-    if operation == XSEQ_OPN_RNN_HIDDEN_SEQUENCE:
-        if options:
-            return _rnn_run_options(model, fields, args[0], True, route, context, lengths_source, fo, h0, c0, False)[1]
-        return _rnn_run(model, fields, args[0], True, route, context, lengths_source)[1]
-    var nk = xseq_keys()
-    var result = (_rnn_run_options(model, fields, args[0], False, route, context, lengths_source, fo, h0, c0, want_state)
-                  if options else _rnn_run(model, fields, args[0], False, route, context, lengths_source))
-    var out = result[0]
-    var task = Int(py=_attr(py_type(model), "_TASK"))
-    var n = Int(py=out.shape[0])
-    var lead = Python.tuple(n, Int(py=out.shape[1])) if fo.seq_out else Python.tuple(n)
-    var value: PythonObject
-    if operation == XSEQ_OPN_RNN_PREDICT_PROBA or (want_state and task == 1):
-        value = out
-    elif task == 0:
-        value = out
-        if xseq_truth(py_get(fields, nk[].k__y_1d, PythonObject(False))):
-            value = xseq_reshape(out, lead)
-    else:
-        var k = Int(py=out.shape[len(out.shape) - 1])
-        var rows = Int(py=out.size) // k
-        var codes = xseq_argmax(out, rows, k, route.output, context)
-        value = xseq_take(xseq_public_labels(fields, context), codes, context)
-        if fo.seq_out:
-            value = xseq_reshape(value, lead)
-    if want_state:
-        return Python.tuple(value, result[2])
-    return value
 
 
 def xseq_rnn_sequence_score(model: PythonObject, prediction: PythonObject, args: PythonObject,

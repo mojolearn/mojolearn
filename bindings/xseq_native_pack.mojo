@@ -20,7 +20,9 @@ from bindings.py_error_raise import (
 )
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.xseq_neural_native_door import xseq_rnn, xseq_rnn_sequence_score
+from bindings.xseq_neural_native_door import xseq_rnn_sequence_score
+# RNN / LSTM / GRU: the public door on the member (lane typed-core-L7, wave 4e)
+from providers.python.member_rnn_boundary_door import xseq_rnn
 # MLP: the public door on the member (lane typed-core-L7, wave 4c)
 from providers.python.member_mlp_boundary_door import xseq_mlp
 from bindings.xseq_forecast_native_door import xseq_forecast

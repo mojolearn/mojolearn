@@ -79,14 +79,8 @@ def test_mlp_packing_reuses_destination_address():
     assert pack.count('xseq_run_mlp_pack(') == 1 and 'dest=' not in pack
     # The read is admitted through xseq_private_input first (cf832cdf7d).
     assert 'admit_nd_f32(xseq_private_input(coefs[l], context, "coefs_"), "coefs_", False, context)' in pack
-    # Current public weights are read each prediction; the packed record is reused only for the
-    # same coefs_/intercepts_ arrays while they stay read-only (p3-cnn-sequence-tsa), so a
-    # changed or writable weight never serves a stale pack.
-    source = function('bindings/xseq_neural_native_door.mojo', '_mlp_forward')
-    assert 'var coefs = fields["coefs_"]' in source
-    assert '_record_get(mods, _MLP_PACKED_SLOT, model, coefs, intercepts)' in source
-    assert '_xseq_params_frozen(coefs, intercepts, False, context) == 0' in source
-    assert source.index('_xseq_params_frozen(coefs, intercepts, False, context) == 0') < source.index('_mlp_pack(')
+    # The packed-weight record of the old predict door is gone (wave 4c/4e): coefs_ / intercepts_ and
+    # params_ are read-only views of the member state the model holds (providers/python/member_*_boundary_door).
 
 
 def test_inventory_covers_every_current_gpu_neural_recipe():
