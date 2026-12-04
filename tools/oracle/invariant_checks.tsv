@@ -31,3 +31,5 @@ mojolearn.optimize.solve_qp	checks/native_tests/optimize_check.mojo;optimize/che
 mojolearn.optimize.QPResult	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	the QP result words (x, status, iterations, objective) of solve_qp's hand-solved cases
 mojolearn.optimize.QPInfo	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	the QP info words (QI_STATUS, QI_ITER, QI_OBJ) of solve_qp's hand-solved cases
 mojolearn.optimize.UserObjective	checks/native_tests/usermodel_check.mojo;optimize/checks/usermodel_checks.mojo	a user objective is minimized to the built-in family's answer
+mojolearn.model_selection.RepeatedKFold	checks/native_tests/oracle_model_selection.mojo	each repeat's test sides partition the rows, train the complement, scikit-learn's fold sizes (rows from Mojolearn's counter-based stream, documented)
+mojolearn.model_selection.RepeatedStratifiedKFold	checks/native_tests/oracle_model_selection.mojo	each repeat a partition with every class spread over the folds within one row (Mojolearn's stream, documented)
