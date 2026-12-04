@@ -2370,3 +2370,98 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         run.states[0] = 0  # the caller owns the refit state
         member_set_run_release(run)
     return res^
+
+
+# ---------------------------------------------------------------- THE TARGETS (lane typed-core-L8 wave 4h)
+#: permutation_test_score's permuted targets in ONE plan: the caller's descriptor (core/member_abi.mojo
+#: `MemberCall.targets`), Int words: the target count P, the rows n (the plan's), the address of the int32
+#: P x n row numbers (target t's row i is base row rows[t * n + i], the permutation the door drew), the address
+#: of the P float64 means the RUN writes (each target's mean test score, `msel_row_means` as the door's
+#: `_mean_test` took it), the address of the fold table (0: every target is searched over the plan's own folds,
+#: a splitter that cannot read y) and the int32 base address its rows are counted from. The fold table: P start
+#: words, then per target [K, then per fold train offset, train count, test offset, test count] (offsets in int32
+#: words from the base address).
+comptime MSEL_TARGETS_COUNT = 0
+comptime MSEL_TARGETS_N = 1
+comptime MSEL_TARGETS_ROWS = 2
+comptime MSEL_TARGETS_MEANS = 3
+comptime MSEL_TARGETS_FOLDS = 4
+comptime MSEL_TARGETS_FOLD_ROWS = 5
+comptime MSEL_TARGETS_WORDS = 6
+
+
+def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fit_failed: List[String],
+                            mut score_failed: List[String]) raises:
+    """THE TARGETS (module note above): after the plan's own search, each permuted target searched by the same
+    candidates in the same order, its target the base target's rows gathered natively (`_gather_words`: the
+    classifier's codes or the regressor's float32 words, and the given y beside it), over the plan's folds or the
+    target's own (a y-dependent splitter's, drawn by the door). One whole search per target, as the door's
+    per-permutation carrier ran it (lane mf-msel5c `_mean_test`), with no PACK, UNPACK or carrier between them.
+    The plan's target fields are restored before it returns. Each target's fit and score failures are appended
+    to the caller's lists (the PACK's warnings)."""
+    var w = _IntP(unsafe_from_address=targets)
+    var count = w[MSEL_TARGETS_COUNT]
+    var n = w[MSEL_TARGETS_N]
+    if (count < 0 or n != plan.rows or max(plan.y_cols, 1) != 1 or plan.y == 0 or w[MSEL_TARGETS_ROWS] == 0
+            or (count > 0 and w[MSEL_TARGETS_MEANS] == 0)):
+        raise Error("RuntimeError: search targets invariant: a malformed targets descriptor (a 1-D target of the"
+                    + " plan's rows, its row numbers and its means are required)")
+    var rows = w[MSEL_TARGETS_ROWS]
+    var means = _F64P(unsafe_from_address=w[MSEL_TARGETS_MEANS])
+    var table = w[MSEL_TARGETS_FOLDS]
+    var fold_base = w[MSEL_TARGETS_FOLD_ROWS]
+    if table != 0 and fold_base == 0:
+        raise Error("RuntimeError: search targets invariant: a fold table without its rows")
+    var base_y = plan.y
+    var base_given = plan.given
+    var base_pin = plan.y_pin
+    var base_kept = plan.y_kept_at
+    # 8-byte given words (MEMBER_F64 / MEMBER_I64) are two 4-byte words a row
+    var given_width = 0 if base_given == 0 else (1 if plan.given_dtype == MEMBER_I32 else 2)
+    # ONE target buffer each for the whole call (rewritten per target, so never offered as a pin: THE PER-INPUT
+    # PINS), O(n) memory.
+    var y_t = List[Int32](length=max(n, 1), fill=Int32(0))
+    var given_t = List[Int32](length=max(n * given_width, 1), fill=Int32(0))
+    plan.keep = False
+    plan.indices = False
+    plan.respond = -1
+    plan.refit = False
+    plan.y_pin = 0
+    plan.y_kept_at = 0
+    plan.y = Int(y_t.unsafe_ptr())
+    if given_width > 0:
+        plan.given = Int(given_t.unsafe_ptr())
+    try:
+        for t in range(count):  # driver-loop: over the targets (each one whole search over its folds)
+            var r = rows + 4 * t * n
+            _gather_words(base_y, r, n, 1, Int(y_t.unsafe_ptr()))
+            if given_width > 0:
+                _gather_words(base_given, r, n, given_width, Int(given_t.unsafe_ptr()))
+            if table != 0:
+                var tab = _IntP(unsafe_from_address=table)
+                var at = tab[t]
+                var k = tab[at]
+                plan.fold_train_at = List[Int](capacity=k)
+                plan.fold_train_n = List[Int](capacity=k)
+                plan.fold_test_at = List[Int](capacity=k)
+                plan.fold_test_n = List[Int](capacity=k)
+                for f in range(k):  # small-loop(one target's folds: four words each)
+                    var e = at + 1 + 4 * f
+                    plan.fold_train_at.append(fold_base + 4 * tab[e])
+                    plan.fold_train_n.append(tab[e + 1])
+                    plan.fold_test_at.append(fold_base + 4 * tab[e + 2])
+                    plan.fold_test_n.append(tab[e + 3])
+                plan.n_splits = k
+            var res = msel_search_run(plan)
+            means[t] = res.means[0]
+            for i in range(len(res.fit_failed)):  # small-loop(this target's failed fits' words)
+                fit_failed.append(res.fit_failed[i].copy())
+            for i in range(len(res.score_failed)):  # small-loop(this target's failed scores' words)
+                score_failed.append(res.score_failed[i].copy())
+    finally:
+        plan.y = base_y
+        plan.given = base_given
+        plan.y_pin = base_pin
+        plan.y_kept_at = base_kept
+    _ = len(y_t)  # keep-alive: every target's search read it through plan.y
+    _ = len(given_t)  # keep-alive: read through plan.given
