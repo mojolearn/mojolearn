@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-# NMF UNPACK/PACK: admit public options/storage, call the native descriptor,
-# and publish public fitted state. Initialization and training stay in the
-# existing x_decomp/nmf_owner kernels; no Python call envelopes reach RUN.
+# NMF UNPACK/PACK: admit public options/storage, read them as typed words, call the native descriptor, and publish
+# public fitted state. Every decision (the loss's beta, the solver, the component count, the initialization route and
+# its refusal, the custom shape check, the transform width check, the fit request) is RUN,
+# x_decomp/nmf_native_run.mojo, which the member (core/xdecomp_member.mojo) calls too (lane typed-core-L4,
+# docs/plans/TYPED_CORE.md). Initialization and training stay in the x_decomp/nmf_owner kernels.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
@@ -21,13 +23,18 @@ from bindings.nmf_descriptor_boundary_door import nmf_connection, nmf_run_fit, n
 from core.nmf_native_state import NMFScratch, nmf_output_shape
 from bindings.classical_arrays_door import classical_typed_native
 from core.nmf_native_api import (
-    NMFFitRequest, NMFFitResult, NMFInverseRequest, NMFRegularization, NMFOptions, nmf_regularization,
+    NMFFitResult, NMFInverseRequest, NMFRegularization, NMFOptions, nmf_regularization,
     NMF_CAP_FIT, NMF_CAP_INVERSE,
 )
 from x_decomp.nmf import NmfArgs
 from x_decomp.nmf_owner import (
     NMF_INIT_RANDOM, NMF_INIT_NNDSVD, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR,
     NMF_INIT_GIVEN, NMF_TRANSFORM,
+)
+from x_decomp.nmf_native_run import (
+    nmf_beta, nmf_solver_refuse, nmf_solver, nmf_components, nmf_fit_init, nmf_check_custom, nmf_check_features, nmf_fit_request,
+    NMF_LOSS_OTHER, NMF_LOSS_FROBENIUS, NMF_LOSS_KULLBACK_LEIBLER, NMF_LOSS_ITAKURA_SAITO, NMF_LOSS_NUMBER,
+    NMF_INIT_WORD_DEFAULT, NMF_INIT_WORD_UNKNOWN, NMF_SOLVER_UNKNOWN,
 )
 from bindings.nmf_keys_unpack import nmf_keys
 from core.fit_loop_clock import FitLoop
@@ -90,18 +97,21 @@ def _beta(fields: PythonObject, context: PythonObject) raises -> Float64:
         raise Error("TypeError: unhashable type: 'numpy.ndarray'")
     if cls is b.bytearray:
         raise Error("TypeError: unhashable type: 'bytearray'")
+    # UNPACK reads the loss word (and a number's Float64); RUN `nmf_beta` maps it or refuses.
+    var word = NMF_LOSS_OTHER
+    var number = 0.0
     if _name(loss, "frobenius"):
-        return 2.0
-    if _name(loss, "kullback-leibler"):
-        return 1.0
-    if _name(loss, "itakura-saito"):
-        return 0.0
+        word = NMF_LOSS_FROBENIUS
+    elif _name(loss, "kullback-leibler"):
+        word = NMF_LOSS_KULLBACK_LEIBLER
+    elif _name(loss, "itakura-saito"):
+        word = NMF_LOSS_ITAKURA_SAITO
     # Compare before Float64 conversion, as the original membership test did:
     # an extended-precision scalar adjacent to 2 must not round into admission.
-    if _equal(loss, PythonObject(0.0)) or _equal(loss, PythonObject(1.0)) or _equal(loss, PythonObject(2.0)):
-        return _float(loss, context)
-    raise Error("beta_loss: 'frobenius', 'kullback-leibler' and 'itakura-saito' are carried; "
-                + "a general float beta is not")
+    elif _equal(loss, PythonObject(0.0)) or _equal(loss, PythonObject(1.0)) or _equal(loss, PythonObject(2.0)):
+        word = NMF_LOSS_NUMBER
+        number = _float(loss, context)
+    return nmf_beta(word, number)
 
 
 def _validate(fields: PythonObject, context: PythonObject) raises -> NMFOptions:
@@ -110,11 +120,12 @@ def _validate(fields: PythonObject, context: PythonObject) raises -> NMFOptions:
     var solver = py_item(fields, nk[].k_solver)
     decomp_scalar_admit(solver, context)
     var mu = _name(solver, "mu")
-    if beta != 2.0 and not mu:
-        raise Error("Invalid beta_loss parameter: solver 'cd' does not handle beta_loss other than 'frobenius'")
-    if not _name(solver, "cd") and not mu:
+    # RUN: the beta refusal first, then the solver code (NMF_SOLVER_UNKNOWN: refused here in the solver's repr).
+    nmf_solver_refuse(beta, mu)
+    var code = nmf_solver(mu, _name(solver, "cd"))
+    if code == NMF_SOLVER_UNKNOWN:
         raise Error("Invalid solver parameter: got " + decomp_scalar_repr(solver, context) + " instead of one of {'cd', 'mu'}")
-    return NMFOptions(beta, 1 if mu else 0)
+    return NMFOptions(beta, code)
 
 
 def _regs(fields: PythonObject, n: Int, d: Int, context: PythonObject) raises -> NMFRegularization:
@@ -157,8 +168,7 @@ def _run(model: PythonObject, fields: PythonObject, admitted: AdmittedXView, nc:
     var shuffle = _truth(py_item(fields, nk[].k_shuffle), context)
     var tol = _float(py_item(fields, nk[].k_tol), context)
     var args = NmfArgs(options.beta, update_h, max_iter, tol, regs.l1w, regs.l1h, regs.l2w, regs.l2h, shuffle, seed)
-    var request = NMFFitRequest(admitted.address, w_address if w_address >= 0 else h_output,
-        h_address if h_address >= 0 else h_output, w_output, h_output,
+    var request = nmf_fit_request(admitted.address, w_address, h_address, w_output, h_output,
         n, d, nc, init, options.solver, args^, not admitted.finite)
     var result = nmf_run_fit(connection, request)
     # Re-admit model namespace keys after the GIL release, before publishing
@@ -188,9 +198,7 @@ def nmf_fit_transform(model: PythonObject, source: PythonObject, w_given: Python
     if _name(init_value, "custom"):
         var wm = decomp_admit(w_given, "NMF", context)
         var hm = decomp_admit(h_given, "NMF", context)
-        var nc = hm.rows
-        if wm.rows != n or wm.cols != nc or hm.cols != d:
-            raise Error("NMF: W must be (n_samples, n_components) and H (n_components, n_features) for init='custom'")
+        var nc = nmf_check_custom(n, d, wm.rows, wm.cols, hm.rows, hm.cols)  # RUN
         result = _run(model, fields, admitted.view(), nc, NMF_INIT_GIVEN, wm.address, hm.address,
                       _seed(py_item(fields, nk[].k_random_state)), True, options, context, publish_w)
         _ = wm^
@@ -198,24 +206,23 @@ def nmf_fit_transform(model: PythonObject, source: PythonObject, w_given: Python
     else:
         var requested = py_item(fields, nk[].k_n_components)
         decomp_scalar_admit(requested, context)
-        var nc = d if requested is None or _name(requested, "auto") else _int(requested, context)
-        var smaller = min(n, d)
-        var name = init_value
+        var given_auto = requested is None or _name(requested, "auto")
+        var nc = nmf_components(given_auto, 0 if given_auto else _int(requested, context), d)  # RUN
+        # UNPACK reads the initialization word; an unknown name is refused in its repr, the rest is RUN.
+        var word = NMF_INIT_WORD_UNKNOWN
         if not _truth(init_value, context):
-            name = PythonObject("nndsvda") if nc <= smaller else PythonObject("random")
-        var code = -1
-        if _name(name, "random"):
-            code = NMF_INIT_RANDOM
-        elif _name(name, "nndsvd"):
-            code = NMF_INIT_NNDSVD
-        elif _name(name, "nndsvda"):
-            code = NMF_INIT_NNDSVDA
-        elif _name(name, "nndsvdar"):
-            code = NMF_INIT_NNDSVDAR
-        if code < 0:
-            raise Error("init=" + decomp_scalar_repr(name, context) + " is not supported here (random, nndsvd, nndsvda, nndsvdar)")
-        if code != NMF_INIT_RANDOM and nc > smaller:
-            raise Error("init = 'nndsvd' can only be used when n_components <= min(n_samples, n_features)")
+            word = NMF_INIT_WORD_DEFAULT
+        elif _name(init_value, "random"):
+            word = NMF_INIT_RANDOM
+        elif _name(init_value, "nndsvd"):
+            word = NMF_INIT_NNDSVD
+        elif _name(init_value, "nndsvda"):
+            word = NMF_INIT_NNDSVDA
+        elif _name(init_value, "nndsvdar"):
+            word = NMF_INIT_NNDSVDAR
+        if word == NMF_INIT_WORD_UNKNOWN:
+            raise Error("init=" + decomp_scalar_repr(init_value, context) + " is not supported here (random, nndsvd, nndsvda, nndsvdar)")
+        var code = nmf_fit_init(word, nc, n, d)  # RUN: the default route and the nndsvd bound
         result = _run(model, fields, admitted.view(), nc, code, -1, -1,
                       _seed(py_item(fields, nk[].k_random_state)), True, options, context, publish_w)
     py_setitem(fields, nk[].k_components_, result.h)
@@ -251,9 +258,7 @@ def nmf_transform(model: PythonObject, source: PythonObject, context: PythonObje
     var fields = py_fields(model)
     decomp_check(model, fields, "components_")
     var admitted = decomp_admit(source, "NMF", context, defer_finite=True)
-    var fitted = _int(decomp_attr(model, fields, "n_features_in_"), context)
-    if admitted.cols != fitted:
-        raise Error("X has " + String(admitted.cols) + " features, but NMF is expecting " + String(fitted))
+    nmf_check_features(admitted.cols, _int(decomp_attr(model, fields, "n_features_in_"), context))  # RUN
     var options = _validate(fields, context)
     var h = admit_f32(py_item(fields, nk[].k_components_), 2, "components_", context)
     var result = _run(model, fields, admitted.view(), h.rows, NMF_TRANSFORM, -1, h.address,

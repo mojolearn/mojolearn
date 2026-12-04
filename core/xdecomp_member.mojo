@@ -245,7 +245,8 @@ from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
 from x_decomp.nmf import NmfArgs
-from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR, NMF_TRANSFORM
+from x_decomp.nmf_owner import NMF_INIT_NNDSVDAR, NMF_TRANSFORM
+from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -760,15 +761,13 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         member_unsupported(estimator, call[].fit_output)
     var n = held.n
     var d = call[].x.cols
-    var nc = d if slot[].words[1] < 0.0 else Int(slot[].words[1])
-    var smaller = min(n, d)
+    var nc_auto = slot[].words[1] < 0.0
+    var nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
     var init = Int(slot[].words[2])
-    if init < 0:
-        init = NMF_INIT_NNDSVDA if nc <= smaller else NMF_INIT_RANDOM
     if init > NMF_INIT_NNDSVDAR:
         raise Error("member ABI: unknown NMF init code " + String(init))
-    if init != NMF_INIT_RANDOM and nc > smaller:
-        raise Error("init = 'nndsvd' can only be used when n_components <= min(n_samples, n_features)")
+    # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
+    init = nmf_fit_init(init, nc, n, d)
     var w_output = 0
     var w_scratch = List[Float32]()
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -784,7 +783,7 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     var h_output = _address(slot, 0)
-    var request = NMFFitRequest(held.x, h_output, h_output, w_output, h_output, n, d, nc, init,
+    var request = nmf_fit_request(held.x, -1, -1, w_output, h_output, n, d, nc, init,
         Int(slot[].words[3]), _nmf_args(slot, n, d, True), True)
     var result = NMFNativeDriver(call[].route.entry.call).fit(request)
     _ = w_scratch^
@@ -825,8 +824,8 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
             raise Error("NotImplementedError: mojolearn NMF: this build of _mojolearn_x_decomp does not export "
                         + "x_decomp_nmf_inverse; rebuild it with bindings/build_x_decomp.sh")
         decomp_gemm_check(call[].x.cols, nc)
-    elif call[].x.cols != d:
-        raise Error("X has " + String(call[].x.cols) + " features, but NMF is expecting " + String(d))
+    else:
+        nmf_check_features(call[].x.cols, d)
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     var driver = NMFNativeDriver(call[].route.entry.call)
@@ -1979,7 +1978,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var n = rows.n
     var d = rows.d
     var sparse = slot[].kind() == XDECOMP_KIND_SRP
-    var auto = slot[].words[1] < 0.0
+    var nc_auto = slot[].words[1] < 0.0
     var kc = 0
     if auto:
         var eps = slot[].words[2]
