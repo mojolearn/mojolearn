@@ -6,7 +6,7 @@ published yet.
 
 Random projections (kinds 5, 6): route `entry` the x_decomp operations
 table of the estimator's image (core/decomp_entry_table.mojo, the entry
-bindings/rp_native_door.mojo resolves through `decomp_entries_routed`);
+providers/python/member_xdecomp_boundary_door.mojo `rp_public_*` resolves through `decomp_entries_routed`);
 `flags` bit XDECOMP_ROUTE_POOL (a GPU binding with the device pool
 operations, the door's `decomp_resident_binding`): the first projection
 of a fitted state uploads its matrix once (XD_DEV_ALLOC / XD_DEV_UPLOAD)
@@ -229,6 +229,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -2006,7 +2007,8 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var host_x = rows.x >= 0
     # A resident X: the whole host view's address fills the never-null word; the unfused fit reads no X value.
     var request = RPFitRequest(rows.x if host_x else call[].x.data, components, _address(slot, 1) if inverse else components,
-        n, d, kc, sparse, Int(slot[].words[5]), inverse, host_x and rp_fit_fused_ok(auto, inverse, False), density)
+        n, d, kc, sparse, Int(slot[].words[5]), inverse,
+        host_x and rp_fit_fused_ok(auto, inverse, (call[].flags & MEMBER_X_FROM_SPARSE) != 0), density)
     var bad = rp_fit_call(call[].route.entry, request)
     if bad >= 0:
         slot[].clear()
@@ -2075,9 +2077,19 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     var k = 1 if inverse else 0
     var pool = _rp_pool(slot, call, k, kc * d)
+    # The door's route (bindings/rp_native_door.mojo `rp_project`, lane typed-core-L5 wave 4): a densified
+    # sparse X (MEMBER_X_FROM_SPARSE) takes the plain product; a host X its caller did not test
+    # (MEMBER_X_UNTESTED, a transform only: the door's `unchecked`) goes to the tiled projection as tiled 2,
+    # whose device flag (or the driver's one host scan where the tile does not run) is the finite test.
+    var sparse_input = (call[].flags & MEMBER_X_FROM_SPARSE) != 0
+    var untested = (call[].flags & MEMBER_X_UNTESTED) != 0 and not inverse and held.x >= 0
     var request = RPProjectRequest(held.x if held.x >= 0 else 0, _address(slot, k), call[].dst.data, rows,
-        call[].x.cols, width, rp_project_tiled(inverse, False, False), pool, _pool_of(held))
+        call[].x.cols, width, rp_project_tiled(inverse, sparse_input, untested), pool, _pool_of(held))
     if rp_project_call(call[].route.entry, request) != 0:
+        if untested:
+            # the entry wording of a deferred test (core/member_abi.mojo MEMBER_X_UNTESTED): the caller's
+            # UNPACK maps it to the admission's words (admitted_finite_entry_refuse), as the door did
+            raise Error("mojolearn: X contains NaN or infinity")
         raise Error("X: input must be finite; NaN/inf are unsupported")
 
 

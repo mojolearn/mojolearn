@@ -118,6 +118,21 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64,
 )
+from std.python._cpython import GILReleased
+from core.member_abi import (
+    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_UNTESTED,
+    MEMBER_X_FROM_SPARSE,
+)
+from core.member_families import MEMBER_FAMILY_XDECOMP
+from bindings.admitted_input_run import admitted_finite_entry_refuse
+from bindings.decomp_inputs_unpack import decomp_admit
+from bindings.host_sparse_native_door import host_sparse_format
+from bindings.py_balanced import py_fields, py_type
+from bindings.decomp_owner_common_unpack import decomp_attr
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+)
+from bindings.member_view_array_pack import member_view_array
 
 
 def _ipca_mode_object(fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -207,11 +222,18 @@ def _nmf_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
 
 def _rp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     mut owner: MemberOwner) raises:
-    # bindings/rp_native_door.mojo `rp_fit`: the estimator's entries through
-    # its resolver (`decomp_entries_routed`: a hit is one record read), the
-    # data-independent checks in the door's words; the target dimension of
-    # 'auto' and the density of 'auto' need X's shape: RUN computes them.
+    # bindings/rp_native_door.mojo `rp_fit` (deleted, wave 4; the public door is now `rp_public_fit`
+    # below): the estimator's entries through its resolver (`decomp_entries_routed`: a hit is one record
+    # read), the data-independent checks in the door's words; the target dimension of 'auto' and the
+    # density of 'auto' need X's shape: RUN computes them.
     _ = _table_route(model, fields, context, owner)
+    owner.plan.params = _rp_words(fields, kind, context, True)
+
+
+def _rp_words(fields: PythonObject, kind: Int, context: PythonObject, check_density: Bool) raises -> List[Float64]:
+    """The six NEW words of a random projection (core/xdecomp_member.mojo). `check_density` False (the
+    public fit): a given density is read (`float(density)`, the door's conversion) but its range is
+    refused by the member's fit, after the 'auto' target dimension's refusals, the old door's order."""
     var words = List[Float64](length=6, fill=0.0)
     words[0] = Float64(kind)
     var requested = fields["n_components"]
@@ -233,12 +255,12 @@ def _rp_admit(model: PythonObject, fields: PythonObject, kind: Int, context: Pyt
             words[3] = -1.0
         else:
             var density = decomp_float(given)
-            if not (density > 0 and density <= 1):
+            if check_density and not (density > 0 and density <= 1):
                 raise Error("Expected density in range ]0, 1], got: " + decomp_repr(PythonObject(density)))
             words[3] = density
     words[4] = 1.0 if Bool(py=fields["compute_inverse_components"]) else 0.0
     words[5] = Float64(decomp_seed(fields["random_state"]))
-    owner.plan.params = words^
+    return words^
 
 
 def _table_route(model: PythonObject, fields: PythonObject, context: PythonObject,
@@ -250,6 +272,15 @@ def _table_route(model: PythonObject, fields: PythonObject, context: PythonObjec
     XDECOMP_ROUTE_POOL on a GPU binding) and `owner.pins` = the entries."""
     var mode = _ipca_mode_object(fields, context)
     var entries = decomp_entries_routed(model, fields, mode, context)
+    _table_route_of(model, entries, mode, context, owner, True)
+    return entries
+
+
+def _table_route_of(model: PythonObject, entries: PythonObject, mode: PythonObject, context: PythonObject,
+    mut owner: MemberOwner, store: Bool) raises:
+    """`_table_route` over entries already resolved with `mode`. `store`
+    False (a public door, which never passes a scope): no member store in
+    the route, as the old door had none."""
     var hit = decomp_route_hit(model, mode, context)
     var entry = decomp_entries_ref(entries)
     var key = entries["x_decomp_native_key"]
@@ -258,11 +289,10 @@ def _table_route(model: PythonObject, fields: PythonObject, context: PythonObjec
     route.vendor = Int(py=key[1])
     route.entry = entry
     route.flags = XDECOMP_ROUTE_POOL if decomp_resident_binding(entries) else 0
-    if (route.flags & XDECOMP_ROUTE_POOL) != 0:
+    if store and (route.flags & XDECOMP_ROUTE_POOL) != 0:
         _store_route(entries, route)
     owner.plan.route = route
     owner.pins = entries
-    return entries
 
 
 def _store_route(entries: PythonObject, mut route: DeviceRoute) raises:
@@ -589,7 +619,7 @@ def _rp_matrix(view: MemberMatrix, context: PythonObject) raises -> PythonObject
 
 def _rp_pack(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
     state: Int) raises:
-    # bindings/rp_native_door.mojo `rp_fit`, in its order: the resident
+    # the old door's `rp_fit` (bindings/rp_native_door.mojo, deleted wave 4), in its order: the resident
     # copies of the old matrix dropped, numeric_mode_, density_ (Sparse),
     # n_components_, n_features_in_, the `components_` setter's fields,
     # inverse_components_ (with compute_inverse_components).
@@ -1574,3 +1604,254 @@ def _lle_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
     var blocks: List[Int] = [1, 0]
     return _mani_state(fields, context, plan, names, blocks, 2, 1,
                        decomp_float(error) if error is not None else 0.0)
+
+
+# ================================================================ THE PUBLIC DOOR: random projections
+# (lane typed-core-L5, wave 4, 2026-12-04: Python out of the core.) The public GaussianRandomProjection /
+# SparseRandomProjection operations of bindings/decomp_native_door.mojo are UNPACK -> member_call -> PACK over
+# this family's member (core/xdecomp_member.mojo kinds 5, 6), with THE VIEW HOLD
+# (bindings/member_held_view_door.mojo): `components_` (`_rp_components`) and `inverse_components_` ARE views of
+# the member state's blocks (bindings/member_view_array_pack.mojo), mojolearn Arrays as the old door made them
+# (the numpy-free `output_context`). UNPACK keeps the old door's admissions, refusals and their order; RUN is the
+# member (the same RPFitRequest / RPProjectRequest through the same x_decomp table entry, the same fused / tiled
+# choices, the matrix kept on the device across projections as the door's resident record kept it); nothing here
+# decides a route or runs a kernel. Old door deleted: bindings/rp_native_door.mojo (code recoverable at
+# f2ed0dbf1e).
+#
+# THE BLOCK LIST: `_rp_components` -> XDECOMP_BLOCK_COMPONENTS (a view, compared: transform reads it);
+# `inverse_components_` -> XDECOMP_BLOCK_RP_INVERSE (a view, compared: inverse_transform reads it); the scalars
+# n_components_, n_features_in_, density_ are written once at fit and read by nothing after it (the member reads
+# its own scalars block), so they are not words of the hold.
+
+
+def _rp_kind_name(kind: Int) -> String:
+    return String("SparseRandomProjection") if kind == XDECOMP_KIND_SRP else String("GaussianRandomProjection")
+
+
+def _rp_refuse(error: Error, est: String, kind: Int) raises:
+    """The public words of a member refusal (failure path only): a deferred finite test in the admission's
+    words (as the old door's `admitted_finite_refuse`), a width refusal with the estimator's class name. Returns
+    for any other error (the caller re-raises)."""
+    admitted_finite_entry_refuse(error, est)
+    var text = String(error)
+    var member_name = _rp_kind_name(kind)
+    var head = " features, but " + member_name + " is expecting "
+    if est != member_name and text.startswith("X has ") and head in text:
+        raise Error(text.replace(head, " features, but " + est + " is expecting "))
+
+
+def _rp_field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without one: a miss, never a refusal here."""
+    if value is None:
+        return -1
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _rp_public_plan(model: PythonObject, fields: PythonObject, kind: Int, entries: PythonObject,
+    mode: PythonObject, context: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's route (`entries`, the table its resolver returned: a changed device
+    or mode is a new table): the one its held state was made with (a refit resolves nothing), else resolved
+    ONCE here. `params` is the held fit's words, or the kind alone (an import reads no parameter word)."""
+    var prior = member_held_route_plan(model, entries, context)
+    if prior.published:
+        return prior.plan.copy()
+    var owner = MemberOwner()
+    _table_route_of(model, entries, mode, context, owner, False)
+    var plan = owner.plan.copy()
+    plan.family = MEMBER_FAMILY_XDECOMP
+    plan.kind = kind
+    plan.member = member_resolve_family(MEMBER_FAMILY_XDECOMP, plan.route)
+    var words = List[Float64](length=6, fill=0.0)
+    words[0] = Float64(kind)
+    plan.params = words^
+    return plan^
+
+
+def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `_rp_components`
+    (and `inverse_components_`) at views of its blocks; `fit`: also the scalar fitted attributes, in the old
+    door's order. Returns the owner. Used by fit and by the hold's import fallback (the re-point)."""
+    var call = MemberCall(plan.route, state)
+    var count = 0
+    var features = 0
+    var density = Float64(0.0)
+    var inverse = False
+    var components_address = 0
+    var inverse_address = 0
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        count = Int(scalars[0])
+        features = Int(scalars[1])
+        density = scalars[2]
+        inverse = scalars[3] != 0.0
+        components_address = _export(plan, call, XDECOMP_BLOCK_COMPONENTS).data
+        if inverse:
+            inverse_address = _export(plan, call, XDECOMP_BLOCK_RP_INVERSE).data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [components_address]
+    if inverse:
+        views.append(inverse_address)
+    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, List[Float64]())
+    var output = context["output_context"]
+    var components = member_view_array(owner, components_address, count, features, "<f4", output)
+    if fit:
+        if plan.kind == XDECOMP_KIND_SRP:
+            py_setitem(fields, "density_", PythonObject(density))
+        py_setitem(fields, "n_components_", PythonObject(count))
+        py_setitem(fields, "n_features_in_", PythonObject(features))
+        # the `components_` setter's fields
+        if py_contains(fields, "_rp_lazy"):
+            _ = py_call(fields.pop, "_rp_lazy")
+    py_setitem(fields, "_rp_components", components)
+    if inverse:
+        py_setitem(fields, "inverse_components_", member_view_array(owner, inverse_address, features, count, "<f4",
+            output))
+    return owner
+
+
+def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transform: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`_RandomProjection.fit(X)` (returns the model) / `fit_transform(X)` (returns the projection of the X the
+    fit admitted, one conversion): UNPACK as the old door, a NEW member state fitted, PACK as views."""
+    var fields = py_fields(model)
+    # A new fitted matrix replaces the old: the model's resident device copies go now (N350; the member keeps
+    # its own from here on).
+    decomp_resident_drop(model)
+    decomp_set_mode(fields, context)
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var sparse_input = host_sparse_format(source).byte_length() > 0
+    var est = String(py_type(model).__name__)
+    var x = decomp_input(source, est, context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var plan = _rp_public_plan(model, fields, kind, entries, mode, context)
+    # the door's parameter reads, after X's admission as before; the density range and the 'auto' bound are
+    # the member fit's refusals (RUN), in the door's order
+    plan.params = _rp_words(fields, kind, context, False)
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    call.flags = MEMBER_X_FROM_SPARSE if sparse_input else 0
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        _rp_refuse(error, est, kind)
+        raise error^
+    var state = call.state
+    var owner = _rp_pack_views(model, fields, context, plan, state, entries, True)
+    if not transform:
+        _ = x
+        return model
+    # fit_transform: the door's second step, the projection of the admitted (tested) X
+    var count = Int(py=fields["n_components_"])
+    var out = decomp_f32(Python.tuple(n, count), context)
+    var query = MemberCall(plan.route, state)
+    query.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    query.dst = MemberMatrix(Int(py=classical_address(out)), n, count)
+    query.flags = MEMBER_X_FROM_SPARSE if sparse_input else 0
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_TRANSFORM, query)
+    except error:
+        _rp_refuse(error, est, kind)
+        raise error^
+    _ = x
+    _ = owner
+    return out
+
+
+def _rp_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when `_rp_components` (and `inverse_components_`) are still its
+    views; else (load, unpickle, clone, an assigned `components_`, a changed device or mode) the fields
+    imported ONCE into a new state, kept, and re-pointed to its views (`_rp_pack_views`)."""
+    var inverse_source = py_get(fields, "inverse_components_")
+    var views: List[Int] = [_rp_field_address(py_get(fields, "_rp_components"))]
+    if inverse_source is not None:
+        views.append(_rp_field_address(inverse_source))
+    var held = member_held_view(model, entries, context, views, List[Float64]())
+    if held.published:
+        return held^
+    # THE FALLBACK: the old door read these fields by address on every call; the imported state holds the same
+    # words, and the re-pointed fields are its views, so later in-place writes through the model reach transform.
+    var plan = _rp_public_plan(model, fields, kind, entries, mode, context)
+    var state = _rp_state(fields, context, plan)
+    var owner = _rp_pack_views(model, fields, context, plan, state, entries, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, inverse: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`transform(X)` (X components_^T) / `inverse_transform(X)` (X inverse_components_^T), RUN by the held
+    member state. A dense X's finite test is deferred to the tiled projection as the old door deferred it
+    (MEMBER_X_UNTESTED; fx-board-preprocess 2026-11-19: no host pass over X where the device tests it)."""
+    var fields = py_fields(model)
+    var est = String(py_type(model).__name__)
+    if py_get(fields, "_rp_components") is None:
+        raise Error("RuntimeError: " + est + " is not fitted; call fit first")
+    var sparse_input = host_sparse_format(source).byte_length() > 0
+    var device_tested = not inverse and not sparse_input
+    var admitted = decomp_admit(source, est, context, defer_finite=device_tested)
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    if inverse and not py_contains(fields, "inverse_components_"):
+        # the old door's refusal, before the hold (it also sizes the output below)
+        raise Error("inverse_transform needs compute_inverse_components=True")
+    var held = _rp_hold(model, fields, kind, entries, mode, context)
+    # The output's width: the held matrix's rows (the old door read the admitted matrix's first axis per call).
+    var matrix_key = String("inverse_components_") if inverse else String("_rp_components")
+    var width = Int(py=py_get(fields, PythonObject(matrix_key)).shape[0])
+    var m = admitted.rows
+    var out = decomp_f32(Python.tuple(m, width), context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(admitted.address, m, admitted.cols)
+    call.dst = MemberMatrix(Int(py=classical_address(out)), m, width)
+    call.flags = ((MEMBER_X_FROM_SPARSE if sparse_input else 0)
+        | (MEMBER_X_UNTESTED if device_tested and not admitted.finite else 0))
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    except error:
+        _rp_refuse(error, est, kind)
+        raise error^
+    _ = admitted
+    _ = held.keeper
+    return out
+
+
+def rp_public_components(model: PythonObject) raises -> PythonObject:
+    """The `components_` getter: the fitted matrix (a view of the held state's block), or AttributeError."""
+    var value = py_get(py_fields(model), "_rp_components")
+    if value is None:
+        raise Error("AttributeError: components_")
+    return value
+
+
+def rp_public_set_components(model: PythonObject, value: PythonObject) raises:
+    """The `components_` setter: replaces the fitted matrix field (the next transform's hold misses on its
+    address and imports it once)."""
+    var fields = py_fields(model)
+    if py_contains(fields, "_rp_lazy"):
+        _ = py_call(fields.pop, "_rp_lazy")
+    py_setitem(fields, "_rp_components", value)
+
+
+def rp_public_getstate(model: PythonObject) raises -> PythonObject:
+    """`__getstate__`: a shallow copy of the instance fields."""
+    var fields = py_fields(model)
+    return py_call(fields.copy)

@@ -19,7 +19,10 @@ from bindings.classical_error_boundary_pack import classical_python_error
 from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
 from providers.python.family_public_lifecycle_run import kpca_lifecycle_spec
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
-from bindings.rp_native_door import rp_components, rp_fit, rp_getstate, rp_project, rp_query, rp_set_components
+from providers.python.member_xdecomp_boundary_door import (
+    rp_public_fit, rp_public_query, rp_public_components, rp_public_set_components, rp_public_getstate,
+)
+from core.xdecomp_member import XDECOMP_KIND_GRP, XDECOMP_KIND_SRP
 from bindings.lda_native_door import lda_fit, lda_partial_fit, lda_project, lda_query
 from bindings.decomp_public_lifecycle_unpack import decomp_public_begin
 from bindings.decomp_public_lifecycle_pack import decomp_public_finish
@@ -188,22 +191,20 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         else:
             raise Error("unknown private LatentDirichletAllocation operation")
     elif family == "GaussianRandomProjection" or family == "SparseRandomProjection":
-        var sparse = family == "SparseRandomProjection"
-        if operation == "fit":
-            _ = rp_fit(model, args[0], sparse, context)
-            result = model
-        elif operation == "fit_transform":
-            # the transform projects the X the fit converted: one conversion
-            var x = rp_fit(model, args[0], sparse, context)
-            result = rp_project(model, py_fields(model), args[0], x, False, context)
+        # Adapter only (lane typed-core-L5, wave 4): UNPACK -> the XDecomp member -> PACK, with the view hold
+        # (providers/python/member_xdecomp_boundary_door.mojo `rp_public_*`).
+        var kind = XDECOMP_KIND_SRP if family == "SparseRandomProjection" else XDECOMP_KIND_GRP
+        if operation == "fit" or operation == "fit_transform":
+            # fit_transform projects the X the fit admitted: one conversion
+            result = rp_public_fit(model, args[0], kind, operation == "fit_transform", context)
         elif operation == "transform" or operation == "inverse_transform":
-            result = rp_query(model, args[0], operation == "inverse_transform", context)
+            result = rp_public_query(model, args[0], kind, operation == "inverse_transform", context)
         elif operation == "components":
-            result = rp_components(model)
+            result = rp_public_components(model)
         elif operation == "set_components":
-            rp_set_components(model, args[0])
+            rp_public_set_components(model, args[0])
         elif operation == "getstate":
-            result = rp_getstate(model)
+            result = rp_public_getstate(model)
         elif operation == "numeric_mode_used":
             # lane mode-readback-2: the tier of the x_decomp image the route
             # names (the image vendor_used reads); after every older operation

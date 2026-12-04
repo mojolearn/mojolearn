@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN of GaussianRandomProjection / SparseRandomProjection (lane typed-core-L5, 2026-12-04; docs/plans/TYPED_CORE.md):
-the decisions the door (bindings/rp_native_door.mojo) took inline between UNPACK and the driver call, as typed
-functions of typed words. Python-free (`*_run.mojo`, tools/python_free_dirs.sh).
+the decisions the old door (bindings/rp_native_door.mojo, deleted in wave 4) took inline between UNPACK and the
+driver call, as typed functions of typed words; read by the XDecomp member (core/xdecomp_member.mojo). Python-free (`*_run.mojo`, tools/python_free_dirs.sh).
 
-    rp_check_components(kc)                      an explicit n_components must be > 0 (the door's words)
     rp_density(d, auto, given)                   the sparse density: 1/sqrt(d) for "auto", else the given value
     rp_density_ok(density)                       the range ]0, 1] (the door raises with Python's repr of the value)
     rp_fit_fused_ok(auto, inverse, sparse_input) the driver may fuse the fit (an explicit width, no inverse, dense X)
@@ -17,11 +16,6 @@ Every function is the door's own expression moved here (no value changes; TYPED_
 in ~/mojolearn-evidence/briefs-20261204/typed-core-L5-RESULT.md).
 """
 from std.math import sqrt
-
-
-def rp_check_components(kc: Int) raises:
-    if kc <= 0:
-        raise Error("n_components must be greater than 0, got " + String(kc))
 
 
 @always_inline
