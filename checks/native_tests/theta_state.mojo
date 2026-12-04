@@ -8,6 +8,12 @@ its level; a static linear fit with slope 2 forecasts last_y + j + 1. Two
 additional automatic seasonal fits retain the original public regression's
 3x60 values, period 7 and horizons 7/14, for both decomposition forms.
 """
+# Oracle rows (lane oracle-G6): the four Theta models by the closed forms above (a constant series forecasts its level; a static linear fit with slope 2 forecasts last_y + j + 1).
+# oracle-invariant: mojolearn.Theta
+# oracle-invariant: mojolearn.OptimizedTheta
+# oracle-invariant: mojolearn.DynamicTheta
+# oracle-invariant: mojolearn.DynamicOptimizedTheta
+
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from sequence.exec import Exec, HostExec

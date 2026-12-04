@@ -13,6 +13,10 @@ within rtol 1e-5, where d and itv are simple exponential smoothing (alpha
 0.1) of the non-zero demands and of their intervals; the all-zero series
 forecasts its last value. One fixture per variant.
 """
+# Oracle rows (lane oracle-G6): CrostonClassic and CrostonSBA by the float64 restatement of statsforecast's estimators above.
+# oracle-invariant: mojolearn.CrostonClassic
+# oracle-invariant: mojolearn.CrostonSBA
+
 from sequence.exec import Exec, HostExec
 from sequence.ops_impl import croston_impl, croston_forecast_impl
 from core.host_parallel import host_parallelize
