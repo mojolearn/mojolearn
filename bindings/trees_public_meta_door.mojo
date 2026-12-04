@@ -147,7 +147,7 @@ from providers.python.member_ensemble_boundary_door import ensemble_member_pack_
 from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_nonfinite_member
 from core.member_abi import (
     MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
-    MEMBER_X_UNTESTED, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
+    MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
 )
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from bindings.trees_staged_input_door import trees_stage_members, trees_stage_wanted, trees_stage_tables, trees_unstage
@@ -1490,10 +1490,14 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
             call.pin = pin
             call.y_pin = y_pin
             call.weights_pin = w_pin
-        # THE NESTED FINITE PROOF (G1): a held X already proved for this operation is not scanned again.
+        # THE NESTED FINITE PROOF (G1; split wave 4i): X is scanned only when it is not a held block
+        # already proved for this operation, and a regressor's float y under its own flag, so each is
+        # scanned at most once per fit, as the door's `_fit_units_drawn` scanned them.
         var held = admitted_held_index(mx.x)
-        if held < 0 or not admitted_held_verify(held) or not classifier:
+        if held < 0 or not admitted_held_verify(held):
             call.flags = MEMBER_X_UNTESTED
+        if not classifier:
+            call.flags = call.flags | MEMBER_Y_UNTESTED
         var mask = member_call(owner.plan.member, MEMBER_OP_CAPABILITIES, call)
         try:
             if (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:

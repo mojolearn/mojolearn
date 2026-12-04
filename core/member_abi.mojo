@@ -301,6 +301,14 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT of a kind that proves its caller's y (a
+#: META kind's nested finite proof; lane typed-core-L7, wave 4i): the
+#: caller has NOT tested a float `y` for non-finite values. Separate from
+#: MEMBER_X_UNTESTED so that each of X and y is scanned at most once per
+#: fit, exactly where the caller's old door scanned it (an X the caller
+#: holds proved is not scanned again for a regressor's y). 0 (the
+#: default): y is not scanned.
+comptime MEMBER_Y_UNTESTED = 68719476736
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST
 #: kind (lane typed-core-L7, wave 4): SERIES-MAJOR views. FIT: `y` is
 #: series x observations, kept BORROWED (the caller pins it for the state's

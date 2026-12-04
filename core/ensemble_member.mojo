@@ -86,9 +86,10 @@ turns then run on the calling thread, as `member_set_fit` runs them);
 `MEMBER_BORROWS_FIT` always (the nested states read the META's X by view).
 No `MEMBER_CAN_TEST_ROWS`: a caller that sends no MEMBER_X_UNTESTED proves X
 finite (a member set never sends it). With MEMBER_X_UNTESTED (wave 4h, THE
-NESTED FINITE PROOF, `_prove_nested_finite`) FIT proves X and a float y once
-when a nested kind does not test its rows, refusing with `META_NONFINITE`
-and that nested member's index (`meta_nonfinite_member`).
+NESTED FINITE PROOF, `_prove_nested_finite`) FIT proves X once, and with
+MEMBER_Y_UNTESTED (wave 4i) a float y once, when a nested kind does not test
+its rows, refusing with `META_NONFINITE` and that nested member's index
+(`meta_nonfinite_member`). Each flag covers its own block only.
 
 THE LIFETIME RULE: a state owns its nested states, the stack's float32 meta
 features (the final member's fit buffer) and the folds' row numbers until
@@ -244,7 +245,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM,
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
-    member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_Y_UNTESTED, member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
@@ -4539,9 +4540,9 @@ def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
 
 def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     """THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h; the public meta door's rule,
-    bindings/trees_public_meta_door.mojo `_fit_units_drawn`, moved here): under MEMBER_X_UNTESTED the
-    first nested member whose kind does not test its own rows (no MEMBER_CAN_TEST_ROWS) has X, then a
-    float y, proved by ONE host scan each (SIMD tasks across the cores); a member that tests its rows
+    bindings/trees_public_meta_door.mojo `_fit_units_drawn`, moved here): the first nested member whose
+    kind does not test its own rows (no MEMBER_CAN_TEST_ROWS) has X (under MEMBER_X_UNTESTED), then a
+    float y (under MEMBER_Y_UNTESTED), proved by ONE host scan each (SIMD tasks across the cores); a member that tests its rows
     refuses them in its own fit, so when every member tests nothing is scanned. A non-finite block raises
     `META_NONFINITE` with that member's index. Runs before any state is released or fitted."""
     var masks = _nested_tester_masks(slot)
@@ -4552,12 +4553,14 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
             break
     if first < 0:
         return
+    # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
+    # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
     var x = call[].x
-    if x.dense_host(MEMBER_F32) and not host_all_finite_f32(
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols):
         raise Error(String(META_NONFINITE) + String(first) + " X")
     var y = call[].y
-    if y.dense_host(MEMBER_F32) and not host_all_finite_f32(
+    if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not host_all_finite_f32(
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data), y.rows * y.cols):
         raise Error(String(META_NONFINITE) + String(first) + " y")
 
@@ -4585,7 +4588,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     (`_fit_vote`, `_fit_ovr`, `_fit_multi`), every other kind fits on the rows gathered here once.
     MEMBER_X_UNTESTED (wave 4h): THE NESTED FINITE PROOF first, over the caller's whole X, as the public
     door proved the whole block its drawn members read."""
-    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+    if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
         _prove_nested_finite(slot, call)
     if _gather_wanted(slot, call):
         _fit_gathered(slot, call)
