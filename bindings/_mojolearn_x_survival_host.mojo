@@ -32,19 +32,10 @@ from survival.run import run_host
 comptime X_SURVIVAL_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
-def x_survival_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the request of `count` Int64 words at address `words`; None, or the error's text."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            run_host(address, n)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
+# TOMBSTONE: the host image's by-name `x_survival_run` export (no reader: the door runs survival/run.mojo `run_host`
+# in-image with the GIL released, bindings/survival_unpack.mojo `surv_run`) deleted 2026-12-04 by lane typed-core-L8
+# wave 4g; code recoverable at 6e26059c6a.
+# Restore: git show 6e26059c6a:bindings/_mojolearn_x_survival_host.mojo
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_survival_host.mojo (the per-binding
@@ -58,7 +49,6 @@ def build__mojolearn_x_survival_host() -> PythonObject:
         module.def_function[entry_host_vendor]("x_survival_host_vendor")
         module.def_function[entry_host_column]("x_survival_host_column")
         module.def_function[entry_flag[X_SURVIVAL_HOST_SABOTAGE]]("x_survival_host_sabotage")
-        module.def_function[x_survival_run_binding]("x_survival_run")
         module.def_function[entry_numeric_mode]("x_survival_numeric_mode")
         module.def_function[entry_host_vendor]("x_survival_vendor")
         return module.finalize()
