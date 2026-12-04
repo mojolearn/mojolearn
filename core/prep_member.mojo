@@ -376,9 +376,10 @@ comptime _CHUNK = 256
 struct PrepDstArena(Copyable, Movable):
     """The host arena a Prep transform's public door ran in (MEMBER_DST_ARENA):
     `words` zeroed float32 words, the output's n x d words at `out`. `words`
-    0: the output goes to the image's output region (the door's separate
-    output store), or the layout exceeds the Int32 bound (the member refuses
-    it as before): the caller keeps the n x d `dst`."""
+    0 and `out` 0: the output goes to the image's output region (the caller
+    hands the door's separate n x d output store as `dst`). `words` 0 and
+    `out` -1: the layout exceeds the Int32 bound and the member refuses it in
+    the door's words before it touches `dst` (the caller allocates nothing)."""
     var words: Int
     var out: Int
 
@@ -395,16 +396,22 @@ def prep_dst_arena(kind: Int, n: Int, d: Int, has_scale: Bool, route_flags: Int)
         # The door's binarizer branch: X, the threshold word, the output; always host words (it never took the output
         # region, at any size).
         var host = 2 * words + 1
-        return PrepDstArena(host if host <= _INT32_BOUND else 0, words + 1)
+        if host > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        return PrepDstArena(host, words + 1)
     if kind == PREP_KIND_NORMALIZER:
         # The door's _normalizer_apply: X then the output; a large output goes to the output region.
-        if (words >= OUT_MIN_WORDS and route_out) or 2 * words > _INT32_BOUND:
+        if 2 * words > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        if words >= OUT_MIN_WORDS and route_out:
             return PrepDstArena(0, 0)
         return PrepDstArena(2 * words, words)
     if kind == PREP_KIND_MAXABS:
         # maxabs_apply_plan without its refusal: X, scale_ (when held), the output.
         var dest = words + (d if has_scale else 0)
-        if (maxabs_apply_large(n, d) and route_out) or dest + words > _INT32_BOUND:
+        if dest + words > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        if maxabs_apply_large(n, d) and route_out:
             return PrepDstArena(0, 0)
         return PrepDstArena(dest + words, dest)
     return PrepDstArena(0, 0)

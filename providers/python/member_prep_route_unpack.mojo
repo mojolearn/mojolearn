@@ -71,7 +71,13 @@ def prep_stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, c
     # The doors' fit runs on the process's default mode and the estimator's
     # stateless route (bindings/prep_stateless_native_door.mojo, prep_normalizer_fit_pack.mojo).
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
+    prep_stateless_admit_on(model, fields, kind, stateless_entries(model, mode, context), context, owner)
+
+
+def prep_stateless_admit_on(model: PythonObject, fields: PythonObject, kind: Int, entries: PythonObject,
+    context: PythonObject, mut owner: MemberOwner) raises:
+    # The same admission on the image selection `entries` the caller's door already made for this operation (lane
+    # pyout-w4e-L6: a transform's miss admits on the fitted mode's image, as the door ran it; no second selection).
     var words = List[Float64](length=PREP_STATELESS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(kind)
     # Binarizer: no threshold here (lane pyout-w4e-L6). The door's fit never read it, so a fit with a threshold

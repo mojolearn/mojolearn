@@ -13,13 +13,12 @@ from bindings.native_class_admission_door import class_record, class_admit, clas
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.metrics_native_support_door import metric_warn
-from core.preprocessing_program import prep_program_stage as _stage
-from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_run
 from bindings.parallel_public_result_door import parallel_public_result
 from bindings.prep_entry_cache_unpack import prep_mode_checked
 from providers.python.prep_transform_pyapi_unpack import prep_transform_snapshot
 from providers.python.prep_transform_pyapi_pack import prep_transform_values
 from providers.python.array_metadata_pyapi_door import ArrayPin
+from providers.python.prep_normalizer_public_door import normalizer_member_transform
 from core.shared_slot import SharedSlot
 
 
@@ -207,27 +206,9 @@ def _native_entries(mode: PythonObject, context: PythonObject) raises -> PythonO
     return captured
 
 
-def _normalizer_apply(values: PythonObject, n: Int, d: Int, code: Int,
-                      entries: PythonObject, context: PythonObject) raises -> PythonObject:
-    # Same normalization stage, arena operands, large-output rule and native
-    # transport as the preexisting _transform branch. No model math moves.
-    var words = n * d
-    # TOMBSTONE: MOJOLEARN_XPREP_FAST_OUT_OFF (NOISE: B kept large outputs as host words on a binding with an output region; A/B abn9 NVIDIA L40S, 48 cells 0.91-1.13 arm/base, median 1.00) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_OUT_OFF.patch; record in docs/TOMBSTONES.md.
-    var dev_out = words >= 134217728 and py_get(entries, "x_prep_run_out") is not None
-    var host = words + (0 if dev_out else words)
-    if host + (words if dev_out else 0) > 2147483647:
-        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    var arena = xprep_storage(host, context)
-    var output_store = xprep_storage(words, context) if dev_out else PythonObject(None)
-    var program = List[Int32]()
-    _stage(program, 47, n, 0, n, d, code, host if dev_out else words)
-    var inputs = Python.list(Python.tuple(0, Python.tuple(0, values, PythonObject(None), n, d)))
-    xprep_run(arena, host, 0, output_store, words if dev_out else 0, program^, inputs, entries, context, words if dev_out else 0)
-    var result = xprep_take(output_store[0] if dev_out else arena[0], 0 if dev_out else words, n, d, context["output_context"])
-    _ = values
-    _ = arena^
-    return result
+# Moved (lane pyout-w4e-L6): `_normalizer_apply` (the door's RUN) is the Prep member kind 3's transform
+# now (core/prep_member.mojo `_transform_stateless`, the same stage, layout, large-output rule and transport), called
+# through providers/python/prep_normalizer_public_door.mojo; recoverable at 582ee61be4.
 
 
 def normalizer_transform(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -291,7 +272,7 @@ def normalizer_transform(model: PythonObject, source: PythonObject, context: Pyt
         raise Error("mojolearn: X has " + String(d) + " features, " + name + " was fitted with " + text)
     if norm is missing:
         norm = fields["norm"]
-    var result = _normalizer_apply(values, n, d, _normalizer_norm(norm), entries, context)
+    var result = normalizer_member_transform(model, fields, mode, values, n, d, _normalizer_norm(norm), entries, context)
     _ = values^
     _ = snapshot^
     _ = pin

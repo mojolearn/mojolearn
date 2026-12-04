@@ -41,7 +41,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import PREP_KIND_BINARIZER, PREP_ROUTE_RANGES, PrepDstArena, prep_dst_arena
-from providers.python.member_prep_route_unpack import prep_stateless_admit, prep_stateless_state
+from providers.python.member_prep_route_unpack import prep_stateless_admit_on, prep_stateless_state
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.classical_arrays_door import classical_address
 from core.member_abi import MEMBER_I64
@@ -89,11 +89,17 @@ def _binarizer_x(source: PythonObject, entries: PythonObject, run: PythonObject)
 
 
 def _call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: _BinarizerX, run: PythonObject) raises:
-    """RUN of one member operation over X with the GIL released. The thread's resident scope is read where the door's
-    transport read it (an image with the range runner) and X's object is offered once as the cache's pin (THE PIN
-    RULE, core/member_abi.mojo), as MaxAbsScaler's program route."""
-    call.x = x.x
-    call.row_index = x.row_index
+    prep_stateless_member_call(plan, call, operation, x.x, x.row_index, x.record[1], run)
+
+
+def prep_stateless_member_call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: MemberMatrix,
+    row_index: MemberMatrix, pin_object: PythonObject, run: PythonObject) raises:
+    """RUN of one stateless Prep member operation (Binarizer, Normalizer) over X with the GIL released. The thread's
+    resident scope is read where the door's transport read it (an image with the range runner) and X's object
+    (`pin_object`) is offered once as the cache's pin (THE PIN RULE, core/member_abi.mojo), as MaxAbsScaler's program
+    route."""
+    call.x = x
+    call.row_index = row_index
     call.scope = MEMBER_SCOPE_NONE
     call.pin = 0
     var token = 0
@@ -101,7 +107,7 @@ def _call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: _BinarizerX
         var scope = _scope_word(run)
         if scope >= 0:
             call.scope = scope
-            token = member_pin_take(x.record[1], 1)
+            token = member_pin_take(pin_object, 1)
             call.pin = token
     try:
         with GILReleased(Python()):
@@ -127,20 +133,28 @@ def _plan(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     owner.serving = serving
     owner.plan.family = MEMBER_FAMILY_PREP
     owner.plan.kind = PREP_KIND_BINARIZER
-    prep_stateless_admit(model, fields, PREP_KIND_BINARIZER, run, owner)
+    prep_stateless_admit_on(model, fields, PREP_KIND_BINARIZER, entries, run, owner)
     owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
 
 def _dst(mut call: MemberCall, layout: PrepDstArena, x: _BinarizerX, run: PythonObject) raises -> PythonObject:
-    """The door's arena (`xprep_storage(host)` of its binarizer layout: X, the threshold word, the output, all host
-    words), handed to the member as `dst` under MEMBER_DST_ARENA: it runs there and copies nothing."""
+    return prep_stateless_dst(call, layout, x.rows, x.cols, run)
+
+
+def prep_stateless_dst(mut call: MemberCall, layout: PrepDstArena, rows: Int, cols: Int,
+    run: PythonObject) raises -> PythonObject:
+    """The door's storage for a stateless transform's output (`xprep_storage` of its layout, `prep_dst_arena`):
+    its arena handed to the member as `dst` under MEMBER_DST_ARENA (the member runs there and copies nothing), or,
+    for an output in the image's output region, the door's n x d output store. The PACK takes the output with
+    `xprep_take(storage[0], layout.out, rows, cols, ...)` as the door did."""
     if layout.words == 0:
-        # Past the Int32 bound: the member refuses in the door's words before it touches dst.
-        var none = xprep_storage(1, run)
-        call.dst = MemberMatrix(Int(py=none[1]), x.rows, x.cols)
-        return none
+        # The door's separate output store (a large output with the output region), or past the Int32 bound,
+        # where the member refuses in the door's words before it touches dst (one word then: nothing is written).
+        var store = xprep_storage(1 if layout.out < 0 else rows * cols, run)
+        call.dst = MemberMatrix(Int(py=store[1]), rows, cols)
+        return store
     var arena = xprep_storage(layout.words, run)
     call.dst = MemberMatrix(Int(py=arena[1]), 1, layout.words)
     call.flags |= MEMBER_DST_ARENA

@@ -241,7 +241,8 @@ def maxabs_public_transform(model: PythonObject, fields: PythonObject, source: P
         # and copies nothing; a large output on an image with the output region keeps the door's n x d output store.
         var layout = prep_dst_arena(PREP_KIND_MAXABS, x.rows, x.cols, views[0] != 0, plan.route.flags)
         var call = member_call_of(plan, state)
-        var dst = xprep_storage(layout.words if layout.words > 0 else x.rows * x.cols, run)
+        # (past the Int32 bound, layout.out -1: the member refuses before it touches dst; one word, nothing written)
+        var dst = xprep_storage(layout.words if layout.words > 0 else (1 if layout.out < 0 else x.rows * x.cols), run)
         if layout.words > 0:
             call.dst = MemberMatrix(Int(py=dst[1]), 1, layout.words)
             call.flags |= MEMBER_DST_ARENA
