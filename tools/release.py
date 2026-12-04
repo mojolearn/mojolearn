@@ -826,7 +826,8 @@ CPU_BOX_FLAVORS = "cpu5g,cpu3g,cpu5m,cpu3m"
 #: memory-optimized pod of >= 64 GB: 16 vCPU at RunPod's >= 4 GB per vCPU.
 #: tools/release_linux_build.sh has the same defaults (a test holds them equal).
 CPU_BOX_MERGED_FLAVORS = "cpu5m,cpu3m"
-CPU_BOX_MERGED_VCPU = 16
+CPU_BOX_MERGED_VCPU = 32
+CPU_BOX_MERGED_JOBS = 8
 
 
 def source_layout_env():
@@ -850,7 +851,11 @@ def cpu_box_pod(ctx, amd_small=False):
     layout's memory pod, else the per-binding flavors (32 vCPU; amd_small: the
     gpu-legs route's 16-vCPU gfx942 pod, compute flavors allowed)."""
     if linux_merged(ctx):
-        return ["--vcpu", str(CPU_BOX_MERGED_VCPU), "--flavors", CPU_BOX_MERGED_FLAVORS]
+        # ALL CORES (HARD RULE 2026-11-05; 2026-12-03): 32 vCPU memory pods (256 GiB on cpu5m) run
+        # CPU_BOX_MERGED_JOBS merged compiles at once (a merged compile peaks near 13 GiB, so 8 fit the 128 GiB cpu3m too: tools/release_github_build.py
+        # UNIT_PEAK_GIB), the longest lease runpod_cpu_leg allows; the binding cache resumes a leg the lease cuts.
+        return ["--vcpu", str(CPU_BOX_MERGED_VCPU), "--flavors", CPU_BOX_MERGED_FLAVORS,
+                "--jobs", str(CPU_BOX_MERGED_JOBS), "--lease", "180"]
     if amd_small:
         # 16 vCPU: one set, 8 builds at a time; RunPod had no 32-vCPU CPU pod
         # when this route was first used (0.8.23), and smaller pods stock more.
