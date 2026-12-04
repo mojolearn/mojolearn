@@ -27,8 +27,8 @@
 # Defines read here: none.
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_c_entry import c_entry_args
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_IMPORT, ERR_NOT_IMPLEMENTED
 from bindings.py_balanced import py_get, py_type
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_is_array
@@ -932,30 +932,13 @@ def x_astro_operation(operation: Int, var args: PythonObject, context: PythonObj
     raise Error("RuntimeError: mojolearn.astro: unknown operation " + String(operation))
 
 
-def _python_error(error: Error) -> PyObjectPtr:
-    """The Python exception of a refusal: its class from the message's prefix (bindings/x_image_door.mojo's
-    mapping), ValueError when it names none."""
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-
-
 def x_astro_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_astro_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_astro_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_astro_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_astro_operation(op, call[1], call[2])
         return result.steal_data()
     except error:
-        return _python_error(error)
+        # The family's ladder (bindings/x_image_door.mojo's mapping): these classes, else ValueError.
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED)
