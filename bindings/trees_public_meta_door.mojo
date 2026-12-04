@@ -36,7 +36,6 @@ from bindings.py_admitted_registry import admitted_held_index
 from bindings.admitted_meta_scope_unpack import admitted_held_verify
 from bindings.trees_public_inputs_run import trees_finite_f32
 from core.admitted_refusals import admitted_finite_refuse
-from bindings.admitted_input_run import admitted_finite_entry_refuse
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.family_common_pack import family_call
 from bindings.trees_public_inputs_door import (
@@ -1528,12 +1527,8 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
             var hit = meta_nonfinite_member(String(error))
             if hit[0] >= 0 and hit[0] < len(active.ests):
                 admitted_finite_refuse(1, String(py_type(active.ests[hit[0]]).__name__), hit[1])
-            # A NESTED TESTER'S OWN REFUSAL (wave 4i; failure path only): a nested kind that tests its
-            # rows refused a non-finite X / y in its kernel entry's words; the door's clone set raised
-            # scikit-learn's words in that member's name. Every nested member reads the same X and y and
-            # the nested set raises the first failure in member order, so it is the first member's.
-            if len(active.ests) > 0:
-                admitted_finite_entry_refuse(error, String(py_type(active.ests[0]).__name__))
+            # A nested tester's own entry refusal (wave 4j) arrives here as META_NONFINITE with THE
+            # nested member that refused (core/ensemble_member.mojo `_fit_set`), named above.
             raise error^
         _meta_pins_settle(call, pin, y_pin, w_pin)
         pin = 0

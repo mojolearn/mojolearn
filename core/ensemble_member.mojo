@@ -232,6 +232,7 @@ from bindings.prep_select_run import (
 )
 from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier
 from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type
+from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
@@ -269,7 +270,7 @@ from bindings.msel_split_spec_run import (
 )
 from core.native_archive_scalar_text import archive_float_text
 from core.member_set_run import (
-    MemberSetRun, member_set_fit, member_set_run_release, member_set_first_failure,
+    MemberSetRun, member_set_fit, member_set_fit_at, member_set_run_release, member_set_first_failure,
     MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1923,12 +1924,34 @@ def _note_scope(run: MemberSetRun, call: _CallPtr, offered: List[UInt8]):
             call[].weights_pin_kept = 1
 
 
-def _fit_offered(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr) raises:
-    """`member_set_fit` of an indexed kind's nested set with the caller's scope and pin offered
+def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int) raises:
+    """`member_set_fit` of a nested set. THE NESTED REFUSAL NAME (lane typed-core-L7, wave 4j; failure
+    path only): under the caller's deferred finite test (MEMBER_X_UNTESTED / MEMBER_Y_UNTESTED), a nested
+    kind that tests its own rows and refused a non-finite X / y in its kernel entry's words is raised as
+    `META_NONFINITE` with THAT nested member's index (its set index modulo `stride`, the members per fold
+    or per set; 1 for a unit kind, whose units are clones of its one base), as `_prove_nested_finite`
+    names a scanned block, so the boundary raises scikit-learn's words in that member's name. Any other
+    failure is raised in its own words, unchanged."""
+    var failed_at = -1
+    try:
+        member_set_fit_at(run, failed_at)
+    except error:
+        if failed_at >= 0 and (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
+            var text = String(error)
+            var member = failed_at % max(stride, 1)
+            if admitted_entry_nonfinite(text, "X"):
+                raise Error(String(META_NONFINITE) + String(member) + " X")
+            if admitted_entry_nonfinite(text, "y"):
+                raise Error(String(META_NONFINITE) + String(member) + " y")
+        raise error^
+
+
+def _fit_offered(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, stride: Int) raises:
+    """`_fit_set` of an indexed kind's nested set with the caller's scope and pin offered
     (`_offer_scope`), the answer noted whether the fits returned or raised (THE PIN RULE)."""
     var offered = _offer_scope(slot, run, call)
     try:
-        member_set_fit(run)
+        _fit_set(run, call, stride)
     finally:
         _note_scope(run, call, offered)
 
@@ -2418,7 +2441,7 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
     var run = _set_of_call(slot, call, y_dtype)
     for u in range(m):  # driver-loop: over the voting members (admission into the set, once each)
         _add(slot, run, u, classes, call[].y.data, weights, _draw(call), _draw_count(call))
-    _fit_offered(slot, run, call)
+    _fit_offered(slot, run, call, m)
     slot[].states = List[Int](length=m, fill=0)
     _keep_states(slot, run, 0)
     slot[].classes = classes
@@ -2449,7 +2472,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var full = _set_of(slot, x, n, d, y_dtype)
     for u in range(bases):  # driver-loop: over the stacked members (admission, once each)
         _add(slot, full, u, k, y, weights, 0, 0)
-    member_set_fit(full)
+    _fit_set(full, call, bases)
     _keep_states(slot, full, 0)
     _nested_outputs(slot)
     var counts = _stack_counts(slot, k, every)
@@ -2540,7 +2563,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
             for u in range(bases):  # driver-loop: over the stacked members
                 _add(slot, run, u, classes, target, weights, tr_at[f], tr_n[f])
         try:
-            member_set_fit(run)
+            _fit_set(run, call, bases)
             for v in range(len(run.states)):  # driver-loop: over the wave's units (their fit notices)
                 _take_notices(slot, v % bases, run.plans[v], run.states[v])
             for f in range(f0, f1):  # driver-loop: over the wave's cv folds (test outputs)
@@ -2620,7 +2643,7 @@ def _fit_ovr(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(units):  # driver-loop: over the units (admission into the set, once each)
         var target = y if k == 2 else Int(slot[].targets[u].unsafe_ptr())
         _add(slot, run, u, 2, target, 0, _draw(call), _draw_count(call))
-    _fit_offered(slot, run, call)
+    _fit_offered(slot, run, call, 1)
     slot[].states = List[Int](length=units, fill=0)
     _keep_states(slot, run, 0)
     slot[].classes = k
@@ -4020,7 +4043,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         _add(slot, run, j, counts[j], Int(slot[].targets[j].unsafe_ptr()), weights, _draw(call), _draw_count(call))
         if len(given_cols) > 0:
             run.given_target(Int(given_cols[j].unsafe_ptr()), MEMBER_F64)
-    _fit_offered(slot, run, call)
+    _fit_offered(slot, run, call, 1)
     _ = len(given_cols)  # read through their addresses by the fits above
     slot[].states = List[Int](length=outputs, fill=0)
     _keep_states(slot, run, 0)
