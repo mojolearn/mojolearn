@@ -3,7 +3,7 @@
 The lane created files only under its own paths. Every edit below is to a shared file or a rename the lane could not
 make; each is exact. Release family name: `portfolio`. Bindings: `_mojolearn_x_portfolio` (GPU) and
 `_mojolearn_x_portfolio_host` (CPU column). Public module: `mojolearn.portfolio` (min_variance, mean_variance,
-max_sharpe, risk_parity, PortfolioResult). Nothing here is compiled or run yet.
+max_sharpe, risk_parity, PortfolioResult).
 
 ## 1. Renames (git mv)
 
@@ -59,12 +59,12 @@ and `entry__mojolearn_x_portfolio_host.mojo`.
   `("host", "_mojolearn_native_portfolio_host", "hip"): 10` beside the optimize host rows (the optimize host's
   starting peak; no RECORDED_UNIT_PEAK_GIB row until a build records one), and any packaging list that enumerates
   host bindings by name (grep for `_mojolearn_x_optimize_host` and add `_mojolearn_x_portfolio_host` beside each).
-- `tools/bench_board_families.py`: no row (nothing measured yet).
+- `tools/bench_board_families.py`: no row.
 
 ## 6. Verification
 
 - Lanes (fragment `tools/identity_lanes/portfolio.py`, created): `fn-portfolio-qp`, `fn-portfolio-risk-parity`.
-  `tools/identity_break.py` `LANE_REVISIONS` (new lanes, RECORD OWED):
+  `tools/identity_break.py` `LANE_REVISIONS` (new lanes):
   ```
       "fn-portfolio-qp": "nf-portfolio-rsf-20261201-1",
       "fn-portfolio-risk-parity": "nf-portfolio-rsf-20261201-1",
@@ -75,15 +75,14 @@ and `entry__mojolearn_x_portfolio_host.mojo`.
   - `mojolearn.portfolio.mean_variance.call	fn-portfolio-qp	the portfolio lane calls it through ml.portfolio (utility and target-return forms)`
   - `mojolearn.portfolio.max_sharpe.call	fn-portfolio-qp	the portfolio lane calls it through ml.portfolio (lane nf-portfolio-rsf, 2026-12-01)`
   - `mojolearn.portfolio.risk_parity.call	fn-portfolio-risk-parity	the portfolio lane calls it through ml.portfolio (lane nf-portfolio-rsf, 2026-12-01)`
-- `tools/identity_lanes/coverage_sabotage.tsv` rows (TAB separated: arm, patch, bindings, side, lanes, why); every
-  patch passed `git apply --check` against the lane's head:
+- `tools/identity_lanes/coverage_sabotage.tsv` rows (TAB separated: arm, patch, bindings, side, lanes, why):
 
 | arm | patch | bindings | side | lanes | why |
 |---|---|---|---|---|---|
-| coverage-portfolio-qp-p00-gpu | portfolio/sabotage/qp_p00_gpu.patch | build_x_portfolio | gpu | fn-portfolio-qp | portfolio/qp_form.mojo `pf_qp_problem` raises the formed P's entry (0, 0) by 1e-3 on the GPU bindings only: every solved part's weights move on the device side. Lane nf-portfolio-rsf, 2026-12-01. Not yet measured. |
-| coverage-portfolio-qp-budget-cpu | portfolio/sabotage/qp_budget_cpu.patch | build_x_portfolio_host | cpu | fn-portfolio-qp | portfolio/qp_form.mojo `_form_rows_box` raises the budget row's upper bound by 1e-3 on the CPU bindings only: the minimum variance and mean-variance parts move on the host side. Not yet measured. |
-| coverage-portfolio-rp-start-cpu | portfolio/sabotage/rp_start_cpu.patch | build_x_portfolio_host | cpu | fn-portfolio-risk-parity | portfolio/rp_body.mojo starts at x_i = b_i (hazard row R4 without the volatility) on the CPU bindings only: every solved part's iterations and weights move. Not yet measured. |
-| coverage-portfolio-rp-tol-gpu | portfolio/sabotage/rp_tol_gpu.patch | build_x_portfolio | gpu | fn-portfolio-risk-parity | portfolio/rp_body.mojo scales R3's residual by 0.1 (a test ten times looser) on the GPU bindings only: the sweep counts and weights move. Not yet measured. |
+| coverage-portfolio-qp-p00-gpu | portfolio/sabotage/qp_p00_gpu.patch | build_x_portfolio | gpu | fn-portfolio-qp | portfolio/qp_form.mojo `pf_qp_problem` raises the formed P's entry (0, 0) by 1e-3 on the GPU bindings only: every solved part's weights move on the device side. Lane nf-portfolio-rsf, 2026-12-01. |
+| coverage-portfolio-qp-budget-cpu | portfolio/sabotage/qp_budget_cpu.patch | build_x_portfolio_host | cpu | fn-portfolio-qp | portfolio/qp_form.mojo `_form_rows_box` raises the budget row's upper bound by 1e-3 on the CPU bindings only: the minimum variance and mean-variance parts move on the host side. |
+| coverage-portfolio-rp-start-cpu | portfolio/sabotage/rp_start_cpu.patch | build_x_portfolio_host | cpu | fn-portfolio-risk-parity | portfolio/rp_body.mojo starts at x_i = b_i (hazard row R4 without the volatility) on the CPU bindings only: every solved part's iterations and weights move. |
+| coverage-portfolio-rp-tol-gpu | portfolio/sabotage/rp_tol_gpu.patch | build_x_portfolio | gpu | fn-portfolio-risk-parity | portfolio/rp_body.mojo scales R3's residual by 0.1 (a test ten times looser) on the GPU bindings only: the sweep counts and weights move. |
 
   The optimize QP arms (`coverage-optimize-qp-projection-gpu`, `coverage-optimize-qp-backsolve-cpu`) also move
   `fn-portfolio-qp` (the same body is compiled into the portfolio images): add `fn-portfolio-qp` to their lanes

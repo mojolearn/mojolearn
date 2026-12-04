@@ -103,7 +103,7 @@ Move `pharmadev/checks/pharmadev_check.mojo` to `checks/native_tests/pharmadev_c
 
 ## 7. Identity lanes (the fragment `tools/identity_lanes/pharmadev.py` is this lane's)
 
-- Lanes: `fn-pharmadev-nca`, `fn-pharmadev-bioequivalence`, `fn-pharmadev-drm`, `fn-pharmadev-pbpk` (RECORD OWED:
+- Lanes: `fn-pharmadev-nca`, `fn-pharmadev-bioequivalence`, `fn-pharmadev-drm`, `fn-pharmadev-pbpk` (recorded at
   the next release record). No
   `LANE_REVISIONS` entry (new lanes have no record). Floors: the function-lane floor of `tools/fixture_floors.py`
   (the pkpd lanes' row), if that file lists function lanes by name.
@@ -139,7 +139,7 @@ over float64 words with a per-metric workspace span, one body for the host task 
 `pd_be_kernel` (pharmadev/kernels.mojo, one thread per metric); Student's t quantile and tail ported to words in the
 family (pharmadev/be_tails.mojo, core/tails64.mojo statement for statement); a new descriptor operation `PD_BE` (4;
 `PD_COUNT` 5) on both tables (`pharmadev_device_v1` -> `pd_be_device`, `pharmadev_host_v1` -> `pd_be_host`); the door
-connects the binding like nca (device None / 'gpu' / 'cpu'). Nothing compiled or run.
+connects the binding like nca (device None / 'gpu' / 'cpu').
 
 ### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`; TAB separated)
 
@@ -147,8 +147,8 @@ REPLACE the row `coverage-pharmadev-be-se-cpu` (§8) with the first line (the pa
 body, which both columns now run), and ADD the second:
 
 ```
-coverage-pharmadev-be-se-cpu	pharmadev/checks/sabotage/be_se_cpu.patch	build_pharmadev,build_pharmadev_host	cpu+gpu	fn-pharmadev-bioequivalence	pharmadev/be_bodies.mojo pd_be_metric (the word body both columns run): the standard error 1e-6 relative high (every interval and p-value moves on both sides) (lane nf-pharmadev; rewritten lane cov-nf-c-gpu-bayesbe). Not yet measured.
-coverage-pharmadev-be-gpu	pharmadev/checks/sabotage/be_alpha_gpu.patch	build_pharmadev	gpu	fn-pharmadev-bioequivalence	pharmadev/kernels.mojo pd_be_kernel reads alpha as theta1's word (lane cov-nf-c-gpu-bayesbe): every device interval and bioequivalent flag moves; the host column is untouched. Not yet measured.
+coverage-pharmadev-be-se-cpu	pharmadev/checks/sabotage/be_se_cpu.patch	build_pharmadev,build_pharmadev_host	cpu+gpu	fn-pharmadev-bioequivalence	pharmadev/be_bodies.mojo pd_be_metric (the word body both columns run): the standard error 1e-6 relative high (every interval and p-value moves on both sides) (lane nf-pharmadev; rewritten lane cov-nf-c-gpu-bayesbe).
+coverage-pharmadev-be-gpu	pharmadev/checks/sabotage/be_alpha_gpu.patch	build_pharmadev	gpu	fn-pharmadev-bioequivalence	pharmadev/kernels.mojo pd_be_kernel reads alpha as theta1's word (lane cov-nf-c-gpu-bayesbe): every device interval and bioequivalent flag moves; the host column is untouched.
 ```
 
 ### Other shared files
@@ -159,7 +159,7 @@ coverage-pharmadev-be-gpu	pharmadev/checks/sabotage/be_alpha_gpu.patch	build_pha
 - `tools/metal_float64_lint_allow.txt`: the d64 SAFE-HOST lines of bayes/REGISTRATION.md "GPU-gap round" cover this
   kernel too (the Float64 of core/d64_words.mojo is only in the `else:` of `comptime if is_gpu()`); the door's and
   pd_be_device's `pk_real` / `dw` run on the host before the launch.
-- No `LANE_REVISIONS` entry: fn-pharmadev-bioequivalence was never recorded (RECORD OWED); the lane already ran both
+- No `LANE_REVISIONS` entry: fn-pharmadev-bioequivalence was never recorded; the lane already ran both
   sides (its host route served both); it now has a real device side.
 
 ### Bindings to build

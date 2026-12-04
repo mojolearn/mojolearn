@@ -46,10 +46,6 @@ qualification requires those records to match, in addition to each native
 check passing. The older `ordered_boosting_check.mojo` remains a separate
 fold-axis wiring check.
 
-AMD MI325X and NVIDIA RTX 4090 pass this native gate at `6dd44ac5`, with
-all 130 ordered records matching by bits. Weighted CTR checks also pass.
-See the [comparison](../bench/results/resume/2026-09-06-ordered-mamba-knn/cross-device-continued.json).
-
 ## Python source entry
 
 `mojolearn.ensemble.OrderedRMSE` exposes the same bounded native trainer:
@@ -75,13 +71,9 @@ computed: those attributes are `None`.
 
 The binding requires a rebuilt GBDT extension exporting
 `gbdt_fit_ordered_rmse`; older binaries fail with an explicit upgrade/build
-message. Frozen source `eb835021` now passes the real installed Python gate
-on AMD/NVIDIA in all three modes, with the complete IDENTICAL model and
-72 prediction cells matching; see the [installed lane record](../bench/results/resume/2026-09-06-installed-gap-closure/installed-lane-comparison.json).
-The full NVIDIA candidate still fails unrelated sequence jobs and is not
-release-qualified. `test_ordered_rmse_surface.py`
+message. `test_ordered_rmse_surface.py`
 checks buffer order, parameter forwarding and refusals without native work;
-the real installed GPU record covers fit/predict/save/load separately. As with the other estimators, `numeric_mode` selects a compiled
+the installed GPU gate below covers fit/predict/save/load. As with the other estimators, `numeric_mode` selects a compiled
 arithmetic tier; it does not enable general CatBoost feature parity.
 
 `tools/ordered_rmse_surface_check.py` is the real installed native gate (also
@@ -91,9 +83,7 @@ and requires repeat model/prediction identity in pinned modes. It reads mode
 and vendor from the actual binary and emits complete model text and prediction
 bits as `ORDERED_PYTHON_JSON`; AMD/NVIDIA IDENTICAL records must be compared
 separately. The controller sets `MOJOLEARN_NUMERIC_MODE` and CPU limits before
-launching it. Follow-up `29a8c848` persists the effective numeric mode in saved
-models and restores it before binding, even with a changed process default.
-Old files without the optional mode field keep the historical default behavior;
-select their intended tier explicitly. The updated gate removes the manual
-mode reset and passes all three modes in a separate NVIDIA wrapper overlay.
-That wrapper follow-up still needs refreshed AMD/Apple and final-wheel qualification.
+launching it. Saved models persist the effective numeric mode and restore it
+before binding, even with a changed process default. Old files without the
+optional mode field keep the historical default behavior; select their intended
+tier explicitly.

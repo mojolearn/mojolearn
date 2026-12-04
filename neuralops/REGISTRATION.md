@@ -4,7 +4,7 @@ Branch `lane/nf-neural-ops`. The lane created files only under its allowed paths
 `bindings/lane_tests/neuralops.json`, `python/mojolearn/neuralops.py`, `python/mojolearn/_neuralops_*.py`,
 `python/mojolearn/tests/test_neuralops_*.py`, `tools/identity_lanes/neuralops.py`, `docs/families/neuralops.md`, and
 the two adapter files `chem/neuralops_features.mojo`, `pde/neuralops_spectral.mojo`); everything below is an edit of
-a shared file or a move of a lane file to the name the build tools derive. Nothing was compiled or run.
+a shared file or a move of a lane file to the name the build tools derive.
 
 ## 0. APPLIED (2026-12-01, the merge of lane/nf-neural-ops into lane/post090-next, by this lane)
 

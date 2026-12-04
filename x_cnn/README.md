@@ -72,8 +72,7 @@ Dropout2d, BasicBlock, CNNClassifier, GCNConv, SAGEConv.
   separate launches store (`relu_val`, `maxpool_bwd_val`, `relu_bwd_val`),
   so every stored word is the one they stored; on Apple IDENTICAL the
   weight and bias gradients take the plans the M4 forced-plan sweep
-  measured fastest (tools/apple_speed_cnn/gemm_plans.mojo, every plan
-  bit-equal); `res_alloc` no longer waits (the fill is ordered before every
+  measured fastest (tools/apple_speed_cnn/gemm_plans.mojo); `res_alloc` no longer waits (the fill is ordered before every
   use, `res_free` waits). Index arithmetic, fusion and execution plans only.
 - Seams and their DEVIATIONs (IDENTITY_PATHS.md rows 170-179):
   5700 col2im gather order, 5701 weight gradient on the pinned GEMM,

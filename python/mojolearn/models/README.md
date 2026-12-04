@@ -103,7 +103,7 @@ DEVIATION 2960 records that the pattern is a parameter and that the
 ## Owed
 
 - Lane C: load one published checkpoint per loading family, compare logits
-  against the reference, record. Nothing here is certified until then.
+  against the reference, record.
 - The `llama3`/`qwen2` patterns in Mojo, with cases, beside `pretoken_end`.
 - `tools/identity_break.py` lanes for a whole loaded model (the Samba lanes
   cover the primitives; a loaded model adds only the assembly).

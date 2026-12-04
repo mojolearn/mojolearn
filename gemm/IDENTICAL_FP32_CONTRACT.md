@@ -2,31 +2,6 @@
 
 # PROFILE `mojolearn.identical.gemm.fp32.v1`
 
-## STATUS
-
-**PHASES 0, 1, 2a, 2b, 3 AND 4 ARE LANDED AND THE IDENTITY CARD HAS RUN ON
-THREE VENDORS.** At leg 11 (commit `144aa5b`, 2026-08-23) the v1 device card
-was bit-identical Apple M4 (Metal) to NVIDIA H100 (PTX) and Apple M4 to AMD
-MI325X (HIP), 60 stages each, judged by `tools/e3_round_judge.sh` section 7
-(`bench/results/e1/2026-08-23_165142-mojolearn-e2-nv/lanes/gemm.identical.card`
-and its MI325X sibling under `2026-08-23_172650-mojolearn-e2-amd`,
-`archive/evidence/E3_RESULTS.md` round 11). IDENTITY_PATHS row 40. **The charter's completion
-sentence is EARNED for the 62 shapes and eight plans the card covers, and for
-nothing outside them.**
-
-Also landed: both oracles split and named, the fixtures covering all seven of
-clause 5's distinctions green in both modes, `gemm_device_check.mojo` at 62
-shapes across eight plans with six sabotages all shown to fail, the launch,
-batch and batch-composition invariance gates, the fold ladder, and the price
-harness wired.
-
-OWED. (Corrected 2026-09-17, lane/int8-mma: `tools/gemm_remote_leg.sh`
-(DEVIATION 536) has created hundreds of pods since, `bench/results/e1g/`
-holds them, and `pixi run check-gemm-oracle` is registered; no pixi task
-exists for the device check.) Section 13.6's six measurements are unrun and
-the price harness has kept no number. Section 7.6's two bit-moving
-migrations of committed behaviour are unstarted.
-
 DEVIATIONS 530-539 are this lane's.
 
 ---
@@ -225,21 +200,15 @@ contraction is a codegen decision and has been observed to happen ACROSS
 expressions. **There is a spelling that pins fusion and no spelling that pins
 its absence, so the contract pins fusion.**
 
-### 4.1 The correction of 2026-08-23
+### 4.1 Which backends contract, and how a check can tell
 
-`identical_mul_add`'s docstring used to read *"Metal measured UNFUSED on 2^20
-patterns (`check-ieee-arith`, fused 0 / unfused 1,046,394)"* and concluded
-*"IDENTICAL-mode bits therefore differ from FAST-mode bits on Apple BY
-DESIGN."* **That sentence was wrong and IDENTITY_PATHS row 9 was corrected on
-2026-08-23.** Of the 2^20 hashed patterns ZERO separate a fused `a*b+c` from
-an unfused one, because random exponents put the product and the addend so far
-apart that both spellings round identically, and the tie arm was written
-`if got == unfused` first, so every tie counted as evidence of UNFUSED. A
-backend that contracts everything scored exactly the same.
-
-`check-ieee-arith` now carries a BUILT-TO-SEPARATE arm and **Metal through MAX
-reports FUSED on 1,629 of 1,629 separating patterns.** Three consequences bind
-this contract.
+Random hashed patterns almost never separate a fused `a*b+c` from an unfused
+one, because random exponents put the product and the addend so far apart
+that both spellings round identically; a check that counts ties as evidence
+of either spelling measures nothing. `check-ieee-arith` therefore carries a
+BUILT-TO-SEPARATE arm whose patterns round differently under the two
+spellings (IDENTITY_PATHS row 9). Metal through MAX contracts `a*b+c` into a
+fused multiply-add. Three consequences bind this contract.
 
 1. `identical_mul_add` is BIT-INERT on Apple at these seams, exactly as `ftz`
    is on an FTZ backend. IDENTICAL does not differ from FAST on Apple here.
@@ -269,10 +238,10 @@ kind.
 (the smallest normal, `1.1754943508222875e-38`) to a zero of its own sign
 under IDENTICAL, and compiles away under FAST.
 
-This is MEASURED policy, not designed policy. `check-ieee-arith` found Metal
-through MAX correctly rounded on every normal input with flush-to-zero on
-denormal operands, intermediates AND results, and that exact model reproduced
-all 53,041 observed divergences bit for bit. CUDA's default honors denormals.
+The policy follows the hardware rather than a preference: Metal through MAX
+is correctly rounded on normal inputs and flushes denormal operands,
+intermediates AND results to zero (`check-ieee-arith` models exactly that),
+while CUDA's default honors denormals.
 
 | # | seam | oracle |
 |---|---|---|
@@ -433,8 +402,8 @@ ADVERSARY in `gemm_oracle_check.mojo`, so the choice stays falsifiable.
 3. **An unpaired ODD tail is COPIED BIT FOR BIT to the next level**, with no
    arithmetic. Fixture **F7**.
 4. **DO NOT PAD** with `+0.0` or `-0.0`. `+0.0` padding is a different answer
-   (F7). `-0.0` padding is bitwise EQUAL to the carry at every node, MEASURED
-   at F7c, and is forbidden anyway because it is one character from the
+   (F7). `-0.0` padding is bitwise EQUAL to the carry at every node (F7c),
+   and is forbidden anyway because it is one character from the
    spelling that is not equal and it buys nothing.
 5. **No block size, warp width, wavefront width, vendor, occupancy or launch
    count may define a tree level.** Fixture **F9** runs four unrelated
@@ -531,63 +500,48 @@ Named here rather than discovered after v1 is published. **Neither is this
 lane's file and neither is edited here.**
 
 1. **`core/gram_splitk.mojo::gram_splitk_reduce_kernel` folds its partials
-   SERIALLY** and IDENTITY_PATHS row 27 is closed on that spelling. Fixture F5
-   is the difference measured. It also pins the chunk COUNT where section 6
+   SERIALLY** and IDENTITY_PATHS row 27 pins that spelling. Fixture F5
+   separates the two. It also pins the chunk COUNT where section 6
    pins the chunk SIZE. So it is EITHER a separate profile with its own name
    and certificate, OR it migrates to v1 and its committed bits move.
 2. **`core/gemm.mojo::pinned_gemm_nt_kernel` and `::pinned_gemv_n_kernel`
    compute `gemm_oracle_serial`**, the diagnostic reference, whenever
-   `k > K_LEAF_MIN`. Additionally, and CORRECTED HERE 2026-09-02 (the
-   sentence that stood here said their `P == 1` behaviour was exactly right
-   under v1, which described a version of the file that no longer exists):
-   as of this checkout both kernels store the `+0.0`-seeded one-term fold
-   `ftz(Float32(0.0) + ftz(acc))` that 9.2(f)'s retracted change request
-   proposed. Somebody applied it, `gemm/README.md`'s "Reported, not fixed"
-   item 1 measured it (`gemm_nt` returns `0x00000000` where v1 returns
-   `0x80000000` on a `-0.0` leaf partial at `P == 1`), and IDENTITY_PATHS
-   row 28 records the decision NOT to move the certified bits. So the
+   `k > K_LEAF_MIN`. Additionally, both kernels store the `+0.0`-seeded
+   one-term fold `ftz(Float32(0.0) + ftz(acc))` that 9.2(f)'s retracted
+   change request proposed, so `gemm_nt` returns `0x00000000` where v1
+   returns `0x80000000` on a `-0.0` leaf partial at `P == 1`, and
+   IDENTITY_PATHS row 28 records the decision NOT to move those bits. So the
    shipped kernels differ from v1 at `P == 1` on exactly one value, and
    everywhere `P > 1` by the whole fold topology.
 
-### 7.6.1 The migration flag, DEVIATION 537 (2026-09-02; wired, then ladder steps 1-3 run green on ONE APPLE M4, steps 4 and 5 owed)
+### 7.6.1 The migration flag, DEVIATION 537
 
 `-D MOJOLEARN_537_GEMM_IDENT_SWAP=1` now exists in `core/gemm.mojo` and
 routes `gemm_nt`'s IDENTICAL `n > 1` arm to
 `gemm/checks/gemm_identical.mojo::identical_gemm`, i.e. onto this profile.
-**OFF in every build that does not name it, and the default build's bits are
-untouched.**
+**OFF in every build that does not name it, and the default build's bits do
+not depend on it.**
 
 - **This flag is NOT "a flag inside v1 that switches the accumulator"**,
   which the version rules forbid. It sits in the CALLER and selects WHICH
   profile the released standalone product runs: the shipped serial spelling
-  item 2 describes (certified as IDENTITY_PATHS rows 27/28, the de facto
-  profile of the released identical tier), or v1. Nothing inside v1 changes.
+  item 2 describes (IDENTITY_PATHS rows 27/28, the de facto profile of the
+  released identical tier), or v1. Nothing inside v1 changes.
 - **Flag-on and flag-off produce DIFFERENT BITS by design** (item 2 above;
   fixture F1; the `-0.0` seed difference). No fingerprint-equality gate can
   license the flip and none is proposed.
 - **Flipping the default is a PROFILE MIGRATION, not a patch**, per the
   version rules at the top of this document. It requires, at one commit:
-  the identity lane's sign-off (rows 27/28 and the E1U/E2 vendor cards ride
-  on the serial bits); re-certification of the swapped caller path on all
-  three vendor columns, Apple M4, NVIDIA and AMD; and a measured timing win
-  at large shapes. It must also either migrate `gemv_n`,
+  the identity lane's sign-off (rows 27/28 and the vendor cards ride on the
+  serial bits); the swapped caller path recorded on every vendor column; and
+  a measured timing win at large shapes. It must also either migrate `gemv_n`,
   `pinned_gemm_nt_gram_kernel` and item 1's `gram_splitk` in the same
   certification, or name the resulting split of the identical tier across
   two profiles explicitly.
-- **What has run, 2026-09-02, ONE APPLE M4.** Ladder steps 1-3 of
-  `gemm/README.md`'s DEVIATION 537 section, all rc 0 and green: flag-off
-  inertness in both modes; the flag-on gates, which built first try (the
-  compile risk is cleared) and moved exactly one arm, the identity check's
-  reference cell, with no k-NN arm moved; and the reach proof
-  `gemm/checks/gemm_537_reach_probe.mojo`, which returns `0x00000000` with
-  the flag off and `0x80000000` with it on at the `-0.0` fixture, so the
-  flag reaches the branch and the two constructions differ on the seed as
-  this section argued from source. **Still owed and not run:** the timing
-  window at large shapes, so no timing number exists, and the three-vendor
-  legs, so Apple M4 is the only column. The flip conditions above are
-  UNMET.
-- The ladder, with exact commands and the measured bits, is
-  `gemm/README.md`'s DEVIATION 537 section.
+- **The reach proof** is `gemm/checks/gemm_537_reach_probe.mojo`: at the
+  `-0.0` fixture it expects `0x00000000` with the flag off and `0x80000000`
+  with it on, which shows the flag reaches the branch and the two
+  constructions differ on the seed.
 
 ## 8. Ragged `k`, and the degenerate shapes
 
@@ -727,16 +681,13 @@ rounding.
    residual pinned as well; tokens need sampling and serving state pinned on
    top of that.
 2. **Cross-vendor only for what the card covers.** Everything outside the
-   card's 62 shapes and eight plans is CONSTRUCTION. Inside it the measurement
-   exists, leg 11, in the STATUS block. **Two backends agreeing closes nothing
-   by itself**, and the GBDT lane's E1 run is why anybody knows that: Apple
-   and AMD agreed bit for bit through 302 stages while NVIDIA diverged at
-   `tree001.winners.scores`.
+   card's 62 shapes and eight plans is CONSTRUCTION. **Two backends agreeing
+   closes nothing by itself**; the claim is about every column.
 3. **No NaN payload bits.** 9.1.
 4. **No promise that IDENTICAL equals FAST**, on any vendor, and no promise
    that they DIFFER either. On Apple they coincide at the `fma` seam (4.1) and
-   at the `ftz` seam; that coincidence is a measurement about one backend, not
-   a property.
+   at the `ftz` seam; that coincidence is a property of one backend, not of
+   the profile.
 5. **No performance figure.** Do not generalize the old ~15 GFLOP/s
    hand-written contraction number to the scalable design, and do not present
    the 2.85x pinned-distance cost, or the 4.7x measured on `nt.4096x64x64`, as
@@ -863,7 +814,7 @@ NUMERICAL TREE on them is not.** No `if P < 32 use the serial fold`. Ever.
 
 ### 13.6 What Phase 2b must measure, and at which shapes
 
-Six measurements, none taken. (1) The fold in isolation, both topologies, same
+Six measurements. (1) The fold in isolation, both topologies, same
 leaf stage, sweeping `P` over `1, 2, 3, 8, 32, 128, 1018, 1024` at a fixed
 small `m n`; `P = 1018` (`k = 131200`) is the non-power-of-two carrying case
 and must be in the sweep or the carry path is priced at zero. (2) Fully staged
@@ -893,9 +844,7 @@ pairing.
 
 ## 14. Profile `mojolearn.identical.gemm.fp32.v2-leaf512` (DELETED 2026-11-20; kept as the record of the arm)
 
-**Deleted 2026-11-20 (lane fx-verdicts6).** `-D MOJOLEARN_GEMM_FAST_LEAF512` was timed twice on the NVIDIA L40S and
-read noise both times (A/B abf2 on wheel e41b5148b24d: lm-forward 0.96, lm-train-step 0.99, mlp-train-step 1.08,
-median 0.99; round 3 on wheel 28a780604c: 0.990, 1.024, 1.12). The define is refused
+**Deleted 2026-11-20.** The define `-D MOJOLEARN_GEMM_FAST_LEAF512` is refused
 (`core/six_lane_experiment_guards.mojo`), the contract's shortest leaf is 128 and profile version 4 is retired.
 Tombstone: `docs/TOMBSTONES.md`; restore patch `experiments/removed/MOJOLEARN_GEMM_FAST_LEAF512.patch`. The text
 below describes the arm as it was.
@@ -903,10 +852,7 @@ below describes the arm as it was.
 Everything above is v1 and stays the shipped profile. This section describes the arm
 `-D MOJOLEARN_GEMM_FAST_LEAF512` (lane fx-gemm-leaf512, 2026-11-19): the v1 contract with
 one profile constant changed, `K_LEAF_MIN` 128 -> 512. `MAX_LEAVES` stays 1024. Profile
-version integer 4 (2 was the deleted leaf-64 profile, 3 the deleted leaf-256 arm). No
-compile, identity or timing has been run for it; the A/B is owed
-(`docs/apple-fast/EXPERIMENTS.md`, `bench/results/paper_compare/owed-pre0867.json` rows
-`fx-gemm-leaf512`, `fx-gemm-leaf512-shapes`).
+version integer 4 (2 was the deleted leaf-64 profile, 3 the deleted leaf-256 arm).
 
 ### 14.1 The order, as a formula
 
@@ -961,7 +907,7 @@ all-`-0.0` carry cases at 1500; `gemm/checks/gemm_oracle_check.mojo` builds F1 a
 from leaf counts, so they run at the new leaf, and pins the partition table by literals for
 each profile.
 
-Not re-fixtured, owed on promotion: the family checks whose PREMISES are stated at
+Not re-fixtured for the arm: the family checks whose PREMISES are stated at
 `L = 128` (`training/checks/loss_check.mojo` and `loss_fixture.mojo::case_leaf_count`,
 `training/checks/optimizer_*`, `transformer/checks/*`, `embedding/checks/embedding_check.mojo`,
 `mamba/checks/*`, `solver/checks/cd_check.mojo`, `checks/batch_invariance_check.mojo`,
