@@ -7,7 +7,8 @@ TestSuite entry is bayes/checks/bayes_check.mojo. No external oracle: closed for
     the models      each log density and gradient at a hand-worked point (the values in the comments)
     the schedule    Stan's windows for 1000 and 100 warmup iterations (ends 99, 149, 249, 449, 949; and 89)
     the samplers    NUTS, HMC and random-walk Metropolis on a correlated 2-D Gaussian (mean (1, -1), variances 1
-                    and 2, covariance 0.5): the draws' moments within Monte Carlo bounds; every chain's status 0
+                    and 2, covariance 0.5): the draws' moments within Monte Carlo bounds (HMC's on a fixed step
+                    whose leapfrog angles are known; the adapted HMC run on its acceptance); every chain's status 0
     the columns     on a GPU build, every output word of the device column equals the host column's (draws, extra
                     fields, last state), for every sampler and every model
 """
@@ -134,8 +135,10 @@ struct Outputs(Movable):
 
 
 def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p: Int, intercept: Bool,
-             chains: Int, warmup: Int, samples: Int, seed: Int, device: Bool) raises -> Outputs:
-    """One request as the door writes it (bindings/bayes_mcmc_door.mojo), run on the host or device column."""
+             chains: Int, warmup: Int, samples: Int, seed: Int, device: Bool, eps0: Float32 = 1.0,
+             adapt: Bool = True) raises -> Outputs:
+    """One request as the door writes it (bindings/bayes_mcmc_door.mojo), run on the host or device column. `eps0`
+    is step_size; `adapt` False turns off both the step-size and the mass-matrix adaptation."""
     var d = model_dim(kind, n, p, intercept)
     var depth = 8 if algo == ALGO_NUTS else 0
     var q = McmcRequest()
@@ -155,9 +158,9 @@ def run_case(algo: Int, kind: Int, a: List[Float32], b: List[Float32], n: Int, p
     q.plan[PL_KEPT] = Int64(samples)
     q.plan[PL_SEED_LO] = Int64(seed & 0xFFFFFFFF)
     q.plan[PL_SEED_HI] = Int64(0)
-    q.plan[PL_EPS0] = word_of(Float32(1.0))
-    q.plan[PL_ADAPT_STEP] = Int64(0) if algo == ALGO_RWM else Int64(1)
-    q.plan[PL_ADAPT_MASS] = Int64(0) if algo == ALGO_RWM else Int64(1)
+    q.plan[PL_EPS0] = word_of(eps0)
+    q.plan[PL_ADAPT_STEP] = Int64(0) if algo == ALGO_RWM or not adapt else Int64(1)
+    q.plan[PL_ADAPT_MASS] = Int64(0) if algo == ALGO_RWM or not adapt else Int64(1)
     q.plan[PL_TARGET] = word_of(Float32(0.8))
     q.plan[PL_DEPTH] = Int64(depth)
     q.plan[PL_NSTEPS] = Int64(10) if algo == ALGO_HMC else Int64(0)
@@ -254,8 +257,28 @@ def check_samplers() raises:
     var cov: List[Float32] = [1.0, 0.5, 0.5, 2.0]
     var nuts = run_case(ALGO_NUTS, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 11, False)
     _gauss_moments(nuts, "nuts", 0.15, 0.2)
+    # HMC with a fixed leapfrog count is not ergodic when the count turns an eigen-direction of the (whitened)
+    # target by a multiple of pi: x' = +-x whatever the momentum (fix-native-rest, 2026-12-04). NumPyro's HMC, the
+    # reference, draws no jitter, so neither does the product. The adapted run below reached such a step (its
+    # draws were (0.84, 1.61, 0.27) on every run): the moments are checked on a step whose per-iteration angles
+    # are known, and the adapted run on what adaptation guarantees. Unit mass, eps 0.15, 10 steps: the covariance's
+    # eigenvalues are (3 +- sqrt(2)) / 2, omega = 0.673 and 1.123, the leapfrog angle 2 asin(omega eps / 2) per
+    # step, 1.01 and 1.69 rad per iteration (sin 0.85 and 0.99: far from 0 and pi).
+    var hmc_fixed = run_case(ALGO_HMC, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 12, False, 0.15, False)
+    _gauss_moments(hmc_fixed, "hmc (eps 0.15, unit mass)", 0.15, 0.2)
     var hmc = run_case(ALGO_HMC, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 500, 12, False)
-    _gauss_moments(hmc, "hmc", 0.15, 0.2)
+    var acc = 0.0
+    for i in range(len(hmc.ef[0])):
+        acc += Float64(hmc.ef[0][i])
+    acc /= Float64(len(hmc.ef[0]))
+    var steps = String("")
+    for c in range(len(hmc.step)):
+        require(hmc.step[c] > Float32(0.0) and hmc.step[c] < Float32(10.0), "hmc: adapted step " + String(hmc.step[c]))
+        steps += String(hmc.step[c]) + " "
+    print("hmc adapted: steps " + steps + "inverse mass (" + String(hmc.invm[0]) + ", " + String(hmc.invm[1])
+          + ") mean acceptance " + String(acc))
+    # dual averaging aims the warmup's acceptance at 0.8; the sampling step exp(x_bar) lands near it
+    require(acc > 0.6 and acc < 0.97, "hmc: mean acceptance " + String(acc) + " after adaptation to 0.8")
     var rwm = run_case(ALGO_RWM, MODEL_MVN, loc, cov, 0, 2, False, 8, 300, 2000, 13, False)
     _gauss_moments(rwm, "rwm", 0.25, 0.35)
     # the NUTS tree depth stays within its bound; HMC takes its fixed 10 steps

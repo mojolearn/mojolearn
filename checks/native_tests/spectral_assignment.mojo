@@ -44,6 +44,20 @@ def assigned(fitter: SpectralDriver, assignment: SpectralAssignmentDriver,
         # Same default numerical fit and assignment settings as the original
         # SpectralClustering calls in test_x_cluster_twice's embedded child.
         fit(fitter,values,180,3,0,3,3,10,1,False,SpectralStateView(0,0,0,0),labels,embedding)
+        # fix-native-rest, 2026-12-04: the run printed only the failed requirement. One line per fixture says
+        # whether the embedding separates the three components (each block of 60 rows has its own mean in some
+        # column, the eigensolver's part) or the assignment does not (method's part): the fit's own labels of
+        # rows 0, 60 and 120, then each embedding column's mean over each block (rows read row-major, 3 columns)
+        var diag = ("assignment method " + String(method) + ": fit labels " + String(labels[1]) + " "
+            + String(labels[61]) + " " + String(labels[121]))
+        for c in range(3):
+            diag += " | column " + String(c) + " block means"
+            for b in range(3):
+                var acc = Float64(0.0)
+                for r in range(60):
+                    acc += Float64(embedding[1 + (b * 60 + r) * 3 + c])
+                diag += " " + String(acc / 60.0)
+        print(diag)
         assignment.assign(SpectralAssignmentRequest(Int(embedding.unsafe_ptr()+1),180*3,
             180,3,method,1,30,20),output)
         require(len(output.storage) == 1,"Spectral assignment returns one native owned result")
@@ -64,7 +78,8 @@ def assigned(fitter: SpectralDriver, assignment: SpectralAssignmentDriver,
 def partition(labels: List[Int32]) raises:
     require(len(labels) == 180,"Original assignment label count")
     require(labels[0] != labels[60] and labels[0] != labels[120] and labels[60] != labels[120],
-        "Independent neighbor graph components receive distinct labels")
+        "Independent neighbor graph components receive distinct labels (rows 0, 60, 120: " + String(labels[0])
+        + " " + String(labels[60]) + " " + String(labels[120]) + ")")
     var failures = List[Int](length=180,fill=0)
     var fp = failures.unsafe_ptr()
     var lp = labels.unsafe_ptr()

@@ -338,8 +338,19 @@ def test_lag_and_bioavailability_against_the_closed_form() raises:
     require(dg[DG_PRED] == Float32(0.0), "nothing before the lagged dose")
 
 
+def _early_lag(method: Int) -> NlmeSettings:
+    """`_oral_dose_settings` with ALAG1 0.1 (fix-native-rest, 2026-12-04): the OFV is differentiable only where no
+    observation sits at a subject's lag time. With ALAG1 0.4 and the eta's sd 0.2 the 0.5 h observation falls
+    before the lag at eta_ALAG > log 1.25 (1.1 sd): its prediction is 0, the proportional residual variance 0, so
+    l(eta) has a kink there and eta-hat can sit on it; the FOCEI gradient (39.57) and the central differences
+    (35.97) then measure different one-sided slopes. At 0.1 the lag reaches 0.5 h only at eta = log 5, 8 sd out."""
+    var st = _oral_dose_settings(method, ERROR_PROPORTIONAL)
+    st.theta[3] = 0.1
+    return st^
+
+
 def test_lag_and_bioavailability_gradients() raises:
-    var truth = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    var truth = nlme_request(_early_lag(METHOD_FOCEI))
     var pop = _oral_population(12)
     var sim = NlmeHost[MKX](truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), truth.sh.q,
                             truth.sh.p)
@@ -347,7 +358,7 @@ def test_lag_and_bioavailability_gradients() raises:
     var methods: List[Int] = [METHOD_FOCEI]
     methods.append(METHOD_LAPLACE)
     for method in methods:
-        var req = nlme_request(_oral_dose_settings(method, ERROR_PROPORTIONAL))
+        var req = nlme_request(_early_lag(method))
         var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, True), req.sh.q,
                                req.sh.p)
         gradient_case(be, req, 1e-2, 5e-2, "ALAG1 and F1, method " + String(method))

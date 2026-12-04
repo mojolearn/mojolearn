@@ -160,19 +160,34 @@ def test_complete_data_derivatives() raises:
         require((base[0] - base[0]) == Float32(0.0), "the complete-data objective is not finite")
         var dummy = List[Float32](length=1, fill=Float32(0.0))
         for i in range(p):
+            # fix-native-rest, 2026-12-04: Richardson's extrapolation of the central differences at step and step / 2
+            # (error O(step^4)). One step's O(step^2) error was 5 percent on the linear covariate THETA phi[3]:
+            # V (1 + theta (WT - 60)) has derivatives of order (WT - 60)^k in theta, so a step of 0.01 (the
+            # value itself) moved V by up to 40 percent (unit 1, d2L/dphi[3]dphi[8]: 17.95 exact, 18.91 differences)
             var up = phi.copy()
             var dn = phi.copy()
+            var up2 = phi.copy()
+            var dn2 = phi.copy()
             up[i] = up[i] + step
             dn[i] = dn[i] - step
+            up2[i] = up2[i] + Float64(0.5) * step
+            dn2[i] = dn2[i] - Float64(0.5) * step
             var ru = _derivs(sb, up, u, False, dummy)
             var rd = _derivs(sb, dn, u, False, dummy)
+            var ru2 = _derivs(sb, up2, u, False, dummy)
+            var rd2 = _derivs(sb, dn2, u, False, dummy)
+            # the steps as float32 words carry them (phi is handed over in float32)
+            var hs = Float64(Float32(up[i])) - Float64(Float32(dn[i]))
+            var hs2 = Float64(Float32(up2[i])) - Float64(Float32(dn2[i]))
             var g = Float64(base[1 + i])
-            var fd = (Float64(ru[0]) - Float64(rd[0])) / (Float64(2.0) * step)
+            var fd = (Float64(4.0) * (Float64(ru2[0]) - Float64(rd2[0])) / hs2
+                      - (Float64(ru[0]) - Float64(rd[0])) / hs) / Float64(3.0)
             require(abs(fd - g) <= 5e-2 * max(Float64(1.0), abs(g)),
                     "unit " + String(u) + ": dL/dphi[" + String(i) + "] exact " + String(g) + ", differences " + String(fd))
             for j in range(p):
                 var h = Float64(2.0) * (Float64(hess[i * p + j]) + Float64(0.25) * g * Float64(base[1 + j]))
-                var fdh = (Float64(ru[1 + j]) - Float64(rd[1 + j])) / (Float64(2.0) * step)
+                var fdh = (Float64(4.0) * (Float64(ru2[1 + j]) - Float64(rd2[1 + j])) / hs2
+                           - (Float64(ru[1 + j]) - Float64(rd[1 + j])) / hs) / Float64(3.0)
                 require(abs(fdh - h) <= 5e-2 * max(Float64(1.0), abs(h)),
                         "unit " + String(u) + ": d2L/dphi[" + String(i) + "]dphi[" + String(j) + "] exact " + String(h)
                         + ", differences " + String(fdh))
