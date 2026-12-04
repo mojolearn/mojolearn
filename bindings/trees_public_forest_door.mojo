@@ -100,7 +100,7 @@ from core.forest_fit_request import (
 )
 from core.entry_table import EntryRef
 from core.forest_calls import (
-    ForestExport, xf_ref, xf_caps, xf_dt_default_bins, xf_export_sizes, xf_export_into,
+    ForestExport, xf_ref, xf_caps, xf_export_sizes, xf_export_into,
     xf_export_verify, xf_export_release, xf_snapshot_release,
 )
 from bindings.trees_keys_unpack import trees_keys
@@ -661,17 +661,6 @@ def _launch_on(key: EntryRef, fit: ForestFit, x: AdmittedXView, args: ForestFitA
 
 # TOMBSTONE: forest_export (the export of a fit a Python entry returned as a descriptor) / _rf_params / _max_features_fraction (the 16-slot Python list of an RF fit and its fraction read; the boost door's session and AdaBoost member fits were their last callers and now build the typed request, `forest_fit_request`, and call XF_FIT_SESSION / XF_FIT_ADA_ROUND) deleted 2026-11-21 by lane dw-trees-boost; code recoverable at cc2c81eb61.
 # Restore: git apply experiments/removed/dead_entries_rf_session_ada_calls.patch
-
-
-def _dt_tier_bins(fields: PythonObject, rf: PythonObject) raises -> PythonObject:
-    """`_expansion_trees._dt_tier_bins`: the tree's own n_bins, or for
-    n_bins=None its binding's `rf_dt_default_bins` (128 without one)."""
-    var nk = trees_keys()
-    var bins = py_get(fields, nk[].k_n_bins)
-    if bins is not None:
-        return _int(bins)
-    # XF_DT_DEFAULT_BINS: the image's bin count (128 in one without its own)
-    return PythonObject(xf_dt_default_bins(forest_key(rf)))
 
 
 def _note(first: String, text: String) -> String:
