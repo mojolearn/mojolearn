@@ -5,6 +5,7 @@ LeaveOneGroupOut.oracle
 LeaveOneOut.oracle
 LeavePGroupsOut.oracle
 LeavePOut.oracle
+ParameterGrid.oracle
 PredefinedSplit.oracle
 ShuffleSplit.oracle
 StratifiedGroupKFold.oracle

@@ -249,9 +249,63 @@ def gen_train_test_split():
                          " train_size) sizes (_validate_shuffle_split, default test 0.25)")
 
 
+GRID_WHY = "choice positions and dictionary indices are integers: exact, in scikit-learn's enumeration order"
+
+
+def gen_parameter_grid():
+    """ParameterGrid (lane oracle-G7b): the enumeration order of scikit-learn's `__iter__` (keys sorted, the
+    rightmost key fastest, the dictionaries in list order, an empty dictionary one empty candidate). Each key's
+    values are its choice positions 0..w-1, so a candidate dictionary IS its positions; the widths are given in
+    sorted-key order (the door sorts the keys before it builds bindings/msel_parameter_grid_run.mojo's shape).
+    Output 0: the count (`len`); output 1: every candidate in order as (dictionary index, positions...)."""
+    f = fx("ParameterGrid", "list(mojolearn.model_selection.ParameterGrid(param_grid)), len(...), grid[i]")
+    grids = {
+        "one_key": [[3]],
+        "two_keys": [[2, 3]],
+        "three_keys": [[2, 1, 3]],
+        "list_of_dicts": [[2, 2], [3], [1, 4]],
+        "empty_dict": [[], [2]],
+        "wide": [[5, 4]],
+    }
+    for name, widths in grids.items():
+        params = []
+        for ws in widths:
+            params.append({f"k{j:02d}": list(range(w)) for j, w in enumerate(ws)})
+        grid = ms.ParameterGrid(params)
+        cands = list(grid)
+        flat = []
+        offset = 0
+        for g, ws in enumerate(widths):
+            size = int(np.prod(ws)) if ws else 1
+            for cand in cands[offset:offset + size]:
+                flat.append(g)
+                flat.extend(cand[f"k{j:02d}"] for j in range(len(ws)))
+            offset += size
+        assert offset == len(grid) == len(cands)
+        for i in range(len(grid)):  # scikit-learn's indexing agrees with its iteration
+            assert grid[i] == cands[i]
+        ranks = [len(ws) for ws in widths]
+        c = f.case(name).op("MS_GRID").word("GRIDS", len(widths))
+        c.input(ranks, 1).input([0] + [w for ws in widths for w in ws], 1)
+        c.output([len(grid)], 1, 0.0, 0.0).output(flat, 1, 0.0, 0.0).why(GRID_WHY)
+        # the last candidate by a negative index: Python list indexing (scikit-learn's __getitem__ does not
+        # normalize a negative index; Mojolearn's grid[-1] is list(grid)[-1], a recorded deliberate difference)
+        last = cands[-1]
+        g_last = len(widths) - 1
+        tail = [g_last] + [last[f"k{j:02d}"] for j in range(len(widths[g_last]))]
+        c = f.case(name + "_index_minus_one").op("MS_GRID_ITEM").word("GRIDS", len(widths)).word("INDEX", -1)
+        c.input(ranks, 1).input([0] + [w for ws in widths for w in ws], 1)
+        c.output(tail, 1, 0.0, 0.0).why(GRID_WHY + "; a negative index counts from the end, as list(grid)[i]")
+        c = f.case(name + "_index_past_end").op("MS_GRID_ITEM").word("GRIDS", len(widths)).word("INDEX", len(grid))
+        c.input(ranks, 1).input([0] + [w for ws in widths for w in ws], 1)
+        c.refuse("IndexError")
+    return f
+
+
 BUILDERS = [gen_kfold, gen_stratified_kfold, gen_group_kfold, gen_strat_group_kfold, gen_time_series,
             gen_leave_one_out, gen_leave_p_out, gen_leave_one_group_out, gen_leave_p_groups_out, gen_predefined,
-            gen_shuffle_split, gen_strat_shuffle_split, gen_group_shuffle_split, gen_train_test_split]
+            gen_shuffle_split, gen_strat_shuffle_split, gen_group_shuffle_split, gen_train_test_split,
+            gen_parameter_grid]
 
 
 def build(unit):

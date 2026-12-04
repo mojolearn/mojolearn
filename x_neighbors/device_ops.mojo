@@ -744,13 +744,14 @@ def op_nc_shrink(x: Int, cent: Int, nk: Int, std: Int, res: Int, devs: Int, n: I
     _ = ctx^
 
 
-def nc_decision_kernel(q: FP, cent: FP, std: FP, prior: FP, res: FP, n_: Int64, d_: Int64, n_classes_: Int64):
+def nc_decision_kernel(q: FP, cent: FP, std: FP, prior: FP, res: FP, n_: Int64, d_: Int64, n_classes_: Int64,
+                       l1_: Int64):
     var n = Int(n_)
     var d = Int(d_)
     var n_classes = Int(n_classes_)
     var t = _tid()
     if t < n * n_classes:
-        nc_decision_item(t, q, cent, std, prior, res, n, d, n_classes)
+        nc_decision_item(t, q, cent, std, prior, res, n, d, n_classes, l1_ != 0)
 
 
 def op_nc_decision(q: Int, cent: Int, std: Int, prior: Int, res: Int, n: Int, d: Int, n_classes: Int,
@@ -764,6 +765,7 @@ def op_nc_decision(q: Int, cent: Int, std: Int, prior: Int, res: Int, n: Int, d:
     var d_res = _buf(ctx, res, n * n_classes, False)
     ctx.enqueue_function[nc_decision_kernel](
         d_q.unsafe_ptr(), d_cent.unsafe_ptr(), d_std.unsafe_ptr(), d_prior.unsafe_ptr(), d_res.unsafe_ptr(), Int64(n), Int64(d), Int64(n_classes),
+        Int64(0),
         grid_dim=_grid(n * n_classes), block_dim=(BLOCK if n * n_classes > 1 else 1),
     )
     _down(ctx, d_res, res, n * n_classes)
@@ -1949,6 +1951,8 @@ def op_p2m_row_sort(indptr: Int, cols: Int, dists: Int, out_cols: Int, out_d: In
 comptime XN_NC_SQDIST = 0
 comptime XN_NC_L1DIST = 1
 comptime XN_NC_DECISION = 2
+#: The metric='manhattan' discriminant then row_argmax (lane oracle-G7b; host_ops.mojo's twin).
+comptime XN_NC_DECISION_L1 = 3
 comptime XN_NC_SOFTMAX = 0
 comptime XN_NC_LOG_SOFTMAX = 1
 comptime XN_NC_SOFTMAX64 = 2
@@ -1957,10 +1961,10 @@ comptime XN_NC_SOFTMAX64 = 2
 def _nc_decision_launch(ctx: DeviceContext, mut d_q: DeviceBuffer[DType.float32],
                         mut d_cent: DeviceBuffer[DType.float32], mut d_std: DeviceBuffer[DType.float32],
                         mut d_prior: DeviceBuffer[DType.float32], mut d_mat: DeviceBuffer[DType.float32],
-                        n: Int, d: Int, c: Int) raises:
+                        n: Int, d: Int, c: Int, l1: Bool = False) raises:
     ctx.enqueue_function[nc_decision_kernel](
         d_q.unsafe_ptr(), d_cent.unsafe_ptr(), d_std.unsafe_ptr(), d_prior.unsafe_ptr(), d_mat.unsafe_ptr(),
-        Int64(n), Int64(d), Int64(c),
+        Int64(n), Int64(d), Int64(c), Int64(1 if l1 else 0),
         grid_dim=_grid(n * c), block_dim=(BLOCK if n * c > 1 else 1),
     )
 
@@ -1978,12 +1982,12 @@ def op_nc_labels(q: Int, cent: Int, std: Int, prior: Int, codes: Int, n: Int, d:
     var d_cent = _buf(ctx, cent, c * d, True)
     var d_mat = _buf(ctx, 0, n * c, False)
     var d_codes = _buf_i(ctx, 0, n, False)
-    var decision = mode == XN_NC_DECISION
+    var decision = mode == XN_NC_DECISION or mode == XN_NC_DECISION_L1
     var d_std = _buf(ctx, std, d if decision else 0, decision)
     var d_prior = _buf(ctx, prior, c if decision else 0, decision)
     var d_dist = _buf(ctx, 0, 0 if decision else n, False)
     if decision:
-        _nc_decision_launch(ctx, d_q, d_cent, d_std, d_prior, d_mat, n, d, c)
+        _nc_decision_launch(ctx, d_q, d_cent, d_std, d_prior, d_mat, n, d, c, mode == XN_NC_DECISION_L1)
         if n > 0:
             ctx.enqueue_function[row_argmax_kernel](
                 d_mat.unsafe_ptr(), d_codes.unsafe_ptr(), Int64(n), Int64(c),

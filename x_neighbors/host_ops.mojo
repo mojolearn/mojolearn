@@ -360,7 +360,7 @@ def op_nc_shrink(x: Int, cent: Int, nk: Int, std: Int, res: Int, devs: Int, n: I
 
 
 def op_nc_decision(q: Int, cent: Int, std: Int, prior: Int, res: Int, n: Int, d: Int, n_classes: Int,
-                   status: Int = 0) raises:
+                   status: Int = 0, l1: Bool = False) raises:
     if not xn_host_status(q, n * d, status):
         return
     var p_q = _f(q)
@@ -368,8 +368,8 @@ def op_nc_decision(q: Int, cent: Int, std: Int, prior: Int, res: Int, n: Int, d:
     var p_std = _f(std)
     var p_prior = _f(prior)
     var p_res = _f(res)
-    def _item(t: Int) {imm p_q, imm p_cent, imm p_std, imm p_prior, imm p_res, imm n, imm d, imm n_classes}:
-        nc_decision_item(t, p_q, p_cent, p_std, p_prior, p_res, n, d, n_classes)
+    def _item(t: Int) {imm p_q, imm p_cent, imm p_std, imm p_prior, imm p_res, imm n, imm d, imm n_classes, imm l1}:
+        nc_decision_item(t, p_q, p_cent, p_std, p_prior, p_res, n, d, n_classes, l1)
     _items(_item, n * n_classes, (n * n_classes * d))
     comptime if X_NEIGHBORS_HOST_SABOTAGE:
         if (n * n_classes) > 0:
@@ -814,6 +814,9 @@ def op_p2m_row_sort(indptr: Int, cols: Int, dists: Int, out_cols: Int, out_d: In
 comptime XN_NC_SQDIST = 0
 comptime XN_NC_L1DIST = 1
 comptime XN_NC_DECISION = 2
+#: The metric='manhattan' discriminant then row_argmax (lane oracle-G7b): scikit-learn's predict with non-uniform
+#: priors under metric='manhattan'.
+comptime XN_NC_DECISION_L1 = 3
 comptime XN_NC_SOFTMAX = 0
 comptime XN_NC_LOG_SOFTMAX = 1
 comptime XN_NC_SOFTMAX64 = 2
@@ -825,8 +828,8 @@ def op_nc_labels(q: Int, cent: Int, std: Int, prior: Int, codes: Int, n: Int, d:
         return
     var mat = List[Float32](length=max(n * c, 1), fill=Float32(0))
     var mp = Int(mat.unsafe_ptr())
-    if mode == XN_NC_DECISION:
-        op_nc_decision(q, cent, std, prior, mp, n, d, c)
+    if mode == XN_NC_DECISION or mode == XN_NC_DECISION_L1:
+        op_nc_decision(q, cent, std, prior, mp, n, d, c, 0, mode == XN_NC_DECISION_L1)
         if n > 0:
             op_row_argmax(mp, codes, n, c)
     else:

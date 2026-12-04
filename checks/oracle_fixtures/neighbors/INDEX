@@ -1,0 +1,11 @@
+KNeighborsClassifier.oracle
+KNeighborsRegressor.oracle
+LabelPropagation.oracle
+LabelSpreading.oracle
+NearestCentroid.oracle
+NearestNeighbors.oracle
+PageRank.oracle
+RadiusNeighbors.oracle
+RadiusNeighborsClassifier.oracle
+RadiusNeighborsRegressor.oracle
+connected_components.oracle

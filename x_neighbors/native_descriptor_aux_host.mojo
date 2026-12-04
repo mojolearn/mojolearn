@@ -108,7 +108,7 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
         # address of q's finite status word (0: not asked).
         var status = p[4] if len(p) > 4 else 0
         if op == 6:
-            if p[3] > 2:
+            if p[3] > 3:
                 raise Error("x_neighbors nc_labels: unknown mode")
             op_nc_labels(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], status)
             return 0

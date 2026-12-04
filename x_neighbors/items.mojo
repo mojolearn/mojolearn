@@ -934,10 +934,15 @@ def nc_shrink_item(
 
 
 # DEVIATION 5212 (row 126)
-def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: Int, d: Int, n_classes: Int):
+def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: Int, d: Int, n_classes: Int,
+                     l1: Bool):
     """The discriminant -||x/sigma - c/sigma||^2 + 2 log(prior_k) (features
     with sigma == 0 left unscaled), t = i*C + k; the distance is square-rooted
-    and squared again, as their pairwise_distances then `**= 2`."""
+    and squared again, as their pairwise_distances then `**= 2`.
+    `l1` (lane oracle-G7b): the metric='manhattan' discriminant scikit-learn's
+    `NearestCentroid._decision_function` forms for a predict with non-uniform
+    priors, -(sum |x/sigma - c/sigma|)^2 + 2 log(prior_k): the l1dist item's
+    fold (`_add` of `abs(_sub)`, feature order) on the scaled words."""
     var i = t // n_classes
     var k = t - i * n_classes
     var acc = Float32(0)
@@ -949,8 +954,11 @@ def nc_decision_item(t: Int, q: FP, cent: FP, std: FP, prior: FP, res: FP, n: In
             a = ftz(identical_div(a, sg))
             b = ftz(identical_div(b, sg))
         var df = _sub(a, b)
-        acc = ftz(identical_mul_add(df, df, acc))
-    var dist = ftz(identical_sqrt(acc))
+        if l1:
+            acc = _add(acc, abs(df))
+        else:
+            acc = ftz(identical_mul_add(df, df, acc))
+    var dist = acc if l1 else ftz(identical_sqrt(acc))
     var d2 = ftz(identical_mul(dist, dist))
     var lp = ftz(identical_mul(Float32(2), ftz(identical_log(prior.unsafe_load(k)))))
     res.unsafe_store(t, _add(-d2, lp))
