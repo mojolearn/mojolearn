@@ -65,7 +65,7 @@ def _gbdt_cases(tmp):
     out = []
     for name, categorical in (("gbdt_rmse_plain", False), ("gbdt_rmse_cat", True)):
         X, y = _data(1, categorical=categorical)
-        kwargs = dict(loss="RMSE", iterations=20, random_seed=0)
+        kwargs = dict(loss="RMSE", n_estimators=20, max_depth=3, device="cpu")
         if categorical:
             kwargs["cat_features"] = [0]
         model = mojolearn.GradientBoosting(**kwargs).fit(X[:150], y[:150])
@@ -87,7 +87,8 @@ def _forest_cases(tmp):
                               ("et_regressor_sequential", "ExtraTreesRegressor", "sequential"),
                               ("et_regressor_groves", "ExtraTreesRegressor", "parallel_groves")):
         X, y = _data(2)
-        model = getattr(mojolearn, cls)(n_estimators=8, random_state=0, inference_engine=engine).fit(X[:150], y[:150])
+        model = getattr(mojolearn, cls)(n_estimators=8, random_state=0, inference_engine=engine,
+                                        device="cpu").fit(X[:150], y[:150])
         path = os.path.join(tmp, name + ".mlf")
         model.save(path)
         host = mojolearn.HostForest.from_file(path)
