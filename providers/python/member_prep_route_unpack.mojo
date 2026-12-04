@@ -243,14 +243,13 @@ def prep_quantile_admit(model: PythonObject, fields: PythonObject, context: Pyth
     return True
 
 
-def prep_power_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
-    # The door's `_power_fit` reads, once here (the door per fit).
+def prep_power_words(fields: PythonObject, mode: PythonObject, entries: PythonObject) raises -> List[Float64]:
+    # PowerTransformer's parameter words, read with the door's `_power_fit` checks in its order (method, standardize)
+    # and the binding words of the selection on `mode` (lane pyout-w4g-L6, from the boundary's `_power_admit`).
     var b = builtin_types()
     var method_name = fields["method"]
     if py_type(method_name) is not b[].t_str or (String(method_name) != "yeo-johnson" and String(method_name) != "box-cox"):
         raise Error("mojolearn: invalid method " + stateless_repr(method_name))
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
     var words = List[Float64](length=PREP_POWER_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_POWER)
     words[1] = 1.0 if String(method_name) == "box-cox" else 0.0
@@ -260,6 +259,14 @@ def prep_power_admit(model: PythonObject, fields: PythonObject, context: PythonO
     words[5] = 1.0 if py_get(entries, "x_prep_host_column") is not None else 0.0
     words[6] = 1.0 if String(mode) == "identical" else 0.0
     words[7] = 1.0 if xprep_r3("work") else 0.0
+    return words^
+
+
+def prep_power_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # The door's `_power_fit` reads, once here (the door per fit): the selection on the default mode, the words.
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = stateless_entries(model, mode, context)
+    var words = prep_power_words(fields, mode, entries)
     prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
     owner.plan.params = words^
 

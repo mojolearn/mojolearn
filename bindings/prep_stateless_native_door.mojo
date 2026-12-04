@@ -18,23 +18,18 @@ from bindings.scaler_door_unpack import _ptr, _input
 # Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
 # admission leaf and the PolynomialFeatures adapter import them without a module cycle).
 from bindings.prep_stateless_words_unpack import _repr
-# Lane pyout-w4g-L6: `_fam`, `_pt_flags` (and `quantile_subsample_rows`, now read by the admission leaf only) moved
+# Lane pyout-w4g-L6: `_fam` (and `_pt_flags`, `quantile_subsample_rows`, now read by the admission leaf only) moved
 # unchanged to the same leaf.
-from bindings.prep_stateless_words_unpack import _fam, _pt_flags
+from bindings.prep_stateless_words_unpack import _fam
 from core.preprocessing_program import prep_program_stage as _stage
 from x_prep.prep_stateless_native_run import (
     F32P,
     OP_GATHER_COLS,
-    OP_PT_APPLY,
-    OP_PT_INVERSE,
-    OUT_MIN_WORDS,
     PrepLayout,
     _col_stats_run,
     _place_scratch,
     _variance_program,
-    _power_program,
 )
-from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
@@ -51,6 +46,7 @@ from bindings.prep_scprep_native_door import scprep_dispatch, scprep_csr_like
 from providers.python.prep_binarizer_public_door import binarizer_public_fit, binarizer_public_transform
 from providers.python.prep_poly_public_door import poly_public_fit, poly_public_transform
 from providers.python.prep_quantile_public_door import quantile_public_fit, quantile_public_transform
+from providers.python.prep_power_public_door import power_public_fit, power_public_transform
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types
 
@@ -74,14 +70,6 @@ def _kind(model: PythonObject, context: PythonObject) raises -> String:
         if kind is not None:
             return String(kind)
     raise Error("TypeError: the native prep owner does not serve this class")
-
-
-def _has_out(caps: XprepCaps, entries: PythonObject) raises -> Bool:
-    # The image's output-region capability: the estimator's route answers it
-    # (no dictionary read); a selection no route holds reads it by name.
-    if caps.held:
-        return caps.has_out
-    return py_get(entries, "x_prep_run_out") is not None
 
 
 def _name(model: PythonObject) raises -> String:
@@ -270,128 +258,6 @@ def _run_layout(var program: List[Int32], layout: PrepLayout, inputs: PythonObje
     return arena
 
 
-def _power_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:
-    """PowerTransformer.fit: the host column's pt_fit, or the device's
-    golden-section search as stages (staged, or speculated `spec` deep, with
-    the blocked folds under IDN_PT_BLOCKED), then the standardization
-    statistics: the stages, operands and order of the Python program."""
-    var b = builtin_types()
-    var fields = py_fields(model)
-    var method_name = fields["method"]
-    if py_type(method_name) is not b[].t_str or (String(method_name) != "yeo-johnson" and String(method_name) != "box-cox"):
-        raise Error("mojolearn: invalid method " + _repr(method_name))
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var method = 1 if String(method_name) == "box-cox" else 0
-    var standardize = Bool(py=fields["standardize"])
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
-    var caps = stateless_caps(model, entries)
-    var layout = PrepLayout(n * d, xprep_r3("work"))
-    var program = List[Int32]()
-    var host = py_get(entries, "x_prep_host_column") is not None
-    var flags = _pt_flags(mode, entries)
-    var placed = _power_program(program, layout, _fam(mode, entries), flags, host, String(mode) == "identical",
-                                n, d, method, standardize)
-    var st = placed[0]
-    var lam = placed[1]
-    var anchor = placed[2]
-    var anchor_kind = placed[3]
-    var mean = placed[4]
-    var scale = placed[5]
-    var centered = placed[6]
-    var arena = _run_layout(program^, layout, Python.list(Python.tuple(0, values)), entries, context, caps)
-    var base = F32P(unsafe_from_address=Int(py=arena[1]))
-    if method == 1:
-        for j in range(d):  # driver-loop: over the per-column minima (feature metadata)
-            if base[st + 3 * d + j] <= 0:
-                raise Error("mojolearn: The Box-Cox transformation can only be applied to strictly positive data")
-    var output = context["output_context"]
-    py_setitem(fields, "lambdas_", xprep_take(arena[0], lam, d, 0, output))
-    var keep_anchor = centered and standardize
-    py_setitem(fields, "_pt_anchor", xprep_take(arena[0], anchor, d, 0, output) if keep_anchor else PythonObject(None))
-    py_setitem(fields, "_pt_anchor_kind", xprep_take(arena[0], anchor_kind, d, 0, output) if keep_anchor else PythonObject(None))
-    py_setitem(fields, "_mean", xprep_take(arena[0], mean, d, 0, output) if standardize else PythonObject(None))
-    py_setitem(fields, "_scale", xprep_take(arena[0], scale, d, 0, output) if standardize else PythonObject(None))
-    py_setitem(fields, "_method", method)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = arena^
-
-
-def _power_apply(model: PythonObject, values: PythonObject, inverse: Bool, context: PythonObject) raises -> PythonObject:
-    """PowerTransformer.transform / inverse_transform: one pt_apply or
-    pt_inverse stage over the fitted lambdas (and standardization)."""
-    var fields = py_fields(model)
-    if not py_contains(fields, "n_features_in_"):
-        raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
-    var entries = stateless_entries(model, fields["numeric_mode_"], context)
-    var caps = stateless_caps(model, entries)
-    var standardize = Bool(py=fields["standardize"])
-    var words = n * d
-    var inputs = Python.list(Python.tuple(0, values))
-    var host = words
-    var lambdas = prep_fitted_vector(fields["lambdas_"], context)  # exact fitted Array: no re-admission (p3-prep)
-    var lo = host
-    host += d
-    _ = py_call(inputs.append, Python.tuple(lo, Python.tuple(0, lambdas, PythonObject(None), d, 1)))
-    var mo = -1
-    var so = -1
-    var mean = PythonObject(None)
-    var scale = PythonObject(None)
-    if standardize:
-        mean = prep_fitted_vector(fields["_mean"], context)
-        scale = prep_fitted_vector(fields["_scale"], context)
-        mo = host
-        host += d
-        so = host
-        host += d
-        _ = py_call(inputs.append, Python.tuple(mo, Python.tuple(0, mean, PythonObject(None), d, 1)))
-        _ = py_call(inputs.append, Python.tuple(so, Python.tuple(0, scale, PythonObject(None), d, 1)))
-    # TOMBSTONE: MOJOLEARN_XPREP_FAST_OUT_OFF (NOISE: B kept large outputs as host words on a binding with an output region; A/B abn9 NVIDIA L40S, 48 cells 0.91-1.13 arm/base, median 1.00) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_OUT_OFF.patch; record in docs/TOMBSTONES.md.
-    var dev_out = words >= OUT_MIN_WORDS and _has_out(caps, entries)
-    var out = host
-    if not dev_out:
-        host += words
-    var anchor = py_get(fields, "_pt_anchor")
-    var ao = -1
-    var ko = -1
-    var anchor_values = PythonObject(None)
-    var kind_values = PythonObject(None)
-    if anchor is not None:
-        anchor_values = prep_fitted_vector(anchor, context)
-        kind_values = prep_fitted_vector(fields["_pt_anchor_kind"], context)
-        ao = host
-        host += d
-        ko = host
-        host += d
-        _ = py_call(inputs.append, Python.tuple(ao, Python.tuple(0, anchor_values, PythonObject(None), d, 1)))
-        _ = py_call(inputs.append, Python.tuple(ko, Python.tuple(0, kind_values, PythonObject(None), d, 1)))
-    if host + (words if dev_out else 0) > 2147483647:
-        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    if dev_out:
-        out = host
-    var program = List[Int32]()
-    _stage(program, OP_PT_INVERSE if inverse else OP_PT_APPLY, words, 0, n, d, lo, Int(py=fields["_method"]), mo, so, out, ao, ko)
-    var arena = xprep_storage(host, context)
-    var output_store = xprep_storage(words, context) if dev_out else PythonObject(None)
-    xprep_run_caps(arena, host, 0, output_store, words if dev_out else 0, program^, inputs, entries, context, caps, words if dev_out else 0)
-    var result = xprep_take(output_store[0] if dev_out else arena[0], 0 if dev_out else out, n, d, context["output_context"])
-    _ = lambdas^
-    _ = mean^
-    _ = scale^
-    _ = anchor_values^
-    _ = kind_values^
-    _ = arena^
-    return result
-
-
 def _stateless_kinds(model: PythonObject, kind: String, operation: String, args: PythonObject, b: PythonObject,
                      context: PythonObject) raises -> PythonObject:
     # `b`: the builtins the public door admitted for this call (read only by the count-data row at the end)
@@ -410,13 +276,14 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             result = quantile_public_transform(model, args[0], context, operation == "inverse_transform")
         else:
             result = quantile_public_fit(model, args[0], context, operation == "fit_transform")
-    elif operation == "inverse_transform" and kind == "power":
-        var fields = py_fields(model)
-        if not py_contains(fields, "n_features_in_"):
-            raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
-        var values = xprep_values(args[0], stateless_entries(model, fields["numeric_mode_"], context), context)
-        result = _power_apply(model, values, True, context)
-        _ = values^
+    elif kind == "power" and (operation == "fit" or operation == "fit_transform" or operation == "transform"
+                              or operation == "inverse_transform"):
+        # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 6) on the view hold
+        # (providers/python/prep_power_public_door.mojo); the door's power programs moved into the member.
+        if operation == "transform" or operation == "inverse_transform":
+            result = power_public_transform(model, args[0], context, operation == "inverse_transform")
+        else:
+            result = power_public_fit(model, args[0], context, operation == "fit_transform")
     elif kind == "binarizer" and (operation == "fit" or operation == "fit_transform" or operation == "transform"):
         # Lane pyout-w4d-L6: the public adapter over the Prep member (kind 2) on the view hold
         # (providers/python/prep_binarizer_public_door.mojo); the door's binarizer program moved into the member.
@@ -440,9 +307,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             mode = fields["numeric_mode_"]
         var values = xprep_values(args[0], stateless_entries(model, mode, context), context)
         var selector = kind == "variance_threshold" or kind == "selector"
-        if operation == "transform" and kind == "power":
-            result = _power_apply(model, values, False, context)
-        elif operation == "transform":
+        if operation == "transform":
             if not selector:
                 raise Error("unknown native stateless prep operation")
             result = _select_transform_routed(model, values, context)
@@ -451,17 +316,12 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
         else:
             if kind == "variance_threshold":
                 _variance_fit(model, values, context)
-            elif kind == "power":
-                _power_fit(model, values, context)
             else:
                 raise Error("unknown native stateless prep operation")
             result = model
             if operation == "fit_transform":
                 # The X converted for the fit is the transform's input.
-                if kind == "power":
-                    result = _power_apply(model, values, False, context)
-                else:
-                    result = _select_transform_routed(model, values, context)
+                result = _select_transform_routed(model, values, context)
         _ = values^
     elif operation == "numeric_mode_used":
         # `numeric_mode_used()` (lane mode-readback-2): the tier word of the

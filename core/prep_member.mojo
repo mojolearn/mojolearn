@@ -469,6 +469,23 @@ def prep_quantile_dst_arena(n: Int, d: Int, nq: Int, route_flags: Int) -> PrepDs
     return PrepDstArena(host, out)
 
 
+def prep_power_dst_arena(n: Int, d: Int, standardize: Bool, anchored: Bool, route_flags: Int) -> PrepDstArena:
+    """The door's arena of one PowerTransformer transform or inverse_transform (its `_power_apply`, before lane
+    pyout-w4g-L6): X, lambdas_, `_mean` and `_scale` (standardize), the n x d output (unless it goes to the image's
+    output region: `words` 0, `out` 0, the caller hands the door's output store), then `_pt_anchor` and
+    `_pt_anchor_kind` (anchored). Past the Int32 bound `out` is -1 (the member refuses in the door's words before it
+    touches dst). Pure arithmetic."""
+    var words = n * d
+    var out = words + d + (2 * d if standardize else 0)
+    var dev_out = words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = out + (0 if dev_out else words) + (2 * d if anchored else 0)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if dev_out:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out)
+
+
 def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
     """Checks `call.dst` (the caller's arena under MEMBER_DST_ARENA when the
     layout has one, else the n x d output) and says which it is."""
@@ -1479,12 +1496,32 @@ def _fit_power(slot: _Slot, call: _Call) raises:
 
 def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_power_apply`: one pt_apply / pt_inverse stage over the
-    fitted lambdas, standardization and anchors, in the door's layout."""
-    _apply_begin(slot, call, slot[].features)
+    fitted lambdas, standardization and anchors, in the door's layout, into the caller's n x d dst, or in the
+    caller's arena under MEMBER_DST_ARENA (lane pyout-w4g-L6: the door's layout, `prep_power_dst_arena`; no copy).
+    The method and standardize words are the caller's current ones (`call.params` [1], [2] when it passes the kind's
+    words: the public door read `_method` and `standardize` per transform), else the state's."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var method = Int(slot[].words[1])
     var standardize = len(slot[].center) > 0
+    if call[].param_count == PREP_POWER_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_POWER):
+            method = Int(given_words[1])
+            standardize = given_words[2] != 0.0
+    if standardize and (len(slot[].center) != d or len(slot[].scale) != d):
+        raise Error("RuntimeError: PowerTransformer was fitted without standardize: _mean and _scale are not set")
     var anchored = len(slot[].anchor) > 0
+    var given = _dst_arena_given(call, prep_power_dst_arena(n, d, standardize, anchored, call[].route.flags), n, d,
+                                 estimator)
     var words = n * d
     var inputs = List[XprepRunInput](capacity=6)
     var held = PrepXHeld()
@@ -1520,12 +1557,12 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     if dev_out:
         out = host
     var program = List[Int32]()
-    _stage(program, OP_PT_INVERSE if inverse else OP_PT_APPLY, words, 0, n, d, lo, Int(slot[].words[1]), mo, so, out,
-        ao, ko)
-    var arena = HostZeroArena(max(host, 1))
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
+    _stage(program, OP_PT_INVERSE if inverse else OP_PT_APPLY, words, 0, n, d, lo, method, mo, so, out, ao, ko)
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not given and not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
     _ = arena^
@@ -2844,6 +2881,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # fit builds the term table from local words (`_poly_terms`, no CPython); its transform's program is
             # `_stage` over local words and its RUN the transport `_execute_at`, which the door's `xprep_run_caps`
             # ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_POWER:
+            # PowerTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its fit's
+            # program is `_power_program` over local words (the binding words from the parameter words) and its
+            # Box-Cox refusal reads the arena; its RUN `_run_layout` / `_execute_at`, the transport the door's
+            # `_run_layout` and `xprep_run_caps` ran inside their GIL release.
             mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_QUANTILE:
             # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its
