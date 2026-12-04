@@ -12,12 +12,15 @@
 #
 # UNPACK / RUN / PACK of this door. UNPACK is the admission in this file and
 # its `*_unpack` leaves (X, the label codes, the weights, the configuration
-# words) and ends in a typed QnFitRequest / QnQueryRequest. RUN is
-# core/logistic_route.mojo `logistic_fit_run` / `logistic_query_run` over
-# that request, through the estimator's route, with the GIL released
-# (providers/python/logistic_route_boundary_door.mojo); it holds no Python
-# object. PACK is `logistic_fit_pack` (bindings/logistic_state_boundary_unpack.mojo)
-# and the label decode of predict.
+# words) and ends in a MemberCall. RUN is the Logistic member
+# (glm/logistic_member.mojo, lane typed-core-L1 wave 4b): `logistic_fit_run` /
+# `logistic_query_run` on the estimator's route, or the fold entry over a
+# resident DeviceRows fold, GIL released; it holds no Python object. PACK is
+# THE VIEW HOLD (providers/python/member_logistic_boundary_door.mojo
+# `logistic_pack_views`: `_w`, `coef_`, `intercept_` are views of the member
+# state's blocks) and the label decode of predict. Old RUN/PACK (request
+# building here, `logistic_fit_pack`, `_infer_fold`, the fold RUN functions)
+# recoverable at the parent of that commit.
 #
 # The device. `device=None | "gpu" | "cpu"` is read once into the estimator's
 # route owner; every operation below calls through `routed.route`. No
@@ -43,12 +46,11 @@ from bindings.host_logistic_query_boundary_pack import (
 )
 from bindings.host_rest_keys_unpack import host_rest_keys
 from core.logistic_native_api import (
-    QnFitRequest, QnQueryRequest, QnFoldStore, QN_NATIVE_DECISION, QN_NATIVE_BINARY,
-    QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
+    QnFoldStore,
 )
 from core.logistic_config import LogisticPromotion
-from core.logistic_model_state import LogisticFitLayout, logistic_target_count, logistic_fit_target_count
-from bindings.logistic_state_boundary_unpack import LogisticQueryOwners, logistic_fit_pack
+from core.logistic_model_state import logistic_target_count, logistic_fit_target_count
+from bindings.logistic_state_boundary_unpack import LogisticQueryOwners
 from bindings.logistic_query_boundary_unpack import logistic_query_width_check
 from core.logistic_query_state import logistic_query_integer_width
 from core.label_weights_native_api import LabelWeightsRequest, LABEL_WEIGHTS_MULTIPLY
@@ -58,10 +60,20 @@ from bindings.logistic_config_boundary_unpack import (
     logistic_scalar_text, logistic_integer, logistic_validate_configuration,
     logistic_configuration_strengths, logistic_configuration_tolerance,
 )
-from bindings.logistic_descriptor_boundary_door import logistic_run_fold_fit, logistic_run_fold_query
+from bindings.logistic_descriptor_boundary_door import logistic_fold_provider, logistic_fold_ref
+from std.python._cpython import GILReleased
+from core.admitted_refusals import admitted_finite_wording
+from core.member_abi import (
+    MemberCall, MemberMatrix, member_call, member_new, member_free,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_W_TESTED, MEMBER_PROBA_LOG,
+)
+from providers.python.member_logistic_boundary_door import (
+    logistic_public_plan, logistic_pack_views, logistic_public_hold,
+)
 from providers.python.logistic_route_boundary_door import (
     LogisticRouteCall, logistic_route_held, logistic_route_context, logistic_route_current, logistic_route_resolve,
-    logistic_route_of, logistic_route_xtrees, logistic_route_fit, logistic_route_query,
+    logistic_route_of, logistic_route_xtrees,
     logistic_device_admit,
 )
 from providers.python.device_route_boundary_door import device_route_clear
@@ -77,12 +89,12 @@ from bindings.public_result_door import _public_result, _predict_result
 from bindings.classical_labels_door import _flatten_labels
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.classical_arrays_door import classical_address
-from bindings.admitted_input_unpack import admit_x, admit_x_unrecorded, admitted_finite_refuse
-from bindings.device_rows_door import door_is_device_rows, door_rows_refuse
+from bindings.admitted_input_unpack import admit_x, admit_x_unrecorded
+from bindings.device_rows_door import door_is_device_rows
 from bindings.classical_labels_door import (
     ClassicalLabels, classical_encode_labels, classical_decode_labels, classical_accuracy,
     labels_class_weight_rows, labels_shape_of,
-    labels_address, labels_cast,
+    labels_address,
 )
 from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_words, admitted_storage_native
 from bindings.logistic_keys_unpack import (
@@ -243,18 +255,18 @@ def logistic_fit(model: PythonObject, source_x: PythonObject, source_y: PythonOb
     # class) the door gets the host rows. `routed.route.fold` is that
     # decision, made once when the route was resolved.
     var nk = logistic_keys()
-    var fold_entry = PythonObject(None)
+    var fold_provider = PythonObject(None)
     var store = QnFoldStore()
     var x = PythonObject(None)
     var rows = 0
     var cols = 0
     if routed.route.fold and door_is_device_rows(source_x, context):
-        fold_entry = py_item(context, nk[].k_logistic_fold_native_api_v1)
         var fx = admit_x_unrecorded(source_x, _name(model), context, device_x=True)
         rows = fx.rows
         cols = fx.cols
         if fx.store.active():
             store = QnFoldStore(fx.store.base_id, fx.store.base_rows, fx.store.index_id)
+            fold_provider = logistic_fold_provider(py_item(context, nk[].k_logistic_fold_native_api_v1))
         else:
             x = fx.array
         py_setitem(fields, nk[].k_input_copied_, PythonObject(True))
@@ -273,13 +285,6 @@ def logistic_fit(model: PythonObject, source_x: PythonObject, source_y: PythonOb
         raise Error("mojolearn LogisticRegression X and y lengths differ")
     var n_classes = len(labels.classes)
     var n_targets = logistic_fit_target_count(n_classes)
-    var loss = QN_LOSS_LOGISTIC if n_targets == 1 else QN_LOSS_SOFTMAX
-    # The dense codes as float32 (codes < 2**24: exact), `codes.astype('<f4')`.
-    var y_enc = admitted_storage_native([rows], "<f4", context, as_array=True)
-    # One native cast of the int32 codes (exact below 2**24), as
-    # LogisticRegressionCV does; no host loop over rows in this owner.
-    labels_cast(labels_address(labels.codes), "<i4", labels_address(y_enc), "<f4", rows, context)
-    _ = y_enc  # keep the Python object alive through the native call above
     var strengths = logistic_configuration_strengths(fields, penalty, promotion, context)
     var l1 = strengths[0]
     var l2 = strengths[1]
@@ -289,49 +294,74 @@ def logistic_fit(model: PythonObject, source_x: PythonObject, source_y: PythonOb
                     + "which runs but has no identity gate (glm/checks/"
                     + "multinomial_check.mojo gates l2 and no penalty); refused by "
                     + "name until it is gated (CONTRIBUTING.md (Non-default paths))")
+    # The row weights: the checked float32 sample weights times each row's
+    # class weight on the route's table (the door's class-weight route, kept
+    # here: MEMBER_W_TESTED tells the member they are final and tested).
     var sw = _row_weights(model, sample_weight, py_item(fields, nk[].k_class_weight), labels, rows, routed.owner, context)
     var intercept = Bool(py=py_item(fields, nk[].k_fit_intercept))
-    var layout = LogisticFitLayout(cols, n_targets, intercept)
-    var w = admitted_storage_native([layout.weights], "<f4", context, as_array=True)
-    # Private solver outputs are native owners; only the final scalar values
-    # are packed into the model's public objective_/retcode_ fields.
-    var info = List[Float32](length=2, fill=Float32(0))
-    var tol = py_item(fields, nk[].k_tol)
-    _ = sw  # keep the Python object alive through the native call above
-    var status = List[Int32](length=1, fill=Int32(0))
-    var tolerances = logistic_configuration_tolerance(tol, promotion, context)
-    var request = QnFitRequest(0 if store.active() else Int(py=classical_address(x)),
-        labels_address(y_enc), labels_address(w), Int(info.unsafe_ptr()), sw.address,
-        Int(status.unsafe_ptr()), rows, cols, n_classes,
-        logistic_integer(py_item(fields, nk[].k_max_iter)), logistic_integer(py_item(fields, nk[].k_linesearch_max_iter)),
-        logistic_integer(_class_constant(model, fields, "lbfgs_memory", context)), intercept,
-        Bool(py=_class_constant(model, fields, "penalty_normalized", context)), loss,
-        l1, l2, tolerances[0], tolerances[1], 0.0)
-    var n_iter = 0
+    var tolerances = logistic_configuration_tolerance(py_item(fields, nk[].k_tol), promotion, context)
+    # The ten member words (glm/logistic_member.mojo docstring), the values
+    # the old QnFitRequest carried.
+    var words: List[Float64] = [0.0, 1.0 if intercept else 0.0, l1, l2,
+        Float64(logistic_integer(py_item(fields, nk[].k_max_iter))),
+        Float64(logistic_integer(py_item(fields, nk[].k_linesearch_max_iter))),
+        Float64(logistic_integer(_class_constant(model, fields, "lbfgs_memory", context))),
+        1.0 if Bool(py=_class_constant(model, fields, "penalty_normalized", context)) else 0.0,
+        tolerances[0], tolerances[1]]
+    var plan = logistic_public_plan(model, routed.owner, context, words^)
+    var call = member_new(plan)
+    # y: the int32 label codes as they are; the member casts them to the
+    # solver's float32 once (exact below 2**24, the old `labels_cast`).
+    call.y = MemberMatrix(labels_address(labels.codes), rows, 1, MEMBER_I32)
+    call.classes = n_classes
+    if sw.address != 0:
+        call.weights = MemberMatrix(sw.address, rows, 1)
+    call.flags = MEMBER_W_TESTED
     if store.active():
-        var result = logistic_run_fold_fit(fold_entry, store, request)
-        door_rows_refuse(result.finite, result.range_error, _name(model), store.base_rows)
-        n_iter = result.iterations
+        _resident_views(call, store, rows, cols, fold_provider)
     else:
-        # RUN: the solver of the route's image, GIL released.
-        n_iter = logistic_route_fit(routed, request)
-        admitted_finite_refuse(Int(status[0]), _name(model))
-    _ = status^  # native owner survives the synchronous fit and status read
-    _ = y_enc  # keep the Python object alive through the native call above
+        call.x = MemberMatrix(Int(py=classical_address(x)), rows, cols)
+    # RUN: the member's solver on the route's image (or the fold entry over
+    # the resident store), GIL released.
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        _member_refuse(model, String(error))
+        raise error^
+    _ = fold_provider  # the fold entry's image stays loaded through the call above
     _ = x  # keep the Python object alive through the native call above
-    _ = w  # keep the Python object alive through the native call above
     _ = sw  # keep the Python object alive through the native call above
-    # PACK: the fitted attributes on the admitted field storage.
-    logistic_fit_pack(fields, w, layout, n_iter, info[0], info[1], context)
-    _ = w  # keep the Python object alive through the native call above
-    _ = y_enc  # keep the Python object alive through the native call above
-    _ = x  # keep the Python object alive through the native call above
+    _ = labels  # the codes the member read
+    # PACK: the fitted attributes as views of the new state (one record write).
+    _ = logistic_pack_views(model, fields, context, plan, call.state, routed.owner, intercept, True)
     _ = x^
-    _ = y_enc^
     _ = sw^
-    _ = info^
     _ = labels^
     return model
+
+
+def _member_refuse(model: PythonObject, text: String) raises:
+    """The member's refusal in the door's words (failure path only): its
+    non-finite text names the estimator, the door names the class. Returns
+    when the text is already the door's (the caller re-raises it)."""
+    var name = _name(model)
+    if name != "LogisticRegression" and text == admitted_finite_wording("LogisticRegression"):
+        raise Error(admitted_finite_wording(name))
+
+
+def _resident_views(mut call: MemberCall, store: QnFoldStore, rows: Int, cols: Int, provider: PythonObject) raises:
+    """THE RESIDENT FOLD of the member (glm/logistic_member.mojo `_resident`):
+    X the resident base store, the fold's index store, the fold entry in the
+    call's own route copy (`second`)."""
+    call.x = MemberMatrix(store.base, store.base_rows, cols)
+    call.x.home = MEMBER_HOME_DEVICE
+    call.row_index = MemberMatrix(store.indices, rows, 1, MEMBER_I64)
+    call.row_index.home = MEMBER_HOME_DEVICE
+    call.route.second = logistic_fold_ref(provider)
+    call.route.has_second = True
 
 
 # ------------------------------------------------------------ inference
@@ -353,80 +383,83 @@ def _fitted_w(model: PythonObject, state: LogisticQueryOwners) raises -> PythonO
     return w
 
 
-# `qn_infer_fold` modes (glm/qn_fold.mojo QN_FOLD_*).
-comptime _FOLD_DECISION = 0
-comptime _FOLD_CODES = 1
-comptime _FOLD_PROBA = 2
-
-
 struct _QueryX(Movable):
     """The X of one inference call (lane a8c-device-x-linear-prep-rfe):
-    either host words for the estimators entries (`x`, tested by the entry
-    over its own upload through the status word `status`, or already tested
-    when admit_x cast it) or, for an identical-mode cross-validation fold,
-    the fold's typed resident store ids (base id, base rows, index
-    id) for the base binding's `qn_infer_fold`: no host gather, no upload."""
+    either host words (`x`, tested by the member's QN entry over its own
+    upload through its status word, or already tested when admit_x cast it)
+    or, for an identical-mode cross-validation fold, the fold's typed
+    resident store ids (base id, base rows, index id) and the connected fold
+    provider, read by the member's RESIDENT FOLD: no host gather, no upload."""
     var x: PythonObject
     var rows: Int
     var cols: Int
     var store: QnFoldStore
-    var status: List[Int32]
+    var provider: PythonObject
 
-    def __init__(out self, x: PythonObject, rows: Int, cols: Int, store: QnFoldStore, var status: List[Int32]):
+    def __init__(out self, x: PythonObject, rows: Int, cols: Int, store: QnFoldStore, provider: PythonObject):
         self.x = x
         self.rows = rows
         self.cols = cols
         self.store = store.copy()
-        self.status = status^
+        self.provider = provider
 
-    def fold(self) raises -> Bool:
+    def fold(self) -> Bool:
         return self.store.active()
-
-    def status_address(self) -> Int:
-        return Int(self.status.unsafe_ptr())
-
-    def refuse(self, model: PythonObject) raises:
-        """The deferred finite refusal of a host X (scikit-learn's wording)."""
-        admitted_finite_refuse(Int(self.status[0]), _name(model))
 
 
 # TOMBSTONE: A8C_LOGISTIC_QUERY_HOST_SCAN (removed: superseded by the entries' device test of their upload) deleted 2026-11-09 by fb8823ee0a; code recoverable at fb8823ee0a^.
 # Restore: git apply experiments/removed/A8C_LOGISTIC_QUERY_HOST_SCAN.patch
 def _query_x(model: PythonObject, fold: Bool, source: PythonObject, context: PythonObject) raises -> _QueryX:
-    """X for decision_function / predict / predict_proba. The door no longer
-    scans a borrowed X on the host (lane a8c): `defer_finite`, and every
-    estimators entry tests the words it uploads (glm/qn_infer.mojo
-    qn_x_status; the host column's parallel scan) and returns the status
-    word. A DeviceRows fold of an identical-mode GPU model is read on the
-    device (`qn_infer_fold`); without it (the CPU column, FAST, a
+    """X for decision_function / predict / predict_proba. The door does not
+    scan a borrowed X on the host (lane a8c): `defer_finite`, and the
+    member's QN entry tests the words it uploads (glm/qn_infer.mojo
+    qn_x_status; the host column's parallel scan). A DeviceRows fold of an
+    identical-mode GPU model is read on the device (the member's RESIDENT
+    FOLD, `qn_infer_fold`); without it (the CPU column, FAST, a
     `device="cpu"` estimator, a host class) the fold's rows are gathered on
     the host and tested there. `fold` is the route's answer (resolved once)."""
-    var status = List[Int32](length=1, fill=Int32(0))
     if fold and door_is_device_rows(source, context):
         var fx = admit_x_unrecorded(source, _name(model), context, device_x=True)
         if fx.store.active():
+            var nk = logistic_keys()
+            var provider = logistic_fold_provider(py_item(context, nk[].k_logistic_fold_native_api_v1))
             return _QueryX(PythonObject(None), fx.rows, fx.cols,
-                           QnFoldStore(fx.store.base_id, fx.store.base_rows, fx.store.index_id), status^)
-        return _QueryX(fx.array, fx.rows, fx.cols, QnFoldStore(), status^)
+                           QnFoldStore(fx.store.base_id, fx.store.base_rows, fx.store.index_id), provider)
+        return _QueryX(fx.array, fx.rows, fx.cols, QnFoldStore(), PythonObject(None))
     var x = admit_x(source, 2, "X", context, defer_finite=True)
-    return _QueryX(x, Int(py=x.shape[0]), Int(py=x.shape[1]), QnFoldStore(), status^)
+    return _QueryX(x, Int(py=x.shape[0]), Int(py=x.shape[1]), QnFoldStore(), PythonObject(None))
 
 
-def _infer_fold(model: PythonObject, state: LogisticQueryOwners, q: _QueryX, dst: PythonObject, mode: Int,
-                n_classes: Int, log_out: Bool, context: PythonObject) raises:
-    """One `qn_infer_fold` call over the fold `q` names into `dst`, refused
-    through door_rows_refuse on its words."""
-    var operation = QN_NATIVE_DECISION if mode == _FOLD_DECISION else (QN_NATIVE_BINARY if mode == _FOLD_CODES else QN_NATIVE_PROBA)
-    var request = QnQueryRequest(0, Int(py=classical_address(state.weights)),
-        labels_address(dst), 0, q.rows, q.cols, n_classes, Bool(py=state.intercept_owner), log_out)
-    var nk = logistic_keys()
-    var result = logistic_run_fold_query(py_item(context, nk[].k_logistic_fold_native_api_v1), operation, q.store, request)
-    _ = dst
-    door_rows_refuse(result.finite, result.range_error, _name(model), q.store.base_rows)
+def _member_query(model: PythonObject, fields: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall,
+    q: _QueryX, operation: Int, dst: PythonObject, dst_cols: Int, dtype: Int, flags: Int,
+    context: PythonObject) raises:
+    """RUN of one query: the held member state (THE VIEW HOLD: one record
+    read and two compares; a miss imports `_w` once) over `q` into `dst`,
+    GIL released. The member runs the same QN entry (or fold entry) with the
+    same request words the old door built here."""
+    var held = logistic_public_hold(model, fields, state.weights, Bool(py=state.intercept_owner), routed.owner, context)
+    var call = MemberCall(held.plan.route, held.state)
+    if q.fold():
+        _resident_views(call, q.store, q.rows, q.cols, q.provider)
+    else:
+        call.x = MemberMatrix(Int(py=classical_address(q.x)), q.rows, q.cols)
+    call.dst = MemberMatrix(labels_address(dst), q.rows, dst_cols, dtype)
+    call.flags = flags
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except error:
+        _member_refuse(model, String(error))
+        raise error^
+    _ = q.x  # keep the Python object alive through the native call above
+    _ = q.provider  # the fold entry's image stays loaded through the call above
+    _ = dst  # keep the Python object alive through the native call above
+    _ = held.keeper  # the owner pins the state through the call above
 
 
-def logistic_decision(model: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall, source: PythonObject,
-                      context: PythonObject) raises -> PythonObject:
+def logistic_decision(model: PythonObject, fields: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall,
+                      source: PythonObject, context: PythonObject) raises -> PythonObject:
     """`decision_function`: (n,) float32 scores for two classes, (n, C)
     for more. `state` pins the admitted public fields for this call;
     `routed` is the estimator's resolved route."""
@@ -437,127 +470,88 @@ def logistic_decision(model: PythonObject, state: LogisticQueryOwners, routed: L
     var cols = q.cols
     logistic_query_width_check(cols, state.features(), context)
     var n_targets = _n_targets(model, state)
-    var intercept = 1 if Bool(py=state.intercept_owner) else 0
     var out = PythonObject(None)
     if n_targets == 1:
         out = admitted_storage_native([rows], "<f4", context, as_array=True)
     else:
         out = admitted_storage_native([rows, n_targets], "<f4", context, as_array=True)
-    if q.fold():
-        _infer_fold(model, state, q, out, _FOLD_DECISION, n_targets if n_targets > 1 else 1, False, context)
+    if rows == 0:
         return out
-    # params: n_rows, n_features, fit_intercept, n_classes (1: the binary
-    # shape), the status word's address (lane a8c)
-    var request = QnQueryRequest(Int(py=classical_address(q.x)), Int(py=classical_address(state.weights)),
-        labels_address(out), q.status_address(), rows, cols, n_targets, intercept != 0, False)
-    logistic_route_query(routed, QN_NATIVE_DECISION, request)
-    _ = q.x  # keep the Python object alive through the native call above
-    _ = out  # keep the Python object alive through the native call above
-    q.refuse(model)
+    _member_query(model, fields, state, routed, q, MEMBER_OP_DECISION, out, n_targets, MEMBER_F32, 0, context)
     return out
 
 
-def logistic_predict(model: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall, source: PythonObject,
-                     context: PythonObject) raises -> PythonObject:
+def logistic_predict(model: PythonObject, fields: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall,
+                     source: PythonObject, context: PythonObject) raises -> PythonObject:
     """`predict`: the device threshold (two classes) or row argmax (more)
     beside the scores, decoded to `classes_`."""
     # The label scope of the estimator's device (labels_scope), once per call.
-    return logistic_predict_scoped(model, state, routed, source, context, labels_scope(model, context))
+    return logistic_predict_scoped(model, fields, state, routed, source, context, labels_scope(model, context))
 
 
-def logistic_predict_scoped(model: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall,
-                            source: PythonObject, context: PythonObject,
+def logistic_predict_scoped(model: PythonObject, fields: PythonObject, state: LogisticQueryOwners,
+                            routed: LogisticRouteCall, source: PythonObject, context: PythonObject,
                             label_context: PythonObject) raises -> PythonObject:
     """`logistic_predict` with the operation's label scope already read (score
-    reads it once for the predict and the metric)."""
+    reads it once for the predict and the metric). The member's class-code
+    query: the binary threshold for two classes, the first-max argmax for
+    more (every image answers it)."""
     var n_targets = _n_targets(model, state)
     if n_targets == 1:
         var q = _query_x(model, routed.route.fold, source, context)
-        var rows = q.rows
-        var cols = q.cols
-        logistic_query_integer_width(cols, Int(py=state.features()))
-        var codes = admitted_storage_native([rows], "<i8", context, as_array=True)
-        var w = _fitted_w(model, state)
-        if q.fold():
-            _infer_fold(model, state, q, codes, _FOLD_CODES, 1, False, context)
-            return classical_decode_labels(state.classes, codes, label_context)
-        var request = QnQueryRequest(Int(py=classical_address(q.x)), Int(py=classical_address(w)),
-            labels_address(codes), q.status_address(), rows, cols, 1, Bool(py=state.intercept_owner), False)
-        logistic_route_query(routed, QN_NATIVE_BINARY, request)
-        _ = w  # keep the Python object alive through the native call above
-        _ = q.x  # keep the Python object alive through the native call above
-        _ = codes  # keep the Python object alive through the native call above
-        q.refuse(model)
+        logistic_query_integer_width(q.cols, Int(py=state.features()))
+        var codes = admitted_storage_native([q.rows], "<i8", context, as_array=True)
+        _ = _fitted_w(model, state)
+        if q.rows:
+            _member_query(model, fields, state, routed, q, MEMBER_OP_PREDICT, codes, 1, MEMBER_I64, 0, context)
         return classical_decode_labels(state.classes, codes, label_context)
-    # Every image answers the class-code query (the host image since lane mf-img3: its decision body, then
-    # the first-max argmax the host label scan ran here before).
     if not state.has_weights:
         raise Error("mojolearn LogisticRegression: call fit first")
     var q = _query_x(model, routed.route.fold, source, context)
-    var rows = q.rows
-    var cols = q.cols
-    logistic_query_width_check(cols, state.features(), context)
-    var codes = admitted_storage_native([rows], "<i8", context, as_array=True)
-    if q.fold():
-        _infer_fold(model, state, q, codes, _FOLD_CODES, n_targets, False, context)
-        return classical_decode_labels(state.classes, codes, label_context)
-    if rows:
-        var request = QnQueryRequest(Int(py=classical_address(q.x)), Int(py=classical_address(state.weights)),
-            labels_address(codes), q.status_address(), rows, cols, n_targets, Bool(py=state.intercept_owner), False)
-        logistic_route_query(routed, QN_NATIVE_MULTICLASS, request)
-        _ = q.x  # keep the Python object alive through the native call above
-        _ = codes  # keep the Python object alive through the native call above
-        q.refuse(model)
+    logistic_query_width_check(q.cols, state.features(), context)
+    var codes = admitted_storage_native([q.rows], "<i8", context, as_array=True)
+    if q.rows:
+        _member_query(model, fields, state, routed, q, MEMBER_OP_PREDICT, codes, 1, MEMBER_I64, 0, context)
     return classical_decode_labels(state.classes, codes, label_context)
 
 
-
-def _logistic_proba_fused(model: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall,
-                          source: PythonObject, context: PythonObject, log_out: Bool = False) raises -> PythonObject:
-    """The existing fused decision/link kernel through the typed QN driver.
-
-    Decision checks retain their order and no intermediate score array is
-    created between the two fused operations.
-    """
+def _logistic_proba_fused(model: PythonObject, fields: PythonObject, state: LogisticQueryOwners,
+                          routed: LogisticRouteCall, source: PythonObject, context: PythonObject,
+                          log_out: Bool = False) raises -> PythonObject:
+    """The existing fused decision/link kernel through the member
+    (PREDICT_PROBA; MEMBER_PROBA_LOG for log(p), ne2-g-linear N361: the
+    same device session). Decision checks retain their order and no
+    intermediate score array is created."""
     if not state.has_weights:
         raise Error("mojolearn LogisticRegression: call fit first")
     var n_targets = _n_targets(model, state)
     var q = _query_x(model, routed.route.fold, source, context)
     var rows = q.rows
-    var cols = q.cols
-    logistic_query_width_check(cols, state.features(), context)
-    var intercept = 1 if Bool(py=state.intercept_owner) else 0
-    var out = admitted_storage_native([rows, 2 if n_targets == 1 else n_targets], "<f8", context, as_array=True)
-    if q.fold():
-        _infer_fold(model, state, q, out, _FOLD_PROBA, n_targets if n_targets > 1 else 1, log_out, context)
+    logistic_query_width_check(q.cols, state.features(), context)
+    var classes = 2 if n_targets == 1 else n_targets
+    var out = admitted_storage_native([rows, classes], "<f8", context, as_array=True)
+    if rows == 0:
         return out
-    # ne2-g-linear (N361): the 5th word asks the entry for log(p) in the
-    # same device session (py2mojo_rows ROWS_LOG's words); the 6th is the
-    # status word's address (lane a8c).
-    var request = QnQueryRequest(Int(py=classical_address(q.x)), Int(py=classical_address(state.weights)),
-        labels_address(out), q.status_address(), rows, cols, n_targets, intercept != 0, log_out)
-    logistic_route_query(routed, QN_NATIVE_PROBA, request)
-    _ = q.x  # keep the Python object alive through the native call above
-    _ = out  # keep the Python object alive through the native call above
-    q.refuse(model)
+    _member_query(model, fields, state, routed, q, MEMBER_OP_PREDICT_PROBA, out, classes, MEMBER_F64,
+        MEMBER_PROBA_LOG if log_out else 0, context)
     return out
 
 
-def logistic_proba(model: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall, source: PythonObject,
-                   context: PythonObject) raises -> PythonObject:
+def logistic_proba(model: PythonObject, fields: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall,
+                   source: PythonObject, context: PythonObject) raises -> PythonObject:
     """`predict_proba`: the sigmoid (two classes) or softmax (more) of the
     decision scores, in float64. One public owner snapshot and one
     resolved route serve the decision and the link."""
-    return _logistic_proba_fused(model, state, routed, source, context)
+    return _logistic_proba_fused(model, fields, state, routed, source, context)
 
 
-def logistic_log_proba(model: PythonObject, state: LogisticQueryOwners, routed: LogisticRouteCall, source: PythonObject,
-                       context: PythonObject) raises -> PythonObject:
+def logistic_log_proba(model: PythonObject, fields: PythonObject, state: LogisticQueryOwners,
+                       routed: LogisticRouteCall, source: PythonObject, context: PythonObject) raises -> PythonObject:
     """`predict_log_proba`: `_log_or_inf` of every probability in the
     estimators binding (py2mojo_rows ROWS_LOG)."""
     if not state.has_weights:
         raise Error("mojolearn LogisticRegression: call fit first")
-    return _logistic_proba_fused(model, state, routed, source, context, True)
+    return _logistic_proba_fused(model, fields, state, routed, source, context, True)
 
 
 def logistic_score(prediction: PythonObject, target: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -702,19 +696,19 @@ def logistic_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
             var query = LogisticQueryOwners(fields, context)
             try:
                 if operation == LOGISTIC_OPN_DECISION_FUNCTION:
-                    result = logistic_decision(model, query, routed, args[0], context)
+                    result = logistic_decision(model, fields, query, routed, args[0], context)
                 elif operation == LOGISTIC_OPN_PREDICT:
-                    result = logistic_predict(model, query, routed, args[0], context)
+                    result = logistic_predict(model, fields, query, routed, args[0], context)
                 elif operation == LOGISTIC_OPN_PREDICT_PROBA:
-                    result = logistic_proba(model, query, routed, args[0], context)
+                    result = logistic_proba(model, fields, query, routed, args[0], context)
                 elif operation == LOGISTIC_OPN_PREDICT_LOG_PROBA:
-                    result = logistic_log_proba(model, query, routed, args[0], context)
+                    result = logistic_log_proba(model, fields, query, routed, args[0], context)
                 elif operation == LOGISTIC_OPN_SCORE:
                     var target = classifier_label_list(args[1], context)
                     lda_native_labels(target, context, False, "LogisticRegression")
                     # One label scope read for the predict and the metric.
                     var scope = labels_scope(model, context)
-                    var prediction = logistic_predict_scoped(model, query, routed, args[0], context, scope)
+                    var prediction = logistic_predict_scoped(model, fields, query, routed, args[0], context, scope)
                     result = logistic_score(prediction, target, scope)
                 else:
                     raise Error("unknown native LogisticRegression operation")

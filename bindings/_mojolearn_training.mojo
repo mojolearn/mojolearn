@@ -59,10 +59,6 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.python import Python,PythonObject
 from std.python._cpython import GILReleased
 from core.hostptr import f32_ptr
-from bindings.residual_dropout_common_unpack import residual_dropout_args
-from training.residual_dropout_common_run import residual_dropout_addresses
-from training.residual_dropout import residual_dropout_device
-from training.neural_session_mlp import nn_mlp_sessions_device
 
 
 # DEVIATION 2486: shared byte-preserving host copies.
@@ -99,13 +95,10 @@ from training.estimator import (
 # lane fam2-neural (2026-10-04): device tensors for the training ops
 from training.dev_tensors import (
     IDN_TRAIN_DEV_TENSORS, train_dev_alloc, train_dev_free, train_dev_put, train_dev_get, train_dev_view,
-    train_dev_copy, train_linear_forward_dev, train_linear_backward_dev, train_ce_loss_dev,
+    train_dev_copy,
 )
-# lane vdf-linalg2 (2026-11-24): the RMS-normalization and embedding layers on device arrays
-from training.dev_tensors_layers import (
-    train_rms_norm_forward_dev, train_rms_norm_backward_dev, train_embedding_forward_dev, train_embedding_backward_dev,
-    train_chunked_lm_head_dev, train_clip_dev, train_accumulate_dev, train_mlp_sessions_dev,
-)
+# lane vdf-linalg2 (2026-11-24): the RMS-normalization and embedding layers on device arrays; their entries' bodies
+# moved to training/optimizer_native_extra_gpu.mojo (lane typed-core-L8 wave 4g)
 from max.gpu.host import DeviceBuffer
 from training.checks.optimizer_contract import microbatch_split_is_identical
 from training.chunked_lm_head_v2 import (
@@ -267,15 +260,6 @@ def optimizer_step_binding(
 # under IDN_TRAIN_DEV_TENSORS.
 
 
-def _handles(handles: PythonObject, want: Int, name: String) raises -> List[Int]:
-    if len(handles) != want:
-        raise Error(name + ": handles must contain " + String(want) + " entries, got " + String(len(handles)))
-    var out = List[Int]()
-    for i in range(want):  # driver-loop: over argument words (fixed count, not data); small-loop(want: device array handles of one op call): reads handle list, not data
-        out.append(Int(py=handles[i]))
-    return out^
-
-
 def train_dev_alloc_binding(n: PythonObject) raises -> PythonObject:
     """A device array of `n` floats; returns its handle."""
     var count = Int(py=n)
@@ -316,96 +300,12 @@ def train_dev_get_binding(handle: PythonObject, addr: PythonObject, n: PythonObj
     return PythonObject(count)
 
 
-def linear_forward_dev_binding(handles: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`linear_forward` on device arrays. handles = [c (written), a, w];
-    params = [m, n, k]."""
-    var hs = _handles(handles, 3, "linear_forward_dev")
-    _params(params, 3, "linear_forward_dev")
-    var m = Int(py=params[0])
-    var n = Int(py=params[1])
-    var k = Int(py=params[2])
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_linear_forward_dev(ctx, hs[0], hs[1], hs[2], m, n, k)
-    return PythonObject(count)
-
-
-def rms_norm_forward_dev_binding(handles: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`rms_norm_forward` on device arrays (lane vdf-linalg2). handles = [y
-    (written), x, w]; params = [m, dm, eps (float)]."""
-    var hs = _handles(handles, 3, "rms_norm_forward_dev")
-    _params(params, 3, "rms_norm_forward_dev")
-    var m = Int(py=params[0])
-    var dm = Int(py=params[1])
-    var eps = Float32(Float64(py=params[2]))
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_rms_norm_forward_dev(ctx, hs[0], hs[1], hs[2], m, dm, eps)
-    return PythonObject(count)
-
-
-def rms_norm_backward_dev_binding(handles: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`rms_norm_backward` on device arrays. handles = [dx (written), dw
-    (written), dy, x, w]; params = [m, dm, eps (float)]."""
-    var hs = _handles(handles, 5, "rms_norm_backward_dev")
-    _params(params, 3, "rms_norm_backward_dev")
-    var m = Int(py=params[0])
-    var dm = Int(py=params[1])
-    var eps = Float32(Float64(py=params[2]))
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_rms_norm_backward_dev(ctx, hs[0], hs[1], hs[2], hs[3], hs[4], m, dm, eps)
-    return PythonObject(count)
-
-
-def embedding_forward_dev_binding(handles: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`embedding_forward` with device arrays. handles = [y (written), w];
-    params = [ids host address (int32), n_positions, vocab, width]."""
-    var hs = _handles(handles, 2, "embedding_forward_dev")
-    _params(params, 4, "embedding_forward_dev")
-    var ids = _i32_ptr(Int(py=params[0]))
-    var n_positions = Int(py=params[1])
-    var vocab = Int(py=params[2])
-    var width = Int(py=params[3])
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_embedding_forward_dev(ctx, hs[0], hs[1], ids, n_positions, vocab, width)
-    return PythonObject(count)
-
-
-def embedding_backward_dev_binding(handles: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`embedding_backward` on device arrays. handles = [dw (written), dy];
-    params = [ids host address (int32), n_positions, vocab, width]."""
-    var hs = _handles(handles, 2, "embedding_backward_dev")
-    _params(params, 4, "embedding_backward_dev")
-    var ids = _i32_ptr(Int(py=params[0]))
-    var n_positions = Int(py=params[1])
-    var vocab = Int(py=params[2])
-    var width = Int(py=params[3])
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_embedding_backward_dev(ctx, hs[0], hs[1], ids, n_positions, vocab, width)
-    return PythonObject(count)
-
-
-def linear_backward_dev_binding(handles: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`linear_backward` on device arrays. handles = [da (written), dw
-    (written), dc, a, w]; params = [m, n, k]."""
-    var hs = _handles(handles, 5, "linear_backward_dev")
-    _params(params, 3, "linear_backward_dev")
-    var m = Int(py=params[0])
-    var n = Int(py=params[1])
-    var k = Int(py=params[2])
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_linear_backward_dev(ctx, hs[0], hs[1], hs[2], hs[3], hs[4], m, n, k)
-    return PythonObject(count)
+# TOMBSTONE: the by-name `linear_forward_dev` / `linear_backward_dev` / `rms_norm_forward_dev` / `rms_norm_backward_dev`
+# / `embedding_forward_dev` / `embedding_backward_dev` / `chunked_lm_head_dev` entries (made unnecessary: the device
+# doors call OPT_NATIVE_LINEAR_*_DEV / RMS_NORM_*_DEV / EMBEDDING_*_DEV / CHUNKED_LM_HEAD_DEV of optimizer_native_api_v1,
+# training/optimizer_native_extra_gpu.mojo, the same bodies) deleted 2026-12-04 by lane typed-core-L8 wave 4g; code
+# recoverable at 3dba47ffce.
+# Restore: git show 3dba47ffce:bindings/_mojolearn_training.mojo
 
 
 def _ce_row_ptr(row_addr: PythonObject, reduction: Int) raises -> Optional[MutPointer[Float32, MutUntrackedOrigin]]:
@@ -420,123 +320,17 @@ def _ce_row_ptr(row_addr: PythonObject, reduction: Int) raises -> Optional[MutPo
     return _f32_ptr(address)
 
 
-def chunked_lm_head_dev_binding(handles: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`chunked_lm_head_loss` on device arrays (lane vdf-linalg3, 2026-11-24). handles = [d_hidden (written), d_weight
-    (written), hidden, weight] (the two gradient handles are not read without the gradient); params = [loss address
-    (one float32, host), targets address (rows int32, host), rows, vocab, width, with_grad]. Returns rows."""
-    var hs = _handles(handles, 4, "chunked_lm_head_dev")
-    _params(params, 6, "chunked_lm_head_dev")
-    var lp = _f32_ptr(Int(py=params[0]))
-    var tp = _i32_ptr(Int(py=params[1]))
-    var rows = Int(py=params[2])
-    var vocab = Int(py=params[3])
-    var width = Int(py=params[4])
-    var with_grad = Int(py=params[5]) != 0
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_chunked_lm_head_dev(ctx, lp, hs[0], hs[1], hs[2], hs[3], tp, rows, vocab, width, with_grad)
-    return PythonObject(count)
+# TOMBSTONE: the by-name `clip_dev` / `accumulate_dev` / `mlp_sessions_dev` entries (made unnecessary: the device
+# doors call OPT_NATIVE_CLIP_DEV / ACCUMULATE_DEV / MLP_SESSIONS_DEV of optimizer_native_api_v1,
+# training/optimizer_native_extra_gpu.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at
+# e3e2b97f13.
+# Restore: git show e3e2b97f13:bindings/_mojolearn_training.mojo
 
 
-def _int_words(values: PythonObject, name: String) raises -> List[Int]:
-    """A Python list of integer words (handles or sizes) as native words."""
-    var n = len(values)
-    var out = List[Int](capacity=n)
-    for i in range(n):  # driver-loop: over argument words (handles or sizes of one call, not data)
-        out.append(Int(py=values[i]))
-    if n < 1:
-        raise Error(name + ": no device arrays")
-    return out^
-
-
-def clip_dev_binding(handles: PythonObject, sizes: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`clip_grad_norm_` on device arrays (lane vdf-linalg3, 2026-11-24): the J gradient handles (scaled in place) and
-    their float counts; params = [info address (two float32, host), max_norm (float)]. Returns the element total."""
-    var hs = _int_words(handles, "clip_dev")
-    var ns = _int_words(sizes, "clip_dev")
-    _params(params, 2, "clip_dev")
-    var ip = _f32_ptr(Int(py=params[0]))
-    var max_norm = Float32(Float64(py=params[1]))
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_clip_dev(ctx, hs, ns, ip, max_norm)
-    return PythonObject(count)
-
-
-def accumulate_dev_binding(out_handles: PythonObject, in_handles: PythonObject, sizes: PythonObject,
-                           params: PythonObject) raises -> PythonObject:
-    """`accumulate_grads` on device arrays (lane vdf-linalg3, 2026-11-24): J result handles (written), A x J input
-    handles microbatch-major, the J float counts; params = [A, tokens (-1: no alignment claim)]. Returns N."""
-    var outs = _int_words(out_handles, "accumulate_dev")
-    var ins = _int_words(in_handles, "accumulate_dev")
-    var ns = _int_words(sizes, "accumulate_dev")
-    _params(params, 2, "accumulate_dev")
-    var a = Int(py=params[0])
-    var tokens = Int(py=params[1])
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_accumulate_dev(ctx, outs, ins, ns, a, tokens)
-    return PythonObject(count)
-
-
-def mlp_sessions_dev_binding(handles: PythonObject, rows: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`mlp_inference_sessions` on device arrays (lane vdf-linalg3, 2026-11-24). handles = [logits (written), weight1,
-    bias1, weight2, bias2, one per session...]; rows = one row count per session; params = [width, hidden, out
-    width]. Returns the logits' element count."""
-    var hs = _int_words(handles, "mlp_sessions_dev")
-    var rs = _int_words(rows, "mlp_sessions_dev")
-    _params(params, 3, "mlp_sessions_dev")
-    if len(hs) != 5 + len(rs):
-        raise Error("neural MLP sessions: metadata length mismatch")
-    var inputs = List[Int](capacity=len(rs))
-    for i in range(len(rs)):  # driver-loop: over the caller's sessions (handles, not data)
-        inputs.append(hs[5 + i])
-    var width = Int(py=params[0])
-    var hidden = Int(py=params[1])
-    var out_width = Int(py=params[2])
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_mlp_sessions_dev(ctx, hs[0], inputs, rs, hs[1], hs[2], hs[3], hs[4], width, hidden, out_width)
-    return PythonObject(count)
-
-
-def ce_loss_dev_binding(
-    loss_addr: PythonObject,
-    row_addr: PythonObject,
-    targets_addr: PythonObject,
-    handles: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ce_loss` with the logits and their gradient as device arrays.
-    handles = [dlogits (written when want_grad != 0; any open handle
-    otherwise), logits]; `params` is `ce_loss`'s list, word for word (7
-    values); loss, row and targets are host addresses as there. Returns
-    `count`."""
-    if len(params) != 7:
-        raise Error("ce_loss_dev: params must contain 7 values, got " + String(len(params)))
-    var hs = _handles(handles, 2, "ce_loss_dev")
-    var lp = _f32_ptr(Int(py=loss_addr))
-    var reduction = Int(py=params[3])
-    var rp = _ce_row_ptr(row_addr, reduction)
-    var tp = _i32_ptr(Int(py=targets_addr))
-    var n_rows = Int(py=params[0])
-    var vocab = Int(py=params[1])
-    var ignore_index = Int(py=params[2])
-    var num_items = Int(py=params[4])
-    var want_grad = Int(py=params[5])
-    var label_smoothing = Float32(Float64(py=params[6]))
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_ce_loss_dev(
-            ctx, lp, rp, hs[0], hs[1], tp, n_rows, vocab, ignore_index, reduction, num_items, want_grad,
-            label_smoothing,
-        )
-    return PythonObject(count)
+# TOMBSTONE: the by-name `ce_loss_dev` entry (made unnecessary: cross_entropy on device logits calls
+# OPT_NATIVE_CE_LOSS_DEV of optimizer_native_api_v1, training/optimizer_native_extra_gpu.mojo) deleted 2026-12-04 by
+# lane typed-core-L8 wave 4f; code recoverable at 555c170c81.
+# Restore: git show 555c170c81:bindings/_mojolearn_training.mojo
 
 
 def ce_loss_binding(
@@ -731,48 +525,11 @@ def rms_norm_backward_binding(
     return PythonObject(count)
 
 
-def mlp_sessions_rows_binding(shapes: PythonObject, width: PythonObject) raises -> PythonObject:
-    """Output sizing for `mlp_sessions`: `shapes` is the session inputs'
-    shape tuples (metadata only, never row values) and `width` the model's
-    input width. Checks every session is a (rows, width) matrix and returns
-    the total row count, so the caller sizes the output from Mojo's number
-    (no Python `sum` over session rows)."""
-    var w = Int(py=width)
-    var n = len(shapes)
-    if n == 0:
-        raise Error("MLP sessions require at least one (rows, width) input")
-    var total = 0
-    for i in range(n):  # driver-loop: over sessions; small-loop(n: session shape tuples): reads caller metadata, not data
-        var shape = shapes[i]
-        if len(shape) != 2 or Int(py=shape[1]) != w or Int(py=shape[0]) < 0:
-            raise Error("MLP sessions require at least one (rows, width) input")
-        total += Int(py=shape[0])
-    return PythonObject(total)
-
-
-def mlp_sessions_binding(addresses: PythonObject, input_addresses: PythonObject,
-                         shapes: PythonObject, dims: PythonObject) raises -> PythonObject:
-    """Native whole-model A/B: shared weights, independent session row batches.
-    `shapes` is the session inputs' shape tuples; the rows are their first
-    entries (`mlp_sessions_rows` checked them and sized the output)."""
-    var a = _addrs(addresses, 5, "mlp_sessions")
-    _params(dims, 3, "mlp_sessions")
-    var n_sessions = len(shapes)
-    if len(input_addresses) != n_sessions:
-        raise Error("neural MLP sessions: metadata length mismatch")
-    var inputs = List[Int]()
-    var rows = List[Int]()
-    for i in range(n_sessions):  # driver-loop: over sessions; small-loop(n_sessions: session handles): reads buffer addresses and shapes, not data
-        inputs.append(Int(py=input_addresses[i]))
-        rows.append(Int(py=shapes[i][0]))
-    var in_width = Int(py=dims[0])
-    var hidden = Int(py=dims[1])
-    var out_width = Int(py=dims[2])
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = nn_mlp_sessions_device(ctx, inputs, rows, _f32_ptr(a[1]), _f32_ptr(a[2]), _f32_ptr(a[3]), _f32_ptr(a[4]), _f32_ptr(a[0]), in_width, hidden, out_width)
-    return PythonObject(count)
+# TOMBSTONE: the by-name `mlp_sessions` / `mlp_sessions_rows` / `residual_dropout` / `residual_dropout_backward`
+# entries (unread: the doors call OPT_NATIVE_MLP_SESSIONS / RESIDUAL_DROPOUT / RESIDUAL_DROPOUT_BACKWARD of
+# optimizer_native_api_v1 since lane dw-autograd-seq; the bridge still retained them) deleted 2026-12-04 by lane
+# typed-core-L8 wave 4f; code recoverable at e3e2b97f13.
+# Restore: git show e3e2b97f13:bindings/_mojolearn_training.mojo
 
 
 def linear_forward_binding(
@@ -899,43 +656,6 @@ def neural_rng_binding(
 # lane/dw-autograd-seq (recoverable at 6184091ce8): the door calls the native table instead.
 
 
-def residual_dropout_binding(x_addr: PythonObject,residual_addr: PythonObject,
-    output_addr: PythonObject,params: PythonObject) raises -> PythonObject:
-    var args = residual_dropout_args(params)
-    var x = Int(py=x_addr)
-    var r = Int(py=residual_addr)
-    var y = Int(py=output_addr)
-    residual_dropout_addresses[False](x,r,y,y,args.n)
-    if args.n==0:
-        return PythonObject(0)
-    var xp = f32_ptr(x)
-    var rp = f32_ptr(r)
-    var yp = f32_ptr(y)
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx["MojolearnNeuralTrainingContextIdenticalV3"]()
-        count = residual_dropout_device[False](ctx,yp,yp,xp,rp,args.n,args.offset,args.p,args.seed_lo,args.seed_hi,args.stream)
-    return PythonObject(count)
-
-
-def residual_dropout_backward_binding(dy_addr: PythonObject,dx_addr: PythonObject,
-    dresidual_addr: PythonObject,params: PythonObject) raises -> PythonObject:
-    var args = residual_dropout_args(params)
-    var dy = Int(py=dy_addr)
-    var dx = Int(py=dx_addr)
-    var dr = Int(py=dresidual_addr)
-    residual_dropout_addresses[True](dy,dy,dx,dr,args.n)
-    if args.n==0:
-        return PythonObject(0)
-    var yp = f32_ptr(dy)
-    var xp = f32_ptr(dx)
-    var rp = f32_ptr(dr)
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx["MojolearnNeuralTrainingContextIdenticalV3"]()
-        count = residual_dropout_device[True](ctx,xp,rp,yp,yp,args.n,args.offset,args.p,args.seed_lo,args.seed_hi,args.stream)
-    return PythonObject(count)
-
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
 # TOMBSTONE: MOJOLEARN_IDN_CE_TOKEN_FOLD=2 (noise) deleted 2026-10-10 by 3034789a2; code recoverable at ca25d9321.
 # TOMBSTONE: clip_parallel_available, optimizer_parallel_available, training_chunked_lm_head_enabled, training_experiment_profile, neural_arithmetic_profile exports (dead native entries: no caller since the Samba removal (bfa2349717) and the SmallMLPTrainer removal (e8d019abd5)) deleted 2026-12-02 by lane/prebuild-lints; code recoverable at 86b0e92c8e.
@@ -1021,17 +741,6 @@ def build__mojolearn_training() -> PythonObject:
             m.def_function[train_dev_free_binding]("train_dev_free")
             m.def_function[train_dev_put_binding]("train_dev_put")
             m.def_function[train_dev_get_binding]("train_dev_get")
-            m.def_function[linear_forward_dev_binding]("linear_forward_dev")
-            m.def_function[linear_backward_dev_binding]("linear_backward_dev")
-            m.def_function[ce_loss_dev_binding]("ce_loss_dev")
-            m.def_function[rms_norm_forward_dev_binding]("rms_norm_forward_dev")
-            m.def_function[rms_norm_backward_dev_binding]("rms_norm_backward_dev")
-            m.def_function[embedding_forward_dev_binding]("embedding_forward_dev")
-            m.def_function[embedding_backward_dev_binding]("embedding_backward_dev")
-            m.def_function[chunked_lm_head_dev_binding]("chunked_lm_head_dev")
-            m.def_function[clip_dev_binding]("clip_dev")
-            m.def_function[accumulate_dev_binding]("accumulate_dev")
-            m.def_function[mlp_sessions_dev_binding]("mlp_sessions_dev")
             # lane ne3-c-blocks-embedding (row N117): residual dropout on device arrays
             # TOMBSTONE: residual_dropout_dev, residual_dropout_backward_dev exports (dead native entries: the door calls OPT_NATIVE_RESIDUAL_DROPOUT_DEV / _BACKWARD_DEV of optimizer_native_api_v1, training/optimizer_native_extra_gpu.mojo) deleted 2026-11-21 by lane/dw-autograd-seq; code recoverable at 6184091ce8.
             # Restore: git show 6184091ce8:bindings/residual_dropout_boundary_pack.mojo (the two `_dev_binding` functions) and bindings/residual_dropout_boundary_unpack.mojo.
@@ -1049,10 +758,6 @@ def build__mojolearn_training() -> PythonObject:
         m.def_function[rms_norm_forward_binding]("rms_norm_forward")
         m.def_function[rms_norm_backward_binding]("rms_norm_backward")
         m.def_function[linear_forward_binding]("linear_forward")
-        m.def_function[mlp_sessions_binding]("mlp_sessions")
-        m.def_function[mlp_sessions_rows_binding]("mlp_sessions_rows")
-        m.def_function[residual_dropout_binding]("residual_dropout")
-        m.def_function[residual_dropout_backward_binding]("residual_dropout_backward")
         m.def_function[linear_backward_binding]("linear_backward")
         m.def_function[accumulate_binding]("accumulate")
         m.def_function[accumulation_is_aligned_binding]("accumulation_is_aligned")

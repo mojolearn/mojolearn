@@ -56,9 +56,14 @@ from core.hostptr import f32_ptr
 from core.logistic_config import LogisticPromotion
 from core.logistic_model_state import LogisticFitLayout, logistic_fit_target_count
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64,
+    MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
 )
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+)
+from bindings.member_view_native_array_pack import member_view_native_array
 from providers.python.device_route_boundary_door import device_route_value
 from providers.python.member_qn_regressor_boundary_door import (
     qn_regressor_member_admit, qn_regressor_member_pack, qn_regressor_member_state,
@@ -216,3 +221,125 @@ def logistic_member_state(model: PythonObject, fields: PythonObject, context: Py
     _ = weights
     _ = len(scalars)
     return call.state
+
+
+# ================================================================ THE PUBLIC DOOR
+# (lane typed-core-L1, wave 4b, 2026-12-04: Python out of the core). The public
+# LogisticRegression fit, decision_function, predict, predict_proba,
+# predict_log_proba and score of bindings/logistic_native_door.mojo are UNPACK ->
+# member_call -> PACK over THIS family's member (glm/logistic_member.mojo, kind 0)
+# with THE VIEW HOLD (bindings/member_held_view_door.mojo). THE BLOCK LIST:
+# `_w` -> FAMILY (a view, compared: every query reads it, as the old door read it
+# by address per call); `coef_` -> COEF and `intercept_` -> INTERCEPT (views,
+# not compared: no query reads them; they stay arrays independent of `_w`, as the
+# old door's copies were); `n_iter_` (an int64 Array), `objective_`, `retcode_`,
+# `n_features_in_` are copied from SCALARS. The one fitted word compared is
+# `fit_intercept` (each query read it from the fields). The arrays are mojolearn
+# Arrays, as the old `admitted_storage_native(..., as_array=True)` ones were.
+
+
+def logistic_public_plan(model: PythonObject, route_owner: PythonObject, context: PythonObject,
+    var words: List[Float64]) raises -> MemberPlan:
+    """The member plan of this estimator's route: the plan its held state
+    was made with (a refit resolves nothing), else resolved ONCE here."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, route_owner, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_LOGISTIC
+        plan.kind = 0
+        plan.route = device_route_value(route_owner)
+        plan.member = member_resolve_family(MEMBER_FAMILY_LOGISTIC, plan.route)
+    plan.params = words^
+    return plan^
+
+
+def logistic_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    state: Int, route_owner: PythonObject, intercept: Bool, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write) and point `_w` at a view of its FAMILY block; `fit`: also
+    `coef_` / `intercept_` (views) and the copied scalars, in the old
+    `logistic_fit_pack` order. Returns the owner. Used by fit and by the
+    hold's import fallback (the re-point of `_w`)."""
+    var nk = logistic_keys()
+    var call = MemberCall(plan.route, state)
+    var weights_address = 0
+    var count = 0
+    var scalars_address = 0
+    var coef_address = 0
+    var intercept_address = 0
+    var targets = 0
+    var features = 0
+    try:
+        call.block = MEMBER_BLOCK_FAMILY
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        weights_address = call.dst.data
+        count = call.dst.cols
+        call.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        scalars_address = call.dst.data
+        if fit:
+            call.block = MEMBER_BLOCK_COEF
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            coef_address = call.dst.data
+            targets = call.dst.rows
+            features = call.dst.cols
+            call.block = MEMBER_BLOCK_INTERCEPT
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            intercept_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [weights_address]
+    var words: List[Float64] = [1.0 if intercept else 0.0]
+    var owner = member_held_view_keep(model, route_owner, context, route_owner, plan, state, views^, words^)
+    var weights = member_view_native_array(owner, weights_address, count, 0, "<f4", context)
+    py_setitem(fields, nk[].k__w, weights)
+    if not fit:
+        return owner
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
+    var coef = member_view_native_array(owner, coef_address, targets, features, "<f4", context)
+    var inter = member_view_native_array(owner, intercept_address, targets, 0, "<f4", context)
+    py_setitem(fields, nk[].k_coef_, coef)
+    py_setitem(fields, nk[].k_intercept_, inter)
+    var iterations = admitted_storage_native([1], "<i8", context, as_array=True)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels_address(iterations))[0] = Int64(Int(scalars[0]))
+    _ = iterations  # keep the Python object alive through the native write above
+    py_setitem(fields, nk[].k_n_iter_, iterations)
+    py_setitem(fields, nk[].k_objective_, PythonObject(Float64(Float32(scalars[1]))))
+    py_setitem(fields, nk[].k_retcode_, PythonObject(Int(Float32(scalars[2]))))
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(Int(scalars[3])))
+    return owner
+
+
+def logistic_public_hold(model: PythonObject, fields: PythonObject, weights: PythonObject, intercept: Bool,
+    route_owner: PythonObject, context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when `_w` (`weights`, the
+    field the query already read) is still its view and `fit_intercept` its
+    word; else (load, unpickle, clone, an assigned `_w`, a changed
+    fit_intercept) the fields imported ONCE into a new state, kept, and `_w`
+    re-pointed to its view. The import's plan words carry only what a
+    query state reads (fit_intercept: the weight layout); a fit always
+    builds its own."""
+    var address = -1
+    try:
+        address = Int(py=classical_address(weights))
+    except:
+        address = -1
+    var views: List[Int] = [address]
+    var words: List[Float64] = [1.0 if intercept else 0.0]
+    var held = member_held_view(model, route_owner, context, views, words)
+    if held.published:
+        return held^
+    # THE FALLBACK: the old door read `_w` on every call; the imported state
+    # holds the same words, and the re-pointed `_w` is its view.
+    var import_words: List[Float64] = [0.0, 1.0 if intercept else 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var plan = logistic_public_plan(model, route_owner, context, import_words^)
+    var state = logistic_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = logistic_pack_views(model, fields, context, plan, state, route_owner, intercept, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^

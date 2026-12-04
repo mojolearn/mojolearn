@@ -3,7 +3,7 @@
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners
-from bindings.py_balanced import py_call, py_type
+from bindings.py_balanced import py_type
 from bindings.optimizer_public_door import tensor_view, new_array
 from bindings.tensor_view import TensorView, base_format
 from training.optimizer_input_plan import optimizer_contiguous_address
@@ -12,6 +12,7 @@ from bindings.training_scalar_native_door import training_scalar_float
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_RMS_NORM_BACKWARD
 from bindings.py_balanced import py_item
+from bindings.optimizer_descriptor_boundary_door import training_primitive_call, PRIM_RMS_NORM_FORWARD, PRIM_RMS_NORM_BACKWARD
 from bindings.training_layers_device_unpack import rms_norm_device
 
 
@@ -33,10 +34,9 @@ def training_rms_operation(operation: Int, where: PythonObject, values: PythonOb
         # the arguments and the admitted `device` item (lane vdf-linalg; read by the router)
         if len(values) != (5 if backward else 4):
             raise Error("TypeError: invalid RMS-normalization argument envelope")
-        var entry = py_item(entries, where)
+        # lane typed-core-L8 wave 4e: the host route calls the image's typed primitive table (PRIM_RMS_NORM_*), so the
+        # by-name entry and its compiled-type check are no longer read here.
         var nk = optimizer_keys()
-        if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-            raise Error("TypeError: RMS normalization requires its connected compiled entry")
         var x = values[1] if backward else values[0]
         var weight = values[2] if backward else values[1]
         var gradient = values[0] if backward else PythonObject(None)
@@ -78,10 +78,11 @@ def training_rms_operation(operation: Int, where: PythonObject, values: PythonOb
         with GILReleased(Python()):
             xa = optimizer_contiguous_address(xv, keep)
             wa = optimizer_contiguous_address(wv, keep)
-        var params = Python.list(rows, width, epsilon)
+        var dims: List[Int] = [rows, width]
+        var eps: List[Float64] = [Float64(py=epsilon)]
         if not backward:
             var result = new_array(xv.shape, "<f4")
-            _ = py_call(entry, Python.list(result._addr, xa, wa), params)
+            _ = training_primitive_call(entries, PRIM_RMS_NORM_FORWARD, [Int(py=result._addr), xa, wa], dims, eps)
             _ = keep^
             _ = x^
             _ = weight^
@@ -91,7 +92,8 @@ def training_rms_operation(operation: Int, where: PythonObject, values: PythonOb
             ga = optimizer_contiguous_address(gv, keep)
         var dx = new_array(xv.shape, "<f4")
         var dw = new_array([width], "<f4")
-        _ = py_call(entry, Python.list(dx._addr, dw._addr, ga, xa, wa), params)
+        _ = training_primitive_call(entries, PRIM_RMS_NORM_BACKWARD, [Int(py=dx._addr), Int(py=dw._addr), ga, xa, wa],
+                                    dims, eps)
         _ = keep^
         _ = x^
         _ = weight^

@@ -10,6 +10,10 @@
 # refusals, then the same x_metrics PROGRAM (arena layout, stage records,
 # parameter words, order), run by the shared program runner, and the same
 # flag checks after the run. Same kernels: the bits do not move.
+#
+# Every name is UNPACK -> entry -> PACK (lane typed-core-L8, wave 4c): the
+# entry core/metrics_rank_entry.mojo builds and runs the same program and its
+# post-run checks (bindings/metrics_exp_rank_run.mojo `rank_request_run`).
 from bindings.operation_names_mexp import (
     MEXP_OPN_FAMILY_MEXP_RANK_BRIER,
     MEXP_OPN_FAMILY_MEXP_RANK_COVERAGE,
@@ -27,13 +31,18 @@ from bindings.py_balanced import py_call, py_contains
 from bindings.family_common_unpack import FAMILY_F32P, family_str
 from bindings.classical_arrays_door import classical_address
 from core.host_finite_scan import host_all_finite_f32
-from bindings.metrics_exp_common_run import MX_NONE, mx_nan
+from bindings.metrics_exp_common_run import mx_nan
 from bindings.metrics_exp_rank_run import (
-    _ROW_DCG, _ROW_COVERAGE, _ROW_LRAP, _ROW_RANKLOSS,
-    _ROW_DCG_IGNORE_TIES, _RANK_MEAN, _RANK_NDCG_ROW, _SCAN_INDICATOR, _SCAN_NEGATIVE,
-    ProbaShape, row_mean_stage, proba_check, dcg_table, brier_stages, hinge_stages, d2_proba_stages,
+    ProbaShape, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG, RK_COVERAGE, RK_LRAP, RK_RANKLOSS,
 )
-from bindings.metrics_program_door import MetricDoorProg, metric_door_run
+from bindings.metrics_program_door import MetricDoorProg, metric_entry_open
+from core.metrics_rank_entry import (
+    metrics_rank_entry_v1, METRICS_RANK_OP_ADMITTED, METRICS_RANK_ADDRESSES, METRICS_RANK_INTS, METRICS_RANK_FLOATS,
+    METRICS_RANK_FLAG_RANGES, METRICS_RANK_FLAG_OUTPUT_RANGES, METRICS_RANK_FLAG_STORE, METRICS_RANK_FLAG_CODES_ADMITTED,
+    METRICS_RANK_FLAG_VALUES_ADMITTED,
+)
+from core.entry_table import EntryRef
+from bindings.arena_prog_native_door import metric_entry_run
 from bindings.metrics_exp_common_unpack import (
     MxLab, MxMat, mx_b, mx_len, mx_truthy, mx_is_str, mx_float, mx_zero_division, mx_undefined, mx_sorted, mx_list,
     mx_missing, mx_selected, mx_codes, mx_map_eq, mx_targets, mx_pos_label, mx_pos_label_ok, mx_scores, mx_weights,
@@ -55,11 +64,69 @@ def _pin_weights(mut prog: MetricDoorProg, w: PythonObject, args: PythonObject, 
         prog.pin_arg(w, args, w_arg)
 
 
-def _row_mean(mut prog: MetricDoorProg, S: Int, cols: Int, Y: Int, n: Int, kind: Int, w: PythonObject,
-              K: Int, Dt: Int, normalize: Bool, half: Bool, args: PythonObject, w_arg: Int) raises -> Int:
-    var res = row_mean_stage(prog.plan, S, cols, Y, n, kind, w is not None, K, Dt, normalize, half)
-    _pin_weights(prog, w, args, w_arg)
-    return res
+# TOMBSTONE: `_row_mean`, `_dcg_table`'s table stage and every `metric_door_run` of this door (9 sites) deleted
+# 2026-12-04 by lane typed-core-L8 (wave 4c): the entry core/metrics_rank_entry.mojo builds and runs the same
+# programs (bindings/metrics_exp_rank_run.mojo `rank_request_run`); code recoverable at 354426d66b.
+
+
+def _rank_run(program: Int, prog: MetricDoorProg, n: Int, k: Int, form: Int, option: Int, K: Int, base: Float64,
+              mode: PythonObject, context: PythonObject) raises -> Float64:
+    """UNPACK of the route and the pinned inputs (`metric_entry_open`, the
+    reads `metric_door_run` made: the first input, the second unless hinge's
+    zero codes, the weights when pinned), one entry call with the GIL
+    released, the slots released. The score."""
+    var pin = metric_entry_open(prog, mode, context)
+    var call = pin.route.route.program
+    # the encoders' codes and the admitted values (mx_scores / _relevance / mx_weights): no second scan
+    var words = METRICS_RANK_FLAG_CODES_ADMITTED | METRICS_RANK_FLAG_VALUES_ADMITTED
+    if pin.route.route.ranges:
+        words |= METRICS_RANK_FLAG_RANGES
+    if pin.route.route.output_ranges:
+        words |= METRICS_RANK_FLAG_OUTPUT_RANGES
+    if pin.route.route.store:
+        words |= METRICS_RANK_FLAG_STORE
+    var has_y = not (program == RK_HINGE and option != 0)
+    var wi = 2 if has_y else 1
+    var has_w = len(prog.pins) > wi
+    var any_slot = len(pin.inputs.slots) > 0
+    var score: Array[Float64, 1] = [0.0]
+    var a: Array[Int, METRICS_RANK_ADDRESSES] = [
+        pin.inputs.addresses[0], pin.inputs.addresses[1] if has_y else 0,
+        pin.inputs.addresses[wi] if has_w else 0, Int(score.unsafe_ptr()), Int(MutPointer(to=call)),
+    ]
+    var q: Array[Int, METRICS_RANK_INTS] = [
+        n, k, form, option, K, words,
+        pin.inputs.slots[0] if any_slot else -1, pin.inputs.slots[1] if any_slot and has_y else -1,
+        pin.inputs.slots[wi] if any_slot and has_w else -1,
+    ]
+    var f: Array[Float64, METRICS_RANK_FLOATS] = [base]
+    _ = metric_entry_run(pin.inputs, EntryRef(metrics_rank_entry_v1, 0), program + METRICS_RANK_OP_ADMITTED,
+                         Int(a.unsafe_ptr()), METRICS_RANK_ADDRESSES, Int(q.unsafe_ptr()), METRICS_RANK_INTS,
+                         Int(f.unsafe_ptr()), METRICS_RANK_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = call
+    _ = pin^
+    var value = score[0]
+    _ = score
+    return value
+
+
+def _rank_dev_run(program: Int, prog: MetricDoorProg, n: Int, k: Int, form: Int, option: Int, mode: PythonObject,
+                  mut dev: MetricResidentLabels, context: PythonObject) raises -> PythonObject:
+    """`_rank_run` over device codes: the codes are freed after the run, and
+    before a post-run refusal is raised (the old door freed them before its
+    `proba_check`)."""
+    var value = 0.0
+    try:
+        value = _rank_run(program, prog, n, k, form, option, 0, 0.0, mode, context)
+    except error:
+        dev.close()
+        raise error
+    dev.close()  # the device codes outlive the run above
+    return PythonObject(value)
 
 
 # ---------------------------------------------------------------- probabilities
@@ -155,17 +222,13 @@ def _brier(args: PythonObject, context: PythonObject) raises -> PythonObject:
     else:
         half = mx_truthy(sbh)
     var prog = MetricDoorProg()
-    # the typed builder (bindings/metrics_exp_rank_run.mojo `brier_stages`,
-    # lane mf-score5): its inputs (the probabilities, the codes, the
-    # weights) pinned in that order
-    var got = brier_stages(prog.plan, p.shape, w is not None, half)
+    # the inputs of `brier_stages` (the probabilities, the codes, the
+    # weights) pinned in that order; the entry builds the program
     prog.pin_arg(p.a, args, 1)
     p.pin_codes(prog, args[0])
     _pin_weights(prog, w, args, 2)
-    var arena = metric_door_run(prog, args[6], context)
-    dev.close()  # the device codes outlive the run above
-    proba_check(arena, got[0], caller)
-    return PythonObject(arena.f64(got[1]))
+    return _rank_dev_run(RK_BRIER, prog, p.shape.n, p.shape.k, 1 if p.shape.binary else 0, 1 if half else 0,
+                         args[6], dev, context)
 
 
 def _d2_proba(args: PythonObject, caller: String, logloss: Bool, context: PythonObject) raises -> PythonObject:
@@ -177,18 +240,14 @@ def _d2_proba(args: PythonObject, caller: String, logloss: Bool, context: Python
         mx_undefined("D^2 score is not well-defined with less than two samples.", context)
         return PythonObject(mx_nan())
     var w = mx_weights(args[2], p.shape.n, caller, context)
-    # lane mf-score8: ONE BODY, bindings/metrics_exp_rank_run.mojo
-    # `d2_proba_stages` (the search scorers' RUN calls it too); its pins in
-    # its input order (the probabilities, the codes, the weights)
+    # the inputs of `d2_proba_stages` (the probabilities, the codes, the
+    # weights) pinned in that order; the entry builds the program
     var prog = MetricDoorProg()
-    var got = d2_proba_stages(prog.plan, p.shape, w is not None, logloss)
     prog.pin_arg(p.a, args, 1)
     p.pin_codes(prog, args[0])
     _pin_weights(prog, w, args, 2)
-    var arena = metric_door_run(prog, args[5], context)
-    dev.close()  # the device codes outlive the run above
-    proba_check(arena, got[0], caller)
-    return PythonObject(arena.f64(got[1]))
+    return _rank_dev_run(RK_D2_LOG if logloss else RK_D2_BRIER, prog, p.shape.n, p.shape.k,
+                         1 if p.shape.binary else 0, 0, args[5], dev, context)
 
 
 def _hinge(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -211,19 +270,15 @@ def _hinge(args: PythonObject, context: PythonObject) raises -> PythonObject:
                 raise Error("Please include all labels in y_true or pass labels as third argument")
             raise Error("The shape of pred_decision is not consistent with the number of classes.")
         var codes = mx_resident_codes(dev, true, uniq, context)
-        # lane mf-score8: ONE BODY, bindings/metrics_exp_rank_run.mojo
-        # `hinge_stages` (the search scorers' RUN calls it too); its pins in
-        # its input order (the decision values, the codes, the weights)
+        # the inputs of `hinge_stages` (the decision values, the codes, the
+        # weights) pinned in that order; the entry builds the program
         prog.pin_arg(s.a, args, 1)
         if codes[1] >= 0:
             prog.pin_resident(args[0], codes[1])  # the device codes, read in place (lane vdf-xm-wire3)
         else:
             prog.pin(codes[0], False)
-        var res = hinge_stages(prog.plan, n, s.cols, True, False, w is not None)
         _pin_weights(prog, w, args, 3)
-        var arena = metric_door_run(prog, args[4], context)
-        dev.close()  # the device codes outlive the run above
-        return PythonObject(arena.f64(res))
+        return _rank_dev_run(RK_HINGE, prog, n, s.cols, 1, 0, args[4], dev, context)
     if s.ndim == 2 and s.cols != 1:
         raise Error("pred_decision must be 1-D for a binary target")
     prog.pin_arg(s.a, args, 1)
@@ -233,11 +288,8 @@ def _hinge(args: PythonObject, context: PythonObject) raises -> PythonObject:
         else:
             prog.pin(mx_map_eq(true, uniq[nu - 1], context), False)
     # nu 1: all-zero codes, program-owned words (`hinge_stages(zero_codes)`)
-    var res = hinge_stages(prog.plan, n, 1, False, nu != 2, w is not None)
     _pin_weights(prog, w, args, 3)
-    var arena = metric_door_run(prog, args[4], context)
-    dev.close()  # the device codes outlive the run above
-    return PythonObject(arena.f64(res))
+    return _rank_dev_run(RK_HINGE, prog, n, 1, 0, 1 if nu != 2 else 0, args[4], dev, context)
 
 
 # ---------------------------------------------------------------- ranking
@@ -264,14 +316,14 @@ def _relevance(y_true: PythonObject, y_score: PythonObject, caller: String,
     return (MxMat(y, n, c, 2), s^)
 
 
-def _dcg_table(mut prog: MetricDoorProg, c: Int, log_base: PythonObject, context: PythonObject) raises -> Int:
-    """`_dcg_table`: the device discount table's slot."""
+def _dcg_base(log_base: PythonObject, context: PythonObject) raises -> Float64:
+    """`_dcg_table`'s refusals: the log base the entry's table reads."""
     var b = mx_float(log_base, context)
     if not b > 0.0:
         raise Error("math domain error")
     if b == 1.0:
         mx_zero_division("float division by zero")
-    return dcg_table(prog.plan, c, b)
+    return b
 
 
 def _top_k_param(k: PythonObject) raises -> Int:
@@ -285,14 +337,14 @@ def _dcg(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var n = r[0].rows
     var c = r[0].cols
     var w = mx_weights(args[4], n, caller, context)
+    var base = _dcg_base(args[3], context)
+    var ties = 1 if mx_truthy(args[5]) else 0
+    var K = _top_k_param(args[2])
     var prog = MetricDoorProg()
-    var S = prog.put_arg(r[1].a, args, 1)
-    var Y = prog.put_arg(r[0].a, args, 0)
-    var Dt = _dcg_table(prog, c, args[3], context)
-    var kind = _ROW_DCG_IGNORE_TIES if mx_truthy(args[5]) else _ROW_DCG
-    var res = _row_mean(prog, S, c, Y, n, kind, w, _top_k_param(args[2]), Dt, True, False, args, 4)
-    var arena = metric_door_run(prog, args[6], context)
-    return PythonObject(arena.f64(res))
+    prog.pin_arg(r[1].a, args, 1)
+    prog.pin_arg(r[0].a, args, 0)
+    _pin_weights(prog, w, args, 4)
+    return PythonObject(_rank_run(RK_DCG, prog, n, c, 0, ties, K, base, args[6], context))
 
 
 def _ndcg(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -306,36 +358,16 @@ def _ndcg(args: PythonObject, context: PythonObject) raises -> PythonObject:
                     + String(c) + " instead.")
     var w = mx_weights(args[3], n, caller, context)
     var K = _top_k_param(args[2])
+    var ties = 1 if mx_truthy(args[4]) else 0
     var prog = MetricDoorProg()
-    var S = prog.put_arg(r[1].a, args, 1)
-    var Y = prog.put_arg(r[0].a, args, 0)
-    var neg = prog.scan_flag(Y, n * c, _SCAN_NEGATIVE)
-    var Dt = _dcg_table(prog, c, PythonObject(2), context)
-    var gain = prog.scratch(n)
-    var ideal = prog.scratch(n)
-    var ratio = prog.scratch(n)
-    var kind = _ROW_DCG_IGNORE_TIES if mx_truthy(args[4]) else _ROW_DCG
-    prog.stage("row_metric", n, [S, c, Y, gain, kind, K, Dt])
-    prog.stage("row_metric", n, [Y, c, Y, ideal, _ROW_DCG, K, Dt])
-    prog.stage("rank_epi", n, [_RANK_NDCG_ROW, gain, ideal, n, ratio])
-    var zero = prog.scratch(n)
-    prog.stage("pair_key", n, [0, 0, zero, 1, 2])
-    var W = MX_NONE
-    if w is not None:
-        W = prog.put_arg(w, args, 3)
-    var tot = prog.group(zero, n, 1, ratio, 1, W, 1)[1]
-    var sw = MX_NONE
-    if w is not None:
-        sw = prog.group(zero, n, 1, MX_NONE, 1, W, 1)[1]
-    var res = prog.alloc(2)
-    prog.stage("rank_epi", 1, [_RANK_MEAN, tot, n, sw, 1, 0, res])
-    var arena = metric_door_run(prog, args[5], context)
-    if arena.i32(neg) != 0:
-        raise Error("ndcg_score should not be used on negative y_true values.")
-    return PythonObject(arena.f64(res))
+    prog.pin_arg(r[1].a, args, 1)
+    prog.pin_arg(r[0].a, args, 0)
+    _pin_weights(prog, w, args, 3)
+    # the negative-relevance refusal is the entry's, after the run, in its words
+    return PythonObject(_rank_run(RK_NDCG, prog, n, c, 0, ties, K, 0.0, args[5], context))
 
 
-def _label_ranking(args: PythonObject, kind: Int, caller: String, context: PythonObject) raises -> PythonObject:
+def _label_ranking(args: PythonObject, program: Int, caller: String, context: PythonObject) raises -> PythonObject:
     """coverage_error / label_ranking_average_precision_score /
     label_ranking_loss; args = (y_true, y_score, sample_weight, mode)."""
     var r = _relevance(args[0], args[1], caller, context)
@@ -343,14 +375,11 @@ def _label_ranking(args: PythonObject, kind: Int, caller: String, context: Pytho
     var c = r[0].cols
     var w = mx_weights(args[2], n, caller, context)
     var prog = MetricDoorProg()
-    var S = prog.put_arg(r[1].a, args, 1)
-    var Y = prog.put_arg(r[0].a, args, 0)
-    var flag = prog.scan_flag(Y, n * c, _SCAN_INDICATOR)
-    var res = _row_mean(prog, S, c, Y, n, kind, w, 0, MX_NONE, True, False, args, 2)
-    var arena = metric_door_run(prog, args[3], context)
-    if arena.i32(flag) != 0:
-        raise Error(caller + " requires a binary label indicator y_true")
-    return PythonObject(arena.f64(res))
+    prog.pin_arg(r[1].a, args, 1)
+    prog.pin_arg(r[0].a, args, 0)
+    _pin_weights(prog, w, args, 2)
+    # the indicator refusal is the entry's, after the run, in its words
+    return PythonObject(_rank_run(program, prog, n, c, 0, 0, 0, 0.0, args[3], context))
 
 
 def metrics_exp_rank_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -369,9 +398,9 @@ def metrics_exp_rank_operation(operation: Int, args: PythonObject, context: Pyth
     if operation == MEXP_OPN_FAMILY_MEXP_RANK_NDCG:
         return _ndcg(args, context)
     if operation == MEXP_OPN_FAMILY_MEXP_RANK_COVERAGE:
-        return _label_ranking(args, _ROW_COVERAGE, "coverage_error", context)
+        return _label_ranking(args, RK_COVERAGE, "coverage_error", context)
     if operation == MEXP_OPN_FAMILY_MEXP_RANK_LRAP:
-        return _label_ranking(args, _ROW_LRAP, "label_ranking_average_precision_score", context)
+        return _label_ranking(args, RK_LRAP, "label_ranking_average_precision_score", context)
     if operation == MEXP_OPN_FAMILY_MEXP_RANK_LOSS:
-        return _label_ranking(args, _ROW_RANKLOSS, "label_ranking_loss", context)
+        return _label_ranking(args, RK_RANKLOSS, "label_ranking_loss", context)
     raise Error("RuntimeError: unknown ranking metric " + String(operation))

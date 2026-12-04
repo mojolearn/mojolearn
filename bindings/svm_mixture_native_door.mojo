@@ -16,9 +16,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields
 from bindings.mode_answer_door import fast_answers_compiled_code
 from core.mode_answer import MODE_FAMILY_MIXTURE
 from bindings.classical_arrays_door import classical_address
-from bindings.linear_svc_boundary_unpack import LinearSvcConnection, linear_svc_route, linear_svc_run_query
-from core.linear_svc_native_api import LinearSvcScores
-from core.logistic_native_api import QnQueryRequest, QN_NATIVE_DECISION
+from providers.python.member_linear_svm_boundary_door import linear_svm_public_scores
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_unpack import (
     family_repr,
@@ -40,55 +38,11 @@ from bindings.svm_keys_unpack import svm_keys
 from bindings.py_balanced import py_item
 
 
-@fieldwise_init
-struct QnScoreInput(Movable):
-    var source: PythonObject
-    var rows: Int
-    var features: Int
-    var intercept: Bool
-
-
-def _qn_score_input(model: PythonObject, source: PythonObject, context: PythonObject) raises -> QnScoreInput:
-    var bt = builtin_types()
-    var x = admit_family(source, 2, "X", context).array
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    if d != Int(py=family_raw_get(model, "n_features_in_")):
-        raise Error("mojolearn " + String(py_type(model).__name__) + " feature count differs from fit")
-    var intercept = Bool(py=py_call(bt[].t_bool, family_raw_get(model, "fit_intercept")))
-    return QnScoreInput(x, n, d, intercept)
-
-
-def _qn_scores(model: PythonObject, source: PythonObject, n_targets: Int,
-               context: PythonObject) raises -> PythonObject:
-    """LinearSVC decision / LinearSVR predict scores; the driver is the
-    estimator's held route (`linear_svc_route`), not a per-call binding."""
-    var inputs = _qn_score_input(model, source, context)
-    var result = family_array(Python.tuple(inputs.rows, n_targets), "<f4", context) if n_targets > 1 else family_array(Python.tuple(inputs.rows), "<f4", context)
-    var w = family_raw_get(model, "_w")
-    var connection = linear_svc_route(model, py_fields(model), context)
-    var request = QnQueryRequest(Int(py=classical_address(inputs.source)), Int(py=classical_address(w)),
-        Int(py=classical_address(result)), 0, inputs.rows, inputs.features,
-        n_targets if n_targets > 1 else 1, inputs.intercept, False)
-    linear_svc_run_query(connection, QN_NATIVE_DECISION, request)
-    _ = inputs
-    _ = w
-    return result
-
-
-def _qn_scores_native(model: PythonObject, connection: LinearSvcConnection, source: PythonObject,
-    n_targets: Int, context: PythonObject) raises -> LinearSvcScores:
-    var inputs = _qn_score_input(model, source, context)
-    var result = LinearSvcScores(inputs.rows, n_targets)
-    var w = family_raw_get(model, "_w")
-    var request = QnQueryRequest(Int(py=classical_address(inputs.source)), Int(py=classical_address(w)),
-        Int(result.values.unsafe_ptr()), 0, inputs.rows, inputs.features,
-        n_targets if n_targets > 1 else 1, inputs.intercept, False)
-    linear_svc_run_query(connection, QN_NATIVE_DECISION, request)
-    _ = inputs
-    _ = w
-    _ = result
-    return result^
+# LinearSVC decision_function and LinearSVR predict run the LinearSvm member
+# over the estimator's held state (lane typed-core-L2, wave 4:
+# providers/python/member_linear_svm_boundary_door.mojo `linear_svm_public_scores`);
+# the old `_qn_score_input` / `_qn_scores` / `_qn_scores_native` are deleted
+# (recoverable at f2ed0dbf1e).
 
 
 def _class_count(classes: PythonObject) raises -> Int:
@@ -189,11 +143,11 @@ def _svm_mixture_operation_route(model: PythonObject, operation: Int, args: Pyth
         if not Bool(py=family_call(b.hasattr, model, PythonObject("_w"))):
             raise Error("mojolearn LinearSVC: call fit first")
         var n_classes = _class_count(py_call(b.getattr, model, PythonObject("classes_")))
-        return _qn_scores(model, args[1], 1 if n_classes == 2 else n_classes, context)
+        return linear_svm_public_scores(model, args[1], 1 if n_classes == 2 else n_classes, False, context)
     if operation == SVM_OPN_FAMILY_SVM_LINEAR_SVR_PREDICT:
         if not Bool(py=family_call(b.hasattr, model, PythonObject("_w"))):
             raise Error("mojolearn LinearSVR: call fit before predict")
-        return _qn_scores(model, args[1], 1, context)
+        return linear_svm_public_scores(model, args[1], 1, True, context)
     if operation == SVM_OPN_FAMILY_SVM_GMM_SAMPLE:
         return _gmm_sample(model, args[0], args[1], context)
     raise Error("RuntimeError: unknown svm/mixture operation " + String(operation))

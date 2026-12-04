@@ -41,7 +41,6 @@ struct TsvdKeys(Defaultable, Movable):
     var k_random_state: PythonObject
     var k_singular_values_: PythonObject
     var k_tsvd_class: PythonObject
-    var k_tsvd_fold_factory: PythonObject
     var k_tsvd_host_factory: PythonObject
     var k_vendor: PythonObject
 
@@ -72,7 +71,6 @@ struct TsvdKeys(Defaultable, Movable):
         self.k_random_state = PythonObject(None)
         self.k_singular_values_ = PythonObject(None)
         self.k_tsvd_class = PythonObject(None)
-        self.k_tsvd_fold_factory = PythonObject(None)
         self.k_tsvd_host_factory = PythonObject(None)
         self.k_vendor = PythonObject(None)
 
@@ -107,7 +105,6 @@ def _tsvd_keys_fill(nk: UnsafePointer[TsvdKeys, MutUntrackedOrigin]) raises:
     nk[].k_random_state = py_key("random_state")
     nk[].k_singular_values_ = py_key("singular_values_")
     nk[].k_tsvd_class = py_key("tsvd_class")
-    nk[].k_tsvd_fold_factory = py_key("tsvd_fold_factory")
     nk[].k_tsvd_host_factory = py_key("tsvd_host_factory")
     nk[].k_vendor = py_key("vendor")
     var ops = Python.dict()

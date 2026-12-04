@@ -15,9 +15,11 @@ COMMON = ROOT / "python/mojolearn/_decomp_common.py"
 def _owner():
     # The door reads held keys and operation codes (bindings/pls_keys_unpack.mojo);
     # plain() gives the by-name form these source checks were written against.
-    # The owner is three files (UNPACK, PACK and the door that sequences them); read together.
+    # The owner is four files (UNPACK, PACK, the door that sequences them and, since lane typed-core-L2
+    # wave 4e, the member's public door with the view hold that runs every operation); read together.
     return "\n".join(plain(path, (ROOT / path).read_text()) for path in (
-        "bindings/pls_boundary_unpack.mojo", "bindings/pls_boundary_pack.mojo", "bindings/pls_native_door.mojo"))
+        "bindings/pls_boundary_unpack.mojo", "bindings/pls_boundary_pack.mojo", "bindings/pls_native_door.mojo",
+        "providers/python/member_pls_boundary_door.mojo"))
 
 
 def _score():
@@ -48,23 +50,28 @@ def test_score_passes_original_arguments_and_returns_finished_native_result():
 
 def test_native_score_uses_connected_binding_and_direct_native_metric_owner():
     owner = _owner()
-    assert 'estimator_binding_routed(model, mode, "_mojolearn_metrics", context, False)' in owner
-    assert 'metrics_cls_operation(PythonObject(None), "family_mcls_r2"' in owner
+    # The SCORE binding (lane untangle-bridges-2), its R^2 by `mcls_score_r2`.
+    assert 'estimator_binding_routed(model, mode, "_mojolearn_score", context, False)' in owner
+    assert 'mcls_score_r2(Python.tuple(binding, truth.array, prediction, args[2]' in owner
     assert 'py_call(owner[0]' not in owner
-    assert '_native_family_bridge.connect_bindings("_mojolearn_metrics")' in SHELL.read_text()
+    assert '_native_family_bridge.connect_bindings("_mojolearn_score")' in SHELL.read_text()
 
 
 def test_native_target_uses_captured_metadata_without_array_or_reshape_protocol():
     owner = _owner()
-    target = owner[owner.index("def _target("):owner.index("def pls_store(")]
-    assert '_pls_input(source, "Y", context, pin, -1)' in target
-    assert 'decomp_door_snapshot(door, kit, input, pin, 1, input.shape[0])' in target
-    assert 'return (kit.transpose(row), True)' in target
-    code = '\n'.join(line.split('#', 1)[0] for line in target.splitlines())
-    assert not any(token in code for token in ('py_call(', 'getattr', 'hasattr', 'source.shape', 'source.reshape'))
+    # The fit's target is UNPACK's captured metadata (a vector as one column: the old row and its
+    # transpose, the same words); a query's second operand is admitted once by `_pls_input`.
+    fit = owner[owner.index("def pls_member_fit("):owner.index("def _pls_hold(")]
+    assert 'var q = 1 if one_d else y.shape[1]' in fit
+    assert 'call.y = MemberMatrix(y.source.addr, n, q)' in fit
+    query = owner[owner.index("def pls_member_query("):]
+    assert '_pls_input(second_source, "Y", context, y_pin, -1 if operation == "transform" else 2)' in query
+    for code in (fit, query):
+        code = '\n'.join(line.split('#', 1)[0] for line in code.splitlines())
+        assert not any(token in code for token in ('getattr', 'hasattr', 'source.shape', 'source.reshape'))
     # The operand admission is the one path (lane a1b: decomp_input_snapshot
     # deleted): admit_x_unrecorded / admit_f32, then the captured metadata.
-    helper = owner[owner.index("def _pls_input("):owner.index("def _matrix(")]
+    helper = owner[owner.index("def _pls_input("):owner.index("def _pls_defers(")]
     assert 'admit_x_unrecorded(value, public_name, context, defer_finite=defer)' in helper
     assert 'admit_f32(view, nd, name, context, admitted=True)' in helper
     assert 'array_metadata_once(array, array_shape_once(array, context), name, context, pin)' in helper
@@ -139,28 +146,29 @@ def test_execution_uses_one_private_settings_snapshot_and_separate_state():
     assert owner.count('var fields = py_call(py_type(Python.dict()).__dict__["copy"], state)') == 1
     assert 'py_fields(' not in owner
     # Both calls also carry the deferred-finite flag (lane a8c) after the operands.
-    assert 'pls_operation(model, operation, args, context, admitted.fields, admitted.state, admitted.x.copy(),' in owner
-    assert 'pls_operation(model, "predict", Python.tuple(args[0]), context, fields, state, captured_x,' in owner
+    assert 'pls_operation(model, operation, args, context, admitted)' in owner
+    assert 'pls_member_query(model, "predict", Python.tuple(args[0]), context, admitted.fields,' in owner
     assert 'estimator_binding(model,' not in owner
     assert 'var modes = Python.tuple("numeric_mode") if fitting' in owner
 
 
 def test_completed_iteration_counts_are_published_from_native_words():
     owner = _owner()
-    # The counts are the typed fit result's native words (PlsFit.iterations), published once.
+    # The counts are the member state's native words (its iteration-count block), published once.
     assert 'py_call(b.list, its)' not in owner
     assert 'py_attr(all_iterations' not in owner
-    assert 'PythonObject(Int(fit.iterations[index]))' in owner
+    assert 'PythonObject(Int(counts[k]))' in owner
     assert 'pls_store(fields, state, "n_iter_", all_iterations)' in owner
 
 
 def test_fitted_check_precedes_defaults_and_fit_transform_uses_private_outputs():
     owner = _owner()
     assert owner.index('_pls_require_fitted(fields, operation_name, context)') < owner.index('var default_mode = Optional[PythonObject]()')
-    # fit_transform's projections come from the same typed RUN (pls_fit_run, transform=True) over
-    # the X and Y the fit held, never re-read from the published state.
-    assert 'fit = pls_fit_run(kit, unpacked.x, unpacked.ym, unpacked.words, transform)' in owner
-    assert 'return Python.tuple(decomp_kit_publish(door, kit, fit.tx), decomp_kit_publish(door, kit, fit.ty))' in owner
+    # fit_transform's projections come from the same member FIT (fit_output = transform, paired:
+    # pls_fit_run's transform over the X and Y the fit held), never re-read from the published state.
+    assert 'call.fit_output = MEMBER_OP_TRANSFORM' in owner
+    assert 'return Python.tuple(tx[0], ty[0])' in owner
     assert '_transform(kit, held[0], held[1], state, context)' not in owner
-    assert 'pls_store(fields, state, "x_rotations_"' in owner
-    assert 'pls_store(fields, state, "_x_scores"' in owner
+    pack = owner[owner.index("def _pls_pack_views("):owner.index("def pls_member_fit(")]
+    assert '"x_rotations_"' in pack and '"_x_scores"' in pack
+    assert 'pls_store(fields, state, name, py_item(published, name))' in pack

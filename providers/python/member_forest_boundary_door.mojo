@@ -8,7 +8,9 @@ that connect under the kind prefix "rf_"; the RUN is core/forest_member.mojo.
 """
 from std.python import PythonObject
 from bindings.member_owner_unpack import MemberOwner
-from core.member_abi import MemberPlan
+from core.member_abi import MemberPlan, member_resolve_family
+from core.member_families import MEMBER_FAMILY_FOREST
+from core.entry_table import EntryRef
 from providers.python.forest_member_common_boundary_door import (
     forest_member_admit_common, forest_member_pack_common, forest_member_state_common, forest_member_host_admit,
 )
@@ -36,3 +38,21 @@ def forest_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`."""
     return forest_member_state_common(model, context, plan)
+
+
+def forest_host_public_plan(model: PythonObject, context: PythonObject, fourth: EntryRef) raises -> MemberOwner:
+    """HostForest's own public predicts (wave 4h, providers/python/member_forest_host_public_door.mojo), once
+    per hold miss: `forest_member_host_admit`'s route, family (Forest, or ExtraTrees for an extra-trees file)
+    and predict-only words, the member resolved, and THE SAVED-MODEL HOST ROUTE's forest host entry `fourth`
+    (`route.fourth`, the door's `host_tree_key`). `owner.pins` keeps the forest image and its run context
+    loaded."""
+    var owner = MemberOwner()
+    owner.plan.family = MEMBER_FAMILY_FOREST
+    if not forest_member_host_admit(model, context, owner):
+        raise Error("NotFittedError: this member is not fitted yet")
+    owner.plan.kind = 2
+    owner.plan.route.fourth = fourth
+    owner.plan.route.has_fourth = True
+    owner.plan.member = member_resolve_family(owner.plan.family, owner.plan.route)
+    owner.published = True
+    return owner^

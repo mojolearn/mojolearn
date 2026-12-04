@@ -10,7 +10,8 @@ lane typed-core-L1 on the MaxAbsScaler template, docs/plans/TYPED_CORE.md).
                 providers/python/member_prep_boundary_door.mojo) -> the Prep member (core/prep_member.mojo kind 0,
                 `_fit_robust` / `_transform_robust`: x_prep/robust_native_run.mojo plans and programs over the x_prep
                 transport) -> PACK (`prep_member_pack`: center_, scale_, numeric_mode_, n_features_in_; the
-                output array; the fitted state held by the estimator).
+                output array; the fitted state held by the estimator: THE VIEW HOLD, center_ / scale_ are views of its
+                blocks, lane typed-core-L8 wave 4).
 
 Names are held keys (bindings/robust_keys_unpack.mojo, generated from tools/keys_tables/robust.keys), the operation
 is one code (`py_op_code`), the builtin types one slot fetch (bindings/py_scalars.mojo), and the error classes the
@@ -137,15 +138,14 @@ def robust_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
             var run = scaler_route_context(model, context)
             # UNPACK -> the Prep member's FIT (fit_output TRANSFORM for fit_transform) -> PACK
             # (providers/python/prep_public_member_door.mojo).
-            result = py_present(prep_public_fit(model, fields, PREP_KIND_ROBUST, args[0], args[1], run, project,
-                                                py_item(run, "prep_member_plan")))
+            result = py_present(prep_public_fit(model, fields, PREP_KIND_ROBUST, args[0], args[1], run, project))
             if project:
                 result = py_present(_public_result(py_or_none(result), run))
         elif operation == ROBUST_OPN_TRANSFORM:
             var run = scaler_route_context(model, context)
             _robust_fitted(model, fields, run, nk)
-            result = py_present(_public_result(prep_public_transform(model, fields, PREP_KIND_ROBUST, args[0], run,
-                                                                     py_item(run, "prep_member_plan")), run))
+            result = py_present(_public_result(prep_public_transform(model, fields, PREP_KIND_ROBUST, args[0], run),
+                                               run))
         elif operation == ROBUST_OPN_NUMERIC_MODE_USED:
             # `numeric_mode_used()` (lane mode-readback-2): the tier word of the
             # x_prep image of this estimator's route, the image `vendor_used`

@@ -14,38 +14,21 @@
 # user's own splitter object is refused before it is called (AGENTS.md "No
 # calls back into Python"; `_xl_cv_splits`).
 #
-# RidgeCV's split path (lane mf-split4b): UNPACK reads every split's index
-# words once (`xl_ridge_cv_split_words`); ONE RUN (x_linear/door_run.mojo
-# `xl_ridge_cv_splits_run`) gathers each split's rows through the base helper
-# table's typed `gather_rows_bytes` (core/base_entry_table.mojo
-# BH_GATHER_ROWS_BYTES: the device gather on a GPU installation, as the
-# Python-callable entry the door called per split and side before) and runs
-# its alpha grid; PACK raises the undefined-R^2 warnings and the stop's
-# refusal in split order (`xl_ridge_cv_splits_finish`). REMOVED:
-# `xl_ridge_cv_fold_unpack`, `XlRidgeFold`, `_xl_gather_into` and the
-# `gather_rows_bytes` connection the door held per fit.
+# RidgeCV fits on the XLinear member on every path (wave 4d/4e); this file
+# keeps its first refusals (`xl_ridge_cv_refuse`) and the split helpers the
+# member boundary's door split route reads (`_xl_default_folds`,
+# `_xl_cv_splits`, `_xl_r2_entry`, `_xl_undefined_warning`).
 from std.math import isinf
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.entry_table import entry_ref_unresolved
 from core.device_route import device_mode_code, device_vendor_code
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
-from x_linear.door_run import (
-    ALGO_ENETCV, ALGO_LOGCV, xl_enetcv_sizes, xl_logcv_sizes, xl_run_parts, xl_parts_total, XlSplitWords,
-    xl_cv_fold_ids_run,
-    xl_cv_roles_limit, xl_cv_roles_run, XlClassPrepRequest, XlRidgeCvRequest, xl_ridge_out,
-    XlRidgeSplitsOut,
-)
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
-    _b, _truth, _float, _int, _lt, _eq, _isinstance, _is_int, _name, _attr, _xl_scope, _xl_matrix, _xl_vector,
-    _xl_with_weights, _xl_owned, XlFit, xl_fit_build, xl_class_weights_unpack,
+    _b, _truth, _int, _isinstance, _is_int, _xl_scope,
 )
-from bindings.x_linear_sgd_unpack import _xl_class_codes
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_item
-from bindings.base_helpers_key_unpack import base_helpers_key
-from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_wrap_array
 from bindings.classical_warnings_unpack import classical_warning
@@ -54,18 +37,11 @@ from bindings.msel_split_unpack import msel_split_route, msel_split_finish
 from bindings.msel_split_plan_run import MselSplitPlan, MselSeed, msel_plan_kfold
 from x_linear.cv_fold_ids_run import xl_kfold_ids_f32_run
 from bindings.msel_inputs_unpack import msel_admit
-from bindings.admitted_input_unpack import admit_weight_words, admitted_vector, admitted_storage_native, admit_ids
-from bindings.py_optional import py_or_none, py_present
+from bindings.admitted_input_unpack import admit_ids
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.classical_labels_door import (
-    labels_full_f32, labels_address, labels_cast, labels_real_type, labels_integral_type, labels_table,
+    labels_integral_type, labels_table,
 )
-
-# The three paths of RidgeCV.fit (`XlRidgeCv.path`).
-comptime XL_RIDGE_CV_PLAIN = 0
-comptime XL_RIDGE_CV_KFOLD = 1
-comptime XL_RIDGE_CV_SPLITS = 2
-
 
 # ------------------------------------------------------------ cv helpers
 
@@ -161,93 +137,20 @@ def _xl_default_folds(n: Int, k: Int, context: PythonObject) raises -> PythonObj
     return msel_split_finish(pin, plan, native)
 
 
-def _xl_kfold_ids_f32(n: Int, k: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_kfold_ids_f32(n, k)`: KFold's contiguous fold ids as float32."""
-    if not _is_int(k) or _lt(k, PythonObject(2)):
-        raise Error("mojolearn: cv must be None or an int in [2, n_samples]")
-    var folds = _int(k)
-    if folds > n:
-        raise Error("Cannot have number of splits n_splits=" + String(folds) + " greater than the "
-                    + "number of samples: n_samples=" + String(n) + ".")
-    # The one body of the contiguous ids (lane mf-split5; the member calls it too). Before: the base
-    # binding's `fold_ids` by name into int32 words, then a cast.
-    var out = admitted_vector(n, "<f4", context)
-    var at = labels_address(out)
-    with GILReleased(Python()):
-        xl_kfold_ids_f32_run(at, n, folds)
-    return out
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_split_words` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_split_words(splits: PythonObject) raises -> XlSplitWords:
-    """UNPACK of the cv splits: each side's int64 index address (0 when
-    empty) and count. The caller keeps `splits` alive through RUN."""
-    var words = XlSplitWords(List[Int](), List[Int](), List[Int](), List[Int]())
-    for k in range(len(splits)):  # driver-loop: over the cv splits
-        var tr = splits[k][0]
-        var te = splits[k][1]
-        var tr_size = Int(py=tr.size)
-        var te_size = Int(py=te.size)
-        words.train.append(labels_address(tr) if tr_size > 0 else 0)
-        words.train_sizes.append(tr_size)
-        words.test.append(labels_address(te) if te_size > 0 else 0)
-        words.test_sizes.append(te_size)
-    return words^
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_full_i32` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_full_i32(n: Int, value: Int, context: PythonObject) raises -> PythonObject:
-    """`full((n,), value, '<i4')`: the store repeated in C."""
-    var nk = x_linear_keys()
-    var one = py_call(py_item(context, nk[].k_array_type), PythonObject("i"), Python.list(PythonObject(value)))
-    var store = py_call(py_attr(one, "__mul__"), PythonObject(n))
-    return classical_wrap_array(store, Python.tuple(n), "<i4", "C", context)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_cv_fold_ids_f32` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_cv_fold_ids_f32(splits: PythonObject, n: Int, name: String,
-                        context: PythonObject) raises -> Tuple[PythonObject, PythonObject]:
-    """`_cv_fold_ids_f32(splits, n, name)`: (fold ids, None) for a
-    partition, else (the -(n + 1) words, the per-split roles).
-
-    `_cv_fold_ids(splits, n)`: the int32 fold of every row when the test
-    sides partition the rows and every train side is the complement of its
-    test side (RUN: x_linear/door_run.mojo, on the base helper table).
-    The split words and the helper key are read once for both RUNs, and
-    both RUNs run with the GIL released: the former `assign_fold_i64`,
-    `check_indices_i64`, `count_fold_hits_i64` and `mark_split_roles_f32`
-    exports released it around their work (lane perf-audit-2-a)."""
-    var nk = x_linear_keys()
-    var key = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-    var words = _xl_split_words(splits)
-    var ids = _xl_full_i32(n, -1, context)
-    var ids_addr = labels_address(ids)
-    var partition = False
-    var py = Python()
-    with GILReleased(py):
-        partition = xl_cv_fold_ids_run(key, words, n, ids_addr)
-    _ = ids  # keep the Python object alive through the native calls above
-    _ = splits  # keep the index Arrays alive through the native calls above
-    if partition:
-        var out = admitted_vector(n, "<f4", context)
-        labels_cast(labels_address(ids), "<i4", labels_address(out), "<f4", n, context)
-        _ = out  # keep the Python object alive through the native call above
-        _ = ids  # keep the Python object alive through the native call above
-        return (out, PythonObject(None))
-    # `_cv_roles_f32`: per-split roles (x_linear/cv_roles.mojo)
-    xl_cv_roles_limit(n, name)
-    var roles = admitted_vector(len(splits) * n, "<f4", context)
-    var roles_addr = labels_address(roles)
-    with GILReleased(py):
-        xl_cv_roles_run(key, words, n, roles_addr, name)
-    _ = words^
-    _ = splits  # keep the index Arrays alive through the native calls above
-    return (labels_full_f32(n, -Float64(n + 1), context), roles)
-
-
-def _xl_parts(addrs: List[Int], counts: List[Int], context: PythonObject) raises -> PythonObject:
-    """`_concat_f32_parts(parts)`: the parts' 32-bit words in order, one
-    float32 vector (one byte copy per part)."""
-    var out = admitted_vector(xl_parts_total(counts), "<f4", context)
-    xl_run_parts(labels_address(out), addrs, counts)
-    return out
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_parts` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 def _xl_undefined_warning(message: String, context: PythonObject) raises:
@@ -266,44 +169,6 @@ def _xl_undefined_warning(message: String, context: PythonObject) raises:
 
 
 # ------------------------------------------------------------------ RidgeCV
-
-
-struct XlRidgeCv(Movable):
-    """One admitted RidgeCV.fit: its path, the typed request RUN reads and
-    the objects whose words it addresses, kept alive until PACK returns: X,
-    the targets (then the checked weights), the final fit's result words;
-    the k-fold scores or the split path's (alpha, split) score table and
-    its per-alpha means; and, for the split path, the (train, test) index
-    Arrays and the scratch words every split's fits share (`fit_words`: one
-    fit's result; `status_word`: the prediction's finite status). `store`:
-    `store_cv_results` (cv=None)."""
-    var path: Int
-    var request: XlRidgeCvRequest
-    var x: PythonObject
-    var y: PythonObject
-    var result: PythonObject
-    var scores: PythonObject
-    var means: PythonObject
-    var splits: PythonObject
-    var fit_words: PythonObject
-    var status_word: PythonObject
-    var store: Bool
-
-    def __init__(out self, path: Int, var request: XlRidgeCvRequest, var x: PythonObject, var y: PythonObject,
-                 var result: PythonObject, var scores: PythonObject, var means: PythonObject,
-                 var splits: PythonObject, var fit_words: PythonObject,
-                 var status_word: PythonObject, store: Bool):
-        self.path = path
-        self.request = request^
-        self.x = x^
-        self.y = y^
-        self.result = result^
-        self.scores = scores^
-        self.means = means^
-        self.splits = splits^
-        self.fit_words = fit_words^
-        self.status_word = status_word^
-        self.store = store
 
 
 def _xl_r2_entry(entries: XLinearOps, context: PythonObject) raises -> NativeDescriptorCall:
@@ -325,12 +190,13 @@ def _xl_r2_entry(entries: XLinearOps, context: PythonObject) raises -> NativeDes
     return metrics_r2_entry(MetricsEntryKey(device_mode_code(selected), vendor))
 
 
-def xl_fit_ridge_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                           context: PythonObject) raises -> XlRidgeCv:
-    """RidgeCV.fit(X, y, sample_weight): cv=None (one fit over the alpha
-    grid), `_fit_kfold` (an int cv without weights and with at least two
-    rows a fold) or `_fit_splits` (any other cv: a fit, a prediction and an
-    R^2 per split and alpha)."""
+def xl_ridge_cv_refuse(fields: PythonObject) raises -> List[Float64]:
+    """RidgeCV.fit's first refusals (scoring, alpha_per_target, the alpha
+    grid), in the old door's order; returns the grid. Then the caller tests
+    the route and admits X and y and picks the path (cv=None and
+    `_fit_kfold` on the XLinear member: providers/python/
+    member_xlinear_boundary_door.mojo `xl_ridge_cv_public_fit`; every other
+    cv `xl_fit_ridge_cv_splits_unpack`)."""
     var nk = x_linear_keys()
     var b = _b()
     if py_item(fields, nk[].k_scoring) is not None or _truth(py_item(fields, nk[].k_alpha_per_target)):
@@ -346,206 +212,37 @@ def xl_fit_ridge_cv_unpack(model: PythonObject, fields: PythonObject, args: Pyth
         refuse = refuse or not (alphas[i] > 0)
     if refuse:
         raise Error("mojolearn RidgeCV: alphas must be positive")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    var sample_weight = args[2]
-    var cv = py_item(fields, nk[].k_cv)
-    var A = len(alphas)
-    var none = PythonObject(None)
-    if cv is None:
-        var has_sw = 0
-        var yy = _xl_with_weights(y, sample_weight, n, has_sw, context)
-        var fit_intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-        var result = admitted_vector(xl_ridge_out(d, A), "<f4", context)
-        var store = _truth(py_item(fields, nk[].k_store_cv_results))
-        var plain = XlRidgeCvRequest(entries.entry, x.address, n, d, yy.address, has_sw == 1, fit_intercept,
-                                     alphas^, labels_address(result), 0, 0, 0, 0, entry_ref_unresolved().call,
-                                     entry_ref_unresolved())
-        return XlRidgeCv(XL_RIDGE_CV_PLAIN, plain^, x.array, yy.array, result, none, none, none, none, none, store)
-    var int_cv = _xl_is_int_cv(cv, context)
-    if int_cv and sample_weight is None and _int(cv) >= 2 and n // _int(cv) >= 2:
-        # `_fit_kfold`: the k-fold scores on the binding, the first best
-        # finite score chosen in Mojo
-        var folds = _int(cv)
-        if not (2 <= folds and folds <= n):
-            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-        if _truth(py_item(fields, nk[].k_store_cv_results)):
-            raise Error("cv!=None and store_cv_results=True are incompatible")
-        var fit_intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-        var scores = admitted_vector(A, "<f4", context)
-        var result = admitted_vector(xl_ridge_out(d, 1), "<f4", context)
-        var kfold = XlRidgeCvRequest(entries.entry, x.address, n, d, y.address, False, fit_intercept, alphas^,
-                                     labels_address(result), folds, labels_address(scores), 0, 0,
-                                     entry_ref_unresolved().call, entry_ref_unresolved())
-        return XlRidgeCv(XL_RIDGE_CV_KFOLD, kfold^, x.array, y.array, result, scores, none, none, none, none, False)
-    # `_fit_splits`: a native fit, predict and r2_score per split and alpha
-    if _truth(py_item(fields, nk[].k_store_cv_results)):
-        raise Error("cv!=None and store_cv_results=True are incompatible")
-    var splits = PythonObject(None)
-    if int_cv:
-        var folds = _int(cv)
-        if not (2 <= folds and folds <= n):
-            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-        splits = _xl_default_folds(n, folds, context)
-    else:
-        splits = _xl_cv_splits(cv, args[0], args[1], context)
-    # The targets, then the checked weights, in one vector: the final fit
-    # reads it as it is, and each split gathers its target rows from the
-    # first n words and its weight rows from the second n.
-    var has_sw = 0
-    var yy = _xl_with_weights(y, sample_weight, n, has_sw, context)
-    var fit_intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-    var r2 = _xl_r2_entry(entries, context)
-    var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-    var k = len(splits)
-    var table = admitted_vector(max(A * k, 1), "<f8", context)
-    var means = admitted_vector(max(A, 1), "<f8", context)
-    var result = admitted_vector(xl_ridge_out(d, 1), "<f4", context)
-    var fit_words = admitted_vector(xl_ridge_out(d, 1), "<f4", context)
-    var status_word = admitted_vector(1, "<i4", context)
-    var request = XlRidgeCvRequest(entries.entry, x.address, n, d, yy.address, has_sw == 1, fit_intercept, alphas^,
-                                   labels_address(result), 0, labels_address(table), labels_address(means), k, r2,
-                                   helpers)
-    return XlRidgeCv(XL_RIDGE_CV_SPLITS, request^, x.array, yy.array, result, table, means, splits, fit_words,
-                     status_word, False)
+    return alphas^
 
 
-def xl_ridge_cv_split_words(call: XlRidgeCv) raises -> XlSplitWords:
-    """UNPACK of the split path's splits (GIL held): each side's int64 index
-    address and count, read once for the one RUN. `call.splits` keeps the
-    Arrays alive through it."""
-    return _xl_split_words(call.splits)
+# TOMBSTONE (lane typed-core-L1, wave 4d, 2026-12-04): the cv=None and
+# `_fit_kfold` paths of `xl_fit_ridge_cv_unpack` (and their packs
+# `xl_fit_ridge_cv_pack` / `xl_fit_ridge_cv_kfold_pack`) are deleted: they fit
+# through the XLinear member (`xl_ridge_cv_public_fit`, same refusals in the same
+# order, same `xl_ridge_cv_plain_run` / `xl_ridge_cv_kfold_run` requests in
+# core/xlinear_member.mojo `_ridge_cv_fit`). Code recoverable at 419a8874a2.
+
+
+# TOMBSTONE (lane typed-core-L1, wave 4e, 2026-12-04): RidgeCV's split path
+# (`XlRidgeCv`, `XL_RIDGE_CV_SPLITS`, `xl_fit_ridge_cv_splits_unpack`,
+# `xl_ridge_cv_split_words`) is deleted: its UNPACK moved unchanged into
+# providers/python/member_xlinear_boundary_door.mojo
+# `xl_ridge_cv_splits_public_fit` and its RUN into the XLinear member's door
+# split route (core/xlinear_member.mojo `_ridge_cv_given`, MEMBER_SPLITS_GIVEN).
+# Code recoverable at 0ae4b69032.
 
 
 # ------------------------------------------------------ LassoCV / ElasticNetCV
 
 
-struct XlEnetCvFit(Movable):
-    """One admitted LassoCV / ElasticNetCV fit: the fit call, the l1_ratio
-    grid as the user's own floats (`ratios`, `count` of them), the alpha
-    grid's length and the folds."""
-    var fit: XlFit
-    var ratios: PythonObject
-    var count: Int
-    var grid: Int
-    var folds: Int
-
-    def __init__(out self, var fit: XlFit, var ratios: PythonObject, count: Int, grid: Int, folds: Int):
-        self.fit = fit^
-        self.ratios = ratios^
-        self.count = count
-        self.grid = grid
-        self.folds = folds
-
-
-def _xl_enetcv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, l1_ratios: PythonObject,
-                      entries: XLinearOps, context: PythonObject) raises -> XlEnetCvFit:
-    """`_enetcv_fit(est, X, y, l1_ratios, sample_weight)`, UNPACK: the
-    alpha grid, the folds (ids, or per-split roles for splits that are not
-    a partition) and the weights as one target vector, and the typed fit
-    request of the path on the binding."""
-    var nk = x_linear_keys()
-    var name = _name(model)
-    var b = _b()
-    if not _eq(py_item(fields, nk[].k_selection), PythonObject("cyclic")):
-        raise Error("mojolearn " + name + ": selection='random' is not implemented")
-    var L = len(l1_ratios)
-    for i in range(L):  # driver-loop: over the l1_ratio grid
-        var r = Float64(py=l1_ratios[i])
-        if not (r > 0 and r <= 1):
-            raise Error("mojolearn " + name + ": l1_ratio must be in (0, 1]")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    var cv = py_item(fields, nk[].k_cv)
-    var ids = PythonObject(None)
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var roles = Optional[PythonObject]()
-    var folds = 0
-    if cv is None or _xl_is_int_cv(cv, context):
-        var k = PythonObject(5) if cv is None else py_call(b.int, cv)
-        ids = _xl_kfold_ids_f32(n, k, context)
-        folds = _int(k)
-    else:
-        var splits = _xl_cv_splits(cv, args[0], args[1], context)
-        folds = len(splits)
-        var got = _xl_cv_fold_ids_f32(splits, n, name, context)
-        ids = got[0]
-        roles = py_present(got[1])
-    var alphas = py_item(fields, nk[].k_alphas)
-    var n_alphas = _attr(model, "n_alphas", PythonObject(None))
-    var explicit = False
-    var grid = 0
-    var values = Python.list()
-    if _is_int(alphas):
-        grid = _int(alphas)
-    elif alphas is None or py_contains(Python.tuple("warn", "deprecated"), alphas):
-        grid = _int(n_alphas) if _is_int_plain(n_alphas) else 100
-    else:
-        explicit = True
-        values = py_call(b.sorted, py_call(b.map, b.float, alphas), reverse=PythonObject(True))
-        grid = len(values)
-    if grid < 1:
-        raise Error("mojolearn " + name + ": at least one alpha is required")
-    var sample_weight = args[2]
-    # A plain number is no weight vector (the former numbers.Number test,
-    # by exact native type identity).
-    if labels_real_type(py_type(sample_weight), context) or py_type(sample_weight) is _b().complex:
-        sample_weight = PythonObject(None)
-    var addrs = List[Int]()
-    var counts = List[Int]()
-    addrs.append(y.address)
-    _ = y  # keep the Python object alive through the native call above
-    counts.append(n)
-    addrs.append(labels_address(ids))
-    _ = ids  # keep the Python object alive through the native call above
-    counts.append(n)
-    var weighted = 0
-    var w_keep = PythonObject(None)
-    if Bool(roles):
-        # per-split roles ride the weighted arm, after the weights
-        if sample_weight is None:
-            w_keep = labels_full_f32(n, 1.0, context)
-        else:
-            w_keep = _xl_owned(admit_weight_words(sample_weight, n, context), context)
-        addrs.append(labels_address(w_keep))
-        _ = w_keep  # keep the Python object alive through the native call above
-        counts.append(n)
-        addrs.append(labels_address(roles.value()))
-        _ = roles  # keep the Python object alive through the native call above
-        counts.append(Int(py=roles.value().size))
-        weighted = 1
-    elif sample_weight is not None:
-        w_keep = _xl_owned(admit_weight_words(sample_weight, n, context), context)
-        addrs.append(labels_address(w_keep))
-        _ = w_keep  # keep the Python object alive through the native call above
-        counts.append(n)
-        weighted = 1
-    var yy = _xl_parts(addrs, counts, context)
-    _ = y  # keep the parts' owners alive through the copies above
-    _ = ids  # keep the parts' owners alive through the copies above
-    _ = w_keep  # keep the parts' owners alive through the copies above
-    _ = roles  # keep the parts' owners alive through the copies above
-    var fp = List[Float64]()
-    fp.append(_float(py_item(fields, nk[].k_eps)))
-    fp.append(_float(py_item(fields, nk[].k_tol)))
-    for i in range(L):  # driver-loop: over the l1_ratio grid
-        fp.append(Float64(py=l1_ratios[i]))
-    if explicit:
-        for i in range(grid):  # driver-loop: over the user alpha grid
-            fp.append(Float64(py=values[i]))
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, grid, folds, L,
-                         1 if explicit else 0, 1 if _truth(py_item(fields, nk[].k_positive)) else 0, weighted]
-    # the parts were copied into `yy`: X and `yy` are what the fit reads
-    var sz = xl_enetcv_sizes(d, grid, folds, L)
-    var fit = xl_fit_build(entries, ALGO_ENETCV, x.address, n * d, n, d, x.array, labels_address(yy),
-                           Int(py=yy.size), yy, ip^, fp^, sz.out, sz.fw, sz.iw, context)
-    return XlEnetCvFit(fit^, l1_ratios, L, grid, folds)
+# TOMBSTONE (lane typed-core-L1, wave 4e, 2026-12-04): LassoCV / ElasticNetCV
+# (`XlEnetCvFit`, `_xl_enetcv_unpack`, `xl_fit_lasso_cv_unpack`,
+# `xl_fit_elastic_net_cv_unpack`, `_xl_kfold_ids_f32`) fit on the XLinear member
+# (providers/python/member_xlinear_boundary_door.mojo `xl_enetcv_public_fit`:
+# the same refusals in the same order; the member makes the contiguous ids
+# with the same `xl_kfold_ids_f32_run` and, for the door's own splits,
+# MEMBER_SPLITS_GIVEN runs the same fold-id / role RUNs). Code recoverable at
+# dab3070a13.
 
 
 def _is_int_plain(value: PythonObject) raises -> Bool:
@@ -553,54 +250,15 @@ def _is_int_plain(value: PythonObject) raises -> Bool:
     return _isinstance(value, _b().int)
 
 
-def xl_fit_lasso_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                           context: PythonObject) raises -> XlEnetCvFit:
-    """LassoCV.fit(X, y, sample_weight): the l1_ratio grid [1.0]."""
-    return _xl_enetcv_unpack(model, fields, args, Python.list(PythonObject(1.0)), entries, context)
-
-
-def xl_fit_elastic_net_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject,
-                                 entries: XLinearOps, context: PythonObject) raises -> XlEnetCvFit:
-    """ElasticNetCV.fit(X, y, sample_weight): the l1_ratio grid of the
-    estimator, as floats."""
-    var nk = x_linear_keys()
-    var b = _b()
-    var given = py_item(fields, nk[].k_l1_ratio)
-    var ratios = py_call(b.list, given) if Bool(py=py_call(b.hasattr, given, PythonObject("__len__"))) else Python.list(given)
-    var floats = py_call(b.list, py_call(b.map, b.float, ratios))
-    return _xl_enetcv_unpack(model, fields, args, floats, entries, context)
-
 
 # ---------------------------------------------------- LogisticRegressionCV
 
 
-struct XlLogCvFit(Movable):
-    """One admitted LogisticRegressionCV.fit: the fit call, the class-weight
-    step RUN makes before it (`prep`), the sorted class labels, the objects
-    the step addresses (`pins`: the int32 codes, the class weights, the
-    sample weights), the Cs grid, the fitted problems (`kp`), the folds and
-    whether they are the binding's stratified ones (checked in RUN against
-    the largest class)."""
-    var fit: XlFit
-    var prep: XlClassPrepRequest
-    var classes: PythonObject
-    var pins: PythonObject
-    var cs: List[Float64]
-    var kp: Int
-    var folds: Int
-    var stratified: Bool
-
-    def __init__(out self, var fit: XlFit, var prep: XlClassPrepRequest, var classes: PythonObject,
-                 var pins: PythonObject, var cs: List[Float64], kp: Int, folds: Int, stratified: Bool):
-        self.fit = fit^
-        self.prep = prep^
-        self.classes = classes^
-        self.pins = pins^
-        self.cs = cs^
-        self.kp = kp
-        self.folds = folds
-        self.stratified = stratified
-
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `XlLogCvFit` and
+# `xl_fit_logistic_cv_unpack` are deleted: LogisticRegressionCV.fit runs on
+# its XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# `xl_logistic_cv_public_fit`, the same admissions in the same order). Code
+# recoverable at the parent of this commit.
 
 def _xl_cs_grid(cs: PythonObject, context: PythonObject) raises -> List[Float64]:
     """The Cs grid: `np.logspace(-4, 4, m)` through `_pm.powr` (10 ** y by
@@ -626,103 +284,3 @@ def _xl_cs_grid(cs: PythonObject, context: PythonObject) raises -> List[Float64]
     for i in range(len(floats)):  # driver-loop: over the user Cs grid
         grid.append(Float64(py=floats[i]))
     return grid^
-
-
-def xl_fit_logistic_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                              context: PythonObject) raises -> XlLogCvFit:
-    """LogisticRegressionCV.fit(X, y, sample_weight): the class codes, the
-    Cs grid, the folds, the weights and the typed requests of the
-    class-weight step and of the fit. The class-weight step (its row
-    weights and the largest class count the stratified folds are checked
-    against) is RUN's (`xl_logcv_fit_run`)."""
-    var nk = x_linear_keys()
-    if not _eq(py_item(fields, nk[].k_penalty), PythonObject("l2")) or _truth(py_item(fields, nk[].k_dual)) or py_item(fields, nk[].k_l1_ratios) is not None:
-        raise Error("mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented")
-    if py_item(fields, nk[].k_scoring) is not None or not _truth(py_item(fields, nk[].k_refit)):
-        raise Error("mojolearn LogisticRegressionCV: scoring and refit=False are not implemented")
-    if not py_contains(Python.tuple("lbfgs", "newton-cg", "newton-cholesky"), py_item(fields, nk[].k_solver)):
-        raise Error("mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var labels = _xl_class_codes(model, args[1], n, _xl_scope(entries, context))
-    var K = len(labels.classes)
-    var kp = 1 if K == 2 else K
-    var Cs = _xl_cs_grid(py_item(fields, nk[].k_Cs), context)
-    var cv = py_item(fields, nk[].k_cv)
-    var explicit = not (cv is None or _xl_is_int_cv(cv, context))
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var roles = Optional[PythonObject]()
-    var fold_ids = PythonObject(None)
-    var folds = 0
-    if explicit:
-        var splits = _xl_cv_splits(cv, args[0], args[1], context)
-        folds = len(splits)
-        var got = _xl_cv_fold_ids_f32(splits, n, "LogisticRegressionCV", context)
-        fold_ids = got[0]
-        roles = py_present(got[1])
-    else:
-        folds = 5 if cv is None else _int(cv)
-    var sample_weight = args[2]
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var raw = Optional[PythonObject]()
-    if sample_weight is not None:
-        raw = _xl_owned(admit_weight_words(sample_weight, n, context), context)
-    var class_weight = py_item(fields, nk[].k_class_weight)
-    var weigh = sample_weight is not None or class_weight is not None or Bool(roles)
-    # `_class_prep(est, class_weight, classes, codes, sample_weight, True,
-    # class_weight is not None)`: its class-weight words here, its call in RUN
-    var weights = xl_class_weights_unpack(class_weight, labels.classes, context)
-    var sw_addr = 0 if not raw else labels_address(raw.value())
-    var codes = admitted_vector(n, "<f4", context)
-    labels_cast(labels_address(labels.codes), "<i4", labels_address(codes), "<f4", n, context)
-    _ = codes  # keep the Python object alive through the native call above
-    var zeros = admitted_vector(n, "<f4", context)
-    var addrs = List[Int]()
-    var counts = List[Int]()
-    addrs.append(labels_address(codes))
-    _ = codes  # keep the Python object alive through the native call above
-    counts.append(n)
-    addrs.append(labels_address(fold_ids) if explicit else labels_address(zeros))
-    _ = zeros  # keep the Python object alive through the native call above
-    _ = fold_ids  # keep the Python object alive through the native call above
-    counts.append(n)
-    var has_sw = 0
-    if weigh:
-        if not raw:
-            raw = labels_full_f32(n, 1.0, context)
-        # The fit weights, then the raw weights. With class_weight the fit
-        # weights are the class-weight step's row weights, which RUN writes
-        # over this part (the third n words); without, they are the raw ones.
-        addrs.append(labels_address(raw.value()))
-        counts.append(n)
-        addrs.append(labels_address(raw.value()))
-        _ = raw  # keep the Python object alive through the native call above
-        counts.append(n)
-        has_sw = 1
-    if Bool(roles):
-        addrs.append(labels_address(roles.value()))
-        _ = roles  # keep the Python object alive through the native call above
-        counts.append(Int(py=roles.value().size))
-    var yy = _xl_parts(addrs, counts, context)
-    _ = codes  # keep the parts' owners alive through the copies above
-    _ = zeros  # keep the parts' owners alive through the copies above
-    _ = fold_ids  # keep the parts' owners alive through the copies above
-    _ = roles  # keep the parts' owners alive through the copies above
-    var rows_addr = labels_address(yy) + 4 * 2 * n if class_weight is not None else 0
-    var prep = XlClassPrepRequest(True, labels_address(labels.codes), sw_addr, labels_address(weights[0]), rows_addr,
-                                  n, K, weights[1], True)
-    var nc = len(Cs)
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, kp, nc, folds, has_sw]
-    if explicit:
-        ip.append(1)
-    var fp = List[Float64]()
-    fp.append(_float(py_item(fields, nk[].k_tol)))
-    for i in range(nc):  # driver-loop: over the Cs grid
-        fp.append(Cs[i])
-    var sz = xl_logcv_sizes(n, d, kp, folds, nc)
-    var fit = xl_fit_build(entries, ALGO_LOGCV, x.address, n * d, n, d, x.array, labels_address(yy), Int(py=yy.size),
-                           yy, ip^, fp^, sz.out, sz.fw, sz.iw, context)
-    return XlLogCvFit(fit^, prep^, labels.classes, Python.tuple(labels.codes, weights[0], py_or_none(raw)), Cs^, kp,
-                      folds, not explicit)

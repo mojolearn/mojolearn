@@ -29,7 +29,6 @@ from bindings.operation_names_cfa import (
 from bindings.harmony_native_door import harmony_fit
 from bindings.flowsom_native_door import som_fit, flowsom_fit
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_fields
 from bindings.classical_arrays_door import classical_address
 from bindings.member_owner_unpack import MemberOwner
 from providers.python.member_xcluster_boundary_door import optics_member_admit_x, xcluster_member_pack
@@ -71,9 +70,10 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
         with GILReleased(Python()):
             _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
         _ = x  # the borrowed X stays alive through the fit above
-        # The OPTICS pack reads no builtins module (its `b` is for the kinds that
-        # read one): no lookup of it here.
-        xcluster_member_pack(model, py_fields(model), context, PythonObject(None), owner.plan, call.state)
+        # The OPTICS pack reads neither the fields table nor a builtins module
+        # (both are for the kinds that read one): no lookup of either here
+        # (lane typed-core-L8 wave 4: the fields read was added per fit).
+        xcluster_member_pack(model, PythonObject(None), context, PythonObject(None), owner.plan, call.state)
     finally:
         member_free(owner.plan, call)
     _ = x

@@ -25,6 +25,7 @@ from bindings.py_cpython_table import cpython_table
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_EMBEDDING_BACKWARD
 from bindings.py_balanced import py_item
+from bindings.optimizer_descriptor_boundary_door import training_primitive_call, PRIM_EMBEDDING_FORWARD, PRIM_EMBEDDING_BACKWARD
 
 
 def embedding_native_call(entry: PythonObject, args: PythonObject, list_store: Bool = False) raises -> PythonObject:
@@ -412,10 +413,9 @@ def training_embedding_operation(operation: Int, where: PythonObject, values: Py
         # the arguments and the admitted `device` item (lane vdf-linalg; read by the router)
         if len(values) != (4 if backward else 3):
             raise Error("TypeError: invalid embedding argument envelope")
-        var entry = py_item(entries, where)
+        # lane typed-core-L8 wave 4e: the host route calls the image's typed primitive table (PRIM_EMBEDDING_*), so the
+        # by-name entry and its compiled-type check are no longer read here.
         var nk = optimizer_keys()
-        if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-            raise Error("TypeError: embedding requires its connected compiled entry")
         var input = values[0]
         if py_type(input) is py_item(context, nk[].k_device_class):
             # lane vdf-linalg2: a TrainDeviceArray weight / dy runs the device
@@ -454,7 +454,9 @@ def training_embedding_operation(operation: Int, where: PythonObject, values: Py
             # The public contract converted vocab for allocation and again for
             # launch metadata; preserve native scalar warnings from both calls.
             vocab = Int(py=training_scalar_number(values[2], where, context, True))
-        _ = py_call(entry, Python.list(result._addr, address, ids[1]), Python.list(count, vocab, view.shape[1]))
+        _ = training_primitive_call(entries, PRIM_EMBEDDING_BACKWARD if backward else PRIM_EMBEDDING_FORWARD,
+                                    [Int(py=result._addr), address, Int(py=ids[1])], [count, vocab, view.shape[1]],
+                                    List[Float64]())
         _ = keep^
         _ = input^
         _ = ids^

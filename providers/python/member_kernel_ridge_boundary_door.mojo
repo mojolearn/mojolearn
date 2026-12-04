@@ -26,19 +26,37 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family_meta
+from bindings.admitted_input_unpack import admit_rows_host_unchecked
+from bindings.classical_attributes_door import classical_connect_numpy
+from bindings.device_rows_door_run import DoorRowsStore
 from bindings.family_common_pack import family_field
 from bindings.kernel_methods_boundary_pack import km_krr_public, km_matrix, km_krr_fit_pack
 from bindings.kernel_methods_boundary_unpack import (
-    KmRoute, KmUnpacked, km_extension, km_int, _km_kernel_code, _km_degree, _km_real, _km_params,
+    KmRoute, KmUnpacked, km_extension, km_int, km_bool, _km_kernel_code, _km_degree, _km_real, _km_params,
+    _km_chi2_input, _km_query_scan, km_krr_fit_unpack,
+)
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
 from bindings.member_owner_unpack import MemberOwner
-from bindings.py_balanced import py_call
+from bindings.member_view_array_pack import member_view_array
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
+from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setattr, py_setitem
+from bindings.svm_keys_unpack import svm_keys
+from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
+from kernel_methods.km_door_run import km_krr_predict_gather, km_krr_predict_scan
+from providers.python.array_metadata_pyapi_door import ArrayMetadata
+from providers.python.member_kernel_approx_boundary_door import kernel_approx_device_route, _ka_field_address
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_IMPORT_DONE, MEMBER_EXPORT_OWN, MEMBER_F64, MEMBER_I64, MEMBER_HOME_DEVICE,
+    MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT,
 )
 from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from kernel_methods.native_call_run import KmKernel
@@ -191,3 +209,302 @@ def kernel_ridge_member_state(model: PythonObject, fields: PythonObject, context
     _ = dual_pin^
     _ = len(scalars)
     return call.state
+
+
+# ================================================================ THE PUBLIC DOOR
+# (lane typed-core-L2, wave 4c, 2026-12-04: Python out of the core). The public
+# KernelRidge fit / predict / score (and the multi-GPU drivers' fit / apply,
+# bindings/kernel_methods_native_door.mojo) are UNPACK -> member_call -> PACK
+# over THIS family's member (kernel_methods/kernel_ridge_member.mojo), with THE
+# VIEW HOLD (bindings/member_held_view_door.mojo, the recipe of lane
+# typed-core-L1). UNPACK is the old door's (`km_krr_fit_unpack`: y, the
+# kernel words, chi2, precomputed, the host scan where the old route scanned,
+# alpha, the weights; at predict the fitted check, the mode check, chi2 and the
+# host scan where the old route scanned); the member is told so
+# (`MEMBER_X_TESTED`). The old door's three routes are the member's: the
+# provider table (identical: host-tested X, the pointer fit and the resident
+# predict where the flag word has them); a `fast` binding's pointer entries in
+# their list form (`MEMBER_ENTRY_TESTS`: X tested on the device, the same
+# status words and wordings; a DeviceRows fold of model selection as
+# device-home views, gathered on the device); the multi-GPU apply's per-call
+# predict (`MEMBER_NO_RESIDENT`). A fold this route cannot take is gathered to
+# host rows here first, as before. THE BLOCK LIST: X_fit_ -> FAMILY+0,
+# dual_coef_ -> FAMILY+1, both compared (the old predict read both by address).
+# X_fit_ is the admission's own copy when it made one (the owner pins it and
+# the state reads it: no copy), else the state's own copy (MEMBER_EXPORT_OWN,
+# the old door's one memcpy), or a fold's device copy back. Where the member
+# keeps a device copy (flag word bit 1) both fitted arrays are made read-only
+# at PACK (the old door froze them at the first resident predict: hazard class
+# A). No word is compared: the fitted scalars (`_kernel_params`, `info_`,
+# `n_targets_`, `_squeeze`) are the held state's, as fitted; the predict's
+# targets and squeeze are the held plan's words 6 and 7.
+# Old door code deleted (recoverable at 1241d3964d): bindings/kernel_methods_native_door.mojo `_krr_fit`,
+# `_krr_predict`, `_krr_resident_predict`, `_km_run`; bindings/kernel_methods_boundary_unpack.mojo
+# `km_krr_predict_unpack`, `km_krr_fitted_unpack`; bindings/kernel_methods_boundary_pack.mojo the resident
+# holder (`km_resident_door`, `_hit`, `_handle`, `_state`, `_keep`, `_release`, `_km_freezable`,
+# `_km_freeze_fitted`, KM_RESIDENT_*) and `km_fit_owned`.
+
+comptime _KRR_POINTER = 1  # kernel_methods/km_door_run.mojo KM_FLAG_KRR_POINTER: the resident predict
+
+
+def _krr_words(kernel: KmKernel, alpha: Float64) -> List[Float64]:
+    """The member's NEW words of a resolved kernel (gamma kind 0: the value
+    UNPACK resolved, `_km_gamma`)."""
+    var words = List[Float64](length=6, fill=0.0)
+    words[0] = Float64(kernel.kernel)
+    words[1] = Float64(kernel.degree)
+    words[3] = kernel.gamma
+    words[4] = kernel.coef0
+    words[5] = alpha
+    return words^
+
+
+def _krr_route_plan(model: PythonObject, fields: PythonObject, binding: PythonObject, var route: KmRoute,
+    context: PythonObject, var words: List[Float64], mut route_pins: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's binding: the plan its held state
+    was made with (a refit resolves nothing; `route_pins` are that owner's
+    first pin), else resolved ONCE here; `words` are this NEW's."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published:
+        plan = prior.plan.copy()
+        route_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
+    else:
+        var resolved = kernel_approx_device_route(fields, binding, route^)
+        plan.family = MEMBER_FAMILY_KERNEL_RIDGE
+        plan.kind = 0
+        plan.route = resolved.route
+        plan.member = member_resolve_family(MEMBER_FAMILY_KERNEL_RIDGE, plan.route)
+        route_pins = resolved.pins
+    plan.params = words^
+    return plan^
+
+
+
+def _freeze_view(value: PythonObject) raises:
+    """Read-only for a fitted view the member keeps a device copy of: an
+    Array of the storage class or an exact ndarray (NumPy connected:
+    `member_view_array` returns `numpy.asarray`, which has no `_readonly`
+    slot) by `fitted_freeze_foreign`, any other Array by its flag."""
+    if not fitted_freeze_foreign(value):
+        py_setattr(value, "_readonly", PythonObject(True))
+
+
+def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, binding: PythonObject,
+    mut plan: MemberPlan, state: Int, route_pins: PythonObject, x_keep: PythonObject, own_x: Bool, fit: Bool,
+    targets: Int, squeeze: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write; pins: the route's and `x_keep`, the admission's copy the state
+    reads as X_fit_) and point X_fit_ and dual_coef_ at its blocks; `fit`:
+    the fitted scalars too, in the old `km_krr_fit_pack` order. `own_x`: the
+    state copies the fit's X once first (MEMBER_EXPORT_OWN). Appends the
+    predict's words (targets, squeeze) to `plan`. Returns the owner."""
+    var nk = svm_keys()
+    var call = MemberCall(plan.route, state)
+    var views = List[Int]()
+    var kernel = KmKernel(0, 0, 0.0, 0.0)
+    var alpha = 0.0
+    var n = 0
+    var d = 0
+    var info = 0
+    try:
+        if own_x:
+            call.flags = MEMBER_EXPORT_OWN
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=_export(plan, call, MEMBER_BLOCK_SCALARS).data)
+        kernel = KmKernel(Int(s[0]), Int(s[1]), s[2], s[3])
+        alpha = s[4]
+        n = Int(s[5])
+        d = Int(s[6])
+        info = Int(s[8])
+        views.append(_export(plan, call, _B_X_FIT).data)
+        views.append(_export(plan, call, _B_DUAL).data)
+    except error:
+        member_free(plan, call)
+        raise error^
+    plan.params.append(Float64(targets))
+    plan.params.append(1.0 if squeeze else 0.0)
+    var addresses = views.copy()
+    var owner = member_held_view_keep(model, binding, context, Python.tuple(route_pins, x_keep), plan, state, views^,
+        List[Float64]())
+    var x_fit = x_keep
+    if x_keep is None:
+        x_fit = member_view_array(owner, addresses[0], n, d, "<f4", context)
+    var dual = member_view_array(owner, addresses[1], n, 0 if squeeze else targets, "<f4", context)
+    if (plan.route.flags & _KRR_POINTER) != 0:
+        # The member keeps a device copy at its first predict: an in-place
+        # write then raises instead of leaving that copy stale (hazard class A).
+        _freeze_view(x_fit)
+        _freeze_view(dual)
+    py_setitem(fields, nk[].k_X_fit_, x_fit)
+    if not fit:
+        py_setitem(fields, nk[].k_dual_coef_, dual)
+        return owner
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
+    py_setitem(fields, nk[].k_n_targets_, PythonObject(targets))
+    py_setitem(fields, nk[].k__squeeze, PythonObject(squeeze))
+    py_setitem(fields, nk[].k_dual_coef_, dual)
+    py_setitem(fields, nk[].k_info_, PythonObject(info))
+    py_setitem(fields, nk[].k__kernel_params, Python.tuple(
+        PythonObject(kernel.kernel), PythonObject(kernel.degree), PythonObject(kernel.gamma),
+        PythonObject(kernel.coef0), PythonObject(alpha)))
+    return owner
+
+
+def _krr_fold_views(mut call: MemberCall, fold: DoorRowsStore, rows: Int, cols: Int):
+    """A DeviceRows fold as the member reads it (MEMBER_ENTRY_TESTS): `x` the
+    base store (base rows x features), `row_index` the fold's index store."""
+    var base = MemberMatrix(fold.base_id, fold.base_rows, cols)
+    base.home = MEMBER_HOME_DEVICE
+    var index = MemberMatrix(fold.index_id, rows, 1, MEMBER_I64)
+    index.home = MEMBER_HOME_DEVICE
+    call.x = base
+    call.row_index = index
+
+
+def kernel_ridge_public_fit(model: PythonObject, args: PythonObject, context: PythonObject, x_meta: ArrayMetadata,
+    x_pin: ArrayPin, fold: DoorRowsStore) raises:
+    """`KernelRidge.fit(X, y, sample_weight)`: args (binding, X, y,
+    sample_weight). UNPACK as the old door (same refusals, same order), a NEW
+    member state fitted with the GIL released, PACK as views. `fold` active:
+    a cross-validation fold on the device (`x_meta` holds no host words),
+    fitted there by the `fast` pointer entry, else gathered to host rows."""
+    classical_connect_numpy(context)
+    var u = km_krr_fit_unpack(model, args, context, x_meta, fold.active())
+    if u.gather:
+        # This route reads host words: the fold's host rows, gathered in
+        # parallel out of model selection's host base (unchecked: X is
+        # tested by UNPACK like any host X).
+        var rows_pin = ArrayPin()
+        var rows = admit_family_meta(admit_rows_host_unchecked(args[1], context), 2, "X", context, rows_pin, True)
+        kernel_ridge_public_fit(model, args, context, rows, rows_pin, DoorRowsStore.none())
+        _ = u
+        return
+    var fields = u.fields
+    var binding = args[0]
+    var n = u.rows
+    var d = u.cols
+    var t = u.targets
+    # The `fast` door's pointer entries (a module without the provider that
+    # registers them): X tested on the device, status words answered.
+    var entry_tests = not u.route.described() and u.pointer
+    var route_pins = PythonObject(None)
+    var plan = _krr_route_plan(model, fields, binding, KmRoute(u.route.binding, u.route.native, u.route.flags,
+        u.route.provider_id), context, _krr_words(u.kernel, u.alpha), route_pins)
+    var call = member_new(plan)
+    if fold.active():
+        _krr_fold_views(call, fold, n, d)
+    else:
+        call.x = MemberMatrix(x_meta.source.addr, n, d)
+    call.y = MemberMatrix(u.a[0], n, t)
+    if u.weighted:
+        call.weights = MemberMatrix(u.a[1], n, 1, MEMBER_F64)
+    call.flags = MEMBER_X_TESTED | (MEMBER_ENTRY_TESTS if entry_tests else 0)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # X_fit_: a fold's device copy back is the state's; else the admission's
+    # own copy when it made one (pinned, read in place), else one copy.
+    var x_keep = PythonObject(None)
+    var own_x = False
+    if not fold.active():
+        if x_meta.copied and x_meta.owned_writable:
+            x_keep = x_pin.keep
+        else:
+            own_x = True
+    _ = _krr_pack_views(model, fields, context, binding, plan, call.state, route_pins, x_keep, own_x, True, t,
+        u.squeeze)
+    # y, the weights and X are read by the fit (and X by the copy) only.
+    _ = u
+    _ = x_meta
+    _ = x_pin
+
+
+def _krr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, var route: KmRoute,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state while X_fit_ and dual_coef_
+    are still its blocks; else (unpickle, clone, an assigned array) the
+    fitted fields imported ONCE (`kernel_ridge_member_state`), kept, and the
+    two fields re-pointed to the new state's views."""
+    var nk = svm_keys()
+    var views = List[Int]()
+    views.append(_ka_field_address(py_get(fields, nk[].k_X_fit_)))
+    views.append(_ka_field_address(py_get(fields, nk[].k_dual_coef_)))
+    var held = member_held_view(model, binding, context, views, List[Float64]())
+    if held.published:
+        return held^
+    var kp = _km_params(fields, True, context)
+    var targets = km_int(family_field(fields, "n_targets_"), "n_targets_")
+    var squeeze = km_bool(family_field(fields, "_squeeze"), "_squeeze")
+    var route_pins = PythonObject(None)
+    var plan = _krr_route_plan(model, fields, binding, route^, context, _krr_words(kp.kernel, kp.alpha), route_pins)
+    var state = kernel_ridge_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = _krr_pack_views(model, fields, context, binding, plan, state, route_pins, PythonObject(None), False,
+        False, targets, squeeze)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def kernel_ridge_public_predict(model: PythonObject, args: PythonObject, context: PythonObject,
+    xq_meta: ArrayMetadata, xq_pin: ArrayPin, resident: Bool, fold: DoorRowsStore) raises -> PythonObject:
+    """`KernelRidge.predict(X)`: K(X, X_fit_) @ dual_coef_, RUN by the held
+    state into a new float32 array. args (binding, X, ...). `resident` False
+    (the multi-GPU driver): no device copy is kept past the call. `fold`
+    active: a cross-validation fold on the device, gathered there by the
+    `fast` pointer entry over the fitted host words, else gathered to host
+    rows first."""
+    classical_connect_numpy(context)
+    var where = String("KernelRidge")
+    var fields = py_fields(model)
+    var nk = svm_keys()
+    if not py_contains(fields, nk[].k_dual_coef_):
+        raise Error("mojolearn " + where + ": call fit before predict")
+    var binding = args[0]
+    var route = km_extension(fields, binding, where, context)
+    var described = route.described()
+    var pointer = False
+    if not described:
+        pointer = neural_descriptor_entry(route.binding, "kernel_ridge_predict_ptr", False) is not None
+    var held = _krr_hold(model, fields, binding, route^, context)
+    var kernel = Int(held.plan.params[0])
+    var t = Int(held.plan.params[6])
+    var squeeze = held.plan.params[7] != 0.0
+    var q = xq_meta.source.rows
+    var d = xq_meta.source.cols
+    if fold.active():
+        if km_krr_predict_gather(kernel, pointer):
+            # This route reads host words: the fold's host rows (unchecked:
+            # the query is tested here like any host query).
+            var rows_pin = ArrayPin()
+            var rows = admit_family_meta(admit_rows_host_unchecked(args[1], context), 2, "X", context, rows_pin, True)
+            var fold_out = kernel_ridge_public_predict(model, args, context, rows, rows_pin, resident,
+                DoorRowsStore.none())
+            _ = rows_pin^
+            return fold_out
+    else:
+        _km_chi2_input(xq_meta, kernel, where)
+        if km_krr_predict_scan(described, pointer):
+            # The provider route and the list entry return no status word.
+            _km_query_scan(xq_meta, where)
+    var dst = km_krr_public(q, t, squeeze, context)
+    var call = MemberCall(held.plan.route, held.state)
+    if fold.active():
+        _krr_fold_views(call, fold, q, d)
+    else:
+        call.x = MemberMatrix(xq_meta.source.addr, q, d)
+    call.dst = MemberMatrix(dst.address, q, t)
+    call.flags = (MEMBER_X_TESTED | (MEMBER_ENTRY_TESTS if pointer else 0)
+        | (0 if resident else MEMBER_NO_RESIDENT))
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    # The held state and X outlive RUN.
+    _ = held.keeper
+    _ = xq_meta
+    _ = xq_pin
+    return dst.value

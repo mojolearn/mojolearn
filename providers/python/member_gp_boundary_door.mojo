@@ -42,31 +42,25 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.family_common_pack import family_array, family_call
-from bindings.gp_common_native_pack import gp_numeric_mode_used, gp_with_free_values, gp_f32, gp_model_kernel
-from bindings.gp_common_native_unpack import gp_kernel_arrays, gp_free
-from bindings.gp_kernel_storage_boundary import GPPackedKernel
+from bindings.family_common_pack import family_array
+from bindings.gp_common_native_pack import gp_with_free_values
 from bindings.gp_keys_unpack import gp_keys
-from bindings.gp_native_boundary_door import GPConnection, gp_seed_word, gp_entry_key
-from bindings.gp_normalization_boundary_unpack import GPNormalizationConnection
-from bindings.gp_regressor_native_door import _gpr_validate, _gpr_validate_fields, _gpr_ext
+from bindings.gp_regressor_native_door import _gpr_validate, _gpr_validate_fields
 from bindings.gp_classifier_native_door import (
-    gpc_validate, gpc_validate_fields, _gpc_ext, _gpc_binary_result, _gpc_set_fitted, GPCFitPublication,
+    gpc_validate, gpc_validate_fields, _gpc_binary_result, _gpc_set_fitted, GPCFitPublication,
 )
 from bindings.member_owner_unpack import MemberOwner, member_labels_take, member_host_only
-from bindings.py_balanced import py_call, py_type, py_get, py_item, py_setitem, py_fields
-from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
-from core.entry_table import EntryRef
-from core.gp_native_storage import GPFreeParameters
+from bindings.py_balanced import py_call, py_type, py_item, py_setitem, py_fields
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE,
-    MEMBER_F64,
+    MemberPlan, MemberCall, MemberMatrix, member_call,
+    MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
 )
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from providers.python.gp_public_lifecycle_pyapi_door import gp_host_class_binding
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_fit_complete
+from providers.python.gpr_member_public_door import gpr_member_words, gpr_member_route, gpr_member_state
+from providers.python.gpc_member_public_door import gpc_member_words, gpc_member_route, gpc_member_state
 
 comptime _B_X = MEMBER_BLOCK_FAMILY
 comptime _B_Y = MEMBER_BLOCK_FAMILY + 1
@@ -103,96 +97,20 @@ def gp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, contex
     var settings = py_call(b_mod[].t_dict, py_fields(model))
     _gpr_validate_fields(settings, context)
     var nk = gp_keys()
-    var kernel = py_item(settings, nk[].k__kernel)
     # An explicit HostGaussianProcessRegressor (its own host-only word, lane mf-iterimp3b): the CPU identical
     # GP image (`estimator_member_binding`), never the device one; a wheel's CPU set without that image
     # refuses at admission and the caller keeps its own path. Any other class: its binding route.
     var binding = estimator_member_binding(model, "_mojolearn_gp", context)
-    var ext = _gpr_ext(model, binding, context)
-    var connection = GPConnection(ext)
-    var packed = gp_kernel_arrays(kernel, context)
-    var free = GPFreeParameters()
-    gp_free(kernel, free, context)
-    ref storage = packed.downcast_value_ptr[GPPackedKernel]()[].storage
-    var nodes = len(storage.kinds)
-    var scale_words = storage.scale_count
-    # Node targets: 0 fixed, 1 a free parameter, 2 free length scales
-    # (`gp_replace`'s walk). Every layout the door fits maps one to one onto
-    # the packed table (lane mf-img3): a "leaf" is one packed node and one
-    # free flag (its length scales, or its one value, are its free values);
-    # a "pair" is its two subtrees' nodes then one operator node with a fixed
-    # flag; a "nodes" layout (a loaded kernel, `_SavedKernel`) is its saved
-    # postfix nodes copied as they are (bindings/gp_kernel_public_native_door.mojo
-    # `_kernel_nodes_walk`), each with a fixed flag (bindings/gp_common_native_unpack.mojo
-    # `gp_free`: a loaded kernel has no free hyperparameter, as in its door).
-    var targets = List[Int]()
-    var taken = 0
-    for i in range(nodes):  # driver-loop: over the kernel's postfix nodes
-        var target = 0
-        if free.flags[i] != 0:
-            target = 2 if storage.lengths[i] > 0 else 1
-            taken += Int(storage.lengths[i]) if target == 2 else 1
-        targets.append(target)
-    if len(free.flags) != nodes or taken != len(free.values):
-        # Not reachable from a connected layout (above): the two walks disagree only through a defect.
-        raise Error("RuntimeError: mojolearn: the GP kernel's free hyperparameters do not match its packed nodes")
-    var optimizer = py_item(settings, nk[].k__optimizer)
-    var optimize = optimizer is not None and len(free.values) > 0
-    var seed_source = py_item(settings, nk[].k__random_state)
-    var bits = gp_seed_word(family_call(b_mod[].t_int, PythonObject(0) if seed_source is None else seed_source))
+    # The words and the route of the public door's own member plan
+    # (providers/python/gpr_member_public_door.mojo: one builder for both).
     var normalize = Bool(py=py_item(settings, nk[].k__normalize_y))
-    var words = List[Float64](length=12, fill=0.0)
-    words[0] = 0.0
-    words[1] = Float64(py=py_item(settings, nk[].k__alpha))
-    words[2] = 1.0 if normalize else 0.0
-    words[3] = 1.0 if optimize else 0.0
-    words[4] = Float64(Int(py=py_item(settings, nk[].k__n_restarts_optimizer)))
-    words[5] = Float64(Int(bits & UInt64(0xFFFFFFFF)))
-    words[6] = Float64(Int(bits >> 32))
-    words[8] = Float64(nodes)
-    words[9] = Float64(scale_words)
-    words[10] = Float64(len(free.values))
-    words[11] = Float64(len(free.bounds))
-    for i in range(nodes):  # driver-loop: kernel node kinds
-        words.append(Float64(Int(storage.kinds[i])))
-    for i in range(nodes):  # driver-loop: kernel node parameters
-        words.append(Float64(storage.parameters[i]))
-    for i in range(nodes):  # driver-loop: kernel node length-scale counts
-        words.append(Float64(Int(storage.lengths[i])))
-    for i in range(scale_words):  # driver-loop: kernel length scales
-        words.append(Float64(storage.scales[i]))
-    for i in range(nodes):  # driver-loop: kernel node targets
-        words.append(Float64(targets[i]))
-    for i in range(len(free.bounds)):  # driver-loop: free-value bounds
-        words.append(Float64(free.bounds[i]))
-    var native = connection.native.entry
-    var vendor = gp_entry_key(binding).vendor
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = connection.native.mode
-    route.vendor = vendor
-    # The entry `GPConnection` resolved (its table read and key check ran there).
-    route.entry = native
-    route.flags = connection.native.capabilities
-    var pins = Python.list(binding, ext)
-    if normalize:
-        # `_gpr_normalize`'s connection, built once here.
-        var scaler_context = py_item(context, nk[].k_family_gp_scaler)[1]
-        classical_connect_numpy(scaler_context)
-        var mode = gp_numeric_mode_used(binding, context)
-        var norm = GPNormalizationConnection(py_item(scaler_context, nk[].k_scaler_bindings)[mode],
-            1 if String(mode) == "identical" else 0)
-        words[7] = 1.0 if norm.direct else 0.0
-        route.second = EntryRef(norm.scaler.entry, 0)
-        route.third = EntryRef(norm.program.entry, 0)
-        route.has_second = True
-        route.has_third = True
-        _ = py_call(pins.append, norm.scaler_provider)
-        _ = py_call(pins.append, norm.program_provider)
-    owner.plan.route = route
+    var words = gpr_member_words(py_item(settings, nk[].k__kernel), Float64(py=py_item(settings, nk[].k__alpha)),
+        normalize, py_item(settings, nk[].k__optimizer), Int(py=py_item(settings, nk[].k__n_restarts_optimizer)),
+        py_item(settings, nk[].k__random_state), context)
+    var pins = Python.list(binding)
+    owner.plan.route = gpr_member_route(model, binding, normalize, context, words, pins)
     owner.plan.params = words^
     owner.pins = py_call(b_mod[].t_tuple, pins)
-    _ = packed^
-    _ = free^
     return True
 
 
@@ -213,37 +131,13 @@ def _gpc_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwne
     # and the native set raises those words; on the reference image it fits as its own fit does.
     var binding = (gp_host_class_binding(model, context) if member_host_only(model)
                    else estimator_binding(model, "_mojolearn_gp", context))
-    var ext = _gpc_ext(model, binding, context)
-    var connection = GPConnection(ext)
-    var packed = gp_kernel_arrays(py_item(settings, nk[].k__kernel), context)
-    ref storage = packed.downcast_value_ptr[GPPackedKernel]()[].storage
-    var nodes = len(storage.kinds)
-    var scale_words = storage.scale_count
-    var words = List[Float64](length=12, fill=0.0)
-    words[0] = 1.0
-    words[1] = Float64(Int(py=py_item(settings, nk[].k__max_iter_predict)))
-    words[8] = Float64(nodes)
-    words[9] = Float64(scale_words)
-    for i in range(nodes):  # driver-loop: kernel node kinds
-        words.append(Float64(Int(storage.kinds[i])))
-    for i in range(nodes):  # driver-loop: kernel node parameters
-        words.append(Float64(storage.parameters[i]))
-    for i in range(nodes):  # driver-loop: kernel node length-scale counts
-        words.append(Float64(Int(storage.lengths[i])))
-    for i in range(scale_words):  # driver-loop: kernel length scales
-        words.append(Float64(storage.scales[i]))
-    for _ in range(nodes):  # driver-loop: kernel node targets (all fixed)
-        words.append(0.0)
-    var vendor = gp_entry_key(binding).vendor
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = connection.native.mode
-    route.vendor = vendor
-    route.entry = connection.native.entry
-    route.flags = connection.native.capabilities
-    owner.plan.route = route
-    owner.plan.params = words^
-    owner.pins = Python.tuple(binding, ext)
-    _ = packed^
+    # The words and the route of the public door's own member plan
+    # (providers/python/gpc_member_public_door.mojo: one builder for both).
+    var pins = Python.list(binding)
+    owner.plan.route = gpc_member_route(model, binding, context, pins)
+    owner.plan.params = gpc_member_words(py_item(settings, nk[].k__kernel),
+        Int(py=py_item(settings, nk[].k__max_iter_predict)), context)
+    owner.pins = py_call(b_mod[].t_tuple, pins)
     return True
 
 
@@ -397,157 +291,12 @@ def _gpc_pack(model: PythonObject, fields: PythonObject, context: PythonObject, 
     estimator_fit_complete(model, PythonObject(None), False, context)
 
 
-def _gpc_concat(fits: PythonObject, key: PythonObject, name: String, per: Int,
-                context: PythonObject) raises -> List[Float32]:
-    """One fitted array of every binary fit, back to back (the member's
-    import layout)."""
-    var m = len(fits)
-    var words = List[Float32](length=max(1, m * per), fill=Float32(0))
-    for i in range(m):  # driver-loop: over the fitted binary fits
-        var array = gp_f32(py_fields(fits[i]), key, name, -1, context)
-        if Int(py=array.size) != per:
-            raise Error("ValueError: " + String(_GPC) + ": the fitted " + name + " does not match X_train_")
-        if per > 0:
-            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 4 * i * per),
-                src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(array))), count=per)
-        _ = array^
-    return words^
-
-
-def _gpc_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    """UNPACK: a classifier member state from a fitted
-    GaussianProcessClassifier. The caller frees it (`member_free`)."""
-    classical_connect_numpy(context)
-    var nk = gp_keys()
-    var xt = gp_f32(fields, nk[].k_X_train_, "X_train_", 2, context)
-    var n = Int(py=xt.shape[0])
-    var d = Int(py=xt.shape[1])
-    var fits = py_item(fields, nk[].k_estimators_)
-    var m = len(fits)
-    var k = Int(py=py_item(fields, nk[].k_n_classes_))
-    if k < 2 or m != (1 if k == 2 else k):
-        raise Error("ValueError: " + String(_GPC) + ": the fitted estimators_ do not match n_classes_")
-    var targets = _gpc_concat(fits, nk[].k_y_train_, "y_train_", n, context)
-    var factors = _gpc_concat(fits, nk[].k_L_, "L_", n * n, context)
-    var pis = _gpc_concat(fits, nk[].k_pi_, "pi_", n, context)
-    var wsrs = _gpc_concat(fits, nk[].k_W_sr_, "W_sr_", n, context)
-    var fit_words = List[Float64](length=3 * m, fill=0.0)
-    for i in range(m):  # driver-loop: over the fitted binary fits (their scalars)
-        var own = py_fields(fits[i])
-        fit_words[3 * i] = Float64(py=py_item(own, nk[].k_log_marginal_likelihood_value_))
-        fit_words[3 * i + 1] = Float64(Int(py=py_item(own, nk[].k_n_iter_)))
-        fit_words[3 * i + 2] = Float64(Int(py=py_get(own, nk[].k_nb_, PythonObject(0))))
-    var packed = gp_kernel_arrays(gp_model_kernel(fields), context)
-    ref storage = packed.downcast_value_ptr[GPPackedKernel]()[].storage
-    var scalars = List[Float64](length=_SCALARS, fill=0.0)
-    scalars[0] = 1.0
-    scalars[1] = Float64(n)
-    scalars[2] = Float64(d)
-    scalars[3] = Float64(k)
-    scalars[4] = Float64(m)
-    scalars[5] = plan.params[1] if len(plan.params) > 1 else 0.0
-    scalars[15] = Float64(len(storage.kinds))
-    var call = member_new(plan)
-    try:
-        call.flags = 0
-        call.block = MEMBER_BLOCK_SCALARS
-        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_X
-        call.x = MemberMatrix(Int(py=classical_address(xt)), n, d)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_Y
-        call.x = MemberMatrix(Int(targets.unsafe_ptr()), m, n)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_L
-        call.x = MemberMatrix(Int(factors.unsafe_ptr()), m * n, n)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_PI
-        call.x = MemberMatrix(Int(pis.unsafe_ptr()), m, n)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_WSR
-        call.x = MemberMatrix(Int(wsrs.unsafe_ptr()), m, n)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_MEMBERS
-        call.x = MemberMatrix(Int(fit_words.unsafe_ptr()), m, 3, MEMBER_F64)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_KPARAMS
-        call.x = MemberMatrix(Int(storage.parameters.unsafe_ptr()), 1, len(storage.parameters))
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_KSCALES
-        call.x = MemberMatrix(Int(storage.scales.unsafe_ptr()), 1, len(storage.scales))
-        call.flags = MEMBER_IMPORT_DONE
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-    except error:
-        member_free(plan, call)
-        raise error
-    _ = xt^
-    _ = packed^
-    _ = len(scalars)
-    _ = len(targets)
-    _ = len(factors)
-    _ = len(pis)
-    _ = len(wsrs)
-    _ = len(fit_words)
-    return call.state
-
-
 def gp_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
     The caller frees it (`member_free`)."""
     if plan.kind == 1:
-        return _gpc_state(fields, context, plan)
-    classical_connect_numpy(context)
-    var nk = gp_keys()
-    var xt = gp_f32(fields, nk[].k_X_train_, "X_train_", 2, context)
-    var lf = gp_f32(fields, nk[].k_L_, "L_", -1, context)
-    var dual = gp_f32(fields, nk[].k_alpha_, "alpha_", -1, context)
-    var n = Int(py=xt.shape[0])
-    var d = Int(py=xt.shape[1])
-    if Int(py=lf.size) != n * n or Int(py=dual.size) != n:
-        raise Error("ValueError: " + String(_GPR) + ": the fitted L_ and alpha_ do not match X_train_")
-    var packed = gp_kernel_arrays(gp_model_kernel(fields), context)
-    ref storage = packed.downcast_value_ptr[GPPackedKernel]()[].storage
-    var b_mod = builtin_types()
-    var normalize = Bool(py=py_call(b_mod[].t_bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
-    var scalars = List[Float64](length=_SCALARS, fill=0.0)
-    scalars[1] = Float64(n)
-    scalars[2] = Float64(d)
-    scalars[3] = Float64(Int(py=py_item(fields, nk[].k_info_)))
-    scalars[4] = Float64(Int(py=py_get(fields, nk[].k_nb_, PythonObject(0))))
-    scalars[8] = Float64(py=py_item(fields, nk[].k__y_train_mean)) if normalize else 0.0
-    scalars[9] = Float64(py=py_item(fields, nk[].k__y_train_std)) if normalize else 1.0
-    scalars[10] = 1.0 if normalize else 0.0
-    scalars[15] = Float64(len(storage.kinds))
-    var call = member_new(plan)
-    try:
-        call.flags = 0
-        call.block = MEMBER_BLOCK_SCALARS
-        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_X
-        call.x = MemberMatrix(Int(py=classical_address(xt)), n, d)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_L
-        call.x = MemberMatrix(Int(py=classical_address(lf)), n, n)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_DUAL
-        call.x = MemberMatrix(Int(py=classical_address(dual)), 1, n)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_KPARAMS
-        call.x = MemberMatrix(Int(storage.parameters.unsafe_ptr()), 1, len(storage.parameters))
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = _B_KSCALES
-        call.x = MemberMatrix(Int(storage.scales.unsafe_ptr()), 1, len(storage.scales))
-        call.flags = MEMBER_IMPORT_DONE
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-    except error:
-        member_free(plan, call)
-        raise error
-    _ = xt^
-    _ = lf^
-    _ = dual^
-    _ = packed^
-    _ = len(scalars)
-    return call.state
+        return gpc_member_state(fields, context, plan)
+    # The regressor's import (providers/python/gpr_member_public_door.mojo),
+    # without y_train_: a member serves predictions only.
+    return gpr_member_state(fields, context, plan, False)

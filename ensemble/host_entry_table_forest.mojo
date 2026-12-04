@@ -24,7 +24,7 @@ from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
 from core.host_entry_table import (
     HostEntryKey, host_table_publish, HOST_TABLE_FOREST_HOST, FOREST_HOST_ABI, FH_OP_COUNT,
     FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT, FH_GROVES_PREPARE, FH_GROVES_PREDICT,
-    FH_GBDT_EXPAND_CTR, FH_GBDT_SIGMOID_PAIR,
+    FH_GBDT_EXPAND_CTR, FH_GBDT_SIGMOID_PAIR, FH_GROVES_RELEASE,
 )
 from ensemble.mojolearn_forest_host_impl import (
     forest_host_gbdt_expand_ctr_into,
@@ -334,6 +334,11 @@ def forest_host_dispatch(operation: Int, addresses: List[Int], words: List[Int],
             raise Error("forest_host_groves_predict: expected 2 addresses, the handle, 3 params and the family word")
         var params: List[Int] = [words[1], words[2], words[3]]
         return forest_host_groves_predict_run(words[0], addresses[0], addresses[1], params, words[4])
+    if operation == FH_GROVES_RELEASE:
+        if len(addresses) != 0 or len(words) != 2:
+            raise Error("forest_host_groves_release: expected the handle and the family word")
+        forest_host_groves_release_run(words[0], words[1])
+        return 0
     if operation == FH_GBDT_EXPAND_CTR:
         return forest_host_gbdt_expand_ctr_run(addresses, words)
     if operation == FH_GBDT_SIGMOID_PAIR:

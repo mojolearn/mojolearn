@@ -40,7 +40,7 @@ and its narrowing copy were two passes and are one now.
 from std.memory import bitcast
 from core.admitted_input import admitted_raw_word
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import HOST_MIN_TASK_WORK, host_predict_task_count_work, host_predict_chunk
 
 comptime _AID_I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _AID_I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -192,6 +192,51 @@ def admitted_narrow_i32(src: _AID_I64P, count: Int, dst: _AID_I32P) -> Bool:
                 fits = False
                 v = 0
             dst.unsafe_store(i, Int32(v))
+        if not fits:
+            flag_ptr.unsafe_store(t, UInt8(0))
+
+    if tasks <= 1:
+        _span(0)
+    else:
+        host_parallelize(_span, tasks)
+    var verdict = _aid_flags_all(flags, tasks)
+    _ = flags^
+    return verdict
+
+
+def admitted_codes_in_range(address: Int, count: Int, lo: Int, hi: Int) -> Bool:
+    """True when every one of the `count` int32 label codes at `address`
+    lies in [lo, hi). A function entry's check of an outside caller's codes
+    (lane typed-core-L8, wave 4c): one read of each word, split into
+    contiguous tasks over the host's cores (a small vector reads no worker
+    count and touches no pool). `count <= 0` is True."""
+    # parallel: code range rule over contiguous tasks across host cores (new; one pass, no serial walk)
+    if count <= 0:
+        return True
+    var src = _AID_I32P(unsafe_from_address=address)
+    var low = Int32(lo)
+    var high = Int32(hi)
+    if lo < -2147483648 or hi > 2147483647:
+        return False
+    if count < 2 * HOST_MIN_TASK_WORK:
+        for i in range(count):  # admitted codes: a small vector, one task
+            var v = src.unsafe_load(i)
+            if v < low or v >= high:
+                return False
+        return True
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, tasks)
+    var flags = List[UInt8](length=tasks, fill=UInt8(1))
+    var flag_ptr = rebind[_AID_U8P](flags.unsafe_ptr())
+
+    def _span(t: Int) {imm src, imm count, imm low, imm high, imm chunk, imm flag_ptr}:
+        var first = t * chunk
+        var last = min(first + chunk, count)
+        var fits = True
+        for i in range(first, last):  # admitted codes: this task's words
+            var v = src.unsafe_load(i)
+            if v < low or v >= high:
+                fits = False
         if not fits:
             flag_ptr.unsafe_store(t, UInt8(0))
 

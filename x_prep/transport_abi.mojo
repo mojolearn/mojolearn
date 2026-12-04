@@ -26,7 +26,12 @@ comptime XP_DEV_LIVE = 7       # (none)                                         
 # `read`, after every launch queued before it; waits). A Gaussian process member exports the X_train_ it keeps
 # as a fold slot through it. A store that does not ship it refuses the operation as unknown.
 comptime XP_DEV_READ = 8       # a: [dst]                          i: [id, n_words]        -> 0
-comptime XP_OP_COUNT = 9
+# Lane pyout-w4-L6 (2026-12-04), an addition: MaxAbsScaler's direct fit (x_prep/fastmaxabs.mojo `maxabs_fit_direct`,
+# the measured PREP3_MAXABS route; the body of the Python entry `x_prep_maxabs_fit_direct`): max_abs_ then scale_
+# (2 d float32 words at out) from the n x d float32 C-order host X at x. Only a GPU x_prep image built with
+# PREP3_MAXABS ships it; every other publisher refuses it as unknown.
+comptime XP_MAXABS_FIT_DIRECT = 9  # a: [x, out]                  i: [n, d]               -> 2 d
+comptime XP_OP_COUNT = 10
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -49,6 +54,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 0)
     if op == XP_DEV_READ:
         return (1, 2)
+    if op == XP_MAXABS_FIT_DIRECT:
+        return (2, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

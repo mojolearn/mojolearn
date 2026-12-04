@@ -16,6 +16,7 @@ read `x.address` / `x.rows` reads the view unchanged."""
 
 from bindings.device_rows_door_run import DoorRowsStore
 from bindings.admitted_finite_wording import admitted_finite_refuse
+from core.admitted_refusals import admitted_entry_nonfinite
 from bindings.tensor_view import TensorView, base_format
 from core.admitted_convert import admitted_convert
 from core.admitted_input_nd import admitted_cast_nd_f32
@@ -92,17 +93,9 @@ def _admitted_storage_key(typestr: String) raises -> String:
 
 def _entry_nonfinite(text: String, name: String) -> Bool:
     """True when `text` is a kernel entry's own refusal of a non-finite
-    `name` ("X" or "y"): the x_linear fit's "mojolearn: X contains NaN or
-    infinity", the forest's "X contains NaN or infinity; the forest has no
-    missing-value arm", IsolationForest's "mojolearn IsolationForest: X
-    contains NaN or infinity" and the resident forest's "resident forest
-    requires finite Float32 values" (X only). The admission's own wording
-    ("Input X contains ...") is not an entry's: it is left as it is."""
-    if text.startswith("Input ") or text.startswith("ValueError: Input "):
-        return False
-    if name == "X" and "resident forest requires finite Float32 values" in text:
-        return True
-    return (name + " contains NaN or infinity") in text and "metrics" not in text
+    `name` ("X" or "y"): core/admitted_refusals.mojo `admitted_entry_nonfinite`
+    (moved there in wave 4j so the META member reads the same pattern)."""
+    return admitted_entry_nonfinite(text, name)
 
 
 def admitted_finite_entry_refuse(error: Error, est: String) raises:

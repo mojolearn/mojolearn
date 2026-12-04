@@ -155,7 +155,9 @@ def entry_functions(repo):
             for row in listed.split(";"):
                 parts = row.split()
                 if len(parts) >= 2:
-                    out[parts[1]] = "core/" + f
+                    # one program may answer several public names, comma-joined
+                    for name in parts[1].split(","):
+                        out[name] = "core/" + f
     return out
 
 

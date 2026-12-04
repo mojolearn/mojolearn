@@ -66,14 +66,8 @@ def connect(pca_class):
                                           pca_class.__module__)
                                    for name in ("fit", "fit_transform", "transform", "inverse_transform")})  # glue: fixed public scalar warning locations
     context["pca_fit_scalar_context"] = scalar_context
-    # glue: resident folds retain the base image's descriptor, beside the
-    # device store it owns. A CPU install keeps the existing host gather.
-    from ._buffer import _native
-    try:
-        fold = _native("pca_fold_native_api_v1")
-    except (ImportError, AttributeError, TypeError, RuntimeError):
-        fold = None
-    context["pca_fold_factory"] = fold if isinstance(fold, BuiltinFunctionType) else None
+    # (lane typed-core-L5 wave 4e: the `pca_fold_factory` capsule is gone; the PCA member reads the same
+    # `pca_fold_native_v1` from the base image's fold table that connect_fold_bases publishes.)
     # glue (lane vdf-tail-a): the base image of every mode imported now (its fold table published at init)
     from ._native_decomp_device_bridge import connect_fold_bases
     connect_fold_bases(context, "pca_fold_native_api_v1")

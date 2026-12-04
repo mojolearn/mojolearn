@@ -100,8 +100,21 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             custom = List[Float64](capacity=d)
             for i in range(d):  # driver-loop: over the metric's outputs
                 custom.append(src[i])
+        # Weights are present when given as a host buffer OR as a resident
+        # slot: UNPACK (bindings/arena_prog_native_door.mojo
+        # `metric_inputs_unpack`) leaves a slot input's address 0, so a
+        # `resident()`-kept sample_weight was dropped from the program here
+        # (wave 3 defect, fixed lane typed-core-L8 wave 4b). The run reads the
+        # slot, never the address; 1 stands in for it. Only an admitted caller
+        # (which ran the weights check on its host buffer) may pass a slot.
+        var has_w = a[2] != 0 or q[8] >= 0
+        var w = a[2]
+        if w == 0 and has_w:
+            if not admitted:
+                raise Error("RuntimeError: metrics regression entry: resident sample weights need the caller's admission")
+            w = 1
         # The resident slots: empty (no allocation) unless one is given.
-        var inputs = 3 if a[2] else 2
+        var inputs = 3 if has_w else 2
         var slots = List[Int]()
         if q[6] >= 0 or q[7] >= 0 or (inputs == 3 and q[8] >= 0):
             slots = List[Int](capacity=inputs)
@@ -112,7 +125,7 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var force_finite = (flags & METRICS_REG_FLAG_FORCE_FINITE) != 0
         if metric == REG_REPORT:
             var values = List[Float64]()
-            reg_report_run(route, a[0], a[1], n, d, a[2], mo, custom^, force_finite, admitted, slots, values, warn)
+            reg_report_run(route, a[0], a[1], n, d, w, mo, custom^, force_finite, admitted, slots, values, warn)
             if len(values) > capacity:
                 raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
             for i in range(len(values)):  # driver-loop: over the report's result words
@@ -126,7 +139,7 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                     bytes.append(src[i])
                 shown = String(StringSlice(unsafe_from_utf8=Span(bytes)))
             var per_output = List[Float64]()
-            var value = reg_metric_request_run(route, metric, a[0], a[1], n, d, a[2], mo, custom^, force_finite,
+            var value = reg_metric_request_run(route, metric, a[0], a[1], n, d, w, mo, custom^, force_finite,
                 f[0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn)
             if len(per_output) > 0:
                 if len(per_output) > capacity:

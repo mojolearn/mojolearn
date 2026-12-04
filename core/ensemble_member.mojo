@@ -84,7 +84,12 @@ KIND-EXACT BITS: `MEMBER_GIL_FREE` when every nested kind has it,
 turns then run on the calling thread, as `member_set_fit` runs them);
 `MEMBER_CAN_SAMPLE_WEIGHT` when every nested kind has it;
 `MEMBER_BORROWS_FIT` always (the nested states read the META's X by view).
-No `MEMBER_CAN_TEST_ROWS`: the caller proves X finite.
+No `MEMBER_CAN_TEST_ROWS`: a caller that sends no MEMBER_X_UNTESTED proves X
+finite (a member set never sends it). With MEMBER_X_UNTESTED (wave 4h, THE
+NESTED FINITE PROOF, `_prove_nested_finite`) FIT proves X once, and with
+MEMBER_Y_UNTESTED (wave 4i) a float y once, when a nested kind does not test
+its rows, refusing with `META_NONFINITE` and that nested member's index
+(`meta_nonfinite_member`). Each flag covers its own block only.
 
 THE LIFETIME RULE: a state owns its nested states, the stack's float32 meta
 features (the final member's fit buffer) and the folds' row numbers until
@@ -227,6 +232,7 @@ from bindings.prep_select_run import (
 )
 from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier
 from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type
+from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
@@ -239,14 +245,15 @@ from core.member_abi import (
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_SCORE, MEMBER_CAN_MULTI_OUTPUT, MEMBER_OP_SCORE,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM,
-    MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX,
-    member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
+    MEMBER_Y_UNTESTED, member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_XNEIGHBORS,
 )
 from core.member_notices import member_notices_take
+from core.host_finite_scan import host_all_finite_f32
 from core.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
@@ -263,7 +270,7 @@ from bindings.msel_split_spec_run import (
 )
 from core.native_archive_scalar_text import archive_float_text
 from core.member_set_run import (
-    MemberSetRun, member_set_fit, member_set_run_release, member_set_first_failure,
+    MemberSetRun, member_set_fit, member_set_fit_at, member_set_run_release, member_set_first_failure,
     MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -325,6 +332,13 @@ comptime META_PARAM_COUNT = 6
 #: NEW does not read it.
 comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
+#: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
+#: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
+#: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word
+#: becomes 0 in this state (FREE skips it), and the caller owns the state now
+#: (a PACK that adopted it into its clone's hold, as the public door's member
+#: set adopted each fitted member). No block is answered.
+comptime META_EXPORT_RELEASE = 1048576
 comptime META_BLOCK_WIDTHS = MEMBER_BLOCK_FAMILY + 1
 #: Calibrated: the pairs' words (`meta_cal_words`), float64 1 x count.
 comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
@@ -1511,6 +1525,11 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
         elif kind == META_OVR and (base & MEMBER_CAN_PREDICT_PROBA) != 0:
             mask |= MEMBER_CAN_PREDICT_PROBA
+        if kind == META_OVR and ((base & MEMBER_CAN_PREDICT) == 0
+                                 or (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0):
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission takes a base with a native fit
+            # alone; the OneVsRest predict needs its scores, so without them only FIT is served.
+            mask &= ~MEMBER_CAN_PREDICT
         if _multi_kind(kind) and (base & MEMBER_CAN_SAMPLE_WEIGHT) != 0:
             mask |= MEMBER_CAN_SAMPLE_WEIGHT
         if _indexed_kind(kind) and (base & MEMBER_CAN_ROW_INDEX) != 0:
@@ -1542,6 +1561,19 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
         var final = masks[len(masks) - 1]
         if kind == META_VOTE_CLASSIFIER and flag and _all(masks, MEMBER_CAN_PREDICT_PROBA):
             mask |= MEMBER_CAN_PREDICT_PROBA
+        # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission takes nested members with a native fit
+        # alone (as the door's clone set did); predict is served only when every member the predict
+        # reads answers it: a soft vote's probabilities, a hard vote's or a regressor vote's predictions,
+        # a stack's final estimator (its bases' stack methods are asked at every admission).
+        var predicts = True
+        if kind == META_VOTE_CLASSIFIER and flag:
+            predicts = _all(masks, MEMBER_CAN_PREDICT_PROBA)
+        elif _stack_kind_code(kind):
+            predicts = (final & MEMBER_CAN_PREDICT) != 0
+        else:
+            predicts = _all(masks, MEMBER_CAN_PREDICT)
+        if not predicts:
+            mask &= ~MEMBER_CAN_PREDICT
         if kind == META_STACK_CLASSIFIER:
             if (final & MEMBER_CAN_PREDICT_PROBA) != 0:
                 mask |= MEMBER_CAN_PREDICT_PROBA
@@ -1892,12 +1924,34 @@ def _note_scope(run: MemberSetRun, call: _CallPtr, offered: List[UInt8]):
             call[].weights_pin_kept = 1
 
 
-def _fit_offered(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr) raises:
-    """`member_set_fit` of an indexed kind's nested set with the caller's scope and pin offered
+def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int) raises:
+    """`member_set_fit` of a nested set. THE NESTED REFUSAL NAME (lane typed-core-L7, wave 4j; failure
+    path only): under the caller's deferred finite test (MEMBER_X_UNTESTED / MEMBER_Y_UNTESTED), a nested
+    kind that tests its own rows and refused a non-finite X / y in its kernel entry's words is raised as
+    `META_NONFINITE` with THAT nested member's index (its set index modulo `stride`, the members per fold
+    or per set; 1 for a unit kind, whose units are clones of its one base), as `_prove_nested_finite`
+    names a scanned block, so the boundary raises scikit-learn's words in that member's name. Any other
+    failure is raised in its own words, unchanged."""
+    var failed_at = -1
+    try:
+        member_set_fit_at(run, failed_at)
+    except error:
+        if failed_at >= 0 and (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
+            var text = String(error)
+            var member = failed_at % max(stride, 1)
+            if admitted_entry_nonfinite(text, "X"):
+                raise Error(String(META_NONFINITE) + String(member) + " X")
+            if admitted_entry_nonfinite(text, "y"):
+                raise Error(String(META_NONFINITE) + String(member) + " y")
+        raise error^
+
+
+def _fit_offered(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, stride: Int) raises:
+    """`_fit_set` of an indexed kind's nested set with the caller's scope and pin offered
     (`_offer_scope`), the answer noted whether the fits returned or raised (THE PIN RULE)."""
     var offered = _offer_scope(slot, run, call)
     try:
-        member_set_fit(run)
+        _fit_set(run, call, stride)
     finally:
         _note_scope(run, call, offered)
 
@@ -2387,7 +2441,7 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
     var run = _set_of_call(slot, call, y_dtype)
     for u in range(m):  # driver-loop: over the voting members (admission into the set, once each)
         _add(slot, run, u, classes, call[].y.data, weights, _draw(call), _draw_count(call))
-    _fit_offered(slot, run, call)
+    _fit_offered(slot, run, call, m)
     slot[].states = List[Int](length=m, fill=0)
     _keep_states(slot, run, 0)
     slot[].classes = classes
@@ -2418,7 +2472,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var full = _set_of(slot, x, n, d, y_dtype)
     for u in range(bases):  # driver-loop: over the stacked members (admission, once each)
         _add(slot, full, u, k, y, weights, 0, 0)
-    member_set_fit(full)
+    _fit_set(full, call, bases)
     _keep_states(slot, full, 0)
     _nested_outputs(slot)
     var counts = _stack_counts(slot, k, every)
@@ -2509,7 +2563,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
             for u in range(bases):  # driver-loop: over the stacked members
                 _add(slot, run, u, classes, target, weights, tr_at[f], tr_n[f])
         try:
-            member_set_fit(run)
+            _fit_set(run, call, bases)
             for v in range(len(run.states)):  # driver-loop: over the wave's units (their fit notices)
                 _take_notices(slot, v % bases, run.plans[v], run.states[v])
             for f in range(f0, f1):  # driver-loop: over the wave's cv folds (test outputs)
@@ -2589,7 +2643,7 @@ def _fit_ovr(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(units):  # driver-loop: over the units (admission into the set, once each)
         var target = y if k == 2 else Int(slot[].targets[u].unsafe_ptr())
         _add(slot, run, u, 2, target, 0, _draw(call), _draw_count(call))
-    _fit_offered(slot, run, call)
+    _fit_offered(slot, run, call, 1)
     slot[].states = List[Int](length=units, fill=0)
     _keep_states(slot, run, 0)
     slot[].classes = k
@@ -3989,7 +4043,7 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
         _add(slot, run, j, counts[j], Int(slot[].targets[j].unsafe_ptr()), weights, _draw(call), _draw_count(call))
         if len(given_cols) > 0:
             run.given_target(Int(given_cols[j].unsafe_ptr()), MEMBER_F64)
-    _fit_offered(slot, run, call)
+    _fit_offered(slot, run, call, 1)
     _ = len(given_cols)  # read through their addresses by the fits above
     slot[].states = List[Int](length=outputs, fill=0)
     _keep_states(slot, run, 0)
@@ -4498,10 +4552,85 @@ def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     return not _indexed_kind(slot[].kind)
 
 
+#: THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h): the error text of a
+#: META fit under MEMBER_X_UNTESTED whose X (or float y) holds a NaN or an
+#: infinity: this prefix, the nested member's index, one space, "X" or "y".
+#: The boundary maps it (`meta_nonfinite_member`) to scikit-learn's words in
+#: THAT nested estimator's name, as the public door refused it.
+comptime META_NONFINITE = "mojolearn META nonfinite member "
+
+
+def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
+    """The kind-exact masks of the nested members that read the caller's X at fit, in member order: the
+    voting members, a stack's base members (not its final, which reads the meta features), a unit kind's
+    one base (every unit is a clone of it). Empty for the kinds whose fit proves X its own way (search,
+    RFE, AdaBoost)."""
+    var out = List[Int]()
+    var kind = slot[].kind
+    if _search_kind(kind) or _rfe_kind(kind) or _ada_kind(kind):
+        return out^
+    if _unit_kind(kind):
+        if len(slot[].base_masks) > 0:
+            out.append(slot[].base_masks[0])
+        return out^
+    var count = len(slot[].stack_kinds) if _stack_kind_code(kind) else len(slot[].masks)
+    for u in range(min(count, len(slot[].masks))):  # driver-loop: over the nested members (one mask copy each)
+        out.append(slot[].masks[u])
+    return out^
+
+
+def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h; the public meta door's rule,
+    bindings/trees_public_meta_door.mojo `_fit_units_drawn`, moved here): the first nested member whose
+    kind does not test its own rows (no MEMBER_CAN_TEST_ROWS) has X (under MEMBER_X_UNTESTED), then a
+    float y (under MEMBER_Y_UNTESTED), proved by ONE host scan each (SIMD tasks across the cores); a member that tests its rows
+    refuses them in its own fit, so when every member tests nothing is scanned. A non-finite block raises
+    `META_NONFINITE` with that member's index. Runs before any state is released or fitted."""
+    var masks = _nested_tester_masks(slot)
+    var first = -1
+    for u in range(len(masks)):  # driver-loop: over the nested members (one mask test each)
+        if (masks[u] & MEMBER_CAN_TEST_ROWS) == 0:
+            first = u
+            break
+    if first < 0:
+        return
+    # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
+    # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
+    var x = call[].x
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols):
+        raise Error(String(META_NONFINITE) + String(first) + " X")
+    var y = call[].y
+    if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not host_all_finite_f32(
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data), y.rows * y.cols):
+        raise Error(String(META_NONFINITE) + String(first) + " y")
+
+
+def meta_nonfinite_member(text: String) -> Tuple[Int, String]:
+    """The nested member index and the refused name ("X" / "y") of a `META_NONFINITE` error text;
+    (-1, "") for any other text (the caller re-raises it)."""
+    var at = text.find(META_NONFINITE)
+    if at < 0:
+        return (-1, String(""))
+    var rest = String(text[byte=at + String(META_NONFINITE).byte_length():])
+    var space = rest.find(" ")
+    if space <= 0:
+        return (-1, String(""))
+    try:
+        var index = Int(String(rest[byte=:space]))
+        return (index, String(rest[byte=space + 1:]))
+    except:
+        return (-1, String(""))
+
+
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     """FIT. THE INDEXED ROWS (lane vdf-meta2): the family union carries MEMBER_CAN_ROW_INDEX, so a member
     set hands a drawn meta member its row index instead of gathering for it; an indexed kind hands it on
-    (`_fit_vote`, `_fit_ovr`, `_fit_multi`), every other kind fits on the rows gathered here once."""
+    (`_fit_vote`, `_fit_ovr`, `_fit_multi`), every other kind fits on the rows gathered here once.
+    MEMBER_X_UNTESTED (wave 4h): THE NESTED FINITE PROOF first, over the caller's whole X, as the public
+    door proved the whole block its drawn members read."""
+    if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
+        _prove_nested_finite(slot, call)
     if _gather_wanted(slot, call):
         _fit_gathered(slot, call)
         return
@@ -5306,6 +5435,15 @@ def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
+    if call[].flags == META_EXPORT_RELEASE:
+        # THE NESTED ADOPTION (wave 4h): one handle changes owner; nothing is freed or copied.
+        var u = call[].classes
+        if call[].block != META_BLOCK_NESTED or u < 0 or u >= len(slot[].states):
+            raise Error("member ABI: a meta member releases one nested state of META_BLOCK_NESTED by its index")
+        slot[].states[u] = 0
+        if u < len(slot[].state_words):
+            slot[].state_words[u] = Int64(0)
+        return
     if call[].flags == MEMBER_EXPORT_OWN:
         for u in range(len(slot[].states)):  # driver-loop: over the nested members (each owns its rows)
             if slot[].states[u] != 0:

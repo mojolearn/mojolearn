@@ -59,9 +59,36 @@ struct MemberHeldView(Movable):
 # `*_member_state`) and keeps that state with `member_held_view_keep`, keyed
 # by the fields' own addresses; nothing the user holds is re-pointed.
 #
+# THE CYCLE RULE (lane typed-core-L8 wave 4, the ask of lane L3): a public view
+# pins its owner (`_pin`), and `MemberHeldOwner` has no GC traversal, so an
+# owner must never pin (in `pins`) a Python object that holds one of its own
+# views: such a cycle is never collected. A family whose fitted attributes are
+# kept in an identity-keyed sequence the owner pins holds COPIES there (as DART
+# does), never views.
+#
+# THE SHARED SLOT: the generation hold (bindings/member_held_door.mojo) and this
+# hold keep their owner under the same MEMBER_HELD_SLOT. A view owner has
+# generation 0 and the generation hold reads a record only for a nonzero
+# generation, so it never takes a view owner for its own (it misses and
+# replaces it); a generation owner has no views, so this hold misses on it.
+#
 # The hold owns FITTED state only: nothing here calls `member_own`. A kind
 # whose state reads its fit buffers after FIT (`MEMBER_BORROWS_FIT`) puts
 # those Python owners into `pins`, which the owner keeps; no copy is made.
+
+
+# THE NO-ARRAY FORM (lane typed-core-L8 wave 4e, the ask of lanes L4 and L6):
+# an estimator with no fitted array (Binarizer, Normalizer,
+# AdditiveChi2Sampler: only scalar words) is held by its words alone. Its
+# owner carries the one view word MEMBER_HELD_NO_ARRAY, never an address (1
+# is below every mapped page and not aligned), so: this hold hits on it by
+# the words (one compare of the marker, then one per word); the generation
+# hold never takes it (generation 0); and `member_held_route_plan` finds it
+# (a non-empty view list). An EMPTY view list stays the generation owner's
+# mark and always misses here. Callers use `member_held_scalars_keep` /
+# `member_held_scalars` (or pass `[MEMBER_HELD_NO_ARRAY]` themselves, the
+# same record): no fallback to the generation hold.
+comptime MEMBER_HELD_NO_ARRAY = 1
 
 
 def member_held_view_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
@@ -114,6 +141,24 @@ def member_held_view(model: PythonObject, plan_key: PythonObject, context: Pytho
     return held^
 
 
+def member_held_scalars_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject,
+    pins: PythonObject, member: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """THE NO-ARRAY FORM of `member_held_view_keep`: hold `state` of an
+    estimator with no fitted array by its fitted scalar `words` alone (the
+    view list is the one marker MEMBER_HELD_NO_ARRAY). Same ownership rule."""
+    var views: List[Int] = [MEMBER_HELD_NO_ARRAY]
+    return member_held_view_keep(model, plan_key, context, pins, member, state, views^, words^)
+
+
+def member_held_scalars(model: PythonObject, plan_key: PythonObject, context: PythonObject,
+    words: List[Float64]) raises -> MemberHeldView:
+    """THE NO-ARRAY FORM of `member_held_view`: a hit when the owner was kept
+    by `member_held_scalars_keep` (or with the marker view) for this
+    `plan_key` and `context` and every word is still the held one."""
+    var views: List[Int] = [MEMBER_HELD_NO_ARRAY]
+    return member_held_view(model, plan_key, context, views, words)
+
+
 def member_held_route_plan(model: PythonObject, plan_key: PythonObject, context: PythonObject) raises -> MemberHeldView:
     """AT A REFIT: the plan of the state `model` holds when it was made for
     the same `plan_key` (the estimator's route owner) and `context`,
@@ -150,3 +195,60 @@ def member_held_drop(model: PythonObject) raises:
     its fitted attributes): drop the record. The state lives on while a
     public view of it does."""
     records_drop(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+
+
+# ------------------------------------------------------------ THE ROUTE RECORD
+# (lane typed-core-L8, wave 4, 2026-12-04.) A FIT-ONLY public estimator (no
+# query, so no fitted state is held: OPTICS) still resolves its member route
+# (entries, vendor, the member table and its capabilities) once, on its first
+# fit, as `linear_public_fit` does through `member_held_route_plan`. The record
+# is a `MemberHeldOwner` with no state (its `__del__` frees nothing), kept under
+# its own slot so it never meets a view or generation hold.
+
+#: The record name of a fit-only estimator's resolved route (one per estimator).
+comptime MEMBER_ROUTE_SLOT = "member_route_v1"
+
+
+def member_route_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    plan: MemberPlan) raises:
+    """Keep `plan`'s resolved route and member entry for `model`, made for
+    `plan_key` (the binding the route was resolved from) and `context`, with
+    the `pins` that keep its images loaded. Without the owner type (the
+    registering image not loaded) nothing is kept: the next fit resolves
+    again, as before this record existed."""
+    if not member_held_type_ready():
+        return
+    var record = PythonObject(alloc=MemberHeldOwner(plan.copy(), 0, plan_key, context, pins, List[Int](),
+        List[Float64]()))
+    _ = records_put(RECORDS_PREPARED, model, MEMBER_ROUTE_SLOT, record)
+
+
+def member_route_plan(model: PythonObject, plan_key: PythonObject, context: PythonObject) raises -> MemberHeldView:
+    """The plan `member_route_keep` kept for `model` when it was made for the
+    same `plan_key` and `context` (one record read and two identity
+    compares); `published` False: none (the caller resolves once and keeps
+    it). `keeper` is the record: keep it named past the RUN (it pins the
+    route's images)."""
+    var held = MemberHeldView()
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_ROUTE_SLOT)
+    if record is None:
+        return held^
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    if native[].plan_key is not plan_key or native[].context is not context:
+        return held^
+    held.plan = native[].plan.copy()
+    held.keeper = record
+    held.published = True
+    return held^
+
+
+def member_records_drop(model: PythonObject) raises:
+    """`set_params` changed `model` (bindings/full_reset_params_native_door.mojo,
+    every changing branch): drop its held member state and its resolved member
+    route at once, so a reset model frees its fitted state now (not at its next
+    fit or at its death) and a device move resolves its route again. Two record
+    drops, on set_params only; fit, predict and transform read nothing more.
+    The next call misses and imports or resolves once, as on a first call; a
+    public view of the dropped state still pins it until the view goes."""
+    member_held_drop(model)
+    records_drop(RECORDS_PREPARED, model, MEMBER_ROUTE_SLOT)

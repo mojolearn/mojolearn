@@ -72,7 +72,7 @@ EXTRA_BY_NAME = {
     # linear models: `coef_` and `intercept_` decide every answer. The centering of the fit (`_x_mean`,
     # `_y_mean`) is not listed: predict never reads it, a saved file does not hold it, and a loaded copy
     # (which has the same answers) must have the same digest.
-    # the stacked weights predict reads (bindings/qn_boundary_pack.mojo, bindings/svc_linear_boundary_pack.mojo)
+    # the stacked weights predict reads (providers/python/member_qn_regressor_boundary_door.mojo `_qn_pack_views`, bindings/svc_linear_boundary_pack.mojo)
     # QNRegressor, _GLMBase: python/mojolearn/_digest_rows_linear.py (lane py-algo-a3)
     "_LinearSVMBase": ("_w",),
     # kernel methods: python/mojolearn/_digest_rows_kernel.py (lane py-tables-1)

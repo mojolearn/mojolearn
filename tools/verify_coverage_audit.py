@@ -1458,7 +1458,8 @@ NEW_LANE_PURPOSE = {
                         "CausalLM.load(...).parameters() and CausalLM(plan, weights): `model_config_*`, "
                         "`model_plan_init`, `tensor_info_*`, `safetensors_map`, `causal_model_read_weights`",
     "training-device-cross-entropy": "training.cross_entropy, linear_forward and linear_backward on device arrays "
-                                     "(GPU columns): `ce_loss_dev`, `linear_forward_dev`, `linear_backward_dev`",
+                                     "(GPU columns): `optimizer_native_api_v1` (OPT_NATIVE_CE_LOSS_DEV, "
+                                     "OPT_NATIVE_LINEAR_FORWARD_DEV, OPT_NATIVE_LINEAR_BACKWARD_DEV)",
     "sequence-layernorm-backward": "the functional layer_norm_backward",
     "x-metrics-classification-report": "metrics.classification_report, dict and text",
     "x-metrics-permutation-test-score": "model_selection.permutation_test_score, with and without groups",
@@ -1608,10 +1609,11 @@ ANNOTATIONS = {
     **{e: ("n/a", [], _SAMBA_GONE)
        for e in ("neural_rng", "lr_schedule_exact")},
     "ols_predict": ("covered", ["ols", "ridge", "ols-no-intercept", "ridge-no-intercept"],
-                    "the native classical owner's classical_linear_predict calls it for every "
-                    "LinearRegression and Ridge predict (_native_classical_bridge connect)"),
+                    "the linear member's predict (glm/linear_member.mojo, through "
+                    "providers/python/member_linear_boundary_door.mojo linear_public_predict) calls it for "
+                    "every LinearRegression and Ridge predict (_native_classical_bridge connect)"),
     "x_decomp_ols_tsqr_r": ("covered", ["ols"],
-                            "the native classical owner (bindings/classical_ols.mojo) calls it through the "
+                            "the linear member (glm/linear_member.mojo, linear_ols_run) calls it through the "
                             "connected decomp entries for an unweighted LinearRegression.fit with an "
                             "intercept and at most 511 columns"),
 }
@@ -1907,34 +1909,34 @@ ANNOTATIONS_BY_SRC.update({
     ("forest_host_rf_predict_proba", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostForest.predict / predict_proba on the lane's saved RandomForestClassifier "
-        "(sequential engine) take it in host_tree_vote"),
+        "(sequential engine) take it in the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_groves_predict", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostForest.predict on the lane's parallel_groves RandomForestRegressor takes it in "
-        "host_tree_vote"),
+        "the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_groves_release", _FOREST): (
         "covered", ["saved-model-host-infer"],
-        _HOST_TREE + "the groves HostForest's finalizer (host_archive_finalize_call, installed as the "
-        "class's __del__ at import) releases its prepared groves through it when the lane drops the model"),
+        _HOST_TREE + "the Forest member's saved-model host route releases the groves state's snapshot through "
+        "it (FH_GROVES_RELEASE, _release_snapshot) when the lane drops the model"),
     ("forest_host_gbdt_predict", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostGBDT.predict / predict_proba on the lane's saved GradientBoosting take it in "
-        "host_gbdt_predict"),
+        "the Gbdt member's CPU CTR apply (gbdt/gbdt_member.mojo _apply_host_ctr)"),
     ("forest_host_gbdt_sigmoid_pair", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostGBDT.predict_proba on the lane's saved Logloss GradientBoosting takes it"),
     ("forest_host_et_predict", _FOREST): (
         "covered (new lane)", ["saved-model-host-infer-trees"],
         _HOST_TREE + "HostForest.predict / predict_proba on the lane's saved ExtraTreesClassifier and "
-        "ExtraTreesRegressor take it in host_tree_vote"),
+        "ExtraTreesRegressor take it in the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_rf_predict_reg", _FOREST): (
         "covered (new lane)", ["saved-model-host-infer-trees"],
         _HOST_TREE + "HostForest.predict and host_predict on the lane's saved RandomForestRegressor "
-        "(default engine) take it in host_tree_vote"),
+        "(default engine) take it in the Forest member's saved-model host route (_host_vote)"),
     ("forest_host_gbdt_expand_ctr", _FOREST): (
         "covered", ["gbdt-categorical-ctr-tables", "gbdt-tensor-ctr-tables"],
         _HOST_TREE + "on a CPU column the lanes predict through HostGBDT of the GPU-saved CTR model "
-        "(identity_break _ctr_saved_or_fit), whose CTR tables make host_gbdt_predict expand the input "
+        "(identity_break _ctr_saved_or_fit), whose CTR tables make the Gbdt member's _apply_host_ctr expand the input "
         "through it"),
     ("host_archive_finalize_call", _TOK): (
         "covered", ["saved-model-host-infer"],
@@ -1970,11 +1972,8 @@ ANNOTATIONS_BY_SRC.update({
         "covered", ["cross-val", "x-metrics-search", "x-metrics-classification"],
         "model_selection's import connects it (_native_arena_rows.connect sets _arena_io._ROWS_CALL); "
         "DeviceCache.supports, id_of, get and DeviceRows call it on the cross-validation and metrics paths"),
-    ("ce_loss_dev", "bindings/_mojolearn_training.mojo"): (
-        "covered (new lane)", ["training-device-cross-entropy"],
-        "_native_optimizer_bridge retains it at import with the training binding's entries; "
-        "training.cross_entropy on a TrainDeviceArray of logits takes it "
-        "(bindings/training_cross_entropy_native_door.mojo, `ce_loss_dev`); GPU columns only"),
+    # ("ce_loss_dev", ...): the entry is deleted (lane typed-core-L8 wave 4f); training.cross_entropy on a
+    # TrainDeviceArray runs OPT_NATIVE_CE_LOSS_DEV of optimizer_native_api_v1 (lane training-device-cross-entropy).
 })
 
 
@@ -2123,12 +2122,8 @@ for _src in ("bindings/_mojolearn_training.mojo", "bindings/_mojolearn_training_
             + _owner + " -> retained numerical entry. The existing training-primitives "
             "lane consumes these results; current native preparation, installed-package and "
             "matching reference/fault qualification remain separately pending.")
-for _entry in ("linear_forward_dev", "linear_backward_dev"):
-    ANNOTATIONS_BY_SRC[(_entry, "bindings/_mojolearn_training.mojo")] = (
-        "owed", [],
-        "Public native linear owner routes all-device inputs to this existing GPU entry. "
-        "Selected consumed-output and rollback tests are authored; a matching verifier lane, "
-        "reference/fault/restoration and installed-package admission remain pending.")
+# linear_forward_dev / linear_backward_dev: rows deleted (lane typed-core-L8 wave 4g; the exports are gone, the device
+# linear runs OPT_NATIVE_LINEAR_*_DEV of optimizer_native_api_v1)
 
 
 # The user-object reader is new (lane purge-user-objects): it reads label lists,

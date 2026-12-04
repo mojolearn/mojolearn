@@ -11,7 +11,7 @@ request on the host QN entry, glm/host/logistic_native_host.mojo `qn_host_native
 checks/oracle_fixtures/linear/ (written once, offline, by tools/oracle/gen_linear.py from scikit-learn; the file
 names the reference and its version). A case holds the door's request: the fit route (`op`), the rows (`items`), the
 features (word D), the int words IP_* and float words FP_* in the order the door lists them
-(bindings/x_linear_regressors_unpack.mojo, x_linear_isotonic_unpack.mojo), X and y (+ weights) as float32 words.
+(bindings/x_linear_regressors_unpack.mojo; isotonic core/xlinear_member.mojo `_isotonic_fit`), X and y (+ weights) as float32 words.
 This check sizes the buffers as the door does (x_linear/door_run.mojo `xl_fit_sizes`), runs the host fit entry the
 door's XL_OP_FIT reaches on the host column (x_linear/x_linear_host_impl.mojo `x_linear_fit_host`), and compares
 output slot k with the result words from word OUT<k>_AT on. Lasso and ElasticNet (op CD) run the door's

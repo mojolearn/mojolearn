@@ -100,7 +100,7 @@ from core.forest_fit_request import (
 )
 from core.entry_table import EntryRef
 from core.forest_calls import (
-    ForestExport, xf_ref, xf_caps, xf_dt_default_bins, xf_export_sizes, xf_export_into,
+    ForestExport, xf_ref, xf_caps, xf_export_sizes, xf_export_into,
     xf_export_verify, xf_export_release, xf_snapshot_release,
 )
 from bindings.trees_keys_unpack import trees_keys
@@ -663,17 +663,6 @@ def _launch_on(key: EntryRef, fit: ForestFit, x: AdmittedXView, args: ForestFitA
 # Restore: git apply experiments/removed/dead_entries_rf_session_ada_calls.patch
 
 
-def _dt_tier_bins(fields: PythonObject, rf: PythonObject) raises -> PythonObject:
-    """`_expansion_trees._dt_tier_bins`: the tree's own n_bins, or for
-    n_bins=None its binding's `rf_dt_default_bins` (128 without one)."""
-    var nk = trees_keys()
-    var bins = py_get(fields, nk[].k_n_bins)
-    if bins is not None:
-        return _int(bins)
-    # XF_DT_DEFAULT_BINS: the image's bin count (128 in one without its own)
-    return PythonObject(xf_dt_default_bins(forest_key(rf)))
-
-
 def _note(first: String, text: String) -> String:
     """The first refusal of a fit's parameter conversions."""
     if first != "":
@@ -1051,8 +1040,8 @@ def _rf_fit_notices(meta: PythonObject, context: PythonObject) raises:
 
 
 def rf_fit(model: PythonObject, args: PythonObject, kind: String, context: PythonObject) raises -> PythonObject:
-    """RandomForest*/DecisionTree*(splitter='best') `fit` and
-    `_fit_with_tree_start`."""
+    """RandomForest*/DecisionTree*(splitter='best') `_fit_with_tree_start` (a tree-ID shard; a complete fit
+    runs the forest member)."""
     var b = trees_builtins()
     var X = args[0]
     var y = args[1]
@@ -1094,55 +1083,16 @@ def _rf_fit_classifier(model: PythonObject, fields: PythonObject, config: Forest
     for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
         _ = py_call(fields.pop, names[i], PythonObject(None))
     var y_addr = trees_address(labels.codes)
+    # A tree-ID shard (the only fit this door still runs; every complete fit runs the forest member,
+    # providers/python/member_tree_boundary_door.mojo `tree_public_fit`, lane typed-core-L3 wave 4d).
     if config.oob_score or importances:
-        if tree_start is not None:
-            raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
-        # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-        var oob = Optional[PythonObject]()
-        # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-        var score = Optional[PythonObject]()
-        if config.oob_score:
-            oob = admitted_array(Python.tuple(labels.n, k), "<f8", context)
-            score = admitted_vector(1, "<f8", context)
-        var x = _x_for(X, False, context)
-        var importance = admitted_vector(x.cols, "<f4", context) if importances else PythonObject(None)
-        var fit = ForestFit(True, weights=0 if not weights else weights.value().address,
-                            oob=0 if not oob else trees_address(oob.value()),
-                            score=0 if not score else trees_address(score.value()),
-                            importance=0 if importance is None else trees_address(importance))
-        _ = _rf_fit_arrays(fields, config, x, y_addr, labels.n, k, fit, rf, context)
-        _ = labels  # y_addr borrows the encoded codes, not the stored classes_
-        _ = importance  # keep the Python object alive through the native call above
-        _ = score  # keep the Python object alive through the native call above
-        _ = oob  # keep the Python object alive through the native call above
-        if Bool(oob):
-            py_setitem(fields, nk[].k_oob_decision_function_, oob.value())
-            py_setitem(fields, nk[].k_oob_score_, PythonObject(_F64(score.value(), 0)))
-        if importance is not None:
-            py_setitem(fields, nk[].k_feature_importances_, importance)
-        _ = weights^
-        return model
-    if tree_start is not None:
-        var fit = ForestFit(True, weights=0 if not weights else weights.value().address,
-                            tree_start=Int(py=tree_start))
-        _ = _rf_fit_arrays(fields, config, _x_for(X, False, context), y_addr, labels.n, k, fit, rf, context)
-        _ = labels  # retain shard labels through the address-only fit
-        _ = weights^
-        return model
-    if weights:
-        _ = _rf_fit_arrays(fields, config, _x_for(X, False, context), y_addr, labels.n, k,
-                           ForestFit(True, weights=weights.value().address), rf, context)
-        _ = labels
-        _ = weights^
-        return model
-    _ = _rf_fit_arrays(fields, config, _x_for(X, True, context), y_addr, labels.n, k,
-                       ForestFit(True, rowmajor_ok=True), rf, context)
-    _ = labels
+        raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
+    var fit = ForestFit(True, weights=0 if not weights else weights.value().address,
+                        tree_start=Int(py=tree_start))
+    _ = _rf_fit_arrays(fields, config, _x_for(X, False, context), y_addr, labels.n, k, fit, rf, context)
+    _ = labels  # retain shard labels through the address-only fit
+    _ = weights^
     return model
-
-
-def _F64(array: PythonObject, index: Int) raises -> Float64:
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=trees_address(array))[index]
 
 
 def _reduce(addr: Int, count: Int, what: Int, context: PythonObject) raises -> PythonObject:
@@ -1162,61 +1112,14 @@ def _rf_fit_regressor(model: PythonObject, fields: PythonObject, config: ForestC
     var names = Python.tuple("oob_prediction_", "oob_score_", "feature_importances_")
     for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
         _ = py_call(fields.pop, names[i], PythonObject(None))
+    # A tree-ID shard (the only fit this door still runs; see `_rf_fit_classifier`).
     if sample_weight is not None:
-        if tree_start is not None or config.oob_score:
-            raise Error("NotImplementedError: sample_weight is not implemented together with oob_score "
-                        + "or a tree-ID shard")
-        var w = admit_weight_words(sample_weight, y32.rows, context)
-        var w_max = Float64(py=_float(_reduce(w.address, y32.rows, 1, context)))
-        var xw = _x_for(X, False, context)
-        # Lane mf-rfe6: the weighted fit with the importance fit, as the classifier's (the same fit, then the
-        # same importance body over the fitted trees).
-        var weighted_importance = admitted_vector(xw.cols, "<f4", context) if importances else PythonObject(None)
-        _ = _rf_fit_arrays(fields, config, xw, y32.address, y32.rows, 0,
-                           ForestFit(False, weights=w.address, weight_max=w_max,
-                                     importance=0 if weighted_importance is None else trees_address(weighted_importance)),
-                           rf, context)
-        _ = y32  # keep the Python object alive through the native call above
-        _ = w  # keep the Python object alive through the native call above
-        _ = weighted_importance  # written through the native call above
-        if weighted_importance is not None:
-            py_setitem(fields, nk[].k_feature_importances_, weighted_importance)
-        _ = w^
-        _ = y32^
-        return model
+        raise Error("NotImplementedError: sample_weight is not implemented together with oob_score "
+                    + "or a tree-ID shard")
     if config.oob_score or importances:
-        if tree_start is not None:
-            raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
-        # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-        var oob = Optional[PythonObject]()
-        # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-        var score = Optional[PythonObject]()
-        if config.oob_score:
-            oob = admitted_vector(y32.rows, "<f8", context)
-            score = admitted_vector(1, "<f8", context)
-        var x = _x_for(X, False, context)
-        var importance = admitted_vector(x.cols, "<f4", context) if importances else PythonObject(None)
-        var fit = ForestFit(False, oob=0 if not oob else trees_address(oob.value()),
-                            score=0 if not score else trees_address(score.value()),
-                            importance=0 if importance is None else trees_address(importance))
-        _ = _rf_fit_arrays(fields, config, x, y32.address, y32.rows, 0, fit, rf, context)
-        _ = importance  # keep the Python object alive through the native call above
-        _ = score  # keep the Python object alive through the native call above
-        _ = oob  # keep the Python object alive through the native call above
-        if Bool(oob):
-            py_setitem(fields, nk[].k_oob_prediction_, oob.value())
-            py_setitem(fields, nk[].k_oob_score_, PythonObject(_F64(score.value(), 0)))
-        if importance is not None:
-            py_setitem(fields, nk[].k_feature_importances_, importance)
-        _ = y32^
-        return model
-    if tree_start is not None:
-        _ = _rf_fit_arrays(fields, config, _x_for(X, False, context), y32.address, y32.rows, 0,
-                           ForestFit(False, tree_start=Int(py=tree_start)), rf, context)
-        _ = y32^
-        return model
-    _ = _rf_fit_arrays(fields, config, _x_for(X, True, context), y32.address, y32.rows, 0,
-                       ForestFit(False, rowmajor_ok=True), rf, context)
+        raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
+    _ = _rf_fit_arrays(fields, config, _x_for(X, False, context), y32.address, y32.rows, 0,
+                       ForestFit(False, tree_start=Int(py=tree_start)), rf, context)
     _ = y32^
     return model
 
@@ -1261,7 +1164,7 @@ def forest_et_store_fit(fields: PythonObject, result: PythonObject, cols: Int) r
 
 
 def et_fit(model: PythonObject, args: PythonObject, kind: String, context: PythonObject) raises -> PythonObject:
-    """ExtraTrees* `fit` and `_fit_with_tree_start`."""
+    """ExtraTrees* `_fit_with_tree_start` (a tree-ID shard; a complete fit runs the ExtraTrees member)."""
     var b = trees_builtins()
     var X = args[0]
     var y = args[1]
@@ -1286,25 +1189,14 @@ def et_fit(model: PythonObject, args: PythonObject, kind: String, context: Pytho
         if sample_weight is not None or class_weight is not None:
             var xtrees = trees_table(context, mode, "_mojolearn_x_trees")
             var weights = trees_weighted_rows(sample_weight, class_weight, labels, xtrees, context)
-            if tree_start is not None:
-                _et_fit_arrays(fields, config, True, X, trees_address(codes), labels.n, k,
-                               ForestFit(True, weights=weights.address, tree_start=Int(py=tree_start)), et, context)
-                _ = codes  # keep the Python object alive through the native call above
-                _ = weights  # keep the Python object alive through the native call above
-                _ = weights^
-                return model
             _et_fit_arrays(fields, config, True, X, trees_address(codes), labels.n, k,
-                           ForestFit(True, rowmajor_ok=True, weights=weights.address), et, context)
+                           ForestFit(True, weights=weights.address, tree_start=Int(py=tree_start)), et, context)
             _ = codes  # keep the Python object alive through the native call above
+            _ = weights  # keep the Python object alive through the native call above
             _ = weights^
             return model
-        if tree_start is not None:
-            _et_fit_arrays(fields, config, False, X, trees_address(codes), labels.n, k,
-                           ForestFit(True, tree_start=Int(py=tree_start)), et, context)
-            _ = codes  # keep the Python object alive through the native call above
-            return model
         _et_fit_arrays(fields, config, False, X, trees_address(codes), labels.n, k,
-                       ForestFit(True, rowmajor_ok=True), et, context)
+                       ForestFit(True, tree_start=Int(py=tree_start)), et, context)
         _ = codes  # keep the Python object alive through the native call above
         _ = codes^
         return model
@@ -1312,40 +1204,16 @@ def et_fit(model: PythonObject, args: PythonObject, kind: String, context: Pytho
     _target_check(y32.view(), config, context)
     if sample_weight is not None:
         var weights = admit_weight_words(sample_weight, y32.rows, context)
-        if tree_start is not None:
-            _et_fit_arrays(fields, config, False, X, y32.address, y32.rows, 0,
-                           ForestFit(False, weights=weights.address, tree_start=Int(py=tree_start)), et, context)
-            _ = y32  # keep the Python object alive through the native call above
-            _ = weights  # keep the Python object alive through the native call above
-            _ = weights^
-            return model
         _et_fit_arrays(fields, config, False, X, y32.address, y32.rows, 0,
-                       ForestFit(False, rowmajor_ok=True, weights=weights.address), et, context)
+                       ForestFit(False, weights=weights.address, tree_start=Int(py=tree_start)), et, context)
         _ = y32  # keep the Python object alive through the native call above
+        _ = weights  # keep the Python object alive through the native call above
         _ = weights^
         return model
-    if tree_start is not None:
-        _et_fit_arrays(fields, config, False, X, y32.address, y32.rows, 0,
-                       ForestFit(False, tree_start=Int(py=tree_start)), et, context)
-        _ = y32  # keep the Python object alive through the native call above
-        return model
-    _et_fit_arrays(fields, config, False, X, y32.address, y32.rows, 0, ForestFit(False, rowmajor_ok=True), et, context)
+    _et_fit_arrays(fields, config, False, X, y32.address, y32.rows, 0,
+                   ForestFit(False, tree_start=Int(py=tree_start)), et, context)
     _ = y32  # keep the Python object alive through the native call above
     _ = y32^
-    return model
-
-
-def dt_random_fit(model: PythonObject, args: PythonObject, kind: String, context: PythonObject) raises -> PythonObject:
-    """`_expansion_trees._dt_random_fit`: splitter='random' grows ONE
-    extra-trees tree. The inner ExtraTrees estimator is assembled with the
-    state its constructor stores (its defaults, then the tree's settings),
-    fitted by the extra-trees operation above, and its flat model becomes
-    this tree's; predict delegates to it."""
-    var inner = forest_dt_random_inner(model, kind, context)
-    var inner_kind = String("et_classifier") if _classifier(kind) else String("et_regressor")
-    var inner_args = Python.tuple(args[0], args[1], args[2], PythonObject(False), PythonObject(None))
-    _ = et_fit(inner, inner_args, inner_kind, context)
-    forest_dt_random_adopt(model, inner)
     return model
 
 
@@ -1398,18 +1266,18 @@ def forest_dt_random_adopt(model: PythonObject, inner: PythonObject) raises:
 
 
 def forest_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`fit` / `_fit_with_tree_start` of any connected forest class."""
+    """A tree-ID shard fit (`_fit_with_tree_start`: `tree_start` = args[4], never None here) of a
+    RandomForest*, ExtraTrees* or splitter='best' DecisionTree*. Every complete fit, and every fit of a
+    random-splitter tree, runs the class's forest member (providers/python/member_tree_boundary_door.mojo
+    `tree_public_fit`; lane typed-core-L3 wave 4d deleted this door's complete-fit branches and
+    `dt_random_fit`, recoverable at 980643ae25)."""
     var kind = forest_kind(model, context)
     # A refit releases the previous fit's kept snapshots now (the holder dict
     # the fit replaced did the same), not at the next predict.
     trees_resident_forget(model_identity_key(model))
     var result: PythonObject
-    var nk = trees_keys()
-    var splitter = py_get(py_fields(model), nk[].k_splitter) if kind.startswith("dt_") else PythonObject(None)
     if _family(kind) == "et":
         result = et_fit(model, args, kind, context)
-    elif splitter is not None and Bool(py=splitter == PythonObject("random")):
-        result = dt_random_fit(model, args, kind, context)
     else:
         result = rf_fit(model, args, kind, context)
     _report_engine(model, context)
@@ -1744,122 +1612,6 @@ def _resident(model: PythonObject, fields: PythonObject, native: PythonObject, m
     return handle
 
 
-struct ForestStaged(Movable):
-    """One predict's UNPACK: the admitted X, the fitted state as plain
-    values, and the Python objects the boundary still reads or pins (the
-    binding, the model whose snapshot is kept, its instance dictionary)."""
-    var x: AdmittedX
-    var state: ForestState
-    var native: PythonObject
-    var model: PythonObject
-    var fields: PythonObject
-
-    def __init__(out self, var x: AdmittedX, var state: ForestState, native: PythonObject, model: PythonObject,
-                 fields: PythonObject):
-        self.x = x^
-        self.state = state^
-        self.native = native
-        self.model = model
-        self.fields = fields
-
-
-def _stage(model: PythonObject, fields: PythonObject, kind: String, var x: AdmittedX,
-           context: PythonObject) raises -> ForestStaged:
-    """The resolved predict state of a fitted model over an admitted X."""
-    var nk = trees_keys()
-    if not py_contains(fields, nk[].k__offsets):
-        raise Error("RuntimeError: this estimator is not fitted yet")
-    var mode = forest_effective_mode(fields, context)
-    var native = trees_table(context, mode, "_mojolearn_trees" if _family(kind) == "et" else "_mojolearn_rf")
-    var engine = _engine(fields, mode)
-    var key = forest_key(native)
-    var caps = xf_caps(key)
-    var state = _state(fields, native, key, caps, mode, engine)
-    return ForestStaged(x^, state^, native, model, fields)
-
-
-def _predict_input(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject,
-                   context: PythonObject) raises -> ForestStaged:
-    """`_check_predict_input` / `_vote`'s checks: fitted, X as C-order
-    float32, the fitted width."""
-    var nk = trees_keys()
-    if not py_contains(fields, nk[].k__offsets):
-        raise Error("RuntimeError: this estimator is not fitted yet")
-    var x = admit_f32(X, 2, "X", context, finite=False)
-    var fitted = Int(py=_int(py_item(fields, nk[].k_n_features_in_)))
-    trees_check_features(x.cols, fitted)
-    return _stage(model, fields, kind, x^, context)
-
-
-def _vote(staged: ForestStaged, sequential_name: String, context: PythonObject) raises -> PythonObject:
-    """`ForestProtocol._predict_forest`: the rows' votes or values, flat
-    float32, through the state's route."""
-    var rows = staged.x.rows
-    var result = admitted_vector(rows * staged.state.outputs, "<f4", context)
-    var dst = trees_address(result)
-    var wrote = 0
-    if staged.state.route == FOREST_ROUTE_SEQUENTIAL:
-        var arrays = _model_list(staged.fields)
-        var nk = trees_keys()
-        var array_class = py_item(context, nk[].k_array_class)
-        var addrs = List[Int](capacity=_MODEL_FIELDS)
-        var sizes = List[Int](capacity=_MODEL_FIELDS)
-        var views = List[PythonObject]()
-        for i in range(_MODEL_FIELDS):  # driver-loop: over the five model arrays
-            # An exact mojolearn Array's data address is its `_addr` slot; any
-            # other storage is viewed (UNPACK: the view is kept alive through
-            # the vote below).
-            # edge-hunt-trees round 2 (2026-12-02): the sequential vote reads the five arrays through bare addresses
-            # with no sizes, so they are admitted here as the snapshot route admits them (`_snapshot`): the flat
-            # export dtype, one dimension, contiguous, and the counts against the fitted metadata. Before, a
-            # restored or reassigned array of another dtype (int64 `_colid`, float64 `_quesval`), a strided view or
-            # a shorter array was read as int32 / float32 words past its end: wrong votes or a crash. O(1) per
-            # array per predict (a dtype word, a flag and a size), not per row.
-            var exact = py_type(arrays[i]) is array_class
-            var view = arrays[i] if exact else classical_view(arrays[i], context, "forest model")
-            if (admitted_dtype(view, context) != forest_export_dtype(i) or Int(py=view.ndim) != 1
-                    or not classical_c_order(view, context)):
-                raise Error("forest model arrays must have their original flat dtypes")
-            sizes.append(Int(py=view.size))
-            if exact:
-                addrs.append(trees_address(arrays[i]))
-            else:
-                addrs.append(Int(py=classical_address(view)))
-                views.append(view)
-        forest_shape_check(staged.state, sizes, addrs[0])
-        wrote = forest_vote(staged.state, 0, addrs, staged.x.view(), dst, sequential_name == "rf_predict_reg")
-        _ = views^
-        _ = arrays^
-    else:
-        var none = List[Int]()
-        var use = _snapshot(staged.model, staged.fields, staged.native, staged.state, context)
-        try:
-            wrote = forest_vote(staged.state, use.handle, none, staged.x.view(), dst, False)
-        finally:
-            forest_handle_done(use)
-    _ = result  # keep the Python object alive through the native call above
-    forest_wrote_check(wrote, rows, sequential_name)
-    return result
-
-
-def _resident_labels(staged: ForestStaged, context: PythonObject) raises -> PythonObject:
-    """`ForestProtocol._predict_forest_labels`: the resident classifier's
-    int32 codes, or None where the fused label route does not apply."""
-    if not forest_labels_route(staged.state):
-        return PythonObject(None)
-    var rows = staged.x.rows
-    var result = admitted_vector(rows, "<i4", context)
-    var use = _snapshot(staged.model, staged.fields, staged.native, staged.state, context)
-    var wrote = 0
-    try:
-        wrote = forest_labels(staged.state, use.handle, staged.x.view(), trees_address(result))
-    finally:
-        forest_handle_done(use)
-    _ = result  # keep the Python object alive through the native call above
-    forest_wrote_check(wrote, rows, "forest label prediction")
-    return result
-
-
 def _widen(vote: PythonObject, shape: PythonObject, context: PythonObject) raises -> PythonObject:
     """`vote.astype('<f8')` under `shape`."""
     var n = Int(py=vote.size)
@@ -1869,169 +1621,3 @@ def _widen(vote: PythonObject, shape: PythonObject, context: PythonObject) raise
     return wide
 
 
-def _inner(fields: PythonObject) raises -> PythonObject:
-    """A splitter='random' tree's inner extra-trees forest, or None."""
-    var nk = trees_keys()
-    return py_get(fields, nk[].k__random_inner)
-
-
-def _proba_staged(kind: String, staged: ForestStaged, context: PythonObject) raises -> PythonObject:
-    var shape = Python.tuple(staged.x.rows, staged.state.outputs)
-    if _family(kind) == "et":
-        return _widen(_vote(staged, "et_predict", context), shape, context)
-    return trees_reshape(_vote(staged, "rf_predict_proba", context), shape, context)
-
-
-def _codes_staged(kind: String, staged: ForestStaged, context: PythonObject) raises -> PythonObject:
-    """A classifier's undecoded class codes: the resident fused labels
-    (int32), else the first-max argmax of the vote (int64)."""
-    var codes = _resident_labels(staged, context)
-    if codes is not None:
-        return codes
-    var vote = _vote(staged, "et_predict" if _family(kind) == "et" else "rf_predict_proba", context)
-    return trees_argmax_rows(vote, staged.x.rows, staged.state.outputs, False, context)
-
-
-def _predict_staged(kind: String, staged: ForestStaged, context: PythonObject) raises -> PythonObject:
-    if _classifier(kind):
-        var nk = trees_keys()
-        return trees_decode_labels(py_item(staged.fields, nk[].k_classes_), _codes_staged(kind, staged, context), context)
-    # predict has one type (Andrew, 2026-11-22, lane predict-dtype): the
-    # float32 mean vote for both families, with no float64 widening pass
-    # (it was exact: the same values in a second buffer twice the size).
-    if _family(kind) == "et":
-        return _vote(staged, "et_predict", context)
-    return _vote(staged, "rf_predict_reg", context)
-
-
-def forest_predict_proba(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`predict_proba`: RF and DT the float32 vote fractions; ET the vote
-    widened to float64; a random-splitter tree its inner forest's."""
-    # A random-splitter tree answers through its inner forest: followed in a
-    # loop, not by self-recursion (ne-fix-hang2; kept on its own merits,
-    # the compile hang was elsewhere); same model reached, same calls on it.
-    # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
-    var walked = Optional[PythonObject](model)
-    var walked_fields = Optional[PythonObject](py_fields(model))
-    var kind = forest_kind(model, context)
-    var inner = Optional[PythonObject](_inner(walked_fields.value()) if kind.startswith("dt_") else PythonObject(None))
-    while inner.value() is not None:  # driver-loop: over a tree's inner-forest chain
-        walked = Optional[PythonObject](inner.value())
-        walked_fields = Optional[PythonObject](py_fields(walked.value()))
-        kind = forest_kind(walked.value(), context)
-        inner = Optional[PythonObject](_inner(walked_fields.value()) if kind.startswith("dt_") else PythonObject(None))
-    var target = walked.value()
-    var fields = walked_fields.value()
-    var staged = _predict_input(target, fields, kind, args[0], context)
-    return _proba_staged(kind, staged, context)
-
-
-def forest_predict(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`predict`: a classifier's labels (the resident fused labels, else the
-    first-max argmax of the vote) decoded through `classes_`; a regressor's
-    values (float32 for RF, ET and DT)."""
-    # A random-splitter tree answers through its inner forest: followed in a
-    # loop, not by self-recursion (ne-fix-hang2; kept on its own merits,
-    # the compile hang was elsewhere); same model reached, same calls on it.
-    # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
-    var walked = Optional[PythonObject](model)
-    var walked_fields = Optional[PythonObject](py_fields(model))
-    var kind = forest_kind(model, context)
-    var inner = Optional[PythonObject](_inner(walked_fields.value()) if kind.startswith("dt_") else PythonObject(None))
-    while inner.value() is not None:  # driver-loop: over a tree's inner-forest chain
-        walked = Optional[PythonObject](inner.value())
-        walked_fields = Optional[PythonObject](py_fields(walked.value()))
-        kind = forest_kind(walked.value(), context)
-        inner = Optional[PythonObject](_inner(walked_fields.value()) if kind.startswith("dt_") else PythonObject(None))
-    var target = walked.value()
-    var fields = walked_fields.value()
-    var staged = _predict_input(target, fields, kind, args[0], context)
-    return _predict_staged(kind, staged, context)
-
-
-def forest_predict_codes(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A forest classifier's `predict` before its decode:
-    `(classes_, codes)`, the codes an int32 or int64 Array indexing
-    `classes_`. Internal callers that work in codes (AdaBoost's members,
-    the string-class accuracy of `score`) skip the decode and re-encode."""
-    # A random-splitter tree answers through its inner forest: followed in a
-    # loop, not by self-recursion (ne-fix-hang2; kept on its own merits,
-    # the compile hang was elsewhere); same model reached, same calls on it.
-    # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
-    var walked = Optional[PythonObject](model)
-    var walked_fields = Optional[PythonObject](py_fields(model))
-    var kind = forest_kind(model, context)
-    var inner = Optional[PythonObject](_inner(walked_fields.value()) if kind.startswith("dt_") else PythonObject(None))
-    while inner.value() is not None:  # driver-loop: over a tree's inner-forest chain
-        walked = Optional[PythonObject](inner.value())
-        walked_fields = Optional[PythonObject](py_fields(walked.value()))
-        kind = forest_kind(walked.value(), context)
-        inner = Optional[PythonObject](_inner(walked_fields.value()) if kind.startswith("dt_") else PythonObject(None))
-    var target = walked.value()
-    var fields = walked_fields.value()
-    if not _classifier(kind):
-        raise Error("TypeError: forest class codes require a classifier")
-    var staged = _predict_input(target, fields, kind, args[0], context)
-    var nk = trees_keys()
-    return Python.tuple(py_item(fields, nk[].k_classes_), _codes_staged(kind, staged, context))
-
-
-def forest_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: Bool, codes: Bool,
-                          context: PythonObject) raises -> PythonObject:
-    """The public door's predict over the X it already admitted and checked
-    (classical_check_x: C-order float32; its width against the fitted width;
-    the fitted check): no second conversion, view or width check (lane
-    perf-trees-owed, 2026-11-06; X was viewed and checked twice per call).
-    `codes` returns `(classes_, codes)` as forest_predict_codes does. A
-    random-splitter tree predicts through its inner forest, whose own width
-    and fitted state are checked as before."""
-    var fields = py_fields(model)
-    var inner = _inner(fields) if kind.startswith("dt_") else PythonObject(None)
-    if inner is not None:
-        var inner_fields = py_fields(inner)
-        var inner_kind = forest_kind(inner, context)
-        var nk = trees_keys()
-        if not py_contains(inner_fields, nk[].k__offsets):
-            raise Error("RuntimeError: this estimator is not fitted yet")
-        var fitted = Int(py=_int(py_item(inner_fields, nk[].k_n_features_in_)))
-        trees_check_features(x.cols, fitted)
-        var inner_staged = _stage(inner, inner_fields, inner_kind, x.copy(), context)
-        return _public_deferred(model, inner_kind, inner_staged, proba, codes, context)
-    var staged = _stage(model, fields, kind, x.copy(), context)
-    return _public_deferred(model, kind, staged, proba, codes, context)
-
-
-def _public_deferred(public: PythonObject, kind: String, staged: ForestStaged, proba: Bool, codes: Bool,
-                     context: PythonObject) raises -> PythonObject:
-    """`_public_staged` with the deferred finite test of the door's X (lane
-    a7c): the public door admits X with `defer_finite`, so a borrowed X
-    reaches here untested (`finite` False). The resident route tests the
-    words it uploads (the device scan after the upload on the GPU, the
-    row tasks' scan of the host groves on the CPU column) and refuses in
-    its own words, which the one scikit-learn wording replaces; the
-    sequential routes (`forest_strict_predict`, `rf_predict_*`,
-    `et_predict`) test nothing, so a deferred X takes the door's parallel
-    host scan before them (the scan admit_x made before, now only there).
-    Refusals name the public estimator (`public`)."""
-    var est = classical_estimator_name(public)
-    if not staged.x.finite and staged.state.route != FOREST_ROUTE_RESIDENT:
-        if not trees_finite_f32(staged.x.address, staged.x.rows * staged.x.cols):
-            admitted_finite_refuse(1, est)
-    var result = PythonObject(None)
-    try:
-        result = _public_staged(kind, staged, proba, codes, context)
-    except error:
-        if not staged.x.finite:
-            admitted_finite_entry_refuse(error, est)
-        raise error^
-    return result
-
-
-def _public_staged(kind: String, staged: ForestStaged, proba: Bool, codes: Bool,
-                   context: PythonObject) raises -> PythonObject:
-    if proba:
-        return _proba_staged(kind, staged, context)
-    if codes:
-        var nk = trees_keys()
-        return Python.tuple(py_item(staged.fields, nk[].k_classes_), _codes_staged(kind, staged, context))
-    return _predict_staged(kind, staged, context)

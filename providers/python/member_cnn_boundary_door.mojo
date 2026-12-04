@@ -19,17 +19,46 @@ UNPACK / PACK only (GIL held, once per member estimator, never per fold):
     labels are the caller's (`classes_`, written by the dispatcher).
   * `cnn_member_state`: a state holding a fitted classifier's learned arrays
     (no loss records: a state made this way exports empty loss blocks).
+
+THE PUBLIC CLASS (lane typed-core-L7 wave 4d; it replaced the door
+bindings/xcnn_classifier_native_door.mojo `cnnclf_fit` / `_run_predict` and
+its resident predict record):
+  * `cnn_public_fit`: the door's admission (fields, images, route, labels),
+    then NEW + FIT under MEMBER_FIT_CHECKPOINT (the fit loop record kept),
+    then PACK: the layer stack holds read-only VIEWS of the state's learned
+    blocks (no copy; the door's own arrays were trained in place and
+    published read-only), the state kept in the model's hold.
+  * `cnn_public_predict`: the held state's member PREDICT / PREDICT_PROBA
+    (its resident session, opened at the first predict, as the door's
+    record did); a miss (a loaded, cloned, adopted or edited model) imports
+    the learned arrays once and points the layers at the new views.
 """
 from std.python import Python, PythonObject
 from bindings.member_owner_unpack import MemberOwner
-from bindings.native_loaded_module_door import NativeModules
-from bindings.native_prepared_owner_unpack import prepared_drop
 from bindings.py_balanced import py_item, py_call, py_setitem
 from bindings.xcnn_keys_unpack import xcnn_keys
 from bindings.xcnn_common_door import _xcnn_route, xcnn_addr, xcnn_readonly
 from bindings.xcnn_classifier_native_door import (
-    _b, _classifier_fields, _engine, _empty, _layout, _param_arrays, _PREDICT_SLOT, cnnclf_entry, cnnclf_publish_layers,
+    _b, _classifier_fields, _engine, _empty, _layout, _param_arrays, _params, _images, _contiguous, cnnclf_entry,
+    cnnclf_publish_layers,
 )
+from bindings.mode_metadata_native_door import _fields
+from bindings.neural_labels_native_unpack import neural_encode_labels, neural_decode_labels
+from bindings.classical_arrays_door import classical_address
+from bindings.member_view_array_pack import member_view_array
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
+)
+from bindings.member_held_owner_unpack import member_held_type_ready
+from x_cnn.classifier_run import CnnClfLayout
+from bindings.fit_loop_pack import fit_loop_pack
+from core.member_families import MEMBER_FAMILY_CNN
+from core.member_abi import (
+    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_FIT_CHECKPOINT,
+    MEMBER_I32,
+)
+from std.python._cpython import GILReleased
+from std.memory import unsafe_memcpy
 from bindings.xseq_native_common_door import XseqStream, xseq_neural_provider
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.entry_table import EntryRef
@@ -39,7 +68,10 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64,
 )
 from sequence.xseq_neural_run import xseq_run_copy_f32
-from x_cnn.classifier_run import cnnclf_run_optimizer_word, cnnclf_run_features
+from x_cnn.classifier_run import cnnclf_run_optimizer_word, cnnclf_run_features, cnnclf_run_check_labels
+
+# The CNN member's fit-loop record block (x_cnn/cnn_member.mojo `_BLOCK_LOOP`).
+comptime _CNN_LOOP = MEMBER_BLOCK_FAMILY + 4096
 
 
 def cnn_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -48,8 +80,17 @@ def cnn_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     from the unfitted estimator."""
     if kind != 0:
         return False
+    _ = _cnn_admit(model, _classifier_fields(model, context), context, owner, False)
+    return True
+
+
+def _cnn_admit(model: PythonObject, own: PythonObject, context: PythonObject, mut owner: MemberOwner,
+    refit: Bool) raises -> MemberHeldView:
+    """The admission of `cnn_member_admit` on the admitted fields `own`.
+    `refit` (the public fit, or a predict's import): the held state's plan
+    for the same route owner and context is read once and returned, so the
+    member entry is resolved only at the estimator's first fit."""
     var nk = xcnn_keys()
-    var own = _classifier_fields(model, context)
     var held = _xcnn_route(model, own, context)
     var labels = _engine(held.downcast_value_ptr[DeviceRouteOwner]()[].cls)
     var provider = xseq_neural_provider(labels)
@@ -89,7 +130,16 @@ def cnn_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     # The route owner pins the images; the provider owns the workspace the
     # route's first slot carries.
     owner.pins = Python.tuple(held, labels, provider)
-    return True
+    owner.plan.family = MEMBER_FAMILY_CNN
+    owner.plan.kind = 0
+    var prior = MemberHeldView()
+    if refit:
+        prior = member_held_route_plan(model, held, context)
+        if prior.published:
+            owner.plan.member = prior.plan.member
+        else:
+            owner.plan.member = member_resolve_family(MEMBER_FAMILY_CNN, owner.plan.route)
+    return prior^
 
 
 def _f32_list(data: Int, count: Int, context: PythonObject) raises -> PythonObject:
@@ -112,8 +162,7 @@ def cnn_member_pack(model: PythonObject, fields: PythonObject, context: PythonOb
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
     var k = Int(scalars[0])
-    var mods = NativeModules()
-    prepared_drop(mods, _PREDICT_SLOT, model)  # a refit publishes new weights
+    member_held_drop(model)  # a refit publishes new weights: the public hold goes
     var layout = _layout(fields, k)
     var trained = Int(py=py_item(fields, nk[].k_max_iter)) > 0
     var arrays = Python.list()
@@ -146,8 +195,13 @@ def cnn_member_state(model: PythonObject, fields: PythonObject, context: PythonO
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted arrays of `model`.
     The caller frees it (`member_free`)."""
+    return _cnn_state_from(_classifier_fields(model, context, True), context, plan)
+
+
+def _cnn_state_from(given: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """A new member state importing the learned arrays of the admitted
+    fitted fields `given` (one copy each); the caller frees it."""
     var nk = xcnn_keys()
-    var given = _classifier_fields(model, context, True)
     var classes = py_item(given, nk[].k_classes_)
     var k = len(classes)
     var arrays = _param_arrays(given, context)
@@ -175,3 +229,204 @@ def cnn_member_state(model: PythonObject, fields: PythonObject, context: PythonO
     _ = arrays
     _ = len(scalars)
     return call.state
+
+
+# ---------------------------------------------------------------- the public class
+
+def _cnn_views(fields: PythonObject) raises -> List[Int]:
+    """The data address of every learned array of the layer stack, in
+    descriptor order (`_params`); empty (a miss: the import admits, or
+    refuses, them) when one is not an array."""
+    var views = List[Int]()
+    try:
+        var params = _params(fields)
+        for i in range(len(params)):  # driver-loop: over the learned arrays (model structure)
+            views.append(Int(py=classical_address(_fields(params[i][0])[params[i][1]])))
+    except:
+        return List[Int]()
+    return views^
+
+
+def _cnn_state_views(fields: PythonObject, plan: MemberPlan, state: Int, k: Int, mut views: List[Int]) raises -> CnnClfLayout:
+    """The layer layout and, into `views`, the address of every learned
+    block of `state` (EXPORT), checked against the layout. `state` is not
+    held yet: on a raise it is freed here (error path only)."""
+    var call = MemberCall(plan.route, state)
+    try:
+        var layout = _layout(fields, k)
+        for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
+            call.block = MEMBER_BLOCK_FAMILY + 2 + i
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            if call.dst.cols != layout.counts[i]:
+                raise Error("ValueError: the CNN member state does not have this model's layers")
+            views.append(call.dst.data)
+        return layout^
+    except error:
+        member_free(plan, call)
+        raise error^
+
+
+def _cnn_keep(model: PythonObject, pins: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    var views: List[Int], k: Int) raises -> PythonObject:
+    """`member_held_view_keep` of `state`. The hold's only raise before it
+    allocates the owner is its type refusal: then the state is still the
+    caller's and is freed here; any later raise is the owner's to free."""
+    var words: List[Float64] = [Float64(k)]
+    try:
+        return member_held_view_keep(model, pins[0], context, pins, plan, state, views^, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
+
+
+def _cnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pins: PythonObject, state: Int,
+    k: Int, build: Bool, context: PythonObject) raises -> PythonObject:
+    """PACK: keep `state` in the model's hold (its owner frees it from here)
+    and give the layer stack read-only views of its learned blocks: a new
+    stack (`build`, as the door's `_build`) or the present layers' `weight_`
+    / `bias_` re-pointed (a predict's import). Returns the hold's owner.
+    A raise before the hold takes `state` frees it here (`_cnn_state_views`,
+    `_cnn_keep`); from the hold on, its owner frees it."""
+    var views = List[Int]()
+    var layout = _cnn_state_views(fields, plan, state, k, views)
+    var keeper = _cnn_keep(model, pins, context, plan, state, views.copy(), k)
+    var arrays = Python.list()
+    for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
+        var dims = Python.list()
+        for j in range(len(layout.shapes[i])):  # small-loop(one array's dimensions)
+            _ = py_call(dims.append, layout.shapes[i][j])
+        # The flat view pins the owner; its reshape and the read-only array
+        # over it keep that chain (no copy).
+        var flat = member_view_array(keeper, views[i], layout.counts[i], 0, "<f4", context)
+        var shaped = py_call(flat.reshape, py_call(_b().tuple, dims))
+        _ = py_call(arrays.append, xcnn_readonly(shaped, PythonObject(None), context))
+    if build:
+        cnnclf_publish_layers(fields, layout, arrays, context)
+    else:
+        var params = _params(fields)
+        if len(params) != len(layout.shapes):
+            raise Error("ValueError: the CNN member state does not have this model's layers")
+        for i in range(len(params)):  # driver-loop: over the layer parameter list (model structure)
+            py_setitem(_fields(params[i][0]), params[i][1], arrays[i])
+    return keeper
+
+
+def _cnn_f32_view_list(keeper: PythonObject, data: Int, count: Int, context: PythonObject) raises -> PythonObject:
+    """A Python list of `count` float32 words of a kept block (the door's
+    `.tolist()` of its own array; read through a view, no buffer copy)."""
+    if count == 0:
+        return _b().list()
+    return py_call(member_view_array(keeper, data, count, 0, "<f4", context).tolist)
+
+
+def cnn_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`CNNClassifier.fit(X, y)`: UNPACK (the door's admission and labels),
+    NEW + FIT under MEMBER_FIT_CHECKPOINT (GIL released, as the door released
+    it around the init draws and CNN_FIT), PACK as views."""
+    var nk = xcnn_keys()
+    var fields = _classifier_fields(model, context)
+    var x = _contiguous(_images(fields, args[0], context), context)
+    # The route (the identical-mode profile check and `numeric_mode_`), its
+    # label provider and the member entry; then the sorted classes and the
+    # inverse codes on that provider, as the door's `xcnn_labels` read them.
+    var owner = MemberOwner()
+    _ = _cnn_admit(model, fields, context, owner, True)
+    var encoded = neural_encode_labels(args[1], owner.pins[1], context)
+    py_setitem(fields, nk[].k_classes_, encoded[0])
+    var yi = encoded[1]
+    var n = Int(py=x.shape[0])
+    cnnclf_run_check_labels(Int(py=yi.size), n)
+    var k = len(encoded[0])
+    var features = Int(owner.plan.params[1]) * Int(owner.plan.params[2]) * Int(owner.plan.params[3])
+    var call = member_new(owner.plan)
+    try:
+        call.x = MemberMatrix(Int(py=xcnn_addr(x)), n, features)
+        call.y = MemberMatrix(Int(py=xcnn_addr(yi)), n, 1, MEMBER_I32)
+        call.classes = k
+        call.flags = MEMBER_FIT_CHECKPOINT
+        # The state is NEW with this call's settings: no words to renew.
+        call.params = 0
+        call.param_count = 0
+        var py = Python()
+        with GILReleased(py):
+            _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(owner.plan, call)
+        raise error^
+    _ = x  # keep the Python object alive through the native call above
+    _ = yi  # keep the Python object alive through the native call above
+    var keeper = _cnn_publish(model, fields, owner.plan, owner.pins, call.state, k, True, context)
+    var out = MemberCall(owner.plan.route, call.state)
+    out.block = MEMBER_BLOCK_FAMILY + 1
+    _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
+    py_setitem(fields, nk[].k_losses_, _cnn_f32_view_list(keeper, out.dst.data, out.dst.cols, context))
+    out.block = MEMBER_BLOCK_FAMILY
+    _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
+    py_setitem(fields, nk[].k_loss_curve_, _cnn_f32_view_list(keeper, out.dst.data, out.dst.cols, context))
+    out.block = _CNN_LOOP
+    _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
+    var loop = List[Int64](length=out.dst.cols, fill=Int64(0))
+    unsafe_memcpy(dest=loop.unsafe_ptr(), src=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=out.dst.data),
+                  count=out.dst.cols)
+    py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop))
+    var ishape = py_item(fields, nk[].k_input_shape)
+    py_setitem(fields, nk[].k_n_features_in_, cnnclf_run_features(
+        [Int(py=ishape[0]), Int(py=ishape[1]), Int(py=ishape[2])]))
+    _ = keeper  # the owner keeps the state (and every block read above) alive
+    return model
+
+
+def cnn_public_predict(model: PythonObject, source: PythonObject, codes: Bool, context: PythonObject) raises -> PythonObject:
+    """`_run_predict(X, codes)`: probabilities (n, k) float32, or with
+    `codes` each row's class index (int32), from the held state's member
+    (its resident session); a miss imports the learned arrays once."""
+    var fields = _classifier_fields(model, context, True)
+    var x = _contiguous(_images(fields, source, context), context)
+    var n = Int(py=x.shape[0])
+    var nk = xcnn_keys()
+    var k = len(py_item(fields, nk[].k_classes_))
+    var route = _xcnn_route(model, fields, context)
+    var out = _empty(Python.tuple(n), "int32", context) if codes else _empty(Python.tuple(n, k), "float32", context)
+    if n == 0:
+        return out
+    _ = _engine(route.downcast_value_ptr[DeviceRouteOwner]()[].cls)  # an unconnected image raises its text
+    var words: List[Float64] = [Float64(k)]
+    var held = member_held_view(model, route, context, _cnn_views(fields), words)
+    var plan: MemberPlan
+    var state: Int
+    var keeper: PythonObject
+    if held.published:
+        plan = held.plan.copy()
+        state = held.state
+        keeper = held.keeper
+    else:
+        var owner = MemberOwner()
+        _ = _cnn_admit(model, fields, context, owner, True)
+        state = _cnn_state_from(fields, context, owner.plan)
+        keeper = _cnn_publish(model, fields, owner.plan, owner.pins, state, k, False, context)
+        plan = owner.plan.copy()
+    var call = MemberCall(plan.route, state)
+    var shape = py_item(fields, nk[].k_input_shape)
+    call.x = MemberMatrix(Int(py=xcnn_addr(x)), n, cnnclf_run_features(
+        [Int(py=shape[0]), Int(py=shape[1]), Int(py=shape[2])]))
+    if codes:
+        call.dst = MemberMatrix(Int(py=xcnn_addr(out)), n, 1, MEMBER_I32)
+    else:
+        call.dst = MemberMatrix(Int(py=xcnn_addr(out)), n, k)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(plan.member, MEMBER_OP_PREDICT if codes else MEMBER_OP_PREDICT_PROBA, call)
+    _ = x  # keep the Python object alive through the native call above
+    _ = out  # keep the Python object alive through the native call above
+    _ = keeper  # the owner keeps the state alive through the call above
+    _ = route  # the route's images stay loaded through the call above
+    return out
+
+
+def cnn_public_predict_labels(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`CNNClassifier.predict`: the codes decoded through `classes_`."""
+    var codes = cnn_public_predict(model, args[0], True, context)
+    var nk = xcnn_keys()
+    return neural_decode_labels(py_item(_fields(model), nk[].k_classes_), codes, context)

@@ -32,7 +32,6 @@ struct MaxAbsKeys(Defaultable, Movable):
     var k_numeric_mode_: PythonObject
     var k_output_context: PythonObject
     var k_scale_: PythonObject
-    var k_x_prep_maxabs_fit_direct: PythonObject
 
     def __init__(out self):
         self.ready = False
@@ -48,7 +47,6 @@ struct MaxAbsKeys(Defaultable, Movable):
         self.k_numeric_mode_ = PythonObject(None)
         self.k_output_context = PythonObject(None)
         self.k_scale_ = PythonObject(None)
-        self.k_x_prep_maxabs_fit_direct = PythonObject(None)
 
 
 comptime _MAXABS_KEYS = SharedSlot[MaxAbsKeys, "MojolearnMaxAbsKeysV1"]
@@ -68,7 +66,6 @@ def _maxabs_keys_fill(nk: UnsafePointer[MaxAbsKeys, MutUntrackedOrigin]) raises:
     nk[].k_numeric_mode_ = py_key("numeric_mode_")
     nk[].k_output_context = py_key("output_context")
     nk[].k_scale_ = py_key("scale_")
-    nk[].k_x_prep_maxabs_fit_direct = py_key("x_prep_maxabs_fit_direct")
     var ops = Python.dict()
     py_op_add(ops, "init", MAXABS_OPN_INIT)
     py_op_add(ops, "get_params", MAXABS_OPN_GET_PARAMS)

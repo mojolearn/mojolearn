@@ -12,7 +12,8 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.family_cast_impl import family_min_f32, family_max_f32
 from core.host_finite_scan import host_all_finite_f32
 from bindings.metrics_exp_common_run import MX_NONE
-from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run
+from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
+from std.memory import unsafe_memcpy
 
 # The fold's words per problem (`_FoldCurve._words`: s as two words, F, T, k, a, b, u, v, c).
 comptime CURVE_CF_OUT = 10
@@ -524,3 +525,318 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
     var arena = metric_inputs_run(route, plan, addresses, sizes)
     _ = len(codes)  # copied into the program's arena above
     return top_k_value(arena, got[0], got[1], n, normalize)
+
+
+# ---------------------------------------------------------------- the family entry's RUN
+# Lane typed-core-L8, wave 4c (2026-12-04): the programs the door
+# bindings/metrics_exp_curve_door.mojo built around `metric_door_run` for
+# auc, average_precision_score and top_k_accuracy_score (the same builders,
+# the same stages in the same order, the same post-run reads), run here for
+# core/metrics_curve_entry.mojo. No Python.
+
+comptime CV_AUC = 0
+comptime CV_AP_BINARY = 1
+comptime CV_AP_MICRO = 2
+comptime CV_AP_OVR = 3
+comptime CV_TOP_K = 4
+#: The sized curves (lane typed-core-L8, wave 4d): outputs whose length is
+#: known only after the run, written into caller buffers at the bound n + 1
+#: (the old door's arena rows), with their counts.
+comptime CV_ROC = 5
+comptime CV_DET = 6
+comptime CV_REPORT = 7
+comptime CV_PROGRAMS = 8
+#: Result words: auc's x is neither increasing nor decreasing (the score is
+#: not written); an average precision's fold divides by zero (the door
+#: raises ZeroDivisionError("float division by zero")).
+comptime CV_RESULT_NOT_MONOTONIC = 1
+comptime CV_RESULT_ZERO_DIVISION = 2
+#: CV_ROC / CV_DET: one class has zero total (no curve written; the door's
+#: det_curve raises ZeroDivisionError, roc_curve returns None).
+comptime CV_RESULT_ZERO_CLASS = 3
+#: CV_REPORT result bits: ROC one class (the door warns), the AP fold divides
+#: by zero (the door raises), no positive class (the door warns).
+comptime CV_REPORT_ONE_CLASS = 1
+comptime CV_REPORT_ZERO_DIVISION = 2
+comptime CV_REPORT_NO_POSITIVE = 4
+#: `curve_out`'s kinds and statuses (the door's `_CO_*`), `rank_epi`'s curve score op.
+comptime CV_CO_ROC = 0
+comptime CV_CO_PR = 1
+comptime CV_CO_DET = 2
+comptime CV_CO_EMPTY = 1
+comptime CV_CO_ZERO_CLASS = 2
+comptime CV_RANK_CURVE_SCORE = 6
+#: `auc_xy`'s chunk and its direction flags.
+comptime CV_AX_CHUNK = 1024
+comptime CV_AX_NEG = 1
+comptime CV_AX_POS = 2
+
+
+def _cv_words(address: Int, n: Int) -> List[Int32]:
+    """n float64 values at `address` as program-owned Int32 words (the
+    door's `_f64_word_list`: one read of the buffer)."""
+    var words = List[Int32](length=2 * n, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())),
+                      src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address), count=n)
+    return words^
+
+
+def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, n: Int, k: Int, form: Int,
+                      topk: Int, normalize: Bool, threshold: Float32, slots: List[Int], value: Int,
+                      per_class: Int) raises -> Int:
+    """One of auc / average_precision_score / top_k_accuracy_score over its
+    buffer inputs (each ignored where `slots` names a resident slot):
+    CV_AUC `a0`, `a1` the n float64 x and y (`form` 1: caller buffers read
+    as 2n words each; 0: copied into program words); CV_AP_* `a0` the scores
+    (n, or n x k), `a1` the positive flags or the class codes (n int32);
+    CV_TOP_K `a0` the scores (read only where `top_k_reads_scores`), `a1`
+    the codes, `form` 1 binary, `topk`, `normalize`, `threshold`. `w` the
+    weights (n float32, 0: none). CV_AP_OVR `form`: 0 average None (the k
+    per-class binary64 scores at `per_class`), 1 macro, 2 weighted. The
+    binary64 score at `value`; the result word (CV_RESULT_*, else 0)."""
+    var plan = MetricProgramPlan()
+    var weighted = w != 0
+    var addresses = List[Int](capacity=3)
+    var sizes = List[Int](capacity=3)
+    if program == CV_AUC:
+        var X: Int
+        var Y: Int
+        if form != 0:
+            X = plan.input(2 * n)
+            Y = plan.input(2 * n)
+            addresses.append(a0)
+            addresses.append(a1)
+            sizes.append(2 * n)
+            sizes.append(2 * n)
+        else:
+            X = plan.input_words(_cv_words(a0, n))
+            Y = plan.input_words(_cv_words(a1, n))
+        var OUT = plan.want(plan.alloc(3), 3, -1, 1)
+        plan.stage_op("auc_xy", 1, [n, X, Y, OUT, CV_AX_CHUNK])
+        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+        var flags = arena.i32(OUT + 2)
+        if (flags & CV_AX_NEG) and (flags & CV_AX_POS):
+            return CV_RESULT_NOT_MONOTONIC
+        _cv_set(value, arena.f64(OUT))
+        return 0
+    if program == CV_TOP_K:
+        var binary = form != 0
+        var got = top_k_stages(plan, n, binary, topk, k, threshold, weighted)
+        if top_k_reads_scores(binary, topk):
+            addresses.append(a0)
+            sizes.append(n if binary else n * k)
+        addresses.append(a1)
+        sizes.append(n)
+        if weighted:
+            addresses.append(w)
+            sizes.append(n)
+        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+        _cv_set(value, top_k_value(arena, got[0], got[1], n, normalize))
+        return 0
+    # the average precisions: the scores, the flags or codes, the weights
+    addresses.append(a0)
+    sizes.append(n if program == CV_AP_BINARY else n * k)
+    addresses.append(a1)
+    sizes.append(n)
+    if weighted:
+        addresses.append(w)
+        sizes.append(n)
+    if program == CV_AP_BINARY or program == CV_AP_MICRO:
+        var fold: Int
+        if program == CV_AP_BINARY:
+            fold = ap_binary_stages(plan, n, weighted)
+        else:
+            fold = ap_micro_stages(plan, n, k, weighted)
+        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+        var zero = False
+        var score = ap_fold_value(arena, fold, zero)
+        if zero:
+            return CV_RESULT_ZERO_DIVISION
+        _cv_set(value, score)
+        return 0
+    var o = ap_ovr_stages(plan, n, k, weighted, form != 0, form == 2)
+    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=per_class)
+    if not ap_ovr_edge(arena, o, k):
+        if form == 0:
+            # the per-class scores' 2k arena words, one copy (was `metric_arena_array`'s)
+            unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=per_class),
+                          src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * o.sc),
+                          count=2 * k)
+            return 0
+        _cv_set(value, arena.f64(o.res))
+        return 0
+    # a class whose AP needs the curve rule takes the fold's own rule
+    var zero = False
+    var scores = ap_ovr_scores(arena, o, k, zero)
+    if zero:
+        return CV_RESULT_ZERO_DIVISION
+    if form == 0:
+        # one copy of the k scores (was `metric_f64_array`'s)
+        unsafe_memcpy(dest=dst, src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(scores.unsafe_ptr())),
+                      count=k)
+        _ = len(scores)  # alive through the copy above
+        return 0
+    # the second program reads the scores and the support as its own words
+    var res2 = MX_NONE
+    var p2 = ap_edge_average_plan(scores, arena.i32_words(o.sup, 2 * k), k, form == 2, res2)
+    var a2 = metric_slots_run(route, p2, List[Int](), List[Int](), List[Int]())
+    _cv_set(value, a2.f64(res2))
+    return 0
+
+
+def _cv_curve_copy(arena: MetricArenaOwner, out: Int, n: Int, m: Int, kind: Int, outs: Int, first: Int) raises:
+    """The curve's three binary64 rows (2 (n + 1) arena words each, the
+    first `m`; PR's thresholds `m - 1`) into the caller's three buffers at
+    `outs` words `first` .. `first + 2`: one copy each (was
+    `metric_arena_array`'s copy into a new exact-size Array)."""
+    if m < 0 or m > n + 1:
+        raise Error("RuntimeError: x_metrics: a curve's length exceeds its bound")
+    var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outs)
+    for b in range(3):  # small-loop(3: the three output arrays): fixed
+        var length = m - 1 if (kind == CV_CO_PR and b == 2) else m
+        if length > 0:
+            unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst[first + b]),
+                          src=MutPointer[UInt32, MutUntrackedOrigin](
+                              unsafe_from_address=arena.base() + 4 * (out + 2 * b * (n + 1))),
+                          count=2 * length)
+
+
+def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, n: Int, form: Int,
+                    slots: List[Int], value: Int, counts: Int, outs: Int) raises -> Int:
+    """roc_curve / det_curve (CV_ROC, CV_DET; `form` 1: drop_intermediate)
+    and ranking_report (CV_REPORT; `form` 1: include the curves) over the
+    scores `a0` (n float32), the positive flags `a1` (n int32) and the
+    weights `w` (n float32, 0: none), each ignored where `slots` names a
+    resident slot. The door's programs (bindings/metrics_exp_curve_door.mojo
+    `_curve_out`, `_ranking_report`, lane typed-core-L8 wave 4d): the same
+    stages in the same order. `value`: two binary64 out (CV_ROC / CV_DET the
+    negative and positive totals F, T; CV_REPORT roc_auc and the average
+    precision). `counts`: Int words out (the curve's length; CV_REPORT the
+    ROC and the PR lengths, 0 without curves). `outs`: six buffer addresses,
+    each n + 1 binary64 (the first curve's fpr / tpr / thresholds or
+    precision / recall / thresholds; CV_REPORT's PR curve in words 3 .. 5).
+    The result word: CV_RESULT_ZERO_CLASS, the CV_REPORT_* bits, else 0."""
+    var plan = MetricProgramPlan()
+    var S = plan.input(n)
+    var POS = plan.input(n)
+    var W = MX_NONE
+    var addresses = List[Int](capacity=3)
+    var sizes = List[Int](capacity=3)
+    addresses.append(a0)
+    sizes.append(n)
+    addresses.append(a1)
+    sizes.append(n)
+    if w != 0:
+        W = plan.input(n)
+        addresses.append(w)
+        sizes.append(n)
+    var score = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)
+    var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)
+    if program == CV_REPORT:
+        return _cv_report(route, plan, S, POS, W, n, form != 0, addresses, sizes, slots, score, count, outs)
+    var kind = CV_CO_ROC if program == CV_ROC else CV_CO_DET
+    var order = plan.scratch(n)
+    var cnt = plan.scratch(1)
+    var fps = plan.scratch(n)
+    var tps = plan.scratch(n)
+    var thr = plan.scratch(n)
+    var roc_drop = kind == CV_CO_ROC and form != 0
+    var keep = MX_NONE
+    var CF = 0
+    var CM = 0
+    if roc_drop:
+        keep = plan.scratch(n)
+        CF = plan.scratch(3 * n)
+        CM = plan.scratch(1)
+    plan.stage_op("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, keep, 1 if roc_drop else 0, CF, CM])
+    var LEN = plan.want(plan.alloc(6), 6, -1, 1)
+    var OUT = plan.alloc(6 * (n + 1))
+    for b in range(3):  # small-loop(3: the three output arrays): fixed
+        _ = plan.want(OUT + 2 * b * (n + 1), 2 * (n + 1), LEN, 2)
+    var drop_flag = 1 if (form != 0 and kind != CV_CO_ROC) else 0
+    if roc_drop:
+        plan.stage_op("curve_out", 1, [kind, n, CF, CF + n, CF + 2 * n, CM, drop_flag, OUT, LEN])
+    else:
+        plan.stage_op("curve_out", 1, [kind, n, fps, tps, thr, cnt, drop_flag, OUT, LEN])
+    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    var m = arena.i32(LEN)
+    var status = arena.i32(LEN + 1)
+    if status == CV_CO_EMPTY:
+        raise Error("mojolearn metrics: an empty curve has no thresholds")
+    score[0] = arena.f64(LEN + 2)
+    score[1] = arena.f64(LEN + 4)
+    count[0] = 0
+    if status == CV_CO_ZERO_CLASS:
+        return CV_RESULT_ZERO_CLASS
+    _cv_curve_copy(arena, OUT, n, m, kind, outs, 0)
+    count[0] = m
+    return 0
+
+
+def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int, W: Int, n: Int, curves: Bool,
+               addresses: List[Int], sizes: List[Int], slots: List[Int], score: MutPointer[Float64, MutUntrackedOrigin],
+               count: MutPointer[Int, MutUntrackedOrigin], outs: Int) raises -> Int:
+    """`curve_sized_run`'s CV_REPORT: the door's two curves (ROC, AP), their
+    folds and scores and, with `curves`, their sized outputs."""
+    var made = List[Int](capacity=8)
+    for _ in range(2):  # driver-loop: the report's fixed ROC/AP pair
+        var order = plan.scratch(n)
+        var fps = plan.scratch(n)
+        var tps = plan.scratch(n)
+        var thr = plan.scratch(n)
+        var cnt = plan.scratch(1)
+        made.append(fps)
+        made.append(tps)
+        made.append(thr)
+        made.append(cnt)
+        plan.stage_op("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, MX_NONE, 0, 0, 0])
+    var results = List[Int](capacity=4)
+    var totals = List[Int](capacity=2)
+    var curve_out = List[Int](capacity=4)
+    for fold in range(2):  # driver-loop: fixed ROC/AP scalar and optional curve outputs
+        var fps = made[4 * fold]
+        var tps = made[4 * fold + 1]
+        var thr = made[4 * fold + 2]
+        var cnt = made[4 * fold + 3]
+        var folded = plan.alloc(CURVE_CF_OUT)
+        totals.append(plan.want(folded + 2, 2, -1, 1))
+        var result = plan.want(plan.alloc(2), 2, -1, 1)
+        var status = plan.want(plan.alloc(1), 1, -1, 1)
+        plan.stage_op("curve_fold", 1, [n, fps, tps, cnt, folded, fold, 0, 0, CURVE_CF_CHUNK])
+        plan.stage_op("rank_epi", 1, [CV_RANK_CURVE_SCORE, folded, 1, fold, result, status, MX_NONE, 0, 0])
+        results.append(result)
+        results.append(status)
+        if curves:
+            var lengths = plan.want(plan.alloc(6), 6, -1, 1)
+            var output = plan.alloc(6 * (n + 1))
+            for channel in range(3):  # driver-loop: three curve output channels
+                _ = plan.want(output + 2 * channel * (n + 1), 2 * (n + 1), lengths, 2)
+            plan.stage_op("curve_out", 1, [CV_CO_ROC if fold == 0 else CV_CO_PR, n, fps, tps, thr, cnt, 0, output,
+                                           lengths])
+            curve_out.append(output)
+            curve_out.append(lengths)
+    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    var word = 0
+    if arena.i32(results[1]) == 1:
+        word |= CV_REPORT_ONE_CLASS
+    if arena.i32(results[3]) == 2:
+        word |= CV_REPORT_ZERO_DIVISION
+    if arena.f32(totals[1] + 1) == 0:
+        word |= CV_REPORT_NO_POSITIVE
+    score[0] = arena.f64(results[0])
+    score[1] = arena.f64(results[2])
+    count[0] = 0
+    count[1] = 0
+    if curves:
+        for kind in range(2):  # driver-loop: fixed ROC/PR outputs with their reported lengths
+            var m = arena.i32(curve_out[2 * kind + 1])
+            _cv_curve_copy(arena, curve_out[2 * kind], n, m, CV_CO_ROC if kind == 0 else CV_CO_PR, outs, 3 * kind)
+            count[kind] = m
+    return word
+
+
+def _cv_set(address: Int, value: Float64):
+    """The caller-owned binary64 score word."""
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[] = value

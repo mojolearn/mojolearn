@@ -8,7 +8,7 @@ from core.gp_native_api import (
     GPNativeKernels, GPKernelView, GPQueryResult, GPRFitRequest, GPRQueryRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
-    GPCCombineRequest, GPThetaRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
+    GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -186,3 +186,17 @@ struct GPHostInferenceKernels(GPNativeKernels):
     @staticmethod
     def theta(r: GPThetaRequest) raises -> Int:
         raise Error("GP native inference image: theta is unavailable")
+
+    # lane typed-core-L8 wave 4f: the inference image links no Cholesky door (it exported no
+    # `cholesky_*` entry); refused in words.
+    @staticmethod
+    def chol_factor(r: GPCholFactorRequest) raises -> Int:
+        raise Error("GP native inference image: the Cholesky factor is unavailable")
+
+    @staticmethod
+    def chol_solve(r: GPCholSolveRequest) raises -> Int:
+        raise Error("GP native inference image: the Cholesky solve is unavailable")
+
+    @staticmethod
+    def chol_jitter() raises -> Float64:
+        raise Error("GP native inference image: the Cholesky profile is unavailable")

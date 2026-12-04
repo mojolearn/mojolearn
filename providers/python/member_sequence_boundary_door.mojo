@@ -25,14 +25,14 @@ from core.seq_member_rows import seq_rows_admit
 from std.python import Python, PythonObject
 from bindings.member_owner_unpack import MemberOwner
 from bindings.native_loaded_module_door import NativeModules
-from bindings.native_prepared_owner_unpack import prepared_drop
+from bindings.member_held_view_door import member_held_drop
 from bindings.py_balanced import py_get, py_item, py_setitem, py_type
 from bindings.xseq_keys_unpack import xseq_keys
 from bindings.xseq_native_common_door import (
-    xseq_route, xseq_neural_provider, xseq_zeros, xseq_addr, xseq_int, xseq_truth, XseqStream,
+    xseq_route, xseq_neural_provider, xseq_zeros, xseq_addr, xseq_int, xseq_truth, XseqStream, XseqRoute,
 )
 from bindings.xseq_neural_native_door import (
-    _attr, _entry, _opt_real, _rnn_cell, _rnn_optimizer, _RNN_PARAMS_SLOT, xseq_readonly_view, rnn_field_options,
+    _attr, _entry, _opt_real, _rnn_cell, _rnn_optimizer, xseq_readonly_view, rnn_field_options,
 )
 from bindings.xseq_score_native_door import _metrics_key
 from bindings.admitted_sequence_door import admit_nd_f32
@@ -54,9 +54,20 @@ def sequence_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     b: PythonObject, mut owner: MemberOwner) raises -> Bool:
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
     from the unfitted estimator. False: a kind that is not the class's task."""
-    var nk = xseq_keys()
     if Int(py=_attr(py_type(model), "_TASK")) != kind:
         return False
+    sequence_admit(model, fields, kind, context, xseq_route(model, fields, context), owner, False)
+    return True
+
+
+def sequence_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject, held: XseqRoute,
+    mut owner: MemberOwner, public: Bool) raises:
+    """The admission of `sequence_member_admit` on the route `held` the
+    caller resolved. `public` (the estimator's own fit and predict,
+    providers/python/member_rnn_boundary_door.mojo): every recurrent option
+    is admitted (the member runs them under MEMBER_FIT_OPTIONS) and no R^2
+    entry is read (the public score is the door's own)."""
+    var nk = xseq_keys()
     # The door's `_rnn_rates` admission of a given schedule, read once.
     var lr_schedule = py_get(fields, nk[].k_lr_schedule)
     var sched_words = List[Float64](length=10, fill=0.0)
@@ -68,7 +79,6 @@ def sequence_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
             Float64(spec.a), Float64(spec.b), Float64(spec.c), spec.f0, spec.f1, spec.f2, spec.f3]
     var cell = _rnn_cell(model, fields)
     var optimizer = _rnn_optimizer(py_get(fields, nk[].k_optimizer), py_get(fields, nk[].k_optimizer_options), context)
-    var held = xseq_route(model, fields, context)
     var model_provider = xseq_neural_provider(held.entries)
     var output_provider = xseq_neural_provider(held.output)
     var model_entry = _entry(model_provider)
@@ -78,7 +88,7 @@ def sequence_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     route.second = EntryRef(output_entry.call, output_entry.workspace)
     route.has_second = True
     route.has_third = False
-    if kind == 0:
+    if kind == 0 and not public:
         # The R^2 entry of the route's metrics image, read once here; without
         # that image the member's score refuses in words.
         try:
@@ -91,8 +101,7 @@ def sequence_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     owner.plan.route = route
     # lane rnn-parity: the member ABI carries the last-step model; an estimator with any recurrent option is
     # fitted and used through its own methods
-    var fo = rnn_field_options(fields)
-    if not fo.plain() or py_get(fields, "class_weight") is not None:
+    if not public and (not rnn_field_options(fields).plain() or py_get(fields, "class_weight") is not None):
         raise Error("NotImplementedError: a recurrent member takes the default options (output='final', one "
                     + "direction, no dropout, bias, no clip_grad_norm, class_weight, early_stopping or warm_start)")
     var random_state = py_get(fields, nk[].k_random_state)
@@ -115,7 +124,6 @@ def sequence_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
         words.append(sched_words[i])
     owner.plan.params = words^
     owner.pins = Python.tuple(held.owner, model_provider, output_provider, held.metrics)
-    return True
 
 
 def sequence_member_pack(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -140,8 +148,7 @@ def sequence_member_pack(model: PythonObject, fields: PythonObject, context: Pyt
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var losses = xseq_zeros(Python.tuple(call.dst.cols), context)
     xseq_run_copy_f32(Int(py=xseq_addr(losses)), call.dst.data, call.dst.cols)
-    var mods = NativeModules()
-    prepared_drop(mods, _RNN_PARAMS_SLOT, model)  # the new params_ is a new object
+    member_held_drop(model)  # the new params_ is not the held state's (the public predict imports it once)
     py_setitem(fields, nk[].k_n_features_in_, features)
     py_setitem(fields, nk[].k_n_outputs_, outputs)
     if plan.kind == 0:

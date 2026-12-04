@@ -6,7 +6,7 @@ published yet.
 
 Random projections (kinds 5, 6): route `entry` the x_decomp operations
 table of the estimator's image (core/decomp_entry_table.mojo, the entry
-bindings/rp_native_door.mojo resolves through `decomp_entries_routed`);
+providers/python/member_xdecomp_boundary_door.mojo `rp_public_*` resolves through `decomp_entries_routed`);
 `flags` bit XDECOMP_ROUTE_POOL (a GPU binding with the device pool
 operations, the door's `decomp_resident_binding`): the first projection
 of a fitted state uploads its matrix once (XD_DEV_ALLOC / XD_DEV_UPLOAD)
@@ -29,7 +29,7 @@ MEMBER_OP_NEW parameters, random projections (6):
       (Sparse only; 0 for Gaussian)
   [4] compute_inverse_components 0 / 1
   [5] seed: random_state & 0xFFFFFFFF, 0 for None
-FastICA (kind 7; bindings/ica_native_unpack.mojo `ica_fit` / `ica_project`,
+FastICA (kind 7; the public door providers/python/member_xdecomp_boundary_door.mojo `ica_public_*`,
 the same x_decomp table entry): MEMBER_OP_NEW parameters (9):
   [0] kind 7   [1] n_components: -1 None, else the count (min(count, rows,
   features) when whitening; ignored without whitening, as the door)
@@ -41,7 +41,8 @@ the same x_decomp table entry): MEMBER_OP_NEW parameters (9):
       the plan; 0 none) [10] its rows [11] its columns (lane mf-nbr6; the
       fit refuses a shape other than (nc, nc) in the door's words)
 Blocks: 0 scalars float64 [n_components_, n_features_in_, n_iter_, whiten
-code, cols (n_features_in_ when whitening, else n_components_)]; 1
+code, cols (n_features_in_ when whitening, else n_components_), the fit's
+fixed-point loop nanoseconds (`fit_loop_`; 0 when imported without it)]; 1
 components_ (n_components_ x cols); 2 mixing_ (cols x n_components_); 3
 whitening_ (n_components_ x n_features_in_, whitening only); 4 mean_ (1 x
 n_features_in_, whitening only). `fit_output = MEMBER_OP_TRANSFORM` writes
@@ -49,18 +50,20 @@ the sources (rows x n_components_) into `dst` in the fit call. No
 MEMBER_CAN_TEST_ROWS: x_decomp/ica_owner.mojo makes no finite test (the
 door's `decomp_input` admission does).
 
-FactorAnalysis (kind 8; bindings/fa_native_unpack.mojo `fa_fit` / `fa_query`,
+FactorAnalysis (kind 8; the public door providers/python/member_xdecomp_boundary_door.mojo `fa_public_*`,
 the same table entry): MEMBER_OP_NEW parameters (6 + noise_variance_init):
   [0] kind 8   [1] n_components: -1 falsy (n_features at fit), else the count
   [2] max_iter   [3] rotation: 0 None, 1 varimax, 2 quartimax   [4] tol
   [5] noise_variance_init: -1 None (ones), else its length c, followed by
       its c values [6 .. 6 + c) (checked against n_features at fit)
-Blocks: 0 scalars float64 [n_components_, n_features_in_, n_iter_, then
-loglike_ (one word per EM iteration of a member fit; none after an
-import)]; 1 components_ (n_components_ x n_features_in_); 2
+Blocks: 0 scalars float64 [n_components_, n_features_in_, n_iter_, the EM
+loop's nanoseconds (`fit_loop_`; 0 after an import), then loglike_ (one word
+per EM iteration of a member fit; none after an import)]; 1 components_ (n_components_ x n_features_in_); 2
 noise_variance_ (1 x n_features_in_); 3 mean_ (1 x n_features_in_).
 Operations: transform (rows x n_components_), score_samples (rows x 1),
-score (the mean log-likelihood into `call.value`; no y, no weights). No
+score (the mean log-likelihood into `call.value`; no y, no weights);
+TRANSFORM with MEMBER_DERIVED reads no X: `call.block` 1 get_covariance, 2
+get_precision into `dst` (n_features_in_ x n_features_in_). No
 MEMBER_CAN_TEST_ROWS: x_decomp/fa_owner.mojo has no finite test.
 
 Dictionary learning (the typed kit of bindings/dict_learning_run.mojo, the
@@ -76,23 +79,25 @@ inverse_transform. No MEMBER_CAN_TEST_ROWS: the kit borrows X untested
 admission tests it, bindings/dict_learning_native_unpack.mojo:127-129).
 Coding words of kinds 9, 10, 11 ([1 .. 7], `_coding_words`):
   [1] transform_algorithm 0 lasso_lars, 1 lasso_cd, 2 lars, 3 omp, 4 threshold
-  [2] transform_n_nonzero_coefs: -1 None (int(min(max(m / 10, 1), atoms)))
+  [2] transform_n_nonzero_coefs: NaN None (int(min(max(m / 10, 1), atoms))); a given one as given (wave 4g)
   [3] the lasso / threshold alpha (transform_alpha, else alpha, else 1)
   [4] transform_max_iter (lasso only, else 0)   [5] positive_code (lasso)
   [6] positive_code (threshold)   [7] split_sign 0 / 1
-DictionaryLearning (23): [8] n_components (-1 None) [9] alpha [10] max_iter
+DictionaryLearning (23): [8] n_components (NaN None; any other value as
+  given, a negative one included, as the old doors: wave 4g) [9] alpha [10] max_iter
   [11] tol [12] fit_algorithm 0 lars, 1 cd [13] seed (random_state &
   0xFFFFFFFF) [14] positive_dict [15] positive_code [16] transform_max_iter
   [17 .. 19] code_init, [20 .. 22] dict_init (address of the admitted
   float32 matrix pinned by the plan, 0 none; rows; columns: lane mf-nbr6)
-MiniBatchDictionaryLearning (23): [8] n_components [9] batch_size [10] seed
+MiniBatchDictionaryLearning (23): [8] n_components (as above) [9] batch_size [10] seed
   [11] shuffle [12] max_iter [13] max_no_improvement (-1 None) [14]
   fit_algorithm [15] transform_max_iter [16] positive_dict [17]
   positive_code [18] alpha [19] tol [20 .. 22] dict_init (as above)
 SparseCoder (11): [8] the address of the admitted float32 dictionary (the
-  admit pins it; the fit copies it into components_) [9] its rows [10] its
+  admit pins it; the fit copies it into components_, or with
+  XDECOMP_CODER_LENT keeps the address as components_) [9] its rows [10] its
   columns
-SparsePCA (14): [1] n_components [2] alpha [3] max_iter [4] tol [5] method
+SparsePCA (14): [1] n_components (NaN None, as above) [2] alpha [3] max_iter [4] tol [5] method
   0 lars, 1 cd [6] seed [7] ridge_alpha [8 .. 10] V_init, [11 .. 13] U_init
   (as the dictionary learners' starts)
 MiniBatchSparsePCA (11): [1] n_components [2] alpha [3] batch_size [4] seed
@@ -133,14 +138,26 @@ MEMBER_OP_NEW parameters, NMF (12):
   [0] kind: 3 NMF
   [1] n_components: -1 None or 'auto' (n_features at fit), else the count
   [2] init: -1 None (nndsvda when n_components <= min(rows, features), else
-      random, at fit), 0 random, 1 nndsvd, 2 nndsvda, 3 nndsvdar ('custom'
-      takes W and H: refused at admission, not a member)
+      random, at fit), 0 random, 1 nndsvd, 2 nndsvda, 3 nndsvdar, 4 'custom'
+      (NMF_INIT_GIVEN, wave 4c: the fit reads W in `call.y`, n x n_components,
+      and H in `call.weights`, n_components x features, host float32, as the
+      public door admitted them; n_components is H's rows; a pipeline's
+      admission still refuses 'custom')
   [3] solver: 0 'cd', 1 'mu'     [4] beta: 2 frobenius, 1 kullback-leibler, 0 itakura-saito
   [5] max_iter   [6] tol   [7] alpha_W   [8] alpha_H (alpha_W for 'same')
   [9] l1_ratio   [10] shuffle 0 / 1   [11] seed: random_state & 0xFFFFFFFF, 0 for None
 NMF blocks: 0 `MEMBER_BLOCK_SCALARS` float64 [n_components_, n_features_in_,
-n_iter_, reconstruction_err_]; 1 `XDECOMP_BLOCK_COMPONENTS` float32
+n_iter_, reconstruction_err_, the solver loop's nanoseconds (fit_loop_; 0
+when imported from four words)]; 1 `XDECOMP_BLOCK_COMPONENTS` float32
 n_components_ x n_features_in_ (components_).
+NMF calls (wave 4c): `MEMBER_X_FINITE` on FIT / TRANSFORM skips the entry's
+finite test (the caller's admission found X finite); a TRANSFORM with
+`call.param_count` 12 runs with `call.params` (the caller's current settings,
+read per call as the public door reads them) instead of the NEW words.
+Dictionary-learning queries (wave 4g, kinds 9 .. 13): a TRANSFORM or
+INVERSE_TRANSFORM with `call.param_count` equal to the kind's NEW word count
+reads the coding words [1 .. 7] / ridge_alpha from `call.params` (the public
+door's per-call read of the transform options); 0: the NEW words, as before.
 
 Route slots read (IncrementalPCA): `entry` the x_decomp image's
 IncrementalPCA entry; `flags` bit XDECOMP_ROUTE_RESIDENT (the entry keeps
@@ -196,8 +213,8 @@ MDS (kind 18, lane mf-member8; fit, export and import: the class has no
 transform) runs the same kit: words [1 .. 3] as above, then
 [4] metric code, [5] Minkowski power, [6] metric_mds (0 / 1), [7] the
 normalized-stress word (the door's `_norm`), [8] n_components, [9] init
-(MDS_INIT_CLASSICAL / MDS_INIT_RANDOM; an array init is a fit argument the
-member does not take), [10] n_init, [11] the Philox seed word, [12] max_iter,
+(MDS_INIT_CLASSICAL / MDS_INIT_RANDOM; an array init is a fit argument lent
+in `call.y` with XDECOMP_MDS_INIT_LENT, wave 4h), [10] n_init, [11] the Philox seed word, [12] max_iter,
 [13] eps (bindings/mani_decomp_native_door.mojo `_mds_fit`'s plan). Its
 matrices: dissimilarity_matrix_, embedding_; scalars [n, n_features_in_,
 n_components, stress_, then (rows, cols) per matrix, then n_iter_].
@@ -229,6 +246,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -249,8 +267,8 @@ from x_decomp.fa_native_run import (
     fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
 )
 from x_decomp.nmf import NmfArgs
-from x_decomp.nmf_owner import NMF_INIT_NNDSVDAR, NMF_TRANSFORM
-from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features
+from x_decomp.nmf_owner import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM
+from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -264,7 +282,7 @@ from bindings.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from bindings.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
-    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run,
+    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY,
 )
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -294,6 +312,15 @@ comptime XDECOMP_MBDL_PARAM_COUNT = 23  # [20 .. 22] dict_init (lane mf-nbr6)
 comptime XDECOMP_MBDL_INIT_WORD = 20
 comptime XDECOMP_KIND_CODER = 11
 comptime XDECOMP_CODER_PARAM_COUNT = 11
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM of a SparseCoder state (kind 11;
+#: lane typed-core-L5, wave 4h; the flag word's 2^32, family-local, noted in core/member_abi.mojo). FIT: the
+#: dictionary at NEW word [8] (words [9] x [10]) is LENT: the state keeps that address as its components_ and copies
+#: nothing; the caller's held owner pins the admitted dictionary for the state's whole life (an in-place edit of it
+#: is read by the next query); X is not read (the caller made SparseCoder's width check). A query: the dictionary of
+#: THIS call is lent in `call.y` (atoms x n_features, dense host F32), borrowed for the call only and read in place,
+#: its Gram per call (the old door's per-call admission of a dictionary it could not keep). 0 (the default): FIT
+#: copies the dictionary into components_; a query reads the state's components_ (device copy and Gram kept).
+comptime XDECOMP_CODER_LENT = 4294967296
 comptime XDECOMP_KIND_SPCA = 12
 comptime XDECOMP_SPCA_PARAM_COUNT = 14  # [8 .. 13] V_init, U_init (lane mf-nbr6)
 comptime XDECOMP_SPCA_INIT_WORD = 8
@@ -310,6 +337,13 @@ comptime XDECOMP_LLE_PARAM_COUNT = 15    # [12 .. 14] the helper image (lane mf-
 comptime XDECOMP_LLE_HELPER_WORD = 12
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
 comptime XDECOMP_MDS_PARAM_COUNT = 14
+#: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
+#: family-local, noted in core/member_abi.mojo): the caller's UNPACK admitted the `init` array of `MDS.fit(X,
+#: init=...)` as the public door does (`admit_family_meta(init, 2, "init")`, float32 C order, its pin held through
+#: the call) and lends it in `call.y` (rows x cols, dense host F32), borrowed for the fit only and read by
+#: mds_fit_run's start snapshot exactly as the door passed it (MDS_INIT_ARRAY, ndim 2): no copy into the words;
+#: NEW word [9] is then not read. 0 (the default): the start is NEW word [9] (classical_mds or random).
+comptime XDECOMP_MDS_INIT_LENT = 8589934592
 
 comptime XDECOMP_BLOCK_COMPONENTS = MEMBER_BLOCK_FAMILY
 comptime XDECOMP_BLOCK_SINGULAR = MEMBER_BLOCK_FAMILY + 1
@@ -623,6 +657,15 @@ def _address(slot: _Slot, block: Int) -> Int:
     return Int(slot[].blocks[block].unsafe_ptr())
 
 
+def _kit_block_at(slot: _Slot, block: Int) -> Int:
+    """A dictionary-learning block's words: SparseCoder's lent dictionary (an XDECOMP_CODER_LENT fit keeps no
+    block of its own) is at NEW word [8]; every other block is the state's. Read at an upload, an export and a
+    SparseCoder query only (never on another kind's query)."""
+    if block >= len(slot[].blocks):
+        return Int(slot[].words[8])
+    return _address(slot, block)
+
+
 # ---------------------------------------------------------------- IncrementalPCA
 
 
@@ -738,11 +781,15 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
 # ---------------------------------------------------------------- NMF
 
 
-def _nmf_args(slot: _Slot, rows: Int, features: Int, update_h: Bool) -> NmfArgs:
-    # The door's `_regs` (scaled by this call's rows) and `NmfArgs`.
-    var regs = nmf_regularization(rows, features, slot[].words[7], slot[].words[8], slot[].words[9])
-    return NmfArgs(slot[].words[4], update_h, Int(slot[].words[5]), slot[].words[6], regs.l1w, regs.l1h,
-        regs.l2w, regs.l2h, slot[].words[10] != 0.0, Int(slot[].words[11]))
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool) -> NmfArgs:
+    # The door's `_regs` (scaled by this call's rows) and `NmfArgs`, from the 12 NMF words (the state's NEW
+    # words, or a TRANSFORM's `call.params`: no copy either way).
+    var regs = nmf_regularization(rows, features, words[7], words[8], words[9])
+    return NmfArgs(words[4], update_h, Int(words[5]), words[6], regs.l1w, regs.l1h,
+        regs.l2w, regs.l2h, words[10] != 0.0, Int(words[11]))
 
 
 def _fit_nmf(slot: _Slot, call: _Call) raises:
@@ -762,19 +809,33 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     place."""
     var estimator = _name(slot)
     _dense(call[].x, "X", estimator)
-    if call[].weights.rows > 0:
+    var init = Int(slot[].words[2])
+    var given = init == NMF_INIT_GIVEN
+    # init='custom' (NMF_INIT_GIVEN, wave 4c): W in `call.y`, H in `call.weights` (the door's admitted W and H,
+    # read by address as the door's request reads them); any other init takes no weights.
+    if call[].weights.rows > 0 and not given:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
     var n = held.n
     var d = call[].x.cols
-    var nc_auto = slot[].words[1] < 0.0
-    var nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
-    var init = Int(slot[].words[2])
-    if init > NMF_INIT_NNDSVDAR:
-        raise Error("member ABI: unknown NMF init code " + String(init))
-    # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
-    init = nmf_fit_init(init, nc, n, d)
+    var nc: Int
+    var w_given = -1
+    var h_given = -1
+    if given:
+        _dense(call[].y, "W", estimator)
+        _dense(call[].weights, "H", estimator)
+        # RUN: the door's custom shape check; n_components is H's rows
+        nc = nmf_check_custom(n, d, call[].y.rows, call[].y.cols, call[].weights.rows, call[].weights.cols)
+        w_given = call[].y.data
+        h_given = call[].weights.data
+    else:
+        var nc_auto = slot[].words[1] < 0.0
+        nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
+        if init > NMF_INIT_NNDSVDAR:
+            raise Error("member ABI: unknown NMF init code " + String(init))
+        # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
+        init = nmf_fit_init(init, nc, n, d)
     var w_output = 0
     var w_scratch = List[Float32]()
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -790,14 +851,20 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     var h_output = _address(slot, 0)
-    var request = nmf_fit_request(held.x, -1, -1, w_output, h_output, n, d, nc, init,
-        Int(slot[].words[3]), _nmf_args(slot, n, d, True), True)
+    # MEMBER_X_FINITE (wave 4c): the caller's admission found X finite, no entry test (the door's
+    # `not admitted.finite`); 0 tests as before.
+    var test = (call[].flags & MEMBER_X_FINITE) == 0
+    var request = nmf_fit_request(held.x, w_given, h_given, w_output, h_output, n, d, nc, init,
+        Int(slot[].words[3]), _nmf_args(_F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr())), n, d, True),
+        test)
     var result = NMFNativeDriver(call[].route.entry.call).fit(request)
     _ = w_scratch^
-    admitted_finite_refuse(result.finite, estimator)
+    if test:
+        admitted_finite_refuse(result.finite, estimator)
     slot[].count = nc
     slot[].features = d
-    slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error]
+    # word 4 (wave 4c): the solver loop's nanoseconds, the door's `fit_loop_` (result.loop_ns)
+    slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error, Float64(result.loop_ns)]
     slot[].fitted = True
 
 
@@ -844,10 +911,20 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     if len(slot[].blocks) < 2:
         slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     var scratch = _address(slot, 1)
+    # The settings of this transform (wave 4c): the caller's current words in `call.params` when given (the
+    # door read them per call), else the state's NEW words.
+    var words_at = Int(slot[].words.unsafe_ptr())
+    if call[].param_count != 0:
+        if call[].param_count != XDECOMP_NMF_PARAM_COUNT:
+            raise Error("member ABI: an NMF transform takes 12 parameter words")
+        words_at = call[].params
+    var words = _F64P(unsafe_from_address=words_at)
+    var test = (call[].flags & MEMBER_X_FINITE) == 0
     var request = NMFFitRequest(held.x, scratch, _address(slot, 0), call[].dst.data, scratch, rows, d, nc,
-        NMF_TRANSFORM, Int(slot[].words[3]), _nmf_args(slot, rows, d, False), True)
+        NMF_TRANSFORM, Int(words[3]), _nmf_args(words, rows, d, False), test)
     var result = driver.fit(request)
-    admitted_finite_refuse(result.finite, estimator)
+    if test:
+        admitted_finite_refuse(result.finite, estimator)
 
 
 def _export_nmf(slot: _Slot, call: _Call) raises:
@@ -873,11 +950,13 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
         slot[].clear()
         slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _NMF_SCALARS:
-            raise Error("member ABI: the NMF scalars block is four host float64 words")
+        var given = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or (given != _NMF_SCALARS and given != _NMF_SCALARS + 1):
+            raise Error("member ABI: the NMF scalars block is four (or five) host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        slot[].scalars = List[Float64](length=_NMF_SCALARS, fill=0.0)
-        for index in range(_NMF_SCALARS):  # driver-loop: four fitted scalars
+        # word 4, the fit's loop nanoseconds (wave 4c), is 0 when not given
+        slot[].scalars = List[Float64](length=_NMF_SCALARS + 1, fill=0.0)
+        for index in range(given):  # driver-loop: four or five fitted scalars
             slot[].scalars[index] = source[index]
     elif block == XDECOMP_BLOCK_COMPONENTS:
         var size = call[].x.rows * call[].x.cols
@@ -890,7 +969,7 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: an NMF member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != _NMF_SCALARS:
+    if len(slot[].scalars) != _NMF_SCALARS + 1:
         raise Error("member ABI: a fitted NMF state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
@@ -916,7 +995,7 @@ def _fit_ica(slot: _Slot, call: _Call) raises:
 
 
 def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
-    """bindings/ica_native_unpack.mojo `ica_fit` (`FastICA._fit`): one
+    """`FastICA._fit` (the old door bindings/ica_native_unpack.mojo `ica_fit`, deleted wave 4b): one
     ICAFitRequest through the route's operations table; with
     `fit_output = MEMBER_OP_TRANSFORM` the sources go to `dst` in the fit
     call (the door's `project`)."""
@@ -955,15 +1034,18 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].blocks.append(List[Float32](length=(nc * d) if code != 0 else 0, fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=d if code != 0 else 0, fill=Float32(0)))
     var spare = _address(slot, 0)
+    # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
+    # only receives it): scalars word 5
+    var loop_ns = List[Int](length=1, fill=0)
     var request = ICAFitRequest(_host_x(held), start, spare, _address(slot, 1),
         _address(slot, 2) if code != 0 else spare, _address(slot, 3) if code != 0 else spare,
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
-        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], 0, _pool_of(held))
+        Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held))
     var iterations = ica_fit_call(call[].route.entry, request)
     slot[].count = nc
     slot[].features = d
-    slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols)]
+    slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols), Float64(loop_ns[0])]
     slot[].fitted = True
 
 
@@ -1036,11 +1118,13 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         for _ in range(4):  # driver-loop: four fitted blocks
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _ICA_SCALARS:
-            raise Error("member ABI: the FastICA scalars block is five host float64 words")
+        var given = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or (given != _ICA_SCALARS and given != _ICA_SCALARS + 1):
+            raise Error("member ABI: the FastICA scalars block is five (or six) host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        slot[].scalars = List[Float64](length=_ICA_SCALARS, fill=0.0)
-        for index in range(_ICA_SCALARS):  # driver-loop: five fitted scalars
+        # word 5, the fit's loop nanoseconds, is 0 when not given
+        slot[].scalars = List[Float64](length=_ICA_SCALARS + 1, fill=0.0)
+        for index in range(given):  # driver-loop: five or six fitted scalars
             slot[].scalars[index] = source[index]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block <= XDECOMP_BLOCK_COMPONENTS + 3:
         var size = call[].x.rows * call[].x.cols
@@ -1053,7 +1137,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a FastICA member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != _ICA_SCALARS:
+    if len(slot[].scalars) != _ICA_SCALARS + 1:
         raise Error("member ABI: a fitted FastICA state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
@@ -1072,6 +1156,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
 comptime _FA_TRANSFORM = 0
 comptime _FA_SCORE_SAMPLES = 3
 comptime _FA_SCORE = 4
+comptime _FA_SCALARS = 4   # n_components_, n_features_in_, n_iter_, the EM loop's nanoseconds; then loglike_
 
 
 def _fit_fa(slot: _Slot, call: _Call) raises:
@@ -1086,7 +1171,7 @@ def _fit_fa(slot: _Slot, call: _Call) raises:
 
 
 def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
-    """bindings/fa_native_unpack.mojo `fa_fit`: psi0 (ones, or the
+    """`FactorAnalysis.fit` (the old door bindings/fa_native_unpack.mojo `fa_fit`, deleted wave 4b): psi0 (ones, or the
     noise_variance_init words), one FAFitRequest through the route's table,
     the EM log-likelihoods kept after the scalars."""
     var estimator = _name(slot)
@@ -1101,31 +1186,36 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # RUN (x_decomp/fa_native_run.mojo): the door's plan and refusals.
     var plan = fa_fit_plan(d, slot[].words[1] >= 0.5, Int(slot[].words[1]), max_iter)
     var nc = plan.nc
-    fa_check_count(nc)
     var given = Int(slot[].words[5])
     var psi0 = List[Float32](length=max(d, 1), fill=Float32(1.0))
     if given >= 0:
         fa_check_noise_init(given, d)
         for j in range(d):  # driver-loop: over the features' initial noise variances (model structure)
             psi0[j] = fa_psi_word(slot[].words[XDECOMP_FA_PARAM_COUNT + j])
+    # after the initial noise variances, as the door refused (wave 4b: its order)
+    fa_check_count(nc)
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
     var ll = List[Float64](length=plan.loglike, fill=Float64(0))
     var rotation = Int(slot[].words[3])
+    # the EM loop's nanoseconds (the door's `fit_loop_`; the driver times its loop either way): scalars word 3
+    var loop_ns = List[Int](length=1, fill=0)
     var request = FAFitRequest(_host_x(held), Int(psi0.unsafe_ptr()), _address(slot, 0), _address(slot, 1),
-        _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4], 0, _pool_of(held))
+        _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4],
+        Int(loop_ns.unsafe_ptr()), _pool_of(held))
     var iterations = fa_fit_call(call[].route.entry, request)
     _ = psi0^
     if iterations == 0:
         # The door's `_fit_store` refusal with no fitted W.
         slot[].clear()
         fa_fit_refuse(iterations, rotation)
-    var scalars = List[Float64](capacity=3 + iterations)
+    var scalars = List[Float64](capacity=_FA_SCALARS + iterations)
     scalars.append(Float64(nc))
     scalars.append(Float64(d))
     scalars.append(Float64(iterations))
+    scalars.append(Float64(loop_ns[0]))
     for k in range(iterations):  # driver-loop: over the EM iterations' log-likelihoods
         scalars.append(ll[k])
     _ = ll^
@@ -1176,6 +1266,26 @@ def _query_fa_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
         call[].value = value
 
 
+def _derived_fa(slot: _Slot, call: _Call) raises:
+    """TRANSFORM with MEMBER_DERIVED (wave 4b, the old door's `fa_query` ops 1 / 2): get_covariance or
+    get_precision of the fitted state into `dst` (d x d), no X read: the same FAQueryRequest (X's word the
+    components' address, rows 0, as the door's `spare`) through the same table entry."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var op = call[].block
+    if op != 1 and op != 2:
+        raise Error("member ABI: a FactorAnalysis member derives block 1 (get_covariance) or 2 (get_precision)")
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].dst.rows != d or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds n_features_in_ values per row")
+    var spare = _address(slot, 0)
+    var request = FAQueryRequest(op, spare, spare, _address(slot, 1), _address(slot, 2), call[].dst.data,
+        0, d, slot[].count, -1)
+    _ = fa_query_call(call[].route.entry, request)
+
+
 def _export_fa(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -1203,8 +1313,8 @@ def _import_fa(slot: _Slot, call: _Call) raises:
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         var count = call[].x.rows * call[].x.cols
-        if not call[].x.dense_host(MEMBER_F64) or count < 3:
-            raise Error("member ABI: the FactorAnalysis scalars block is three or more host float64 words")
+        if not call[].x.dense_host(MEMBER_F64) or count < _FA_SCALARS:
+            raise Error("member ABI: the FactorAnalysis scalars block is four or more host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for index in range(count):  # driver-loop: the fitted scalars and log-likelihoods
@@ -1220,7 +1330,7 @@ def _import_fa(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a FactorAnalysis member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) < 3:
+    if len(slot[].scalars) < _FA_SCALARS:
         raise Error("member ABI: a fitted FactorAnalysis state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
@@ -1318,16 +1428,42 @@ def _kit_keep_gram(slot: _Slot, call: _Call, mut kit: DKit, gram: Gram):
         slot[].handle_entry = call[].route.entry
 
 
-def _encode(slot: _Slot, m: Int, kc: Int) -> EncodeWords:
+@always_inline
+def _count_given(word: Float64) -> Bool:
+    """A dictionary-learning count word (n_components, transform_n_nonzero_coefs): NaN is None, any other value
+    the caller's count as given (wave 4g; was: below 0 read as None)."""
+    return word == word
+
+
+def _encode(slot: _Slot, m: Int, kc: Int) raises -> EncodeWords:
     """bindings/dict_learning_native_unpack.mojo `_encode_words` from the
     coding words [1 .. 7]; the lars / omp budget defaults to
     int(min(max(m / 10, 1), kc)) for the input width m and kc atoms."""
-    var index = Int(slot[].words[1])
+    return _encode_at(_F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr())), m, kc)
+
+
+def _encode_at(words: _F64P, m: Int, kc: Int) raises -> EncodeWords:
+    """`_encode` over the coding words at `words` (the state's NEW words or a
+    query's `call.params`, lane typed-core-L5 wave 4g)."""
+    var index = Int(words[1])
     var count = 0
     if index == 2 or index == 3:
-        count = dl_encode_budget(slot[].words[2] >= 0.0, Int(slot[].words[2]) if slot[].words[2] >= 0.0 else 0, m, kc)
-    return EncodeWords(index, count, slot[].words[3], Int(slot[].words[4]), Int(slot[].words[5]),
-                       slot[].words[6] != 0.0, slot[].words[7] != 0.0)
+        count = dl_encode_budget(_count_given(words[2]), Int(words[2]) if _count_given(words[2]) else 0, m, kc)
+    return EncodeWords(index, count, words[3], Int(words[4]), Int(words[5]), words[6] != 0.0, words[7] != 0.0)
+
+
+def _kit_words(slot: _Slot, call: _Call) raises -> _F64P:
+    """The settings a dictionary-learning (or, wave 4h, LocallyLinearEmbedding) query reads (wave 4g): the caller's
+    current words in `call.params` when given (the public door reads the
+    transform options per call, as the old door did: a set_params between
+    calls takes effect with no import), else the state's NEW words. A given
+    block has the kind's NEW word count."""
+    if call[].param_count != 0:
+        if call[].param_count != len(slot[].words) or not call[].params:
+            raise Error("member ABI: a " + _name(slot) + " query takes its kind's "
+                        + String(len(slot[].words)) + " parameter words")
+        return _F64P(unsafe_from_address=call[].params)
+    return _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
 
 
 def _fit_kit_begin(slot: _Slot, call: _Call, estimator: String, rows_ok: Bool = False) raises:
@@ -1382,7 +1518,7 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var nc = dl_fit_components(m, slot[].words[8] >= 0.0, Int(slot[].words[8]) if slot[].words[8] >= 0.0 else 0)
+        var nc = dl_fit_components(m, _count_given(slot[].words[8]), Int(slot[].words[8]) if _count_given(slot[].words[8]) else 0)
         var d = -1
         var code = -1
         var scalars = List[Float64]()
@@ -1426,10 +1562,21 @@ def _fit_coder(slot: _Slot, call: _Call) raises:
     dictionary (the admitted float32 parameter the plan pins, words [8 ..
     10]) checked against X's width and kept as components_."""
     var estimator = _name(slot)
-    _fit_kit_begin(slot, call, estimator, True)
-    _mani_whole(call, estimator)  # the fit reads X's width only; its fit_transform reads the rows (`_query_kit`)
     var rows = Int(slot[].words[9])
     var cols = Int(slot[].words[10])
+    if (call[].flags & XDECOMP_CODER_LENT) != 0:
+        # The lent dictionary (wave 4h): no X read, no copy; the caller made the width check and pins the words.
+        if call[].fit_output != 0:
+            member_unsupported(estimator, call[].fit_output)
+        _release(slot)
+        slot[].clear()
+        slot[].count = rows
+        slot[].features = cols
+        slot[].scalars = _four(rows, cols, 0, 0)
+        slot[].fitted = True
+        return
+    _fit_kit_begin(slot, call, estimator, True)
+    _mani_whole(call, estimator)  # the fit reads X's width only; its fit_transform reads the rows (`_query_kit`)
     dl_coder_check_width(rows, cols, call[].x.rows, call[].x.cols)
     var words = List[Float32](length=rows * cols, fill=Float32(0))
     if rows * cols > 0:
@@ -1458,7 +1605,7 @@ def _fit_spca(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var nc = dl_fit_components(m, slot[].words[1] >= 0.0, Int(slot[].words[1]) if slot[].words[1] >= 0.0 else 0)
+        var nc = dl_fit_components(m, _count_given(slot[].words[1]), Int(slot[].words[1]) if _count_given(slot[].words[1]) else 0)
         var dict_words = DictWords(nc, 0.0, 0, 0.0, 0, 0, False, False, 0)
         var mb = MiniBatchWords(1, 0, False, 0, -1, 0, 0, False, False, 0.0, 0.0)
         var encode = EncodeWords(0, 0, 1.0, 0, 0, False, False)
@@ -1503,33 +1650,69 @@ def _query_kit(slot: _Slot, call: _Call, inverse: Bool) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     _dense(call[].x, "X", estimator)
+    var settings = _kit_words(slot, call)
     var held = _rows(call, estimator)
     var kind = slot[].kind()
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var comps = _kit_operand(slot, call, kit, 0, slot[].count, slot[].features)
         var out = -1
-        if _is_spca(kind):
-            var mean = _kit_operand(slot, call, kit, 1, 1, slot[].features)
-            if inverse:
-                out = dl_spca_inverse(kit, x, mean, comps)
+        # kinds 9 .. 13 reach here: one compare for the dictionary learners (was two, `_is_spca`), two otherwise
+        if kind >= XDECOMP_KIND_CODER:
+            if kind == XDECOMP_KIND_CODER:
+                out = _query_coder(slot, call, kit, x, settings, inverse)
             else:
-                var ridge = Float32(slot[].words[7] if kind == XDECOMP_KIND_SPCA else slot[].words[10])
-                var gram = _kit_gram(slot, kit, True)
-                out = dl_spca_project(kit, x, mean, comps, ridge, gram)
-                _kit_keep_gram(slot, call, kit, gram)
-        elif inverse:
-            out = dl_inverse_run(kit, x, comps, slot[].words[7] != 0.0)
+                var comps = _kit_operand(slot, call, kit, 0, slot[].count, slot[].features)
+                var mean = _kit_operand(slot, call, kit, 1, 1, slot[].features)
+                if inverse:
+                    out = dl_spca_inverse(kit, x, mean, comps)
+                else:
+                    var ridge = Float32(settings[7] if kind == XDECOMP_KIND_SPCA else settings[10])
+                    var gram = _kit_gram(slot, kit, True)
+                    out = dl_spca_project(kit, x, mean, comps, ridge, gram)
+                    _kit_keep_gram(slot, call, kit, gram)
         else:
-            var words = _encode(slot, call[].x.cols, slot[].count)
-            var gram = _kit_gram(slot, kit, dl_needs_gram(words))
-            out = dl_encode_run(kit, x, comps, words, gram)
-            _kit_keep_gram(slot, call, kit, gram)
+            var comps = _kit_operand(slot, call, kit, 0, slot[].count, slot[].features)
+            if inverse:
+                out = dl_inverse_run(kit, x, comps, settings[7] != 0.0)
+            else:
+                var words = _encode_at(settings, call[].x.cols, slot[].count)
+                var gram = _kit_gram(slot, kit, dl_needs_gram(words))
+                out = dl_encode_run(kit, x, comps, words, gram)
+                _kit_keep_gram(slot, call, kit, gram)
         _kit_out(call, kit, out, estimator)
     finally:
         kit.close()
         seq_rows_close(call, held)
+
+
+def _query_coder(slot: _Slot, call: _Call, mut kit: DKit, x: Int, settings: _F64P, inverse: Bool) raises -> Int:
+    """bindings/dict_learning_native_pack.mojo `sparse_coder` transform / inverse_transform (wave 4h). With
+    XDECOMP_CODER_LENT the dictionary of this call (`call.y`) is borrowed in place and its Gram made per call, as
+    the old door did for a dictionary it could not keep; else the state's components_ (lent at FIT or its own),
+    its device copy and Gram kept across queries, as the old door's resident record for a frozen owning Array."""
+    var lent = (call[].flags & XDECOMP_CODER_LENT) != 0
+    var d = -1
+    if lent:
+        _dense(call[].y, "the lent dictionary", _name(slot))
+        d = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
+    else:
+        var at = _kit_block_at(slot, 0)
+        if kit.resident:
+            var handle = _rp_pool(slot, call, 0, slot[].count * slot[].features)
+            if handle >= 0:
+                d = kit.add_resident(at, handle, slot[].count, slot[].features)
+        if d < 0:
+            d = kit.borrow(at, slot[].count, slot[].features)
+    if inverse:
+        return dl_inverse_run(kit, x, d, settings[7] != 0.0)
+    var words = _encode_at(settings, call[].x.cols, kit.nrows(d))
+    if lent:
+        return dl_encode_run(kit, x, d, words, Gram(-1))
+    var gram = _kit_gram(slot, kit, dl_needs_gram(words))
+    var out = dl_encode_run(kit, x, d, words, gram)
+    _kit_keep_gram(slot, call, kit, gram)
+    return out
 
 
 def _export_kit(slot: _Slot, call: _Call) raises:
@@ -1543,7 +1726,7 @@ def _export_kit(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
-        call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
+        call[].dst = MemberMatrix(_kit_block_at(slot, 0), slot[].count, slot[].features)
     elif spca and block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, 1), 1, slot[].features)
     else:
@@ -2006,7 +2189,8 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var host_x = rows.x >= 0
     # A resident X: the whole host view's address fills the never-null word; the unfused fit reads no X value.
     var request = RPFitRequest(rows.x if host_x else call[].x.data, components, _address(slot, 1) if inverse else components,
-        n, d, kc, sparse, Int(slot[].words[5]), inverse, host_x and rp_fit_fused_ok(auto, inverse, False), density)
+        n, d, kc, sparse, Int(slot[].words[5]), inverse,
+        host_x and rp_fit_fused_ok(auto, inverse, (call[].flags & MEMBER_X_FROM_SPARSE) != 0), density)
     var bad = rp_fit_call(call[].route.entry, request)
     if bad >= 0:
         slot[].clear()
@@ -2029,7 +2213,7 @@ def _rp_pool(slot: _Slot, call: _Call, k: Int, words: Int) raises -> Int:
     var sizes: List[Int] = [words]
     var handle = decomp_table_call(entry, XD_DEV_ALLOC, List[Int](), sizes, List[Float64]())
     try:
-        var source: List[Int] = [_address(slot, k)]
+        var source: List[Int] = [_kit_block_at(slot, k)]  # once per state and block (SparseCoder's may be lent)
         var upload: List[Int] = [handle, words]
         _ = decomp_table_call(entry, XD_DEV_UPLOAD, source, upload, List[Float64]())
     except error:
@@ -2075,9 +2259,19 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     var k = 1 if inverse else 0
     var pool = _rp_pool(slot, call, k, kc * d)
+    # The door's route (bindings/rp_native_door.mojo `rp_project`, lane typed-core-L5 wave 4): a densified
+    # sparse X (MEMBER_X_FROM_SPARSE) takes the plain product; a host X its caller did not test
+    # (MEMBER_X_UNTESTED, a transform only: the door's `unchecked`) goes to the tiled projection as tiled 2,
+    # whose device flag (or the driver's one host scan where the tile does not run) is the finite test.
+    var sparse_input = (call[].flags & MEMBER_X_FROM_SPARSE) != 0
+    var untested = (call[].flags & MEMBER_X_UNTESTED) != 0 and not inverse and held.x >= 0
     var request = RPProjectRequest(held.x if held.x >= 0 else 0, _address(slot, k), call[].dst.data, rows,
-        call[].x.cols, width, rp_project_tiled(inverse, False, False), pool, _pool_of(held))
+        call[].x.cols, width, rp_project_tiled(inverse, sparse_input, untested), pool, _pool_of(held))
     if rp_project_call(call[].route.entry, request) != 0:
+        if untested:
+            # the entry wording of a deferred test (core/member_abi.mojo MEMBER_X_UNTESTED): the caller's
+            # UNPACK maps it to the admission's words (admitted_finite_entry_refuse), as the door did
+            raise Error("mojolearn: X contains NaN or infinity")
         raise Error("X: input must be finite; NaN/inf are unsupported")
 
 
@@ -2502,6 +2696,13 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
     plan.norm = slot[].words[7] != 0.0
     plan.nc = Int(slot[].words[8])
     plan.init = Int(slot[].words[9])
+    if (call[].flags & XDECOMP_MDS_INIT_LENT) != 0:
+        _dense(call[].y, "the lent init", estimator)
+        plan.init = MDS_INIT_ARRAY
+        plan.init_address = call[].y.data
+        plan.init_rows = call[].y.rows
+        plan.init_cols = call[].y.cols
+        plan.init_ndim = 2
     plan.restarts = Int(slot[].words[10])
     plan.seed = Int(slot[].words[11])
     plan.max_iter = Int(slot[].words[12])
@@ -2536,20 +2737,23 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
 def _query_lle(slot: _Slot, call: _Call) raises:
     """`_lle_transform`: barycentric weights of the caller's rows over their
     training neighbors, applied to embedding_ (n_neighbors params [5], reg
-    params [7])."""
+    params [7]; wave 4h: a caller's `call.params` of the kind's word count
+    gives them per call, as the public door read `_knn` and `reg` per call;
+    0: the NEW words, every existing caller unchanged)."""
     var estimator = String("LocallyLinearEmbedding")
     if not slot[].fitted:
         raise Error("NotFittedError: this LocallyLinearEmbedding member is not fitted yet")
     _mani_whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _mani_ready(slot)
+    var settings = _kit_words(slot, call)
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
         var q = _mani_x(call, run, k)
         var fit_x = _mani_fitted(slot, call, run, _LLE_FITX)
         var em = _mani_fitted(slot, call, run, _LLE_EM)
-        var out = lle_transform_run(run, k, q, fit_x, em, Int(slot[].words[5]), slot[].words[7])
+        var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[5]), settings[7])
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, fit_x, _LLE_FITX)
         _mani_keep(slot, call, run, em, _LLE_EM)
@@ -3052,7 +3256,10 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     elif _is_mani(kind) and operation == MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_TRANSFORM:
-        _query_fa(slot, call, _FA_TRANSFORM)
+        if (call[].flags & MEMBER_DERIVED) != 0:
+            _derived_fa(slot, call)
+        else:
+            _query_fa(slot, call, _FA_TRANSFORM)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_SCORE_SAMPLES:
         _query_fa(slot, call, _FA_SCORE_SAMPLES)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_SCORE:

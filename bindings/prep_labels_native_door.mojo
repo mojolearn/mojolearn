@@ -36,7 +36,8 @@ from bindings.prep_entry_cache_unpack import prep_entry_word
 from bindings.prep_owner_route_unpack import prep_context_numeric_mode_used
 from bindings.x_prep_native_owner_door import xprep_values, xprep_address
 from bindings.prep_encode_native_door import (
-    EncProg, NONE, enc_caps, _take1, _word, _iword, _fit_category_words, _default_mode, _truth)
+    EncProg, NONE, _take1, _word, _iword, _fit_category_words, _default_mode)
+from bindings.prep_encode_words_unpack import enc_caps, _truth
 from bindings.prep_encode_prog_run import OUT_MARK
 from bindings.prep_labels_prog_run import (
     LabelWords, LabelCats, LabelCodes, LabelUnbinarize, LAB_CODES_BUFFER, LAB_CODES_WORDS, LAB_CODES_LOOKUP,
@@ -45,7 +46,7 @@ from bindings.prep_labels_prog_run import (
     lab_binarize_buffer_stage, lab_binarize_codes_stage, lab_unbinarize_stage, lab_row_ones_stage,
     lab_scatter_ones_stage)
 from bindings.x_prep_native_owner_run import XprepCaps
-from bindings.scaler_native_door import _input
+from bindings.scaler_door_unpack import _input
 from bindings.str_labels_native_door import str_lookup, _read, str_unique_into, str_codes_into
 from bindings.str_labels_native_run import StrTable, str_classes
 from bindings.boundary_read_door import text_buffer_view, read_text_rows_into, pack_ucs4_str, admitted_buffer_view

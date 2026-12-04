@@ -270,15 +270,23 @@ struct RegTweedie(ImplicitlyCopyable, Movable):
     var fp: Int
 
 
+def reg_tweedie_power_refuse(power: Float64, caller: String) raises:
+    """`_tweedie_domain`'s power refusal, in the door's words. Raised before
+    any input is opened or uploaded (the door's order: after the shape
+    checks and the NaN answer, before the program run; lane typed-core-L8
+    wave 4 restored it ahead of the admitted door's `resident()` upload)."""
+    if not (power <= 0 or power >= 1):
+        raise Error("mojolearn " + caller + ": power in (0, 1) is not a Tweedie distribution")
+
+
 def reg_tweedie_stages(mut r: _Reg, tweedie: Int, power: Float64, d2: Bool, caller: String) raises -> RegTweedie:
-    """`_tweedie`'s program from `r.program(power)` on, with its power
-    refusal in the door's words."""
+    """`_tweedie`'s program from `r.program(power)` on. Its power refusal is
+    `reg_tweedie_power_refuse`, which every caller has raised before the
+    stages (the RUN for an unadmitted caller, the door for an admitted one)."""
     r.program(power)
     var y_off = r.y_off
     var p_off = r.p_off
-    # `_tweedie_domain`: the power refusal now, the sign scans staged.
-    if not (power <= 0 or power >= 1):
-        raise Error("mojolearn " + caller + ": power in (0, 1) is not a Tweedie distribution")
+    # `_tweedie_domain`: the power was refused before; the sign scans staged.
     var fy = _NONE
     var fp = _NONE
     if power != 0:
@@ -515,6 +523,9 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
             # the doors' `_undefined` NaN (`_r2_options`, `_d2_pinball`, `_tweedie(d2)`)
             warn = 1
             return _reg_nan()
+        if metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE:
+            # the door's power refusal (an admitted caller raised it before opening its inputs)
+            reg_tweedie_power_refuse(power, caller)
     var addresses: List[Int] = [y, p]
     var sizes: List[Int] = [n * d, n * d]
     if metric == REG_MAX_ERROR:

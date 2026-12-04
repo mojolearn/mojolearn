@@ -42,7 +42,14 @@ def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     if op == 6:
         return neural_rng_host_into(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]), Float32(f[1]))
     if op == 8:
-        return ce_loss_host_into(f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), a[3], a[4],
+        # lane typed-core-L8 wave 4f: the row-buffer word. Address 0 under SUM / MEAN is "no rows" (None: the rows
+        # are not written or downloaded, the by-name `ce_loss` entry's `_ce_row_ptr`); under NONE the rows are the
+        # result and a null address is refused.
+        # (Under NONE a null address is handed on, so ce_loss_host_into refuses it in its own words, as before.)
+        var rows = Optional[MutPointer[Float32, MutUntrackedOrigin]](None)
+        if a[1] != 0 or p[3] == 0:
+            rows = f32_ptr(a[1])
+        return ce_loss_host_into(f32_ptr(a[0]), rows, f32_ptr(a[2]), a[3], a[4],
             p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]))
     if op == 9:
         return accumulate_host_into(a, p[0], p[1], p[2])
@@ -51,6 +58,11 @@ def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     if op == 11:
         return chunked_lm_head_v2_train_host_into(a, p[0], p[1], p[2])
     raise Error("CPU primitive provider: unavailable operation")
+
+
+comptime _HOST_PRIM_ADDRESSES: InlineArray[Int, 12] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
+comptime _HOST_PRIM_INTEGERS: InlineArray[Int, 12] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
+comptime _HOST_PRIM_FLOATS: InlineArray[Int, 12] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
 
 
 def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -65,10 +77,9 @@ def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             if na != 7 or np != 5 or nf != 8:
                 raise Error("CPU optimizer provider: invalid descriptor arity")
         else:
-            var address_counts: List[Int] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
-            var integer_counts: List[Int] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
-            var float_counts: List[Int] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
-            if na != address_counts[op] or np != integer_counts[op] or nf != float_counts[op]:
+            # lane typed-core-L8 wave 4e: fixed tables (were three Int lists built on every call, now that the host
+            # training doors call this table on each layer call).
+            if na != _HOST_PRIM_ADDRESSES[op] or np != _HOST_PRIM_INTEGERS[op] or nf != _HOST_PRIM_FLOATS[op]:
                 raise Error("CPU primitive provider: invalid descriptor arity")
         var a = native_descriptor_words(aa, na)
         # CE originally admits optional output pointers and validates them in

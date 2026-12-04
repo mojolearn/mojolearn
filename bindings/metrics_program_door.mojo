@@ -255,6 +255,22 @@ def metric_entry_open(pins: List[PythonObject], temps: UInt64, src: UInt64, args
     return MetricEntryPin(route^, inputs^)
 
 
+def metric_entry_open(prog: MetricDoorProg, mode: PythonObject, context: PythonObject) raises -> MetricEntryPin:
+    """`metric_entry_open` of a door program's PINS only (lane typed-core-L8,
+    wave 4b: the classification entry, core/metrics_cls_entry.mojo): the
+    inputs a door pinned in its builder's input order with their residency
+    words (`slots` the door put or mapped on the store, `temps`, `src`,
+    `args`), as `metric_door_run` handed them to `metrics_run_plan_slots`:
+    the same route and the same input UNPACK, in the same order. The entry
+    then builds `prog`'s program itself; `prog.plan` is not read."""
+    var nk = metrics_keys()
+    var prog_context = py_item(context, nk[].k_family_metrics_prog_context)
+    var route = metric_route_of(_door_entries(mode, context))
+    var inputs = metric_inputs_unpack(route.route, prog.pins, prog.slots, prog.temps, prog.src, prog.args,
+                                      prog_context)
+    return MetricEntryPin(route^, inputs^)
+
+
 def metric_route_open(mode: PythonObject, context: PythonObject) raises -> MetricRoutePin:
     """UNPACK of a typed metric RUN (lane bm-meta-3, 2026-11-23): the program
     route `metric_door_run` would take for `mode` / `context`, typed

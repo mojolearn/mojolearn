@@ -19,7 +19,6 @@ from bindings.prep_lda_admission_door import lda_native_labels
 from bindings.parallel_public_result_door import parallel_public_result
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_feature_check
 from bindings.trees_constructor_native_unpack import tree_parameter_storage
-from bindings.trees_public_state_unpack import _release_tree_values
 from bindings.trees_public_state_pack import tree_is_fitted
 from bindings.admitted_input_unpack import admit_f32, classical_view
 # TOMBSTONE: trees_view / trees_check_rank / trees_f32_view uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
@@ -35,8 +34,10 @@ from bindings.trees_public_gbdt_fit_door import (
 )
 from bindings.trees_public_gbdt_fit_door import gbdt_fit, _tables as _gbdt_tables, _in as _gbdt_in
 from bindings.trees_public_gbdt_fit_door import gbdt_constraint_names_wanted
-from bindings.trees_public_gbdt_door import adapter_decision_function, adapter_predict, adapter_predict_proba
-from bindings.trees_public_gbdt_door import gbdt_predict, gbdt_predict_proba, ordered_rmse_fit, feature_freq_fit
+from bindings.trees_public_gbdt_door import ordered_rmse_fit, feature_freq_fit
+from providers.python.member_gbdt_public_door import (
+    adapter_decision_function, adapter_predict, adapter_predict_proba, gbdt_predict, gbdt_predict_proba,
+)
 from bindings.trees_public_mixin_score_unpack import gbdt_adapter_score
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
@@ -62,15 +63,8 @@ def _learner_state(learner: PythonObject, context: PythonObject) raises:
     for i in range(len(keys)):  # driver-loop: fitted learner metadata before scalar protocols or native calls
         var name = String(keys[i])
         var value = fields[keys[i]]
-        if name == "_resident":
-            _release_tree_values(Python.list(value), Python.list(), context)
-            if value is not None:
-                if py_type(value) is not b[].t_tuple or len(value) != 4:
-                    raise Error("TypeError: GBDT resident cache must be a native four-item tuple")
-                if py_type(value[2]) is not b[].t_str or py_type(value[3]) is not b[].t_int:
-                    raise Error("TypeError: GBDT resident cache requires native text and handle metadata")
-        else:
-            classical_admit_value(value, context)
+        # wave 4f: no `_resident` holder any more (the device copy is the Gbdt member state's resident model).
+        classical_admit_value(value, context)
     var text = py_get(fields, nk[].k_model_)
     if text is not None and py_type(text) is not b[].t_str:
         raise Error("TypeError: GBDT fitted model text must be an exact string")

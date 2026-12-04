@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""NET-P01: production handle -> resolved device route -> actual host prediction.
+"""NET-P01: production member state -> resolved device route -> actual host prediction.
 
 The route (core/linear_route.mojo) is what an estimator resolves once for its
 `device`: it is refused before its table is published, refused for a vendor
@@ -18,8 +18,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.linear_boundary_types import LINEAR_PREDICT_ABI
 from core.linear_entry_table import LinearEntryKey, LINEAR_TABLE_ESTIMATORS, linear_table_publish
 from core.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
-from core.linear_model_state import LinearModelState
-from core.linear_registry import LINEAR_STATES, linear_lease_predict
+from core.entry_table import EntryRef
+from core.member_abi import (
+    MemberPlan, MemberRef, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
+    MEMBER_OP_IMPORT, MEMBER_OP_PREDICT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64,
+)
+from core.member_families import MEMBER_FAMILY_LINEAR
 from core.device_route import (
     DeviceRoute, DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_code, device_installed,
 )
@@ -27,19 +31,58 @@ from core.linear_route import linear_route_resolve
 from core.native_descriptor_call import native_descriptor_call
 from glm.host.linear_fit_native import LINEAR_FIT_HOST_API, linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1
+from glm.linear_member import linear_member_v2
 
 comptime LINEAR_ENTRY_PRODUCTION_CASES = 2
 
 
-def model_state(address: Int) -> LinearModelState:
-    var state = LinearModelState()
-    state.coef = address
-    state.coef_count = 3
-    state.features = 3
-    state.intercept = 0.25
-    state.has_coef = True
-    state.fitted = True
-    return state^
+# (lane typed-core-L1, wave 4, 2026-12-04) The public LinearRegression / Ridge
+# hold their fitted state as a LINEAR member state (the view hold,
+# bindings/member_held_view_door.mojo); the LINEAR_STATES registry and
+# `linear_lease_predict` it exercised are deleted. These fixtures drive the
+# same production route through the member entry (glm/linear_member.mojo):
+# a Ridge state imported from three coefficients and intercept 0.25.
+def member_plan(route: DeviceRoute) -> MemberPlan:
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_LINEAR
+    plan.kind = 1
+    plan.route = route
+    plan.member = MemberRef(EntryRef(linear_member_v2, 0), 0)
+    var words: List[Float64] = [1.0, 1.0, 0.0]
+    plan.params = words^
+    return plan^
+
+
+def member_state(plan: MemberPlan, address: Int) raises -> Int:
+    """A new member state holding coef at `address` (3 words) and intercept 0.25.
+    The caller frees it (`member_free`)."""
+    var scalars: List[Float64] = [0.25, 0.0]
+    var call = member_new(plan)
+    try:
+        call.block = MEMBER_BLOCK_COEF
+        call.x = MemberMatrix(address, 1, 3)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = len(scalars)
+    return call.state
+
+
+def member_predict(plan: MemberPlan, state: Int, x: Int, dst: Int, rows: Int) raises:
+    var call = member_call_of(plan, state)
+    call.x = MemberMatrix(x, rows, 3)
+    call.dst = MemberMatrix(dst, rows, 1)
+    _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+
+
+def free_state(plan: MemberPlan, state: Int):
+    var call = MemberCall(plan.route, state)
+    member_free(plan, call)
 
 
 def device_rules() raises:
@@ -86,41 +129,38 @@ def missing_before_publication() raises:
     var coefficients: List[Float32] = [2, -1, 3]
     var source: List[Float32] = [1, 2, 1]
     var destination = List[Float32](length=1, fill=-37)
-    var handle = LINEAR_STATES.insert(model_state(Int(coefficients.unsafe_ptr())))
+    var early_plan = member_plan(DeviceRoute(DEVICE_CPU))
+    var state = member_state(early_plan, Int(coefficients.unsafe_ptr()))
     try:
-        var lease = LINEAR_STATES.acquire(handle)
         var refused = False
         try:
             var early = linear_route_resolve(DEVICE_CPU, LinearEntryKey(GLOBAL_NUMERIC_MODE, 0),
                 0, GLOBAL_NUMERIC_MODE, False)
-            _ = linear_lease_predict(early.second.call, lease,
-                Int(source.unsafe_ptr()), Int(destination.unsafe_ptr()), 1, 3, String("Ridge"))
+            member_predict(member_plan(early), state, Int(source.unsafe_ptr()), Int(destination.unsafe_ptr()), 1)
         except problem:
             require(String(problem).find("not published") >= 0, "wrong missing production table refusal")
             refused = True
         require(refused and destination[0] == Float32(-37), "missing production table wrote a prediction")
         # A route that was never resolved holds a refusing entry, not a null
         # pointer: a call through it raises and writes nothing.
-        var unresolved = DeviceRoute(DEVICE_GPU)
         refused = False
         try:
-            _ = linear_lease_predict(unresolved.second.call, lease,
-                Int(source.unsafe_ptr()), Int(destination.unsafe_ptr()), 1, 3, String("Ridge"))
+            member_predict(member_plan(DeviceRoute(DEVICE_GPU)), state, Int(source.unsafe_ptr()),
+                Int(destination.unsafe_ptr()), 1)
         except problem:
             require(String(problem).find("not resolved") >= 0, "wrong unresolved route refusal")
             refused = True
         require(refused and destination[0] == Float32(-37), "unresolved route wrote a prediction")
-        _ = lease
     finally:
-        LINEAR_STATES.release(handle)
+        free_state(early_plan, state)
         _ = coefficients
         _ = source
         _ = destination
 
 
 def fixture() raises:
-    # These explicit native owners remain alive through both snapshots and
-    # release. LinearModelState itself owns descriptors, not their buffers.
+    # The member state copies its blocks at IMPORT: the caller's buffers are
+    # not read after the state is made.
     var coefficients: List[Float32] = [2, -1, 3]
     var replacement: List[Float32] = [4, 5, 6]
     var source: List[Float32] = [1, 2, 1, 2, 0, -1]
@@ -140,34 +180,33 @@ def fixture() raises:
         require(String(problem).find("vendor differs") >= 0, "wrong foreign vendor refusal")
         foreign = True
     require(foreign, "a route resolved for a vendor its compiled entry does not report")
-    var entry = route.second.call
-    var handle = LINEAR_STATES.insert(model_state(Int(coefficients.unsafe_ptr())))
+    var plan = member_plan(route)
+    var original = member_state(plan, Int(coefficients.unsafe_ptr()))
+    var refitted = 0
     var released = False
     try:
-        var original = LINEAR_STATES.acquire(handle)
-        LINEAR_STATES.replace(handle, model_state(Int(replacement.unsafe_ptr())))
-        var current = LINEAR_STATES.acquire(handle)
-        _ = linear_lease_predict(entry, current, Int(source.unsafe_ptr()), destination, 2, 3, String("Ridge"))
+        # A refit is a NEW state (the public door's view hold); the old one
+        # lives until its owner frees it.
+        refitted = member_state(plan, Int(replacement.unsafe_ptr()))
+        member_predict(plan, refitted, Int(source.unsafe_ptr()), destination, 2)
         require(narrow[0] == Float32(20.25) and narrow[1] == Float32(2.25),
-            "production handle/table prediction did not use replacement coefficients")
-        LINEAR_STATES.release(handle)
+            "production member prediction did not use replacement coefficients")
+        free_state(plan, refitted)
         released = True
-        # Releasing/refitting the registry entry must not change an acquired
-        # old snapshot; the original buffer is still explicitly pinned here.
-        _ = linear_lease_predict(entry, original, Int(source.unsafe_ptr()), destination, 2, 3, String("Ridge"))
+        # Freeing the refitted state must not change the original state.
+        member_predict(plan, original, Int(source.unsafe_ptr()), destination, 2)
         require(narrow[0] == Float32(3.25) and narrow[1] == Float32(1.25),
-            "production lease lost its original prediction after refit/release")
+            "production member state lost its original prediction after a refit was freed")
         var refused = False
         try:
-            _ = LINEAR_STATES.acquire(handle)
+            member_predict(plan, refitted, Int(source.unsafe_ptr()), destination, 2)
         except:
             refused = True
-        require(refused, "released production linear handle remained usable")
-        _ = original
-        _ = current
+        require(refused, "released production linear member state remained usable")
     finally:
-        if not released:
-            LINEAR_STATES.release(handle)
+        if not released and refitted != 0:
+            free_state(plan, refitted)
+        free_state(plan, original)
         _ = coefficients
         _ = replacement
         _ = source

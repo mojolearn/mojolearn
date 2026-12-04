@@ -163,8 +163,6 @@ struct OptimizerKeys(Defaultable, Movable):
     var k_bits_at: PythonObject
     var k_buf_initialized: PythonObject
     var k_buffer_types: PythonObject
-    var k_ce_loss: PythonObject
-    var k_ce_loss_dev: PythonObject
     var k_container_types: PythonObject
     var k_cross_entropy: PythonObject
     var k_dampening: PythonObject
@@ -184,17 +182,7 @@ struct OptimizerKeys(Defaultable, Movable):
     var k_input_context: PythonObject
     var k_itemsize: PythonObject
     var k_kind: PythonObject
-    var k_linear_backward_dev: PythonObject
-    var k_linear_forward_dev: PythonObject
     var k_linear_forward: PythonObject
-    var k_rms_norm_forward_dev: PythonObject
-    var k_rms_norm_backward_dev: PythonObject
-    var k_embedding_forward_dev: PythonObject
-    var k_embedding_backward_dev: PythonObject
-    var k_chunked_lm_head_dev: PythonObject
-    var k_clip_dev: PythonObject
-    var k_accumulate_dev: PythonObject
-    var k_mlp_sessions_dev: PythonObject
     var k_lr: PythonObject
     var k_lr_at: PythonObject
     var k_lr_schedule: PythonObject
@@ -212,6 +200,7 @@ struct OptimizerKeys(Defaultable, Movable):
     var k_ndim: PythonObject
     var k_nesterov: PythonObject
     var k_numeric_mode: PythonObject
+    var k_neural_primitives_api_v1: PythonObject
     var k_numpy: PythonObject
     var k_offsets: PythonObject
     var k_optimizer_native_api_v1: PythonObject
@@ -276,8 +265,6 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_bits_at = PythonObject(None)
         self.k_buf_initialized = PythonObject(None)
         self.k_buffer_types = PythonObject(None)
-        self.k_ce_loss = PythonObject(None)
-        self.k_ce_loss_dev = PythonObject(None)
         self.k_container_types = PythonObject(None)
         self.k_cross_entropy = PythonObject(None)
         self.k_dampening = PythonObject(None)
@@ -297,17 +284,7 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_input_context = PythonObject(None)
         self.k_itemsize = PythonObject(None)
         self.k_kind = PythonObject(None)
-        self.k_linear_backward_dev = PythonObject(None)
-        self.k_linear_forward_dev = PythonObject(None)
         self.k_linear_forward = PythonObject(None)
-        self.k_rms_norm_forward_dev = PythonObject(None)
-        self.k_rms_norm_backward_dev = PythonObject(None)
-        self.k_embedding_forward_dev = PythonObject(None)
-        self.k_embedding_backward_dev = PythonObject(None)
-        self.k_chunked_lm_head_dev = PythonObject(None)
-        self.k_clip_dev = PythonObject(None)
-        self.k_accumulate_dev = PythonObject(None)
-        self.k_mlp_sessions_dev = PythonObject(None)
         self.k_lr = PythonObject(None)
         self.k_lr_at = PythonObject(None)
         self.k_lr_schedule = PythonObject(None)
@@ -325,6 +302,7 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_ndim = PythonObject(None)
         self.k_nesterov = PythonObject(None)
         self.k_numeric_mode = PythonObject(None)
+        self.k_neural_primitives_api_v1 = PythonObject(None)
         self.k_numpy = PythonObject(None)
         self.k_offsets = PythonObject(None)
         self.k_optimizer_native_api_v1 = PythonObject(None)
@@ -357,7 +335,7 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_weight_decay = PythonObject(None)
 
 
-comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV3"]
+comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV4"]
 
 
 def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) raises:
@@ -393,8 +371,6 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     nk[].k_bits_at = py_key("bits_at")
     nk[].k_buf_initialized = py_key("buf_initialized")
     nk[].k_buffer_types = py_key("buffer_types")
-    nk[].k_ce_loss = py_key("ce_loss")
-    nk[].k_ce_loss_dev = py_key("ce_loss_dev")
     nk[].k_container_types = py_key("container_types")
     nk[].k_cross_entropy = py_key("cross_entropy")
     nk[].k_dampening = py_key("dampening")
@@ -414,17 +390,7 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     nk[].k_input_context = py_key("input_context")
     nk[].k_itemsize = py_key("itemsize")
     nk[].k_kind = py_key("kind")
-    nk[].k_linear_backward_dev = py_key("linear_backward_dev")
-    nk[].k_linear_forward_dev = py_key("linear_forward_dev")
     nk[].k_linear_forward = py_key("linear_forward")
-    nk[].k_rms_norm_forward_dev = py_key("rms_norm_forward_dev")
-    nk[].k_rms_norm_backward_dev = py_key("rms_norm_backward_dev")
-    nk[].k_embedding_forward_dev = py_key("embedding_forward_dev")
-    nk[].k_embedding_backward_dev = py_key("embedding_backward_dev")
-    nk[].k_chunked_lm_head_dev = py_key("chunked_lm_head_dev")
-    nk[].k_clip_dev = py_key("clip_dev")
-    nk[].k_accumulate_dev = py_key("accumulate_dev")
-    nk[].k_mlp_sessions_dev = py_key("mlp_sessions_dev")
     nk[].k_lr = py_key("lr")
     nk[].k_lr_at = py_key("lr_at")
     nk[].k_lr_schedule = py_key("lr_schedule")
@@ -442,6 +408,7 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     nk[].k_ndim = py_key("ndim")
     nk[].k_nesterov = py_key("nesterov")
     nk[].k_numeric_mode = py_key("numeric_mode")
+    nk[].k_neural_primitives_api_v1 = py_key("neural_primitives_api_v1")
     nk[].k_numpy = py_key("numpy")
     nk[].k_offsets = py_key("offsets")
     nk[].k_optimizer_native_api_v1 = py_key("optimizer_native_api_v1")

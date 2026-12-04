@@ -46,7 +46,7 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
 from metrics.metrics_loads_run import _f32_ptr, _i32_ptr, _load_i32, _load_f32
 from metrics.mojolearn_metrics_run import (
-    precision_recall_curve_run, confusion_matrix_run,
+    confusion_matrix_run,
 )
 from std.os import abort
 from std.python import Python, PythonObject
@@ -75,7 +75,9 @@ from bindings.score_entries_pack import (
 from std.memory import unsafe_memcpy
 from core.neighbors_entry_table import neighbors_vendor_word
 from bindings.py_balanced import py_setattr
-from metrics.cluster_entry_device import METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1
+from metrics.cluster_entry_device import (
+    METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1, metrics_silhouette_device_run,
+)
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
@@ -91,17 +93,15 @@ from metrics.estimator import (
     kl_divergence_host,
     mutual_info_score_host,
     log_loss_host,
-    binary_ranking_host,
     precision_recall_fscore_host,
     rand_score_host,
-    silhouette_host,
     trustworthiness_host,
     v_measure_score_host,
     homogeneity_completeness_v_measure_host,
 )
 # lane metrics-split-1: r2_score_host, r2_score_weighted_host and regression_error_host moved verbatim to
 # metrics/score_estimator.mojo (with the two accuracy bodies the score entries call).
-from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
+from metrics.score_estimator import r2_score_host, r2_score_weighted_host
 from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_HCV
 from metrics.slot_inputs import metric_slot_create
@@ -177,9 +177,10 @@ def adjusted_rand_score_binding(
     return _cluster_export(CLUSTER_OP_ADJUSTED_RAND, y_true_addr, y_pred_addr, n, lower, upper, beta)
 
 
-def entropy_binding(
-    labels_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `entropy` export (made unnecessary: the door calls CLUSTER_OP_ENTROPY of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::entropy`, in NATS (DEVIATIONS 650, 651).
 
@@ -344,48 +345,12 @@ def homogeneity_completeness_v_measure_binding(
 # bindings/score_entries_pack.mojo (imported above; registered below and by the score binding).
 
 
-def regression_error_binding[absolute: Bool = False, root: Bool = False](
-    y_true_addr: PythonObject, y_pred_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    # params[0] = n; finite 1-D Float32, unweighted. Entire reduction is GPU.
-    _want(String("regression_error"), params, 1)
-    var n = Int(py=params[0])
-    var y = _load_f32(Int(py=y_true_addr), n)
-    var prediction = _load_f32(Int(py=y_pred_addr), n)
-    var result = Float32(0.0)
-    with GILReleased(Python()):
-        result = regression_error_host[absolute, root](y, prediction, n)
-    return PythonObject(Float64(result))
+# TOMBSTONE: the by-name `mean_squared_error` / `mean_absolute_error` / `root_mean_squared_error` exports (made unnecessary: the regression door calls MR_MSE / MR_MAE / MR_RMSE of the typed table core/metrics_entry_table.mojo, the same bodies) deleted 2026-12-04 by lane typed-core-L8 wave 4g; code recoverable at 3dba47ffce.
+# Restore: git show 3dba47ffce:bindings/_mojolearn_metrics.mojo
 
 
-def roc_auc_score_binding(true_addr: PythonObject, score_addr: PythonObject, out_addr: PythonObject, params: PythonObject) raises -> PythonObject:
-    _want(String("roc_auc_score"),params,1)
-    var n = Int(py=params[0])
-    if n <= 0 or n > 2147483647:
-        raise Error("roc_auc_score: invalid n")
-    var y = _load_i32(Int(py=true_addr),n)
-    var scores = _load_f32(Int(py=score_addr),n)
-    var output = _f32_ptr(Int(py=out_addr))
-    with GILReleased(Python()):
-        var result = binary_ranking_host[False](y,scores,n)
-        output.unsafe_store(0,result[0][0])
-    return PythonObject(1)
-
-
-def precision_recall_curve_binding(true_addr: PythonObject, score_addr: PythonObject, precision_addr: PythonObject, recall_addr: PythonObject, threshold_addr: PythonObject, params: PythonObject) raises -> PythonObject:
-    _want(String("precision_recall_curve"),params,1)
-    var n = Int(py=params[0])
-    if n <= 0 or n > 2147483647:
-        raise Error("precision_recall_curve: invalid n")
-    var y = _load_i32(Int(py=true_addr),n)
-    var scores = _load_f32(Int(py=score_addr),n)
-    var precision = _f32_ptr(Int(py=precision_addr))
-    var recall = _f32_ptr(Int(py=recall_addr))
-    var thresholds = _f32_ptr(Int(py=threshold_addr))
-    var m = 0
-    with GILReleased(Python()):
-        m = precision_recall_curve_run(y, scores, n, precision, recall, thresholds)
-    return PythonObject(m)
+# TOMBSTONE: the by-name `roc_auc_score` / `precision_recall_curve` exports (made unnecessary: the ranking door calls CLUSTER_OP_ROC_AUC / CLUSTER_OP_PR_CURVE of the label table) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1a58f2b4b4.
+# Restore: git show 1a58f2b4b4:bindings/_mojolearn_metrics.mojo
 
 
 def log_loss_binding(
@@ -448,10 +413,10 @@ def precision_recall_fscore_binding(
     return PythonObject(written)
 
 
-def kl_divergence_binding(
-    p_addr: PythonObject,
-    q_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `kl_divergence` export (made unnecessary: the door calls CLUSTER_OP_KL_DIVERGENCE of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::kl_divergence`, the float overload (DEVIATIONS 653,
     658). NOT normalized, exactly as theirs.
@@ -505,16 +470,15 @@ def silhouette_binding(
     var n_cols = Int(py=params[1])
     var n_labels = Int(py=params[2])
     var chunk = Int(py=params[3])
-    var x = _load_f32(Int(py=x_addr), n_rows * n_cols)
-    var lab = _load_i32(Int(py=labels_addr), n_rows)
-    var sp = _f32_ptr(Int(py=scores_addr))
-    var scores = List[Float32]()
+    var x = Int(py=x_addr)
+    var labels = Int(py=labels_addr)
+    var scores = Int(py=scores_addr)
     var mean = Float32(0.0)
+    # the body moved to metrics/cluster_entry_device.mojo (lane typed-core-L8 wave 4d): the same
+    # loads, kernel and copy, now also the cluster table's CLUSTER_OP_SILHOUETTE; the loads now run
+    # with the GIL released too
     with GILReleased(Python()):
-        mean = silhouette_host(x, lab, n_rows, n_cols, n_labels, chunk, scores)
-    if n_rows > 0:
-        unsafe_memcpy(dest=sp, src=scores.unsafe_ptr(), count=n_rows)
-    _ = len(scores)
+        mean = metrics_silhouette_device_run(x, labels, n_rows, n_cols, n_labels, chunk, scores)
     return PythonObject(Float64(mean))
 
 
@@ -523,10 +487,10 @@ def silhouette_binding(
 # ===========================================================================
 
 
-def trustworthiness_binding(
-    x_addr: PythonObject,
-    x_embedded_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `trustworthiness` export (made unnecessary: the door calls CLUSTER_OP_TRUSTWORTHINESS of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::trustworthiness_score<float, L2SqrtUnexpanded>`
     (DEVIATION 655).
@@ -652,6 +616,10 @@ def _publish_cluster_ops(module: PythonObject) raises:
     var cluster_api = METRICS_CLUSTER_DEVICE_API.get_or_create_ptr()
     cluster_ops_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(cluster_api[].entries.unsafe_ptr()), metrics_cluster_device_v1)
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
+    # The regression default table's key (core/metrics_entry_table.mojo METRICS_R2_ABI: r2, weighted r2, mse, mae,
+    # rmse; published by the score image this process connects at import, `_metrics_common.py`): the regression
+    # door's UNPACK reads it once per call (lane typed-core-L8 wave 4g; was the by-name entries).
+    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
 
 def build__mojolearn_metrics() -> PythonObject:
@@ -678,7 +646,6 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[accuracy_score_binding]("accuracy_score")
         m.def_function[rand_score_binding]("rand_score")
         m.def_function[adjusted_rand_score_binding]("adjusted_rand_score")
-        m.def_function[entropy_binding]("entropy")
         m.def_function[mutual_info_score_binding]("mutual_info_score")
         m.def_function[fowlkes_mallows_score_binding]("fowlkes_mallows_score")
         m.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
@@ -688,18 +655,11 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[v_measure_score_binding]("v_measure_score")
         m.def_function[homogeneity_completeness_v_measure_binding]("homogeneity_completeness_v_measure")
         m.def_function[r2_score_binding]("r2_score")
-        m.def_function[roc_auc_score_binding]("roc_auc_score")
-        m.def_function[precision_recall_curve_binding]("precision_recall_curve")
         m.def_function[log_loss_binding]("log_loss")
         m.def_function[confusion_matrix_binding]("confusion_matrix")
         m.def_function[precision_recall_fscore_binding]("precision_recall_fscore")
-        m.def_function[regression_error_binding[False, False]]("mean_squared_error")
-        m.def_function[regression_error_binding[True, False]]("mean_absolute_error")
-        m.def_function[regression_error_binding[False, True]]("root_mean_squared_error")
         m.def_function[umap_numeric_mode_binding]("metrics_numeric_mode")
-        m.def_function[kl_divergence_binding]("kl_divergence")
         m.def_function[silhouette_binding]("silhouette")
-        m.def_function[trustworthiness_binding]("trustworthiness")
         m.def_function[metric_slots_binding]("metric_slots")
         m.def_function[metric_slot_create_binding]("metric_slot_create")
         var published_module = m.finalize()

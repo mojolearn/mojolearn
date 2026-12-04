@@ -618,6 +618,19 @@ def xseq_run_rnn_layout_dirs(ints: List[Int], dirs: Int, params_size: Int) raise
     return network.n_params()
 
 
+def xseq_run_rnn_param_count_dirs(cell: Int, d: Int, hidden: Int, layers: Int, outputs: Int, dirs: Int) -> Int:
+    """The parameter count of the layout with `dirs` directions (sequence/recurrent.mojo Net; moved from the door's
+    `_bidi_count`, one body for the door and the member)."""
+    var g = xseq_run_rnn_gates(cell)
+    if dirs != 2:
+        return xseq_run_rnn_param_count(g, d, hidden, layers, outputs)
+    var total = 0
+    for l in range(layers):  # driver-loop: over recurrent layers of the parameter layout
+        var din = d if l == 0 else 2 * hidden
+        total += 2 * (g * hidden * din + g * hidden * hidden + 2 * g * hidden)
+    return total + outputs * 2 * hidden + outputs
+
+
 def xseq_run_rnn_predict_options(entry: XseqNeuralEntry, req: XseqRnnPredictRequest, x: Int, params: Int,
                                  out_words: Int, seq: Int, lengths: Int, o: XseqRnnPredictOptions) raises:
     """RNN_PREDICT in its options form (sequence/ops_impl.mojo RNN_PREDICT_OPTION_INTS). Final states asked

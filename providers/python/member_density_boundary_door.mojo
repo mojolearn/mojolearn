@@ -81,7 +81,7 @@ from core.cluster_member_words import member_words_append_text
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE,
-    MEMBER_F64, MEMBER_I32, member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_TESTED,
+    MEMBER_F64, MEMBER_I32, member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_ROWS_TESTED,
 )
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 
@@ -541,7 +541,7 @@ def dbscan_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
     try:
         call.x = MemberMatrix(x_address, n, d)
         # The X check above is the old door's, in its place: the member skips its own.
-        call.flags = MEMBER_X_TESTED
+        call.flags = MEMBER_X_ROWS_TESTED
         if weights_source is not None:
             call.weights = MemberMatrix(weight_address, n, 1)
         with GILReleased(py):

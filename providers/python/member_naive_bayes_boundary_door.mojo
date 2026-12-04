@@ -42,7 +42,7 @@ from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_classify_prog_door import cls_selection, cls_image_plan, f32_array, f32_input
 from bindings.prep_classify_common_door import (
     cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, float_list, check_priors,
-    gnb_refuse, nb_alpha, IDN_CLASS_ONEPASS, IDN_NB_ONEPASS,
+    gnb_refuse, nb_alpha, IDN_CLASS_ONEPASS, IDN_NB_ONEPASS, IDN_NB_CSR, IDN_NB_CSR_DENSE,
 )
 from bindings.x_prep_native_owner_run import xprep_r3
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
@@ -55,7 +55,7 @@ from core.naive_bayes_member import (
     NB_BLOCK_CLASS_COUNT, NB_BLOCK_CLASS_PRIOR, NB_BLOCK_RAW_VAR, NB_BLOCK_LOG_PROB, NB_BLOCK_LOG_PRIOR,
     NB_BLOCK_FEATURE_COUNT, NB_BLOCK_W, NB_BLOCK_BIAS,
     NB_ROUTE_OUT, NB_ROUTE_SCRATCH, NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE, NB_ROUTE_TAKE_ROWS, NB_ROUTE_PROBA64,
-    NB_ROUTE_CLASS_ONEPASS, NB_ROUTE_NB_ONEPASS, naive_bayes_kind_published,
+    NB_ROUTE_CLASS_ONEPASS, NB_ROUTE_NB_ONEPASS, NB_ROUTE_CSR, NB_ROUTE_CSR_DENSE, naive_bayes_kind_published,
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
@@ -86,8 +86,20 @@ def _route(model: PythonObject, mode: PythonObject, context: PythonObject,
         flags |= NB_ROUTE_PROBA64
     if (idn_fam(mode, context) & IDN_CLASS_ONEPASS) != 0:
         flags |= NB_ROUTE_CLASS_ONEPASS
-    if (idn_int(mode, context) & IDN_NB_ONEPASS) != 0:
+    var idn_words = idn_int(mode, context)
+    if (idn_words & IDN_NB_ONEPASS) != 0:
         flags |= NB_ROUTE_NB_ONEPASS
+    # The CSR route of MultinomialNB / ComplementNB (the door's
+    # `_csr_route_ready` and `csr_dense_x` probes, read once per route here,
+    # per sparse call there): IDENTICAL from the same idn_int word, FAST one
+    # entry lookup.
+    if String(mode) == "identical":
+        if (idn_words & IDN_NB_CSR) != 0:
+            flags |= NB_ROUTE_CSR
+        if (idn_words & IDN_NB_CSR_DENSE) != 0:
+            flags |= NB_ROUTE_CSR_DENSE
+    elif String(mode) == "fast" and cls_entry(mode, "x_prep_nb_csr_fit", context) is not None:
+        flags |= NB_ROUTE_CSR
     # The image words of the transport entry: the member table key the
     # x_prep images publish this family under.
     var vendor = entry_ref_vendor(image.key)
@@ -98,6 +110,14 @@ def _route(model: PythonObject, mode: PythonObject, context: PythonObject,
     route.flags = flags
     owner.plan.route = route
     owner.pins = entries
+
+
+def naive_bayes_member_route(model: PythonObject, mode: PythonObject, context: PythonObject,
+    mut owner: MemberOwner) raises:
+    """`_route` for a caller that holds its own words: the public GaussianNB
+    door (providers/python/gnb_member_public_door.mojo), whose queries select
+    the image of the fitted `numeric_mode_` and whose fit the requested one."""
+    _route(model, mode, context, owner)
 
 
 def _kind_name(kind: Int) -> String:

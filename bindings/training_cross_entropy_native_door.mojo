@@ -4,7 +4,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type, py_get, py_fields
+from bindings.py_balanced import py_type, py_fields
 from bindings.optimizer_admission_door import opt_value, opt_numpy
 from bindings.optimizer_public_door import tensor_view, new_array, refuse_kwargs
 from bindings.tensor_view import TensorView, base_format
@@ -17,6 +17,8 @@ from bindings.native_numpy_metadata_pack import native_numpy_type
 from bindings.sequence_dtype_native_door import sequence_dtype_classes, sequence_dtype_instance, sequence_dtype_create
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.py_balanced import py_item
+from bindings.optimizer_descriptor_boundary_door import training_primitive_call, training_optimizer_call, PRIM_CE_LOSS
+from training.optimizer_native_api import OPT_NATIVE_CE_LOSS_DEV
 
 
 def loss_buffer_dtype(value: PythonObject, context: PythonObject) raises:
@@ -100,7 +102,6 @@ def training_cross_entropy(values: PythonObject, entries: PythonObject, context:
         var nk = optimizer_keys()
         var device = py_type(logits) is py_item(context, nk[].k_device_class)
         var native = entries
-        var entry = py_item(entries, nk[].k_ce_loss)
         var fields = Python.dict()
         var shape = List[Int]()
         var view = TensorView()
@@ -114,9 +115,6 @@ def training_cross_entropy(values: PythonObject, entries: PythonObject, context:
             shape = device_shape(py_item(fields, nk[].k_shape), context)
             if shape_count(shape) != Int(py=py_item(fields, nk[].k_size)):
                 raise Error("ValueError: cross_entropy device shape does not match its stored element count")
-            entry = py_get(native, nk[].k_ce_loss_dev)
-            if entry is None:
-                raise Error("RuntimeError: this build has no native device cross_entropy entry")
         else:
             loss_buffer_dtype(logits, context)
             if not tensor_view(logits, view, buffer_pins):
@@ -133,8 +131,6 @@ def training_cross_entropy(values: PythonObject, entries: PythonObject, context:
                 raise Error("ValueError: cross_entropy logits must be nonempty")
         if len(shape) != 2:
             raise Error("ValueError: cross_entropy logits must be 2-D (N,V)")
-        if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-            raise Error("TypeError: cross_entropy requires its connected compiled entry")
         var rows = shape[0]
         var vocab = shape[1]
         var targets = loss_targets(values[1], device, context, buffer_pins)
@@ -163,19 +159,30 @@ def training_cross_entropy(values: PythonObject, entries: PythonObject, context:
             gradient = new_array([1], "<f4")
         var ignored = training_scalar_number(values[2], nk[].k_cross_entropy, context, True)
         var divisor = training_scalar_number(PythonObject(0) if values[5] is None else values[5], nk[].k_cross_entropy, context, True)
-        var params = Python.list(rows, vocab, ignored, reduction, divisor, 1 if want_grad else 0)
+        # lane typed-core-L8 wave 4f: the typed tables (the host route PRIM_CE_LOSS of the primitive table, the device
+        # route OPT_NATIVE_CE_LOSS_DEV of the optimizer table), GIL released; was the by-name `ce_loss` /
+        # `ce_loss_dev` entry, its compiled-type check and a Python list of the seven words (read back by the entry).
+        var ints: List[Int] = [rows, vocab, Int(py=ignored), reduction, Int(py=divisor), 1 if want_grad else 0]
         if device:
             smoothing = training_scalar_float(values[4], nk[].k_cross_entropy, context)
-        py_call(params.append, smoothing)
+        var floats: List[Float64] = [Float64(py=smoothing)]
+        var loss_address = Int(py=loss._addr)
+        var rows_address = Int(py=row_address)
+        var targets_address = Int(py=targets[1])
         var keep = List[List[Float32]]()
         if device:
             var output_handle = py_item(fields, nk[].k_h) if not gradient else py_item(py_fields(gradient.value()), nk[].k_h)
-            _ = py_call(entry, loss._addr, row_address, targets[1], Python.list(output_handle, py_item(fields, nk[].k_h)), params)
+            ints.append(Int(py=output_handle))
+            ints.append(Int(py=py_item(fields, nk[].k_h)))
+            _ = training_optimizer_call(entries, OPT_NATIVE_CE_LOSS_DEV, [loss_address, rows_address, targets_address],
+                                        ints, floats)
         else:
             var address = 0
             with GILReleased(Python()):
                 address = optimizer_contiguous_address(view, keep)
-            _ = py_call(entry, loss._addr, row_address, gradient.value()._addr, address, targets[1], params)
+            _ = training_primitive_call(entries, PRIM_CE_LOSS,
+                                        [loss_address, rows_address, Int(py=gradient.value()._addr), address,
+                                         targets_address], ints, floats)
         var result = PythonObject(None)
         if reduction == 0:
             result = row_loss

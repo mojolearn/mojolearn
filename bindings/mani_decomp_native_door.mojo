@@ -245,71 +245,9 @@ def _cmds_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
 
 
 # ---------------------------------------------------------------- MDS
-def _mds_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`MDS.fit_transform(X, init=init)`; returns embedding_. args = (decomp
-    binding, default-mode binding, X, init)."""
-    classical_connect_numpy(context)
-    var bt = builtin_types()
-    var fields = settings.values
-    var mode = settings.mode
-    var run = MRun()
-    var nk = mani_keys()
-    try:
-        var k = _mani_kit(run, mode, args[0], context)
-        var m = _mani_x(run, k, x)
-        var plan = MdsPlan()
-        var spec = _mani_metric(mani_field(fields, nk[].k_metric, "metric"), mani_field(fields, nk[].k_metric_params, "metric_params"), "MDS", context)
-        plan.metric = spec[0]
-        plan.pw = spec[1]
-        var dis = -1
-        with GILReleased(Python()):
-            dis = mds_dissimilarity_run(run, k, m, plan)
-        plan.metric_mds = _mani_truth(mani_field(fields, nk[].k_metric_mds, "metric_mds"), context)
-        var normalized = mani_field(fields, nk[].k_normalized_stress, "normalized_stress")
-        plan.norm = (normalized is PythonObject(True)) or (_mani_eq(normalized, "auto", context) and not plan.metric_mds)
-        plan.nc = _mani_int(mani_field(fields, nk[].k_n_components, "n_components"), context)
-        var seed = _mani_seed(mani_field(fields, nk[].k_random_state, "random_state"))
-        var init_arg = args[3]
-        var init = mani_field(fields, nk[].k_init, "init")
-        # the admitted `init` array's storage stays pinned (`init_pin`) through the RUN
-        var init_pin = ArrayPin()
-        var init_meta = Optional[ArrayMetadata]()
-        if not (init_arg is None):
-            init_meta = Optional(admit_family_meta(init_arg, 2, "init", context, init_pin, True))
-            plan.init = MDS_INIT_ARRAY
-            plan.init_address = init_meta.value().source.addr
-            plan.init_rows = init_meta.value().source.rows
-            plan.init_cols = init_meta.value().source.cols
-            plan.init_ndim = len(init_meta.value().shape)
-        elif _mani_eq(init, "classical_mds", context):
-            plan.init = MDS_INIT_CLASSICAL
-        elif _mani_eq(init, "random", context):
-            plan.init = MDS_INIT_RANDOM
-            plan.restarts = _mani_int(mani_field(fields, nk[].k_n_init, "n_init"), context)
-            plan.seed = mk_seed_word(seed)
-        else:
-            raise Error("init must be 'random', 'classical_mds' or an array")
-        plan.max_iter = _mani_int(mani_field(fields, nk[].k_max_iter, "max_iter"), context)
-        plan.eps = _mani_float(mani_field(fields, nk[].k_eps, "eps"), context)
-        var got = Tuple[Int, Float64, Int](-1, 0.0, 0)
-        with GILReleased(Python()):
-            got = mds_fit_run(run, k, dis, plan)
-        _ = init_meta^
-        _ = init_pin^  # the door's pin held the init storage through the RUN above
-        _ = x  # the admitted X stays alive through the RUNs above
-        # PACK
-        var dissimilarity = mk_out2(run, dis, context)
-        var embedding = mk_out2(run, got[0], context)
-        py_setitem(settings.fields, nk[].k_numeric_mode_, mode)
-        py_setitem(settings.fields, nk[].k_dissimilarity_matrix_, dissimilarity)
-        py_setitem(settings.fields, nk[].k__norm, PythonObject(plan.norm))
-        py_setitem(settings.fields, nk[].k_stress_, py_call(bt[].t_float, PythonObject(got[1])))
-        py_setitem(settings.fields, nk[].k_n_iter_, PythonObject(got[2]))
-        py_setitem(settings.fields, nk[].k_embedding_, embedding)
-        py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(run.c(m)))
-        return embedding
-    finally:
-        mk_finish(run, context)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `_mds_fit` is gone: MDS fit / fit_transform are `mds_public_fit`
+# over the decomposition member (providers/python/member_xdecomp_boundary_door.mojo), dispatched by
+# bindings/manifold_native_pack.mojo; recoverable at 2852b90f30.
 
 
 # ---------------------------------------------------------------- Isomap
@@ -534,91 +472,10 @@ def mani_lle_plan(fields: PythonObject, context: PythonObject) raises -> LlePlan
     return plan^
 
 
-def _lle_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`LocallyLinearEmbedding.fit(X)`; returns embedding_."""
-    classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
-    var fields = settings.values
-    var mode = settings.mode
-    var nk = mani_keys()
-    # The plan words are read before X is admitted (one plan function for the
-    # door and the member admit, lane ma-pub-transform round 9).
-    var plan = mani_lle_plan(fields, context)
-    var run = MRun()
-    try:
-        var k = _mani_kit(run, mode, args[0], context)
-        var hk = mk_image(run, String(settings.default_mode), args[1], context)
-        var m = _mani_x(run, k, x)
-        var n = run.r(m)
-        var nn = plan.nn
-        var nc = plan.nc
-        if nn >= n:
-            raise Error("Expected n_neighbors < n_samples, but n_samples = " + String(n) + ", n_neighbors = "
-                        + String(nn))
-        if plan.method == LLE_HESSIAN and nn <= nc + nc * (nc + 1) // 2:
-            raise Error("for method='hessian', n_neighbors must be greater than "
-                        + "[n_components * (n_components + 3) / 2]")
-        if plan.method == LLE_MODIFIED and nn < nc:
-            raise Error("modified LLE requires n_neighbors >= n_components")
-        var fit = LleFit()
-        with GILReleased(Python()):
-            fit = lle_fit_run(run, k, hk, m, plan)
-        _ = x  # the admitted X stays alive through the RUNs above
-        if fit.refusal == 1:
-            raise Error("RuntimeError: LocallyLinearEmbedding: the shift-invert subspace iteration did not settle in "
-                        + String(plan.max_iter) + " iterations (last subspace change "
-                        + String(py=py_call(b.format, PythonObject(fit.change), PythonObject(".3g")))
-                        + "); pass eigen_solver='dense' for the full SVD. "
-                        + "An unconverged embedding is not returned as if it were one.")
-        if fit.refusal == 2:
-            var norms = Python.list()
-            for i in range(len(fit.norms)):  # driver-loop: over (components: the refusal lists each column's squared norm): bounded by n_components
-                _ = py_call(norms.append, PythonObject(fit.norms[i]))
-            raise Error("RuntimeError: LocallyLinearEmbedding: the shift-invert subspace iteration returned columns of "
-                        + "squared norm " + family_repr(norms) + " (not unit); pass eigen_solver='dense' for the full SVD.")
-        # PACK
-        var embedding = mk_out2(run, fit.em, context)
-        var em = mk_owner(run, fit.em)
-        var fit_x = mk_owner(run, m)
-        py_setitem(settings.fields, nk[].k_numeric_mode_, mode)
-        py_setitem(settings.fields, nk[].k_embedding_m_, em)
-        py_setitem(settings.fields, nk[].k_embedding_, embedding)
-        py_setitem(settings.fields, nk[].k_reconstruction_error_, PythonObject(fit.reconstruction_error))
-        py_setitem(settings.fields, nk[].k__fit_X, fit_x)
-        py_setitem(settings.fields, nk[].k__knn, PythonObject(nn))
-        py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(run.c(m)))
-        return embedding
-    finally:
-        mk_finish(run, context)
-
-
-def _lle_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`LocallyLinearEmbedding.transform(X)`."""
-    _mani_check(model, settings.values, "embedding_m_")
-    classical_connect_numpy(context)
-    var bt = builtin_types()
-    var fields = settings.values
-    var run = MRun()
-    var nk = mani_keys()
-    try:
-        var k = _mani_kit(run, settings.mode, args[0], context)
-        var q = _mani_x(run, k, x)
-        var fit_x_owner = mani_field(fields, nk[].k__fit_X, "_fit_X")
-        var em_owner = mani_field(fields, nk[].k_embedding_m_, "embedding_m_")
-        var fit_x = mk_fitted(run, fit_x_owner, "_fit_X")
-        var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
-        var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
-        var em = mk_fitted(run, em_owner, "embedding_m_")
-        var out = -1
-        with GILReleased(Python()):
-            out = lle_transform_run(run, k, q, fit_x, em, nn, reg)
-        _ = x  # the admitted X stays alive through the RUNs above
-        var result = mk_out2(run, out, context)
-        mk_keep(run, fit_x, fit_x_owner)
-        mk_keep(run, em, em_owner)
-        return result
-    finally:
-        mk_finish(run, context)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `_lle_fit` and `_lle_transform` are gone: LocallyLinearEmbedding
+# fit / fit_transform / transform are `lle_public_fit` / `lle_public_transform` over the decomposition member
+# (providers/python/member_xdecomp_boundary_door.mojo), dispatched by bindings/manifold_native_pack.mojo;
+# recoverable at 302806a6dd.
 
 
 def _mani_arguments(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
@@ -676,11 +533,6 @@ def mani_decomp_operation(model: PythonObject, settings: ManifoldSettings, opera
         return model
     if operation == MANI_OPN_FAMILY_MANI_CMDS_FIT_TRANSFORM:
         return _cmds_fit(model, settings, args, x.value(), context)
-    if operation == MANI_OPN_FAMILY_MANI_MDS_FIT:
-        _ = _mds_fit(model, settings, args, x.value(), context)
-        return model
-    if operation == MANI_OPN_FAMILY_MANI_MDS_FIT_TRANSFORM:
-        return _mds_fit(model, settings, args, x.value(), context)
     if operation == MANI_OPN_FAMILY_MANI_ISO_FIT:
         _ = _iso_fit(model, settings, args, x.value(), context)
         return model
@@ -690,12 +542,5 @@ def mani_decomp_operation(model: PythonObject, settings: ManifoldSettings, opera
         return _iso_transform(model, settings, args, x.value(), context)
     if operation == MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR:
         return _iso_reconstruction_error(model, settings, args, context)
-    if operation == MANI_OPN_FAMILY_MANI_LLE_FIT:
-        _ = _lle_fit(model, settings, args, x.value(), context)
-        return model
-    if operation == MANI_OPN_FAMILY_MANI_LLE_FIT_TRANSFORM:
-        return _lle_fit(model, settings, args, x.value(), context)
-    if operation == MANI_OPN_FAMILY_MANI_LLE_TRANSFORM:
-        return _lle_transform(model, settings, args, x.value(), context)
     # Unreachable from the entry (an unknown name is refused there by name).
     raise Error("RuntimeError: unknown manifold operation code " + String(operation))
