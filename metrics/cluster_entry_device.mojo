@@ -10,18 +10,20 @@ process-lifetime context) so the table entry and the binding's Python
 exports run ONE body. Called with the GIL released; no Python.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.hostptr import read_i32
+from std.memory import unsafe_memcpy
+from core.hostptr import read_i32, read_f32, f32_ptr
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
-    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
+    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
     ClusterWordPtr, ClusterFloatPtr, cluster_ops_check_spans,
 )
 from metrics.estimator import (
     adjusted_rand_score_host, completeness_score_host, fowlkes_mallows_score_host, homogeneity_score_host,
     mutual_info_score_host, rand_score_host, v_measure_score_host, homogeneity_completeness_v_measure_host,
+    silhouette_host,
 )
 
 
@@ -67,6 +69,24 @@ def metrics_cluster_device_run(operation: Int, yt_addr: Int, yp_addr: Int, n: In
     raise Error("metrics cluster ops: unknown operation " + String(operation))
 
 
+def metrics_silhouette_device_run(x_addr: Int, labels_addr: Int, n_rows: Int, n_cols: Int, n_labels: Int,
+                                  chunk: Int, scores_addr: Int) raises -> Float32:
+    """The body of bindings/_mojolearn_metrics.mojo's `silhouette` export
+    (moved here unchanged, lane typed-core-L8 wave 4d; the export and the
+    table entry's CLUSTER_OP_SILHOUETTE run it): X and the codes copied once,
+    `silhouette_host`, the n_rows coefficients copied to `scores_addr`; the
+    mean. Called with the GIL released; no Python."""
+    var x = read_f32(x_addr, max(0, n_rows * n_cols))  # `_load_f32`
+    var lab = read_i32(labels_addr, max(0, n_rows))  # `_load_i32`
+    var sp = f32_ptr(scores_addr)
+    var scores = List[Float32]()
+    var mean = silhouette_host(x, lab, n_rows, n_cols, n_labels, chunk, scores)
+    if n_rows > 0:
+        unsafe_memcpy(dest=sp, src=scores.unsafe_ptr(), count=n_rows)
+    _ = len(scores)
+    return mean
+
+
 def metrics_cluster_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -75,6 +95,11 @@ def metrics_cluster_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         var p = ClusterWordPtr(unsafe_from_address=pp)
         var f = ClusterFloatPtr(unsafe_from_address=ff)
         var r = ClusterWordPtr(unsafe_from_address=result)
+        if operation == CLUSTER_OP_SILHOUETTE:
+            var mean = metrics_silhouette_device_run(a[0], a[1], p[0], p[1], p[2], p[3], a[2])
+            ClusterFloatPtr(unsafe_from_address=a[3])[] = Float64(mean)
+            r[] = 1
+            return 0
         r[] = metrics_cluster_device_run(operation, a[0], a[1], p[0], p[1], p[2], f[0],
                                          ClusterFloatPtr(unsafe_from_address=a[2]))
         return 0

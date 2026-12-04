@@ -37,7 +37,7 @@ from core.entry_table import EntryRef
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
-    cluster_ops_entry, cluster_pair_run, cluster_hcv_run,
+    cluster_ops_entry, cluster_pair_run, cluster_hcv_run, cluster_silhouette_run,
 )
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
@@ -307,8 +307,17 @@ def _silhouette(args: PythonObject, caller: String, context: PythonObject) raise
         var outs: List[Int] = [Int(py=classical_address(scores))]
         mean = _as_float(mc_slots_call(args[0], MS_SILHOUETTE, addrs, slots, ints, List[Float64](), outs, state))
     else:
-        mean = _as_float(family_call(mc_entry(args[0], "silhouette"), classical_address(x), classical_address(mapped),
-                                     classical_address(scores), _params(rows, cols, k, chunk)))
+        # UNPACK -> the cluster table's CLUSTER_OP_SILHOUETTE (core/metrics_cluster_table.mojo
+        # `cluster_silhouette_run`, the image's one body) with the GIL released -> PACK (lane
+        # typed-core-L8 wave 4d; was the binding's by-name `silhouette` export with a params list)
+        var entry = _cluster_entry(args[0])
+        var xa = Int(py=classical_address(x))
+        var ma = Int(py=classical_address(mapped))
+        var sa = Int(py=classical_address(scores))
+        var value = Float64(0.0)
+        with GILReleased(Python()):
+            value = cluster_silhouette_run(entry, xa, ma, rows, cols, k, chunk, sa)
+        mean = PythonObject(value)
     _ = x  # keep the Python object alive through the native call above
     _ = scores  # keep the Python object alive through the native call above
     _ = mapped  # keep the Python object alive through the native call above

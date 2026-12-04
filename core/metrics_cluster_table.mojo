@@ -25,6 +25,14 @@ Request layout of every operation (a: addresses, p: Int words, f: Float64):
                                                  labels; the range words unread)
   f [beta]                                       (v_measure / hcv; unread otherwise)
 The entry answers the number of float64 words it wrote. No Python.
+
+CLUSTER_OP_SILHOUETTE (lane typed-core-L8, wave 4d: silhouette_score and
+silhouette_samples' host-input route; the body of the binding's
+`silhouette` export, which now calls it too) has its own layout:
+  a [X (rows x cols float32, row-major), labels (rows int32 codes in [0, k)),
+     scores out (rows float32), mean out (one float64)]
+  p [rows, cols, k, chunk]
+  f [unread]
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
@@ -40,7 +48,8 @@ comptime CLUSTER_OP_COMPLETENESS = 4
 comptime CLUSTER_OP_V_MEASURE = 5
 comptime CLUSTER_OP_FOWLKES_MALLOWS = 6
 comptime CLUSTER_OP_HCV = 7
-comptime CLUSTER_OPERATION_COUNT = 8
+comptime CLUSTER_OP_SILHOUETTE = 8
+comptime CLUSTER_OPERATION_COUNT = 9
 
 comptime ClusterWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime ClusterFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -54,7 +63,8 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         raise Error("metrics cluster ops: null result word")
     if operation < 0 or operation >= CLUSTER_OPERATION_COUNT:
         raise Error("metrics cluster ops: unknown operation " + String(operation))
-    if na != 3 or np != 3 or nf != 1 or not aa or not pp or not ff:
+    var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
+    if na != spans or np != spans or nf != 1 or not aa or not pp or not ff:
         raise Error("metrics cluster ops: request spans differ from operation " + String(operation))
 
 
@@ -177,3 +187,19 @@ def cluster_hcv_run(entry: EntryRef, truth: Int, pred: Int, n: Int, beta: Float6
     _ = cluster_ops_call(entry, CLUSTER_OP_HCV, base, base + 4 * n, n, 0, k - 1, beta, Int(out.unsafe_ptr()))
     _ = len(codes)
     return (out[0], out[1], out[2])
+
+
+def cluster_silhouette_run(entry: EntryRef, x: Int, codes: Int, rows: Int, cols: Int, k: Int, chunk: Int,
+                           scores: Int) raises -> Float64:
+    """THE TYPED RUN of silhouette (CLUSTER_OP_SILHOUETTE): the image's body
+    over a host X (rows x cols float32) and its class codes in [0, k) the
+    caller keeps alive; the rows' float32 coefficients at `scores`, their
+    mean returned (the binding's `silhouette` export, one call)."""
+    var mean: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 4] = [x, codes, scores, Int(mean.unsafe_ptr())]
+    var p: Array[Int, 4] = [rows, cols, k, chunk]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_SILHOUETTE, a, p, f)
+    var value = mean[0]
+    _ = mean
+    return value

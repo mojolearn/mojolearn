@@ -77,7 +77,7 @@ from core.hostptr import f32_ptr, read_f32, read_i32
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import i32_ptr
 from metrics.mojolearn_metrics_host_run import (
-    homogeneity_completeness_v_measure_run, silhouette_run, precision_recall_curve_run, confusion_matrix_run,
+    homogeneity_completeness_v_measure_run, precision_recall_curve_run, confusion_matrix_run,
 )
 # lane metrics-split-1 (2026-11-28): the CPU R^2 table (`publish_metrics_r2_host`) is published by the
 # score host binding (bindings/_mojolearn_score_host.mojo) alone; the four R^2 and accuracy entries are one
@@ -86,7 +86,9 @@ from bindings.score_entries_host_pack import (
     accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
 )
 from bindings.py_balanced import py_setattr
-from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_run, metrics_cluster_host_v1
+from metrics.host.cluster_entry_host import (
+    METRICS_CLUSTER_HOST_API, metrics_cluster_host_run, metrics_cluster_host_v1, metrics_silhouette_host_run,
+)
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
@@ -347,12 +349,15 @@ def silhouette_binding(
     var n_cols = _index(params[1])
     var n_labels = _index(params[2])
     var chunk = _index(params[3])
-    var x = read_f32(_index(x_addr), n_rows * n_cols)
-    var lab = read_i32(_index(labels_addr), n_rows)
-    var sp = f32_ptr(_index(scores_addr))
+    var x = _index(x_addr)
+    var labels = _index(labels_addr)
+    var scores = _index(scores_addr)
     var mean = Float32(0.0)
+    # the body moved to metrics/host/cluster_entry_host.mojo (lane typed-core-L8 wave 4d): the same
+    # loads and kernel, now also the cluster table's CLUSTER_OP_SILHOUETTE; the loads now run with
+    # the GIL released too
     with GILReleased(Python()):
-        mean = silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, sp)
+        mean = metrics_silhouette_host_run(x, labels, n_rows, n_cols, n_labels, chunk, scores)
     return PythonObject(Float64(mean))
 
 

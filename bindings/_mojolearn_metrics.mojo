@@ -75,7 +75,9 @@ from bindings.score_entries_pack import (
 from std.memory import unsafe_memcpy
 from core.neighbors_entry_table import neighbors_vendor_word
 from bindings.py_balanced import py_setattr
-from metrics.cluster_entry_device import METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1
+from metrics.cluster_entry_device import (
+    METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1, metrics_silhouette_device_run,
+)
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
@@ -94,7 +96,6 @@ from metrics.estimator import (
     binary_ranking_host,
     precision_recall_fscore_host,
     rand_score_host,
-    silhouette_host,
     trustworthiness_host,
     v_measure_score_host,
     homogeneity_completeness_v_measure_host,
@@ -505,16 +506,15 @@ def silhouette_binding(
     var n_cols = Int(py=params[1])
     var n_labels = Int(py=params[2])
     var chunk = Int(py=params[3])
-    var x = _load_f32(Int(py=x_addr), n_rows * n_cols)
-    var lab = _load_i32(Int(py=labels_addr), n_rows)
-    var sp = _f32_ptr(Int(py=scores_addr))
-    var scores = List[Float32]()
+    var x = Int(py=x_addr)
+    var labels = Int(py=labels_addr)
+    var scores = Int(py=scores_addr)
     var mean = Float32(0.0)
+    # the body moved to metrics/cluster_entry_device.mojo (lane typed-core-L8 wave 4d): the same
+    # loads, kernel and copy, now also the cluster table's CLUSTER_OP_SILHOUETTE; the loads now run
+    # with the GIL released too
     with GILReleased(Python()):
-        mean = silhouette_host(x, lab, n_rows, n_cols, n_labels, chunk, scores)
-    if n_rows > 0:
-        unsafe_memcpy(dest=sp, src=scores.unsafe_ptr(), count=n_rows)
-    _ = len(scores)
+        mean = metrics_silhouette_device_run(x, labels, n_rows, n_cols, n_labels, chunk, scores)
     return PythonObject(Float64(mean))
 
 
