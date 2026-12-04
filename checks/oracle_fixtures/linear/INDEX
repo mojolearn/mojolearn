@@ -9,6 +9,8 @@ Lars.oracle
 Lasso.oracle
 LassoCV.oracle
 LassoLars.oracle
+LogisticRegression.oracle
+LogisticRegressionCV.oracle
 PassiveAggressiveClassifier.oracle
 PassiveAggressiveRegressor.oracle
 Perceptron.oracle

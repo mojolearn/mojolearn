@@ -5,7 +5,9 @@
 `PoissonRegressor`, `GammaRegressor`, `TweedieRegressor`, `HuberRegressor`, `BayesianRidge`, `ARDRegression`,
 `Lars`, `LassoLars`, `QuantileRegressor`, `IsotonicRegression`, the SGD family (`SGDRegressor`, `SGDClassifier`,
 `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `SGDOneClassSVM`), `RidgeClassifier`,
-`RidgeCV`, `Lasso`, `ElasticNet`, `LassoCV` and `ElasticNetCV` each have one file under
+`RidgeCV`, `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, `LogisticRegressionCV` and
+`LogisticRegression` (op QN: the door's QN
+request on the host QN entry, glm/host/logistic_native_host.mojo `qn_host_native_v1`) each have one file under
 checks/oracle_fixtures/linear/ (written once, offline, by tools/oracle/gen_linear.py from scikit-learn; the file
 names the reference and its version). A case holds the door's request: the fit route (`op`), the rows (`items`), the
 features (word D), the int words IP_* and float words FP_* in the order the door lists them
@@ -29,14 +31,17 @@ from checks.native_tests.oracle_fixture import (
 )
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, ALGO_ISOTONIC, ALGO_SGD, ALGO_RIDGE,
-    ALGO_ENETCV, XlFitSizes, xl_fit_sizes, xl_sgd_sizes, xl_ridge_class_sizes, xl_ridge_cv_sizes, xl_enetcv_sizes,
+    ALGO_ENETCV, ALGO_LOGCV, XlFitSizes, xl_fit_sizes, xl_sgd_sizes, xl_ridge_class_sizes, xl_ridge_cv_sizes,
+    xl_enetcv_sizes, xl_logcv_sizes,
 )
 from core.solver_entry_table import solver_cd_fit_call
 from solver.ops_entry_host import solver_ops_host_v1
+from core.logistic_native_api import QnFitRequest, QnNativeDriver
+from glm.host.logistic_native_host import qn_host_native_v1
 from x_linear.x_linear_host_impl import x_linear_fit_host
 
 #: One file per public estimator of the family.
-comptime LINEAR_ORACLE_FILES = 22
+comptime LINEAR_ORACLE_FILES = 24
 
 
 def _algo(op: String) raises -> Int:
@@ -60,6 +65,8 @@ def _algo(op: String) raises -> Int:
         return ALGO_RIDGE
     if op == "ENETCV":
         return ALGO_ENETCV
+    if op == "LOGCV":
+        return ALGO_LOGCV
     raise Error("unknown linear fit route " + op)
 
 
@@ -73,6 +80,8 @@ def _sizes(c: OracleCase, algo: Int, n: Int, d: Int) -> XlFitSizes:
         return xl_ridge_cv_sizes(n, d, c.word("IP_GRID", 1))
     if algo == ALGO_ENETCV:
         return xl_enetcv_sizes(d, c.word("GRID", 1), c.word("FOLDS", 5), c.word("L1S", 1))
+    if algo == ALGO_LOGCV:
+        return xl_logcv_sizes(n, d, c.word("KP", 1), c.word("FOLDS", 5), c.word("NCS", 1))
     return xl_fit_sizes(algo, n, d, c.word("FIT_INTERCEPT", 1) != 0)
 
 
@@ -101,10 +110,45 @@ def _cd(c: OracleCase) raises -> List[Float32]:
     return coef^
 
 
+def _qn(c: OracleCase) raises -> List[Float32]:
+    """LogisticRegression: the door's QN request (bindings/logistic_native_door.mojo: l2 = 1 / C through
+    core/logistic_config.mojo `logistic_strength_plan`, tol and tol / 100, lbfgs_memory 5, penalty_normalized) on the
+    host QN entry; the weight words [coef feature-major, targets inner | intercepts]."""
+    var n = c.items
+    var d = c.word("D", 1)
+    var t = c.word("TARGETS", 1)
+    var intercept = c.word("INTERCEPT", 1) != 0
+    var x = c.ins[0].words.copy()
+    var y = c.ins[1].words.copy()
+    var sw = List[Float32]()
+    var sw_addr = 0
+    if c.word("SW", 0) != 0:
+        sw = c.ins[2].words.copy()
+        sw_addr = Int(sw.unsafe_ptr())
+    var w = List[Float32](length=t * (d + (1 if intercept else 0)), fill=Float32(0))
+    var info = List[Float32](length=4, fill=Float32(0))
+    var status = List[Int32](length=1, fill=Int32(0))
+    var request = QnFitRequest(Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(w.unsafe_ptr()), Int(info.unsafe_ptr()),
+                               sw_addr, Int(status.unsafe_ptr()), n, d, c.word("CLASSES", 2), c.word("MAX_ITER", 100),
+                               c.word("LS_MAX", 50), c.word("MEMORY", 5), intercept, c.word("NORMALIZED", 1) != 0,
+                               c.word("LOSS", 0), c.real("L1", 0.0), c.real("L2", 1.0), c.real("GTOL", 1e-4),
+                               c.real("CTOL", 1e-6), 0.0)
+    _ = QnNativeDriver(qn_host_native_v1).fit(request)
+    if status[0] != 0:
+        raise Error("QN fit: non-finite status " + String(status[0]))
+    _ = len(x)
+    _ = len(y)
+    _ = len(sw)
+    _ = len(info)
+    return w^
+
+
 def _fit(c: OracleCase) raises -> List[Float32]:
     """The case's request on the host fit entry; the result words."""
     if c.op == "CD":
         return _cd(c)
+    if c.op == "QN":
+        return _qn(c)
     var algo = _algo(c.op)
     var n = c.items
     var d = c.word("D", 1)

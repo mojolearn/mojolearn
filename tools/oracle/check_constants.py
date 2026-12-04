@@ -126,7 +126,8 @@ def check_ensemble():
             checked += 1
             if have.get(name) != code or native.get(name) != code:
                 bad += 1
-                print(f"MISMATCH {name}: python {have.get(name)!r}, native {native.get(name)!r}, CatBoost's enum {code}")
+                print(f"MISMATCH {name}: python {have.get(name)!r}, native {native.get(name)!r}, "
+                      f"CatBoost's enum {code}")
     strings = native_strings()
     for table, allowed in DOCUMENTED.items():
         checked += 1

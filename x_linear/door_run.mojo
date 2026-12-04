@@ -235,6 +235,14 @@ def xl_ridge_class_sizes(t: Int, n: Int, d: Int) -> XlFitSizes:
     return XlFitSizes(t * d + t + 2 + 1 + 1, 3 * d * d + 3 * d + t + d * t + 2 * n, 1)
 
 
+def xl_logcv_sizes(n: Int, d: Int, kp: Int, folds: Int, n_cs: Int) -> XlFitSizes:
+    """LogisticRegressionCV's ALGO_LOGCV words (x_linear/logcv_host.mojo `logcv_fit`): coef K' d | intercept K' | C_ |
+    n_iter | scores F nC; theta P | C | objective scratch n (K' + 1) | L-BFGS work (P = K' (d + 1)); five int words.
+    Moved verbatim out of bindings/x_linear_cv_unpack.mojo (lane oracle-G6)."""
+    var p = kp * (d + 1)
+    return XlFitSizes(kp * d + kp + 2 + folds * n_cs, p + 1 + n * (kp + 1) + xl_lbfgs_work(p), 5)
+
+
 def xl_enetcv_sizes(d: Int, grid: Int, folds: Int, l1s: Int) -> XlFitSizes:
     """LassoCV's / ElasticNetCV's ALGO_ENETCV words (x_linear/cd.mojo `enetcv_fit`): coef d | intercept | alpha_ |
     l1_ratio_ | n_iter | alphas L A | mse L A F, and its float work. Moved verbatim out of

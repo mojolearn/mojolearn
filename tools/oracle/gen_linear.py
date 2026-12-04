@@ -325,7 +325,8 @@ def gen_quantile():
         c.word("IP_MAX_ITER", 5000).word("IP_FIT_INTERCEPT", 1 if fi else 0).word("IP_SW", 0 if sw is None else 1)
         c.float("FP_QUANTILE", q).float("FP_ALPHA", alpha).float("FP_EPS_ABS", tol / 100.0).float("FP_EPS_REL", tol)
         c.float("FP_UNREAD", 1.0)
-        ref = lm.QuantileRegressor(quantile=q, alpha=alpha, fit_intercept=fi, solver="highs").fit(X, y, sample_weight=sw)
+        ref = lm.QuantileRegressor(quantile=q, alpha=alpha, fit_intercept=fi, solver="highs")
+        ref.fit(X, y, sample_weight=sw)
         out(c, 0, 0, ref.coef_, 1e-2, 1e-2)
         out(c, 1, d, ref.intercept_, 1e-2, 1e-2)
         c.why(why)
@@ -707,10 +708,93 @@ def gen_elasticnetcv():
     return gen_enetcv("ElasticNetCV", [0.2, 0.9])
 
 
+# ------------------------------------------------------------------------------------------- QN (LogisticRegression)
+
+
+def gen_logistic():
+    f = fx("LogisticRegression", "sklearn.linear_model.LogisticRegression solver='lbfgs' tol=1e-12 (the optimum)",
+           "mojolearn.LogisticRegression(C, tol, max_iter).fit(X, y, sample_weight)")
+    r = rng("logistic")
+    why = ("float32 L-BFGS (cuML's QN: mean loss + l2 / (2 n) |w|^2 with l2 = 1 / C, the same minimizer as theirs) at "
+           "gradient tolerance 1e-6 against float64 lbfgs at 1e-12: 2e-3 relative on weights of order 1")
+
+    def case(name, X, y, k, C, fi, sw=None):
+        c = f.case(name)
+        X = f32(X)
+        n, d = X.shape
+        t = 1 if k == 2 else k
+        c.items(n).op("QN").word("D", d).word("CLASSES", k).word("TARGETS", t).word("INTERCEPT", 1 if fi else 0)
+        c.word("MAX_ITER", 10000).word("LS_MAX", 50).word("MEMORY", 5).word("NORMALIZED", 1)
+        c.word("LOSS", 0 if k == 2 else 2).word("SW", 0 if sw is None else 1)
+        c.float("L1", 0.0).float("L2", 1.0 / C).float("GTOL", 1e-6).float("CTOL", 1e-8)
+        c.input(X, d).input(y.astype(np.float64), 1)
+        if sw is not None:
+            sw = f32(sw)
+            c.input(sw, 1)
+        ref = lm.LogisticRegression(C=C, fit_intercept=fi, tol=1e-12, max_iter=100000).fit(X, y.astype(int),
+                                                                                         sample_weight=sw)
+        coef = np.atleast_2d(ref.coef_)
+        w = np.zeros(t * d + (t if fi else 0))
+        for tt in range(t):
+            for j in range(d):
+                w[tt + t * j] = coef[tt, j]
+            if fi:
+                w[t * d + tt] = np.atleast_1d(ref.intercept_)[tt]
+        out(c, 0, 0, w, 2e-3, 2e-3)
+        c.why(why)
+
+    Xb, yb = clf_data(r, 200, 4, 2)
+    Xm, ym = clf_data(r, 240, 4, 3)
+    case("binary_C1", Xb, yb, 2, 1.0, True)
+    case("binary_C0_1_no_intercept", Xb, yb, 2, 0.1, False)
+    case("binary_weighted", Xb, yb, 2, 1.0, True, sw=r.uniform(0.5, 2.0, size=200))
+    case("multinomial_C1", Xm, ym, 3, 1.0, True)
+    case("multinomial_C10", Xm, ym, 3, 10.0, True)
+    return f
+
+
+def gen_logistic_cv():
+    f = fx("LogisticRegressionCV", "sklearn.linear_model.LogisticRegressionCV cv=5 (StratifiedKFold) tol=1e-12",
+           "mojolearn.LogisticRegressionCV(Cs=[C], cv=5).fit(X, y)")
+    r = rng("logcv")
+    why = ("one C (no choice to tie): the stratified folds are exact, the fold accuracies are counts over identical "
+           "folds (exact unless a held-out row sits on the boundary: none here), the refit is float32 L-BFGS against "
+           "float64 lbfgs: 2e-3")
+    from sklearn.model_selection import StratifiedKFold
+
+    def case(name, X, y, k, C, fi):
+        c = f.case(name)
+        X = f32(X)
+        n, d = X.shape
+        kp = 1 if k == 2 else k
+        folds = 5
+        c.items(n).op("LOGCV").word("D", d).word("KP", kp).word("FOLDS", folds).word("NCS", 1)
+        c.input(X, d).input(np.concatenate([y.astype(np.float64), np.zeros(n)]), 1)
+        for kk, v in (("MAX_ITER", 10000), ("FIT_INTERCEPT", 1 if fi else 0), ("KP", kp), ("NCS", 1), ("FOLDS", folds),
+                      ("SW", 0)):
+            c.word("IP_" + kk, v)
+        c.float("FP_TOL", 1e-6).float("FP_C0", C)
+        ref = lm.LogisticRegressionCV(Cs=[C], cv=StratifiedKFold(folds), fit_intercept=fi, tol=1e-12,
+                                      max_iter=100000).fit(X, y.astype(int))
+        out(c, 0, 0, np.atleast_2d(ref.coef_).ravel(), 2e-3, 2e-3)
+        if fi:
+            out(c, 1, kp * d, np.atleast_1d(ref.intercept_), 2e-3, 2e-3)
+        scores = np.asarray(next(iter(ref.scores_.values())))[:, 0]
+        out(c, 2, kp * d + kp + 2, scores, 0.0, 1e-6)
+        c.why(why)
+
+    Xb, yb = clf_data(r, 150, 3, 2)
+    Xm, ym = clf_data(r, 180, 3, 3)
+    case("binary_C1", Xb, yb, 2, 1.0, True)
+    case("binary_C0_05", Xb, yb, 2, 0.05, True)
+    case("multinomial_C1", Xm, ym, 3, 1.0, True)
+    return f
+
+
 BUILDERS = [gen_poisson, gen_gamma, gen_tweedie, gen_huber, gen_bayes, gen_ard, gen_lars, gen_lassolars,
             gen_quantile, gen_isotonic, gen_sgd_regressor, gen_sgd_classifier, gen_perceptron, gen_pa_classifier,
             gen_pa_regressor, gen_one_class, gen_ridge_classifier, gen_ridge_cv, gen_lasso, gen_elasticnet,
-            gen_lassocv, gen_elasticnetcv]
+            gen_lassocv, gen_elasticnetcv, gen_logistic, gen_logistic_cv]
 
 
 def build(unit):

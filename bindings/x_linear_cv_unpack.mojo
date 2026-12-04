@@ -32,7 +32,8 @@ from core.entry_table import entry_ref_unresolved
 from core.device_route import device_mode_code, device_vendor_code
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from x_linear.door_run import (
-    ALGO_ENETCV, ALGO_LOGCV, xl_enetcv_sizes, xl_run_parts, xl_parts_total, xl_lbfgs_work, XlSplitWords, xl_cv_fold_ids_run,
+    ALGO_ENETCV, ALGO_LOGCV, xl_enetcv_sizes, xl_logcv_sizes, xl_run_parts, xl_parts_total, XlSplitWords,
+    xl_cv_fold_ids_run,
     xl_cv_roles_limit, xl_cv_roles_run, XlClassPrepRequest, XlRidgeCvRequest, xl_ridge_out,
     XlRidgeSplitsOut,
 )
@@ -712,7 +713,6 @@ def xl_fit_logistic_cv_unpack(model: PythonObject, fields: PythonObject, args: P
     var rows_addr = labels_address(yy) + 4 * 2 * n if class_weight is not None else 0
     var prep = XlClassPrepRequest(True, labels_address(labels.codes), sw_addr, labels_address(weights[0]), rows_addr,
                                   n, K, weights[1], True)
-    var p = kp * (d + 1)
     var nc = len(Cs)
     var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, kp, nc, folds, has_sw]
     if explicit:
@@ -721,8 +721,8 @@ def xl_fit_logistic_cv_unpack(model: PythonObject, fields: PythonObject, args: P
     fp.append(_float(py_item(fields, nk[].k_tol)))
     for i in range(nc):  # driver-loop: over the Cs grid
         fp.append(Cs[i])
+    var sz = xl_logcv_sizes(n, d, kp, folds, nc)
     var fit = xl_fit_build(entries, ALGO_LOGCV, x.address, n * d, n, d, x.array, labels_address(yy), Int(py=yy.size),
-                           yy, ip^, fp^, kp * d + kp + 2 + folds * nc, p + 1 + n * (kp + 1) + xl_lbfgs_work(p), 5,
-                           context)
+                           yy, ip^, fp^, sz.out, sz.fw, sz.iw, context)
     return XlLogCvFit(fit^, prep^, labels.classes, Python.tuple(labels.codes, weights[0], py_or_none(raw)), Cs^, kp,
                       folds, not explicit)

@@ -12,7 +12,8 @@ backward; padding='same' through the door's x_cnn/conv_run.mojo `conv_run_same_p
 launch words (x_cnn/pool_run.mojo) on the host entries; an adaptive pool takes the door's route
 (bindings/xcnn_pool_native_door.mojo: a dividing output size runs the plain pool of kernel = stride =
 `pool_run_adaptive_kernel`, any other the adaptive entry); a batch norm runs the door's layer state
-(checks/native_tests/cnn_cases.mojo `BnLayer`: `bn_run_prep`, the forward entry, the backward entry). Every forward and gradient is compared with the case's
+(checks/native_tests/cnn_cases.mojo `BnLayer`: `bn_run_prep`, the forward entry, the backward entry).
+Every forward and gradient is compared with the case's
 tolerance and reason. The files are independent units across the host cores (`check_cases`).
 
     pixi run mojo run -I . checks/native_tests/oracle_cnn.mojo
