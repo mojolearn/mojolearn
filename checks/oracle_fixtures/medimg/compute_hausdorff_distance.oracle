@@ -27,7 +27,7 @@ float F1 4607182418800017408
 float F2 4607182418800017408
 float F3 -4616189618054758400
 out 6 1 plain 4521832792735477133 0 4614303235046005587 4618055070099913677 9218868437227405312 4612217596255138984 9218868437227405312 9221120237041090560
-why scipy's EDT in float64 against the native float32 distances (each a float32 square root of an exact sum of squared spacings): 2e-6 relative; MONAI's rules for empty edges (+inf one side, NaN both)
+why scipy's EDT in float64 against the native float32 distances (each a float32 square root of an exact sum of squared spacings): 2e-6 relative; MONAI's rules for empty edges (+inf one side, NaN both); every non-empty pair equals skimage.metrics.hausdorff_distance of the two edge sets (scikit-image 0.26.0), checked by the generator
 end
 case max_symmetric_c0_1
 items 4
@@ -51,7 +51,7 @@ float F1 4607182418800017408
 float F2 4607182418800017408
 float F3 -4616189618054758400
 out 4 1 plain 4521832792735477133 0 4618055070099913677 9218868437227405312 9218868437227405312 9221120237041090560
-why scipy's EDT in float64 against the native float32 distances (each a float32 square root of an exact sum of squared spacings): 2e-6 relative; MONAI's rules for empty edges (+inf one side, NaN both)
+why scipy's EDT in float64 against the native float32 distances (each a float32 square root of an exact sum of squared spacings): 2e-6 relative; MONAI's rules for empty edges (+inf one side, NaN both); every non-empty pair equals skimage.metrics.hausdorff_distance of the two edge sets (scikit-image 0.26.0), checked by the generator
 end
 case directed_c0_0
 items 6

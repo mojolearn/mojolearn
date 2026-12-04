@@ -2,7 +2,7 @@
 oracle 1
 family medimg
 endpoint mojolearn.medimg.get_largest_connected_component_mask
-reference numpy 2.5.5 float32 transcription of MONAI 1.4 of monai.transforms.utils.get_largest_connected_component_mask (skimage labels of the foreground, the num_components largest)
+reference numpy 2.5.5 float32 transcription of MONAI 1.4 of monai.transforms.utils.get_largest_connected_component_mask (the foreground's scikit-image 0.26.0 skimage.measure.label regions, the num_components largest)
 call medimg.get_largest_connected_component_mask(img, connectivity=None, num_components=...)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_medimg.py --write
 case two_d_one

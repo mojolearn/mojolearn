@@ -8,9 +8,10 @@ Without --write it reports which files under checks/oracle_fixtures/medimg/ diff
 any does); with --write it rewrites them. Nothing here is imported by a test or by the product.
 
 References: scipy.ndimage (the version on each file's `reference` line) for binary_erosion / dilation / opening /
-closing / fill_holes, label (skimage.measure.label's numbering: scikit-image is not in the oracle environment, so the
-labels are scipy.ndimage.label's per value, numbered in raster order of each region's first voxel, which is
-skimage's documented order), distance_transform_edt (MONAI's get_surface_distance), affine_transform and
+closing / fill_holes; skimage.measure.label itself for label and the regions of region_sizes and
+get_largest_connected_component_mask (lane oracle-G1b, 2026-12-04: scikit-image 0.26 is now in the oracle
+environment; the symmetric Hausdorff cases are also checked against skimage.metrics.hausdorff_distance of the edge
+sets); distance_transform_edt (MONAI's get_surface_distance), affine_transform and
 map_coordinates. MONAI is not in the environment: compute_dice, compute_iou, get_confusion_matrix,
 compute_confusion_matrix_metric, compute_hausdorff_distance, compute_average_surface_distance and
 get_largest_connected_component_mask are the float32 numpy transcriptions of monai/metrics (1.4) and
@@ -33,6 +34,9 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import scipy
 import scipy.ndimage as ndi
+import skimage
+import skimage.measure
+import skimage.metrics
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from oracle_fixture import Fixture, main_args, write_family  # noqa: E402
@@ -41,6 +45,7 @@ FAMILY = "medimg"
 SEED = 20261204
 REGEN = "~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_medimg.py --write"
 SCIPY = f"scipy {scipy.__version__}"
+SKIMAGE = f"scikit-image {skimage.__version__}"
 MONAI = f"numpy {np.__version__} float32 transcription of MONAI 1.4"
 MAX_RANK, MAX_OFFSETS = 3, 27
 FIN = {"none": 0, "dice": 1, "dice_all": 2, "iou": 3, "iou_all": 4, "volsim": 5}
@@ -366,12 +371,18 @@ def build_surface():
                         pe, te = edges_of(yp[bi, ci]), edges_of(y[bi, ci])
                         want.append(hausdorff(pe, te, sp, pct, directed) if kind == 0 else
                                     asd(pe, te, sp, symmetric))
+                        if kind == 0 and vname == "max_symmetric" and pe.any() and te.any():
+                            # the symmetric max of the MONAI edges is skimage's Hausdorff distance of the edge sets
+                            sk = skimage.metrics.hausdorff_distance(pe, te, method="standard")
+                            assert abs(sk - want[-1]) <= 1e-12 * sk, (sk, want[-1])
                 c = f.case(f"{vname}_c0_{c0}").items(len(want))
                 spacing = [1.0] * (MAX_RANK - 2) + list(sp)
                 call(c, "MI_OP_SURFACE", [yp, y], [b, ch, c0, 2] + padded(shape) + [kind, directed, symmetric],
                      spacing + [-1.0 if pct is None else pct])
                 c.output(want, 1, 2e-6, 0.0)
-                c.why(why)
+                c.why(why + ("; every non-empty pair equals skimage.metrics.hausdorff_distance of the two edge sets"
+                             f" ({SKIMAGE}), checked by the generator" if kind == 0 and vname == "max_symmetric"
+                             else ""))
         want = []
         for ci in range(2):
             pe, te = edges_of(yp3[0, ci]), edges_of(y3[0, ci])
@@ -389,23 +400,11 @@ def build_surface():
 
 
 def skimage_label(img, background, connectivity):
-    """skimage.measure.label: connected regions of equal value (background excluded), numbered 1.. in raster order
-    of each region's first voxel."""
-    st = ndi.generate_binary_structure(img.ndim, connectivity)
-    lab = np.zeros(img.shape, np.int64)
-    nxt = 0
-    for v in np.unique(img):
-        if v == background:
-            continue
-        l, k = ndi.label(img == v, structure=st)
-        lab[l > 0] = l[l > 0] + nxt
-        nxt += k
-    flat = lab.ravel()
-    order = {}
-    for t in range(flat.size):
-        if flat[t] and flat[t] not in order:
-            order[flat[t]] = len(order) + 1
-    return np.array([order.get(v, 0) for v in flat]).reshape(img.shape), len(order)
+    """skimage.measure.label itself (lane oracle-G1b: scikit-image is now in the oracle environment). The images
+    hold small integer values, so they go in as int64 (skimage labels equal values, background excluded)."""
+    lab, k = skimage.measure.label(img.astype(np.int64), background=int(background), return_num=True,
+                                   connectivity=connectivity)
+    return lab.astype(np.int64), int(k)
 
 
 def blobs(r, shape, p=0.45, values=(1.0,)):
@@ -416,8 +415,7 @@ def blobs(r, shape, p=0.45, values=(1.0,)):
 
 
 def build_label():
-    f = fx("label", f"{SCIPY} scipy.ndimage.label per value, numbered as skimage.measure.label (raster order of each "
-           "region's first voxel; scikit-image is not in the environment)",
+    f = fx("label", f"{SKIMAGE} skimage.measure.label(image, background, return_num=True, connectivity)",
            "medimg.label(label_image, background=None, return_num=True, connectivity=...)")
     r = rng("label")
     cases = [("binary_2d_full", blobs(r, (8, 9)), 0.0, 2), ("binary_2d_faces", blobs(r, (8, 9)), 0.0, 1),
@@ -443,7 +441,8 @@ def build_label():
         c.output(sizes.astype(np.float64), 1, 0.0, 0.0).why(EXACT_COUNTS)
     out.append(f)
     f = fx("get_largest_connected_component_mask", f"{MONAI} of monai.transforms.utils."
-           "get_largest_connected_component_mask (skimage labels of the foreground, the num_components largest)",
+           f"get_largest_connected_component_mask (the foreground's {SKIMAGE} skimage.measure.label regions, the "
+           "num_components largest)",
            "medimg.get_largest_connected_component_mask(img, connectivity=None, num_components=...)")
     for name, shape, p, conn, keep in [("two_d_one", (9, 10), 0.45, 2, 1), ("two_d_faces_two", (9, 10), 0.5, 1, 2),
                                        ("three_d", (4, 5, 6), 0.35, 3, 1)]:
