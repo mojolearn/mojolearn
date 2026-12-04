@@ -82,7 +82,7 @@ are the family's and run on the route's device.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from bindings.prep_classify_prog_run import (
-    ClsProgram, ClsBorrowed, ClsDaMode, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_KIND_LDA, CLS_KIND_QDA,
+    ClsProgram, ClsBorrowed, ClsDaMode, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG, CLS_KIND_LDA, CLS_KIND_QDA,
     CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN,
     cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program, cls_qda_fit_program,
     cls_score_program, cls_borrowed_run,
@@ -99,7 +99,7 @@ from core.member_abi import (
     MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_TRANSFORM,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_GIL_DOOR, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
+    MEMBER_GIL_DOOR, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -131,6 +131,14 @@ comptime DA_BLOCK_ROTATIONS = MEMBER_BLOCK_FAMILY + 12
 comptime DA_BLOCK_SCALINGS = MEMBER_BLOCK_FAMILY + 13
 #: The family blocks (the scalars block is index 0 before them).
 comptime DA_BLOCKS = 14
+
+#: Family queries of a PREDICT with MEMBER_FAMILY_QUERY in call.flags
+#: (call.block): the door's predict_log_proba (the scoring program's
+#: CLS_W_LOG words) and predict_joint_log_proba (its joint log likelihood),
+#: rows x classes float32 (lane typed-core-L2, wave 4j; the public door is
+#: the caller; default off: no other caller sets the flag).
+comptime DA_QUERY_LOG_PROBA = 1
+comptime DA_QUERY_JOINT = 2
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -512,7 +520,13 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var decision = operation == MEMBER_OP_DECISION
     var pair = decision and K == 2
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
-    if decision:
+    var query = call[].block if (operation == MEMBER_OP_PREDICT
+                                 and (call[].flags & MEMBER_FAMILY_QUERY) != 0) else 0
+    if query != 0 and query != DA_QUERY_LOG_PROBA and query != DA_QUERY_JOINT:
+        raise Error("ValueError: a " + estimator + " member has no family query " + String(query))
+    if query != 0:
+        _float_dst(call, n, K, "log probability")
+    elif decision:
         _float_dst(call, n, 1 if pair else K, "decision")
     elif proba:
         if call[].dst.rows != n or call[].dst.cols != K or call[].dst.dtype != (MEMBER_F64 if p64 else MEMBER_F32):
@@ -538,7 +552,9 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var want = 0
     if proba:
         want = CLS_W_PROBA
-    elif not decision:
+    elif query == DA_QUERY_LOG_PROBA:
+        want = CLS_W_LOG
+    elif not decision and query == 0:
         want = CLS_W_PREDICT
     var program = ClsProgram(p[10] != 0.0)
     var o = cls_score_program(program, program_kind, CLS_NONE, n, d, K, a.words, b.words, c.words, want, p64, pair,
@@ -551,6 +567,12 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         sources.append(c)
     # THE PIN RULE: see `_fit_lda`.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
+    if query != 0:
+        # predict_log_proba (`lp`) or predict_joint_log_proba (`jll`), n x K
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+                      src=done.arena.f32(o.lp if query == DA_QUERY_LOG_PROBA else o.jll), count=n * K)
+        _ = done^  # the copy reads its arena: named after it (freed at the last named use)
+        return
     if decision:
         # QDA's two-class answer is the n differences at `am`; else the scores
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=done.arena.f32(o.am if pair else o.jll),

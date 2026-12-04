@@ -282,8 +282,10 @@ def discriminant_member_state(model: PythonObject, fields: PythonObject, context
             if K == 2:
                 _import(plan, call, fields, "coef_", DA_BLOCK_PAIR_COEF, 1, d, context)
                 _import(plan, call, fields, "intercept_", DA_BLOCK_PAIR_INTER, 1, 1, context)
+            # xbar_ for every solver (each fit publishes it; the public door's view hold
+            # compares it, lane typed-core-L2 wave 4j), the scalings where the fit has them
+            _import(plan, call, fields, "xbar_", DA_BLOCK_XBAR, 1, d, context)
             if solver != CLS_LDA_LSQR:
-                _import(plan, call, fields, "xbar_", DA_BLOCK_XBAR, 1, d, context)
                 _import(plan, call, fields, "_scal_full", DA_BLOCK_SCAL, d, d, context)
         else:
             _import(plan, call, fields, "means_", DA_BLOCK_MEANS, K, d, context)
