@@ -19,8 +19,6 @@ from core.preprocessing_program import prep_program_stage as _stage
 from x_prep.prep_stateless_native_run import (
     F32P,
     I64P,
-    OP_BINARIZE,
-    OP_NORMALIZE,
     OP_POLY,
     OP_TRANSPOSE,
     OP_GATHER_COLS,
@@ -107,20 +105,6 @@ def _int_like(value: PythonObject, context: PythonObject) raises -> Bool:
     return integer is not None and Bool(py=py_call(b.isinstance, value, integer))
 
 
-def _norm_code(fields: PythonObject) raises -> Int:
-    var b = builtin_types()
-    var norm = fields["norm"]
-    if py_type(norm) is b[].t_str:
-        var text = String(norm)
-        if text == "l1":
-            return 0
-        if text == "l2":
-            return 1
-        if text == "max":
-            return 2
-    raise Error("mojolearn: invalid norm " + _repr(norm))
-
-
 def _degrees(fields: PythonObject, context: PythonObject) raises -> Tuple[Int, Int]:
     var b = builtin_types()
     var degree = fields["degree"]
@@ -154,9 +138,7 @@ def _words(values: List[Int], context: PythonObject) raises -> PythonObject:
 def _fit(model: PythonObject, kind: String, values: PythonObject, context: PythonObject) raises:
     var fields = py_fields(model)
     var d = Int(py=values[4])
-    if kind == "normalizer":
-        _ = _norm_code(fields)
-    elif kind == "polynomial":
+    if kind == "polynomial":
         var order = fields["order"]
         if py_type(order) is not builtin_types()[].t_str or (String(order) != "C" and String(order) != "F"):
             raise Error("mojolearn: PolynomialFeatures order must be 'C' or 'F'")
@@ -205,22 +187,8 @@ def _transform(model: PythonObject, kind: String, values: PythonObject, context:
     var program = List[Int32]()
     # Binarizer's branch (X, the threshold word, OP_BINARIZE) moved into the Prep member (core/prep_member.mojo
     # `_transform_stateless`, kind 2; lane pyout-w4d-L6): its public door is providers/python/prep_binarizer_public_door.mojo.
-    if kind == "normalizer":
-        var code = _norm_code(fields)
-        var words = n * d
-        # TOMBSTONE: MOJOLEARN_XPREP_FAST_OUT_OFF (NOISE: B kept large outputs as host words on a binding with an output region; A/B abn9 NVIDIA L40S, 48 cells 0.91-1.13 arm/base, median 1.00) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
-        # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_OUT_OFF.patch; record in docs/TOMBSTONES.md.
-        var dev_out = words >= OUT_MIN_WORDS and _has_out(caps, entries)
-        var host = words + (0 if dev_out else words)
-        if host + (words if dev_out else 0) > 2147483647:
-            raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-        var arena = xprep_storage(host, context)
-        var output_store = xprep_storage(words, context) if dev_out else PythonObject(None)
-        _stage(program, OP_NORMALIZE, n, 0, n, d, code, host if dev_out else words)
-        xprep_run_caps(arena, host, 0, output_store, words if dev_out else 0, program^, inputs, entries, context, caps, words if dev_out else 0)
-        var result = xprep_take(output_store[0] if dev_out else arena[0], 0 if dev_out else words, n, d, context["output_context"])
-        _ = arena^
-        return result
+    # Normalizer's branch (unreached since the public Normalizer dispatches to its own lifecycle) deleted by lane
+    # pyout-w4e-L6: its RUN is the Prep member kind 3 (providers/python/prep_normalizer_public_door.mojo).
     # PolynomialFeatures: X, the term indices, the term starts, the products.
     var index = fields["_poly_index"]
     var start = fields["_poly_start"]
