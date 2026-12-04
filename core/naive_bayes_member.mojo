@@ -73,7 +73,8 @@ route with NB_ROUTE_PROBA64, else float32 (`MEMBER_OP_OUTPUTS` answers
 which). PREDICT with MEMBER_FAMILY_QUERY: block NB_QUERY_LOG_PROBA /
 NB_QUERY_JOINT, rows x classes float32. PARTIAL_FIT: GaussianNB and the
 discrete kinds and CategoricalNB (see NB_PARTIAL_CODES). No score, no decision function, no column index, no
-device-home view, no sparse X (the estimator's CSR route stays its door's).
+device-home view. A CSR X (NB_X_CSR, MultinomialNB and ComplementNB fit
+and scoring): the door's CSR route, moved in (wave 4i).
 
 `call.row_index` (`MEMBER_CAN_ROW_INDEX`, answered only on a route that can
 gather: NB_ROUTE_RANGES and NB_ROUTE_TAKE_ROWS with device scratch): host
@@ -130,7 +131,9 @@ from bindings.prep_classify_prog_run import (
     CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
     cls_gnb_fit_program, cls_gnb_partial_program, cls_dnb_counts, cls_dnb_partial_program, cls_dnb_params, cls_score_program, cls_borrowed_run,
     cls_cat_count_program, cls_cat_categories, cls_cat_bounds, cls_cat_table_program,
+    ClsCounts, ClsScore, ClsBorrowedDone, CLS_OP_ADD_ARRAYS, cls_buffer, cls_prior_stages, cls_tail_stages,
 )
+from x_prep.fastnb_csr import NB_TEXT_CSR, IDN_NB_CSR, nb_csr_fit, nb_csr_fit_int, nb_csr_jll, nb_csr_jll_chk
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -182,6 +185,26 @@ comptime NB_ROUTE_TAKE_ROWS = 16
 comptime NB_ROUTE_PROBA64 = 32
 comptime NB_ROUTE_CLASS_ONEPASS = 64
 comptime NB_ROUTE_NB_ONEPASS = 128
+# THE CSR ROUTE of MultinomialNB / ComplementNB (lane typed-core-L2, wave 4i;
+# the door's `_fit_counts_csr` and `_scores`, moved in, default off: only the
+# public door sets NB_X_CSR). NB_ROUTE_CSR: the mode's image exports
+# x_prep_nb_csr_fit / x_prep_nb_csr_jll (the door's `_csr_route_ready`);
+# NB_ROUTE_CSR_DENSE: its idn_int has IDN_NB_CSR_DENSE (op NB_OP_CSR_DENSE
+# builds the dense block from the CSR arrays on the device).
+comptime NB_ROUTE_CSR = 256
+comptime NB_ROUTE_CSR_DENSE = 512
+# `call.flags` word (a shared flag value given to this lane, family-local
+# meaning): X is CSR, described by `call.column_index`, a dense host int64
+# 6 x 1 record [indptr address (n + 1 int32), indices address (nnz int32),
+# data address (nnz float32), n, d, nnz]; `call.x` is not read. FIT (no
+# sample weights) and PREDICT / PREDICT_PROBA / the family queries. An
+# IDENTICAL route that refuses the rows and has no NB_ROUTE_CSR_DENSE answers
+# `call.value` = NB_CSR_DENSIFY and writes nothing: the caller densifies X
+# and calls again with the dense block (the door's `X.toarray()`).
+comptime NB_X_CSR = 562949953421312
+comptime NB_CSR_DENSIFY = 1.0
+# bindings/prep_classify_common_door.mojo OP_CSR_DENSE (the door's `csr_dense_x`)
+comptime NB_OP_CSR_DENSE = 164
 
 # MEMBER_OP_PARTIAL_FIT (GaussianNB, wave 4g; MultinomialNB / BernoulliNB /
 # ComplementNB / CategoricalNB, wave 4i; default off: no MEMBER_CAN_PARTIAL_FIT bit, the public
@@ -850,13 +873,24 @@ def _partial_discrete(slot: _Slot, call: _Call) raises:
 
 
 def _fit_discrete(slot: _Slot, call: _Call) raises:
-    """MultinomialNB / BernoulliNB / ComplementNB fit: the door's dense fit
-    program (`_fit_counts`, `_prior_stages`, the class's `_params`) over the
-    caller's views, the door's refusal of a negative word (MultinomialNB,
-    ComplementNB), the fitted blocks copied out of the arena."""
+    """MultinomialNB / BernoulliNB / ComplementNB fit: a CSR X (NB_X_CSR)
+    takes the door's CSR route (`_fit_discrete_csr`), else the dense fit."""
+    if (call[].flags & NB_X_CSR) != 0:
+        _fit_discrete_csr(slot, call)
+        return
+    _fit_discrete_from(slot, call, _Csr(), False)
+
+
+def _fit_discrete_from(slot: _Slot, call: _Call, csr: _Csr, from_csr: Bool) raises:
+    """The door's dense fit program (`_fit_counts`, `_prior_stages`, the
+    class's `_params`) over the caller's views, or (`from_csr`, IDENTICAL's
+    CSR refusal) over the block the device builds from the CSR arrays (the
+    door's `csr_dense_x`, its three records first); the door's refusal of a
+    negative word (MultinomialNB, ComplementNB), the fitted blocks copied out
+    of the arena."""
     var kind = slot[].kind()
     var estimator = _kind_name(kind)
-    var rows = _rows(call, estimator)
+    var rows = _Rows(csr.n, csr.d, csr.n, 0) if from_csr else _rows(call, estimator)
     _fit_shape(call, rows, estimator)
     var n = rows.n
     var d = rows.d
@@ -872,12 +906,16 @@ def _fit_discrete(slot: _Slot, call: _Call) raises:
     # p[2] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     var onepass = (call[].route.flags & NB_ROUTE_NB_ONEPASS) != 0
     var program = ClsProgram(p[3] != 0.0)
-    var c = cls_dnb_counts(program, kind, CLS_NONE, n, d, K, views.weighted, p[6] != 0.0, p[7], onepass,
+    # record order: X (or the CSR arrays), the weights, the class codes
+    var sources = List[ClsBorrowed](capacity=5)
+    var xo = CLS_NONE
+    if from_csr:
+        xo = _csr_dense_stage(program, csr, sources)
+    var c = cls_dnb_counts(program, kind, xo, n, d, K, views.weighted, p[6] != 0.0, p[7], onepass,
                            prior, priors)
     var o = cls_dnb_params(program, kind, c, p[1], p[8] != 0.0)
-    # record order: X, the weights, the class codes
-    var sources = List[ClsBorrowed](capacity=3)
-    sources.append(_x_source(call, rows))
+    if not from_csr:
+        sources.append(_x_source(call, rows))
     if views.weighted:
         sources.append(_plain(views.weights_address, n))
     sources.append(_plain(views.codes_address, n))
@@ -891,19 +929,25 @@ def _fit_discrete(slot: _Slot, call: _Call) raises:
         for j in range(d):  # driver-loop: over the per-column minimum statistics (feature count)
             if minimum[j] < 0:
                 raise Error("mojolearn: Negative values in data passed to " + estimator + " (input X)")
+    _discrete_keep(slot, done^, kind, c, o.flp, o.w, o.bias, d, K, views.label_dtype)
+
+
+def _discrete_keep(slot: _Slot, var done: ClsBorrowedDone, kind: Int, c: ClsCounts, flp: Int, w: Int, bias: Int,
+                   d: Int, K: Int, label_dtype: Int):
+    """A discrete fit's blocks copied out of its arena into the slot."""
     slot[].clear()
     slot[].class_count = _copy_out(done.arena.f32(c.cnt), K)
     slot[].feature_count = _copy_out(done.arena.f32(c.fc), K * d)
     slot[].log_prior = _copy_out(done.arena.f32(c.clp), K)
-    slot[].log_prob = _copy_out(done.arena.f32(o.flp), K * d)
+    slot[].log_prob = _copy_out(done.arena.f32(flp), K * d)
     if kind == NB_KIND_BERNOULLI:
-        slot[].w = _copy_out(done.arena.f32(o.w), K * d)
-        slot[].bias = _copy_out(done.arena.f32(o.bias), K)
+        slot[].w = _copy_out(done.arena.f32(w), K * d)
+        slot[].bias = _copy_out(done.arena.f32(bias), K)
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
     slot[].scalars = [Float64(d), Float64(K)]
     slot[].features = d
     slot[].classes = K
-    slot[].label_dtype = views.label_dtype
+    slot[].label_dtype = label_dtype
     slot[].fitted = True
 
 
@@ -1119,29 +1163,17 @@ def _cat_refusals(arena: Int, chk: Int, d: Int, categories: List[Float64]) raise
             raise Error("IndexError: mojolearn: CategoricalNB got a category index outside the fitted range")
 
 
-def _score(slot: _Slot, call: _Call, operation: Int) raises:
-    """predict / predict_proba: the door's scoring program (`_base_scores`)
-    with the slot's blocks as its fitted records."""
-    var kind = slot[].kind()
-    var estimator = _kind_name(kind)
-    if not slot[].fitted:
-        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
-                    + "arguments before using this estimator.")
-    var rows = _rows(call, estimator)
-    var n = rows.n
-    var d = slot[].features
-    var K = slot[].classes
-    if rows.d != d:
-        raise Error("mojolearn: X has " + String(rows.d) + " features, but " + estimator + " was fitted with "
-                    + String(d))
-    if n < 1:
-        raise Error("ValueError: a " + estimator + " member scores at least one row")
-    var proba = operation == MEMBER_OP_PREDICT_PROBA
+def _score_query(call: _Call, operation: Int, estimator: String) raises -> Int:
+    """The family query of a PREDICT (MEMBER_FAMILY_QUERY: call.block), else 0."""
     var query = call[].block if (operation == MEMBER_OP_PREDICT
                                  and (call[].flags & MEMBER_FAMILY_QUERY) != 0) else 0
     if query != 0 and query != NB_QUERY_LOG_PROBA and query != NB_QUERY_JOINT:
         raise Error("ValueError: a " + estimator + " member has no family query " + String(query))
-    var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
+    return query
+
+
+def _score_dst_check(call: _Call, n: Int, K: Int, proba: Bool, query: Int, p64: Bool, estimator: String) raises:
+    """The output view a scoring operation writes: dense host, its shape and type."""
     if not call[].dst.given() or call[].dst.home != 0 or call[].dst.stride != call[].dst.cols or call[].dst.offset != 0:
         raise Error("TypeError: a " + estimator + " member writes a dense host view")
     if query != 0:
@@ -1154,6 +1186,44 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     elif (call[].dst.rows != n or call[].dst.cols != 1
             or (call[].dst.dtype != MEMBER_I32 and call[].dst.dtype != MEMBER_I64)):
         raise Error("ValueError: the prediction buffer holds one int32 or int64 class code per row of X")
+
+
+def _fitted_check(slot: _Slot, estimator: String) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
+
+
+def _score(slot: _Slot, call: _Call, operation: Int) raises:
+    """predict / predict_proba: the door's scoring program (`_base_scores`)
+    with the slot's blocks as its fitted records; a CSR X (NB_X_CSR) takes
+    the door's CSR route (`_score_csr`)."""
+    if (call[].flags & NB_X_CSR) != 0:
+        _score_csr(slot, call, operation)
+        return
+    _score_dense(slot, call, operation, _Csr(), False)
+
+
+def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: Bool) raises:
+    """The scoring program over X: the caller's dense view, or (`from_csr`)
+    the block the device builds from the CSR arrays (the door's
+    `_base_scores` over `csr_dense_x`: its three records first)."""
+    var kind = slot[].kind()
+    var estimator = _kind_name(kind)
+    _fitted_check(slot, estimator)
+    var rows = _Rows(csr.n, csr.d, csr.n, 0) if from_csr else _rows(call, estimator)
+    var n = rows.n
+    var d = slot[].features
+    var K = slot[].classes
+    if rows.d != d:
+        raise Error("mojolearn: X has " + String(rows.d) + " features, but " + estimator + " was fitted with "
+                    + String(d))
+    if n < 1:
+        raise Error("ValueError: a " + estimator + " member scores at least one row")
+    var proba = operation == MEMBER_OP_PREDICT_PROBA
+    var query = _score_query(call, operation, estimator)
+    var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
+    _score_dst_check(call, n, K, proba, query, p64, estimator)
     var p = slot[].words.unsafe_ptr()
     # The class's fitted records in the order `cls_jll_stages` creates them
     # (a record of no words is not created: no source for it).
@@ -1182,12 +1252,14 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         b = _plain(Int(slot[].log_prior.unsafe_ptr()), K if (kind == NB_KIND_MULTINOMIAL or K == 1) else 0)
         c = _plain(0, 0)
     var program = ClsProgram(p[3] != 0.0)
-    var o = cls_score_program(program, kind, CLS_NONE, n, d, K, a.words, b.words, c.words,
-                              CLS_W_PROBA if proba else (CLS_W_LOG if query == NB_QUERY_LOG_PROBA else (
-                                  0 if query == NB_QUERY_JOINT else CLS_W_PREDICT)),
-                              p64, False, has_threshold, threshold, cmax)
-    var sources = List[ClsBorrowed](capacity=4)
-    sources.append(_x_source(call, rows))
+    var sources = List[ClsBorrowed](capacity=6)
+    var xo = CLS_NONE
+    if from_csr:
+        xo = _csr_dense_stage(program, csr, sources)
+    var o = cls_score_program(program, kind, xo, n, d, K, a.words, b.words, c.words,
+                              _score_want(proba, query), p64, False, has_threshold, threshold, cmax)
+    if not from_csr:
+        sources.append(_x_source(call, rows))
     sources.append(a)
     if b.words > 0:
         sources.append(b)
@@ -1199,6 +1271,18 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     if kind == NB_KIND_CATEGORICAL:
         _cat_refusals(done.arena.address, o.chk, d, slot[].categories)
+    _score_write(call, done^, o, n, K, proba, query, p64)
+
+
+def _score_want(proba: Bool, query: Int) -> Int:
+    return CLS_W_PROBA if proba else (CLS_W_LOG if query == NB_QUERY_LOG_PROBA else (
+        0 if query == NB_QUERY_JOINT else CLS_W_PREDICT))
+
+
+def _score_write(call: _Call, var done: ClsBorrowedDone, o: ClsScore, n: Int, K: Int, proba: Bool, query: Int,
+                 p64: Bool) raises:
+    """The scoring run's answer into the caller's `dst`: the log
+    probabilities or joint log likelihood, the probabilities, or the codes."""
     if query != 0:
         # The log probabilities or the joint log likelihood, n x K float32:
         # `done` named again after the copy (its arena).
@@ -1229,6 +1313,222 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     # int64 output: the codes widened in chunks across the host's cores.
     host_widen_index_i64(Int(found), call[].dst.data, n)
     _ = done^
+
+
+@fieldwise_init
+struct _Csr(ImplicitlyCopyable, Movable):
+    """A CSR X (NB_X_CSR): the host addresses of indptr (n + 1 int32),
+    indices (nnz int32) and data (nnz float32), and n, d, nnz."""
+    var indptr: Int
+    var indices: Int
+    var data: Int
+    var n: Int
+    var d: Int
+    var nnz: Int
+
+    def __init__(out self):
+        self.indptr = 0
+        self.indices = 0
+        self.data = 0
+        self.n = 0
+        self.d = 0
+        self.nnz = 0
+
+
+def _csr_of(call: _Call, estimator: String) raises -> _Csr:
+    """The CSR record of `call.column_index` (NB_X_CSR), MultinomialNB and
+    ComplementNB only, on a route whose image has the CSR entries."""
+    var record = call[].column_index
+    if not record.dense_host(MEMBER_I64) or record.rows * record.cols != 6:
+        raise Error("TypeError: a " + estimator + " member reads a CSR X as one host int64 record of six words")
+    var w = _I64P(unsafe_from_address=record.data)
+    var csr = _Csr(Int(w[0]), Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), Int(w[5]))
+    if csr.indptr == 0 or (csr.nnz > 0 and (csr.indices == 0 or csr.data == 0)):
+        raise Error("TypeError: a " + estimator + " member's CSR X has no words")
+    return csr
+
+
+def _csr_kind_check(kind: Int, flags: Int, estimator: String, entry: String) raises:
+    if kind != NB_KIND_MULTINOMIAL and kind != NB_KIND_COMPLEMENT:
+        raise Error("TypeError: a " + estimator + " member reads X as a dense host float32 view")
+    if (flags & NB_ROUTE_CSR) == 0:
+        raise Error("RuntimeError: the numeric mode's binding has no " + entry)
+
+
+def _csr_dense_stage(mut program: ClsProgram, csr: _Csr, mut sources: List[ClsBorrowed]) raises -> Int:
+    """The door's `csr_dense_x`: the X block the device builds from the CSR
+    arrays (op NB_OP_CSR_DENSE), its three records appended to `sources`."""
+    if csr.n * csr.d > 2147483647:
+        raise Error("mojolearn: X exceeds the native Int32 indexing bound")
+    var xo = program.work(csr.n * csr.d)
+    var ip = cls_buffer(program, csr.n + 1)
+    var ix = cls_buffer(program, csr.nnz)
+    var dv = cls_buffer(program, csr.nnz)
+    var words: List[Int] = [ip, ix, dv, csr.d, xo]
+    program.stage(NB_OP_CSR_DENSE, csr.n, words)
+    sources.append(_plain(csr.indptr, csr.n + 1))
+    sources.append(_plain(csr.indices, csr.nnz))
+    sources.append(_plain(csr.data, csr.nnz))
+    return xo
+
+
+def _score_csr(slot: _Slot, call: _Call, operation: Int) raises:
+    """The door's `_scores` CSR route (MultinomialNB, ComplementNB): the
+    joint log likelihood of the CSR rows on the host image's CSR entry
+    (`nb_csr_jll`; IDENTICAL `nb_csr_jll_chk`, whose refusal of a row takes
+    the dense scoring program over the device-built block, or answers
+    NB_CSR_DENSIFY without NB_ROUTE_CSR_DENSE), then the tail stages."""
+    var kind = slot[].kind()
+    var estimator = _kind_name(kind)
+    _fitted_check(slot, estimator)
+    var csr = _csr_of(call, estimator)
+    var n = csr.n
+    var d = slot[].features
+    var K = slot[].classes
+    if csr.d != d:
+        raise Error("mojolearn: X has " + String(csr.d) + " features, but " + estimator + " was fitted with "
+                    + String(d))
+    _csr_kind_check(kind, call[].route.flags, estimator, "x_prep_nb_csr_jll")
+    if n < 1:
+        raise Error("ValueError: a " + estimator + " member scores at least one row")
+    var proba = operation == MEMBER_OP_PREDICT_PROBA
+    var query = _score_query(call, operation, estimator)
+    var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
+    _score_dst_check(call, n, K, proba, query, p64, estimator)
+    var jll_h = List[Float32](length=n * K, fill=Float32(0))
+    var flag = List[Int32](length=1, fill=Int32(0))
+    var flp = Int(slot[].log_prob.unsafe_ptr())
+    # ComplementNB adds the class log prior only with one class
+    var bias = Int(slot[].log_prior.unsafe_ptr()) if (kind == NB_KIND_MULTINOMIAL or K == 1) else 0
+    var identical = call[].route.mode == 1
+    var ran = False
+    comptime if IDN_NB_CSR:
+        if identical:
+            # the dense chain without its zero terms; a row whose columns do not
+            # ascend strictly takes the dense program, its block built on the device
+            nb_csr_jll_chk(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, flp, bias,
+                           Int(jll_h.unsafe_ptr()), Int(flag.unsafe_ptr()))
+            ran = True
+    comptime if NB_TEXT_CSR:
+        if not identical:
+            nb_csr_jll(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, flp, bias, Int(jll_h.unsafe_ptr()))
+            ran = True
+    if not ran:
+        raise Error("RuntimeError: the numeric mode's binding has no x_prep_nb_csr_jll")
+    if identical and flag[0] != 0:
+        if (call[].route.flags & NB_ROUTE_CSR_DENSE) == 0:
+            call[].value = NB_CSR_DENSIFY
+            return
+        _score_dense(slot, call, operation, csr, True)
+        return
+    call[].value = 0.0
+    var p = slot[].words.unsafe_ptr()
+    var program = ClsProgram(p[3] != 0.0)
+    var z = program.alloc(n * K)
+    var jll = program.alloc(n * K)
+    var h = cls_buffer(program, n * K)
+    var add: List[Int] = [h, z, jll]
+    program.stage(CLS_OP_ADD_ARRAYS, n * K, add)
+    var o = cls_tail_stages(program, n, d, K, jll, _score_want(proba, query), p64, False, CLS_NONE)
+    var sources = List[ClsBorrowed](capacity=1)
+    sources.append(_plain(Int(jll_h.unsafe_ptr()), n * K))
+    var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
+    _ = len(jll_h)  # read by address through the run above
+    _score_write(call, done^, o, n, K, proba, query, p64)
+
+
+def _fit_discrete_csr(slot: _Slot, call: _Call) raises:
+    """The door's `_fit_counts_csr` (MultinomialNB, ComplementNB; no sample
+    weights): the counts of the CSR rows on the image's CSR entry
+    (`nb_csr_fit`; IDENTICAL `nb_csr_fit_int`, whose level 1 takes the dense
+    fit program over the device-built block, or answers NB_CSR_DENSIFY
+    without NB_ROUTE_CSR_DENSE), the door's refusal of a negative word, then
+    the counts into a program with the prior stages and the class's
+    parameter stage (`cls_dnb_params`). Same entries, stages and order."""
+    var kind = slot[].kind()
+    var estimator = _kind_name(kind)
+    var csr = _csr_of(call, estimator)
+    _csr_kind_check(kind, call[].route.flags, estimator, "x_prep_nb_csr_fit")
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    var n = csr.n
+    var d = csr.d
+    var K = call[].classes
+    if n < 1 or d < 1:
+        raise Error("ValueError: a " + estimator + " member fits at least one row and one feature")
+    if K < 1:
+        raise Error("ValueError: a " + estimator + " member fits at least one class (call.classes)")
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member's CSR fit takes no sample weights")
+    if not call[].y.dense_host(MEMBER_I32) or call[].y.cols != 1 or call[].y.rows != n:
+        raise Error("TypeError: a " + estimator + " member's CSR fit reads y as one host int32 column of class "
+                    + "codes, one per row of X")
+    var fc = List[Float32](length=K * d, fill=Float32(0))
+    var cnt = List[Float32](length=K, fill=Float32(0))
+    var flag = List[Int32](length=1, fill=Int32(0))
+    var identical = call[].route.mode == 1
+    var ran = False
+    comptime if IDN_NB_CSR:
+        if identical:
+            nb_csr_fit_int(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, call[].y.data,
+                           Int(fc.unsafe_ptr()), Int(cnt.unsafe_ptr()), Int(flag.unsafe_ptr()))
+            ran = True
+    comptime if NB_TEXT_CSR:
+        if not identical:
+            nb_csr_fit(n, d, K, csr.nnz, csr.indptr, csr.indices, csr.data, call[].y.data,
+                       Int(fc.unsafe_ptr()), Int(cnt.unsafe_ptr()), Int(flag.unsafe_ptr()))
+            ran = True
+    if not ran:
+        raise Error("RuntimeError: the numeric mode's binding has no x_prep_nb_csr_fit")
+    var level = Int(flag[0])
+    if identical:
+        # x_prep/fastnb_csr.mojo: 2 a negative value; 1 a value the CSR route
+        # does not take (the dense program runs)
+        if level == 1:
+            if (call[].route.flags & NB_ROUTE_CSR_DENSE) == 0:
+                call[].value = NB_CSR_DENSIFY
+                return
+            _fit_discrete_from(slot, call, csr, True)
+            return
+        level = 1 if level == 2 else 0
+    if level != 0:
+        raise Error("mojolearn: Negative values in data passed to " + estimator + " (input X)")
+    call[].value = 0.0
+    var p = slot[].words.unsafe_ptr()
+    var priors = _priors(slot, NB_DISCRETE_PARAM_HEAD, K, estimator)
+    var prior = CLS_PRIOR_UNIFORM
+    if len(priors) != 0:
+        prior = CLS_PRIOR_GIVEN
+    elif p[5] != 0.0:
+        prior = CLS_PRIOR_FIT
+    var program = ClsProgram(p[3] != 0.0)
+    var st = program.alloc(6 * d)
+    var z = program.alloc(K * d)
+    var cnt_o = program.alloc(K)
+    var fc_o = program.alloc(K * d)
+    var clp = program.alloc(K)
+    var co = cls_buffer(program, K)
+    var add_counts: List[Int] = [co, z, cnt_o]
+    program.stage(CLS_OP_ADD_ARRAYS, K, add_counts)
+    var fo = cls_buffer(program, K * d)
+    var add_features: List[Int] = [fo, z, fc_o]
+    program.stage(CLS_OP_ADD_ARRAYS, K * d, add_features)
+    cls_prior_stages(program, prior, priors, K, cnt_o, clp)
+    var c = ClsCounts(n, d, K, st, cnt_o, fc_o, clp)
+    var o = cls_dnb_params(program, kind, c, p[1], p[8] != 0.0)
+    # record order: the CSR class counts, then the feature counts
+    var sources = List[ClsBorrowed](capacity=2)
+    sources.append(_plain(Int(cnt.unsafe_ptr()), K))
+    sources.append(_plain(Int(fc.unsafe_ptr()), K * d))
+    var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
+    _ = len(cnt)  # read by address through the run above
+    _ = len(fc)
+    # the door's `_check_nonnegative` over the program's (zero) column statistics
+    var minimum = done.arena.f32(c.st + 3 * d)
+    for j in range(d):  # driver-loop: over the per-column minimum statistics (feature count)
+        if minimum[j] < 0:
+            raise Error("mojolearn: Negative values in data passed to " + estimator + " (input X)")
+    _discrete_keep(slot, done^, kind, c, o.flp, o.w, o.bias, d, K, MEMBER_I32)
 
 
 def _block_count(kind: Int) -> Int:
