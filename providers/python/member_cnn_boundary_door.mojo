@@ -49,6 +49,8 @@ from bindings.member_view_array_pack import member_view_array
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
+from x_cnn.classifier_run import CnnClfLayout
 from bindings.fit_loop_pack import fit_loop_pack
 from core.member_families import MEMBER_FAMILY_CNN
 from core.member_abi import (
@@ -245,23 +247,51 @@ def _cnn_views(fields: PythonObject) raises -> List[Int]:
     return views^
 
 
+def _cnn_state_views(fields: PythonObject, plan: MemberPlan, state: Int, k: Int, mut views: List[Int]) raises -> CnnClfLayout:
+    """The layer layout and, into `views`, the address of every learned
+    block of `state` (EXPORT), checked against the layout. `state` is not
+    held yet: on a raise it is freed here (error path only)."""
+    var call = MemberCall(plan.route, state)
+    try:
+        var layout = _layout(fields, k)
+        for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
+            call.block = MEMBER_BLOCK_FAMILY + 2 + i
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            if call.dst.cols != layout.counts[i]:
+                raise Error("ValueError: the CNN member state does not have this model's layers")
+            views.append(call.dst.data)
+        return layout^
+    except error:
+        member_free(plan, call)
+        raise error^
+
+
+def _cnn_keep(model: PythonObject, pins: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    var views: List[Int], k: Int) raises -> PythonObject:
+    """`member_held_view_keep` of `state`. The hold's only raise before it
+    allocates the owner is its type refusal: then the state is still the
+    caller's and is freed here; any later raise is the owner's to free."""
+    var words: List[Float64] = [Float64(k)]
+    try:
+        return member_held_view_keep(model, pins[0], context, pins, plan, state, views^, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
+
+
 def _cnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pins: PythonObject, state: Int,
     k: Int, build: Bool, context: PythonObject) raises -> PythonObject:
     """PACK: keep `state` in the model's hold (its owner frees it from here)
     and give the layer stack read-only views of its learned blocks: a new
     stack (`build`, as the door's `_build`) or the present layers' `weight_`
-    / `bias_` re-pointed (a predict's import). Returns the hold's owner."""
-    var layout = _layout(fields, k)
-    var call = MemberCall(plan.route, state)
+    / `bias_` re-pointed (a predict's import). Returns the hold's owner.
+    A raise before the hold takes `state` frees it here (`_cnn_state_views`,
+    `_cnn_keep`); from the hold on, its owner frees it."""
     var views = List[Int]()
-    for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
-        call.block = MEMBER_BLOCK_FAMILY + 2 + i
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-        if call.dst.cols != layout.counts[i]:
-            raise Error("ValueError: the CNN member state does not have this model's layers")
-        views.append(call.dst.data)
-    var words: List[Float64] = [Float64(k)]
-    var keeper = member_held_view_keep(model, pins[0], context, pins, plan, state, views.copy(), words^)
+    var layout = _cnn_state_views(fields, plan, state, k, views)
+    var keeper = _cnn_keep(model, pins, context, plan, state, views.copy(), k)
     var arrays = Python.list()
     for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
         var dims = Python.list()

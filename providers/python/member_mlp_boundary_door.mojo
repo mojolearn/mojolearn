@@ -44,7 +44,8 @@ from core.member_abi import (
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_get, py_item, py_setitem, py_call
-from bindings.xseq_keys_unpack import xseq_keys
+from bindings.xseq_keys_unpack import xseq_keys, XseqKeys
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.xseq_native_common_door import (
     xseq_route, xseq_neural_provider, xseq_zeros, xseq_addr, xseq_curve_list, xseq_int, xseq_float, xseq_truth,
     XseqStream, xseq_input, xseq_reshape,
@@ -355,30 +356,57 @@ def _mlp_fields_import(fields: PythonObject, context: PythonObject, plan: Member
     _ = len(scalars)
 
 
+def _mlp_state_views(plan: MemberPlan, state: Int, mut views: List[Int]) raises -> List[Int]:
+    """The layer widths of `state` and, into `views`, the address of every
+    layer's coefs / intercepts in its parameter block (EXPORT). `state` is
+    not held yet: on a raise it is freed here (error path only)."""
+    var call = MemberCall(plan.route, state)
+    try:
+        call.block = MEMBER_BLOCK_FAMILY + 1
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var width_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        var sizes = List[Int]()
+        for l in range(call.dst.cols):  # driver-loop: over network layers
+            sizes.append(Int(width_words[l]))
+        call.block = MEMBER_BLOCK_FAMILY
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var base = call.dst.data
+        var offset = 0
+        for l in range(len(sizes) - 1):  # driver-loop: over network layers
+            views.append(base + 4 * offset)
+            offset += sizes[l] * sizes[l + 1]
+            views.append(base + 4 * offset)
+            offset += sizes[l + 1]
+        return sizes^
+    except error:
+        member_free(plan, call)
+        raise error^
+
+
+def _mlp_keep(model: PythonObject, owner: MemberOwner, context: PythonObject, state: Int, var views: List[Int],
+    var words: List[Float64]) raises -> PythonObject:
+    """`member_held_view_keep` of `state`. The hold's only raise before it
+    allocates the owner is its type refusal: then the state is still the
+    caller's and is freed here; any later raise is the owner's to free."""
+    try:
+        return member_held_view_keep(model, owner.pins[0], context, owner.pins, owner.plan, state, views^, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(owner.plan.route, state)
+            member_free(owner.plan, call)
+        raise error^
+
+
 def _mlp_publish_views(model: PythonObject, fields: PythonObject, owner: MemberOwner, state: Int,
     var words: List[Float64], context: PythonObject) raises -> PythonObject:
     """PACK: keep `state` in the hold (its owner frees it from here) and
-    point coefs_ / intercepts_ at read-only views of its parameter block."""
+    point coefs_ / intercepts_ at read-only views of its parameter block.
+    A raise before the hold takes `state` frees it here (`_mlp_state_views`,
+    `_mlp_keep`); from the hold on, its owner frees it."""
     var nk = xseq_keys()
-    var call = MemberCall(owner.plan.route, state)
-    call.block = MEMBER_BLOCK_FAMILY + 1
-    _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, call)
-    var width_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
-    var sizes = List[Int]()
-    for l in range(call.dst.cols):  # driver-loop: over network layers
-        sizes.append(Int(width_words[l]))
-    call.block = MEMBER_BLOCK_FAMILY
-    _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, call)
-    var base = call.dst.data
     var views = List[Int]()
-    var offset = 0
-    for l in range(len(sizes) - 1):  # driver-loop: over network layers
-        views.append(base + 4 * offset)
-        offset += sizes[l] * sizes[l + 1]
-        views.append(base + 4 * offset)
-        offset += sizes[l + 1]
-    var keeper = member_held_view_keep(model, owner.pins[0], context, owner.pins, owner.plan, state, views.copy(),
-                                       words^)
+    var sizes = _mlp_state_views(owner.plan, state, views)
+    var keeper = _mlp_keep(model, owner, context, state, views.copy(), words^)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     var coefs = Python.list()
     var intercepts = Python.list()
@@ -494,6 +522,33 @@ def _mlp_resume(model: PythonObject, fields: PythonObject, owner: MemberOwner, x
     return Python.tuple(moments, progress, order)
 
 
+def _mlp_pack_head(fields: PythonObject, nk: UnsafePointer[XseqKeys, MutUntrackedOrigin], plan: MemberPlan,
+    state: Int, o: Int, d: Int) raises -> List[Float64]:
+    """PACK before the hold: the fitted state's eight scalar words, and
+    n_outputs_, n_layers_, out_activation_, n_features_in_ in the old
+    door's order. `state` is not held yet: on a raise it is freed here
+    (error path only)."""
+    var out = MemberCall(plan.route, state)
+    try:
+        out.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+        var scalars = List[Float64](length=8, fill=0.0)
+        unsafe_memcpy(dest=scalars.unsafe_ptr(),
+                      src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=out.dst.data), count=8)
+        var out_act = Int(scalars[4])
+        out.block = MEMBER_BLOCK_FAMILY + 1
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+        var layers = out.dst.cols
+        py_setitem(fields, nk[].k_n_outputs_, o)
+        py_setitem(fields, nk[].k_n_layers_, layers)
+        py_setitem(fields, nk[].k_out_activation_, PythonObject(xseq_run_mlp_out_name(out_act)))
+        py_setitem(fields, nk[].k_n_features_in_, d)
+        return scalars^
+    except error:
+        member_free(plan, out)
+        raise error^
+
+
 def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonObject, target: PythonObject,
     kind: Int, classes: Int, partial: Bool, context: PythonObject) raises:
     """`_BaseMLP._fit`: NEW (+ the continued state's IMPORT) + FIT or
@@ -535,21 +590,9 @@ def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
     _ = target  # keep the Python object alive through the native call above
     _ = lent  # the lent checkpoint words stay readable through the run above
     # PACK, in the old door's attribute order.
-    var out = MemberCall(owner.plan.route, call.state)
-    out.block = MEMBER_BLOCK_SCALARS
-    _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
-    var scalars = List[Float64](length=8, fill=0.0)
-    unsafe_memcpy(dest=scalars.unsafe_ptr(), src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=out.dst.data),
-                  count=8)
-    var out_act = Int(scalars[4])
+    var scalars = _mlp_pack_head(fields, nk, owner.plan, call.state, o, d)
     var words: List[Float64] = [owner.plan.params[1], scalars[4], scalars[5], scalars[7]]
-    out.block = MEMBER_BLOCK_FAMILY + 1
-    _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
-    var layers = out.dst.cols
-    py_setitem(fields, nk[].k_n_outputs_, o)
-    py_setitem(fields, nk[].k_n_layers_, layers)
-    py_setitem(fields, nk[].k_out_activation_, PythonObject(xseq_run_mlp_out_name(out_act)))
-    py_setitem(fields, nk[].k_n_features_in_, d)
+    var out = MemberCall(owner.plan.route, call.state)
     var keeper = _mlp_publish_views(model, fields, owner, call.state, words^, context)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     py_setitem(fields, nk[].k_n_iter_, Int(scalars[0]))
