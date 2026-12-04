@@ -49,7 +49,10 @@ scan. MEMBER_ENTRY_TESTS with a device-home x and row_index (PREDICT,
 PREDICT_STD, resident route): a DeviceRows fold the resident entry gathers
 and tests (`_fold_query`). MEMBER_FAMILY_QUERY: the regressor's covariance,
 sample_y and log_marginal_likelihood(theta) (THE FAMILY QUERIES, below
-`_query`). Lane typed-core-L2, wave 4f; all default off.
+`_query`). Classifier (same wave): MEMBER_X_TESTED (FIT, the queries), a
+DeviceRows fold on the one-vs-rest route, PREDICT into an int64 `dst` (the
+entries' codes as they are), MEMBER_FAMILY_QUERY 4 latent_mean_and_variance
+(`_gpc_latent_query`). Lane typed-core-L2, wave 4f; all default off.
 Classifier: FIT y = int32 class codes 0 .. classes-1 (rows x 1;
 `call.classes` at fit, at least 2). PREDICT -> dst int32 codes (rows x 1);
 PREDICT_PROBA -> dst float64 (rows x classes). One binary Laplace fit
@@ -1101,7 +1104,8 @@ def _gpc_fit(slot: _Slot, call: _Call) raises:
     var k = call[].classes
     if k < 2:
         raise Error(String(_GPC) + " requires 2 or more distinct classes; got " + String(k) + " class")
-    if call[].x.data >= 0:  # a fold X word (`_fold_op`) is tested on the device by the fit entry
+    # MEMBER_X_TESTED: the public door's admission tested X already.
+    if call[].x.data >= 0 and (call[].flags & MEMBER_X_TESTED) == 0:  # a fold X word (`_fold_op`) is tested on the device
         _finite_of(call[].x, "X", _GPC)
     _drop_device(slot)
     slot[].clear()
@@ -1142,29 +1146,48 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     `_gpc_latent` per fit and `_gpc_ovr_combine` past two classes."""
     if not slot[].fitted:
         raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
-    _whole(call)
-    _dense(call[].x, MEMBER_F32, "X")
+    var route = call[].route
+    var caps = route.flags
+    # A DeviceRows fold (`_fold_query`): the one-vs-rest entry gathers and
+    # tests it (the public door's GpQuery store).
+    var fold = _fold_query(call)
     var q = call[].x.rows
+    var source = call[].x.data
+    var fold_base = -1
+    var fold_rows = 0
+    var fold_index = -1
+    if fold:
+        if (caps & GP_CAP_OVR) != GP_CAP_OVR or call[].column_index.rows > 0:
+            raise Error("TypeError: a GaussianProcessClassifier member reads a device fold only on its one-vs-rest route")
+        fold_base = call[].x.data
+        fold_rows = call[].x.rows
+        fold_index = call[].row_index.data
+        q = call[].row_index.rows
+        source = 0
+    else:
+        _whole(call)
+        _dense(call[].x, MEMBER_F32, "X")
     var d = slot[].cols
     if call[].x.cols != d:
         raise Error(String(_GPC) + ": X has " + String(call[].x.cols) + " features, fit saw " + String(d))
     var k = slot[].classes
     var m = slot[].members
     var n = slot[].rows
+    # predict into an int64 `dst` (lane typed-core-L2, wave 4f: the public
+    # door's codes, which the entries write as they are): no narrowing.
+    var codes64 = not proba and call[].dst.dtype == MEMBER_I64
     if proba:
         _dense(call[].dst, MEMBER_F64, "the output buffer")
         if call[].dst.rows != q or call[].dst.cols != k:
             raise Error("ValueError: the output buffer holds one probability per class for each row of X")
     else:
-        _dense(call[].dst, MEMBER_I32, "the output buffer")
+        _dense(call[].dst, MEMBER_I64 if codes64 else MEMBER_I32, "the output buffer")
         if call[].dst.rows != q or call[].dst.cols != 1:
             raise Error("ValueError: the output buffer holds one class code per row of X")
     if q == 0:
         return
-    var route = call[].route
-    var caps = route.flags
     var driver = GPDriver(route.entry.call)
-    # predict: the entries write int64 codes, narrowed into `dst` below.
+    # predict: the entries write int64 codes, narrowed into an int32 `dst` below.
     var wide = List[Int64]()
     if (caps & GP_CAP_OVR) == GP_CAP_OVR:
         var lease = -1
@@ -1176,24 +1199,27 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
                 slot[].lease_entry = route.entry
             lease = slot[].lease
         var destination = call[].dst.data
-        if not proba:
+        if not proba and not codes64:
             wide = List[Int64](length=q, fill=0)
             destination = Int(wide.unsafe_ptr())
-        var answer = driver.gpc_query_all(GPCQueryAllRequest(slot[].x_fit, call[].x.data, destination,
+        var answer = driver.gpc_query_all(GPCQueryAllRequest(slot[].x_fit, source, destination,
             Int(slot[].t_targets.unsafe_ptr()), Int(slot[].t_pis.unsafe_ptr()), Int(slot[].t_wsrs.unsafe_ptr()),
             Int(slot[].t_factors.unsafe_ptr()), n, d, q, slot[].kernel.view(), 2 if proba else 1, m, lease,
-            -1, 0, -1))
-        admitted_finite_refuse(answer.finite, _GPC)
+            fold_base, fold_rows, fold_index))
+        if fold:
+            door_rows_refuse(answer.finite, answer.range_status, _GPC, fold_rows)
+        else:
+            admitted_finite_refuse(answer.finite, _GPC)
     else:
         # These entries return no status word: the query is tested here
         # (the estimator's `gp_query_scan`); a fold X word (`_fold_op`) is
         # tested on the device by the list entries (lane vdf-tail-a).
-        if call[].x.data >= 0:
+        if call[].x.data >= 0 and (call[].flags & MEMBER_X_TESTED) == 0:
             _finite_of(call[].x, "X", _GPC)
         if m == 1:
             var scratch = GPCQueryScratch(q, 0)
             var destination = call[].dst.data
-            if not proba:
+            if not proba and not codes64:
                 wide = List[Int64](length=q, fill=0)
                 destination = Int(wide.unsafe_ptr())
             _ = driver.gpc_query(GPCQueryRequest(slot[].x_fit, slot[].t_targets[0], slot[].t_pis[0],
@@ -1219,14 +1245,17 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
             var private_codes = List[Int32]()
             var probability_address = call[].dst.data
             var codes_address = call[].dst.data
-            if proba:
+            if proba or codes64:
                 private_codes = List[Int32](length=q, fill=Int32(0))
                 codes_address = Int(private_codes.unsafe_ptr())
-            else:
+            if not proba:
                 private_proba = List[Float64](length=q * k, fill=0.0)
                 probability_address = Int(private_proba.unsafe_ptr())
             _ = driver.gpc_combine(GPCCombineRequest(Int(addresses.unsafe_ptr()), probability_address,
                 codes_address, q, k))
+            if codes64:
+                # `codes32.astype("<i8")`: the door's exact widening.
+                _ = cast_elements(codes_address, HP_I32, call[].dst.data, HP_I64, q)
             _ = columns^
             _ = addresses^
             _ = private_proba^
@@ -1235,6 +1264,44 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
         # The exact narrowing of the entries' codes (each below `classes`).
         _ = cast_elements(Int(wide.unsafe_ptr()), HP_I64, call[].dst.data, HP_I32, q)
     _ = wide^
+
+
+# THE CLASSIFIER'S FAMILY QUERY (MEMBER_FAMILY_QUERY on MEMBER_OP_PREDICT,
+# `call.block`; lane typed-core-L2, wave 4f):
+#   4 LATENT (latent_mean_and_variance, two classes only): x float32 (rows x
+#     features) -> dst float32 (rows x 1, the latent mean), y float32 (rows x
+#     1, the latent variance), by the binary fit's latent pass (`gpc_query`
+#     with the probability, as the door's `_gpc_latent` pack 3). It returns
+#     no status word: X is tested here unless MEMBER_X_TESTED.
+comptime GP_QUERY_LATENT = 4
+
+
+def _gpc_latent_query(slot: _Slot, call: _Call) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+    if call[].block != GP_QUERY_LATENT:
+        raise Error("member ABI: a Gp classifier has no family query " + String(call[].block))
+    if slot[].members != 1:
+        raise Error("Returning the mean and variance of the latent function f is only supported for binary "
+                    + "classification, received " + String(slot[].classes) + " classes.")
+    _whole(call)
+    _dense(call[].x, MEMBER_F32, "X")
+    var q = call[].x.rows
+    var d = slot[].cols
+    if call[].x.cols != d:
+        raise Error(String(_GPC) + ": X has " + String(call[].x.cols) + " features, fit saw " + String(d))
+    _dense(call[].dst, MEMBER_F32, "the latent mean output")
+    _dense(call[].y, MEMBER_F32, "the latent variance output")
+    if call[].dst.rows != q or call[].dst.cols != 1 or call[].y.rows != q or call[].y.cols != 1:
+        raise Error("ValueError: the latent outputs hold one value per row of X")
+    if (call[].flags & MEMBER_X_TESTED) == 0:
+        _finite_of(call[].x, "X", _GPC)
+    var driver = GPDriver(call[].route.entry.call)
+    var scratch = GPCQueryScratch(q, 3)
+    _ = driver.gpc_query(GPCQueryRequest(slot[].x_fit, slot[].t_targets[0], slot[].t_pis[0], slot[].t_wsrs[0],
+        slot[].t_factors[0], call[].x.data, call[].dst.data, call[].y.data, Int(scratch.probability.unsafe_ptr()),
+        slot[].rows, d, q, slot[].kernel.view(), True, 0, 0))
+    _ = scratch^
 
 
 def _gpc_block(block: Int) raises -> Int:
@@ -1583,6 +1650,8 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
     if classifier:
         if operation == MEMBER_OP_FIT:
             _gpc_fit(slot, call)
+        elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+            _gpc_latent_query(slot, call)
         elif operation == MEMBER_OP_PREDICT:
             _gpc_query(slot, call, False)
         elif operation == MEMBER_OP_PREDICT_PROBA:
