@@ -8,7 +8,7 @@ from std.python import Python, PythonObject
 from bindings.mani_tsne_native_unpack import tsne_operation
 from bindings.mani_umap_native_door import umap_operation, umap_graph_attribute, umap_transform_refused_without_x
 from bindings.mani_decomp_native_door import mani_decomp_operation, mani_decomp_vendor_used, mani_decomp_numeric_mode_used
-from providers.python.member_xdecomp_boundary_door import lle_public_fit, lle_public_transform
+from providers.python.member_xdecomp_boundary_door import lle_public_fit, lle_public_transform, mds_public_fit
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_transforms
 from bindings.manifold_lifecycle_native_door import (
     manifold_method, manifold_require_fitted, manifold_input, manifold_ignored_target,
@@ -134,6 +134,12 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
             result = lle_public_fit(model, settings, args, x, context)
         elif operation == MANI_OPN_FAMILY_MANI_LLE_TRANSFORM:
             result = lle_public_transform(model, settings, args, x, context)
+        elif operation == MANI_OPN_FAMILY_MANI_MDS_FIT:
+            # MDS (wave 4h): the member door; the old `_mds_fit` is gone (recoverable at 2852b90f30)
+            _ = mds_public_fit(model, settings, args, x, context)
+            result = model
+        elif operation == MANI_OPN_FAMILY_MANI_MDS_FIT_TRANSFORM:
+            result = mds_public_fit(model, settings, args, x, context)
         else:
             result = mani_decomp_operation(model, settings, operation, args, Optional(x.copy()), context)
     except error:
