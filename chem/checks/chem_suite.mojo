@@ -139,6 +139,7 @@ def check_rings() raises:
     var l = b.layout()
     var work = List[Int32](length=l.work_words(), fill=Int32(0))
     host_prepare(b.address(), Int(work.unsafe_ptr()), l)
+    _ = b^  # the batch outlives the call that reads it through b.address()
     var ring = 0
     for e in range(l.b):
         ring += Int(work[l.rbond() + e])
@@ -235,6 +236,7 @@ def check_morgan() raises:
     var l = b.layout()
     var bits = List[UInt8](length=32, fill=UInt8(0))
     host_morgan(b.address(), l, 2, 256, 0, 0, Int(bits.unsafe_ptr()))
+    _ = b^  # the batch outlives the call that reads it through b.address()
     for f in range(256):
         var bit = (Int(bits[f // 8]) >> (7 - f % 8)) & 1
         assert_equal(bit, 1 if Int(cnt[f]) > 0 else 0)
@@ -247,6 +249,7 @@ def check_paths() raises:
     var fp = 512
     var res = List[UInt32](length=l.m * fp, fill=UInt32(0))
     host_paths(b.address(), l, 1, 7, fp, 1, Int(res.unsafe_ptr()))
+    _ = b^  # the batch outlives the call that reads it through b.address()
     var sums = List[Int](length=4, fill=0)
     for m in range(4):
         for f in range(fp):

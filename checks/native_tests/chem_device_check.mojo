@@ -41,6 +41,7 @@ def check_morgan_columns() raises:
             var n = l.m * 1024 if count != 0 else l.m * 128 // 4
             for i in range(n):
                 assert_equal(Int(h[i]), Int(d[i]))
+    _ = len(b.words)  # the batch outlives every call that reads it through b.address()
 
 
 def check_paths_columns() raises:
@@ -52,6 +53,7 @@ def check_paths_columns() raises:
     dev_paths(b.address(), l, 1, 7, 512, 1, Int(d.unsafe_ptr()))
     for i in range(l.m * 512):
         assert_equal(Int(h[i]), Int(d[i]))
+    _ = len(b.words)  # the batch outlives the calls that read it through b.address()
 
 
 def check_descriptor_columns() raises:
@@ -67,6 +69,7 @@ def check_descriptor_columns() raises:
         assert_equal(Int(hw[i]), Int(dw[i]))
     _ = h^
     _ = d^
+    _ = len(b.words)  # the batch outlives the calls that read it through b.address()
 
 
 def test_chem_device_morgan_columns() raises:
