@@ -555,6 +555,15 @@ def prep_kbins_state(fields: PythonObject, context: PythonObject, plan: MemberPl
 
 # Lane pyout-w4i-L6: the boundary's `_spline_admit` / `_spline_state`, moved unchanged.
 def prep_spline_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # The boundary's admission: the selection on the process's default mode, then `prep_spline_admit_on`.
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    prep_spline_admit_on(model, fields, context, owner, mode, scaler_entries(model, mode, context))
+
+
+def prep_spline_admit_on(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner,
+    mode: PythonObject, entries: PythonObject) raises:
+    # Lane pyout-w4i-L6: the moved `_spline_admit` body on the caller's selection (`mode`, `entries`: the public
+    # adapter resolves them once per fit, as the door's `_spline_fit` did).
     # The encode door's `_spline_fit` UNPACK, in its order, read once here
     # (the door per fit): `_spline_checks`, the extrapolation, the degree,
     # the knots argument (the user's rows as float32 words; their shape and
@@ -592,8 +601,6 @@ def prep_spline_admit(model: PythonObject, fields: PythonObject, context: Python
             for i in range(r):  # driver-loop: over the user knots rows
                 for j in range(c):  # driver-loop: over one user knots row
                     words.append(Float64(enc_f32(rows[i][j])))
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = scaler_entries(model, mode, context)
     words[8] = 1.0 if enc_spline_fused(mode, entries) else 0.0
     words[9] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
     words[10] = 1.0 if xprep_r3("work") else 0.0

@@ -35,6 +35,7 @@ from bindings.prep_encode_words_unpack import (
     IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
 )
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
+from providers.python.prep_spline_public_door import spline_public_fit, spline_public_transform
 from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform, kbins_public_inverse
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
@@ -56,8 +57,8 @@ from bindings.prep_encode_target_run import (
     TargetFit, TargetApply, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN, target_fit_stage,
     target_transform_stage)
 from bindings.prep_encode_spline_run import (
-    SplineFit, SplineApply, SPL_KNOTS_GIVEN, SPL_KNOTS_QUANTILE, SPL_KNOTS_UNIFORM, spline_features,
-    spline_fit_stage, spline_transform_stage)
+    SplineFit, SPL_KNOTS_GIVEN, SPL_KNOTS_QUANTILE, SPL_KNOTS_UNIFORM, spline_features,
+    spline_fit_stage)
 from bindings.prep_encode_select_run import (
     ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_topk_stage,
     score_topk_words_stage, score_integral_stage)
@@ -66,7 +67,7 @@ from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end,
 from bindings.classical_validate_unpack import classical_estimator_name
 from core.host_finite_scan import host_all_finite_f32
 from bindings.prep_stateless_native_door import _name, _select_transform
-from bindings.prep_stateless_words_unpack import _int_like, _repr, _take_f, _fam
+from bindings.prep_stateless_words_unpack import _int_like, _repr, _fam
 from bindings.classical_labels_door import ClassicalLabels, labels_address, labels_cast, classical_encode_labels
 from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f32, admit_ids, admitted_vector
 from bindings.classical_arrays_door import classical_address
@@ -1563,56 +1564,6 @@ def _spline_fit(model: PythonObject, values: PythonObject, weight_source: Python
     return PythonObject(None)
 
 
-def _spline_transform(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    """SplineTransformer.transform: spline_apply over the fitted knots (with
-    the column statistics when a refusal reads them) and, for order 'F',
-    p2m_transpose into the output."""
-    # UNPACK: the parameters and fitted fields, read once into the typed
-    # request; X and the fitted knots as owners of the program.
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    _check_width(model, d)
-    var mode = fields["numeric_mode_"]
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var W = Int(py=fields["n_features_out_"])
-    var extrap = _extrapolation(fields["extrapolation"])
-    var fortran = _is_str(fields["order"]) and String(fields["order"]) == "F"
-    var missing_error = _is_str(fields["handle_missing"]) and String(fields["handle_missing"]) == "error"
-    var extrap_error = _is_str(fields["extrapolation"]) and String(fields["extrapolation"]) == "error"
-    var check = extrap_error or missing_error
-    var knots = _fitted_flat(model, "_knots", fields["_knots"], context)
-    var knots_words = Int(py=knots[2])
-    var p = EncProg()
-    var x = p.own_x(values)
-    var request = SplineApply(n, d, x, p.own(knots[1], knots_words), knots_words, Int(py=fields["_nk"]),
-                              Int(py=fields["_k"]), extrap, W, _truth(fields["include_bias"]), fortran, check,
-                              check and _spline_fused(mode, entries),
-                              check and (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0)
-    # RUN: the typed stages (bindings/prep_encode_spline_run.mojo), then the typed run.
-    var plan = spline_transform_stage(p.prog, request, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the refusals, then the block in the requested order.
-    var st = plan.stats
-    if check:
-        _no_nan(fields, ran, st, d, n)
-    if extrap_error:
-        var lows = fields["_lo"]
-        var highs = fields["_hi"]
-        for j in range(d):  # driver-loop: over the per-column knot limits (feature metadata)
-            if Float64(_word(ran, st + 3 * d + j)) < Float64(py=lows[j]) or Float64(_word(ran, st + 4 * d + j)) > Float64(py=highs[j]):
-                raise Error("mojolearn: X contains values beyond the limits of the knots")
-    if plan.transposed != NONE:
-        if plan.transposed == OUT_MARK:
-            return _take_f(ran[1][0], 0, n, W, context)
-        return _take_f(ran[0][0], plan.transposed, n, W, context)
-    if fortran:
-        # an empty block
-        return classical_wrap_array(py_call(context["array_type"], "f"), Python.tuple(n, W), "<f4", "F", context["output_context"])
-    return _take2(ran, plan.applied, n, W, context)
-
-
 # ---------------------------------------------------------------- targets
 struct TargetInfo(Copyable, Movable):
     """`_target_arrays` / `_target_kind`: the kind, the class list (None
@@ -2388,7 +2339,9 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
     elif kind == "onehot":
         return _onehot_fit(model, values, capture, context)
     elif kind == "spline":
-        _ = _spline_fit(model, values, weights, False, context)
+        # Lane pyout-w4i-L6: the public adapter over the Prep member (kind 9) on the view hold
+        # (providers/python/prep_spline_public_door.mojo); the fused fit_transform stays `_spline_fit(fuse=True)`.
+        spline_public_fit(model, values, weights, context)
     else:
         raise Error("TypeError: the native encode owner does not fit this class")
     return PythonObject(None)
@@ -2408,7 +2361,7 @@ def _transform(model: PythonObject, kind: String, values: PythonObject, inverse:
     if kind == "target":
         return _target_transform(model, values, context)
     if kind == "spline":
-        return _spline_transform(model, values, context)
+        return spline_public_transform(model, values, context)
     raise Error("TypeError: the native encode owner does not transform this class")
 
 
