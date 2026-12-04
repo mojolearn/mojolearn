@@ -152,8 +152,8 @@ n_components is refused).
 KNNImputer (kind 9). RUN: neighbors/knn_imputer_run.mojo `imp_fit_run`
 (the fit's column masks; the missing number's cells masked into the slot's
 rows) and `imp_transform_run`, over the x_neighbors entry, as
-bindings/neighbors_local_native_door.mojo `_imp_fit` / `_imp_transform`
-run them; the kept-column plan (`imp_keep_plan`) is built once per fitted
+the deleted bindings/neighbors_local_native_door.mojo `_imp_fit` / `_imp_transform`
+ran them; the kept-column plan (`imp_keep_plan`) is built once per fitted
 state (the door builds it per transform). MEMBER_OP_NEW parameters (count
 10): [0] kind 9, [1] n_neighbors, [2] weights 'distance' (0 / 1), [3]
 missing_values is a number (0: NaN), [4] that number as a float32 word, [5]

@@ -83,7 +83,12 @@ from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, lof_check_novelty, lof_refuse_fit_predict_novelty,
 )
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_I64, MEMBER_F32
-from providers.python.member_xneighbors_boundary_door import _pcs_state
+from providers.python.member_xneighbors_boundary_door import _pcs_state, _imputer_state
+from providers.python.x_neighbors_descriptor_pyapi_door import xn_module
+from bindings.neighbors_local_native_door import _imp_check, _f32_scalar as _loc_f32_scalar, _out as _loc_out
+from neighbors.neighbors_local_run import imp_check_features
+from core.member_abi import MEMBER_OP_OUTPUTS
+from core.xneighbors_member import XNEIGHBORS_KIND_IMPUTER, IM_BLOCK_ROWS, IM_BLOCK_VALID, IM_BLOCK_MISSING
 from providers.python.pcs_rng_pyapi_pack import pcs_seed
 from bindings.neighbors_native_unpack import _pcs_int, _pcs_real
 from bindings.pcs_native_boundary_unpack import pcs_seed_unpack
@@ -430,6 +435,7 @@ def _schi2_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
 # imports the fields ONCE (`_lof_state`) and re-points the four arrays.
 
 comptime _LOF_F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _IM_I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def _lof_refuse(error: Error, name: String) -> Error:
@@ -442,6 +448,11 @@ def _lof_refuse(error: Error, name: String) -> Error:
 
 def _lof_plan(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
     mut pins: PythonObject) raises -> MemberPlan:
+    return _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LOF, pins)
+
+
+def _lof_plan_kind(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
+    kind: Int, mut pins: PythonObject) raises -> MemberPlan:
     """The member plan, resolved ONCE per estimator: the held one on a refit
     or a re-import, else the binding's route and the member entry. `pins`:
     the route's (an owner keeps (route pins, the borrowed fit X))."""
@@ -453,7 +464,7 @@ def _lof_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
     var owner = MemberOwner()
     _route_of(binding, b, owner)
     owner.plan.family = MEMBER_FAMILY_XNEIGHBORS
-    owner.plan.kind = XNEIGHBORS_KIND_LOF
+    owner.plan.kind = kind
     owner.plan.member = member_resolve_family(MEMBER_FAMILY_XNEIGHBORS, owner.plan.route)
     pins = owner.pins
     return owner.plan.copy()
@@ -692,12 +703,20 @@ def _lof_public_route(model: PythonObject, operation: String, var args: PythonOb
             "decision_function")
     if operation == "family_xn_loc_lof_predict":
         return _lof_public_query(model, args, context, MEMBER_OP_PREDICT, LOF_RESULT_LABELS, "predict")
+    if operation == "family_xn_loc_imp_fit":
+        _imp_public_fit(model, args, context)
+        return model
+    if operation == "family_xn_loc_imp_transform":
+        return _imp_public_transform(model, args, context)
+    if operation == "family_xn_loc_imp_fit_transform":
+        _imp_public_fit(model, args, context)
+        return _imp_public_transform(model, args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)
 
 
-def xn_lof_public_operation(model: PythonObject, operation: String, args: PythonObject,
+def xn_local_public_operation(model: PythonObject, operation: String, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
-    """A LocalOutlierFactor public operation inside the lifecycle the old
+    """A LocalOutlierFactor or KNNImputer public operation inside the lifecycle the old
     door's `neighbors_local_operation` ran (begin, refusal translation, end,
     finish)."""
     var call = neighbors_public_begin(model, operation, args, context)
@@ -710,6 +729,222 @@ def xn_lof_public_operation(model: PythonObject, operation: String, args: Python
     finally:
         neighbors_public_end(model, call)
     return neighbors_public_finish(model, operation, result, call, context)
+
+
+# ---------------------------------------------------------------- KNNImputer
+#
+# KNNImputer (wave 4i, lane typed-core-L4) is an adapter over the XNEIGHBORS
+# member, kind 9 (core/xneighbors_member.mojo `_im_fit`, `_im_transform`:
+# neighbors/knn_imputer_run.mojo `imp_fit_run`, `imp_transform_run`, the
+# kernels the deleted door ran, same requests). The member builds the kept-
+# column plan ONCE per fitted state (the old door rebuilt it per transform from
+# a Python loop over `_valid`). THE VIEW HOLD: `_fit_X` is the admitted X
+# when no number is masked (BORROWED: pinned in the owner as (route pins, X),
+# as the estimator kept the user's rows), else a view of the member's masked
+# rows (block 64); `_valid` and `_miss_cols` stay Python lists built from
+# blocks 65 / 66 at fit, compared by identity (id); words n_neighbors,
+# weights == 'distance', missing_values (is a number, its float32 word),
+# keep_empty_features, add_indicator, n_features_in_ (all read per transform by
+# the old door). A miss imports `_fit_X`, `_valid`, `_miss_cols` ONCE
+# (`_imputer_state`) and re-points `_fit_X`.
+
+
+def _imp_object_word(value: PythonObject, b: PythonObject) raises -> Int:
+    """The identity word of a fitted list (`id`): a replaced list misses."""
+    return Int(py=py_call(b.id, value))
+
+
+def _imp_words(fields: PythonObject, size: Int, strict: Bool, width: Int = 0) raises -> List[Float64]:
+    """[n_neighbors, distance, missing is a number, its float32 word,
+    keep_empty_features, add_indicator (, n_features_in_ when `strict`, after
+    the feature check of X's `width`)]: the old transform's reads in its
+    order (`strict`); a fit (the old fit read none but missing_values) reads
+    them non-raising, an unreadable value becoming 0 (the next transform's own
+    read refuses it where the old one did)."""
+    var mv = family_field(fields, "missing_values")
+    var number = _loc_eq(mv, mv)
+    var value = Float64(0.0)
+    if number and size != 0:
+        value = _loc_f32_scalar(mv)
+    elif number:
+        try:
+            value = _loc_f32_scalar(mv)
+        except:
+            value = Float64(0.0)
+    if strict:
+        # The old transform's feature check, after its missing-number read.
+        var features = Int(py=family_field(fields, "n_features_in_"))
+        imp_check_features(width, features)
+        var k = _loc_int(family_field(fields, "n_neighbors"))
+        var distance = _loc_eq(family_field(fields, "weights"), PythonObject("distance"))
+        var keep_empty = _loc_truth(family_field(fields, "keep_empty_features"))
+        var indicator = _loc_truth(family_field(fields, "add_indicator"))
+        return [Float64(k), 1.0 if distance else 0.0, 1.0 if number else 0.0, value, 1.0 if keep_empty else 0.0,
+            1.0 if indicator else 0.0, Float64(features)]
+    var words: List[Float64] = [0.0, 0.0, 1.0 if number else 0.0, value, 0.0, 0.0]
+    try:
+        words[0] = Float64(_loc_int(family_field(fields, "n_neighbors")))
+    except:
+        words[0] = 0.0
+    try:
+        words[1] = 1.0 if _loc_eq(family_field(fields, "weights"), PythonObject("distance")) else 0.0
+    except:
+        words[1] = 0.0
+    try:
+        words[4] = 1.0 if _loc_truth(family_field(fields, "keep_empty_features")) else 0.0
+    except:
+        words[4] = 0.0
+    try:
+        words[5] = 1.0 if _loc_truth(family_field(fields, "add_indicator")) else 0.0
+    except:
+        words[5] = 0.0
+    return words^
+
+
+def _imp_params(words: List[Float64], uncompact: Bool, lean: Bool) -> List[Float64]:
+    return [Float64(XNEIGHBORS_KIND_IMPUTER), words[0], words[1], words[2], words[3], words[4], words[5],
+        1.0 if uncompact else 0.0, 0.0, 1.0 if lean else 0.0]
+
+
+def _imp_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`KNNImputer.fit(X)` in the old door's order: `_check`, X, the missing
+    number, the image's lean fit entry (probed per fit, as before); the member
+    masks the number's cells into its own rows (or borrows X) and computes the
+    column masks with the GIL released; PACK: `_valid`, `_miss_cols`, `_fit_X`,
+    n_features_in_."""
+    var b = _loc_b()
+    var fields = py_fields(model)
+    _imp_check(fields, context)
+    var binding = args[0]
+    var x = _loc_f32(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var size = Int(py=x.size)
+    var words = _imp_words(fields, size, False)
+    var masked = words[2] != 0.0 and size != 0
+    var lean = False
+    var probe = py_call(b.getattr, xn_module(binding), PythonObject("x_neighbors_nc_fit_lean"), PythonObject(None))
+    if probe is not None:
+        lean = Int(py=family_call(b.int, family_call(probe))) != 0
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_IMPUTER, pins)
+    plan.params = _imp_params(words, _loc_flag(context, "uncompact_impute"), lean)
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    words.append(Float64(d))
+    _ = _imp_pack_views(model, fields, binding, context, pins, plan, call.state, x, masked, words^, True)
+    _ = x  # pinned by the owner when borrowed
+
+
+def _imp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, fit_x: PythonObject, masked: Bool, var words: List[Float64],
+    fit: Bool) raises -> PythonObject:
+    """PACK: `fit` builds `_valid` and `_miss_cols` from blocks 65 / 66 (the
+    old PACK's two loops) and publishes `_fit_X` (the borrowed X, or a view of
+    the masked rows); the re-point after an import only re-points `_fit_X` to
+    a view of the imported rows and keeps the lists. One record write."""
+    var b = _loc_b()
+    var call = MemberCall(plan.route, state)
+    var rows_address = 0
+    var rows = 0
+    var features = 0
+    var valid = PythonObject(None)
+    var miss = PythonObject(None)
+    try:
+        if fit and not masked:
+            rows_address = Int(py=classical_address(fit_x))
+            rows = Int(py=fit_x.shape[0])
+            features = Int(py=fit_x.shape[1])
+        else:
+            call.block = IM_BLOCK_ROWS
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            rows_address = call.dst.data
+            rows = call.dst.rows
+            features = call.dst.cols
+        if fit:
+            call.block = IM_BLOCK_VALID
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            valid = Python.list()
+            var flags = _IM_I32P(unsafe_from_address=call.dst.data)
+            for f in range(call.dst.cols):  # driver-loop: over the d feature columns (packing the fit's column masks)
+                _ = py_call(valid.append, PythonObject(flags[f] != 0))
+            call.block = IM_BLOCK_MISSING
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            miss = Python.list()
+            var columns = _IM_I32P(unsafe_from_address=call.dst.data)
+            for i in range(call.dst.cols):  # driver-loop: over the columns missing at fit (packing)
+                _ = py_call(miss.append, PythonObject(Int(columns[i])))
+        else:
+            valid = family_field(fields, "_valid")
+            miss = family_field(fields, "_miss_cols")
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [rows_address, _imp_object_word(valid, b), _imp_object_word(miss, b)]
+    var borrowed = fit and not masked
+    var kept = Python.tuple(pins, fit_x if borrowed else PythonObject(None))
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    var rows_field = fit_x if borrowed else member_view_native_array(owner, rows_address, rows, features, "<f4",
+        context)
+    if fit:
+        py_setitem(fields, "_valid", valid)
+        py_setitem(fields, "_miss_cols", miss)
+    py_setitem(fields, "_fit_X", rows_field)
+    if fit:
+        py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def _imp_public_transform(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`KNNImputer.transform(X)` in the old door's reads: X, the missing
+    number, n_features_in_, `_fit_X`, n_neighbors, weights,
+    `_valid`, keep_empty_features, `_miss_cols`, add_indicator; then the hold,
+    the result's width (the member's fitted plan; no per-feature loop), one
+    member call with the GIL released (the feature and n_neighbors refusals
+    where the old RUN's unpack made them)."""
+    var b = _loc_b()
+    var fields = py_fields(model)
+    var binding = args[0]
+    var x = _loc_f32(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var words = _imp_words(fields, Int(py=x.size), True, d)
+    var fit_x = family_field(fields, "_fit_X")
+    var valid = family_field(fields, "_valid")
+    var miss = family_field(fields, "_miss_cols")
+    var views: List[Int] = [_field_address(fit_x), _imp_object_word(valid, b), _imp_object_word(miss, b)]
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        var pins = PythonObject(None)
+        var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_IMPUTER, pins)
+        # Word [9] (the lean fit entry) is read by fit only.
+        plan.params = _imp_params(words, _loc_flag(context, "uncompact_impute"), False)
+        var state = _imputer_state(fields, context, plan)
+        held.keeper = _imp_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None), True,
+            words.copy(), False)
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var call = MemberCall(held.plan.route, held.state)
+    _ = member_call(held.plan.member, MEMBER_OP_OUTPUTS, call)
+    var width = call.out_cols
+    if n == 0 and words[5] != 0.0:
+        width -= len(miss)  # no indicator columns without rows (the member's `_im_width`)
+    var dst = _loc_out(Python.tuple(n, width), "<f4", context)
+    call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    call.dst = MemberMatrix(Int(py=classical_address(dst)), n, width)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = held.keeper  # the held owner (its rows) through the member call above
+    _ = x
+    return dst
 
 
 # ---------------------------------------------------------------- PolynomialCountSketch
