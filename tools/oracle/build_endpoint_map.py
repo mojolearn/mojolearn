@@ -23,7 +23,8 @@ How a row is filled (static: the package is read with `ast`, never imported):
   same-named scikit-learn estimator or function, a same-named SciPy function of the matching module, a same-named
   torch.nn / torch.optim class; else none, with the group's reason and invariant.
 - oracle: `done` (a fixture file and a Mojo oracle check exist), `owed` (a reference exists, no fixture yet),
-  `invariant` (no reference: the invariant column says what to check instead).
+  `invariant` (no reference: the invariant column says what to check instead), `invariant-done` (a check names it in
+  a `# oracle-invariant:` line, INVARIANT_SOURCES; a module when every public name under it is checked).
 - lane_group: the follow-up lanes' split, families packed into N groups (default 7) balanced by owed names.
 
 The files are independent units: the source files are parsed in a process pool sized by the host's cores.
@@ -280,6 +281,33 @@ def fixture_refs():
     return out
 
 
+#: Where an invariant check says which names it covers: a line `# oracle-invariant: <public name>` (or `<module>.*`
+#: for every public name of a module) in a native check or a Python API test (lane oracle-G1, 2026-12-04).
+INVARIANT_SOURCES = ("checks/native_tests/*.mojo", "python/mojolearn/tests/*.py")
+#: The families whose fixtures the framework lane wrote before the follow-up split: the split's balance leaves their
+#: done rows out, as it did then, so the groups G1 .. G7 stay the same while the follow-up lanes mark rows done.
+SPLIT_DONE_FAMILIES = ("astro", "stats")
+
+
+def invariant_markers():
+    """(pattern, path) of every `# oracle-invariant:` line; a pattern ending in `.*` covers a module's names."""
+    out = []
+    for glob in INVARIANT_SOURCES:
+        for path in sorted(ROOT.glob(glob)):
+            for line in path.read_text().splitlines():
+                if line.startswith("# oracle-invariant:"):
+                    out.append((line.split(":", 1)[1].strip(), str(path.relative_to(ROOT))))
+    return out
+
+
+def invariant_check(public, markers):
+    for pattern, path in markers:
+        if pattern == public or (pattern.endswith(".*") and public.startswith(pattern[:-1])
+                                 and "." not in public[len(pattern) - 1:]):
+            return path
+    return None
+
+
 SUBMODULE_SCIPY = {"fft": "fft", "signal": "signal", "linalg": "linalg", "linalg_fast": "linalg",
                    "optimize": "optimize"}
 
@@ -350,6 +378,7 @@ def build(n_groups, jobs):
             by_name.setdefault(name, []).append((rel, info))
     idx = reference_index()
     fixtures = fixture_refs()
+    markers = invariant_markers()
     census = census_entries()
     rows = []
     for e in snap["names"]:
@@ -406,17 +435,30 @@ def build(n_groups, jobs):
                 oracle = "invariant"
             if reference is None:
                 reference = "none: " + why
+            check = invariant_check(public, markers)
+            if check:
+                oracle = "invariant-done"
+                invariant = (invariant + " " if invariant else "") + f"[check: {check}]"
         rows.append({"name": f"{sub}.{name}" if sub else name, "public": public, "kind": kind,
                      "family": group or "unassigned", "defined_at": defined or "unresolved",
                      "reference": reference, "reference_found_by": how or "-", "native_entry": native,
                      "oracle": oracle, "invariant": invariant or "-", "lane_group": ""})
+    # a module whose every public name is checked (fixture or invariant) is checked too: its invariant is that
+    for r in rows:
+        if r["kind"] == "module" and r["oracle"] == "invariant":
+            inner = [x for x in rows if x["public"].startswith(r["public"] + ".")]
+            if inner and all(x["oracle"] in ("done", "invariant-done") for x in inner):
+                r["oracle"] = "invariant-done"
+                r["invariant"] += " [every public name checked]"
     owed = {}
     for r in rows:
-        if r["oracle"] != "done":
+        split_done = r["oracle"] == "done" and any(f"/oracle_fixtures/{fam}/" in r["native_entry"]
+                                                    for fam in SPLIT_DONE_FAMILIES)
+        if not split_done:
             owed[r["family"]] = owed.get(r["family"], 0) + 1
     assign, order = balance(owed, n_groups)
     for r in rows:
-        r["lane_group"] = "done" if r["oracle"] == "done" else assign[r["family"]]
+        r["lane_group"] = "done" if r["oracle"] in ("done", "invariant-done") else assign[r["family"]]
     return rows, order, snap
 
 
