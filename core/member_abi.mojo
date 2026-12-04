@@ -346,7 +346,7 @@ comptime MEMBER_EXPORT_BYTES = 16777216
 #: Only a kind that documents it reads it; 0 (the default): no change.
 comptime MEMBER_SPLITS_GIVEN = 33554432
 #: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4f; the
-#: values 1073741824, 549755813888 and 1099511627776 are this lane's; the
+#: values 1073741824, 2199023255552 and 4398046511104 are this lane's; the
 #: flag word is 64-bit): THE CALLER'S CLASS WEIGHTS. `call.y_given` then holds
 #: the k float32 class weights the estimator's public door admitted (host,
 #: k x 1, one per class code; for 'balanced' k words the fit's class step
@@ -355,7 +355,7 @@ comptime MEMBER_SPLITS_GIVEN = 33554432
 #: NEW words' class-weight tail. Only a kind that documents it reads it; 0
 #: (the default): no change.
 comptime MEMBER_CW_GIVEN = 1073741824
-comptime MEMBER_CW_GIVEN_BALANCED = 549755813888   # only with MEMBER_CW_GIVEN
+comptime MEMBER_CW_GIVEN_BALANCED = 2199023255552   # only with MEMBER_CW_GIVEN
 #: `call.flags` of MEMBER_OP_FIT: THE CALLER'S DEVICE FOLD (a DeviceRows fold
 #: the public door kept resident). `call.x` is MEMBER_HOME_DEVICE: `data` the
 #: id of the resident base store, `rows` the base's rows, `cols` the
@@ -365,7 +365,7 @@ comptime MEMBER_CW_GIVEN_BALANCED = 549755813888   # only with MEMBER_CW_GIVEN
 #: device, no host words) and refuses the fold's status words in the
 #: admission's wording; the member's own row-index route is not taken. Only a
 #: kind that documents it reads it; 0 (the default): no change.
-comptime MEMBER_X_FOLD_GIVEN = 1099511627776
+comptime MEMBER_X_FOLD_GIVEN = 4398046511104
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
