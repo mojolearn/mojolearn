@@ -33,9 +33,9 @@ from bindings.pca_descriptor_boundary_door import pca_route, PCA_PROVIDER_PINS
 from bindings.decomp_device_route_door import DecompRoute, decomp_route_expected_vendor
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
 from bindings.tsvd_descriptor_boundary_door import tsvd_connect, tsvd_provider
-from bindings.tsvd_native_door import _route as tsvd_route, _decomp as tsvd_decomp, _algorithm as tsvd_algorithm
-from bindings.tsvd_native_door import _int as tsvd_int, _f32 as tsvd_f32, _address as tsvd_address
-from bindings.tsvd_native_door import _host_only as tsvd_host_only
+from bindings.tsvd_route_unpack import _route as tsvd_route, _decomp as tsvd_decomp, _algorithm as tsvd_algorithm
+from bindings.tsvd_route_unpack import _int as tsvd_int, _f32 as tsvd_f32, _address as tsvd_address
+from bindings.tsvd_route_unpack import _host_only as tsvd_host_only
 from bindings.tsvd_owner_boundary_unpack import tsvd_owner_drop
 from x_decomp.tsvd_run import tsvd_tol_refuse, tsvd_algorithm_code, TSVD_ALGO_RANDOMIZED, TSVD_QFIX_BIT
 from providers.python.pca_fit_scalar_pyapi_unpack import PCAFitScalar
