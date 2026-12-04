@@ -5,7 +5,7 @@ docs/plans/TYPED_CORE.md "The shared blocks", B1).
 Every family wrote its own `_int`, `_float`, `_truth`, `_word` (741 definitions, 590 distinct bodies,
 ~/mojolearn-evidence/briefs-20261203/boundary-measure-RESULT.md section 2). These readers are the one form:
 
-    builtin_types()                         the exact builtin type objects (int, float, bool, str), held for the
+    builtin_types()                         the exact builtin type objects (int, float, bool, str, list), held for the
                                             process: one slot fetch and one flag test per call, the form of the keys
                                             tables (bindings/py_keys.mojo). Fetch once per door call, outside loops.
     read_bool(v, bt, words)                 an exact `bool`, else Error(words)
@@ -36,6 +36,7 @@ struct BuiltinTypes(Defaultable, Movable):
     var t_float: PythonObject
     var t_bool: PythonObject
     var t_str: PythonObject
+    var t_list: PythonObject
 
     def __init__(out self):
         self.ready = False
@@ -43,6 +44,7 @@ struct BuiltinTypes(Defaultable, Movable):
         self.t_float = PythonObject(None)
         self.t_bool = PythonObject(None)
         self.t_str = PythonObject(None)
+        self.t_list = PythonObject(None)
 
 
 comptime _BUILTIN_TYPES = SharedSlot[BuiltinTypes, "MojolearnBuiltinTypesV1"]
@@ -55,6 +57,7 @@ def _builtin_types_fill(bt: UnsafePointer[BuiltinTypes, MutUntrackedOrigin]) rai
     bt[].t_float = b.float
     bt[].t_bool = b.bool
     bt[].t_str = b.str
+    bt[].t_list = b.list
     bt[].ready = True
 
 

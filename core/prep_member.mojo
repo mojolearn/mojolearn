@@ -230,8 +230,10 @@ from std.memory import unsafe_memcpy
 from bindings.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
 from core.host_zero_arena import HostZeroArena
 from x_prep.robust_native_run import _robust_fit_program as robust_fit_program
-from x_prep.maxabs_native_run import _maxabs_fit_program as maxabs_fit_program
-from core.scaler_fit_impl import scaler_refuse_infinite
+from x_prep.maxabs_native_run import (
+    maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse, maxabs_check_features, maxabs_apply_plan,
+    maxabs_apply_program,
+)
 from x_prep.prep_stateless_native_run import (
     OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
     OP_PT_APPLY, OP_PT_INVERSE, OUT_MIN_WORDS, PrepLayout, _place_scratch, _poly_terms,
@@ -888,35 +890,23 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
         _dense(call[].dst, "the output buffer", estimator)
         if call[].dst.rows != n or call[].dst.cols != d:
             raise Error("ValueError: the output buffer holds one value per element of X")
-    # Existing row blocks are 2048 rows, independent of benchmark shapes.
-    # words[1] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
-    var blocks = (n + 2047) // 2048
-    var work = slot[].words[2] != 0.0
-    var scratch = 5 * blocks * d if work else 0
-    var host = n * d + 2 * d + (0 if work else 5 * blocks * d)
-    # fit_transform: the scaled X takes n*d words after the fit's host words
-    # (the transform program's affine stage, operands and order).
-    var fused = project and n * d < _FUSED_LIMIT
-    var dest = host
-    if fused:
-        host += n * d
-    if host + scratch > _INT32_BOUND:
-        raise Error("x_prep: the program exceeds the native Int32 indexing bound")
+    # The door's plan (x_prep/maxabs_native_run.mojo, lane typed-core-pilot): the same layout, program and fused
+    # fit_transform the door builds. words[1] (blocked statistics) is reserved and unread: the blocked order is the
+    # only order (lane dead-ops).
     var flags = call[].route.flags
-    var device_scratch = scratch > 0 and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    var arena = HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
-    var sc = n * d
+    var plan = maxabs_fit_plan(n, d, slot[].words[2] != 0.0, project, (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
+    var arena = HostZeroArena(max(plan.arena, 1))
     var program = List[Int32]()
-    var ma = maxabs_fit_program(program, work, fused, n, d, blocks, host, sc, dest)
+    maxabs_fit_program(program, plan)
     var inputs = List[XprepRunInput](capacity=1)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
-    _execute(call, arena, host, scratch, 0, 0, program, inputs)
+    _execute(call, arena, plan.host, plan.scratch, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
     var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
-    # scikit-learn refuses an infinite input (NaN alone is allowed); the
-    # column maxima of |X| are infinite exactly for those columns.
-    scaler_refuse_infinite(ap + ma, d, "ValueError: Input X contains infinity or a value too large for dtype('float64').")
+    var ma = plan.ma
+    var sc = plan.sc
+    maxabs_fit_refuse(ap + ma, d)
     slot[].clear()
     slot[].center = List[Float32](length=d, fill=Float32(0))
     unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=ap + ma, count=d)
@@ -925,10 +915,10 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(n)]
     slot[].fitted = True
-    if fused:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap + dest, count=n * d)
+    if plan.fused:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap + plan.dest, count=n * d)
     _ = arena^
-    if project and not fused:
+    if project and not plan.fused:
         _transform_maxabs(slot, call)
 
 
@@ -943,29 +933,26 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
-    if call[].x.cols != d:
-        raise Error("MaxAbsScaler input feature count differs from fit")
+    maxabs_check_features(call[].x.cols, d)
     if call[].dst.rows != n or call[].dst.cols != d:
         raise Error("ValueError: the output buffer holds one value per element of X")
-    var dest = n * d + d
-    if dest + n * d > _INT32_BOUND:
-        raise Error("x_prep: the program exceeds the native Int32 indexing bound")
-    var dev_out = n * d >= _FUSED_LIMIT and (call[].route.flags & PREP_ROUTE_OUT) != 0
-    var host = dest + (0 if dev_out else n * d)
-    var arena = HostZeroArena(max(host, 1))
+    # The door's plan (x_prep/maxabs_native_run.mojo): scale_ after X, the output region for a large output.
+    var plan = maxabs_apply_plan(n, d, True, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var arena = HostZeroArena(max(plan.host, 1))
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
     inputs.append(XprepRunInput(n * d, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
-    _stage(program, 3, n * d, 0, n * d, d, -1, n * d, dest)
+    maxabs_apply_program(program, plan)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, n * d if dev_out else 0, program, inputs)
+    _execute(call, arena, plan.host, 0, call[].dst.data if plan.dev_out else 0, n * d if plan.dev_out else 0, program,
+             inputs)
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not plan.dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + dest, count=n * d)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.dest, count=n * d)
     _ = arena^
 
 

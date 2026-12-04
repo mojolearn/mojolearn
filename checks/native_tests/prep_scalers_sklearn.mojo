@@ -28,7 +28,7 @@ from std.memory import bitcast
 from core.preprocessing_program import prep_program_stage
 from x_prep.host.program import run_program_host
 from x_prep.robust_native_run import _robust_fit_program
-from x_prep.maxabs_native_run import _maxabs_fit_program
+from x_prep.maxabs_native_run import maxabs_fit_plan, maxabs_fit_program
 from checks.native_tests.py2mojo_fixture_words import PREP_SANITY_DIR, fixture_f64
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32
@@ -111,16 +111,16 @@ def maxabs_case(unit: Int) raises:
     var n = SCALER_N
     var d = SCALER_D
     var x = fixture_f32(PREP_SANITY_DIR + "scalers-x1.f32", n * d)
-    var blocks = (n + 2047) // 2048
-    var host = n * d + 2 * d + 5 * blocks * d
-    var dest = host
-    host += n * d
-    var sc = n * d
-    var arena = List[Float32](length=host, fill=0)
+    # RUN's plan (x_prep/maxabs_native_run.mojo), the door's and the member's: no work region, fit_transform fused,
+    # no device scratch.
+    var plan = maxabs_fit_plan(n, d, False, True, False)
+    var sc = plan.sc
+    var dest = plan.dest
+    var arena = List[Float32](length=plan.arena, fill=0)
     for i in range(n * d):  # small-loop(fixture: the input rows into the arena)
         arena[i] = x[i]
     var program = List[Int32]()
-    _ = _maxabs_fit_program(program, False, True, n, d, blocks, host, sc, dest)
+    maxabs_fit_program(program, plan)
     run(arena, program)
     var want_scale = fixture_f64(PREP_SANITY_DIR + "maxabs-scale.f64", d)
     var want = fixture_f64(PREP_SANITY_DIR + "maxabs-transform.f64", n * d)

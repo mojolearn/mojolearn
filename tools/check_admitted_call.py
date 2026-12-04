@@ -53,6 +53,10 @@ DOORS = frozenset({
     "bindings/perf2_shared_cpython_table.mojo",
     "bindings/native_class_admission_door.mojo",
     "bindings/native_prepared_owner_unpack.mojo",
+    # The typed-core shared blocks (lane typed-core-pilot, docs/plans/TYPED_CORE.md): the builtin types record
+    # (one per process, as the keys tables) and the one error-class ladder of every C entry (error path only).
+    "bindings/py_scalars.mojo",
+    "bindings/py_error_raise.mojo",
     # The doors that build one AdmittedCall per public call.
     "bindings/classical_native_pack.mojo",
     "bindings/public_attributes_native_door.mojo",
@@ -303,7 +307,6 @@ DEBT = {
     'bindings/manifold_native_pack.mojo': {'native_loaded_module': 2},
     'bindings/manifold_scalar_native_door.mojo': {'cpython': 6, 'native_loaded_module': 5},
     'bindings/manifold_settings_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/maxabs_native_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/mcd_native_door.mojo': {'native_loaded_module': 2},
     'bindings/mcls_classify_door.mojo': {'native_loaded_module': 2},
     'bindings/mcls_cluster_door.mojo': {'native_loaded_module': 2},
