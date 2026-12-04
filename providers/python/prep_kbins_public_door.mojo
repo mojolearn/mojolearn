@@ -213,23 +213,6 @@ def kbins_public_fit(model: PythonObject, values: PythonObject, weight_source: P
     _ = entries
 
 
-def _onehot_cols(plan: MemberPlan, state: Int) raises -> Int:
-    # The one-hot width the member lays out: the fitted edge counts less one per column (SCALE), as the door summed
-    # n_bins_. One EXPORT (a pointer) and d additions.
-    var call = MemberCall(plan.route, state)
-    call.block = MEMBER_BLOCK_SCALARS
-    call.flags = 0
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var d = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0])
-    call.block = PREP_BLOCK_SCALE
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var ne = f32_ptr(call.dst.data)
-    var total = 0
-    for j in range(d):  # driver-loop: over the fitted per-column edge counts (feature metadata)
-        total += Int(ne[j]) - 1
-    return total
-
-
 def kbins_public_transform(model: PythonObject, values: PythonObject, run: PythonObject) raises -> PythonObject:
     """transform of the public KBinsDiscretizer `model` over the door's admitted X record `values` (the door checked
     the model is fitted), with the door's refusals in its words and order."""
@@ -237,7 +220,8 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
     var name = String(py_type(model).__name__)
     var x = prep_record_x(values)
     # UNPACK, in the door's `_kbins_transform` order: X's width, its finite scan, the fitted mode's image, `_stride`,
-    # `_edges`, `_ne`, `encode`.
+    # `_edges`, `_ne`, `encode`, one-hot `n_bins_` (lane pyout-w4i-L6: read where the door read it, so a user edit
+    # behaves as before).
     var fitted = fields["n_features_in_"]
     var bt = builtin_types()
     if py_type(fitted) is not bt[].t_int or Int(py=fitted) != x.cols:
@@ -264,18 +248,30 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
             _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
         else:
             loose = True
-    # The door's per-transform encode read, as call.params [1]; `plan` is this call's own copy.
+    # The door's per-transform encode read, as call.params [1], and, one-hot, its n_bins_ read (the widths, all of
+    # them summed, as its program laid them out; PREP_KBINS_WIDTHS_GIVEN); `plan` is this call's own copy.
     plan.params[1] = Float64(PREP_KBINS_ONEHOT if onehot else PREP_KBINS_ORDINAL)
+    var cols = x.cols
+    var blocks = -1
+    if onehot:
+        var widths = kbins_i64_values(fields["n_bins_"], run)
+        blocks = len(widths)
+        cols = 0
+        for j in range(blocks):  # driver-loop: over the fitted per-column bin counts
+            cols += widths[j]
+        _with_widths(plan, widths)
     var output = PythonObject(None)
     try:
-        var cols = _onehot_cols(plan, state) if onehot else x.cols
         if x.rows * cols == 0:
             # The door's `_take2` of no words: an empty block.
             output = classical_wrap_array(py_call(run["array_type"], "f"), Python.tuple(x.rows, cols), "<f4", "C",
                                           run["output_context"])
         else:
-            var layout = prep_kbins_dst_arena(x.rows, x.cols, x.cols * stride, x.cols, onehot, cols, plan.route.flags)
+            var layout = prep_kbins_dst_arena(x.rows, x.cols, x.cols * stride, x.cols, onehot, cols, plan.route.flags,
+                                              blocks)
             var call = member_call_of(plan, state)
+            if onehot:
+                call.flags |= PREP_KBINS_WIDTHS_GIVEN
             var dst = prep_stateless_dst(call, layout, x.rows, cols, run)
             prep_stateless_member_call(plan, call, MEMBER_OP_TRANSFORM, x.x, x.row_index, x.record[1], run)
             output = xprep_take(dst[0], layout.out, x.rows, cols, run["output_context"])
