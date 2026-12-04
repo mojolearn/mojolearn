@@ -19,7 +19,7 @@ computes nothing of its own.
 THE FITTED STATE BETWEEN CALLS: THE VIEW HOLD (bindings/member_held_view_door.mojo, the recipe of
 ~/mojolearn-evidence/briefs-20261204/pyout-L1-RESULT.md; lane typed-core-L8 wave 4, replacing the generation hold of
 wave 3, which re-admitted and re-imported the fitted state on every transform on Python 3.10 / 3.11). At fit the
-public `center_` / `scale_` ARE views of the member state's blocks (`member_view_array_raw`: the mojolearn Array the
+public `center_` / `scale_` ARE views of the member state's blocks (`member_view_native_array`: the mojolearn Array the
 door's `xprep_take` always returned, never a NumPy view), pinned by the estimator's one `MemberHeldOwner`, keyed by
 the image `entries` the fit ran on and the route context. A transform HIT is one record read and three compares
 (the two block addresses and `n_features_in_`), the same on every Python version: no admission, no import, no copy.
@@ -41,7 +41,7 @@ from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_array_pack import member_view_array_raw
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.py_balanced import py_call, py_contains, py_setitem
 from bindings.py_scalars import builtin_types, read_int_or
@@ -202,12 +202,15 @@ def _robust_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
     var words: List[Float64] = [Float64(d)]
     var owner = member_held_view_keep(model, plan_key, run, pins, plan, state, views^, words^)
     var output_context = py_item(run, nk[].k_output_context)
-    py_setitem(fields, nk[].k_center_,
-        member_view_array_raw(owner, center_address, d, 0, "<f4", output_context) if center_address != 0
-        else PythonObject(None))
-    py_setitem(fields, nk[].k_scale_,
-        member_view_array_raw(owner, scale_address, d, 0, "<f4", output_context) if scale_address != 0
-        else PythonObject(None))
+    # (statements, not conditional expressions: a raising call inside one is a compile risk, AGENTS.md part 6)
+    var center_view = PythonObject(None)
+    if center_address != 0:
+        center_view = member_view_native_array(owner, center_address, d, 0, "<f4", output_context)
+    var scale_view = PythonObject(None)
+    if scale_address != 0:
+        scale_view = member_view_native_array(owner, scale_address, d, 0, "<f4", output_context)
+    py_setitem(fields, nk[].k_center_, center_view)
+    py_setitem(fields, nk[].k_scale_, scale_view)
     if fit:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
         py_setitem(fields, nk[].k_n_features_in_, d)

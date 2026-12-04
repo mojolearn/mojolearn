@@ -19,7 +19,8 @@ The owner frees the state only when the record AND every such array are
 gone. An in-place write to the array writes the state's block: the next
 member predict reads it.
 
-`member_view_array_raw`: the same Array, never wrapped by NumPy.
+`member_view_native_array`: the same Array, never wrapped by NumPy
+(optionally read-only).
 
 `cols == 0` makes a 1-D array of `rows` words. `typestr` is "<f4" or "<f8".
 
@@ -38,7 +39,7 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     context: PythonObject) raises -> PythonObject:
     """A writable public array over `rows` x `cols` words at `address` (a
     member state's EXPORT block), kept alive by `pin`."""
-    var array = member_view_array_raw(pin, address, rows, cols, typestr, context)
+    var array = member_view_native_array(pin, address, rows, cols, typestr, context)
     if not classical_numpy(context):
         return array
     # NumPy as the estimator's old door read it: the context's module table.
@@ -47,18 +48,21 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     return py_call(numpy.asarray, array)
 
 
-def member_view_array_raw(pin: PythonObject, address: Int, rows: Int, cols: Int, typestr: String,
-    context: PythonObject) raises -> PythonObject:
+def member_view_native_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typestr: String,
+    context: PythonObject, readonly: Bool = False) raises -> PythonObject:
     """`member_view_array` without the NumPy view: always the mojolearn
-    `Array` of `context`'s array class (lane typed-core-L8 wave 4: for a door
-    whose fitted arrays were always mojolearn Arrays, e.g. the x_prep doors'
-    `xprep_take` outputs of RobustScaler, whatever NumPy's state)."""
+    `Array` of `context`'s array class, the one body of both (lane
+    typed-core-L8 wave 4, the asks of lanes L1, L4 and L6: for a door whose
+    fitted arrays were always mojolearn Arrays, e.g. the x_prep doors'
+    `xprep_take` outputs, the x_linear doors' `admitted_array`, KMeans'
+    `family_array`). `readonly`: a frozen fitted array (the door's
+    `fitted_freeze`): a read-only memoryview and `_readonly` True."""
     var itemsize = 8 if typestr == "<f8" else 4
     var count = rows * (1 if cols == 0 else cols)
     var nbytes = count * itemsize
     if address == 0 and nbytes != 0:
         raise Error("RuntimeError: mojolearn: a fitted block has no words")
-    var view = admitted_raw_view(address, nbytes, False, typestr)
+    var view = admitted_raw_view(address, nbytes, readonly, typestr)
     var nk = classical_keys()
     var cls = py_item(context, nk[].k_array_class)
     _ = array_storage_admit(cls, cls, py_item(context, nk[].k_array_storage_slots), "Array native output")
@@ -70,7 +74,7 @@ def member_view_array_raw(pin: PythonObject, address: Int, rows: Int, cols: Int,
     py_setattr(array, "_pin", pin)
     py_setattr(array, "_mv", view)
     py_setattr(array, "_addr", PythonObject(address))
-    py_setattr(array, "_readonly", PythonObject(False))
+    py_setattr(array, "_readonly", PythonObject(readonly))
     py_setattr(array, "shape", shape)
     py_setattr(array, "dtype", PythonObject(typestr))
     py_setattr(array, "ndim", PythonObject(1 if cols == 0 else 2))

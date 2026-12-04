@@ -59,6 +59,19 @@ struct MemberHeldView(Movable):
 # `*_member_state`) and keeps that state with `member_held_view_keep`, keyed
 # by the fields' own addresses; nothing the user holds is re-pointed.
 #
+# THE CYCLE RULE (lane typed-core-L8 wave 4, the ask of lane L3): a public view
+# pins its owner (`_pin`), and `MemberHeldOwner` has no GC traversal, so an
+# owner must never pin (in `pins`) a Python object that holds one of its own
+# views: such a cycle is never collected. A family whose fitted attributes are
+# kept in an identity-keyed sequence the owner pins holds COPIES there (as DART
+# does), never views.
+#
+# THE SHARED SLOT: the generation hold (bindings/member_held_door.mojo) and this
+# hold keep their owner under the same MEMBER_HELD_SLOT. A view owner has
+# generation 0 and the generation hold reads a record only for a nonzero
+# generation, so it never takes a view owner for its own (it misses and
+# replaces it); a generation owner has no views, so this hold misses on it.
+#
 # The hold owns FITTED state only: nothing here calls `member_own`. A kind
 # whose state reads its fit buffers after FIT (`MEMBER_BORROWS_FIT`) puts
 # those Python owners into `pins`, which the owner keeps; no copy is made.
