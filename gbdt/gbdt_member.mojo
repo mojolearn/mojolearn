@@ -145,7 +145,8 @@ from gbdt.data.category_map import (
     category_block_feature, category_apply_column,
 )
 from core.host_archive_gbdt import host_archive_gbdt_text
-from core.host_helpers_impl import argmax_rows_f64
+from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict
+from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
 from bindings.gbdt_config_run import (
     GbdtConfig, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
@@ -196,11 +197,32 @@ comptime _SCALARS = 9
 #: and the per-call parse reads it with no second transpose. Family-local flag; off (every older caller),
 #: X is row-major as before.
 comptime GB_FLAG_X_COLUMN_MAJOR = 137438953472
+#: X CODED (lane typed-core-L3, wave 4f; PREDICT / PREDICT_PROBA): the caller already coded the categorical
+#: columns of `call.x` through the fitted category map (GradientBoosting's own predict admission, the door's
+#: `_fitted_x`: `gbdt_category_admit` + `gbdt_category_apply` in place), so the member reads X as it is and
+#: codes nothing (no copy). Off: a model with a map codes a copy, as before.
+comptime GB_FLAG_X_CODED = 274877906944
+#: CLASSES (wave 4f; PREDICT of the booster, kind 1): `GradientBoosting.predict_classes`, int64 codes rows x 1
+#: into `call.dst` (`_booster_classes`). With GB_FLAG_SYMMETRIC: the model grows symmetric trees (the caller
+#: reads `grow_policy` per call, as the door's `_multi_output_symmetric`).
+comptime GB_FLAG_CLASSES = 549755813888
+comptime GB_FLAG_SYMMETRIC = 1099511627776
+#: BINARY OUT (wave 4f; PREDICT / PREDICT_PROBA of the booster, kind 1, the adapters' learner): the adapter's
+#: `_binary_output` over the learner's margins (`_binary_out`): PREDICT int32 codes rows x 1, PREDICT_PROBA
+#: float32 rows x 2.
+comptime GB_FLAG_BINARY_OUT = 2199023255552
+#: THE CPU CTR APPLY (wave 4f): `call.route.has_fourth` with `route.fourth` the forest host entry
+#: (core/host_entry_table_calls.mojo; set by GradientBoosting's public predict only for a model with CTR
+#: records on the host image, vendor 0): a raw predict with no resident model runs `_apply_host_ctr`, the
+#: door's `host_tree_ctr_predict` (bindings/host_tree_native_door.mojo `_host_gbdt_run`), moved unchanged.
+#: No other caller sets the slot: their routes are unchanged.
 comptime _PREDICT_RAW = 0
 comptime _PREDICT_SOFTMAX = 1
 comptime _PREDICT_SIGMOID = 2
 comptime _PREDICT_SIGMOID_PAIR = 3
 comptime _PREDICT_CLASSES_BINARY = 4
+comptime _PREDICT_CLASSES_PINNED = 5
+comptime _PREDICT_CLASSES_OVA = 6
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1654,9 +1676,13 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
     var handle = _resident(slot, entry)
-    var coded = len(slot[].cat_map) > 0
+    # GB_FLAG_X_CODED: the caller coded the categorical columns (the door's `_fitted_x`); nothing to code here.
+    var coded = len(slot[].cat_map) > 0 and (call[].flags & GB_FLAG_X_CODED) == 0
     # GB_FLAG_X_COLUMN_MAJOR: the caller's X is already column-major (the door's own admission layout).
     var given_cm = (call[].flags & GB_FLAG_X_COLUMN_MAJOR) != 0
+    if handle < 0 and mode == _PREDICT_RAW and call[].route.has_fourth:
+        # THE CPU CTR APPLY (module flag note): only GradientBoosting's public predict sets the slot.
+        return _apply_host_ctr(slot, call, coded, given_cm, dst)
     if handle >= 0 and not coded:
         return xg_resident_predict(entry, handle, call[].x.data, rows, dst, mode, not given_cm)
     if given_cm and not coded:
@@ -1677,6 +1703,98 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
     var width = _apply_text(slot, entry, mode, Int(cm.unsafe_ptr()), rows, dst)
     _ = len(cm)
     return width
+
+
+def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool, dst: Int) raises -> Int:
+    """THE CPU CTR APPLY: GradientBoosting's raw predict of a model with CTR records on the host image, the
+    door's `host_tree_ctr_predict` moved unchanged (bindings/host_tree_native_door.mojo
+    `host_tree_initialize_gbdt` checks + `_host_gbdt_run`): the model text parsed by the saved-model reader
+    (core/host_archive_gbdt.mojo, per call as the door), the CTR expansion of the column-major raw columns
+    (FH_GBDT_EXPAND_CTR) when the model has CTR tables, then FH_GBDT_PREDICT with the parsed bias, both
+    through the forest host entry `call.route.fourth` (the door's `host_tree_key`; the door released the GIL
+    around them: these operations never touch it). Float32 rows x dim into `dst`; returns dim. The parse
+    builds no Python objects (the door published every parsed array into a Python dict per call). SERIAL BY
+    NATURE here: the parse is one pass over the text; the two kernels are the forest host image's."""
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    var parsed = host_archive_gbdt_text(slot[].text)
+    # `host_tree_initialize_gbdt`'s agreement checks, in its words.
+    if slot[].features != parsed.metadata["n_input_features"]:
+        raise Error("archive feature count disagrees with model text")
+    if slot[].dim != parsed.metadata["dim"]:
+        raise Error("archive approx_dim disagrees with model text")
+    var dim = slot[].dim
+    var columns = parsed.metadata["n_features"]
+    var has_ctr = parsed.metadata["n_ctr_tables"] != 0 or parsed.metadata["n_tensor_tables"] != 0
+    var fh = call[].route.fourth
+    # The raw columns: the caller's column-major block as it is (the door's category block, read where it
+    # is), else a column-major copy (the door's transpose of a row-major input) when the expansion reads it
+    # or the map codes it; a row-major block without CTR tables is read as it is (row_major 1).
+    var x = call[].x.data
+    var row_major = not given_cm
+    var cm = List[Float32]()
+    if coded or (row_major and has_ctr):
+        if given_cm:
+            cm = List[Float32](length=max(rows * cols, 1), fill=0.0)
+            unsafe_memcpy(dest=cm.unsafe_ptr(), src=_F32P(unsafe_from_address=x), count=rows * cols)
+        else:
+            cm = _column_major(x, rows, cols)
+        if coded:
+            _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
+        x = Int(cm.unsafe_ptr())
+        row_major = False
+    var x_features = cols
+    var expanded = List[Float32]()
+    if has_ctr:
+        expanded = List[Float32](length=max(rows * columns, 1), fill=0.0)
+        var addresses = List[Int](capacity=10)
+        addresses.append(x)
+        addresses.append(Int(parsed.integers["ctr_ints"].unsafe_ptr()))
+        addresses.append(Int(parsed.floats["ctr_floats"].unsafe_ptr()))
+        addresses.append(Int(parsed.integers["tensor_ints"].unsafe_ptr()))
+        addresses.append(Int(parsed.floats["tensor_floats"].unsafe_ptr()))
+        addresses.append(Int(parsed.integers["ctr_counts"].unsafe_ptr()))
+        addresses.append(Int(parsed.integers["border_offsets"].unsafe_ptr()))
+        addresses.append(Int(parsed.floats["borders"].unsafe_ptr()))
+        addresses.append(Int(parsed.integers["one_hot"].unsafe_ptr()))
+        addresses.append(Int(expanded.unsafe_ptr()))
+        var params: List[Int] = [rows, cols, columns, parsed.metadata["n_ctr_tables"], parsed.metadata["n_ctr_ints"],
+            parsed.metadata["n_ctr_floats"], parsed.metadata["n_tensor_tables"], parsed.metadata["n_tensor_ints"],
+            parsed.metadata["n_tensor_floats"], parsed.metadata["n_ctr_counts"], parsed.metadata["n_borders"]]
+        var wrote = fh_gbdt_expand_ctr(fh, addresses, params)
+        _ = len(cm)  # the column-major raw columns the expansion read
+        if wrote != columns:
+            raise Error("RuntimeError: GBDT expansion did not write every model column")
+        x = Int(expanded.unsafe_ptr())
+        x_features = columns
+        row_major = False
+    var addresses = List[Int](capacity=15)
+    addresses.append(Int(parsed.integers["border_offsets"].unsafe_ptr()))
+    addresses.append(Int(parsed.floats["borders"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["fold_counts"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["one_hot"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["nan_treatment"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["tree_offsets"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["split_feature"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["split_bin"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["split_take_bin"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["node_left"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["node_right"].unsafe_ptr()))
+    addresses.append(Int(parsed.integers["leaf_offsets"].unsafe_ptr()))
+    addresses.append(Int(parsed.floats["leaves"].unsafe_ptr()))
+    addresses.append(x)
+    addresses.append(dst)
+    var params: List[Int] = [rows, x_features, parsed.metadata["n_trees"], dim, 1 if parsed.non_symmetric else 0,
+        parsed.metadata["n_splits"], parsed.metadata["n_leaf_values"], parsed.metadata["n_borders"],
+        1 if row_major else 0]
+    var wrote = fh_gbdt_predict(fh, addresses, params, parsed.bias)
+    # The parsed arrays, the coded copy and the expansion stay alive through the last kernel read.
+    _ = len(expanded)
+    _ = len(cm)
+    _ = parsed.bias
+    if wrote != rows:
+        raise Error("RuntimeError: GBDT prediction did not write every input row")
+    return dim
 
 
 def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, dst: Int) raises -> Int:
@@ -1921,11 +2039,108 @@ def _score_r2(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(value)
 
 
+def _argmax_into(src: Int, wide: Bool, rows: Int, cols: Int, dst: Int):
+    """First-max argmax of each row of a C-order float32 / float64 block into int64 codes at `dst` (the door's
+    `_labels.argmax_rows` helpers, the same functions), rows split over the host workers."""
+    var tasks = host_predict_task_count_work(rows, rows * cols)
+    var chunk = host_predict_chunk(rows, tasks)
+    var item = 8 if wide else 4
+
+    def task(unit: Int) {imm src, imm wide, imm item, imm dst, imm chunk, imm rows, imm cols}:
+        var begin = unit * chunk
+        var end = min(begin + chunk, rows)
+        if end <= begin:
+            return
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + begin * 8)
+        if wide:
+            argmax_rows_f64(_F64P(unsafe_from_address=src + begin * cols * item), end - begin, cols, out)
+        else:
+            argmax_rows_f32(_F32P(unsafe_from_address=src + begin * cols * item), end - begin, cols, out)
+
+    host_parallelize(task, tasks)
+
+
+def _booster_classes(slot: _SlotPtr, call: _CallPtr) raises:
+    """`GradientBoosting.predict_classes` (GB_FLAG_CLASSES), the door's `gbdt_predict_classes` moved: int64
+    class codes rows x 1 into `call.dst`. FAST (the route's tier word 0): the resident direct-class kernels
+    where they apply (binary: XG mode 4; MultiClass / MultiClassOneVsAll with at most 3 classes and symmetric
+    trees, GB_FLAG_SYMMETRIC: modes 5 / 6), else the first-max argmax of `predict_proba` (the sigmoid pair of
+    a binary loss, the softmax / sigmoid rows of a multi-output loss). The caller refused a regression loss."""
+    ref loss = slot[].config.loss
+    if not _multi_output(loss) and not _binary(loss):
+        raise Error("mojolearn: predict_classes needs a classification loss; this model was fitted with '"
+                    + loss + "'.")
+    _require_fitted(slot, "predict_proba()")
+    _x(slot, call)
+    _dense(call[].dst, MEMBER_I64, "the predict_classes output")
+    var rows = call[].x.rows
+    if call[].dst.rows != rows or call[].dst.cols != 1:
+        raise Error("TypeError: a Gbdt member predict_classes writes rows x 1 int64")
+    var entry = entry_ref_gil_free(call[].route.entry)
+    if call[].route.mode == 0:
+        if _binary(loss):
+            if _resident(slot, entry) >= 0:
+                if rows <= 0:
+                    raise Error("invalid resident binary class prediction row count")
+                var width = _apply(slot, call, _PREDICT_CLASSES_BINARY, call[].dst.data)
+                if width != 1:
+                    raise Error("resident binary class prediction returned an invalid width")
+                return
+        elif slot[].classes <= 3 and (call[].flags & GB_FLAG_SYMMETRIC) != 0:
+            if _resident(slot, entry) >= 0:
+                var mode = _PREDICT_CLASSES_PINNED if loss == "MultiClass" else _PREDICT_CLASSES_OVA
+                var width = _apply(slot, call, mode, call[].dst.data)
+                if width != 1:
+                    raise Error("RuntimeError: mojolearn: predict_classes wrote width " + String(width) + ", expected 1")
+                return
+    if _binary(loss):
+        var proba = List[Float64](length=max(2 * rows, 1), fill=0.0)
+        _sigmoid_pair(slot, call, Int(proba.unsafe_ptr()))
+        if rows > 0:
+            _argmax_into(Int(proba.unsafe_ptr()), True, rows, 2, call[].dst.data)
+        _ = len(proba)
+        return
+    var classes = slot[].classes
+    var scores = List[Float32](length=max(rows * classes, 1), fill=0.0)
+    var mode = _PREDICT_SIGMOID if loss == "MultiClassOneVsAll" else _PREDICT_SOFTMAX
+    var width = _apply(slot, call, mode, Int(scores.unsafe_ptr()))
+    if width != classes:
+        raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected "
+                    + String(classes))
+    if rows > 0:
+        _argmax_into(Int(scores.unsafe_ptr()), False, rows, classes, call[].dst.data)
+    _ = len(scores)
+
+
+def _adapter_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool) raises:
+    """GB_FLAG_BINARY_OUT: the adapter's `_binary_output` over the learner's margins (`_binary_out`): int32
+    codes rows x 1, or float32 rows x 2."""
+    _require_fitted(slot, String("predict_proba()") if probabilities else String("predict()"))
+    _x(slot, call)
+    var rows = call[].x.rows
+    if probabilities:
+        _dense(call[].dst, MEMBER_F32, "the predict_proba output")
+        if call[].dst.rows != rows or call[].dst.cols != 2:
+            raise Error("TypeError: a Gbdt member binary predict_proba writes rows x 2 float32")
+    else:
+        _dense(call[].dst, MEMBER_I32, "the predict output (class codes)")
+        if call[].dst.rows != rows or call[].dst.cols != 1:
+            raise Error("TypeError: a Gbdt member binary predict writes rows x 1 int32 codes")
+    _binary_out(slot, call, probabilities, call[].dst.data)
+
+
 def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     """`GradientBoosting.predict`: raw float32 scores, rows x approx_dim
-    (the regressor's: rows x 1); the classifier's: `_classify`."""
+    (the regressor's: rows x 1); the classifier's: `_classify`. GB_FLAG_CLASSES: `_booster_classes`;
+    GB_FLAG_BINARY_OUT: `_adapter_out` (codes)."""
     if slot[].kind == _KIND_CLASSIFIER:
         _classify(slot, call, False)
+        return
+    if (call[].flags & GB_FLAG_CLASSES) != 0:
+        _booster_classes(slot, call)
+        return
+    if (call[].flags & GB_FLAG_BINARY_OUT) != 0:
+        _adapter_out(slot, call, False)
         return
     _require_fitted(slot, "predict()")
     _x(slot, call)
@@ -1965,6 +2180,9 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
     classifier's: `_classify`; the regressor has none)."""
     if slot[].kind == _KIND_CLASSIFIER:
         _classify(slot, call, True)
+        return
+    if (call[].flags & GB_FLAG_BINARY_OUT) != 0:
+        _adapter_out(slot, call, True)
         return
     if slot[].kind == _KIND_REGRESSOR or slot[].kind == _KIND_FEATURE_FREQ or slot[].kind == _KIND_ORDERED:
         member_unsupported(_name(slot[].kind), MEMBER_OP_PREDICT_PROBA)
@@ -2132,8 +2350,8 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                     + " values for " + String(slot[].features) + " features")
     if slot[].kind != _KIND_BOOSTER and slot[].kind != _KIND_HOST and slot[].dim != 1:
         raise Error("member ABI: a " + _name(slot[].kind) + " state has one model dimension")
-    if gbdt_text_has_ctr(slot[].text) and len(slot[].cat_map) == 0:
-        raise Error("member ABI: a Gbdt CTR model (fitted with cat_features) is imported with its category map")
+    # A CTR model without its category map (a file saved without one) is imported as GradientBoosting's own
+    # predict serves it: its columns read as numbers (wave 4f; the import refused it before).
     if len(slot[].cat_map) > 0:
         _ = category_block_columns(CategoryKeyPtr(unsafe_from_address=Int(slot[].cat_map.unsafe_ptr())),
                                    len(slot[].cat_map), slot[].features)
