@@ -42,8 +42,12 @@ the kernel, over its own upload, as the doors do; the caller's UNPACK admits
 an inverse_transform's input (and a whitened PCA transform's) finite, as the
 doors' admission does. `call.fit_output = MEMBER_OP_TRANSFORM` writes the
 training rows' projection to `dst` (rows x n_components) in the fit call;
-PCA refuses it for a fraction or 'mle' n_components (the width is known only
-after the fit: the caller fits, asks OUTPUTS, then transforms).
+for a fraction or 'mle' n_components PCA takes `dst` rows x min(n_samples,
+n_features) and the fit writes the rows x n_components_ projection packed at
+its start (the solver's packed prefix; the caller crops it, as the public
+door did; lane typed-core-L5 wave 4e). MEMBER_X_FINITE on a PCA fit: the
+caller's admission found X finite, so the request does not test it again
+(the public door's `not x.finite` test word).
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
   0 `MEMBER_BLOCK_SCALARS` float64: PCA [noise_variance_, n_components_,
@@ -97,7 +101,7 @@ from core.tsvd_native_api import TSVD_FOLD
 from core.tsvd_csr_api import (
     TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
 )
-from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED
+from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE
 from x_decomp.pca_exact_impl import pca_check_state
 from bindings.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
@@ -733,9 +737,8 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
         raise Error("svd_solver='randomized' needs n_components < min(n_samples, n_features)")
     var projection = 0
     if call[].fit_output == MEMBER_OP_TRANSFORM:
-        if keep_mode != 0:
-            raise Error("NotImplementedError: a PCA member writes fit_transform's output in the fit only for an "
-                        + "integer n_components; fit, ask its outputs, then transform")
+        # A fraction or 'mle': `count` is min(rows, cols) here and the solver packs the kept columns at the
+        # buffer's start (the public door's packed-prefix crop reads them).
         _dense(call[].dst, "the projection buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != count:
             raise Error("ValueError: the projection buffer holds n_components values per row of X")
@@ -756,19 +759,22 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     # it once on the PCA context (lane vdf-scope-neural6, `_rows_open_xd`;
     # host rows without that store, scope or pin).
     var held = _rows_open_xd(call) if randomized else _rows_open(call, True)
+    # MEMBER_X_FINITE: the caller's admission found X finite (the public door's `not x.finite` word).
+    var test_finite = (call[].flags & MEMBER_X_FINITE) == 0
     var fitted: PCAFitResult
     try:
         var request = PCAFitRequest(held.x, Int(slot[].components.unsafe_ptr()), Int(slot[].mean.unsafe_ptr()),
             Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
             projection, rows, cols, count, dense, keep_mode, slot[].words[5] != 0.0, randomized,
-            Int(slot[].words[6]), max(iterations, 0), iterations < 0, Int(slot[].words[8]), True, fraction,
+            Int(slot[].words[6]), max(iterations, 0), iterations < 0, Int(slot[].words[8]), test_finite, fraction,
             held.fold())
         if held.index >= 0:
             fitted = PCANativeDriver(route.fourth.call).fit(request)
             door_rows_refuse(fitted.finite, fitted.in_range, estimator, held.base_rows)
         else:
             fitted = _pca_fit(PCANativeDriver(route.entry.call), request, randomized)
-            admitted_finite_refuse(fitted.finite, estimator)
+            if test_finite:
+                admitted_finite_refuse(fitted.finite, estimator)
     finally:
         _rows_close(call, held)
     _ = held^  # the gathered words live past the fit
@@ -938,7 +944,7 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
             call[].dst.data, rows, slot[].features, slot[].keep, slot[].fit_rows, inverse, fold_whiten, held.fold())
         if fold_whiten:
             fold_request.singular = Int(slot[].singular.unsafe_ptr())
-        var words = _pca_fold_query(PCANativeDriver(call[].route.fourth.call), fold_request)
+        var words = _pca_fold_query(PCANativeDriver(call[].route.fourth.call), fold_request, fold_whiten)
         door_rows_refuse(words.finite, words.in_range, estimator, held.base_rows)
         return
     var x_at = _rows_host(call, held)
@@ -982,8 +988,11 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
             admitted_finite_refuse(status, estimator)
 
 
-def _pca_fold_query(driver: PCANativeDriver, request: PCAQueryRequest) raises -> PCAQueryResult:
-    # The whitened transform's refusals take the PCA prefix, as the door's do.
+def _pca_fold_query(driver: PCANativeDriver, request: PCAQueryRequest, whiten: Bool) raises -> PCAQueryResult:
+    # The whitened transform's refusals take the PCA prefix, as the door's do; an unwhitened fold's refusal is
+    # the entry's own words, as the public door's fold transform raised it (lane typed-core-L5 wave 4e).
+    if not whiten:
+        return driver.query(request)
     try:
         return driver.query(request)
     except error:
