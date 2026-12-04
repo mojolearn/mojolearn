@@ -145,34 +145,11 @@ def xl_fit_ard_unpack(model: PythonObject, fields: PythonObject, args: PythonObj
                         sz.out, sz.fw, sz.iw, context)
 
 
-def xl_fit_lars_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, lasso: Bool,
-                       entries: XLinearOps, context: PythonObject) raises -> XlFit:
-    """Lars.fit(X, y) and (`lasso`) LassoLars.fit(X, y): `_lars_fit`."""
-    var nk = x_linear_keys()
-    var name = _name(model)
-    # LassoLars has max_iter and alpha; Lars has n_nonzero_coefs
-    var max_iter: PythonObject
-    var alpha_min = Float64(0.0)
-    if lasso:
-        if not _ge(py_item(fields, nk[].k_alpha), PythonObject(0)):
-            raise Error("mojolearn LassoLars: alpha must be >= 0")
-        max_iter = py_item(fields, nk[].k_max_iter)
-        alpha_min = _float(py_item(fields, nk[].k_alpha))
-    else:
-        max_iter = py_item(fields, nk[].k_n_nonzero_coefs)
-    if _attr(model, "jitter", PythonObject(None)) is not None:
-        raise Error("mojolearn " + name + ": jitter is not implemented")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], name, context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    var ip: List[Int] = [_int(max_iter), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, 1 if lasso else 0,
-                         1 if _truth(_attr(model, "positive", PythonObject(False))) else 0]
-    var fp: List[Float64] = [alpha_min]
-    var sz = xl_fit_sizes(ALGO_LARS, n, d, False)
-    return xl_fit_build(entries, ALGO_LARS, x.address, n * d, n, d, x.array, y.address, y.rows, y.array, ip^, fp^,
-                        sz.out, sz.fw, sz.iw, context)
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_lars_unpack` is
+# deleted: Lars / LassoLars fit through the XLinear member
+# (providers/python/member_xlinear_boundary_door.mojo `xl_lars_public_fit`, same
+# refusals in the same order, same request words in core/xlinear_member.mojo
+# `_plain_fit`). Code recoverable at f2b535acaf.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_quantile_unpack`

@@ -118,24 +118,10 @@ def xl_fit_ard_pack(model: PythonObject, fields: PythonObject, call: XlFit, cont
     return model
 
 
-def xl_fit_lars_pack(model: PythonObject, fields: PythonObject, call: XlFit, context: PythonObject) raises -> PythonObject:
-    """Lars.fit / LassoLars.fit: `coef_`, `intercept_`, `n_iter_`,
-    `alpha_`, `active_` (the active feature indices, one list) and
-    `n_features_in_`."""
-    var nk = x_linear_keys()
-    var d = call.request.d
-    _xl_set_linear(fields, call.result, d, context)
-    py_setitem(fields, nk[].k_n_iter_, PythonObject(_xl_count(call.result, d + 1)))
-    py_setitem(fields, nk[].k_alpha_, _xl_float(call.result, d + 2))
-    var k = _xl_count(call.result, d + 3)
-    # the active feature indices read natively, published as one list
-    # (py_list_int), not a bound `append` call per feature
-    var active_words = List[Int](capacity=max(k, 0))
-    for i in range(k):  # driver-loop: over the active features (model structure)
-        active_words.append(_xl_count(call.result, d + 4 + i))
-    py_setitem(fields, nk[].k_active_, py_list_int(active_words))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    return model
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_lars_pack` is
+# deleted: Lars / LassoLars publish views of their XLinear member state
+# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
+# same attributes in the same order, then `_link`). Code recoverable at f2b535acaf.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_quantile_pack` is

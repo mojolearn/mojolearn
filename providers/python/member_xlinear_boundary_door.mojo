@@ -154,25 +154,32 @@ def _xl_ard_words(model: PythonObject, fields: PythonObject) raises -> List[Floa
         _float(py_item(fields, nk[].k_lambda_2)), _float(py_item(fields, nk[].k_threshold_lambda))]
 
 
-def _xl_lars_words(model: PythonObject, fields: PythonObject, lasso: Bool) raises -> List[Float64]:
-    """Kinds 6, 7: `xl_fit_lars_unpack`'s refusals, then the four (Lars)
-    or five (LassoLars) words."""
+def _xl_lars_refuse(model: PythonObject, fields: PythonObject, lasso: Bool) raises:
+    """Kinds 6, 7: the old `xl_fit_lars_unpack`'s checks before X, in its
+    words and order."""
     var nk = x_linear_keys()
-    var name = _name(model)
-    var limit: PythonObject
-    if lasso:
-        if not _ge(py_item(fields, nk[].k_alpha), PythonObject(0)):
-            raise Error("mojolearn LassoLars: alpha must be >= 0")
-        limit = py_item(fields, nk[].k_max_iter)
-    else:
-        limit = py_item(fields, nk[].k_n_nonzero_coefs)
+    if lasso and not _ge(py_item(fields, nk[].k_alpha), PythonObject(0)):
+        raise Error("mojolearn LassoLars: alpha must be >= 0")
     if _attr(model, "jitter", PythonObject(None)) is not None:
-        raise Error("mojolearn " + name + ": jitter is not implemented")
+        raise Error("mojolearn " + _name(model) + ": jitter is not implemented")
+
+
+def _xl_lars_param_words(model: PythonObject, fields: PythonObject, lasso: Bool) raises -> List[Float64]:
+    """Kinds 6, 7: the four (Lars) or five (LassoLars) NEW words, no checks."""
+    var nk = x_linear_keys()
+    var limit = py_item(fields, nk[].k_max_iter) if lasso else py_item(fields, nk[].k_n_nonzero_coefs)
     var words: List[Float64] = [Float64(XL_MEMBER_LASSO_LARS if lasso else XL_MEMBER_LARS), _intercept_word(fields),
         Float64(_int(limit)), 1.0 if _truth(_attr(model, "positive", PythonObject(False))) else 0.0]
     if lasso:
         words.append(_float(py_item(fields, nk[].k_alpha)))
     return words^
+
+
+def _xl_lars_words(model: PythonObject, fields: PythonObject, lasso: Bool) raises -> List[Float64]:
+    """Kinds 6, 7: `xl_fit_lars_unpack`'s refusals, then the four (Lars)
+    or five (LassoLars) words."""
+    _xl_lars_refuse(model, fields, lasso)
+    return _xl_lars_param_words(model, fields, lasso)
 
 
 def _xl_quantile_refuse(fields: PythonObject) raises:
@@ -1044,11 +1051,12 @@ def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: Member
 # entry); nothing here decides a route or runs a kernel. score stays the door's
 # composition (this predict, then the metrics door's R^2).
 #
-# Converted: PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0..2) and
-# QuantileRegressor (kind 8). Old door deleted (code recoverable at f2b535acaf):
-# bindings/x_linear_regressors_unpack.mojo `xl_fit_glm_unpack`,
-# `xl_fit_quantile_unpack`; bindings/x_linear_regressors_pack.mojo
-# `xl_fit_glm_pack`, `xl_fit_quantile_pack`.
+# Converted: PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0..2),
+# Lars, LassoLars (6, 7) and QuantileRegressor (8). Old door deleted (code
+# recoverable at f2b535acaf): bindings/x_linear_regressors_unpack.mojo
+# `xl_fit_glm_unpack`, `xl_fit_lars_unpack`, `xl_fit_quantile_unpack`;
+# bindings/x_linear_regressors_pack.mojo `xl_fit_glm_pack`, `xl_fit_lars_pack`,
+# `xl_fit_quantile_pack`.
 #
 # THE SPLIT of the shared regressor predict: a regressor fitted on its member
 # holds `_link` in its fields (a GLM's fit always wrote it; a converted kind's fit
@@ -1088,6 +1096,8 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         return _xl_glm_param_words(model, fields, kind, 1 if link == LINK_EXP else 0)
     if kind == XL_MEMBER_QUANTILE:
         return _xl_quantile_param_words(fields)
+    if kind == XL_MEMBER_LARS or kind == XL_MEMBER_LASSO_LARS:
+        return _xl_lars_param_words(model, fields, kind == XL_MEMBER_LASSO_LARS)
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
 
 
@@ -1116,7 +1126,7 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
     var link = _xl_plan_link(plan)
-    # THE BLOCK LIST of kinds 0..2 and 8: coef_ -> COEF (a view, compared);
+    # THE BLOCK LIST of kinds 0..2, 6..8: coef_ -> COEF (a view, compared);
     # intercept_ -> SCALARS[0] (a word, compared: predict reads it); _link (a
     # word, compared: predict reads it); n_iter_ -> SCALARS[1] (a word nothing
     # after fit reads).
@@ -1130,6 +1140,17 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     py_setitem(fields, nk[].k_coef_, coef)
     py_setitem(fields, nk[].k_intercept_, PythonObject(scalars[0]))
     py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
+    if plan.kind == XL_MEMBER_LARS or plan.kind == XL_MEMBER_LASSO_LARS:
+        # the old `xl_fit_lars_pack`: alpha_ (the float32 word), active_ (one
+        # list of the active feature indices, the ACTIVE block's int32 words)
+        py_setitem(fields, nk[].k_alpha_, PythonObject(Float64(Float32(scalars[2]))))
+        call.block = XL_MEMBER_BLOCK_ACTIVE
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var active_words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        var active = List[Int](capacity=call.dst.cols)
+        for i in range(call.dst.cols):  # driver-loop: over the active features (model structure)
+            active.append(Int(active_words[i]))
+        py_setitem(fields, nk[].k_active_, py_list_int(active))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
     py_setitem(fields, nk[].k__link, PythonObject(link))
     return owner
@@ -1210,6 +1231,24 @@ def xl_quantile_public_fit(model: PythonObject, args: PythonObject, entries: XLi
     return model
 
 
+def xl_lars_public_fit(model: PythonObject, args: PythonObject, lasso: Bool, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """Lars.fit(X, y) and (`lasso`) LassoLars.fit(X, y): the old door's
+    refusals in its order (LassoLars' alpha, jitter, the route, X, y); no
+    sample weights (the old door read none)."""
+    var fields = py_fields(model)
+    _xl_lars_refuse(model, fields, lasso)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var y = _xl_vector(args[1], x.rows, context)
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_lars_param_words(model, fields, lasso)
+    _xl_member_fit(model, fields, plan, x, y, 0, entries, context)
+    _ = x
+    _ = y
+    return model
+
+
 def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when `coef_` is still its
@@ -1242,7 +1281,7 @@ def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, ent
 
 def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, source: PythonObject,
     stored_link: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """`predict(X)` of a regressor fitted on its member (kinds 0..2, 8):
+    """`predict(X)` of a regressor fitted on its member (kinds 0..2, 6..8):
     link(X @ coef_ + intercept_), (n,) float32, RUN by the held member state.
     The old door's checks in its order (fitted, route, X, width); X's finite
     test stays deferred to the decision entry (MEMBER_X_UNTESTED)."""

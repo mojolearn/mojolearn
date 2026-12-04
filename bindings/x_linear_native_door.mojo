@@ -33,7 +33,9 @@ from bindings.x_linear_route_unpack import xl_route_numeric_mode_used
 from bindings.x_linear_common_unpack import _b, _truth, _name, _xl_scope, xl_intercept_words, _float, _xl_words
 from bindings.x_linear_cd_unpack import xl_cd_host_prediction_unpack
 from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
-from providers.python.member_xlinear_boundary_door import xl_glm_public_fit, xl_quantile_public_fit, xl_regressor_public_predict
+from providers.python.member_xlinear_boundary_door import (
+    xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_regressor_public_predict,
+)
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
@@ -65,10 +67,10 @@ from bindings.x_linear_isotonic_pack import xl_isotonic_fit_pack, xl_isotonic_tr
 from x_linear.door_run import xl_huber_fit_run
 from x_linear.door_run import XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_decision_run, xl_bayes_sigma_run
 from bindings.x_linear_regressors_unpack import (
-    xl_fit_huber_unpack, xl_fit_bayes_unpack, xl_fit_ard_unpack, xl_fit_lars_unpack,
+    xl_fit_huber_unpack, xl_fit_bayes_unpack, xl_fit_ard_unpack,
 )
 from bindings.x_linear_regressors_pack import (
-    xl_fit_huber_pack, xl_fit_bayes_pack, xl_fit_ard_pack, xl_fit_lars_pack,
+    xl_fit_huber_pack, xl_fit_bayes_pack, xl_fit_ard_pack,
 )
 from bindings.x_linear_sgd_unpack import (
     xl_fit_sgd_regressor_unpack, xl_fit_one_class_unpack, xl_fit_sgd_classifier_unpack,
@@ -350,7 +352,8 @@ def xl_regressor_predict(model: PythonObject, args: PythonObject, entries: XLine
     var fields = py_fields(model)
     var stored = py_get(fields, nk[].k__link)
     if stored is not None:
-        # A regressor fitted on its XLinear member (a GLM, QuantileRegressor:
+        # A regressor fitted on its XLinear member (a GLM, Lars, LassoLars,
+        # QuantileRegressor:
         # their fits write `_link`): UNPACK -> the held member state's PREDICT
         # -> PACK (providers/python/member_xlinear_boundary_door.mojo, lane
         # typed-core-L1 wave 4c, THE SPLIT). The same one fields read and one
@@ -590,11 +593,10 @@ def xl_fit_ard(model: PythonObject, args: PythonObject, entries: XLinearOps, con
 
 
 def xl_fit_lars(model: PythonObject, args: PythonObject, lasso: Bool, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """Lars.fit(X, y) and (`lasso`) LassoLars.fit(X, y): `_lars_fit`."""
-    var fields = py_fields(model)
-    var call = xl_fit_lars_unpack(model, fields, args, lasso, entries, context)
-    xl_fit_released(call, model)
-    return xl_fit_lars_pack(model, fields, call, context)
+    """Lars.fit(X, y) and (`lasso`) LassoLars.fit(X, y): UNPACK -> the
+    XLinear member's FIT -> PACK as views
+    (providers/python/member_xlinear_boundary_door.mojo `xl_lars_public_fit`)."""
+    return xl_lars_public_fit(model, args, lasso, entries, context)
 
 
 def xl_fit_quantile(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
