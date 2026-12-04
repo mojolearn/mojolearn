@@ -309,6 +309,13 @@ comptime MEMBER_X_UNTESTED = 4
 #: holds proved is not scanned again for a regressor's y). 0 (the
 #: default): y is not scanned.
 comptime MEMBER_Y_UNTESTED = 68719476736
+#: `call.flags` of MEMBER_OP_FIT of a multi-output META kind (lane
+#: typed-core-L7, wave 4j): y is a COLUMN TABLE: `y.data` is `y.cols`
+#: int64 addresses, each of one dense host column of `y.rows` words of the
+#: kind's y dtype (int32 codes, float32 targets), so per-output columns the
+#: caller already holds are handed over without interleaving them. 0 (the
+#: default): y is one dense rows x outputs block, as before.
+comptime MEMBER_Y_COLUMNS = 137438953472
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST
 #: kind (lane typed-core-L7, wave 4): SERIES-MAJOR views. FIT: `y` is
 #: series x observations, kept BORROWED (the caller pins it for the state's
