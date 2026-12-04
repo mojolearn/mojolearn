@@ -25,6 +25,7 @@ The specs are independent units: one worker per spec across the host's cores (a 
 """
 import argparse
 import os
+import re
 import sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -79,7 +80,11 @@ def render(spec, spec_rel):
     out += [f"    var k_{k}: PythonObject" for k in spec["keys"]]
     out += ["", "    def __init__(out self):", "        self.ready = False", "        self.ops = PythonObject(None)"]
     out += [f"        self.k_{k} = PythonObject(None)" for k in spec["keys"]]
-    out += ["", "", f'comptime {slot_const} = SharedSlot[{struct}, "{spec["slot"]}"]', "", "",
+    # The slot's layout version is the name's `V<n>` (core/shared_slot.mojo: bump both together); version 1 is the
+    # SharedSlot default and stays implicit (tc-audit-L8, 2026-12-04).
+    version = int(re.search(r"V(\d+)$", spec["slot"]).group(1))
+    version_arg = "" if version == 1 else f", {version}"
+    out += ["", "", f'comptime {slot_const} = SharedSlot[{struct}, "{spec["slot"]}"{version_arg}]', "", "",
             f"def _{fam}_keys_fill(nk: UnsafePointer[{struct}, MutUntrackedOrigin]) raises:",
             "    # Once per process. `ready` is set last, so a fill that raised is run",
             "    # again whole by the next call."]
