@@ -62,7 +62,7 @@ from bindings.trees_public_forest_door import (
     forest_kind, forest_get_params, forest_config, forest_capture_mode, forest_prediction_engine, forest_key,
     forest_refresh, _rf_derive, _et_derive,
 )
-from bindings.forest_config_run import forest_target_need, FOREST_TARGET_ANY, FOREST_FEATURES_REFUSED
+from bindings.forest_config_run import ForestConfig, forest_target_need, FOREST_TARGET_ANY, FOREST_FEATURES_REFUSED
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.forest_member_run import FM_WORD_OOB, FM_HEAD, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
 from core.member_abi import (
@@ -127,6 +127,15 @@ def forest_member_admit_common(model: PythonObject, kind_word: Int, prefix: Stri
     if config.features.form == FOREST_FEATURES_REFUSED:
         raise Error(config.features.refusal)
     var native = trees_table(run, mode, "_mojolearn_trees" if et else "_mojolearn_rf")
+    owner.plan.route = forest_member_route(native, et)
+    var words = forest_member_words(config, classifier, et, mode, engine)
+    owner.plan.params = words^
+    owner.pins = Python.tuple(native, run)
+    return True
+
+
+def forest_member_route(native: PythonObject, et: Bool) raises -> DeviceRoute:
+    """The member route over the forest image `native` (its native key and entry): one dictionary read."""
     var key_words = py_get(native, PythonObject("trees_native_key" if et else "rf_native_key"))
     if key_words is None:
         raise Error("ImportError: mojolearn: the forest binding publishes no native entry table")
@@ -135,7 +144,13 @@ def forest_member_admit_common(model: PythonObject, kind_word: Int, prefix: Stri
     route.mode = Int(py=key_words[0])
     route.vendor = vendor
     route.entry = forest_key(native)
-    owner.plan.route = route
+    return route^
+
+
+def forest_member_words(config: ForestConfig, classifier: Bool, et: Bool, mode: String,
+    engine: String) -> List[Float64]:
+    """MEMBER_OP_NEW words of core/forest_member_run.mojo from a resolved configuration, fit mode and predict
+    engine (word 10 0: no importance fit unless the caller asks; word 11 the estimator's oob_score)."""
     var slots = len(config.ints)
     var words = List[Float64](capacity=FM_HEAD + 3 * slots)
     words.append(0.0 if classifier else 1.0)
@@ -155,9 +170,7 @@ def forest_member_admit_common(model: PythonObject, kind_word: Int, prefix: Stri
         words.append(bitcast[DType.float64](Int64(config.ints[k])))
         words.append(config.floats[k])
         words.append(1.0 if config.bad[k] != 0 else 0.0)
-    owner.plan.params = words^
-    owner.pins = Python.tuple(native, run)
-    return True
+    return words^
 
 
 def forest_member_host_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:

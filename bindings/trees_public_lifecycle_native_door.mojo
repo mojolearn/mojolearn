@@ -19,12 +19,12 @@ from bindings.classifier_public_lifecycle_door import classifier_after_fit, _fea
 from bindings.prep_lda_admission_door import lda_native_labels
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside as _outside, estimator_feature_check as _feature_check
 from bindings.sequential_inputs_door import sequential_input
-from bindings.trees_public_forest_door import forest_fit, forest_public_predict, forest_kind, forest_get_params
+from bindings.trees_public_forest_door import forest_kind, forest_get_params
 from bindings.trees_public_forest_door import (
     forest_refresh, forest_validate_stored, forest_capture_mode, forest_effective_mode, forest_prediction_engine,
     forest_ordered_resident_auto,
 )
-from bindings.trees_public_score_door import forest_score_public
+from providers.python.member_tree_boundary_door import tree_public_fit, tree_public_predict, tree_public_score
 from bindings.trees_public_auxiliary_door import forest_auxiliary, forest_shape
 from bindings.trees_public_state_pack import forest_restore_state, tree_is_fitted
 from bindings.trees_side_records_unpack import trees_admit_parameters, trees_finite_mark, trees_finite_clear
@@ -155,11 +155,11 @@ def forest_public_operation(model: PythonObject, operation: Int, opname: String,
         classical_check_width(matrix.cols, Int(py=py_item(fields, nk[].k_n_features_in_)), name)
         _feature_check(model, fields, args[0], context)
         if operation == TREES_OPN_TREES_PUBLIC_FOREST_PREDICT:
-            result = forest_public_predict(model, kind, matrix, False, False, context)
+            result = tree_public_predict(model, kind, matrix, False, False, context)
         elif operation == TREES_OPN_TREES_PUBLIC_FOREST_PROBA:
-            result = forest_public_predict(model, kind, matrix, True, False, context)
+            result = tree_public_predict(model, kind, matrix, True, False, context)
         elif operation == TREES_OPN_TREES_PUBLIC_FOREST_SCORE:
-            return forest_score_public(model, kind, matrix, args[1], args[2], context)
+            return tree_public_score(model, kind, matrix, args[1], args[2], context)
         else:
             raise Error("unknown native public forest operation " + opname)
         _ = matrix^
@@ -207,11 +207,12 @@ def forest_public_operation(model: PythonObject, operation: Int, opname: String,
 
 def _forest_fit_guarded(model: PythonObject, fit_args: PythonObject, depth: Int, finite: Bool, name: String,
                         context: PythonObject) raises -> PythonObject:
-    """`forest_fit`, restoring the fitting depth on a refusal. The fit
+    """`tree_public_fit` (a splitter='best' DecisionTree on its member, every other class on `forest_fit`),
+    restoring the fitting depth on a refusal. The fit
     entry's own refusal of a deferred non-finite X (TREES_NONFINITE) is
     raised in the one scikit-learn wording (lane a7c)."""
     try:
-        return forest_fit(model, fit_args, context)
+        return tree_public_fit(model, fit_args, context)
     except error:
         _forest_fit_restore(model, depth)
         if not finite:

@@ -6,7 +6,50 @@ on each class). The UNPACK / PACK bodies are the shared forest ones
 (providers/python/forest_member_common_boundary_door.mojo), for the classes
 that connect under the kind prefix "dt_"; the RUN is core/tree_member.mojo.
 """
-from std.python import PythonObject
+from std.python import Python, PythonObject
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains
+from bindings.trees_keys_unpack import trees_keys
+from bindings.trees_public_inputs_door import (
+    trees_table, trees_address, trees_freeze, trees_encode_labels, trees_decode_labels,
+    trees_class_rows_only, trees_weighted_rows,
+)
+from bindings.trees_public_inputs_run import TREES_NONFINITE, trees_finite_f32
+from bindings.admitted_input_unpack import (
+    AdmittedX, admit_f32, admit_weight_words, admitted_array, admitted_vector, admitted_finite_refuse,
+)
+from bindings.admitted_input_run import admitted_finite_entry_refuse
+from bindings.classical_arrays_door import classical_address
+from bindings.classical_validate_unpack import classical_estimator_name
+from bindings.labels_descriptor_boundary_door import labels_scope
+from bindings.trees_side_records_unpack import trees_finite_known
+from bindings.py_trees_resident import trees_resident_forget
+from bindings.py_model_records import model_identity_key
+from bindings.forest_fit_loop_pack import forest_fit_loop_store
+from bindings.member_fit_notices_pack import member_fit_notices_raise
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
+)
+from bindings.member_held_owner_unpack import member_held_type_ready
+from bindings.member_view_array_pack import member_view_array
+from bindings.trees_public_forest_door import (
+    forest_fit, forest_kind, forest_refresh, forest_capture_mode, forest_config, forest_prediction_engine,
+    forest_effective_mode, forest_public_predict, _target_check, _report_engine, _engine, _is_bool, _truthy,
+)
+from bindings.trees_public_score_door import forest_score_public, trees_shape_of, _score_codes, _score_values
+from bindings.forest_config_run import FOREST_FEATURES_REFUSED
+from bindings.forest_predict_run import ForestState, FOREST_ROUTE_RESIDENT
+from core.forest_calls import xf_caps
+from core.forest_fit_request import XF_CAP_DEVICE_SCAN
+from core.forest_member_run import FM_FLAG_FIT_LOOP, FM_BLOCK_FIT_LOOP, FM_WORD_IMPORTANCES
+from core.member_families import MEMBER_FAMILY_TREE
+from core.member_notices import member_notices_take
+from core.member_abi import (
+    MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F32, MEMBER_I32,
+)
+from providers.python.forest_member_common_boundary_door import forest_member_route, forest_member_words
+
 from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import MemberPlan
 from providers.python.forest_member_common_boundary_door import (
@@ -32,3 +75,346 @@ def tree_member_state(model: PythonObject, fields: PythonObject, context: Python
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`."""
     return forest_member_state_common(model, context, plan)
+
+
+# ===========================================================================
+# THE PUBLIC DOOR on this member (Python out of the core, wave 4c, lane typed-core-L3):
+# DecisionTreeClassifier / DecisionTreeRegressor with splitter='best' fit, predict, predict_proba and score run
+# THIS member. They were `rf_fit` + `forest_public_predict` / `forest_score_public` of
+# bindings/trees_public_forest_door.mojo, which stay for RandomForest, the random-splitter tree (its inner
+# ExtraTrees forest: `dt_random_fit`) and a tree-ID shard fit (`tree_start`), all of them still door routes.
+#
+# FIT: the door's own UNPACK, moved verbatim (refresh, captured mode, configuration, label encoding, the
+# class_weight / sample_weight rows: `trees_weighted_rows`, `trees_class_rows_only`, `admit_weight_words`;
+# the deviance target check `_target_check`; the host finite scan where the image has no device scan; the
+# configuration's refusals at the request's place), then NEW + FIT of the member (the same `forest_request`
+# and `forest_fit_core` on the same entry; the fit loop words by FM_FLAG_FIT_LOOP), the fit notices, and the
+# PACK AS VIEWS: the five model arrays (and a requested `feature_importances_`) are read-only VIEWS of the
+# state's EXPORT blocks, pinned by the model's held owner (the door stored the arrays its export wrote: one
+# copy per word either way).
+# THE VIEW HOLD: plan_key = the forest image of the fitted mode (`_mojolearn_rf`); views = the data addresses
+# of the five model arrays; words = [the parallel_groves engine word] (`inference_engine` is read per call, as
+# the door's predict read it). A miss (load, unpickle, clone, a replaced array, a changed engine): one IMPORT
+# of the five arrays (`forest_member_state_common`), then the fields are re-pointed to the new state's views.
+# PREDICT: the member's route (sequential walk, strict snapshot or resident snapshot, built at its first
+# predict and kept in its slot, where the door kept it in the tree resident table), the door's deferred
+# finite scan on the non-resident routes, the door's refusal wording.
+# ===========================================================================
+comptime _TREE_NAMES = 5
+
+
+def _tree_best(model: PythonObject, kind: String) raises -> Bool:
+    """A DecisionTree whose splitter is not 'random' (the member's tree; a random-splitter tree grows its inner
+    ExtraTrees forest on the door)."""
+    if not kind.startswith("dt_"):
+        return False
+    var splitter = py_get(py_fields(model), trees_keys()[].k_splitter)
+    return splitter is None or not Bool(py=splitter == PythonObject("random"))
+
+
+def _tree_dtype(index: Int) -> String:
+    return "<f4" if index == 2 or index == 4 else "<i4"
+
+
+def _tree_address(value: PythonObject) -> Int:
+    """The data address of a fitted model field, -1 for anything without one (a miss, never a refusal here)."""
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _tree_keep(model: PythonObject, native: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    var views: List[Int], groves: Bool) raises -> PythonObject:
+    """`member_held_view_keep` (pins: the image and the context); frees `state` only when no owner was made."""
+    var words: List[Float64] = [1.0 if groves else 0.0]
+    try:
+        return member_held_view_keep(model, native, context, Python.tuple(native, context), plan, state, views^,
+                                     words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
+
+
+def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, native: PythonObject,
+    plan: MemberPlan, state: Int, groves: Bool, importances: Bool) raises -> PythonObject:
+    """PACK AS VIEWS (fit and the hold's re-point): hand `state` to the model's held owner (one record write)
+    and point the five model arrays (and `feature_importances_` when `importances`) at read-only views of its
+    blocks; the dimensions and the empty resident holder as the door's `_store_model`. Frees `state` when no
+    owner could be made. Returns the owner."""
+    var call = MemberCall(plan.route, state)
+    var addresses = List[Int](capacity=_TREE_NAMES)
+    var counts = List[Int](capacity=_TREE_NAMES)
+    var features = 0
+    var trees = 0
+    var outputs = 0
+    var importance_address = 0
+    var importance_count = 0
+    try:
+        for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
+            call.block = MEMBER_BLOCK_FAMILY + i
+            call.flags = 0
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            addresses.append(call.dst.data)
+            counts.append(call.dst.rows * call.dst.cols)
+        call.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        features = Int(scalars[0])
+        trees = Int(scalars[1])
+        outputs = Int(scalars[3])
+        if importances:
+            call.block = MEMBER_BLOCK_FEATURE_IMPORTANCES
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            importance_address = call.dst.data
+            importance_count = call.dst.rows * call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var owner = _tree_keep(model, native, context, plan, state, addresses.copy(), groves)
+    var nk = trees_keys()
+    var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
+    for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
+        var array = member_view_array(owner, addresses[i], counts[i], 0, _tree_dtype(i), context)
+        trees_freeze(array)
+        py_setitem(fields, names[i], array)
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+    py_setitem(fields, nk[].k__n_trees, PythonObject(trees))
+    py_setitem(fields, nk[].k__num_outputs, PythonObject(outputs))
+    py_setitem(fields, nk[].k__resident_holder, Python.dict())
+    if importances:
+        var importance = member_view_array(owner, importance_address, importance_count, 0, "<f4", context)
+        trees_freeze(importance)
+        py_setitem(fields, nk[].k_feature_importances_, importance)
+    return owner
+
+
+def tree_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`fit` / `_fit_with_tree_start` of a connected forest class: a splitter='best' DecisionTree (no tree-ID
+    shard) on the member, every other class and form on the door's `forest_fit`."""
+    var kind = forest_kind(model, context)
+    if not _tree_best(model, kind) or args[4] is not None:
+        return forest_fit(model, args, context)
+    # A refit releases the door's kept snapshots of the previous fit now (the explainers' resident route
+    # keeps them there), as `forest_fit`.
+    trees_resident_forget(model_identity_key(model))
+    var nk = trees_keys()
+    var classifier = kind.endswith("_classifier")
+    var X = args[0]
+    var y = args[1]
+    var sample_weight = args[2]
+    var importances_request = args[3]
+    if not _is_bool(importances_request):
+        raise Error("feature_importances must be a boolean fit-output request")
+    var importances = _truthy(importances_request)
+    var fields = forest_refresh(model, kind, context)
+    var mode = forest_capture_mode(fields, context)
+    var rf = trees_table(context, mode, "_mojolearn_rf")
+    var config = forest_config(fields, py_item(fields, nk[].k__cfg), kind, not classifier, context)
+    var engine = forest_prediction_engine(fields, context)
+    # The member plan of the fitted mode's image: the held one (a refit resolves nothing), else resolved once.
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, rf, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_TREE
+        plan.kind = 0 if classifier else 1
+        plan.route = forest_member_route(rf, False)
+        plan.member = member_resolve_family(MEMBER_FAMILY_TREE, plan.route)
+    plan.params = forest_member_words(config, classifier, False, mode, engine)
+    if importances:
+        plan.params[FM_WORD_IMPORTANCES] = 1.0
+    # The door's UNPACK, in its order.
+    var y_matrix = MemberMatrix()
+    var classes = 0
+    var labels_codes = PythonObject(None)
+    var target = Optional[AdmittedX]()
+    var weights = Optional[AdmittedX]()
+    if classifier:
+        var labels = trees_encode_labels(y, labels_scope(model, context))
+        py_setitem(fields, nk[].k_classes_, labels.classes)
+        classes = len(labels.classes)
+        py_setitem(fields, nk[].k_n_classes_, PythonObject(classes))
+        if classes < 2:
+            raise Error("y has fewer than 2 classes")
+        var class_weight = py_get(fields, nk[].k_class_weight)
+        if sample_weight is not None or class_weight is not None:
+            var xtrees = trees_table(context, mode, "_mojolearn_x_trees")
+            if sample_weight is not None:
+                weights = trees_weighted_rows(sample_weight, class_weight, labels, xtrees, context)
+            else:
+                weights = trees_class_rows_only(class_weight, labels, xtrees, context)
+        labels_codes = labels.codes
+        y_matrix = MemberMatrix(trees_address(labels_codes), labels.n, 1, MEMBER_I32)
+        var names = Python.tuple("oob_decision_function_", "oob_score_", "feature_importances_")
+        for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
+            _ = py_call(fields.pop, names[i], PythonObject(None))
+    else:
+        var y32 = admit_f32(y, 1, "y", context, finite=False)
+        _target_check(y32.view(), config, context)
+        var names = Python.tuple("oob_prediction_", "oob_score_", "feature_importances_")
+        for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
+            _ = py_call(fields.pop, names[i], PythonObject(None))
+        if sample_weight is not None:
+            weights = admit_weight_words(sample_weight, y32.rows, context)
+        y_matrix = MemberMatrix(y32.address, y32.rows, 1, MEMBER_F32)
+        target = y32^
+    # X: the public door's admitted C-order float32 matrix, borrowed; its finite test where the image has no
+    # device scan and the public door did not test it (`_finite_or_refuse`).
+    var x = admit_f32(X, 2, "X", context, finite=False)
+    var device_scan = (xf_caps(plan.route.entry) & XF_CAP_DEVICE_SCAN) != 0
+    if not device_scan and not trees_finite_known(X) and not trees_finite_f32(x.address, x.rows * x.cols):
+        raise Error(TREES_NONFINITE)
+    # The configuration's refusals, where the door's request raised them (`forest_request`).
+    if config.features.form == FOREST_FEATURES_REFUSED:
+        raise Error(config.features.refusal)
+    if config.refusal != "":
+        raise Error(config.refusal)
+    # RUN: NEW + FIT (the previous fit's state goes first: one fitted state per model).
+    member_held_drop(model)
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.address, x.rows, x.cols, MEMBER_F32)
+    call.y = y_matrix
+    call.classes = classes
+    if weights:
+        call.weights = MemberMatrix(weights.value().address, x.rows, 1, MEMBER_F32)
+    call.flags = FM_FLAG_FIT_LOOP
+    var notices = List[Float64]()
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        # The fit's notices (the door's `_rf_fit_notices`), raised before the model is stored, as the door.
+        member_notices_take(plan, call.state, notices)
+        member_fit_notices_raise(notices, context)
+        call.block = FM_BLOCK_FIT_LOOP
+        call.flags = 0
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var loop = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        forest_fit_loop_store(fields, Int(loop[0]), Int(loop[1]))
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x  # the borrowed training words stay alive through the fit above
+    _ = labels_codes  # the class codes the fit read
+    _ = target^  # the float32 targets the fit read
+    _ = weights^  # the row weights the fit read
+    _ = _tree_pack_views(model, fields, context, rf, plan, call.state, engine == "parallel_groves", importances)
+    _report_engine(model, context)
+    return model
+
+
+def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context: PythonObject,
+    native: PythonObject, mode: String, groves: Bool) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD (above): the held state, or one IMPORTED once from the fitted arrays and kept,
+    with the fields re-pointed to its views."""
+    var nk = trees_keys()
+    var views = List[Int](capacity=_TREE_NAMES)
+    views.append(_tree_address(py_item(fields, nk[].k__offsets)))
+    views.append(_tree_address(py_item(fields, nk[].k__colid)))
+    views.append(_tree_address(py_item(fields, nk[].k__quesval)))
+    views.append(_tree_address(py_item(fields, nk[].k__left_child)))
+    views.append(_tree_address(py_item(fields, nk[].k__leaves)))
+    var words: List[Float64] = [1.0 if groves else 0.0]
+    var held = member_held_view(model, native, context, views, words)
+    if held.published:
+        return held^
+    # A miss: the plan of this mode's image and engine (the fitted configuration's words; an imported state
+    # reads only the head words), one IMPORT, the re-point.
+    var classifier = kind.endswith("_classifier")
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, native, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_TREE
+        plan.kind = 0 if classifier else 1
+        plan.route = forest_member_route(native, False)
+        plan.member = member_resolve_family(MEMBER_FAMILY_TREE, plan.route)
+    var owner = MemberOwner()
+    if not forest_member_admit_common(model, plan.kind, "dt_", context, owner, caller_rows=True):
+        raise Error("RuntimeError: mojolearn: this DecisionTree has no member configuration")
+    plan.params = owner.plan.params.copy()
+    plan.params[8] = 1.0 if mode == "fast" else 0.0
+    plan.params[9] = 1.0 if groves else 0.0
+    var state = forest_member_state_common(model, context, plan)
+    var importances = py_contains(fields, nk[].k_feature_importances_)
+    held.keeper = _tree_pack_views(model, fields, context, native, plan, state, groves, importances)
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: Bool, codes: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`forest_public_predict` for every forest class: a splitter='best' DecisionTree's predict /
+    predict_proba / codes on its held member state; every other class (and a random-splitter tree) on the
+    door. `x`: the public door's admitted, width-checked X (its finite test deferred)."""
+    var fields = py_fields(model)
+    var nk = trees_keys()
+    # The door's test (`forest_public_predict`): a tree that grew an inner forest predicts through it.
+    if not kind.startswith("dt_") or py_get(fields, nk[].k__random_inner) is not None:
+        return forest_public_predict(model, kind, x, proba, codes, context)
+    if not py_contains(fields, nk[].k__offsets):
+        raise Error("RuntimeError: this estimator is not fitted yet")
+    var mode = forest_effective_mode(fields, context)
+    var native = trees_table(context, mode, "_mojolearn_rf")
+    var groves = _engine(fields, mode) == "parallel_groves"
+    var held = _tree_hold(model, fields, kind, context, native, mode, groves)
+    var est = classical_estimator_name(model)
+    var rows = x.rows
+    var classifier = kind.endswith("_classifier")
+    var outputs = Int(py=py_item(fields, nk[].k__num_outputs))
+    if not x.finite:
+        # The door's deferred finite test (`_public_deferred`): the resident route tests the words it uploads,
+        # the sequential and strict routes test nothing, so the host scan runs before them.
+        var caps = xf_caps(held.plan.route.entry)
+        var trees = Int(py=py_item(fields, nk[].k__n_trees))
+        var state = ForestState(held.plan.route.entry, 0, caps, mode == "fast", groves, x.cols, trees, outputs)
+        if state.route != FOREST_ROUTE_RESIDENT and not trees_finite_f32(x.address, rows * x.cols):
+            admitted_finite_refuse(1, est)
+    var result: PythonObject
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.address, rows, x.cols, MEMBER_F32)
+    var op = MEMBER_OP_PREDICT
+    if proba:
+        result = admitted_array(Python.tuple(rows, outputs), "<f4", context)
+        call.dst = MemberMatrix(trees_address(result), rows, outputs, MEMBER_F32)
+        op = MEMBER_OP_PREDICT_PROBA
+    elif classifier:
+        result = admitted_vector(rows, "<i4", context)
+        call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_I32)
+    else:
+        result = admitted_vector(rows, "<f4", context)
+        call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_F32)
+    try:
+        _ = member_call(held.plan.member, op, call)
+    except error:
+        if not x.finite:
+            admitted_finite_entry_refuse(error, est)
+        raise error^
+    _ = held.keeper  # the owner (and the state) stay alive through the call above
+    if proba or not classifier:
+        return result
+    var classes = py_item(fields, nk[].k_classes_)
+    if codes:
+        return Python.tuple(classes, result)
+    return trees_decode_labels(classes, result, context)
+
+
+def tree_public_score(model: PythonObject, kind: String, x: AdmittedX, y: PythonObject,
+    sample_weight: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`forest_score_public` with the predictions of `tree_public_predict` (the door's score for every other
+    forest class)."""
+    if not kind.startswith("dt_"):
+        return forest_score_public(model, kind, x, y, sample_weight, context)
+    var shape = trees_shape_of(y, context)
+    if len(shape) != 1:
+        raise Error("score requires one-dimensional targets")
+    if kind.endswith("_classifier"):
+        return _score_codes(model, tree_public_predict(model, kind, x, False, True, context), y, sample_weight,
+                            shape[0], context)
+    return _score_values(model, tree_public_predict(model, kind, x, False, False, context), y, sample_weight,
+                         shape[0], context)
