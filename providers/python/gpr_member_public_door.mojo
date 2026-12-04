@@ -154,15 +154,11 @@ def gpr_member_words(kernel: PythonObject, alpha: Float64, normalize: Bool, opti
     return words^
 
 
-def gpr_member_route(model: PythonObject, binding: PythonObject, normalize: Bool, context: PythonObject,
-    mut words: List[Float64], pins: PythonObject) raises -> DeviceRoute:
-    """The regressor's route: `_gpr_ext` (the binding and mode check), the GP
-    provider entry `GPConnection` resolved with its capability word in
-    `route.flags`, and, for normalize_y, the scaler and program provider
-    entries (as `_gpr_normalize` built them) in route slots two and three, its
-    direct word into `words[7]`. Appends the Python owners to keep to `pins`
-    (a list). `binding` is a module or the estimator's route owner."""
-    var ext = _gpr_ext(model, binding, context)
+def gp_member_route_of(ext: PythonObject, pins: PythonObject) raises -> DeviceRoute:
+    """The member route of a checked GP binding `ext` (a module or the
+    estimator's route owner): its device and vendor, and the entry
+    `GPConnection` resolved (its table read and key check ran there) with its
+    tier and capability word. Appends `ext` and its image to `pins`."""
     var connection = GPConnection(ext)
     var route = DeviceRoute(DEVICE_CPU)
     if gp_route_is_owner(ext):
@@ -174,11 +170,23 @@ def gpr_member_route(model: PythonObject, binding: PythonObject, normalize: Bool
         route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
         route.vendor = vendor
     route.mode = connection.native.mode
-    # The entry `GPConnection` resolved (its table read and key check ran there).
     route.entry = connection.native.entry
     route.flags = connection.native.capabilities
     _ = py_call(pins.append, ext)
     _ = py_call(pins.append, connection.image)
+    return route
+
+
+def gpr_member_route(model: PythonObject, binding: PythonObject, normalize: Bool, context: PythonObject,
+    mut words: List[Float64], pins: PythonObject) raises -> DeviceRoute:
+    """The regressor's route: `_gpr_ext` (the binding and mode check), the GP
+    provider entry `GPConnection` resolved with its capability word in
+    `route.flags`, and, for normalize_y, the scaler and program provider
+    entries (as `_gpr_normalize` built them) in route slots two and three, its
+    direct word into `words[7]`. Appends the Python owners to keep to `pins`
+    (a list). `binding` is a module or the estimator's route owner."""
+    var ext = _gpr_ext(model, binding, context)
+    var route = gp_member_route_of(ext, pins)
     if normalize:
         var nk = gp_keys()
         var scaler_context = py_item(context, nk[].k_family_gp_scaler)[1]

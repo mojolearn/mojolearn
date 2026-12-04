@@ -7,7 +7,7 @@ from std.python import PythonObject
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.gp_argument_pins_unpack import GPArgumentPins
 from providers.python.gpr_member_public_door import gp_regressor_operation
-from bindings.gp_classifier_native_door import gp_classifier_operation
+from providers.python.gpc_member_public_door import gp_classifier_operation
 from bindings.gp_kernel_public_native_door import gp_kernel_operation
 from providers.python.gp_public_lifecycle_pyapi_door import gp_public_operation
 
