@@ -234,7 +234,7 @@ from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
 )
 from core.admitted_refusals import admitted_finite_refuse
-from std.math import sqrt
+from bindings.rp_native_run import rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled
 from core.decomp_factor_api import (
     RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call,
     ICAFitRequest, ICAProjectRequest, ica_fit_call, ica_project_call,
@@ -1999,8 +1999,9 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
         kc = Int(slot[].words[1])
     var density = Float64(0.0)
     if sparse:
-        density = 1.0 / sqrt(Float64(d)) if slot[].words[3] < 0.0 else slot[].words[3]
-        if not (density > 0 and density <= 1):
+        # RUN (bindings/rp_native_run.mojo): the door's density decision and range (lane typed-core-L5).
+        density = rp_density(d, slot[].words[3] < 0.0, slot[].words[3])
+        if not rp_density_ok(density):
             raise Error("Expected density in range ]0, 1], got: " + String(density))
     var inverse = slot[].words[4] != 0.0
     _release(slot)
@@ -2011,7 +2012,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var host_x = rows.x >= 0
     # A resident X: the whole host view's address fills the never-null word; the unfused fit reads no X value.
     var request = RPFitRequest(rows.x if host_x else call[].x.data, components, _address(slot, 1) if inverse else components,
-        n, d, kc, sparse, Int(slot[].words[5]), inverse, host_x and not auto and not inverse, density)
+        n, d, kc, sparse, Int(slot[].words[5]), inverse, host_x and rp_fit_fused_ok(auto, inverse, False), density)
     var bad = rp_fit_call(call[].route.entry, request)
     if bad >= 0:
         slot[].clear()
@@ -2073,15 +2074,15 @@ def _query_rp_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raise
         if slot[].scalars[3] == 0.0:
             raise Error("inverse_transform needs compute_inverse_components=True")
         decomp_gemm_check(call[].x.cols, kc)
-    elif call[].x.cols != d:
-        raise Error("X has " + String(call[].x.cols) + " features, but " + estimator + " is expecting " + String(d))
+    else:
+        rp_check_features(call[].x.cols, d, estimator)  # RUN: the door's refusal
     var width = d if inverse else kc
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
     var k = 1 if inverse else 0
     var pool = _rp_pool(slot, call, k, kc * d)
     var request = RPProjectRequest(held.x if held.x >= 0 else 0, _address(slot, k), call[].dst.data, rows,
-        call[].x.cols, width, 0 if inverse else 1, pool, _pool_of(held))
+        call[].x.cols, width, rp_project_tiled(inverse, False, False), pool, _pool_of(held))
     if rp_project_call(call[].route.entry, request) != 0:
         raise Error("X: input must be finite; NaN/inf are unsupported")
 
