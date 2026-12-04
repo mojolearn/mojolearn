@@ -112,7 +112,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_TESTED
 from core.member_families import MEMBER_FAMILY_DENSITY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -403,7 +403,10 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     # metric='precomputed': the door's square and sign refusals, before the
     # weights as `_dbscan_fit` makes them (the caller admitted X finite, so
     # the finite scan is not repeated). A resident slot is never precomputed.
-    if not x.resident:
+    # MEMBER_X_TESTED: the caller (the public adapter,
+    # providers/python/member_density_boundary_door.mojo `dbscan_public_fit`)
+    # already made this whole check in the old door's place and order.
+    if not x.resident and (call[].flags & MEMBER_X_TESTED) == 0:
         dbscan_check_x(x.source, rows, d, True, slot[].metric)
     var weights = 0
     var weight_rows = List[Float32]()

@@ -180,7 +180,13 @@ def _route(model: PythonObject, context: PythonObject, b: PythonObject, mut owne
     native operations entry and the image's (mode, vendor) words. A device
     image built with no GPU vendor is refused in the loader's words
     (`_no_accelerator`)."""
-    var binding = estimator_binding(model, "_mojolearn_x_neighbors", context)
+    _route_of(estimator_binding(model, "_mojolearn_x_neighbors", context), b, owner)
+
+
+def _route_of(binding: PythonObject, b: PythonObject, mut owner: MemberOwner) raises:
+    """`_route` of a resolved binding: the public adapters
+    (providers/python/xneighbors_public_door.mojo) hand the binding
+    their door was called with; resolved once per estimator (the held plan)."""
     var module = xn_module(binding)
     var mode = Int(py=_image_word(module, "x_neighbors_numeric_mode", b))
     var word = String(_image_word(module, "x_neighbors_vendor", b))

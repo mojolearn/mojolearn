@@ -35,7 +35,7 @@ from bindings.cluster_side_records_unpack import cluster_record_drop
 from bindings.family_common_pack import family_array
 from bindings.member_owner_unpack import MemberOwner
 from bindings.mixture_public_native_unpack import (
-    _GMM_ADMIT_SLOT, _GMM_OPERANDS_SLOT, _gmm_needs_ext, _gmm_connection, _check_mode, _get,
+    _GMM_ADMIT_SLOT, _gmm_needs_ext, _gmm_connection, _check_mode, _get,
     gmm_default_refuse_options, gmm_fit_settings, gmm_fit_random_state,
 )
 from bindings.py_balanced import py_call, py_get, py_setattr
@@ -128,7 +128,6 @@ def mixture_member_pack(model: PythonObject, fields: PythonObject, context: Pyth
     classical_connect_numpy(context)
     # A fit replaces the fitted state: the class's own fit drops these first.
     cluster_record_drop(_GMM_ADMIT_SLOT, model)
-    cluster_record_drop(_GMM_OPERANDS_SLOT, model)
     var call = MemberCall(plan.route, state)
     call.block = MEMBER_BLOCK_FAMILY + 1
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)

@@ -70,7 +70,8 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 1 `MEMBER_BLOCK_FAMILY + 1` int32 merges x 2, the merge tree
 (`children_`; empty after an import that did not give it);
 2 `MEMBER_BLOCK_FAMILY + 2` float32 rows x features, the reference rows
-(0 x features when the fit keeps none);
+(0 x features when the fit keeps none; under MEMBER_REFS_LENT the caller's
+pinned cast X itself, no copy);
 3 `MEMBER_BLOCK_SCALARS` float64 [n_clusters_, n_boruvka_rounds_,
 n_connected_components_];
 4 `MEMBER_BLOCK_FAMILY + 3` float32 1 x merges, the per-merge distances
@@ -110,7 +111,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CONN_BORROWED, MEMBER_REFS_LENT
 from core.member_families import MEMBER_FAMILY_HIERARCHY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -519,8 +520,16 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var edge_mode = 0
     if options.constrained:
         _connectivity_check(slot, n)
-        conn_count = len(slot[].conn_words)
-        conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
+        if (call[].flags & MEMBER_CONN_BORROWED) != 0:
+            # The caller lent the matrix it read for this X (`hierarchy_connectivity`) by pointer, as the
+            # class's `_agglo_x` passed it: no copy (lane typed-core-L4 wave 4d).
+            conn_count = call[].y.rows * call[].y.cols
+            if conn_count > 0 and not call[].y.dense_host(MEMBER_F32):
+                raise Error("member ABI: a lent connectivity matrix is a dense host float32 view")
+            conn_address = call[].y.data if conn_count > 0 else 0
+        else:
+            conn_count = len(slot[].conn_words)
+            conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
         edges = slot[].conn_edges
         edge_mode = slot[].conn_mode
     var threshold = slot[].threshold if options.has_threshold else Float64(0)
@@ -655,6 +664,13 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_CHILDREN:
         call[].dst = _i32_view(slot[].children, len(slot[].children) // 2, 2)
     elif block == _BLOCK_REFS:
+        if (call[].flags & MEMBER_REFS_LENT) != 0 and slot[].borrowed != 0 and slot[].rows_slot < 0:
+            # MEMBER_REFS_LENT: the borrowed X is the caller's own cast buffer, pinned for this state's life (the
+            # class's `_fit_copy` returned it): answered as the view, no copy.
+            call[].dst = MemberMatrix(slot[].borrowed, slot[].rows, slot[].features)
+            call[].block = block
+            call[].out_cols = 4
+            return
         _own_refs(slot)
         if not slot[].predicting:
             # No reference rows kept (the class publishes `_fit_X` None).

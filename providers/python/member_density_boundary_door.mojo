@@ -27,7 +27,7 @@ refusal; a precomputed X is checked square and non-negative at fit.
   * `density_member_pack` (PACK): the attributes `_dbscan_fit` publishes
     (bindings/dbscan_public_native_pack.mojo: n_iter_, labels_,
     n_features_in_, n_samples_fit_, core_sample_indices_, components_ and
-    _core_labels frozen, input_copied_, a fresh resident holder), through
+    _core_labels frozen, input_copied_), through
     the same publication helper.
   * `density_member_state` (UNPACK): a member state from a fitted model.
 
@@ -37,20 +37,36 @@ reads and block copies); a caller runs its members in parallel.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.admitted_family_door import admit_family
+from std.python._cpython import GILReleased
+from bindings.admitted_family_door import admit_family, admit_family_weights
+from providers.python.array_metadata_pyapi_door import ArrayPin
+from cluster.dbscan_door_run import dbscan_check_x
+from bindings.cluster_native_door import _reference_queries
+from bindings.family_raw_attr_pack import family_raw_get
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+)
+from bindings.member_family_view_pack import member_family_view
+from core.member_families import MEMBER_FAMILY_DENSITY
 from bindings.classical_arrays_door import classical_address, classical_c_bytes
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.cluster_keys_unpack import cluster_keys
-from bindings.dbscan_native_boundary_pack import dbscan_array, dbscan_publish, dbscan_fresh_holder
+from bindings.dbscan_native_boundary_pack import dbscan_array, dbscan_publish
 from bindings.dbscan_native_boundary_unpack import DBSCANConnection
-from bindings.dbscan_public_native_unpack import dbscan_fit_settings, dbscan_fit_budget
+from bindings.dbscan_public_native_unpack import (
+    dbscan_fit_settings, dbscan_fit_budget, dbscan_fit_marker, dbscan_predict_components, dbscan_predict_features,
+    dbscan_predict_metric, dbscan_predict_eps,
+)
 from bindings.member_owner_unpack import MemberOwner
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
 from bindings.py_balanced import py_get, py_fields, py_setitem
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
-from core.dbscan_native_api import DBSCAN_MODE, DBSCAN_VENDOR, DBSCAN_NATIVE_COUNT, DBSCAN_CAP_DEV_STORE
+from core.dbscan_native_api import (
+    DBSCAN_MODE, DBSCAN_VENDOR, DBSCAN_NATIVE_COUNT, DBSCAN_CAP_DEV_STORE, DBSCAN_CAP_RESIDENT, dbscan_empty_labels,
+)
 from core.kde_native_api import KDE_MODE, KDE_VENDOR, KDE_NATIVE_COUNT, KDE_CAP_DEV_STORE
 from providers.python.family_store_route_door import family_store_route
 from bindings.kde_native_boundary_unpack import KDEConnection
@@ -65,7 +81,7 @@ from core.cluster_member_words import member_words_append_text
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE,
-    MEMBER_F64, MEMBER_I32,
+    MEMBER_F64, MEMBER_I32, member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_TESTED,
 )
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 
@@ -153,6 +169,25 @@ def density_member_admit(model: PythonObject, fields: PythonObject, kind: Int, c
     # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
     # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.
     var binding = estimator_member_binding(model, "_mojolearn_density", context)
+    var pins = PythonObject(None)
+    var route = _dbscan_route(binding, True, pins)
+    owner.plan.route = route
+    var words: List[Float64] = [Float64(_KIND_DBSCAN), settings.eps, Float64(settings.min_samples),
+        Float64(settings.metric), Float64(settings.method), Float64(settings.cap), Float64(budget),
+        1.0 if settings.predicting else 0.0]
+    owner.plan.params = words^
+    owner.pins = pins
+    return True
+
+
+def _dbscan_route(binding: PythonObject, store: Bool, mut pins: PythonObject) raises -> DeviceRoute:
+    """The DBSCAN route of `binding`: its `dbscan_native_api_v1` entry as the
+    route's `entry`, its mode and vendor, its capability word in `route.flags`;
+    `store`: the GPU image's resident store in `route.second` (a member set's
+    folds; the public adapter has no scope and takes none). `pins`: the
+    binding, its provider and the store's pin. Split unchanged out of
+    `density_member_admit` (lane typed-core-L4) so the public adapter
+    resolves the same route once per estimator."""
     var connection = DBSCANConnection(binding)
     var mode = connection.driver.metadata(DBSCAN_MODE)
     # The entry's vendor word is 1 + the member vendor (0: no vendor).
@@ -167,15 +202,10 @@ def density_member_admit(model: PythonObject, fields: PythonObject, kind: Int, c
     # The GPU image's resident store (lane vdf-scope-cluster4, the store KernelDensity uses): its transport
     # entry in `route.second`, so a model-selection fold is fitted from a device-taken slot.
     var store_pin = PythonObject(None)
-    if (route.flags & DBSCAN_CAP_DEV_STORE) != 0:
+    if store and (route.flags & DBSCAN_CAP_DEV_STORE) != 0:
         store_pin = family_store_route(binding, "estimators_store_v1", route)
-    owner.plan.route = route
-    var words: List[Float64] = [Float64(_KIND_DBSCAN), settings.eps, Float64(settings.min_samples),
-        Float64(settings.metric), Float64(settings.method), Float64(settings.cap), Float64(budget),
-        1.0 if settings.predicting else 0.0]
-    owner.plan.params = words^
-    owner.pins = Python.tuple(binding, connection.provider, store_pin)
-    return True
+    pins = Python.tuple(binding, connection.provider, store_pin)
+    return route^
 
 
 def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises:
@@ -299,8 +329,6 @@ def density_member_pack(model: PythonObject, fields: PythonObject, context: Pyth
     dbscan_publish(model_fields, "core_sample_indices_", indices, context)
     dbscan_publish(model_fields, "components_", components, context)
     dbscan_publish(model_fields, "_core_labels", core_labels, context)
-    # The class's next predict mints its resident core rows from the new arrays.
-    dbscan_fresh_holder(model)
 
 
 def density_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -352,3 +380,249 @@ def density_member_state(model: PythonObject, fields: PythonObject, context: Pyt
     _ = label_source
     _ = len(scalars)
     return call.state
+
+
+# ---------------------------------------------------------------- DBSCAN public adapter (lane typed-core-L4, wave 4c)
+# `DBSCAN.fit` / `fit_predict` / `predict` RUN by the density member with THE VIEW HOLD
+# (pyout-L1-RESULT.md "Recipe"; KMeans, providers/python/member_kmeans_boundary_door.mojo, is the
+# template). It replaces bindings/dbscan_public_native_pack.mojo `_dbscan_fit` / `_dbscan_predict` and the
+# per-model resident reference owner (bindings/dbscan_native_boundary_unpack.mojo): the member state owns the
+# core rows and their resident device copy (dbscan/density_member.mojo `_predict_rows`: prepared at the
+# state's first predict on a DBSCAN_CAP_RESIDENT image, released with the state).
+#
+# THE BLOCK LIST of DBSCAN: core_sample_indices_ -> FAMILY + 1, components_ -> FAMILY + 2, _core_labels ->
+# FAMILY + 3 (frozen views, compared: every predict read all three by address); labels_ -> FAMILY (a view, not
+# frozen, not compared: no predict reads it); n_iter_ and n_features_in_ (SCALARS) and n_samples_fit_ are
+# copied scalars. Words (compared: the old predict read them from the parameters per call): the metric code,
+# eps and prediction_data (a set_params after fit makes the next predict import once with the new words, as
+# the old door read them per predict). A fit that found no core sample publishes empty frozen arrays, as the
+# old door did (no view of an empty block); its predict never reaches the hold (all -1, as before).
+
+
+def _dbscan_field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without
+    one: a miss, never a refusal here."""
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _dbscan_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's binding: the held one (a refit or an
+    import resolves nothing), else resolved ONCE here (`_dbscan_route`, then the
+    member entry). `pins`: what keeps the image loaded."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published:
+        pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        return prior.plan.copy()
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_DENSITY
+    plan.kind = _KIND_DBSCAN
+    plan.route = _dbscan_route(binding, False, pins)
+    plan.member = member_resolve_family(MEMBER_FAMILY_DENSITY, plan.route)
+    return plan^
+
+
+def _dbscan_empty_frozen(shape: List[Int], typestr: String, context: PythonObject) raises -> PythonObject:
+    """An empty fitted array (no core sample), frozen as the old door froze it."""
+    var array = dbscan_array(shape, typestr, context)
+    _ = fitted_freeze(array, context)
+    return array
+
+
+def _dbscan_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    state: Int, binding: PythonObject, pins: PythonObject, fit: Bool, metric: Int, eps: Float64,
+    predicting: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write) and point core_sample_indices_, components_ and _core_labels at
+    frozen views of its blocks; `fit`: first n_iter_, labels_ (a view),
+    n_features_in_ and n_samples_fit_, in the old door's publication order.
+    Used by fit and by the hold's import fallback (the re-point). Returns the
+    owner."""
+    var call = MemberCall(plan.route, state)
+    var n_iter = 0
+    var d = 0
+    var labels_address = 0
+    var n = 0
+    var indices_address = 0
+    var m = 0
+    var components_address = 0
+    var core_labels_address = 0
+    try:
+        _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        n_iter = Int(scalars[0])
+        d = Int(scalars[1])
+        if fit:
+            _export(plan, call, MEMBER_BLOCK_FAMILY)
+            labels_address = call.dst.data
+            n = call.dst.cols
+        _export(plan, call, MEMBER_BLOCK_FAMILY + 1)
+        indices_address = call.dst.data
+        m = call.dst.cols
+        _export(plan, call, MEMBER_BLOCK_FAMILY + 2)
+        components_address = call.dst.data
+        _export(plan, call, MEMBER_BLOCK_FAMILY + 3)
+        core_labels_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [components_address, indices_address, core_labels_address]
+    var words: List[Float64] = [Float64(metric), eps, 1.0 if predicting else 0.0]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    if fit:
+        dbscan_publish(fields, "n_iter_", PythonObject(n_iter), context)
+        dbscan_publish(fields, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context),
+            context)
+        dbscan_publish(fields, "n_features_in_", PythonObject(d), context)
+        dbscan_publish(fields, "n_samples_fit_", PythonObject(n), context)
+    var indices: PythonObject
+    var components: PythonObject
+    var core_labels: PythonObject
+    if m > 0:
+        indices = member_family_view(owner, indices_address, m, 0, "<i4", True, context)
+        components = member_family_view(owner, components_address, m, d, "<f4", True, context)
+        core_labels = member_family_view(owner, core_labels_address, m, 0, "<i4", True, context)
+    else:
+        var shape: List[Int] = [0, d]
+        indices = _dbscan_empty_frozen(List[Int](length=1, fill=0), "<i4", context)
+        components = _dbscan_empty_frozen(shape, "<f4", context)
+        core_labels = _dbscan_empty_frozen(List[Int](length=1, fill=0), "<i4", context)
+    dbscan_publish(fields, "core_sample_indices_", indices, context)
+    dbscan_publish(fields, "components_", components, context)
+    dbscan_publish(fields, "_core_labels", core_labels, context)
+    return owner
+
+
+def dbscan_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`DBSCAN.fit(X, y=None, sample_weight=None)` (fit_predict then returns
+    the `labels_` view). UNPACK in the old door's order and words (settings,
+    X, input_copied_, the X check, max_mbytes_per_batch, the weights), a NEW
+    member state fitted with the GIL released, PACK as views.
+    args: (binding, X, sample_weight[, admitted])."""
+    var fields = py_fields(model)
+    lifecycle_admit_fields(fields)
+    var binding = args[0]
+    var source = args[1]
+    var weights_source = args[2]
+    # The builtins module is resolved once per fit, as it was.
+    var b = native_loaded_module("builtins")
+    var settings = dbscan_fit_settings(fields, b, context)
+    var nk = cluster_keys()
+    # args[3] (present and True): `source` is the X the public lifecycle
+    # admitted (2-D, C-order float32, refused there when not finite): no
+    # second snapshot and no finite scan. Any other caller (a parallel plan)
+    # keeps the full admission and the finite scan, as before.
+    var admitted = dbscan_fit_marker(args, b)
+    var x = source if admitted else admit_family(source, 2, "X", context).array
+    py_setitem(fields, nk[].k_input_copied_, PythonObject(not (x is source)))
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var x_address = Int(py=classical_address(x))
+    dbscan_check_x(x_address, n, d, admitted, settings.metric)
+    var budget = dbscan_fit_budget(fields, b, context)
+    var w = PythonObject(None)
+    var weight_address = 0
+    if weights_source is not None:
+        var w_pin = ArrayPin()
+        _ = admit_family_weights(weights_source, n, True, context, w_pin)
+        w = w_pin.keep
+        weight_address = Int(py=classical_address(w))
+    var pins = PythonObject(None)
+    var plan = _dbscan_public_plan(model, binding, context, pins)
+    var words: List[Float64] = [Float64(_KIND_DBSCAN), settings.eps, Float64(settings.min_samples),
+        Float64(settings.metric), Float64(settings.method), Float64(settings.cap), Float64(budget),
+        1.0 if settings.predicting else 0.0]
+    plan.params = words^
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(x_address, n, d)
+        # The X check above is the old door's, in its place: the member skips its own.
+        call.flags = MEMBER_X_TESTED
+        if weights_source is not None:
+            call.weights = MemberMatrix(weight_address, n, 1)
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X and weights stay alive through the fit above.
+    _ = x^
+    _ = w^
+    _ = source
+    _ = _dbscan_pack_views(model, fields, context, plan, call.state, binding, pins, True, settings.metric,
+        settings.eps, settings.predicting)
+    # TOMBSTONE: the always-empty `_resident_holder` (DBSCANHolder) deleted by lane typed-core-L4 wave 4d:
+    # the held member state owns the resident core rows. Recoverable at 5315fd0a8f.
+
+
+def _dbscan_hold(model: PythonObject, fields: PythonObject, components: PythonObject, binding: PythonObject,
+    metric: Int, eps: Float64, context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state while the three core arrays are
+    still its views and metric / eps / prediction_data its words; else (load,
+    unpickle, clone, an assigned field, a set_params) the fields imported ONCE
+    into a new state (`density_member_state`: the same core arrays the old
+    predict read by address), kept, and the three fields re-pointed to its
+    frozen views."""
+    var views: List[Int] = [_dbscan_field_address(components),
+        _dbscan_field_address(family_raw_get(model, "core_sample_indices_")),
+        _dbscan_field_address(family_raw_get(model, "_core_labels"))]
+    var words: List[Float64] = [Float64(metric), eps, 1.0]
+    var held = member_held_view(model, binding, context, views, words)
+    if held.published:
+        return held^
+    var pins = PythonObject(None)
+    var plan = _dbscan_public_plan(model, binding, context, pins)
+    # A predict reads eps, the metric and prediction_data (True here: the
+    # refusal ran before); the fit-only words are 0.
+    var params: List[Float64] = [Float64(_KIND_DBSCAN), eps, 0.0, Float64(metric), 0.0, 0.0, 0.0, 1.0]
+    plan.params = params^
+    var state = density_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = _dbscan_pack_views(model, fields, context, plan, state, binding, pins, False, metric, eps, True)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def dbscan_public_predict(model: PythonObject, binding: PythonObject, source: PythonObject,
+    context: PythonObject, resident: Bool) raises -> PythonObject:
+    """`DBSCAN.predict`: the nearest core sample's label within eps, RUN by the
+    held member state, with the old door's reads and refusals in its order
+    (fitted and prediction_data, n_features_in_, the queries' admission, no
+    core sample -> all -1, metric, eps). `resident` False: the historical
+    internal query (`family_xc_dbscan_predict`) asks for no new resident
+    reference set (the route without DBSCAN_CAP_RESIDENT); a state whose set
+    is already resident answers from it (the same kernel words, same labels)."""
+    var components = dbscan_predict_components(model, context)
+    var n_features = dbscan_predict_features(model, context)
+    var q = _reference_queries(source, n_features, "DBSCAN.predict", context)
+    var nq = Int(py=q.shape[0])
+    var n_core = Int(py=components.shape[0])
+    if n_core == 0:
+        var empty = dbscan_array(List[Int](length=1, fill=nq), "<i4", context)
+        dbscan_empty_labels(Int(py=classical_address(empty)), nq)
+        _ = empty  # keep the Python object alive through the native call above
+        return empty
+    var metric = dbscan_predict_metric(model, context)
+    var eps = dbscan_predict_eps(model, context)
+    var fields = py_fields(model)
+    var held = _dbscan_hold(model, fields, components, binding, metric, eps, context)
+    var labels = dbscan_array(List[Int](length=1, fill=nq), "<i4", context)
+    var call = MemberCall(held.plan.route, held.state)
+    if not resident:
+        call.route.flags = call.route.flags & ~DBSCAN_CAP_RESIDENT
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, n_features)
+    call.dst = MemberMatrix(Int(py=classical_address(labels)), nq, 1, MEMBER_I32)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    # In-flight queries pin the held owner (its state and resident core rows)
+    # and the admitted queries.
+    _ = held.keeper
+    _ = q^
+    return labels

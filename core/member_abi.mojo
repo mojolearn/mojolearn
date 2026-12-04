@@ -31,6 +31,8 @@ the call returns):
     scan) and `MEMBER_PROBA_LOG` (PREDICT_PROBA: log(p)), lane typed-core-L1.
   * `MEMBER_EXPORT_BYTES` (EXPORT: a byte-flag block as its bytes,
     `MEMBER_U8`), lane typed-core-L1.
+  * `MEMBER_X_TESTED` in the same calls to a TEST_ROWS kind: the caller's
+    admission already tested X (a cast); the kind skips its own test.
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -412,6 +414,64 @@ comptime MEMBER_PAIRED = 17179869184
 #: its entry (gaussian_process/gp_member.mojo). 0 (the default): a plain
 #: predict, as before.
 comptime MEMBER_FAMILY_QUERY = 34359738368
+#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912, 274877906944, 549755813888: other
+#: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
+#: MEMBER_OP_TRANSFORM to a `MEMBER_CAN_TEST_ROWS` kind: the caller already
+#: tested X's words finite (its admission cast X and tested the cast, as the
+#: estimator's public door does), so the kind skips its own test of X, as
+#: that door's entry did. 0 (the default, every other caller): the kind
+#: tests X as before. A DBSCAN fit (density member kind 1): the caller made
+#: the whole X check (finite scan, precomputed square and sign) in its door's
+#: place and order, so the member skips its own.
+comptime MEMBER_X_TESTED = 65536
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_SCORE to a `MEMBER_CAN_TEST_ROWS`
+#: kind: the caller's admission already tested the host sample weights'
+#: words (the estimator's public door's weight admission), so the kind
+#: skips its own host scan of them. 0 (the default): the kind scans as before.
+comptime MEMBER_WEIGHTS_TESTED = 131072
+#: `call.flags` of MEMBER_OP_TRANSFORM (or MEMBER_OP_FIT with `fit_output` =
+#: MEMBER_OP_TRANSFORM) to a kind whose transform has a sparse public form
+#: (AdditiveChi2Sampler of a sparse X): after the dense `dst` is written, its
+#: stored (nonzero) entry count goes to `call.value`; the caller builds the
+#: sparse result from `dst`. 0 (the default): no count.
+comptime MEMBER_DST_NONZEROS = 262144
+#: `call.flags` of MEMBER_OP_FIT to an AgglomerativeClustering member
+#: (hierarchy kind 0) whose NEW words carry a connectivity matrix's side,
+#: edge count, edge mode and refusal but no data words (count 0): the
+#: caller's UNPACK read the matrix for this X (`hierarchy_connectivity`, as
+#: the estimator's public door does) and lends its float32 words in `call.y`
+#: (1 x count, dense host F32), borrowed for the fit only, so the matrix is
+#: passed by pointer as that door passed it (no copy into the words). 0 (the
+#: default): the fit reads the words NEW carried.
+comptime MEMBER_CONN_BORROWED = 524288
+#: `call.flags` of MEMBER_OP_EXPORT of an AgglomerativeClustering member's
+#: reference-rows block (hierarchy kind 0, `MEMBER_BLOCK_FAMILY + 2`): the
+#: X the fit borrowed is the CALLER's own buffer (its admission cast X, as
+#: the estimator's public door's `_fit_copy` reused the cast buffer as
+#: `_fit_X`) and the caller keeps it alive for the state's whole life (its
+#: held owner pins it). The export answers the borrowed rows as the view;
+#: the state copies nothing. 0 (the default): the state copies the borrowed
+#: rows once into words it owns (`_fit_copy` of a caller-owned X).
+comptime MEMBER_REFS_LENT = 536870912
+#: `call.flags` of MEMBER_OP_FIT to a MeanShift member (x_cluster kind 2)
+#: whose NEW words carry no seeds block: the caller's UNPACK admitted the
+#: explicit seeds as the estimator's public door does (float32 C order,
+#: refused by name when not finite, X's feature count) and lends them in
+#: `call.y` (n_seeds x features, dense host F32), borrowed for the fit only,
+#: passed by pointer as that door passed them: the member neither copies nor
+#: rescans them. 0 (the default): the seeds are the NEW data words.
+#: (Bits 2^30 .. 2^37 are left to other lanes; this lane's next is 2^38.)
+comptime MEMBER_SEEDS_LENT = 274877906944
+#: `call.flags` of MEMBER_OP_FIT to an AffinityPropagation member (x_cluster
+#: kind 4) whose NEW words carry the per-sample preference mode (word [5] 2)
+#: with no preference data words (count [8] 0): the caller's UNPACK read the
+#: preference once as the estimator's public door does
+#: (`affinity_preference_prepare`, its one-per-sample refusal in that door's
+#: order) and lends its float32 words in `call.y` (1 x count, dense host
+#: F32), borrowed for the fit only: no copy into the words. 0 (the default):
+#: the preference is the NEW data words.
+comptime MEMBER_PREF_LENT = 549755813888
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0

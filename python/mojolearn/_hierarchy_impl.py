@@ -219,14 +219,14 @@ class AgglomerativeClustering(ParamsMixin):
     _mojolearn_member = (29, 0)
 
     def _mojolearn_device_state(self, twin, device):
-        # The fitted attributes go to the twin as they are. The resident
-        # holder does not: it keeps the reference copy of the image that
-        # minted it, so the twin mints its own on its own device.
+        # The fitted attributes go to the twin as they are; the twin imports
+        # them into its own member state (and resident copy) at its first
+        # predict.
         state = object.__getattribute__(self, "__dict__")
         target = object.__getattribute__(twin, "__dict__")
         parameters = self.get_params(deep=False)
         for key, value in state.items():
-            if key not in parameters and key != "_resident_holder":
+            if key not in parameters:
                 target[key] = value
 
     def __init__(self, n_clusters=2, *, metric="euclidean",
@@ -378,9 +378,9 @@ class AgglomerativeClustering(ParamsMixin):
         # (`dbscan/labeled_reference_host_predict.mojo`) compute the same bytes.
         return _NATIVE(self, "family_cfb_agglo_predict", (None, X), _NATIVE_CONTEXT)
 
-    # The training rows of a `prediction_data=True` fit stay on the device
-    # under its native opaque `_resident_holder` (bindings/agglo_native_boundary_door.mojo),
-    # released on refit and by the native finalizer connected below.
+    # The training rows of a `prediction_data=True` fit live in the held
+    # native member state (and its resident device copy), released on refit
+    # and when the estimator goes.
     def __getstate__(self):
         """A pickle or a deepcopy carries no device handle; the copy uploads
         its own training rows at its first predict."""

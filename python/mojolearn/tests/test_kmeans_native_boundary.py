@@ -66,19 +66,26 @@ def test_public_kmeans_uses_native_provider_without_legacy_call_envelopes(method
 
 
 def test_native_owner_cache_and_writable_rebound_centers():
+    # THE VIEW HOLD (lane typed-core-L4, wave 4): the fitted centers are a
+    # frozen view of the held member state (its resident device copy is the
+    # state's); no `_resident_holder` owner is kept any more. A rebound
+    # `cluster_centers_` is imported ONCE at the next query and the field is
+    # re-pointed to the new state's view: later writes reach the model only
+    # through that field (the recipe's one difference: the caller's own
+    # replacement array is detached; the old door re-read it per query).
     model = _model().fit(_data())
     query = np.array([[1, 0]], dtype=np.float32)
     np.testing.assert_array_equal(np.asarray(model.predict(query)), [0])
-    owner = vars(model).get("_resident_holder")
-    if owner is not None:
-        assert not isinstance(owner, (dict, tuple))
-        model.transform(query)
-        assert vars(model)["_resident_holder"] is owner
+    assert "_resident_holder" not in vars(model)
+    centers = model.cluster_centers_
+    model.transform(query)
+    assert model.cluster_centers_ is centers
     replacement = np.array([[100, 0], [10, 0]], dtype=np.float32)
     model.cluster_centers_ = replacement
     np.testing.assert_array_equal(np.asarray(model.predict(query)), [1])
+    np.testing.assert_array_equal(np.asarray(model.cluster_centers_), replacement)
     replacement[0, 0] = 0
-    np.testing.assert_array_equal(np.asarray(model.predict(query)), [0])
+    np.testing.assert_array_equal(np.asarray(model.predict(query)), [1])
 
 
 @pytest.mark.parametrize("method", ["predict", "transform"])
@@ -98,10 +105,8 @@ def test_native_resident_owner_is_not_serialized(copier):
     model.predict(_data())
     assert "_resident_holder" not in model.__getstate__()
     restored = copier(model)
-    assert vars(restored).get("_resident_holder") is None
+    assert "_resident_holder" not in vars(restored)
     np.testing.assert_array_equal(np.asarray(restored.predict(_data())), [0, 0, 0, 1, 1, 1])
-    if vars(model).get("_resident_holder") is not None:
-        assert vars(restored)["_resident_holder"] is not vars(model)["_resident_holder"]
 
 
 def test_serialized_state_protocol_is_refused_before_python_callback():
