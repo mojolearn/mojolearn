@@ -22,6 +22,12 @@ from bindings.prep_stateless_words_unpack import (
 )
 from bindings.scaler_door_unpack import _input as scaler_input
 from bindings.x_prep_native_owner_run import xprep_r3
+from bindings.scaler_lifecycle_native_door import scaler_entries
+from bindings.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
+from bindings.prep_encode_words_unpack import (
+    IDN_STATS_BLOCKED, enc_caps, _is_str as enc_is_str, _real_like as enc_real_like, _missing_mark as enc_missing_mark,
+    _qselect as enc_qselect, _float as enc_float, _truth as enc_truth,
+)
 from bindings.py_balanced import py_call
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_arrays_door import classical_address
@@ -30,6 +36,7 @@ from core.prep_member import (
     PREP_BLOCK_POLY_INDEX, PREP_BLOCK_POLY_START,
     PREP_KIND_QUANTILE, PREP_QUANTILE_PARAM_COUNT, PREP_KIND_POWER, PREP_POWER_PARAM_COUNT,
     PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_ANCHOR_KIND,
+    PREP_KIND_IMPUTER, PREP_IMPUTER_PARAM_COUNT,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
 )
 from core.member_abi import (
@@ -324,6 +331,83 @@ def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan:
             prep_import_vector(plan, call, fields["_scale"], PREP_BLOCK_SCALE, d, context)
             prep_import_vector(plan, call, py_get(fields, "_pt_anchor"), PREP_BLOCK_ANCHOR, d, context)
             prep_import_vector(plan, call, py_get(fields, "_pt_anchor_kind"), PREP_BLOCK_ANCHOR_KIND, d, context)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# Lane pyout-w4g-L6: the boundary's SimpleImputer admission (`_imputer_admit`), its fitted index import
+# (`_import_indices`) and its fitted-state import (`_imputer_state`), moved here unchanged so the public adapter the
+# encode door calls imports them without a module cycle (the boundary imports them back).
+def prep_imputer_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # The encode door's `_imputer_fit` UNPACK, in its order, read once here.
+    var strategy_field = fields["strategy"]
+    var name = String(strategy_field) if enc_is_str(strategy_field) else String("")
+    var strategy = IMP_MEAN
+    if name == "median":
+        strategy = IMP_MEDIAN
+    elif name == "most_frequent":
+        strategy = IMP_MOST_FREQUENT
+    elif name == "constant":
+        strategy = IMP_CONSTANT
+    elif name != "mean":
+        raise Error("mojolearn: SimpleImputer strategy " + stateless_repr(strategy_field) + " is not valid")
+    var konst = strategy == IMP_CONSTANT
+    var fill_value = fields["fill_value"]
+    if konst and fill_value is not None and not enc_real_like(fill_value, context):
+        raise Error("TypeError: mojolearn: SimpleImputer fill_value must be numeric")
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = scaler_entries(model, mode, context)
+    var mark = enc_missing_mark(fields["missing_values"])
+    var words = List[Float64](length=PREP_IMPUTER_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_IMPUTER)
+    words[1] = Float64(strategy)
+    words[2] = 1.0 if mark[0] else 0.0
+    words[3] = mark[1]
+    words[4] = 1.0 if strategy == IMP_MEDIAN and enc_qselect(mode, entries, context) else 0.0
+    words[5] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
+    words[6] = enc_float(fill_value) if konst and fill_value is not None else 0.0
+    words[7] = 1.0 if enc_truth(fields["keep_empty_features"]) else 0.0
+    words[8] = 1.0 if enc_truth(fields["add_indicator"]) else 0.0
+    words[9] = 1.0 if xprep_r3("work") else 0.0
+    prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
+    owner.plan.params = words^
+
+
+def prep_import_indices(plan: MemberPlan, mut call: MemberCall, value: PythonObject, block: Int, d: Int) raises:
+    # A fitted list of column indices (`_keep`, `_indicator`) as float32 words.
+    var b = builtin_types()
+    var items = py_call(b[].t_list, value)
+    var words = List[Float32](capacity=len(items))
+    for i in range(len(items)):  # driver-loop: over fitted column indices (feature metadata)
+        var j = Int(py=py_call(b[].t_int, items[i]))
+        if j < 0 or j >= d:
+            raise Error("RuntimeError: mojolearn: a SimpleImputer fitted column index is out of range")
+        words.append(Float32(j))
+    call.block = block
+    call.flags = 0
+    call.x = MemberMatrix(Int(words.unsafe_ptr()), 1, len(words))
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    _ = len(words)
+
+
+def prep_imputer_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    # The attributes the encode door's `_imputer_transform` reads.
+    var d = prep_int_field(fields, "n_features_in_")
+    var shared = fields["statistics_"] is fields["_fill"]
+    var scalars: List[Float64] = [Float64(d), 1.0 if shared else 0.0]
+    var call = member_new(plan)
+    try:
+        prep_import_vector(plan, call, fields["statistics_"], PREP_BLOCK_CENTER, d, context)
+        prep_import_vector(plan, call, fields["_fill"], PREP_BLOCK_SCALE, d, context)
+        prep_import_indices(plan, call, fields["_keep"], PREP_BLOCK_EXTRA, d)
+        prep_import_indices(plan, call, fields["_indicator"], PREP_BLOCK_ANCHOR, d)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
