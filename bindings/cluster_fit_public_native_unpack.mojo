@@ -44,7 +44,7 @@ from cluster.cluster_fit_door_run import (
     cluster_rows_cover, cluster_n_init_positive,
     minibatch_auto_n_init, minibatch_fit_request, minibatch_partial_batch, minibatch_partial_init_size,
     minibatch_seed_high, minibatch_seed_low, minibatch_partial_request,
-    meanshift_seed_features, meanshift_bandwidth_refused, meanshift_fit_request,
+    meanshift_seed_features, meanshift_bandwidth_refused,
     optics_minkowski_refused, optics_minkowski_metric, optics_euclidean_metric,
     affinity_damping_refused, affinity_iterations_positive, affinity_similarity_square,
     affinity_preference_rows, affinity_fit_request,
@@ -149,71 +149,9 @@ def _init_array(init: PythonObject, k: Int, d: Int, context: PythonObject) raise
 
 
 # ---------------------------------------------------------------- MeanShift
-@fieldwise_init
-struct MeanShiftFit(Movable):
-    """`MeanShift.fit(X)` as typed values. `x` is the admitted float32 X and
-    `seeds` the admitted explicit seeds (read only when `has_seeds`), both
-    pinned through the fit; `bandwidth` 0.0 asks the entry to estimate it."""
-    var x: PythonObject
-    var seeds: PythonObject
-    var has_seeds: Bool
-    var n: Int
-    var d: Int
-    var n_seeds: Int
-    var cluster_all: Bool
-    var max_iter: Int
-    var bin_seeding: Bool
-    var min_bin_freq: Int
-    var bandwidth: Float64
-
-
-def meanshift_fit_stage(model: PythonObject, source: PythonObject, context: PythonObject) raises -> MeanShiftFit:
-    """The reads of `MeanShift.fit`, in its order: X, seeds, bandwidth,
-    cluster_all, max_iter, bin_seeding, min_bin_freq."""
-    var x = _f32(source, "X", context)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var seeds = PythonObject(None)
-    var has_seeds = False
-    var n_seeds = 0
-    var seeds_field = _attr(model, "seeds")
-    if seeds_field is not None:
-        seeds = _f32(seeds_field, "seeds", context)
-        has_seeds = True
-        meanshift_seed_features(Int(py=seeds.shape[1]), d)
-    var bw = Float64(0.0)
-    var bandwidth = _attr(model, "bandwidth")
-    if bandwidth is not None:
-        bw = Float64(py=_float(bandwidth))
-        if meanshift_bandwidth_refused(bw):
-            raise Error("bandwidth needs to be greater than zero or None, got "
-                        + String(py=py_call(native_loaded_module("builtins").format, PythonObject(bw),
-                                            PythonObject("f"))))
-    if has_seeds:
-        n_seeds = Int(py=seeds.shape[0])
-    var cluster_all = _truthy(_attr(model, "cluster_all"))
-    var max_iter = _int(_attr(model, "max_iter"))
-    var bin_seeding = _truthy(_attr(model, "bin_seeding"))
-    var min_bin_freq = _int(_attr(model, "min_bin_freq"))
-    return MeanShiftFit(x=x, seeds=seeds, has_seeds=has_seeds, n=n, d=d, n_seeds=n_seeds,
-                        cluster_all=cluster_all, max_iter=Int(py=max_iter), bin_seeding=bin_seeding,
-                        min_bin_freq=Int(py=min_bin_freq), bandwidth=bw)
-
-
-def meanshift_fit_call(binding: PythonObject, stage: MeanShiftFit, mut result: CentroidFitResultSlot) raises:
-    """The MeanShift entry on the typed transport, the GIL released around
-    it."""
-    var connection = centroid_fit_connection(binding)
-    var seeds = variants_span(stage.seeds) if stage.has_seeds else VariantsSpan(0, 0)
-    var request = meanshift_fit_request(variants_span(stage.x), seeds, stage.n, stage.d, stage.n_seeds,
-        stage.cluster_all, stage.max_iter, stage.bin_seeding, stage.min_bin_freq, stage.bandwidth)
-    try:
-        with GILReleased(Python()):
-            connection.driver.meanshift(request, result)
-    finally:
-        _ = connection.provider
-        _ = stage.x
-        _ = stage.seeds
+# TOMBSTONE: MeanShiftFit, meanshift_fit_stage, meanshift_fit_call (the MeanShift door's fit UNPACK and typed call)
+# deleted by lane typed-core-L4 wave 4e: providers/python/member_xcluster_public_door.mojo `meanshift_public_fit`
+# reads in this order and fits through the x_cluster member; recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- OPTICS

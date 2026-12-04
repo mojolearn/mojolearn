@@ -12,7 +12,7 @@
 from core.kmeans_variants_api import VariantsSpan, MiniBatchFitRequest, MiniBatchPartialRequest
 from core.kmeans_variants_plan import MiniBatchStreamState
 from std.math import isinf
-from core.cluster_centroid_fit_api import MeanShiftFitRequest, AffinityFitRequest
+from core.cluster_centroid_fit_api import AffinityFitRequest
 from core.optics_fit_api import OpticsMetric, OpticsFitRequest
 
 
@@ -112,14 +112,8 @@ def meanshift_bandwidth_refused(bandwidth: Float64) -> Bool:
     return not bandwidth > 0
 
 
-def meanshift_fit_request(source: VariantsSpan, seeds: VariantsSpan, n: Int, d: Int, n_seeds: Int,
-                          cluster_all: Bool, max_iter: Int, bin_seeding: Bool, min_bin_freq: Int,
-                          bandwidth: Float64) -> MeanShiftFitRequest:
-    """ORDER MATCHES x_cluster/entries.mojo::meanshift_entry: n, d, n_seeds,
-    cluster_all, max_iter, bin_seeding, min_bin_freq; the bandwidth (0.0:
-    estimate it)."""
-    return MeanShiftFitRequest(source, seeds, n, d, n_seeds, cluster_all, max_iter, bin_seeding,
-                               min_bin_freq, bandwidth)
+# TOMBSTONE: meanshift_fit_request (the MeanShift door's request) deleted by lane typed-core-L4 wave 4e: the x_cluster
+# member builds MeanShiftFitRequest itself; recoverable at its parent commit.
 
 
 # ----------------------------------------------------- AffinityPropagation

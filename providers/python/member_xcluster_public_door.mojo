@@ -41,17 +41,23 @@ from bindings.member_held_view_door import MemberHeldView, member_held_view, mem
 from bindings.member_owner_unpack import MemberOwner
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_fields, py_get
-from cluster.cluster_fit_door_run import cluster_rows_cover, cluster_n_init_positive
+from cluster.cluster_fit_door_run import (
+    cluster_rows_cover, cluster_n_init_positive, meanshift_seed_features, meanshift_bandwidth_refused,
+)
+from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_balanced import py_call
+from bindings.cluster_fit_public_native_unpack import _truthy
 from core.kmeans_variants_api import VARIANTS_CAP_RESIDENT
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_EXPORT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_SEEDS_LENT,
 )
 from core.member_families import MEMBER_FAMILY_XCLUSTER
 from providers.python.member_xcluster_boundary_door import _variants_route_bound, xcluster_member_state
 
 comptime _KIND_BISECT = 1
+comptime _KIND_MEANSHIFT = 2
 comptime BISECT_PUBLIC_FIT = 0
 comptime BISECT_PUBLIC_FIT_PREDICT = 1
 comptime BISECT_PUBLIC_FIT_TRANSFORM = 2
@@ -60,26 +66,27 @@ comptime BISECT_PUBLIC_TRANSFORM = 1
 comptime BISECT_PUBLIC_SCORE = 2
 
 
-def _bisect_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+def _xc_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject, kind: Int, centroid: Bool,
     mut pins: PythonObject) raises -> MemberPlan:
     """The member plan of this estimator's x_cluster binding: the held one
     (a refit or an import resolves nothing again), else resolved ONCE here
     (`_variants_route_bound`: the variants entry, mode, vendor and capability
-    word; then the member entry). `pins`: what keeps the images loaded."""
+    word; `centroid`: also the centroid-fit entry; then the member entry).
+    `pins`: what keeps the images loaded."""
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         return prior.plan.copy()
     var owner = MemberOwner()
-    _variants_route_bound(binding, owner)
+    _variants_route_bound(binding, owner, centroid)
     owner.plan.family = MEMBER_FAMILY_XCLUSTER
-    owner.plan.kind = _KIND_BISECT
+    owner.plan.kind = kind
     owner.plan.member = member_resolve_family(MEMBER_FAMILY_XCLUSTER, owner.plan.route)
     pins = owner.pins
     return owner.plan.copy()
 
 
-def _bisect_field_address(value: PythonObject) -> Int:
+def _xc_field_address(value: PythonObject) -> Int:
     """The data address of a fitted array field, -1 for anything without
     one: a miss, never a refusal here."""
     if value is None:
@@ -90,7 +97,7 @@ def _bisect_field_address(value: PythonObject) -> Int:
         return -1
 
 
-def _bisect_export(plan: MemberPlan, mut call: MemberCall, block: Int) raises:
+def _xc_export(plan: MemberPlan, mut call: MemberCall, block: Int) raises:
     call.block = block
     call.flags = 0
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -115,20 +122,20 @@ def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberP
     var n = 0
     var inertia = Float64(0)
     try:
-        _bisect_export(plan, call, MEMBER_BLOCK_FAMILY)
+        _xc_export(plan, call, MEMBER_BLOCK_FAMILY)
         centers_address = call.dst.data
         k = call.dst.rows
         d = call.dst.cols
-        _bisect_export(plan, call, MEMBER_BLOCK_FAMILY + 2)
+        _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 2)
         tree_address = call.dst.data
         m = call.dst.rows
-        _bisect_export(plan, call, MEMBER_BLOCK_FAMILY + 3)
+        _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 3)
         nodes_address = call.dst.data
         if fit:
-            _bisect_export(plan, call, MEMBER_BLOCK_FAMILY + 1)
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 1)
             labels_address = call.dst.data
             n = call.dst.cols
-            _bisect_export(plan, call, MEMBER_BLOCK_SCALARS)
+            _xc_export(plan, call, MEMBER_BLOCK_SCALARS)
             inertia = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0]
     except error:
         member_free(plan, call)
@@ -182,7 +189,7 @@ def bisect_public_fit(model: PythonObject, binding: PythonObject, source: Python
         w = _weights(sample_weight, n, context)
     var tolerance = Float64(py=_float(_attr(model, "tol")))
     var pins = PythonObject(None)
-    var plan = _bisect_public_plan(model, binding, context, pins)
+    var plan = _xc_public_plan(model, binding, context, _KIND_BISECT, False, pins)
     var words: List[Float64] = [Float64(_KIND_BISECT), Float64(k), 0.0 if random_init else 1.0, Float64(n_init),
         Float64(max_iter), tolerance, bitcast[DType.float64](Int64(seed)), 1.0 if largest_cluster else 0.0]
     plan.params = words^
@@ -223,14 +230,14 @@ def _bisect_hold(model: PythonObject, binding: PythonObject, context: PythonObje
     fields re-pointed to its views."""
     var fields = py_fields(model)
     var centers = py_get(fields, PythonObject("cluster_centers_"), PythonObject(None))
-    var views: List[Int] = [_bisect_field_address(centers),
-        _bisect_field_address(py_get(fields, PythonObject("_tree_centers"), PythonObject(None))),
-        _bisect_field_address(py_get(fields, PythonObject("tree_nodes_"), PythonObject(None)))]
+    var views: List[Int] = [_xc_field_address(centers),
+        _xc_field_address(py_get(fields, PythonObject("_tree_centers"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("tree_nodes_"), PythonObject(None)))]
     var held = member_held_view(model, binding, context, views, List[Float64]())
     if held.published:
         return held^
     var pins = PythonObject(None)
-    var plan = _bisect_public_plan(model, binding, context, pins)
+    var plan = _xc_public_plan(model, binding, context, _KIND_BISECT, False, pins)
     # A query reads n_clusters (the centers' rows) only; the other words are NEW's admissible defaults.
     var clusters = Int(py=centers.shape[0]) if centers is not None else 1
     var params: List[Float64] = [Float64(_KIND_BISECT), Float64(clusters), 1.0, 1.0, 1.0, 0.0, 0.0, 0.0]
@@ -280,4 +287,144 @@ def bisect_public_query(model: PythonObject, binding: PythonObject, source: Pyth
     _ = x
     if query == BISECT_PUBLIC_SCORE:
         return PythonObject(call.value)
+    return destination
+
+
+# ---------------------------------------------------------------- MeanShift
+def _meanshift_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner and point
+    cluster_centers_ at a view of its centers block (frozen on an image that
+    keeps the centers resident, as the old door froze it at its first
+    resident query); `fit`: also labels_ (a view), bandwidth_, n_iter_ and
+    n_features_in_, in `meanshift_fit`'s order. Returns the owner."""
+    var call = MemberCall(plan.route, state)
+    var centers_address = 0
+    var k = 0
+    var d = 0
+    var labels_address = 0
+    var n = 0
+    var bandwidth = Float64(0)
+    var iterations = 0
+    try:
+        _xc_export(plan, call, MEMBER_BLOCK_FAMILY)
+        centers_address = call.dst.data
+        k = call.dst.rows
+        d = call.dst.cols
+        if fit:
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 1)
+            labels_address = call.dst.data
+            n = call.dst.cols
+            _xc_export(plan, call, MEMBER_BLOCK_SCALARS)
+            var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+            bandwidth = scalars[0]
+            iterations = Int(scalars[1])
+    except error:
+        member_free(plan, call)
+        raise error^
+    # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict reads it): a view, compared. labels_ -> FAMILY + 1: a
+    # view no query reads, not compared. bandwidth_, n_iter_, n_features_in_: copied attributes.
+    var views: List[Int] = [centers_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
+    _set(model, "cluster_centers_", member_family_view(owner, centers_address, k, d, "<f4", frozen, context))
+    if fit:
+        _set(model, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context))
+        _set(model, "bandwidth_", PythonObject(bandwidth))
+        _set(model, "n_iter_", PythonObject(iterations))
+        _set(model, "n_features_in_", PythonObject(d))
+    return owner
+
+
+def meanshift_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject, predict: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`MeanShift.fit(X)` (the model) or `fit_predict` (`predict`: the
+    labels_ view). UNPACK in `meanshift_fit_stage`'s order and words (X,
+    seeds admitted by name with their width check, bandwidth, cluster_all,
+    max_iter, bin_seeding, min_bin_freq); the seeds LENT to the fit by
+    pointer (MEMBER_SEEDS_LENT: no copy into the words); a NEW member state
+    fitted with the GIL released; PACK as views."""
+    var x = _f32(source, "X", context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var seeds = PythonObject(None)
+    var n_seeds = 0
+    var seeds_field = _attr(model, "seeds")
+    if seeds_field is not None:
+        seeds = _f32(seeds_field, "seeds", context)
+        meanshift_seed_features(Int(py=seeds.shape[1]), d)
+        n_seeds = Int(py=seeds.shape[0])
+    var bw = Float64(0.0)
+    var bandwidth = _attr(model, "bandwidth")
+    if bandwidth is not None:
+        bw = Float64(py=_float(bandwidth))
+        if meanshift_bandwidth_refused(bw):
+            raise Error("bandwidth needs to be greater than zero or None, got "
+                        + String(py=py_call(native_loaded_module("builtins").format, PythonObject(bw),
+                                            PythonObject("f"))))
+    var cluster_all = _truthy(_attr(model, "cluster_all"))
+    var max_iter = Int(py=_int(_attr(model, "max_iter")))
+    var bin_seeding = _truthy(_attr(model, "bin_seeding"))
+    var min_bin_freq = Int(py=_int(_attr(model, "min_bin_freq")))
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_MEANSHIFT, True, pins)
+    var words: List[Float64] = [Float64(_KIND_MEANSHIFT), bw, 1.0 if cluster_all else 0.0, Float64(max_iter),
+        1.0 if bin_seeding else 0.0, Float64(min_bin_freq)]
+    plan.params = words^
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        call.flags = MEMBER_SEEDS_LENT
+        if n_seeds > 0:
+            call.y = MemberMatrix(Int(py=classical_address(seeds)), n_seeds, d)
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X and seeds stay alive through the fit above.
+    _ = x
+    _ = seeds
+    _ = _meanshift_pack_views(model, context, plan, call.state, binding, pins, True)
+    if predict:
+        return _attr(model, "labels_")
+    return model
+
+
+def meanshift_public_predict(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
+    admitted: Bool) raises -> PythonObject:
+    """`MeanShift.predict(X)`: the old door's fitted check and X admission,
+    then the held member state (one record read, one address compare; a
+    replaced or loaded cluster_centers_ is imported ONCE and re-pointed) and
+    one member predict (the resident centers on a GPU image, minted once per
+    fitted state)."""
+    var mods = NativeModules()
+    _ = _xc_fitted(mods, model, "cluster_centers_")
+    var x = _xc_input(mods, model, source, context, admitted)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var fields = py_fields(model)
+    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("cluster_centers_"), PythonObject(None)))]
+    var held = member_held_view(model, binding, context, views, List[Float64]())
+    if not held.published:
+        var pins = PythonObject(None)
+        var plan = _xc_public_plan(model, binding, context, _KIND_MEANSHIFT, True, pins)
+        # A query reads the centers only; the words are NEW's admissible defaults.
+        var params: List[Float64] = [Float64(_KIND_MEANSHIFT), 0.0, 1.0, 1.0, 0.0, 1.0]
+        plan.params = params^
+        var state = xcluster_member_state(model, fields, context, PythonObject(None), plan)
+        held.keeper = _meanshift_pack_views(model, context, plan, state, binding, pins, False)
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    var destination = family_array(Python.tuple(n), "<i4", context)
+    call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = held.keeper
+    _ = x
     return destination

@@ -43,34 +43,22 @@ from providers.python.member_xcluster_boundary_door import optics_member_admit_x
 from core.member_abi import MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT
 from cluster.cluster_fit_door_run import cluster_fit_unknown_code
 from providers.python.member_xcluster_public_door import (
-    bisect_public_fit, BISECT_PUBLIC_FIT, BISECT_PUBLIC_FIT_PREDICT, BISECT_PUBLIC_FIT_TRANSFORM,
+    bisect_public_fit, meanshift_public_fit, BISECT_PUBLIC_FIT, BISECT_PUBLIC_FIT_PREDICT, BISECT_PUBLIC_FIT_TRANSFORM,
 )
 from bindings.cluster_public_native_pack import cluster_operation
 from bindings.family_common_array_pack import _xc_array
 from bindings.cluster_fit_public_native_unpack import (
     _set, _attr,
-    meanshift_fit_stage, meanshift_fit_call,
     affinity_fit_stage, affinity_fit_call,
     minibatch_fit_stage, minibatch_fit_call, minibatch_partial_stage, minibatch_partial_call,
 )
 
 
 # ---------------------------------------------------------------- MeanShift
-def meanshift_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-                  context: PythonObject) raises:
-    """`MeanShift.fit(X)`."""
-    var stage = meanshift_fit_stage(model, source, context)
-    var result = CentroidFitResultSlot()
-    meanshift_fit_call(binding, stage, result)
-    var n = stage.n
-    var d = stage.d
-    var packed = CentroidPackedResult(result, False)
-    var kc = result.storage[0].clusters
-    _set(model, "cluster_centers_", _xc_array(packed.centers, Python.tuple(kc, d), "<f4", "f", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    _set(model, "bandwidth_", PythonObject(result.storage[0].bandwidth))
-    _set(model, "n_iter_", PythonObject(result.storage[0].iterations))
-    _set(model, "n_features_in_", PythonObject(d))
+# MeanShift.fit and fit_predict are the member adapter (providers/python/member_xcluster_public_door.mojo
+# `meanshift_public_fit`, lane typed-core-L4 wave 4e).
+# TOMBSTONE: meanshift_fit (the door's own fit: meanshift_fit_stage, meanshift_fit_call, the packed copies) deleted
+# by lane typed-core-L4 wave 4e; code recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- OPTICS
@@ -226,11 +214,9 @@ def cluster_fit_a_operation(model: PythonObject, operation: Int, args: PythonObj
         minibatch_fit(model, binding, args[1], PythonObject(None), context)
         return cluster_operation(model, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM, Python.tuple(binding, args[1]), context)
     if operation == CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT:
-        meanshift_fit(model, binding, args[1], context)
-        return model
+        return meanshift_public_fit(model, binding, args[1], False, context)
     if operation == CFA_OPN_FAMILY_CFA_MEANSHIFT_FIT_PREDICT:
-        meanshift_fit(model, binding, args[1], context)
-        return _attr(model, "labels_")
+        return meanshift_public_fit(model, binding, args[1], True, context)
     if operation == CFA_OPN_FAMILY_CFA_OPTICS_FIT:
         optics_fit(model, binding, args[1], context)
         return model

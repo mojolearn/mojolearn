@@ -36,7 +36,7 @@ from bindings.family_common_unpack import family_isinstance
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.py_balanced import py_item
 from providers.python.member_xcluster_public_door import (
-    bisect_public_query, BISECT_PUBLIC_PREDICT, BISECT_PUBLIC_TRANSFORM, BISECT_PUBLIC_SCORE,
+    bisect_public_query, meanshift_public_predict, BISECT_PUBLIC_PREDICT, BISECT_PUBLIC_TRANSFORM, BISECT_PUBLIC_SCORE,
 )
 from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM
 from cluster.cluster_door_run import (
@@ -103,8 +103,8 @@ def cluster_operation(model: PythonObject, operation: Int, args: PythonObject,
         var stage = centers_query_stage(mods, model, args[1], cluster_query_kind(operation), context, x_admitted)
         return _centers_query(model, binding, stage, context)
     if operation == XC_OPN_FAMILY_XC_PREDICT:
-        var stage = centers_query_stage(mods, model, args[1], XC_RES_PREDICT, context, x_admitted)
-        return _centers_query(model, binding, stage, context)
+        # MeanShift.predict, RUN by the held member state (lane typed-core-L4 wave 4e).
+        return meanshift_public_predict(model, binding, args[1], context, x_admitted)
     if operation == XC_OPN_FAMILY_XC_BISECT_PREDICT:
         # The tree descent, RUN by the held member state (lane typed-core-L4 wave 4e).
         # TOMBSTONE: bisect_query_stage / bisect_query_call (the per-call tree reads and copies) deleted.
