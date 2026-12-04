@@ -2,9 +2,10 @@
 # native-check: cpu
 """The neural blocks against their pinned reference fixtures (lane oracle-G2c, 2026-12-04).
 
-Three public names, one file each under checks/oracle_fixtures/blocks/ (written once, offline, by
-tools/oracle/gen_blocks.py from torch float64 transcriptions of the Hugging Face modules; each file names its
-reference and version): `TransformerBlock`, `Mamba1Block`, `Mamba2Block`.
+Four public names, one file each under checks/oracle_fixtures/blocks/ (written once, offline, by
+tools/oracle/gen_blocks.py from torch float64: transcriptions of the Hugging Face modules, and torch.nn.Sequential
+with torch.optim; each file names its reference and version): `TransformerBlock`, `Mamba1Block`, `Mamba2Block`,
+`Sequential`.
 
 The cases call the host bodies the CPU bindings run with the GIL released:
   - TransformerBlock: transformer/transformer_host_binding_impl.mojo `_run_forward` (stateless: a zero cache of
@@ -14,6 +15,10 @@ The cases call the host bodies the CPU bindings run with the GIL released:
   - Mamba1Block / Mamba2Block: mamba/host/mamba_host_shell_impl.mojo `_mamba1_run` / `_mamba2_run` (the per-call
     state body: x, the weights, the state pieces, y, the reports) and `_mamba1_backward_run` /
     `_mamba2_backward_run` (x, the weights, dy, the gradients), as `mamba_decode_sessions.mojo` calls them.
+  - Sequential: the description, predict and fit words the Sequential door sends, through
+    training_sequential_common.mojo `SeqModel` (autograd/model.mojo model_predict, autograd/model_execution.mojo
+    model_fit_native) on a HostExec; a fit starts from the planted parameters as a resumed fit with zero optimizer
+    state, one full batch a step, no shuffle.
 The files are independent units across the host cores (`check_cases`).
 
     pixi run mojo run -I . checks/native_tests/oracle_blocks.mojo
@@ -28,9 +33,12 @@ from transformer.block_options import BlockOptions
 from transformer.transformer_host_binding_impl import _backward_run, _run_forward
 from mamba.host.mamba_host_shell_impl import _mamba1_run, _mamba1_backward_run, _mamba2_run, _mamba2_backward_run
 from mamba.checks.mamba2_fixture import M2_CHUNK_SIZE, M2_D_CONV, M2_D_STATE, M2_HEADDIM
+from autograd.model import FIT_STATE_WORDS, LOSS_MSE, TARGET_DENSE, OUT_RAW
+from sequence.exec import HostExec
+from checks.native_tests.training_sequential_common import SeqModel, L_RELU, L_TANH, L_SIGMOID
 
 #: One file per public name of the family.
-comptime BLOCKS_ORACLE_FILES = 3
+comptime BLOCKS_ORACLE_FILES = 4
 #: The Mamba-1 conv window and state widths (d_conv 4, d_state 16).
 comptime _M1_CONV = 4
 comptime _M1_STATE = 16
@@ -296,7 +304,54 @@ def _mamba2_bwd(c: OracleCase) raises -> List[List[Float64]]:
     return out^
 
 
+def _seq_model(c: OracleCase) raises -> SeqModel:
+    """linear(H) relu linear(O) (ARCH 0) or linear(H) tanh linear(O) sigmoid (ARCH 1), compiled mse."""
+    var m = SeqModel()
+    var arch = c.word("ARCH", 0)
+    m.linear(c.word("H", 0))
+    m.act(L_RELU if arch == 0 else L_TANH)
+    m.linear(c.word("O", 0))
+    if arch == 1:
+        m.act(L_SIGMOID)
+    m.compile(LOSS_MSE, "sgd" if c.word("OPT", 0) == 0 else "adam", c.real("LR", 1e-3))
+    return m^
+
+
+def _sequential(c: OracleCase) raises -> List[List[Float64]]:
+    var rows = c.word("ROWS", 0)
+    var f = c.word("F", 0)
+    var m = _seq_model(c)
+    var x = c.ins[0].words.copy()
+    var n = m.spec(f).n_params
+    require(len(c.ins[1].words) == n, c.label() + ": " + String(len(c.ins[1].words)) + " planted words for "
+            + String(n) + " parameters")
+    m.params = c.ins[1].words.copy()
+    var ex = HostExec()
+    var out = List[List[Float64]]()
+    if c.op == "SEQ_PRED":
+        out.append(widen(m.predict(ex, x, rows, f, OUT_RAW)))
+        return out^
+    # the planted parameters as a resumed fit: zero moments and counters, no earlier epochs
+    m.m = List[Float32](length=n, fill=Float32(0))
+    m.v = List[Float32](length=n, fill=Float32(0))
+    m.w = List[Float32](length=n, fill=Float32(0))
+    m.state = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    m.curve = List[Float32]()
+    m.n_iter = 0
+    m.fitted = True
+    var y = c.ins[2].words.copy()
+    var epochs = c.word("EPOCHS", 1)
+    _ = m.fit(ex, x, rows, f, y, c.word("O", 1), TARGET_DENSE, epochs, batch=rows, shuffle=0, seed=0, resume=True)
+    out.append(widen(m.params))
+    out.append(widen(m.losses()))
+    _ = x^
+    _ = y^
+    return out^
+
+
 def _run(c: OracleCase) raises -> List[List[Float64]]:
+    if c.op == "SEQ_PRED" or c.op == "SEQ_FIT":
+        return _sequential(c)
     if c.op == "TF_FWD":
         return _transformer_fwd(c)
     if c.op == "TF_BWD":

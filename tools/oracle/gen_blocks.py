@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Oracle fixtures of the neural blocks (lane oracle-G2c, 2026-12-04): `TransformerBlock`, `Mamba1Block` and
-`Mamba2Block`, forward (stateless and carried state) and backward.
+`Mamba2Block`, forward (stateless and carried state) and backward, and `Sequential` (predict and full-batch fits).
 
     python3 -I tools/oracle/gen_blocks.py [--write] [--jobs N]
 
@@ -38,6 +38,12 @@ The fixture's words are this family's (checks/native_tests/oracle_blocks.mojo ma
   (block norm, in_proj, conv1d (CD, 4), conv1d bias, dt_bias, A_log, D, gated norm, out_proj). Outputs y and the
   final ssm state (B, H, 64, 128) when the case compares it.
 - op M2_BWD: B, L, DM; floats DT_LO, DT_HI. Inputs x, the nine weights, dy. Outputs dx and the nine weight gradients.
+- op SEQ_PRED: ROWS, F, ARCH (0: linear(H) relu linear(O); 1: linear(H) tanh linear(O) sigmoid), H, O. Inputs x and
+  the flat parameters in Mojolearn's order (per Linear its weight (in, out) row-major, then its bias). Output the raw
+  predictions.
+- op SEQ_FIT: as SEQ_PRED plus OPT (0 sgd, 1 adam), EPOCHS, float LR. Inputs x, the planted parameters, y. Outputs
+  the parameters after EPOCHS full-batch steps and the per-epoch losses (torch.optim.SGD / Adam, MSELoss).
+`Sequential`'s reference is torch.nn.Sequential itself (`seq_model`), not a transcription.
 """
 import math
 import os
@@ -388,7 +394,93 @@ def gen_mamba2():
     return fix
 
 
-BUILDERS = [gen_transformer, gen_mamba1, gen_mamba2]
+# ---------------------------------------------------------------------------------------------------------------
+# Sequential: torch.nn.Sequential of Linear and activations, MSELoss, torch.optim.SGD / Adam
+# ---------------------------------------------------------------------------------------------------------------
+
+def seq_model(arch, f, h, o):
+    acts = [(torch.nn.ReLU(),), (torch.nn.Tanh(), torch.nn.Sigmoid())][arch]
+    layers = [torch.nn.Linear(f, h), acts[0], torch.nn.Linear(h, o)] + list(acts[1:])
+    return torch.nn.Sequential(*layers).to(D)
+
+
+def seq_params(r, f, h, o):
+    """Mojolearn's flat parameter vector: per Linear its weight (in, out) row-major, then its bias."""
+    return f32(np.concatenate([r.normal(0, 1 / math.sqrt(f), f * h), r.normal(0, 0.1, h),
+                               r.normal(0, 1 / math.sqrt(h), h * o), r.normal(0, 0.1, o)]))
+
+
+def seq_load(model, flat, f, h, o):
+    lin = [m for m in model if isinstance(m, torch.nn.Linear)]
+    at = 0
+    with torch.no_grad():
+        for m, (i, k) in zip(lin, [(f, h), (h, o)]):
+            m.weight.copy_(t64(flat[at:at + i * k]).view(i, k).T)
+            at += i * k
+            m.bias.copy_(t64(flat[at:at + k]))
+            at += k
+
+
+def seq_flat(model):
+    out = []
+    for m in model:
+        if isinstance(m, torch.nn.Linear):
+            out += [m.weight.detach().T.reshape(-1), m.bias.detach()]
+    return torch.cat(out).numpy()
+
+
+def gen_sequential():
+    fix = fx("Sequential", f"{TORCH} torch.nn.Sequential(Linear, ReLU | Tanh, Linear[, Sigmoid]) in float64, "
+             "torch.nn.MSELoss (mean over every element), torch.optim.SGD / torch.optim.Adam (lr, betas 0.9 / 0.999, "
+             "eps 1e-8), one full batch a step",
+             "mojolearn.Sequential().linear(H).relu().linear(O) (or tanh ... sigmoid).compile(loss='mse', optimizer, "
+             "lr); predict(X) from planted parameters; fit(X, y, epochs, batch_size=rows, shuffle=False, "
+             "resume=True) from planted parameters (loss_curve_, the parameters)")
+    r = rng("sequential")
+    for name, arch, rows, f, h, o in [("predict_relu", 0, 7, 5, 8, 3), ("predict_tanh_sigmoid", 1, 6, 4, 6, 2),
+                                      ("predict_one_row", 0, 1, 3, 4, 1)]:
+        p = seq_params(r, f, h, o)
+        x = f32(r.normal(0, 1, (rows, f)))
+        c = fix.case(name).op("SEQ_PRED").word("ROWS", rows).word("F", f).word("ARCH", arch).word("H", h)
+        c.word("O", o).items(rows).input(x, 0).input(p, 0)
+        m = seq_model(arch, f, h, o)
+        seq_load(m, p, f, h, o)
+        with torch.no_grad():
+            y = m(t64(x)).numpy()
+        c.output(y, 1, 1e-5, 1e-6 * (amax(y) + 1))
+        c.why("two float32 GEMMs of F / H products and the activation against float64: within 1e-5 relative plus"
+              " 1e-6 of the output scale")
+    for name, arch, rows, f, h, o, opt, epochs, lr in [("sgd_relu", 0, 12, 5, 8, 2, 0, 3, 0.05),
+                                                       ("adam_relu", 0, 10, 4, 6, 1, 1, 3, 0.01),
+                                                       ("adam_tanh_sigmoid", 1, 9, 3, 5, 2, 1, 2, 0.02)]:
+        p = seq_params(r, f, h, o)
+        x = f32(r.normal(0, 1, (rows, f)))
+        yv = f32(r.normal(0, 1, (rows, o)) if arch == 0 else r.uniform(0, 1, (rows, o)))
+        c = fix.case(name).op("SEQ_FIT").word("ROWS", rows).word("F", f).word("ARCH", arch).word("H", h)
+        c.word("O", o).word("OPT", opt).word("EPOCHS", epochs).float("LR", lr).items(rows)
+        c.input(x, 0).input(p, 0).input(yv, 0)
+        m = seq_model(arch, f, h, o)
+        seq_load(m, p, f, h, o)
+        optim = (torch.optim.SGD(m.parameters(), lr=lr) if opt == 0 else
+                 torch.optim.Adam(m.parameters(), lr=lr, betas=(0.9, 0.999), eps=1e-8))
+        curve = []
+        for _ in range(epochs):
+            optim.zero_grad()
+            loss = F.mse_loss(m(t64(x)), t64(yv))
+            loss.backward()
+            optim.step()
+            curve.append(loss.item())
+        pn = seq_flat(m)
+        step = lr * epochs if opt == 1 else lr * epochs * 2.0
+        c.output(pn, 1, 1e-5, 2e-3 * step + 1e-6)
+        c.output(curve, 1, 1e-5, 1e-7)
+        c.why("float32 forward, backward and update against float64: the parameters within 2e-3 of the steps' size"
+              " (Adam's normalised step amplifies the float32 gradient's last bits) plus 1e-5 relative; each epoch's"
+              " loss (taken before its step) within 1e-5 relative")
+    return fix
+
+
+BUILDERS = [gen_transformer, gen_mamba1, gen_mamba2, gen_sequential]
 
 
 def build(unit):
