@@ -83,6 +83,14 @@ from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, lof_check_novelty, lof_refuse_fit_predict_novelty,
 )
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_I64, MEMBER_F32
+from providers.python.member_xneighbors_boundary_door import _pcs_state
+from providers.python.pcs_rng_pyapi_pack import pcs_seed
+from bindings.neighbors_native_unpack import _pcs_int, _pcs_real
+from bindings.pcs_native_boundary_unpack import pcs_seed_unpack
+from bindings.pcs_native_boundary_pack import pcs_output
+from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
+from core.pcs_native_api import PCSFitPlan, pcs_feature_width
+from core.xneighbors_member import XNEIGHBORS_KIND_PCS, PC_BLOCK_INDEX_HASH, PC_BLOCK_BIT_HASH
 from core.xneighbors_member import (
     XNEIGHBORS_KIND_LOF, LOF_BLOCK_ROWS, LOF_BLOCK_DISTANCES, LOF_BLOCK_DENSITIES, LOF_BLOCK_SCORES,
     LOF_BLOCK_OFFSET,
@@ -702,6 +710,126 @@ def xn_lof_public_operation(model: PythonObject, operation: String, args: Python
     finally:
         neighbors_public_end(model, call)
     return neighbors_public_finish(model, operation, result, call, context)
+
+
+# ---------------------------------------------------------------- PolynomialCountSketch
+#
+# PolynomialCountSketch (wave 4i, lane typed-core-L4) is an adapter over the
+# XNEIGHBORS member, kind 4 (core/xneighbors_member.mojo `_pc_fit`,
+# `_pc_transform`: core/pcs_native_api.mojo `PCSNativeDriver.draw` / `.query`,
+# the kernels the deleted door ran, same requests). The lifecycle, settings,
+# X admission and dispatch stay bindings/neighbors_native_pack.mojo
+# `_pcs_operation`. THE VIEW HOLD: indexHash_ and bitHash_ are views (int32
+# Arrays, as the door's `pcs_array`) of the state's blocks 64 and 65, both
+# compared per transform (the old door re-admitted both per call); words
+# degree, n_components, gamma, coef0 and n_features_in_ (read per call by the
+# old door). A miss imports the settings' three fitted values ONCE
+# (`_pcs_state`) and re-points both fields.
+
+
+def _pcs_route_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    return _xn_public_plan(model, binding, context, _loc_b(), XNEIGHBORS_KIND_PCS, pins)
+
+
+def _pcs_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    point indexHash_ and bitHash_ at views of its two tables (degree x
+    augmented int32 each). Used by fit and by the hold's re-point."""
+    var call = MemberCall(plan.route, state)
+    var index_address = 0
+    var bit_address = 0
+    var degree = 0
+    var augmented = 0
+    try:
+        call.block = PC_BLOCK_INDEX_HASH
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        index_address = call.dst.data
+        degree = call.dst.rows
+        augmented = call.dst.cols
+        call.block = PC_BLOCK_BIT_HASH
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        bit_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [index_address, bit_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    py_setitem(fields, "indexHash_", member_view_native_array(owner, index_address, degree, augmented, "<i4",
+        context))
+    py_setitem(fields, "bitHash_", member_view_native_array(owner, bit_address, degree, augmented, "<i4", context))
+    return owner
+
+
+def xn_pcs_public_fit(model: PythonObject, fields: PythonObject, settings: PythonObject, binding: PythonObject,
+    plan: PCSFitPlan, coef0: Float64, x_address: Int, rows: Int, context: PythonObject) raises:
+    """`PolynomialCountSketch.fit` after the door's settings and X admission:
+    the seed (`pcs_seed`; its word only when the tables are drawn, as the old
+    `_pcs_fit`), the member's draw into its own tables (zeros with no
+    augmented column), `lifecycle_admit_fields`, the tables as views,
+    n_features_in_. gamma (the fit never read it) is a word only: an
+    unreadable value is 0 here and the next transform's own read refuses it."""
+    var seed = pcs_seed(family_field(settings, "random_state"), context)
+    var word = 0
+    if plan.augmented > 0:
+        word = pcs_seed_unpack(seed)
+    var gamma = Float64(0.0)
+    try:
+        gamma = _pcs_real(settings["gamma"], "gamma")
+    except:
+        gamma = Float64(0.0)
+    var pins = PythonObject(None)
+    var member = _pcs_route_plan(model, binding, context, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PCS), Float64(plan.options.degree),
+        Float64(plan.options.components), gamma, coef0, Float64(word), 0.0]
+    member.params = params^
+    var call = member_new(member)
+    try:
+        call.x = MemberMatrix(x_address, rows, plan.features)
+        with GILReleased(Python()):
+            _ = member_call(member.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(member, call)
+        raise error^
+    lifecycle_admit_fields(fields)
+    var words: List[Float64] = [Float64(plan.options.degree), Float64(plan.options.components), gamma, coef0,
+        Float64(plan.features)]
+    _ = _pcs_pack_views(model, fields, binding, context, pins, member, call.state, words^)
+    py_setitem(fields, "n_features_in_", PythonObject(plan.features))
+
+
+def xn_pcs_public_transform(model: PythonObject, fields: PythonObject, settings: PythonObject,
+    binding: PythonObject, plan: PCSFitPlan, coef0: Float64, x_address: Int, rows: Int, cols: Int, gamma: Float64,
+    context: PythonObject) raises -> PythonObject:
+    """`PolynomialCountSketch.transform` in the old door's order: the width
+    check against n_features_in_, the hold (the tables' admission only on a
+    miss), the output, one member call with the GIL released."""
+    var features = _pcs_int(settings["n_features_in_"], "n_features_in_")
+    pcs_feature_width(cols, features)
+    var views: List[Int] = [_field_address(settings["indexHash_"]), _field_address(settings["bitHash_"])]
+    var words: List[Float64] = [Float64(plan.options.degree), Float64(plan.options.components), gamma, coef0,
+        Float64(features)]
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        var pins = PythonObject(None)
+        var member = _pcs_route_plan(model, binding, context, pins)
+        var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PCS), Float64(plan.options.degree),
+            Float64(plan.options.components), gamma, coef0, 0.0, 0.0]
+        member.params = params^
+        var state = _pcs_state(settings, context, member)
+        held.keeper = _pcs_pack_views(model, fields, binding, context, pins, member, state, words.copy())
+        held.plan = member^
+        held.state = state
+        held.published = True
+    var dst = pcs_output(plan.output_shape(rows), context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x_address, rows, cols)
+    call.dst = MemberMatrix(Int(py=classical_address(dst)), rows, plan.options.components)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = held.keeper  # the held owner (its tables) through the member call above
+    return dst
 
 
 # ---------------------------------------------------------------- dispatch

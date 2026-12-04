@@ -110,8 +110,8 @@ kept, 67 the fitted column means float32 1 x rows, 68 their total float32
 
 PolynomialCountSketch (kind 4). RUN: core/pcs_native_api.mojo
 `PCSNativeDriver.draw` / `.query` over the x_neighbors entry (`entry`), as
-bindings/neighbors_native_unpack.mojo `_pcs_fit` and
-bindings/neighbors_native_pack.mojo `_pcs_transform` run them. MEMBER_OP_NEW
+the deleted door (bindings/neighbors_native_unpack.mojo `_pcs_fit` and
+bindings/neighbors_native_pack.mojo `_pcs_transform`) ran them. MEMBER_OP_NEW
 parameters (count 7): [0] kind 4, [1] degree, [2] n_components, [3] gamma,
 [4] coef0, [5] the seed word (`pcs_seed_unpack` of the door's `pcs_seed`:
 an exact int, or ONE native draw from a RandomState / None made at the
