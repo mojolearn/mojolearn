@@ -18,7 +18,7 @@ resample_poly's FIR, the spectral windows) are made here by the host column's sa
 same words for every device, and rounded ONCE to float32 where a kernel reads them. The programs are Int64 words
 (signal/sig_plan.mojo).
 RUN is typed Mojo only, the GIL released: in this image when the call's device and numeric mode select it, else
-through the selected image's `x_signal_run(words, count)`.
+through the selected image's typed table `signal_native_api_v1` (operation 0 over the words).
 PACK returns the new Array, the (y, zf) tuple, or the design.
 
 The operation codes belong to this door alone: no existing dispatch chain reads them.
@@ -35,6 +35,8 @@ from core.hostptr import f64_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from signal.native_abi import SIGNAL_NATIVE_ABI, SIGNAL_NATIVE_COUNT, SIGNAL_OP_RUN_WORDS
 from std.memory import bitcast
 from signal.sig_math import C64, m64, sqrt64
 from bindings.x_fft_door import _complex_array, _admit_input, _WANT_COMPLEX_ONLY
@@ -335,8 +337,15 @@ def _route(device_word: PythonObject, fname: String, context: PythonObject) rais
 
 
 def x_signal_run_elsewhere(job: SigJob) raises:
-    """RUN in another image: its typed entry over the program words (it releases the GIL)."""
-    _ = py_call(py_attr(job.image, "x_signal_run"), PythonObject(job.words_addr()), PythonObject(len(job.words)))
+    """RUN in another image: operation 0 of its typed table `signal_native_api_v1` (signal/native_entry.mojo,
+    signal/host/native_entry.mojo: the body `x_signal_run` runs) over the program words, with the GIL released,
+    connected once per process (a hit is one entry read and one identity compare); its refusal propagates in its own
+    words. Audit lane A1 (wave 5): was a by-name `x_signal_run` attribute read and a Python call with two boxed
+    integers. The words are read in place: `job` (the caller's) keeps them alive."""
+    var provider = neural_descriptor_connect_once(job.image, "signal_native_api_v1", String(SIGNAL_NATIVE_ABI),
+                                                  SIGNAL_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, SIGNAL_OP_RUN_WORDS, [job.words_addr()], [len(job.words)],
+                                  List[Float64]())
 
 
 # A job with no program (lane gpu-owed-2, 2026-12-02: since the designs became SIG_OP_DESIGN programs on the call's

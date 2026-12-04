@@ -2,8 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU binding for `_mojolearn_x_signal` (`mojolearn.signal`, lane nf-signal, 2026-12-01; release family signal).
 HOST ONLY: no DeviceContext, no kernel launch. The GPU binding's export names and contract: `x_signal_call` is the
-same door (bindings/signal_door.mojo), `x_signal_run` runs the host column (signal/host/sig_host.mojo: the same
-bodies, split across the host's cores). It routes `_mojolearn_x_signal` on a CPU-only install and serves
+same door (bindings/signal_door.mojo), `signal_native_api_v1` (signal/host/native_entry.mojo, operation 0) runs the
+host column for a GPU image's door (signal/host/sig_host.mojo: the same bodies, split across the host's cores), and
+`x_signal_run` runs the same body by name for the build gate only. It routes `_mojolearn_x_signal` on a CPU-only install and serves
 device="cpu" beside a GPU set. The sabotage arm (-D MOJOLEARN_HOST_SABOTAGE=1) is signal/host/sig_host.mojo
 `X_SIGNAL_HOST_SABOTAGE`.
 """
@@ -18,10 +19,13 @@ from bindings.admitted_input_unpack import register_admitted_buffer_pin, Admitte
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from signal.host.sig_host import sig_run_host_words, X_SIGNAL_HOST_SABOTAGE
+from signal.host.native_entry import SIGNAL_HOST_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_signal_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the program of `count` Int64 words at address `words`."""
+    """RUN on the host column: the program of `count` Int64 words at address `words`. The build gate's probe; a
+    door reaches this image through its `signal_native_api_v1` table instead."""
     var addr = Int(py=words)
     var length = Int(py=count)
     with GILReleased(Python()):
@@ -29,9 +33,15 @@ def x_signal_run_binding(words: PythonObject, count: PythonObject) raises -> Pyt
     return PythonObject(None)
 
 
+def signal_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (signal/host/native_entry.mojo) as a descriptor capsule."""
+    var api = SIGNAL_HOST_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
+
+
 def x_signal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
-    """`x_signal_call(op, args, context)` on the host column (UNPACK, RUN here with the GIL released, PACK; no
-    second Python call unless the call's mode is another image's)."""
+    """`x_signal_call(op, args, context)` on the host column (UNPACK, RUN here with the GIL released, PACK; another
+    image's typed table when the call's mode is that image's)."""
     try:
         var job = x_signal_prepare(PythonObject(from_borrowed=args_ptr))
         if len(job.words) > 0:
@@ -61,6 +71,7 @@ def build__mojolearn_x_signal_host() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_signal_c, "x_signal_call")
         m.def_function[x_signal_run_binding]("x_signal_run")
+        m.def_function[signal_native_api_v1_binding]("signal_native_api_v1")
         m.def_function[entry_numeric_mode]("x_signal_numeric_mode")
         m.def_function[entry_host_vendor]("x_signal_vendor")
         var published = m.finalize()

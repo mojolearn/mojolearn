@@ -43,7 +43,7 @@ FAMILIES = (
         ),
         exports=(
             "x_signal_host_numeric_mode", "x_signal_host_vendor", "x_signal_host_column", "x_signal_host_sabotage",
-            "x_signal_call", "x_signal_run", "x_signal_numeric_mode", "x_signal_vendor",
+            "x_signal_call", "x_signal_run", "signal_native_api_v1", "x_signal_numeric_mode", "x_signal_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the CPU route of mojolearn.signal (every filter on an installed CPU).",

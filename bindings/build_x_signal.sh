@@ -85,6 +85,7 @@ den = np.array([1.0, -0.5], dtype=np.float32)
 words[:12] = [2, imp.ctypes.data, y.ctypes.data, num.ctypes.data, den.ctypes.data, 0, 0, 1, 1, 8, 8, 2]
 b.x_signal_run(words.ctypes.data, words.size)
 assert y.tolist() == [0.5 ** k for k in range(8)], y
+assert callable(b.signal_native_api_v1)  # audit lane A1 wave 5: the typed table another image's door runs
 print('PASS x_signal native ABI', b.x_signal_numeric_mode(), b.x_signal_vendor())
 PY
 mkdir -p "$outdir"
