@@ -58,7 +58,7 @@ def _first_refusal(stat: IP, m: Int, stride: Int) -> Int:
     return -1
 
 
-def host_check(g_addr: Int, l: GL, who: String) raises:
+def host_check[IMPLICIT_H: Bool = False](g_addr: Int, l: GL, who: String) raises:
     """A caller's graph is admitted molecule by molecule (`graph_check_item`); the lowest refused molecule raises."""
     var pg = IP(unsafe_from_address=g_addr)
     var scratch = List[Int32](length=max(l.a, 1), fill=Int32(0))  # the degree counts (graph_check_item)
@@ -73,7 +73,7 @@ def host_check(g_addr: Int, l: GL, who: String) raises:
         var lo = k * CHEM_HOST_GRAIN
         var hi = min(lo + CHEM_HOST_GRAIN, count)
         for m in range(lo, hi):  # the task's molecules in ascending order
-            graph_check_item(m, pg, pw, ps, lw)
+            graph_check_item[IMPLICIT_H](m, pg, pw, ps, lw)
 
     host_parallelize(task, _tasks(count))
     var bad = _first_refusal(ps, count, 1)
@@ -155,7 +155,9 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
     if bad >= 0:
         raise Error("ValueError: " + who + ": SMILES " + String(bad) + " does not read at character "
                     + String(Int(stat[4 * bad + 1])) + ": " + smiles_status_text(Int(stat[4 * bad])))
-    host_check(Int(words.unsafe_ptr()), l, who)
+    # the reader's own graph: num_hs is -1 on the organic subset until implicit_h_item below (the strict check
+    # refused every molecule with an organic-subset atom: chem_check "num_hs or isotope is negative")
+    host_check[True](Int(words.unsafe_ptr()), l, who)
     var work = List[Int32](length=l.work_words(), fill=Int32(0))
     var pw = IP(unsafe_from_address=Int(work.unsafe_ptr()))
 

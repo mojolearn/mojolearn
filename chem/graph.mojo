@@ -327,9 +327,11 @@ def in_three_ring(w: IP, l: GL, a: Int) -> Bool:
 # ------------------------------------------------------------------ items (one per molecule)
 
 
-def graph_check_item(m: Int, g: IP, w: IP, stat: IP, l: GL):
+def graph_check_item[IMPLICIT_H: Bool = False](m: Int, g: IP, w: IP, stat: IP, l: GL):
     """Molecule m of a caller's graph: stat[m] = GC_OK, or the first defect's code. Reads the graph and writes only
-    molecule m's degree counts (nbr_lo, used as scratch here and rewritten by `adjacency_item`)."""
+    molecule m's degree counts (nbr_lo, used as scratch here and rewritten by `adjacency_item`). `IMPLICIT_H`: the
+    SMILES reader's own graph, checked before `implicit_h_item` fills the organic subset's hydrogens, where num_hs
+    -1 marks such an atom (chem/smiles.mojo smiles_body); a caller's graph admits no negative num_hs."""
     var a0 = Int(g[l.atom_ptr() + m])
     var a1 = Int(g[l.atom_ptr() + m + 1])
     var b0 = Int(g[l.bond_ptr() + m])
@@ -346,7 +348,8 @@ def graph_check_item(m: Int, g: IP, w: IP, stat: IP, l: GL):
         if not elem_supported(Int(g[l.z() + a])):
             stat[m] = Int32(GC_ELEMENT)
             return
-        if Int(g[l.hs() + a]) < 0 or Int(g[l.iso() + a]) < 0:
+        var hs_floor = -1 if IMPLICIT_H else 0
+        if Int(g[l.hs() + a]) < hs_floor or Int(g[l.iso() + a]) < 0:
             stat[m] = Int32(GC_HS)
             return
         var ar = Int(g[l.arom() + a])
