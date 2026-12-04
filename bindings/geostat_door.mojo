@@ -444,15 +444,21 @@ def _variogram_parameters(value: PythonObject, kind: Int, b: PythonObject, who: 
     entry nu for Matern), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu')."""
     var out_p: List[Float32] = [Float32(0.0), Float32(1.0), Float32(0.0)]
     if py_type(value) is b.dict:
-        # a dict holds exactly these keys' presence: read once, judged by RUN `geo_vparams_check_keys`
-        var has_nugget = py_contains(value, PythonObject("nugget"))
-        var has_range = py_contains(value, PythonObject("range"))
-        var has_psill = py_contains(value, PythonObject("psill"))
-        var has_sill = py_contains(value, PythonObject("sill"))
-        geo_vparams_check_keys(kind, has_nugget, has_range, has_psill, has_sill, who)
+        # the keys are read lazily, in the old order (a key's comparison can call Python): the pure nugget reads
+        # only 'nugget'; else 'range', then 'nugget' when 'range' is there, then 'psill' and 'sill' when both are.
+        # RUN `geo_vparams_check_keys` judges them (a key not read is one its refusal does not need).
         if kind == MODEL_NUGGET:
+            geo_vparams_check_keys(kind, py_contains(value, PythonObject("nugget")), False, False, False, who)
             out_p[2] = _f32(value[PythonObject("nugget")], b)
             return out_p^
+        var has_range = py_contains(value, PythonObject("range"))
+        var has_nugget = has_range and py_contains(value, PythonObject("nugget"))
+        var has_psill = False
+        var has_sill = False
+        if has_nugget:
+            has_psill = py_contains(value, PythonObject("psill"))
+            has_sill = py_contains(value, PythonObject("sill"))
+        geo_vparams_check_keys(kind, has_nugget, has_range, has_psill, has_sill, who)
         out_p[1] = _f32(value[PythonObject("range")], b)
         out_p[2] = _f32(value[PythonObject("nugget")], b)
         if has_psill:
