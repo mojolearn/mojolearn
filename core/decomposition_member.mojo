@@ -97,7 +97,8 @@ from core.tsvd_native_api import TSVD_FOLD
 from core.tsvd_csr_api import (
     TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
 )
-from core.member_abi import MEMBER_X_CSR
+from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED
+from x_decomp.pca_exact_impl import pca_check_state
 from bindings.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
     arena_store_take_rows, arena_scope_floor,
@@ -665,6 +666,10 @@ def _fit_pca_csr(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+def _f32p(words: List[Float32]) -> MutPointer[Float32, MutUntrackedOrigin]:
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+
+
 def _query_pca_csr(slot: _Slot, call: _Call) raises:
     """THE CSR TRANSFORM of an unwhitened PCA (bindings/pca_query_native_unpack.mojo `_pca_csr_query` and
     bindings/decomp_csr_door.mojo `decomp_csr_project`, moved here): X W^T - 1 (mean W^T), never densified."""
@@ -943,9 +948,18 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
             Int(slot[].components.unsafe_ptr()), 0, call[].dst.data, rows, slot[].features, slot[].keep,
             slot[].fit_rows, inverse, whiten, PCAFoldStore())
         var driver = PCANativeDriver(call[].route.entry.call)
+        var retest = whiten and (call[].flags & MEMBER_STATE_UNTESTED) != 0
+        if retest:
+            # The public door's per-call scan (providers/python/pca_input_pyapi_unpack.mojo pca_state_snapshot):
+            # the state's blocks are the public arrays (views), so a value written in place is still refused.
+            pca_check_state(_f32p(slot[].components), len(slot[].components), "components_", True, False)
+            pca_check_state(_f32p(slot[].mean), len(slot[].mean), "mean_", True, False)
         if whiten:
             if slot[].fit_rows < 2:
                 raise Error("PCA whitening requires fit rows >=2")
+            if retest:
+                pca_check_state(_f32p(slot[].singular), len(slot[].singular), "singular_values_", True, True)
+                pca_check_state(_f32p(slot[].variance), len(slot[].variance), "explained_variance_", True, True)
             request.singular = Int(slot[].singular.unsafe_ptr())
             try:
                 _ = driver.query(request)
