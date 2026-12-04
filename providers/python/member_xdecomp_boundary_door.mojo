@@ -884,6 +884,10 @@ def _flag(value: PythonObject) raises -> Float64:
     return 1.0 if Bool(py=value) else 0.0
 
 
+#: n_components / transform_n_nonzero_coefs None in the dictionary-learning NEW words (core/xdecomp_member.mojo `_count_given`).
+comptime _DL_NONE = nan[DType.float64]()
+
+
 def _coding_admit(fields: PythonObject, mut words: List[Float64]) raises:
     # bindings/dict_learning_native_unpack.mojo `_coding_words` /
     # `_encode_words`: each option read only where its route reads it; the
@@ -892,7 +896,7 @@ def _coding_admit(fields: PythonObject, mut words: List[Float64]) raises:
     if index < 0:
         raise Error("transform_algorithm must be one of " + String(XD_SPARSE_ALGOS))
     words[1] = Float64(index)
-    words[2] = -1.0
+    words[2] = _DL_NONE
     words[3] = 1.0
     if index == 2 or index == 3:
         var nnz = fields["transform_n_nonzero_coefs"]
@@ -927,10 +931,6 @@ def _init_words(fields: PythonObject, name: String, context: PythonObject, mut w
     words[at + 1] = Float64(Int(py=start.shape[0]))
     words[at + 2] = Float64(Int(py=start.shape[1]))
     _ = py_call(held.append, start)
-
-
-#: n_components None in the dictionary-learning NEW words (core/xdecomp_member.mojo `_count_given`).
-comptime _DL_NONE = nan[DType.float64]()
 
 
 def _dl_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,

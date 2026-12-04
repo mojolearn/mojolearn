@@ -79,7 +79,7 @@ inverse_transform. No MEMBER_CAN_TEST_ROWS: the kit borrows X untested
 admission tests it, bindings/dict_learning_native_unpack.mojo:127-129).
 Coding words of kinds 9, 10, 11 ([1 .. 7], `_coding_words`):
   [1] transform_algorithm 0 lasso_lars, 1 lasso_cd, 2 lars, 3 omp, 4 threshold
-  [2] transform_n_nonzero_coefs: -1 None (int(min(max(m / 10, 1), atoms)))
+  [2] transform_n_nonzero_coefs: NaN None (int(min(max(m / 10, 1), atoms))); a given one as given (wave 4g)
   [3] the lasso / threshold alpha (transform_alpha, else alpha, else 1)
   [4] transform_max_iter (lasso only, else 0)   [5] positive_code (lasso)
   [6] positive_code (threshold)   [7] split_sign 0 / 1
@@ -1402,6 +1402,13 @@ def _kit_keep_gram(slot: _Slot, call: _Call, mut kit: DKit, gram: Gram):
         slot[].handle_entry = call[].route.entry
 
 
+@always_inline
+def _count_given(word: Float64) -> Bool:
+    """A dictionary-learning count word (n_components, transform_n_nonzero_coefs): NaN is None, any other value
+    the caller's count as given (wave 4g; was: below 0 read as None)."""
+    return word == word
+
+
 def _encode(slot: _Slot, m: Int, kc: Int) raises -> EncodeWords:
     """bindings/dict_learning_native_unpack.mojo `_encode_words` from the
     coding words [1 .. 7]; the lars / omp budget defaults to
@@ -1415,7 +1422,7 @@ def _encode_at(words: _F64P, m: Int, kc: Int) raises -> EncodeWords:
     var index = Int(words[1])
     var count = 0
     if index == 2 or index == 3:
-        count = dl_encode_budget(words[2] >= 0.0, Int(words[2]) if words[2] >= 0.0 else 0, m, kc)
+        count = dl_encode_budget(_count_given(words[2]), Int(words[2]) if _count_given(words[2]) else 0, m, kc)
     return EncodeWords(index, count, words[3], Int(words[4]), Int(words[5]), words[6] != 0.0, words[7] != 0.0)
 
 
@@ -1466,13 +1473,6 @@ def _kit_start(slot: _Slot, mut kit: DKit, at: Int) raises -> Int:
     if address == 0:
         return -1
     return kit.borrow(address, Int(slot[].words[at + 1]), Int(slot[].words[at + 2]))
-
-
-@always_inline
-def _count_given(word: Float64) -> Bool:
-    """A dictionary-learning n_components word: NaN is None, any other value
-    the caller's count as given (wave 4g; was: below 0 read as None)."""
-    return word == word
 
 
 def _fit_dl(slot: _Slot, call: _Call) raises:
