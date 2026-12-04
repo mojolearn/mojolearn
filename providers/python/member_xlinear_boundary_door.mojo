@@ -89,6 +89,7 @@ from bindings.x_linear_common_unpack import _xl_matrix, _xl_vector, _xl_check_fi
 from bindings.x_linear_route_unpack import XLinearOps
 from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES
 from bindings.x_linear_regressors_pack import _xl_huber_mask
+from core.admitted_refusals import admitted_finite_wording
 
 
 def _xl_glm_refuse(model: PythonObject, fields: PythonObject) raises:
@@ -1356,8 +1357,22 @@ def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, sourc
     call.dst = MemberMatrix(labels_address(prediction), x.rows, 1)
     call.flags = 0 if x.finite else MEMBER_X_UNTESTED
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except error:
+        _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
     return prediction
+
+
+def _xl_refuse_as_model(var error: Error, model: PythonObject) raises:
+    """FAILURE PATH ONLY: the member's deferred non-finite X refusal names
+    the member's kind; the old door named the estimator's own class (a user
+    subclass's name), so that wording is raised again with `_name(model)`.
+    Every other error is raised as it came. Nothing runs on success."""
+    var text = String(error)
+    if text.startswith("Input X contains NaN or infinity ("):
+        raise Error(admitted_finite_wording(_name(model)))
+    raise error^
