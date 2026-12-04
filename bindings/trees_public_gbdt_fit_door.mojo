@@ -20,6 +20,7 @@ from core.mode_answer import MODE_FAMILY_GBDT, answer_mode_word
 from std.math import isfinite
 from std.memory import bitcast
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.params_metadata_native_door import _read, _resolved
@@ -28,7 +29,6 @@ from bindings.trees_public_state_unpack import _release_tree_values
 from bindings.py_typed_call import py_call_typed
 from bindings.boundary_read_door import read_int, read_float, exact_ndarray_view, view_kind_fits_i64, view_kind_real
 from bindings.cpython_borrowed_unpack import borrowed_type_word
-from bindings.host_archive_helpers_door import host_archive_gbdt_state
 from bindings.classical_arrays_door import classical_wrap_array
 from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.trees_public_inputs_door import (
@@ -60,10 +60,17 @@ from bindings.gbdt_config_run import (
 )
 from gbdt.options.split_constraints_request import SplitConstraintsRequest
 from std.memory import unsafe_memcpy
-from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
-from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
+from gbdt.fit_request import GbdtFitArgs
+from core.fit_loop_clock import FitLoop
+from core.entry_table import EntryRef, entry_ref_mode
 from core.device_route import device_mode_word
-from gbdt.fit_calls import xg_row_major, xg_numeric_mode, xg_model_dim, xg_fit, xg_importances
+from gbdt.fit_calls import xg_row_major, xg_numeric_mode, xg_fit_addresses
+from gbdt.gbdt_member import GB_FLAG_FIT_REQUEST
+from bindings.trees_public_gbdt_door import gbdt_public_plan, gbdt_public_route, gbdt_public_keep
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F32, MEMBER_I64,
+)
 from bindings.gbdt_importances_pack import gbdt_importances_store, GBDT_IMPORTANCES_FIELD
 from bindings.trees_boost_constructor_native_unpack import tree_constructor_storage
 from bindings.label_input_sources_unpack import labels_list_scalar_kind, LABELS_LIST_INT
@@ -71,14 +78,13 @@ from bindings.p3_labels_metrics_native_door import p3_text_codes, P3_TEXT_OK
 from bindings.label_list_words_unpack import label_store_address
 from bindings.label_list_words_pack import label_list_store
 from core.label_words_impl import id_words_coded, group_runs_scan, group_sizes_store_u32, label_codes_i32_to_int
-from gbdt.trees_gbdt_run import gbdt_text_has_ctr
 from bindings.gbdt_category_unpack import (
     gbdt_category_columns, gbdt_category_admit, gbdt_category_fit, gbdt_category_apply,
 )
 from gbdt.trees_gbdt_fit_run import (
     _sabotaged, _pair_end_range,
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_auto_rate, gbdt_check_ordered_options,
-    gbdt_validate_search_options, gbdt_id_code, gbdt_id_typestr_supported, gbdt_check_group_rows, gbdt_bias_of,
+    gbdt_validate_search_options, gbdt_id_code, gbdt_id_typestr_supported, gbdt_check_group_rows,
 )
 from bindings.trees_keys_unpack import trees_keys
 from bindings.operation_names_trees import TREES_OPN_TREES_GBDT_BOOSTING_TYPE, TREES_OPN_TREES_GBDT_LEARNING_RATE
@@ -1275,6 +1281,8 @@ struct GbdtFitCall(Movable):
         x, y, weights: the admitted arrays `args` addresses.
         pins: the other holders `args` addresses (cat flags, the eval set,
             group sizes, pairs), as one tuple.
+        table: the gbdt table of the estimator's mode (the held member
+            state's key, wave 4f).
     """
     var entry: EntryRef
     var row_major: Bool
@@ -1286,10 +1294,12 @@ struct GbdtFitCall(Movable):
     var y: AdmittedX
     var weights: Optional[AdmittedX]
     var pins: PythonObject
+    var table: PythonObject
 
     def __init__(out self, entry: EntryRef, row_major: Bool, var args: GbdtFitArgs, n_features: Int,
                  n_eval_rows: Int, classes: Int, var x: AdmittedX, var y: AdmittedX,
-                 var weights: Optional[AdmittedX], pins: PythonObject):
+                 var weights: Optional[AdmittedX], pins: PythonObject, table: PythonObject):
+        self.table = table
         self.entry = entry
         self.row_major = row_major
         self.args = args^
@@ -1307,51 +1317,74 @@ struct GbdtFitCall(Movable):
 comptime GBDT_CLASSES_NONE = 0
 comptime GBDT_CLASSES_DIM_PLUS_ONE = 1
 comptime GBDT_CLASSES_DIM = 2
-# The model dimension PACK reads from the host archive state (a CTR model of
-# the host image), not from the image's entry.
-comptime GBDT_DIM_FROM_ARCHIVE = -1
+# The words of the member's fit request (gbdt/gbdt_member.mojo GB_FLAG_FIT_REQUEST).
+comptime GBDT_FIT_REQUEST_WORDS = 14
 
 
 def gbdt_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`GradientBoosting.fit(X, y, sample_weight, eval_set, group_id,
     subgroup_id, pairs, pairs_weight)`: UNPACK (every check, in the order
     and words of the former single body, into one typed request), RUN (the
-    fit and the model dimension in the gbdt image of the estimator's run
-    context, through its native entry: plain words, no Python object), PACK
-    (the fitted attributes)."""
+    Gbdt member, wave 4f: the fit, the model dimension and the importances in
+    the gbdt image of the estimator's run context, the request's plain words
+    unchanged; `gbdt_fit_member`), PACK (the fitted attributes from the held
+    state, which the public predicts then read with no import)."""
     var call = gbdt_fit_unpack(model, args, context)
-    var dim = GBDT_DIM_FROM_ARCHIVE
-    var outcome = gbdt_fit_run(call, dim)
-    var importances = gbdt_fit_importances(call, outcome.text)
-    _ = gbdt_fit_pack(model, call, outcome, dim, context)
-    gbdt_importances_store(py_fields(model), importances, context)
+    gbdt_fit_member(model, call, context)
     return model
 
 
-def gbdt_fit_importances(call: GbdtFitCall, text: String) raises -> List[Float32]:
-    """RUN (lane mf-imp6): `feature_importances_` of the fitted model on the
-    fit's own block (X as the fit read it: its layout, the categorical
-    columns as their dense codes; the fit's sample weights), on the image's
-    column through its entry (the entry releases the GIL around it). One row
-    walk of the fitted trees per fit, split over rows on the host and over
-    (row, tree) threads on a GPU."""
-    var n_weights = call.x.rows if call.weights else 0
-    return xg_importances(call.entry, text, call.x.address, call.x.rows, call.n_features, call.row_major,
-                          call.args.weights, n_weights)
-
-
-def gbdt_fit_run(call: GbdtFitCall, mut dim: Int) raises -> GbdtFitOutcome:
-    """RUN of a fit (gbdt/fit_calls.mojo; plain words, no Python object):
-    the fit in the request's image, the row-major entry when X is C-order
-    (refused by name by an image without it), and the model dimension
-    written to `dim` (left as it was for a CTR model of the host image,
-    whose dimension PACK reads from the archive state)."""
-    var outcome = xg_fit(call.entry, call.row_major, call.args)
-    if entry_ref_vendor(call.entry) != 0 or not gbdt_text_has_ctr(outcome.text):
-        # (vendor word 0 is "cpu", core/gbdt_entry_table.mojo: the host
-        # image's CTR model takes its dimension from the archive state.)
-        dim = xg_model_dim(call.entry, outcome.text)
-    return outcome^
+def gbdt_fit_member(model: PythonObject, call: GbdtFitCall, context: PythonObject) raises:
+    """RUN and PACK of a GradientBoosting fit (or an adapter's learner fit) on the Gbdt member (wave 4f): NEW
+    (the public plan: bindings/trees_public_gbdt_door.mojo `gbdt_public_plan`), FIT with GB_FLAG_FIT_REQUEST
+    (the member runs the door's former `gbdt_fit_run` + `gbdt_fit_importances` on this request's words:
+    `xg_fit`, the model dimension, `xg_importances`; gbdt/gbdt_member.mojo `_fit_request`), then PACK
+    (`gbdt_fit_pack`, from the state's blocks) and the state handed to the model's held owner (keyed by the
+    new `model_` str and the fitted map), so the next predict is a hit. Per fit, against the door: one member
+    NEW and FIT call, the request's words copied once into the member (tens of words), the scalar and curve
+    blocks read back (the door read its outcome); the model text is copied once into Python, as before."""
+    var fields = py_fields(model)
+    var nk = trees_keys()
+    var plan = gbdt_public_plan(model, fields, call.entry)
+    var mcall = member_new(plan)
+    var state = mcall.state
+    var addrs = xg_fit_addresses(call.args)
+    var words = List[Int64](length=GBDT_FIT_REQUEST_WORDS, fill=0)
+    words[0] = 1 if call.row_major else 0
+    words[1] = Int64(Int(call.args.ints.unsafe_ptr()))
+    words[2] = Int64(len(call.args.ints))
+    words[3] = Int64(Int(call.args.floats.unsafe_ptr()))
+    words[4] = Int64(len(call.args.floats))
+    words[5] = Int64(len(addrs))
+    words[6] = Int64(Int(addrs.unsafe_ptr()))
+    words[7] = Int64(call.n_eval_rows)
+    words[8] = 1 if _eq(py_item(fields, nk[].k_boosting_type_), "Ordered") else 0
+    var category_map = call.pins[4]
+    if category_map is not None:
+        words[9] = Int64(trees_address(category_map))
+        words[10] = Int64(Int(py=category_map.size))
+    mcall.x = MemberMatrix(call.x.address, call.x.rows, call.n_features, MEMBER_F32)
+    if call.weights:
+        mcall.weights = MemberMatrix(call.args.weights, call.x.rows, 1, MEMBER_F32)
+    mcall.dst = MemberMatrix(Int(words.unsafe_ptr()), 1, GBDT_FIT_REQUEST_WORDS, MEMBER_I64)
+    mcall.value = Float64(py=py_item(fields, nk[].k_learning_rate_))
+    mcall.flags = GB_FLAG_FIT_REQUEST
+    try:
+        with GILReleased(Python()):  # the door released the GIL around its fit; the member is GIL-free
+            _ = member_call(plan.member, MEMBER_OP_FIT, mcall)
+    except error:
+        member_free(plan, mcall)
+        raise error^
+    _ = len(addrs)  # the request's address words, read by the fit above (`call` keeps the request alive)
+    var text: PythonObject
+    var pins: PythonObject
+    try:
+        text = gbdt_fit_pack(model, call, plan, state, words, context)
+        pins = gbdt_public_route(plan, text, category_map, call.table)
+    except error:
+        member_free(plan, mcall)
+        raise error^
+    _ = gbdt_public_keep(model, plan, state, text, category_map, pins, call.table)
 
 
 def gbdt_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObject) raises -> GbdtFitCall:
@@ -1583,34 +1616,64 @@ def gbdt_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObje
     # true C-order block of several rows and columns comes only from trees_forest_x, which runs only when row_major_ok.
     var row_major = x.c_order and (row_major_ok or (x.rows > 1 and x.cols > 1))
     var pins = Python.tuple(flags_holder, held, group_holder, pair_holders, category_map)
-    return GbdtFitCall(gkey, row_major, fit_args^, n_features, n_eval_rows, classes, x^, ya^, weights^, pins)
+    return GbdtFitCall(gkey, row_major, fit_args^, n_features, n_eval_rows, classes, x^, ya^, weights^, pins, table)
 
 
-def gbdt_fit_pack(model: PythonObject, call: GbdtFitCall, outcome: GbdtFitOutcome, dim: Int,
+def _export(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    var call = MemberCall(plan.route, state)
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
+def _export_curve(plan: MemberPlan, state: Int, block: Int, context: PythonObject) raises -> PythonObject:
+    """A loss curve block of the state as the door's float64 Array (`_f64_curve`)."""
+    var view = _export(plan, state, block)
+    var count = view.rows * view.cols
+    var values = List[Float64](length=count, fill=0.0)
+    if count > 0:
+        unsafe_memcpy(dest=values.unsafe_ptr(), src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data),
+                      count=count)
+    return _f64_curve(values, context)
+
+
+def gbdt_fit_pack(model: PythonObject, call: GbdtFitCall, plan: MemberPlan, state: Int, words: List[Int64],
                   context: PythonObject) raises -> PythonObject:
-    """PACK of `GradientBoosting.fit`: the fitted attributes from the native
-    outcome. `dim` is the model dimension RUN read, or
-    GBDT_DIM_FROM_ARCHIVE."""
+    """PACK of `GradientBoosting.fit` from the fitted member state: the
+    fitted attributes in the door's order and forms (the model text, its
+    bias, the best iteration, early stop, `fit_loop_` from the fit's three
+    loop words, the curves, the width, the category map the fit admitted, the
+    model dimension and `n_classes_`), then `feature_importances_`. Returns
+    the `model_` str (the held owner's key)."""
     var nk = trees_keys()
     var fields = py_fields(model)
-    var text = PythonObject(outcome.text)
+    var scalars = _export(plan, state, MEMBER_BLOCK_SCALARS)
+    var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
+    var dim = Int(s[1])
+    var bias = s[3]
+    var best = Int(s[4])
+    var stopped = s[5] != 0.0
+    var nbytes = Int(s[7])
+    var block = _export(plan, state, MEMBER_BLOCK_FAMILY)
+    var view = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=block.data), length=nbytes)
+    var text = PythonObject(StringSlice(unsafe_from_utf8=view))
     py_setitem(fields, nk[].k_model_, text)
-    py_setitem(fields, nk[].k_bias_, PythonObject(gbdt_bias_of(outcome.text)))
-    py_setitem(fields, nk[].k_best_iteration_, PythonObject(outcome.best_iteration))
-    py_setitem(fields, nk[].k_stopped_early_, PythonObject(outcome.stopped_early))
+    py_setitem(fields, nk[].k_bias_, PythonObject(bias))
+    py_setitem(fields, nk[].k_best_iteration_, PythonObject(best))
+    py_setitem(fields, nk[].k_stopped_early_, PythonObject(stopped))
     # `fit_loop_` (lane ab-loop-mode): (rounds executed, loop milliseconds)
     # from the fit's own two clock reads; unset before a fit and on a loaded
     # model (the archive does not carry it), so either raises AttributeError
-    if outcome.fit_loop.recorded:
-        py_setitem(fields, nk[].k_fit_loop_, Python.tuple(PythonObject(outcome.fit_loop.iterations),
-                                                          PythonObject(outcome.fit_loop.milliseconds())))
-    py_setitem(fields, nk[].k_loss_curve_, _f64_curve(outcome.learn, context))
-    py_setitem(fields, nk[].k_test_loss_curve_, _f64_curve(outcome.test, context) if call.n_eval_rows else PythonObject(None))
+    if words[13] != 0:
+        var loop = FitLoop(Int(words[11]), Int(words[12]), True)
+        py_setitem(fields, nk[].k_fit_loop_, Python.tuple(PythonObject(loop.iterations),
+                                                          PythonObject(loop.milliseconds())))
+    py_setitem(fields, nk[].k_loss_curve_, _export_curve(plan, state, MEMBER_BLOCK_FAMILY + 1, context))
+    py_setitem(fields, nk[].k_test_loss_curve_,
+               _export_curve(plan, state, MEMBER_BLOCK_FAMILY + 3, context) if call.n_eval_rows else PythonObject(None))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(call.n_features))
     py_setitem(fields, nk[].k_category_map_, call.pins[4])
     var width = PythonObject(dim)
-    if dim == GBDT_DIM_FROM_ARCHIVE:
-        width = py_call_typed(_b().int, py_item(host_archive_gbdt_state(text, context), nk[].k_dim))
     py_setitem(fields, nk[].k_approx_dim_, width)
     if call.classes == GBDT_CLASSES_DIM_PLUS_ONE:
         py_setitem(fields, nk[].k_n_classes_, width + PythonObject(1))
@@ -1618,7 +1681,15 @@ def gbdt_fit_pack(model: PythonObject, call: GbdtFitCall, outcome: GbdtFitOutcom
         py_setitem(fields, nk[].k_n_classes_, width)
     else:
         py_setitem(fields, nk[].k_n_classes_, PythonObject(None))
-    return model
+    # `feature_importances_` (lane mf-imp6), as the door stored its RUN's list.
+    var imp = _export(plan, state, MEMBER_BLOCK_FEATURE_IMPORTANCES)
+    var n = imp.rows * imp.cols
+    var importances = List[Float32](length=n, fill=Float32(0.0))
+    if n > 0:
+        unsafe_memcpy(dest=importances.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=imp.data),
+                      count=n)
+    gbdt_importances_store(fields, importances, context)
+    return text
 
 
 def gbdt_inspect(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -2446,13 +2517,9 @@ def _fit_native(model: PythonObject, validated: PythonObject, X: PythonObject, y
                                context)
     if constraint_names is not None:
         _ = py_call(learner_fields.pop, "_constraint_names", PythonObject(None))
-    # RUN
-    var dim = GBDT_DIM_FROM_ARCHIVE
-    var outcome = gbdt_fit_run(call, dim)
-    var importances = gbdt_fit_importances(call, outcome.text)
-    # PACK: the learner's fitted attributes, then the adapter's.
-    _ = gbdt_fit_pack(learner, call, outcome, dim, context)
-    gbdt_importances_store(learner_fields, importances, context)
+    # RUN and the learner's PACK on the Gbdt member (wave 4f: the learner holds the state its predicts read),
+    # then the adapter's fields.
+    gbdt_fit_member(learner, call, context)
     py_setitem(fields, nk[].k__learner_, learner)
     py_setitem(fields, nk[].k_numeric_mode_, PythonObject(mode))
     py_setitem(fields, nk[].k_n_features_in_, py_item(learner_fields, nk[].k_n_features_in_))

@@ -28,10 +28,17 @@ from gbdt.trees_gbdt_run import gbdt_mode_checked, gbdt_text_has_ctr, _type_or_v
 from bindings.py_cpython_table import cpython_table
 from bindings.cpython_utf8_unpack import cpython_utf8
 from core.trees_entry_table import TreesEntryKey
-from core.entry_table import EntryRef
-from gbdt.fit_calls import xg_ref, xg_ordered_fit, xg_feature_freq_fit, xg_importances
+from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
+from gbdt.fit_calls import xg_ref, xg_resident, xg_ordered_fit, xg_feature_freq_fit, xg_importances
 from bindings.gbdt_importances_pack import gbdt_importances_store
 from bindings.trees_keys_unpack import trees_keys
+from bindings.host_tree_native_door import host_tree_key
+from bindings.member_held_view_door import member_held_view_keep
+from bindings.member_held_owner_unpack import member_held_type_ready
+from bindings.gbdt_config_run import GbdtConfig, gbdt_config_words
+from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_abi import MemberPlan, MemberCall, member_free, member_resolve_family
 from core.shared_slot import SharedSlot
 from bindings.py_balanced import py_item
 # TOMBSTONE: trees_f32 / trees_forest_layout / trees_all_finite / TreesMatrix / trees_view / trees_check_rank / trees_vector / trees_empty uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
@@ -199,6 +206,75 @@ def _int(value: PythonObject) raises -> Int:
 # providers/python/member_gbdt_public_door.mojo; the resident copy this door held in `_resident`
 # (`gbdt_resident`), its `GbdtApply` UNPACK / RUN, `_fitted_x` (moved there as `_gbdt_x`) and the
 # CPU CTR route (`host_tree_ctr_predict`, now the member's `_apply_host_ctr`) were deleted here.
+
+
+# ------------------------------------------------- the public member plan
+# (wave 4f) GradientBoosting's public fit and predicts hold ONE Gbdt member
+# state per fitted model (providers/python/member_gbdt_public_door.mojo, the
+# hold; bindings/trees_public_gbdt_fit_door.mojo, the fit): its plan is made
+# here, once per fit or hold miss.
+
+#: `route.flags` of the public plan: the image holds resident models (X is admitted in either order).
+comptime GBDT_ROUTE_RESIDENT = 1
+#: `route.flags`: the model carries a category map (X is coded by the caller's admission).
+comptime GBDT_ROUTE_CODED = 2
+
+
+def gbdt_public_plan(model: PythonObject, fields: PythonObject, entry: EntryRef) raises -> MemberPlan:
+    """The booster's member plan (kind 1) on the gbdt image `entry` names: the route (its mode, vendor and
+    resident capability, read once here) and NEW's words, a config carrying the model's loss (the member's
+    predicts read the loss and the model text; the fit's request is the door's own), no feature lists."""
+    var nk = trees_keys()
+    var vendor = entry_ref_vendor(entry)
+    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+    route.mode = entry_ref_mode(entry)
+    route.vendor = vendor
+    route.entry = entry
+    route.flags = GBDT_ROUTE_RESIDENT if xg_resident(entry) else 0
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_GBDT
+    plan.kind = 1
+    plan.route = route
+    plan.member = member_resolve_family(MEMBER_FAMILY_GBDT, plan.route)
+    var config = GbdtConfig()
+    config.loss = String(py=_field(fields, model, nk[].k_loss, "loss"))
+    var words: List[Float64] = [1.0]
+    words.extend(gbdt_config_words(config))
+    words.append(0.0)
+    words.append(0.0)
+    plan.params = words^
+    return plan^
+
+
+def gbdt_public_route(mut plan: MemberPlan, text: PythonObject, category_map: PythonObject,
+    table: PythonObject) raises -> PythonObject:
+    """The fitted model's part of the plan: the coded flag for a model with a category map, and on the host
+    image (vendor 0) for a model with CTR records the CPU tree owner's forest host entry (`route.fourth`: the
+    member's CPU CTR apply, the door's `host_tree_ctr_predict`, connected on first use as the door did).
+    Returns the pins the hold's owner keeps: the table, the text and the map (their identities are the hold's
+    keys) and the CPU tree owner's context when connected."""
+    if category_map is not None:
+        plan.route.flags |= GBDT_ROUTE_CODED
+    if plan.route.vendor == 0 and gbdt_has_ctr(text):
+        var host = gbdt_host_tree_context()
+        plan.route.fourth = host_tree_key(host)
+        plan.route.has_fourth = True
+        return Python.tuple(table, text, category_map, host)
+    return Python.tuple(table, text, category_map)
+
+
+def gbdt_public_keep(model: PythonObject, plan: MemberPlan, state: Int, text: PythonObject,
+    category_map: PythonObject, pins: PythonObject, table: PythonObject) raises -> PythonObject:
+    """Hand `state` to `model`'s held owner, keyed by the text's and the map's identities (both pinned) and by
+    the table (plan key and context). Frees `state` when no owner could be made. Returns the owner."""
+    var views: List[Int] = [Int(text._obj_ptr), Int(category_map._obj_ptr)]
+    try:
+        return member_held_view_keep(model, table, table, pins, plan, state, views^, List[Float64]())
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
 
 
 def _is_multi_output(loss: PythonObject) raises -> Bool:

@@ -28,38 +28,26 @@ no UTF-8 span read (the door: one per host predict), no CTR text search (the doo
 SERIAL BY NATURE: one public operation's UNPACK / PACK.
 """
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.py_balanced import py_get, py_item, py_fields, py_type
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_public_gbdt_door import (
-    gbdt_table, gbdt_entry_of, gbdt_has_ctr, gbdt_host_tree_context, _field, _int, _repr, _text_span,
-    _is_multi_output, _is_binary, _multi_output_symmetric, _adapter_fitted,
+    gbdt_table, gbdt_entry_of, _field, _int, _repr, _text_span, _is_multi_output, _is_binary,
+    _multi_output_symmetric, _adapter_fitted, gbdt_public_plan, gbdt_public_route, gbdt_public_keep,
+    GBDT_ROUTE_RESIDENT, GBDT_ROUTE_CODED,
 )
 from bindings.trees_public_inputs_door import trees_reshape, trees_address, trees_decode_labels, trees_forest_x
 from bindings.admitted_input_unpack import AdmittedX, admit_f32, admitted_vector, admitted_array
+from bindings.member_held_view_door import MemberHeldView, member_held_view
 from bindings.gbdt_category_unpack import gbdt_category_block_list, gbdt_category_admit, gbdt_category_apply
-from bindings.host_tree_native_door import host_tree_key
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep
-from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.gbdt_config_run import GbdtConfig, gbdt_config_words
 from providers.python.member_gbdt_boundary_door import gbdt_member_state
-from gbdt.fit_calls import xg_resident
 from gbdt.gbdt_member import (
     GB_FLAG_X_COLUMN_MAJOR, GB_FLAG_X_CODED, GB_FLAG_CLASSES, GB_FLAG_SYMMETRIC, GB_FLAG_BINARY_OUT,
 )
-from core.entry_table import entry_ref_mode, entry_ref_vendor
-from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
-from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_free, member_resolve_family,
+    MemberCall, MemberMatrix, member_call,
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
-
-#: `route.flags` of a held gbdt plan: the image holds resident models (XG_CAP_RESIDENT, read once per miss),
-#: so X is admitted in either order (the door's `_fitted_x(layout=handle >= 0)`).
-comptime _ROUTE_RESIDENT = 1
-#: `route.flags`: the model carries a category map (the hold's key includes the map's identity), so `_gbdt_x`
-#: codes its categorical columns and the member is told so (GB_FLAG_X_CODED).
-comptime _ROUTE_CODED = 2
 
 
 def _gbdt_x(fields: PythonObject, X: PythonObject, category_map: PythonObject, layout: Bool,
@@ -97,48 +85,15 @@ def _gbdt_hold(model: PythonObject, fields: PythonObject, text: PythonObject, ca
     var held = member_held_view(model, table, table, views, List[Float64]())
     if held.published:
         return held^
-    var nk = trees_keys()
     # The door's refusal of a model text that is not a str (`_text_span`, at every predict before).
     var nbytes = 0
     _ = _text_span(text, nbytes)
-    # A miss: the route of the model's gbdt image (the door's `gbdt_entry_of`), its resident capability, the
-    # CPU CTR owner's entry where the door would have taken that route; then ONE import.
-    var entry = gbdt_entry_of(table)
-    var vendor = entry_ref_vendor(entry)
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = entry_ref_mode(entry)
-    route.vendor = vendor
-    route.entry = entry
-    route.flags = (_ROUTE_RESIDENT if xg_resident(entry) else 0) | (_ROUTE_CODED if category_map is not None else 0)
-    var pins = Python.tuple(table, text, category_map)
-    if vendor == 0 and gbdt_has_ctr(text):
-        # The CPU restatement of a CTR model's apply (`HostGBDT`'s kernels), as the door's predict.
-        var host = gbdt_host_tree_context()
-        route.fourth = host_tree_key(host)
-        route.has_fourth = True
-        pins = Python.tuple(table, text, category_map, host)
-    var plan = MemberPlan()
-    plan.family = MEMBER_FAMILY_GBDT
-    plan.kind = 1
-    plan.route = route
-    plan.member = member_resolve_family(MEMBER_FAMILY_GBDT, plan.route)
-    # NEW's words: the booster with a config carrying the fitted loss (the member's predicts read the loss and
-    # the model text only, as `_host_admit`'s), no feature lists (the map is the imported block).
-    var config = GbdtConfig()
-    config.loss = String(py=_field(fields, model, nk[].k_loss, "loss"))
-    var words: List[Float64] = [1.0]
-    words.extend(gbdt_config_words(config))
-    words.append(0.0)
-    words.append(0.0)
-    plan.params = words^
+    # A miss: the plan of the model's gbdt image (the door's `gbdt_entry_of`, its resident capability, the CPU
+    # CTR owner's entry where the door would have taken that route), then ONE import.
+    var plan = gbdt_public_plan(model, fields, gbdt_entry_of(table))
+    var pins = gbdt_public_route(plan, text, category_map, table)
     var state = gbdt_member_state(model, fields, context, PythonObject(None), plan, predict_only=True)
-    try:
-        held.keeper = member_held_view_keep(model, table, table, pins, plan, state, views^, List[Float64]())
-    except error:
-        if not member_held_type_ready():
-            var call = MemberCall(plan.route, state)
-            member_free(plan, call)
-        raise error^
+    held.keeper = gbdt_public_keep(model, plan, state, text, category_map, pins, table)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -146,7 +101,7 @@ def _gbdt_hold(model: PythonObject, fields: PythonObject, text: PythonObject, ca
 
 
 def _x_resident(held: MemberHeldView) -> Bool:
-    return (held.plan.route.flags & _ROUTE_RESIDENT) != 0
+    return (held.plan.route.flags & GBDT_ROUTE_RESIDENT) != 0
 
 
 def _gbdt_call(held: MemberHeldView, x: AdmittedX, flags: Int) raises -> MemberCall:
@@ -157,7 +112,7 @@ def _gbdt_call(held: MemberHeldView, x: AdmittedX, flags: Int) raises -> MemberC
     call.flags = flags
     if not x.c_order:
         call.flags |= GB_FLAG_X_COLUMN_MAJOR
-    if (held.plan.route.flags & _ROUTE_CODED) != 0:
+    if (held.plan.route.flags & GBDT_ROUTE_CODED) != 0:
         call.flags |= GB_FLAG_X_CODED
     return call^
 
@@ -178,7 +133,8 @@ def gbdt_predict(model: PythonObject, X: PythonObject, context: PythonObject) ra
     var out = admitted_vector(rows * dim, "<f4", context)
     var call = _gbdt_call(held, x, 0)
     call.dst = MemberMatrix(trees_address(out), rows, dim, MEMBER_F32)
-    _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     if dim == 1:
@@ -215,7 +171,8 @@ def gbdt_predict_proba(model: PythonObject, X: PythonObject, context: PythonObje
     else:
         out = admitted_array(Python.tuple(rows, 2), "<f8", context)
         call.dst = MemberMatrix(trees_address(out), rows, 2, MEMBER_F64)
-    _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
+    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     if multi:
@@ -247,7 +204,8 @@ def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonOb
     var out = admitted_vector(rows, "<i8", context)
     var call = _gbdt_call(held, x, flags)
     call.dst = MemberMatrix(trees_address(out), rows, 1, MEMBER_I64)
-    _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     return out
@@ -292,7 +250,8 @@ def _adapter_binary(model: PythonObject, X: PythonObject, probabilities: Bool, c
     else:
         output = admitted_vector(rows, "<i4", context)
         call.dst = MemberMatrix(trees_address(output), rows, 1, MEMBER_I32)
-    _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, call)
+    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, call)
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     return output
