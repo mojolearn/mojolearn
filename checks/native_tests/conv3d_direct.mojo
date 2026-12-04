@@ -20,7 +20,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN, RN_MAX_RANK
-from autograd.rankn_api import RankNRules
+from autograd.model_blocks import ModelRules  # RankNRules plus the transposed convolutions' rules (the cases 7 to 11)
 from autograd.nn_conv3d import Dhw, rankn_conv3d
 from autograd.nn_conv import nn_conv_transpose3d
 from autograd.rankn_conv_direct import (
@@ -138,7 +138,7 @@ def run_case[E: Exec](mut ex: E, c: _Case, route: Int) raises -> List[Float32]:
     var words = tape.values(ex, y)
     var seed = _data(len(words), 3, 11, 16)
     var st = tape.tensor(ex, seed, tape.rows(y), tape.cols(y))
-    tape.backward_with_rules(ex, y, st, RankNRules())
+    tape.backward_with_rules(ex, y, st, ModelRules())
     for a in range(len(ins)):  # small-loop(at most 3 inputs)
         var gr = tape.gradients(ex, ins[a])
         for i in range(len(gr)):  # small-loop(len(gr): check words)

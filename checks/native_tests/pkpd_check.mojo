@@ -92,7 +92,7 @@ def test_expm_rotation_and_nilpotent() raises:
     require(abs(Float64(e[2]) - sin(1.0)) < 1e-6 and abs(Float64(e[1]) + sin(1.0)) < 1e-6, "sin 1")
     var nil: List[Float32] = [0.0, 0.0, 3.0, 0.0]  # [[0, 3], [0, 0]]
     var en = _expm32(nil, 2)
-    require(en[0] == 1.0 and en[1] == 0.0 and en[2] == 3.0 and en[3] == 1.0, "exp of a nilpotent block is I + N")
+    require(en[0] == 1.0 and en[1] == 0.0 and en[2] == 3.0 and en[3] == 1.0, "exp of a nilpotent block is I + N, got " + String(en[0]) + ", " + String(en[1]) + ", " + String(en[2]) + ", " + String(en[3]))
 
 
 def test_expm_against_float64_taylor() raises:
