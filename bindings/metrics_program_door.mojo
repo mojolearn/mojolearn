@@ -16,6 +16,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from bindings.arena_prog_run import MetricArenaOwner, METRIC_TEMP_BITS, metric_source_word
 from bindings.arena_prog_native_door import (
     metrics_run_plan_entries, metrics_run_plan_slots, metric_route_of, metric_route_entries, MetricRoutePin,
+    MetricInputsPin, metric_inputs_unpack,
 )
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.metrics_keys_unpack import metrics_keys
@@ -223,6 +224,35 @@ def _door_entries(mode: PythonObject, context: PythonObject) raises -> PythonObj
         raise Error(String(entries))
     classical_connect_numpy(prog_context)
     return entries
+
+
+struct MetricEntryPin(Movable):
+    """The UNPACK of a family entry that builds and runs its own program
+    (lane typed-core-L8; core/metrics_reg_entry.mojo): the route of the
+    image `metric_plan_run_from` would run and the program's buffer inputs
+    (addresses, resident slots, owners), held by the door across the entry
+    call."""
+
+    var route: MetricRoutePin
+    var inputs: MetricInputsPin
+
+    def __init__(out self, var route: MetricRoutePin, var inputs: MetricInputsPin):
+        self.route = route^
+        self.inputs = inputs^
+
+
+def metric_entry_open(pins: List[PythonObject], temps: UInt64, src: UInt64, args: PythonObject,
+                      mode: PythonObject, context: PythonObject) raises -> MetricEntryPin:
+    """`metric_plan_run_from`'s UNPACK with no plan: the program context, the
+    door's image (`_door_entries`), its route and the inputs' addresses or
+    resident slots, the same reads in the same order. The entry then builds
+    the plan and runs it (its input count is checked there,
+    bindings/arena_prog_run.mojo `metric_slots_run`)."""
+    var nk = metrics_keys()
+    var prog_context = py_item(context, nk[].k_family_metrics_prog_context)
+    var route = metric_route_of(_door_entries(mode, context))
+    var inputs = metric_inputs_unpack(route.route, pins, List[Int](), temps, src, args, prog_context)
+    return MetricEntryPin(route^, inputs^)
 
 
 def metric_route_open(mode: PythonObject, context: PythonObject) raises -> MetricRoutePin:

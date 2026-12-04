@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The regression metrics' function entry: one Python-free `NativeDescriptorCall`
+for the whole family (docs/plans/PYTHON_OUT_OF_CORE.md, "Functions, models and
+training"; lane typed-core-L8, wave 3, the template of the function form).
+
+Every decision of the public functions mean_squared_error, mean_absolute_error,
+root_mean_squared_error, r2_score (its options form), mean_squared_log_error,
+root_mean_squared_log_error, mean_absolute_percentage_error,
+mean_pinball_loss, median_absolute_error, max_error, explained_variance_score,
+mean_tweedie_deviance, mean_poisson_deviance, mean_gamma_deviance,
+d2_tweedie_score, d2_pinball_score, d2_absolute_error_score and
+regression_report runs here or in the RUN functions this calls
+(bindings/metrics_reg_run.mojo `reg_metric_request_run`, `reg_report_run`):
+the value refusals, the multioutput rule, the not-defined answer, the program
+and its run on the x_metrics image's program entry. The Python adapter
+(bindings/metrics_reg_door.mojo) is UNPACK -> `entry_ref_call` -> PACK.
+
+THE OPERATION WORD: the metric code (`REG_*` of bindings/metrics_reg_run.mojo,
+0 .. METRICS_REG_OPERATION_COUNT - 1), plus `METRICS_REG_OP_ADMITTED` when the
+caller's UNPACK already ran the value refusals through the same functions
+(`reg_check_*`), at its own points of the argument order; then none runs
+twice. An outside caller leaves the bit clear and every refusal runs here.
+
+THE REQUEST (all words borrowed until return; the caller keeps the buffers):
+  addresses (METRICS_REG_ADDRESSES):
+    0 y_true   n x d float32, row-major (0 when its slot word is a slot)
+    1 y_pred   n x d float32
+    2 sample weights, n float32 (0: none)
+    3 custom multioutput weights, d binary64 (0: none; mo REG_MO_CUSTOM)
+    4 values out: binary64, capacity in ints[5]
+    5 the x_metrics program entry: the address of a `NativeDescriptorCall`
+      (the caller resolved the image: its tier, vendor and route)
+    6 the shown power, UTF-8 bytes (0: none; the Tweedie domain words)
+  ints (METRICS_REG_INTS):
+    0 n, 1 d, 2 mo (REG_MO_*), 3 flags (METRICS_REG_FLAG_*), 4 shown length,
+    5 values capacity, 6 7 8 resident store slots of y, p, w (-1: host)
+  floats (METRICS_REG_FLOATS): 0 the alpha or the power (with FLAG_PARAM)
+THE RESULT: the result word is the warning word (1: the door's "not
+well-defined with less than two samples" NaN and warning). The values out:
+one binary64 (d with 'raw_values'); regression_report three such results
+(mse, mae, r2). A refusal is the native error sink's text, the public words.
+"""
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from bindings.arena_prog_run import MetricRoute
+from bindings.metrics_reg_run import (
+    reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM,
+)
+
+comptime METRICS_REG_ABI = "mojolearn.metrics.regression.v1"
+#: The metric codes REG_R2 (0) .. REG_REPORT (17).
+comptime METRICS_REG_OPERATION_COUNT = 18
+#: Bit 20 of the operation word: the caller admitted the values.
+comptime METRICS_REG_OP_ADMITTED = 1048576
+comptime METRICS_REG_ADDRESSES = 7
+comptime METRICS_REG_INTS = 9
+comptime METRICS_REG_FLOATS = 1
+comptime METRICS_REG_FLAG_FORCE_FINITE = 1
+comptime METRICS_REG_FLAG_PARAM = 2
+comptime METRICS_REG_FLAG_RANGES = 4
+comptime METRICS_REG_FLAG_OUTPUT_RANGES = 8
+comptime METRICS_REG_FLAG_STORE = 16
+
+#: The operation list a later tool reads to generate adapters (one row per
+#: operation: code, public name, the parameter the float word carries).
+comptime METRICS_REG_OPERATIONS = "0 r2_score -;1 mean_squared_error -;2 mean_absolute_error -;3 root_mean_squared_error -;4 mean_squared_log_error -;5 root_mean_squared_log_error -;6 mean_absolute_percentage_error -;7 median_absolute_error -;8 explained_variance_score -;9 max_error -;10 mean_poisson_deviance -;11 mean_gamma_deviance -;12 d2_absolute_error_score -;13 mean_pinball_loss alpha;14 mean_tweedie_deviance power;15 d2_tweedie_score power;16 d2_pinball_score alpha;17 regression_report -"
+
+
+def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != METRICS_REG_ADDRESSES or np != METRICS_REG_INTS or nf != METRICS_REG_FLOATS
+                or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: metrics regression entry: the request layout differs")
+        var admitted = operation >= METRICS_REG_OP_ADMITTED
+        var metric = operation - METRICS_REG_OP_ADMITTED if admitted else operation
+        if metric < 0 or metric >= METRICS_REG_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown regression metric " + String(metric))
+        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+        var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+        var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
+        var n = q[0]
+        var d = q[1]
+        var mo = q[2]
+        var flags = q[3]
+        var capacity = q[5]
+        if n < 0 or d < 1 or not a[4] or not a[5]:
+            raise Error("RuntimeError: metrics regression entry: the request layout differs")
+        var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[5])[0]
+        var route = MetricRoute(program, (flags & METRICS_REG_FLAG_RANGES) != 0,
+                                (flags & METRICS_REG_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_REG_FLAG_STORE) != 0)
+        # The custom weights, read once (the door read them once at UNPACK).
+        var custom = List[Float64]()
+        if mo == REG_MO_CUSTOM and a[3]:
+            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])
+            custom = List[Float64](capacity=d)
+            for i in range(d):  # driver-loop: over the metric's outputs
+                custom.append(src[i])
+        # The resident slots: empty (no allocation) unless one is given.
+        var inputs = 3 if a[2] else 2
+        var slots = List[Int]()
+        if q[6] >= 0 or q[7] >= 0 or (inputs == 3 and q[8] >= 0):
+            slots = List[Int](capacity=inputs)
+            for i in range(inputs):  # driver-loop: over the program's buffer inputs
+                slots.append(q[6 + i])
+        var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[4])
+        var warn = 0
+        var force_finite = (flags & METRICS_REG_FLAG_FORCE_FINITE) != 0
+        if metric == REG_REPORT:
+            var values = List[Float64]()
+            reg_report_run(route, a[0], a[1], n, d, a[2], mo, custom^, force_finite, admitted, slots, values, warn)
+            if len(values) > capacity:
+                raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
+            for i in range(len(values)):  # driver-loop: over the report's result words
+                out[i] = values[i]
+        else:
+            var shown = String("")
+            if a[6] and q[4] > 0:
+                var bytes = List[UInt8](capacity=q[4])
+                var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[6])
+                for i in range(q[4]):  # driver-loop: over the shown power's bytes
+                    bytes.append(src[i])
+                shown = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+            var per_output = List[Float64]()
+            var value = reg_metric_request_run(route, metric, a[0], a[1], n, d, a[2], mo, custom^, force_finite,
+                f[0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn)
+            if len(per_output) > 0:
+                if len(per_output) > capacity:
+                    raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
+                for i in range(len(per_output)):  # driver-loop: over the metric's outputs
+                    out[i] = per_output[i]
+            else:
+                if capacity < 1:
+                    raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
+                out[0] = value
+        _ = program
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = warn
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
