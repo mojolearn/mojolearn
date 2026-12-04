@@ -334,7 +334,8 @@ def prep_import_vector(plan: MemberPlan, mut call: MemberCall, source: PythonObj
 def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, serving: Bool = False,
     standardize: Bool = True) raises -> Int:
     # QuantileTransformer / PowerTransformer: the attributes the stateless door's transform reads (the boundary's
-    # `_fitted_state` branches for these two kinds). `serving` (the public adapter's transform miss; lane pyout-w4h-L6):
+    # `_fitted_state` branches for these two kinds). `serving` (the public adapter's transform miss; lane pyout-w4h-L6;
+    # QuantileTransformer's quantiles_ not imported, lane pyout-w4i-L6):
     # PowerTransformer's vectors are imported as the door's `_power_apply` read them: lambdas_ always, _mean / _scale
     # when `standardize` (the caller's current word), _pt_anchor / _pt_anchor_kind when _pt_anchor is set (READ);
     # the others UNREAD (an empty block where unusable, the member refuses standardize on a state without them).
@@ -348,15 +349,19 @@ def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan:
             var nq = Int(scalars[1])
             prep_import_vector(plan, call, fields["_q"], PREP_BLOCK_CENTER, nq * d, context)
             prep_import_vector(plan, call, fields["references_"], PREP_BLOCK_SCALE, nq, context)
-            # quantiles_ is (n_quantiles_, features): read as a C-order float32 matrix.
-            var quantiles = scaler_input(fields["quantiles_"], 2, True, context)
-            if Int(py=quantiles.size) != nq * d:
-                raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
-            call.block = PREP_BLOCK_EXTRA
-            call.flags = 0
-            call.x = MemberMatrix(Int(py=classical_address(quantiles)), 1, nq * d)
-            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-            _ = quantiles
+            # quantiles_ is (n_quantiles_, features): read as a C-order float32 matrix. A serving import (the public
+            # adapter's transform miss; lane pyout-w4i-L6) skips it: the door's transform never read quantiles_, the
+            # member's transforms never read the block, and the adapter's miss PACK leaves the field as it was (the
+            # state's EXTRA block stays empty).
+            if not serving:
+                var quantiles = scaler_input(fields["quantiles_"], 2, True, context)
+                if Int(py=quantiles.size) != nq * d:
+                    raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
+                call.block = PREP_BLOCK_EXTRA
+                call.flags = 0
+                call.x = MemberMatrix(Int(py=classical_address(quantiles)), 1, nq * d)
+                _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+                _ = quantiles
         else:
             if not serving:
                 prep_import_vector(plan, call, fields["lambdas_"], PREP_BLOCK_EXTRA, d, context)

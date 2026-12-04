@@ -2912,8 +2912,10 @@ def _import(slot: _Slot, call: _Call) raises:
         complete = complete and nout >= 0 and len(slot[].scale) == nout + 1 and len(slot[].center) >= 1
     elif kind == PREP_KIND_QUANTILE:
         var nq = Int(slot[].scalars[1])
+        # quantiles_ (extra) is never read by a transform: a serving import leaves it empty (lane pyout-w4i-L6;
+        # the old door's transform accepted any quantiles_).
         complete = (complete and nq >= 1 and len(slot[].center) == nq * d and len(slot[].scale) == nq
-                    and len(slot[].extra) == nq * d)
+                    and (len(slot[].extra) == nq * d or len(slot[].extra) == 0))
     elif kind == PREP_KIND_IMPUTER:
         # statistics_ (center) is never read by the transform: a serving import of an unusable one is an empty
         # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_).
