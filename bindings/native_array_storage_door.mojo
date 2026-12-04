@@ -222,6 +222,27 @@ def native_array_unfilled(code: String, count: Int) raises -> PythonObject:
     return result
 
 
+def native_array_keep_prefix(store: PythonObject, count: Int) -> Bool:
+    """Cut `store` (an array.array `native_array_unfilled` made, never
+    exported) to its first `count` items WITHOUT touching its block: ob_size
+    only, `allocated` and the block unchanged (the state CPython's own
+    array_resize leaves for a cut of under 16 items). True when done; False
+    when the block words are not proven writable in this process (the caller
+    cuts with CPython's slice deletion). The proof is the one `native_array_unfilled`
+    resolved when it made `store`: read from the cache, no seed, no probe.
+    (lane typed-core-L8 wave 4e: a sized output's cut that never reallocates,
+    so never copies its kept items.)"""
+    var g = CPYTHON_LAYOUT_MODE.get_or_create_ptr()
+    if g[].arrays != 1:
+        return False
+    var words = _array_words(store)
+    if count < 0 or count > words[_ARRAY_WORD_SIZE] or words[_ARRAY_WORD_ALLOCATED] < count:
+        return False
+    words[_ARRAY_WORD_SIZE] = count
+    _ = store  # retain the owner while its words are written
+    return True
+
+
 def native_scratch_bytes(nbytes: Int) raises -> PythonObject:
     # 0.8.66 regression C3 (gbdt-rank-pairlogit fit 1.24x, +405 ms on
     # istella): an UNINITIALIZED private byte store (a bytearray made by
