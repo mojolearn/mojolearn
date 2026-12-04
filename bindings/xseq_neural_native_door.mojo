@@ -15,7 +15,6 @@ straight into the flat parameter block the entry trains (the old per-layer
 arrays were packed into it, then unpacked out of it), and a classifier's
 predicted codes become labels in this same call.
 """
-from sequence.mlp_progress import MLPProgress, MLP_PROGRESS_WORDS
 from bindings.neural_labels_native_unpack import neural_encode_labels, neural_decode_labels
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
@@ -56,14 +55,14 @@ from sequence.fit_loop_words import fit_loop_words
 from bindings.fit_loop_pack import fit_loop_pack
 from sequence.xseq_neural_run import (
     XseqNeuralEntry, XseqOptimizer, XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,
-    xseq_run_mlp_check_order, xseq_run_as_f32_check, xseq_run_uniform, xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min,
+    xseq_run_as_f32_check, xseq_run_uniform, xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min,
     xseq_run_opt_sgd, xseq_run_opt_adam, xseq_run_opt_nadam, xseq_run_opt_lion, xseq_run_opt_rmsprop,
     xseq_run_opt_adagrad, xseq_run_rnn_cell, xseq_run_rnn_gates, xseq_run_rnn_rank_check, xseq_run_rnn_dims_check,
     xseq_run_rnn_param_count, xseq_run_rnn_bound, xseq_run_rnn_schedule, xseq_run_rnn_fit, xseq_run_rnn_layout,
     xseq_run_rnn_predict, xseq_run_mlp_scalars_check, xseq_run_mlp_hidden_check, xseq_run_mlp_out_name,
-    xseq_run_mlp_sizes, xseq_run_mlp_param_count, xseq_run_mlp_glorot, xseq_run_mlp_fit, xseq_run_copy_f32,
+    xseq_run_copy_f32,
     xseq_run_mlp_layers_check, xseq_run_mlp_layer_check, xseq_run_mlp_pack, xseq_run_mlp_output_check,
-    xseq_run_mlp_predict, XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options,
+    XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options,
     xseq_run_rnn_predict_options, xseq_run_rnn_layout_dirs, xseq_run_rnn_fit_stream, xseq_run_balanced_class_weights, xseq_run_remap_codes,
     xseq_run_step_weights, xseq_run_lengths_check, xseq_run_class_counts, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE,
     RNN_REVIEW_SABOTAGE_LENGTHS_HOST, RNN_REVIEW_SABOTAGE_PADDING_DEVICE, RNN_REVIEW_SABOTAGE_PADDING_HOST,
@@ -71,8 +70,7 @@ from sequence.xseq_neural_run import (
 from bindings.class_weight_boundary_unpack import class_weight_dictionary_values
 from core.class_weight_plan import class_weight_plan
 from bindings.xseq_keys_unpack import (
-    xseq_keys, XSEQ_OPN_RNN_FIT, XSEQ_OPN_RNN_HIDDEN_SEQUENCE, XSEQ_OPN_RNN_PREDICT_PROBA, XSEQ_OPN_MLP_FIT,
-    XSEQ_OPN_MLP_PREDICT_PROBA,
+    xseq_keys, XSEQ_OPN_RNN_FIT, XSEQ_OPN_RNN_HIDDEN_SEQUENCE, XSEQ_OPN_RNN_PREDICT_PROBA,
 )
 from bindings.py_balanced import py_item
 
@@ -266,7 +264,6 @@ def _buffer_address(value: PythonObject) raises -> PythonObject:
 # (`params_.shape = ...`), and an array made writeable, edited and made
 # read-only again between two predicts.
 
-comptime _MLP_PACKED_SLOT = "xseq_mlp_packed_v1"
 comptime _RNN_PARAMS_SLOT = "xseq_rnn_params_v1"
 
 
@@ -1598,187 +1595,10 @@ def _mlp_layer_copy(params: PythonObject, offset: Int, shape: PythonObject, coun
     return out
 
 
-def _mlp_checkpoint_vector(value: PythonObject, dtype: PythonObject, context: PythonObject) raises -> PythonObject:
-    """Pin the checkpoint's original words. Optimizer state always has a one-dimensional native layout."""
-    var nk = xseq_keys()
-    var ndarray = py_item(context, nk[].k_xseq_ndarray)
-    if py_type(value) is not ndarray:
-        raise Error("TypeError: MLP optimizer checkpoint vectors must be native ndarrays")
-    var view = py_call(ndarray.view, value)
-    if (Int(py=view.ndim) != 1 or not Bool(py=view.dtype == dtype)
-            or not Bool(py=view.flags.c_contiguous) or not Bool(py=view.flags.aligned)):
-        raise Error("ValueError: invalid MLP optimizer checkpoint vector layout")
-    return view
-
-
-def _mlp_fit(model: PythonObject, fields: PythonObject, x_source: PythonObject, target: PythonObject,
-             out_act: Int, n_out: Int, partial: Bool, context: PythonObject) raises -> PythonObject:
-    """`_BaseMLP._fit(X, Y, out_act, n_out)`; `n_out` 0 is None (a float
-    target of `target.shape[1]` columns)."""
-    var b = native_loaded_module("builtins")
-    _mlp_check(fields, context)
-    var x = xseq_as_f32_c(x_source, 2, "X", context)
-    var rows = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var o = Int(py=target.shape[1]) if n_out == 0 else n_out
-    var hidden = _mlp_hidden(fields, context)
-    var sizes = xseq_run_mlp_sizes(d, hidden, o)
-    var nk = xseq_keys()
-    if rows == 0 or d == 0 or o == 0 or Int(py=target.shape[0]) != rows:
-        raise Error("ValueError: X and y must have the same nonzero sample count and nonempty feature/output axes")
-    var route = xseq_route(model, fields, context)
-    var total = xseq_run_mlp_param_count(sizes)
-    var activation = Int(py=py_item(context, nk[].k_xseq_mlp_activations)[py_item(fields, nk[].k_activation)])
-    var solver = Int(py=py_item(context, nk[].k_xseq_mlp_solvers)[py_item(fields, nk[].k_solver)])
-    var shuffle = xseq_truth(py_item(fields, nk[].k_shuffle))
-    var moments_count = total * (2 if solver == 0 else 1)
-    var moments = xseq_zeros(Python.tuple(moments_count), context)
-    var progress_words = xseq_zeros_i64(Python.tuple(MLP_PROGRESS_WORDS), context)
-    var progress = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=Int(py=xseq_addr(progress_words)))
-    var order = PythonObject(None)
-    if route.mode == 0 and shuffle:
-        order = xseq_zeros(Python.tuple(rows), context)
-    var old_moments = PythonObject(None)
-    var old_order = PythonObject(None)
-    var params: PythonObject
-    var seed: Int
-    var py = Python()
-    var continuing = partial and py_contains(fields, nk[].k_coefs_)
-    if continuing:
-        var kept = _field(fields, "_optimizer_state_", PythonObject(None))
-        if kept is None:
-            raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
-        if py_type(kept) is not b.tuple or len(kept) != 6:
-            raise Error("ValueError: invalid MLP optimizer checkpoint")
-        if py_type(kept[3]) is not b.int or py_type(kept[4]) is not b.int or py_type(kept[5]) is not b.int:
-            raise Error("TypeError: MLP optimizer checkpoint tags must be exact integers")
-        if Int(py=kept[3]) != solver or Int(py=kept[4]) != activation or Int(py=kept[5]) != route.mode:
-            raise Error("ValueError: partial_fit requires the same solver, activation and numerical mode")
-        var packed = _mlp_pack(py_item(fields, nk[].k_coefs_), py_item(fields, nk[].k_intercepts_), d, context)
-        if len(packed[1]) != len(hidden) or Int(py=packed[3]) != o:
-            raise Error("ValueError: partial_fit requires the same layer sizes and output width")
-        for l in range(len(hidden)):  # driver-loop: over hidden layer widths
-            if Int(py=packed[1][l]) != hidden[l]:
-                raise Error("ValueError: partial_fit requires the same hidden layer sizes")
-        params = packed[0]
-        old_moments = _mlp_checkpoint_vector(kept[0], moments.dtype, context)
-        var old_progress = _mlp_checkpoint_vector(kept[1], progress_words.dtype, context)
-        if Int(py=old_moments.size) != moments_count or Int(py=old_progress.size) != MLP_PROGRESS_WORDS:
-            raise Error("ValueError: invalid MLP optimizer checkpoint vector length")
-        var old_progress_ptr = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=Int(py=xseq_addr(old_progress)))
-        progress[] = old_progress_ptr[]
-        _ = old_progress^  # keep the checkpoint array alive past the pointer read
-        progress[].check_resume(rows, Int(py=py_item(fields, nk[].k_n_iter_)), Int(py=py_item(fields, nk[].k_t_)),
-                                len(py_item(fields, nk[].k_loss_curve_)))
-        seed = Int(progress[].seed)
-        if order is not None and kept[2] is not None:
-            var previous = _mlp_checkpoint_vector(kept[2], moments.dtype, context)
-            if Int(py=previous.size) == rows:
-                xseq_run_mlp_check_order(Int(py=xseq_addr(previous)), rows)
-                old_order = previous
-    else:
-        var stream = XseqStream(py_get(fields, nk[].k_random_state), context)
-        params = xseq_zeros(Python.tuple(total), context)
-        var base = Int(py=xseq_addr(params))
-        var logistic = _eq(py_item(fields, nk[].k_activation), "logistic")
-        var output_provider = xseq_neural_provider(route.output)
-        var output_entry = _entry(output_provider)
-        with GILReleased(py):
-            stream.offset = xseq_run_mlp_glorot(output_entry, base, sizes, logistic, stream.seed, stream.offset)
-        _ = output_provider
-        seed = Int(stream.child_seed() % UInt64(2147483647))
-        progress[] = MLPProgress(0, 0, 0, Int64(seed), UInt64(seed), 0, 1, 1, 0)
-    var batch: Int
-    var requested = py_item(fields, nk[].k_batch_size)
-    if _eq(requested, "auto"):
-        batch = min(200, rows)
-    else:
-        var clipped = py_call(b.max, PythonObject(1), py_call(b.min, requested, PythonObject(rows)))
-        batch = xseq_int(clipped)
-    var max_iter = 1 if partial else xseq_int(py_item(fields, nk[].k_max_iter))
-    var curve = xseq_zeros(Python.tuple(max_iter), context)
-    var loss_code = 0 if n_out == 0 else (1 if o == 1 else 2)
-    var rate_code = Int(py=py_item(context, nk[].k_xseq_mlp_rates)[py_item(fields, nk[].k_learning_rate)])
-    var nesterov = xseq_truth(py_item(fields, nk[].k_nesterovs_momentum))
-    var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, rate_code, nesterov, batch,
-                                    max_iter, shuffle, seed, xseq_int(py_item(fields, nk[].k_n_iter_no_change)), hidden.copy(), n_out)
-    var fp: List[Float64] = [_opt_real(py_item(fields, nk[].k_learning_rate_init)), _opt_real(py_item(fields, nk[].k_beta_1)),
-                             _opt_real(py_item(fields, nk[].k_beta_2)), _opt_real(py_item(fields, nk[].k_epsilon)), _opt_real(py_item(fields, nk[].k_momentum)),
-                             _opt_real(py_item(fields, nk[].k_power_t)), _opt_real(py_item(fields, nk[].k_alpha)), _opt_real(py_item(fields, nk[].k_tol))]
-    var addresses: List[Int] = [Int(py=xseq_addr(x)), Int(py=xseq_addr(target)), Int(py=xseq_addr(params)), Int(py=xseq_addr(curve))]
-    var provider = xseq_neural_provider(route.entries)
-    var entry = _entry(provider)
-    var n_iter = 0
-    # the fit loop's record (`fit_loop_`): the trainer writes these words once, after its loop
-    var loop_words = fit_loop_words()
-    var loop_address = Int(loop_words.unsafe_ptr())
-    var progress_addr = Int(py=xseq_addr(progress_words))
-    var previous_moments = 0 if old_moments is None else Int(py=xseq_addr(old_moments))
-    var next_moments = Int(py=xseq_addr(moments))
-    var previous_order = 0 if old_order is None else Int(py=xseq_addr(old_order))
-    var next_order = 0 if order is None else Int(py=xseq_addr(order))
-    with GILReleased(py):
-        n_iter = xseq_run_mlp_fit(entry, request, fp, addresses[0], addresses[1], addresses[2], addresses[3],
-                                  loop_address, progress_addr, previous_moments, next_moments, previous_order, next_order)
-    _ = old_order
-    _ = old_moments
-    _ = provider
-    _ = target
-    _ = params  # keep the Python object alive through the native call above
-    _ = x  # keep the Python object alive through the native call above
-    _ = curve  # keep the Python object alive through the native call above
-    _ = x^
-    # the fitted weights, one array per layer
-    var coefs = Python.list()
-    var intercepts = Python.list()
-    var offset = 0
-    for l in range(len(sizes) - 1):  # driver-loop: over network layers
-        var fi = sizes[l]
-        var fo = sizes[l + 1]
-        # p3-cnn-sequence-tsa: published read-only (see `_xseq_params_frozen`)
-        _ = py_call(_method(coefs, "append"),
-                    xseq_readonly_view(_mlp_layer_copy(params, offset, Python.tuple(fi, fo), fi * fo, context)))
-        offset += fi * fo
-        _ = py_call(_method(intercepts, "append"),
-                    xseq_readonly_view(_mlp_layer_copy(params, offset, Python.tuple(fo), fo, context)))
-        offset += fo
-    var losses = xseq_curve_list(curve, n_iter)
-    var last_loss = losses[n_iter - 1]
-    if continuing:
-        losses = py_item(fields, nk[].k_loss_curve_)
-    var best_entry_owner = xseq_neural_provider(route.output)
-    var best_entry = _entry(best_entry_owner)
-    var curve_address = Int(py=xseq_addr(curve))
-    var best: Float64
-    with GILReleased(py):
-        best = xseq_run_curve_min(best_entry, curve_address, n_iter)
-    _ = best_entry_owner
-    _ = curve^  # the curve array outlives the native read of curve_address
-    if continuing:
-        var prior_best = xseq_float(py_item(fields, nk[].k_best_loss_))
-        best = best if best < prior_best else prior_best
-    var checkpoint = Python.tuple(xseq_readonly_view(moments), xseq_readonly_view(progress_words),
-                                  xseq_readonly_view(order) if order is not None else order, solver, activation, route.mode)
-    var mods = NativeModules()
-    prepared_drop(mods, _MLP_PACKED_SLOT, model)
-    py_setitem(fields, nk[].k_n_outputs_, o)
-    py_setitem(fields, nk[].k_n_layers_, len(sizes))
-    py_setitem(fields, nk[].k_out_activation_, PythonObject(xseq_run_mlp_out_name(out_act)))
-    py_setitem(fields, nk[].k_n_features_in_, d)
-    py_setitem(fields, nk[].k_coefs_, coefs)
-    py_setitem(fields, nk[].k_intercepts_, intercepts)
-    py_setitem(fields, nk[].k_n_iter_, Int(progress[].epochs))
-    py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop_words))
-    if continuing:
-        _ = py_call(b.list.append, losses, last_loss)
-    py_setitem(fields, nk[].k_loss_curve_, losses)
-    py_setitem(fields, nk[].k_loss_, last_loss)
-    py_setitem(fields, nk[].k_best_loss_, best)
-    py_setitem(fields, nk[].k_t_, Int(progress[].samples))
-    _ = progress_words^  # progress points into this array
-    py_setitem(fields, PythonObject("_optimizer_state_"), checkpoint)
-    _ = route.owner
-    return model
+# TOMBSTONE (not an experiment): the public MLP fit / partial_fit / predict door (`_mlp_checkpoint_vector`,
+# `_mlp_fit`, `_mlp_forward`, `xseq_mlp`, the `xseq_mlp_packed_v1` record) moved to the MLP member and its
+# public door, providers/python/member_mlp_boundary_door.mojo (lane typed-core-L7, wave 4c); the old code is
+# recoverable at the parent of that commit.
 
 
 def _mlp_pack(coefs: PythonObject, intercepts: PythonObject, columns: Int,
@@ -1820,152 +1640,3 @@ def _mlp_pack(coefs: PythonObject, intercepts: PythonObject, columns: Int,
     _ = biases_kept  # keep the admitted layers alive through the native copies above
     _ = params  # keep the Python object alive through the native copies above
     return Python.tuple(params, hidden, columns, input_width)
-
-
-def _mlp_forward(model: PythonObject, fields: PythonObject, source: PythonObject, proba2: Bool,
-                 context: PythonObject) raises -> PythonObject:
-    """`_BaseMLP._forward(X, proba2)`."""
-    var bt = builtin_types()
-    var x = xseq_as_f32_c(source, 2, "X", context)
-    var x_shape = x.shape
-    var rows = Int(py=x_shape[0])
-    var columns = Int(py=x_shape[1])
-    var nk = xseq_keys()
-    if not Bool(py=PythonObject(columns) == py_item(fields, nk[].k_n_features_in_)):
-        raise Error("X has " + String(columns) + " features, the model was fitted on "
-                    + String(py=py_call(bt[].t_str, py_item(fields, nk[].k_n_features_in_))))
-    var coefs = py_item(fields, nk[].k_coefs_)
-    var intercepts = py_item(fields, nk[].k_intercepts_)
-    # The packed fitted block, kept per model while `coefs_` and
-    # `intercepts_` hold the same arrays (see "fitted-weight records" above).
-    # A record packed for another input width is not reused: the full path
-    # then raises the layout refusal as before.
-    var mods = NativeModules()
-    var packed = _record_get(mods, _MLP_PACKED_SLOT, model, coefs, intercepts)
-    if packed is not None and Int(py=packed[3]) != columns:
-        packed = PythonObject(None)
-    # a packed copy is valid while the fitted arrays stay read-only (p3-cnn-sequence-tsa)
-    if packed is not None and _xseq_params_frozen(coefs, intercepts, False, context) == 0:
-        prepared_drop(mods, _MLP_PACKED_SLOT, model)
-        packed = PythonObject(None)
-    var operands: PythonObject
-    var token = 0
-    if packed is not None:
-        operands = Python.tuple(packed[1], packed[2], packed[3], packed[4])
-        token = Int(py=packed[5])
-    else:
-        operands = _mlp_pack(coefs, intercepts, columns, context)
-        var stamp = _xseq_params_frozen(coefs, intercepts, True, context)
-        token = _record_put_token(mods, _MLP_PACKED_SLOT, model, coefs, intercepts, operands, stamp)
-    var params = operands[0]
-    var hidden_widths = operands[1]
-    var input_width = Int(py=operands[3])
-    var hidden = List[Int]()
-    for i in range(len(hidden_widths)):  # driver-loop: over hidden layer widths
-        hidden.append(Int(py=hidden_widths[i]))
-    var n_outputs = Int(py=py_item(fields, nk[].k_n_outputs_))
-    xseq_run_mlp_output_check(input_width, n_outputs)
-    var width = 2 if proba2 else n_outputs
-    var out = xseq_zeros(Python.tuple(rows, width), context)
-    var out_act = Int(py=py_item(context, nk[].k_xseq_mlp_outputs)[py_item(fields, nk[].k_out_activation_)])
-    var activation = Int(py=py_item(context, nk[].k_xseq_mlp_activations)[py_item(fields, nk[].k_activation)])
-    var route = xseq_route(model, fields, context)
-    var request = XseqMlpPredictRequest(rows, columns, n_outputs, activation, out_act, hidden^, proba2, width,
-                                        Int(py=params.size), Int(model._obj_ptr), token)
-    var addresses: List[Int] = [Int(py=xseq_addr(x)), Int(py=xseq_addr(params)), Int(py=xseq_addr(out))]
-    var provider = xseq_neural_provider(route.entries)
-    var entry = _entry(provider)
-    var py = Python()
-    with GILReleased(py):
-        xseq_run_mlp_predict(entry, request, addresses[0], addresses[1], addresses[2])
-    _ = provider
-    _ = params  # keep the Python object alive through the native call above
-    _ = out  # keep the Python object alive through the native call above
-    _ = x  # keep the Python object alive through the native call above
-    _ = x^
-    _ = params^
-    _ = route.owner  # the route's images stay loaded through the call above
-    return out
-
-
-def xseq_mlp(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    # bw2-sequence (2026-11-20): the xseq code, as `xseq_rnn`.
-    var fields = py_fields(model)
-    var classifier = String(py=_attr(py_type(model), "_estimator_type")) == "classifier"
-    var nk = xseq_keys()
-    if operation == XSEQ_OPN_MLP_FIT:
-        var partial = len(args) == 3
-        if not classifier:
-            var y = xseq_as_f32_c(args[1], 0, "y", context)
-            var rank = Int(py=y.ndim)
-            if rank != 1 and rank != 2:
-                raise Error("ValueError: MLPRegressor requires one- or two-dimensional targets")
-            if Int(py=y.shape[0]) == 0:
-                raise Error("ValueError: y must contain at least one sample")
-            var target = xseq_reshape(y, Python.tuple(Int(py=y.shape[0]), -1))
-            var fitted = _mlp_fit(model, fields, args[0], target, 0, 0, partial, context)
-            py_setitem(fields, nk[].k__y_1d, rank == 1)
-            return fitted
-        var rank = 1
-        try:
-            rank = Int(py=xseq_input(args[1], context).ndim)
-        except:
-            rank = 1  # str labels: the flat list the label input step reads
-        if rank != 1:
-            raise Error("NotImplementedError: multilabel targets are not implemented")
-        var label_route = xseq_route(model, fields, context)
-        var classes: PythonObject
-        var codes: PythonObject
-        if partial:
-            var continuing = py_contains(fields, nk[].k_classes_)
-            if not continuing and args[2] is None:
-                raise Error("ValueError: classes must be provided on the first MLPClassifier.partial_fit call")
-            if args[2] is not None:
-                classes = xseq_labels(args[2], label_route.entries, context)[0]
-                if continuing:
-                    var fitted_classes = py_item(fields, nk[].k_classes_)
-                    if not Bool(py=_class_keys(classes, context) == _class_keys(fitted_classes, context)):
-                        raise Error("ValueError: classes must match the first partial_fit call")
-                    classes = fitted_classes
-            else:
-                classes = py_item(fields, nk[].k_classes_)
-            codes = _codes_against[DType.int32](classes, args[1], label_route, len(args[1]), 1, PythonObject(None), context)
-        else:
-            var encoded = xseq_labels(args[1], label_route.entries, context)
-            classes = encoded[0]
-            codes = encoded[1]
-        var k = len(classes)
-        if k < 2:
-            raise Error("ValueError: MLPClassifier needs at least two classes")
-        var fitted = _mlp_fit(model, fields, args[0], codes, 1 if k == 2 else 4, 1 if k == 2 else k, partial, context)
-        py_setitem(fields, nk[].k_classes_, classes)
-        py_setitem(fields, nk[].k__LOSS_CODE, 1 if k == 2 else 2)
-        _ = label_route.owner
-        return fitted
-    if operation == XSEQ_OPN_MLP_PREDICT_PROBA:
-        return _mlp_forward(model, fields, args[0], Int(py=py_item(fields, nk[].k_n_outputs_)) == 1, context)
-    var out = _mlp_forward(model, fields, args[0], False, context)
-    var rows = Int(py=out.shape[0])
-    if not classifier:
-        if xseq_truth(py_get(fields, nk[].k__y_1d, PythonObject(False))):
-            return xseq_reshape(out, Python.tuple(rows))
-        return out
-    # The output helpers run on the image of the estimator's route (a hit:
-    # the forward above resolved it).
-    var route = xseq_route(model, fields, context)
-    if Int(py=out.shape[1]) == 1:
-        # p > 0.5 per row (`threshold_labels_i64`; NaN takes class 0)
-        var codes = sequential_array(Python.tuple(rows), py_item(context, nk[].k_int64), context)
-        if rows:
-            var scores_address = Int(py=xseq_addr(out))
-            var codes_address = Int(py=xseq_addr(codes))
-            var provider = xseq_neural_provider(route.output)
-            var entry = _entry(provider)
-            var py = Python()
-            with GILReleased(py):
-                xseq_run_threshold(entry, scores_address, codes_address, rows)
-            _ = provider
-            _ = out  # keep the Python object alive through the native call above
-            _ = codes  # keep the Python object alive through the native call above
-        return xseq_take(xseq_public_labels(fields, context), codes, context)
-    return xseq_take(xseq_public_labels(fields, context), xseq_argmax(out, rows, Int(py=out.shape[1]), route.output, context), context)
