@@ -3065,7 +3065,7 @@ def compare_documents(a, b, label_a="A", label_b="B", commitment_a=None, commitm
     a list of lanes. A second idea of what the lane set is, in a second code
     path, is how one afternoon produced four different lane totals. Where a
     lane list IS needed it is read from the registry by import, the same way
-    `tools/lane_select.py` and `tools/verification_matrix.py` read it.
+    `tools/lane_select.py` and `tools/verify_surface_index.py` read it.
 
     A COMPARER'S ONE FAILURE MODE IS AGREEING TOO EASILY, so every way of
     "matching" without two machines having computed the same bits is broken

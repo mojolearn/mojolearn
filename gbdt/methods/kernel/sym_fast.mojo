@@ -5,7 +5,7 @@ Every switch is `GLOBAL_NUMERIC_MODE == NUMERIC_FAST and
 has_apple_gpu_accelerator()` AND its own `-D MOJOLEARN_SYM_<NAME>` define,
 so IDENTICAL (and FAST on any other vendor, and FAST on Apple without the
 define) compiles main's code unchanged. Profile and mechanisms:
-docs/apple-fast/notes/sym-hist.md, docs/apple-fast/ab/sym-hist.md.
+docs/apple-fast/notes/sym-hist.md@d1c4050591, docs/apple-fast/ab/sym-hist.md@d1c4050591.
 """
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU

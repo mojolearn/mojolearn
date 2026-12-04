@@ -70,8 +70,7 @@ prediction hashes match produced BYTE-IDENTICAL predictions — the
 statement the bit-identity claim is made of, embedded in the same JSON as
 the timing. The hash runs after both timed phases, so it cannot perturb a
 number. Uses: (1) run-to-run determinism is visible in the results
-themselves (verified at patch time: two independent processes, year pair,
-both arms' hashes identical); (2) the cross-vendor E1 check is `diff` on
+themselves; (2) the cross-vendor E1 check is `diff` on
 this field between a Metal JSON and a CUDA/HIP JSON; (3) a changed hash
 under an allegedly FAST-inert code change is a regression caught for free.
 

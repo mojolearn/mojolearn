@@ -14,7 +14,7 @@ does not enable the other Apple FAST switches and remains default OFF
 NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
 
 What each flag changes, against the read-profile in
-`docs/apple-fast/notes/sym-ctr.md`:
+`docs/apple-fast/notes/sym-ctr.md@d1c4050591`:
 
 * `CTR_PREP_SHARED` -- ONE `CtrPrepFast` per fit: the binarized target
   uploaded once, each permutation's CTR estimation order uploaded once, the

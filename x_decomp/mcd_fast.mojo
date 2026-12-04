@@ -98,7 +98,7 @@ from x_decomp.jacobi2 import dev_barrier
 # including split-K covariance at support sizes>=1024. COMPAT's scalar
 # 4096-term folds do not replay that arithmetic. A causal first-divergence
 # trace is still owed; do NOT interpret the race repair as quality approval.
-# See docs/apple-fast/ab/mcd-compat-review.md for the semantics-preserving plan.
+# See docs/apple-fast/ab/mcd-compat-review.md@d1c4050591 for the semantics-preserving plan.
 # New candidate after gap26-mcdrepair-small-ready's scalar/MMA mismatch.
 # Keeps batching control/eigen work; main's actual MMA launches compute all
 # three products with unchanged per-candidate shapes and split-K policy.
@@ -117,7 +117,7 @@ comptime MCD_BATCH_MMA = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APP
 # separately accepted default MCD_BATCH_MMA route also sharing this gate.
 # gap26-mcdrepair-small-ready / ab4265c9a: covariance_rel .085678 > .01,
 # support Jaccard .941431 < .99, final covariance rank7 ->6; no promotion.
-# See docs/apple-fast/EXPERIMENTS.md and ab/mcd-compat-review.md.
+# See docs/apple-fast/EXPERIMENTS.md and docs/apple-fast/ab/mcd-compat-review.md@d1c4050591.
 # TOMBSTONE: MOJOLEARN_MCD_BATCH_COMPAT (HOLD-quality: the COMPAT-only opt-in arm) deleted 2026-11-08 by
 # ca0d1c0c53; code recoverable at 41ffcec665. The shared code stays under the MCD_BATCH_MMA default.
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_BATCH_COMPAT.patch

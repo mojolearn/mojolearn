@@ -10,7 +10,7 @@ and got a lane (`par-ivf`). The other two are aliases:
     language_model.py   LanguageModelConfig = ByteLanguageModelConfig
     tokenizer.py        _DEPRECATED_ALIASES = {"GPT2Tokenizer": "BpeTokenizer"}
 
-`tools/verification_matrix.py::package_index` already reads BOTH spellings
+`tools/verify_surface_index.py::package_index` already reads BOTH spellings
 and resolves them, so the matrix counts each alias as covered by the lanes of
 the class it names -- which is right, and is exactly why a LANE for either
 would be worthless: it would hash the same bytes the `tokenizer` and

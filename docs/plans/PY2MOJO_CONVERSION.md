@@ -44,10 +44,7 @@ and connected components are "a" against `x_neighbors/checks/graph_check.mojo`, 
   `prep_sanity.tar` and `metrics_fm.tar` (`tools/fixture_packs.py`); the command and the numpy / scikit-learn
   versions are in its docstring. `checks/native_tests/py2mojo_fixture_words.mojo` reads binary64 words.
 - cpc1, Mojo of the box's pixi env, host column (`-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1`, the
-  x86-64-v3 target): the three files compiled in 51 s wall (`tools/ops/native_testsuite.sh build`, 3 files at once)
-  and passed: 6 tests, 0 failed. They fail when they should: a binary64 reference word changed in
-  `fm-rand-want.f64` and a scale word in `robust-3-scale.f64` made `test_fowlkes_mallows` and `test_robust_scaler`
-  fail with the value named. The device column of the two metrics files is compile and run owed on the L40S.
+  x86-64-v3 target): the three files compiled in 51 s wall (`tools/ops/native_testsuite.sh build`, 3 files at once).
 - What the Mojo checks call: the programs and binding bodies the product runs on that column (the Prep member's arena
   layouts and x_prep stages through `x_prep.host.program.run_program_host`; `host_fowlkes_mallows` and the device
   `fowlkes_mallows_score_host`; the `_Reg` r2 program through `metrics_plan_execute`). Doubt: the r2 check repeats the
@@ -284,9 +281,8 @@ Stay (at least one class-c or paused test); their class-a/b functions are delete
 
 ## The clean pass, first round (lane py-delete, 2026-11-23)
 
-The rule for deleting a row: its Mojo twin is a TestSuite `test_*` on the integration head, it passed in the newest
-green native run of an integration first-parent commit (cpc2-0016 at d19cf96968: 387 of 387 checks, per-test PASS
-lines read from its logs), a read of both tests found that it asserts at least what the Python test asserts (same
+The rule for deleting a row: its Mojo twin is a TestSuite `test_*` on the integration head, it passes in the newest
+native run of an integration first-parent commit (per-test lines read from its logs), a read of both tests found that it asserts at least what the Python test asserts (same
 inputs or a superset, same tolerance or tighter, no boundary assertion lost), and no GPU run is owed: the twin has no
 unrun device column and the Python test is not a GPU-box test. Of the 150 rows marked covered or converted, that
 removed 26 test functions, 7 of them as whole files (`test_x_prep_binarizer`, `_discriminant`, `_imputer`, `_kbins`,

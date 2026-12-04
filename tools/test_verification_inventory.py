@@ -2,7 +2,7 @@
 import copy
 import types
 import pytest
-import verification_matrix as matrix
+import verify_surface_index as matrix
 import verification_inventory as evidence
 
 

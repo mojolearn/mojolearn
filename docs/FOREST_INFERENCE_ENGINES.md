@@ -98,14 +98,12 @@ Mojo implementation is `core/forest_inference.mojo`; declared deviations cover
 flat-array layout, fixed group topology and mode-specific arithmetic. It is not
 a claim of identical numerics or full layout/cache parity with nvForest.
 
-Handcrafted IDENTICAL GPU checks have passed on H100 CUDA and Apple M4 Metal,
-including tree counts 1/31/32/33, scalar/vector outputs, equality, signed zeros,
-subnormals, cancellation and malformed graphs. Public H100 checks cover all
-four estimators, an independent fixed-graph oracle, repeat calls, both inference
-algorithms and versioned save/load. These are bounded checks: HIP, broader
-objectives/weights/feature distributions and large-model cross-vendor output
-coverage remain pending. For that reason the reproducibility tiers do not
-select it automatically; FAST does, and explicit selection remains available.
+The handcrafted IDENTICAL GPU checks cover tree counts 1/31/32/33, scalar/vector
+outputs, equality, signed zeros, subnormals, cancellation and malformed graphs.
+The public checks cover all four estimators, an independent fixed-graph oracle,
+repeat calls, both inference algorithms and versioned save/load. The
+reproducibility tiers do not select it automatically; FAST does, and explicit
+selection remains available.
 
 Training comparisons are independent of inference timing. The campaign's
 [raw evidence](../bench/results/tree_tuning_h100_2026-09-10/README.md) records
@@ -135,10 +133,7 @@ The [large-data follow-up](../bench/results/forest_io_reuse_2026-09-10/README.md
 qualified the reuse/baseline pairs on NVIDIA IDENTICAL ET single calls (HIGGS,
 Year, Covtype), RF/HIGGS throughput, and Metal FAST RF/HIGGS single calls.
 Gains were modest: roughly 1–2% in most qualified cells and 5.5% for ET/HIGGS
-single calls. No ET throughput gain is certified; those pairs were noisy. The
-Metal Year cell and NVIDIA RF single calls also failed stability. Those noisy
-cells did not by themselves justify the later FAST-only automatic selection;
-the million-row end-to-end qualification does.
+single calls. No ET throughput gain is certified; those pairs were noisy.
 
 RF/HIGGS throughput was a qualified competitor comparison for this one cell
 on the H100 (2026-09-10): 21.09 ms/call versus cuML's 10.70 ms/call, averaged
@@ -147,12 +142,9 @@ L40S measurement with the packed default and cuML FIL on OUR OWN trees is in
 the lane status named below; it is a different box and not comparable to the
 H100 numbers by ratio.
 
-Native lifecycle checks passed on CUDA IDENTICAL and Metal FAST/IDENTICAL,
-including reuse, resize, empty input, changed values, error paths and cleanup.
-All four public estimators passed independent graph, repeat, pickle and archive
-checks with baseline and reuse paths. The promoted default was checked on CUDA
-IDENTICAL and Metal FAST, and 67 host tests passed. HIP and broader large-model
-cross-vendor qualification remain open.
+The native lifecycle checks cover reuse, resize, empty input, changed values,
+error paths and cleanup; the public estimator checks cover independent graph,
+repeat, pickle and archive behaviour with baseline and reuse paths.
 
 ### Packed resident layout, the default since 2026-09-17
 

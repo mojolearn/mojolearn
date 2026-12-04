@@ -938,7 +938,7 @@ def lane_files(jdir, lane, gpu):
 
 def side_state(path, declared=None, side=None, lane=None, properties=None):
     """Classify a side from the training verdict and every probe verdict present in its record."""
-    from verification_matrix import stable_digest
+    from verify_surface_index import stable_digest
 
     try:
         doc = json.loads(Path(path).read_text())

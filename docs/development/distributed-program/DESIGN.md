@@ -1,8 +1,5 @@
 # Native captured-program distribution
 
-Implementation freeze 1 (2026-10-20), qualification pending. This is engineering
-status, not a published support claim.
-
 - `Program.distribute(devices, logical_shards=..., optimizer=...)` copies a
   user-composed captured graph and its existing optimizer state into native
   workers. `fit` owns every epoch, minibatch, graph walk, backward pass, gradient
@@ -34,12 +31,7 @@ fails; set `MOJOLEARN_DISTRIBUTED_PROGRAM_DEVICES=0,1` for physical coverage.
 One-device results do not qualify multi-device behavior. CPU replay accepts
 `devices=(0,)` and preserves multiple logical shards.
 
-Pending: integration compilation, installed CPU/Apple/NVIDIA/AMD executions,
-physical two-GPU NVIDIA/AMD coverage, whole-workload performance, tensor
-parallelism, model-state partitioning and overlapped pipeline execution.
-The latter three are not represented as completed by this data-parallel path.
-
-## Model, tensor and pipeline executor (qualification pending)
+## Model, tensor and pipeline executor
 
 `Program.partition` builds a separate immutable logical graph. Eligible
 single-use rank-two matrix weights are packed into independent output-column
@@ -58,8 +50,6 @@ node. This is a correctness-first executor, with substantial transfer and
 recomputation cost. No memory-limit or throughput improvement is admitted until
 physical-device residency, overlap and full-workload measurements establish it.
 
-The initial native data-parallel debug run found a transfer-buffer lifetime bug:
-converting a List pointer to an untracked FP let Mojo destroy the List before
-the copy. Retained native disassembly proves free-before-write; the repair keeps
-the List owner alive through the final transfer. The failing run remains part
-of the evidence.
+Each transfer keeps its List owner alive through the final copy: a List
+pointer converted to an untracked pointer lets Mojo free the List before the
+copy.

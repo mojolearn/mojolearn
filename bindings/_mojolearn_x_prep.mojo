@@ -391,7 +391,7 @@ def build__mojolearn_x_prep() -> PythonObject:
         # 108 exact fitted/output arrays plus independent smoothing oracle.
         # Recorded scan/cleanup/backup windows do not overlap these jobs.
         # Default/OFF builds are owed before main merge. _OFF restores counts/downloads; old opt-in is
-        # harmless. See docs/apple-fast/ab/target-scratch.md.
+        # harmless. See docs/apple-fast/ab/target-scratch.md@d1c4050591.
         comptime if GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU and not is_defined["MOJOLEARN_TARGET_SCRATCH_OFF"]():
             m.def_function[target_scratch_binding]("x_prep_target_scratch")
         comptime if LABEL_PRESENT:

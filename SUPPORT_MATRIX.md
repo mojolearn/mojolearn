@@ -126,8 +126,7 @@ The surface is declared once in `python/mojolearn/host_surface.py`.
 **Byte-level language model.** `LanguageModelInference` runs the forward pass
 ([docs/BYTE_LM_CPU_INFERENCE.md](docs/BYTE_LM_CPU_INFERENCE.md)) and
 `LanguageModelTrainer(device="cpu")` runs training steps, forward, backward and the
-AdamW update, reproducing the recorded GPU bytes
-([docs/BYTE_LM_CPU_TRAINING.md](docs/BYTE_LM_CPU_TRAINING.md)). Identity is
+AdamW update, reproducing the recorded GPU bytes. Identity is
 claimed per model profile and batch shape. Saved forest and gradient boosting
 engines are described in
 [docs/FOREST_INFERENCE_ENGINES.md](docs/FOREST_INFERENCE_ENGINES.md).

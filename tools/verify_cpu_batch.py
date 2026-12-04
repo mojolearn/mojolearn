@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 import verification_inventory as evidence
-import verification_matrix as matrix
+import verify_surface_index as matrix
 
 
 def evaluate_pair(clean, sabotage, lane, fixtures):

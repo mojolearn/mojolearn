@@ -36,9 +36,7 @@ v8 (2026-10-28) applies the 2026-10-14 owner decision to the held-out task score
 (accuracy, AUC, R², recall, trustworthiness, log likelihood and predictive density;
 RMSE family, log loss, NLL, perplexity, inertia, reconstruction and kernel error):
 their check fails only when ours is worse than the opponent by more than the margin,
-and the signed difference is recorded. v7 judged |ours - opponent| and marked
-neural gru-fit FAIL on the Oct 27 NVIDIA and AMD boards for an AUC 0.0134 above
-torch's. Every other metric keeps the symmetric rule:
+and the signed difference is recorded (v7 judged |ours - opponent|). Every other metric keeps the symmetric rule:
 
 | Metric | Admission margin |
 | --- | --- |

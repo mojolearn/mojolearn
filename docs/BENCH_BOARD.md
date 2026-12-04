@@ -793,15 +793,14 @@ fields are derived at render time and never written into `board.json`.
 
 ## The main board (unreleased, rolling)
 
-Besides the release boards, each GPU column has a rolling main board:
-[NVIDIA L40S](../bench/results/bench_board/main-nvidia-l40s/BOARD.md) and
-[AMD MI325X](../bench/results/bench_board/main-amd-mi325x/BOARD.md) (Apple later).
+Besides the release boards, each GPU column has a rolling main board, written
+to `bench/results/bench_board/main-<column>/` (`board.json`, `BOARD.md`, `LEDGER.*`).
 It is labelled `main@<sha>` of its newest cell, never a wheel number, and it is
 unreleased: it cannot be reproduced with `pip install`, and the release boards
 remain the reference.
 
 `tools/main_board_ingest.py --paired-board nv=/path/to/board.json` also imports
-a fresh paired session (`amd=` for MI325X). It requires verified worker evidence,
+a fresh paired session (`amd=` for MI325X). It requires worker evidence,
 one frozen source on main, matching hardware, and a successful parameter audit.
 The actual paired opponents, fitted settings, executed iteration counts and R2
 receipts survive later rebuilds; historical opponents are never substituted for
@@ -818,10 +817,9 @@ older one whatever the two times are. A run whose status is not ok (error,
 refused, timeout, `not_ready`, `NO-RECORD`) is never a numeric cell and never
 replaces an ok cell: it is listed in the board's FAILED table with its reason,
 and an older ok cell stays, flagged with the newer failed run. Every replaced
-or failed observation stays in the column's `LEDGER.md` with its numbers. The
-Identity section at the top lists every `DIFFER` cell with both digests. Each cell names its commit, box/job and
-commit date, and gives the other vendor's digest at the same commit (identity
-`MATCH`, `DIFFER` or `n/a`). Opponents are copied from the stored opponent
+or failed observation stays in the column's `LEDGER.md` with its numbers. Each cell names its commit, box/job and
+commit date; the other vendor's digest at the same commit is kept only as a raw
+record in `board.json`. Opponents are copied from the stored opponent
 boards and never re-run. For an algos or classical2 race whose lane settings
 changed after its opponents were scored, the opponents are withheld. The page
 is written through `tools/bench_board.py` and shows the same two clocks as

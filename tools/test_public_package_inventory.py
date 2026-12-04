@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-import verification_matrix as matrix
+import verify_surface_index as matrix
 import wheel_api_audit
 
 

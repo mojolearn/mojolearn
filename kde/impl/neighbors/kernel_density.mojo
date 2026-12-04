@@ -2679,7 +2679,7 @@ def kde_score_samples_fused_identical(
 # ===========================================================================
 # lane/apple-fast-kde2 (2026-10-03): THE 2D REGISTER-TILED FAST PASS ON APPLE
 # ===========================================================================
-# Cause (docs/apple-fast/notes/kde2.md): DEVIATION 2490's fused pass is ONE
+# Cause (docs/apple-fast/notes/kde2.md@d1c4050591): DEVIATION 2490's fused pass is ONE
 # THREAD PER QUERY over EVERY train row, `grid = ceil(n_query / 128)`: 16
 # threadgroups on the board's 2,000 queries, each thread a serial chain of
 # `n_train x d` FMAs (22 M on istella), and `d > KDE_FUSED_QREG` takes the

@@ -209,7 +209,7 @@ comptime RR_EIGH = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
 comptime EIGH_CYCLIC_Q = 5
 
 #: lane/apple-fast-mi (2026-10-03): FAST + Apple only, default OFF, one `-D MOJOLEARN_MI_<NAME>`
-#: each (docs/apple-fast/ab/mi.md). x_prep/dmi_fast.mojo:
+#: each (docs/apple-fast/ab/mi.md@d1c4050591). x_prep/dmi_fast.mojo:
 #: REG_SORTCOUNT: op 68 (`mi_cc`, mutual_info_regression) as the sorted Kraskov search (the
 #: host's argument, x_prep/host/mutual_info.mojo `_cc_column`) instead of the brute-force
 #: unit; REG_TIES: its tie-aware form (implies SORTCOUNT); REG_RANKMAJOR: its point kernel

@@ -3,7 +3,7 @@
 Lane nf-mixed, 2026-12-01 (plan group 3 of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`: generalized
 estimating equations, linear and generalized linear mixed models for repeated measures). Release family
 `mixedmodels`, one host binding `_mojolearn_x_mixedmodels_host`, three verify lanes (`fn-mixed-gee`,
-`fn-mixed-lmm`, `fn-mixed-glmm`, one-sided, RECORD OWED). Registration: `mixedmodels/REGISTRATION.md`.
+`fn-mixed-lmm`, `fn-mixed-glmm`, one-sided). Registration: `mixedmodels/REGISTRATION.md`.
 
 ## Methods
 

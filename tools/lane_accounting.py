@@ -76,7 +76,7 @@ WHAT IS CHECKED
   6. NO PUBLIC ALGORITHM IS SILENTLY LANELESS. The counting above runs from
      lanes outward. This one runs the other way, because an algorithm with no
      lane AT ALL cannot be missing a cell and so is invisible to every count
-     this tree keeps. `tools/verification_matrix.py` already derives the set;
+     this tree keeps. `tools/verify_surface_index.py` already derives the set;
      here it is held to `DECLARED_LANELESS`, both ways, so a seventh one
      fails and so does an excuse that has outlived its debt.
 
@@ -110,7 +110,7 @@ VERIFY_REFERENCE = os.path.join(ROOT, "python", "mojolearn", "_verify_reference.
 
 #: PUBLIC ALGORITHMS WITH NO IDENTITY LANE, each with what is owed.
 #:
-#: `tools/verification_matrix.py --json` derives the set: a public export no
+#: `tools/verify_surface_index.py` derives the set: a public export no
 #: lane body reaches, after re-export collapsing and after `NOT_ALGORITHMS`
 #: removes the names that are state containers, constants and mode switches
 #: rather than algorithms.
@@ -313,7 +313,7 @@ def laneless_algorithms(declared=None):
     """`({public name: declared reason or None}, {name with a lane})`, or
     `(None, None)` when the derivation cannot run here.
 
-    It is `tools/verification_matrix.py`'s derivation, called rather than
+    It is `tools/verify_surface_index.py`'s derivation, called rather than
     restated, so the matrix document and this gate cannot come to different
     conclusions about what is laneless. It needs the harness imported (numpy),
     which is why it can be unavailable; `check` REPORTS that rather than
@@ -322,7 +322,7 @@ def laneless_algorithms(declared=None):
     declared = DECLARED_LANELESS if declared is None else declared
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     try:
-        import verification_matrix as vm
+        import verify_surface_index as vm
     except Exception:                                    # noqa: BLE001
         return None, None
     finally:
@@ -514,7 +514,7 @@ def report(lanes=None, referenced=None, pending=None, covered=None):
         exposed_lanes=sorted(l for l, r in exposure.items() if r["exposed"]),
         held_back={l: r["reason"] for l, r in sorted(exposure.items()) if not r["exposed"]},
         laneless_cross_check=("ran" if found is not None
-                              else "SKIPPED: tools/verification_matrix.py could not run here"),
+                              else "SKIPPED: tools/verify_surface_index.py could not run here"),
         laneless_algorithms=(sorted(found) if found is not None else None),
         problems=check(lanes, referenced, pending, covered, authoritative),
     )

@@ -178,7 +178,8 @@ class MainBoardIngest(unittest.TestCase):
         self.assertEqual(c["mode"], "identical")
         self.assertEqual(c["hash"], "2222222222222222")
         self.assertEqual(c["main_board"]["identity"]["status"], "MATCH")
-        self.assertIn("identity vs amd-mi325x: MATCH", c["source"])
+        # the identity digest compare stays a raw record in board.json; no verdict text reaches the cell
+        self.assertNotIn("identity", c["source"])
         # the newer not_ready run did not replace the ok cell; it flags it
         self.assertEqual(c["main_board"]["newer_failed"], ["newer run bbbbbbbbb/n0006 failed: not_ready"])
         self.assertIn("newer run bbbbbbbbb/n0006 failed: not_ready", c["source"])
@@ -215,11 +216,10 @@ class MainBoardIngest(unittest.TestCase):
         self.assertIn("MAIN BOARD nvidia-l40s, version label main@bbbbbbbbb", md)
         self.assertIn("Unreleased: not reproducible by pip install", md)
         self.assertIsNone(re.search(r"\b(faster|slower)\b", md, re.I))
-        # Identity section above the box, DIFFER cells by name with both digests; FAILED table with the reason
-        self.assertLess(md.index("## Identity"), md.index("## Box"))
-        self.assertIn("**DIFFER: 1 cells", md)
-        self.assertIn("| algos/ridge-cv/istella/rows=full | main@bbbbbbbbb | NVIDIA L40S (nv, RunPod), nv/n0011 8888888888888888 | "
-                      "AMD Instinct MI325X (amd, DO), amd/a0002 7777777777777777 |", md)
+        # BOARD.md states no identity verdict (AGENTS.md: no maintained documentation of verify success or
+        # failure); FAILED table with the reason
+        self.assertNotIn("## Identity", md)
+        self.assertIsNone(re.search(r"\b(MATCH|DIFFER)\b", md))
         self.assertIn("| gaussian-nb | taxi | main@bbbbbbbbb | NVIDIA L40S (nv, RunPod) | mojolearn (source build, main@bbbbbbbbb) | nv/n0010 | error | none |", md)
         self.assertIn("| ridge-cv | taxi | main@bbbbbbbbb | NVIDIA L40S (nv, RunPod) | mojolearn (source build, main@bbbbbbbbb) | nv/n0006 | not_ready | main@bbbbbbbbb nv/n0002 stays |", md)
         self.assertTrue(any(e["replaced"]["job"] == "n0010" and e["failed"] and "FAILED table" in e["reason"]

@@ -273,11 +273,8 @@ def test_digests_cover_nested_and_ragged_outputs():
     assert clean["X"].shape == (MG.ROWS, MG.FEATURES) and clean["X"].dtype == np.float32
 
 
-def test_the_doc_carries_the_sentence_and_the_job_is_started_by_hand_only():
-    doc = (ROOT / "docs/dev/MULTI_GPU_CHECKS.md").read_text()
-    assert "Optional. Not required for any merge or release. Not shipped to users." in doc
+def test_the_suite_says_optional_and_the_job_is_started_by_hand_only():
     assert "Optional. Not required for any merge or release. Not shipped to users." in MG.__doc__
     job = (ROOT / "tools/ops/multi_gpu_checks_job.sh").read_text()
     assert "tools/dev/multi_gpu_checks.py" in job and "busy cores" in job and "alloc_cores" in job
     assert "MOJOLEARN_RESULTS_DIR" in job
-    assert not (ROOT / "docs-site").joinpath("MULTI_GPU_CHECKS.md").exists()

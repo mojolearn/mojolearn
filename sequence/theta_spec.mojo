@@ -3,7 +3,7 @@
 """Theta on one simdgroup per series with the Nelder-Mead candidates
 evaluated side by side (lane/apple-fast-gap-tsa,
 FAST + Apple, on THETA_REG; always on there;
-docs/apple-fast/notes/gap-tsa.md).
+docs/apple-fast/notes/gap-tsa.md@d1c4050591).
 
 `op_theta` runs one thread per series (64 threads on the board's taxi-hourly
 cell) and inside it statsforecast's Nelder-Mead evaluates its candidates one

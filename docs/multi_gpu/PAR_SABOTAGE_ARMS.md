@@ -30,7 +30,7 @@ And on the lane side: `tools/identity_break.py`'s 44 `par-*` lanes no longer
 hold their sharded driver to the plain call with a bare `_same_bytes`, which
 RAISES. Under any of these arms the two sides legitimately differ, so the
 equality would fire and the cell would read REFUSED, and
-`verification_matrix.negative_control_moves` does not count a REFUSED cell --
+`verify_surface_index.negative_control_moves` (tools/verify_surface_index.py) does not count a REFUSED cell --
 a correctly-working negative control would credit nothing. Every one now uses
 `_mismatch_bytes` / `_oracle_mismatch` and `raise NumericalMismatch(msg,
 parts)`, which `_run_reference` catches and hashes.
@@ -241,7 +241,7 @@ the shipped module rather than from the environment.
 `_verify_reference.admit()` refuses such a column (its generic `*_sabotage`
 rule), which is correct.
 
-WHAT IT IS NOT. It is not a build. `verification_matrix.py::sabotage_signals`
+WHAT IT IS NOT. It is not a build. `verify_surface_index.py::sabotage_signals`
 classifies any truthy non-harness `*_sabotage` flag as kind `build`, so a
 column carrying this flag would be read as `seen(build)` by the matrix, and
 that would overstate it: nothing was compiled. Until the matrix grows a name

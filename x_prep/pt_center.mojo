@@ -17,7 +17,7 @@ from x_prep.prims import expf, logf
 # throughout. M3, source 9c458698d, one run per arm: power-transformer taxi
 # 293.4 -> 190.8 ms, istella 2206.6 -> 1530.5 ms; w2-pt-centered2-quality
 # PASS vs the f64 centered-MLE reference, tolerances unchanged.
-# See docs/apple-fast/PT_SCORE_STABLE.md.
+# See docs/apple-fast/PT_SCORE_STABLE.md@d1c4050591.
 # TOMBSTONE: MOJOLEARN_PT_SCORE_STABLE_OFF (old path, EXP:1890 default kept) deleted 2026-11-15 by lane/expdel2-36-neural-series-linear; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_SCORE_STABLE_OFF.patch; record in docs/TOMBSTONES.md.
 # lane fast-2-classical (2026-12-02): `or CF_PT_SCORE_STABLE` opens this Apple-measured route on the NVIDIA and AMD fast set

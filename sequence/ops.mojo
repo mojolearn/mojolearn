@@ -96,7 +96,7 @@ comptime TSA2_VAR = _TSA2_FAST_APPLE
 comptime TSA2_STL = _TSA2_FAST_APPLE
 # TOMBSTONE: MOJOLEARN_SEQ_FAST_VAR_SPEC (DROPPED-noise) deleted 2026-10-03 by dfbdc7943; code recoverable at dfbdc7943^.
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_VAR_SPEC.patch; record in docs/TOMBSTONES.md.
-#: lane/apple-fast-gap-tsa (docs/apple-fast/notes/gap-tsa.md), on the
+#: lane/apple-fast-gap-tsa (docs/apple-fast/notes/gap-tsa.md@d1c4050591), on the
 #: TSA2_VAR fit, FAST + Apple only.
 #: SEQ_FAST_VAR_ONECOPY: params, resid, sigma_u and the status word lie in
 #: one span of the workspace, so one device-to-host copy replaces four.

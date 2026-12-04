@@ -756,7 +756,7 @@ Old request documents sometimes refer to `.txt` queue files. This index links th
 
 ### Existing — Transformer forward
 
-**A/B definition:** [docs/apple-fast/ab-neural/attn.md](../../docs/apple-fast/ab-neural/attn.md). **Notes:** [docs/apple-fast/notes/neural-attn.md](../../docs/apple-fast/notes/neural-attn.md).
+**A/B definition:** [docs/apple-fast/ab-neural/attn.md](../../docs/apple-fast/ab-neural/attn.md). **Notes:** `docs/apple-fast/notes/neural-attn.md@d1c4050591`.
 
 **Implementation files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo), [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo).
 
@@ -775,7 +775,7 @@ RMSNorm, RoPE/cache, FLASH, grouped-query reuse, normalized projection staging, 
 
 ### Existing — Byte-LM step
 
-**A/B definition:** [docs/apple-fast/ab-neural/lm.md](../../docs/apple-fast/ab-neural/lm.md). **Notes:** [docs/apple-fast/notes/neural-lm.md](../../docs/apple-fast/notes/neural-lm.md).
+**A/B definition:** [docs/apple-fast/ab-neural/lm.md](../../docs/apple-fast/ab-neural/lm.md). **Notes:** `docs/apple-fast/notes/neural-lm.md@d1c4050591`.
 
 **Implementation files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/byte_lm.mojo](../../training/byte_lm.mojo).
 
@@ -792,7 +792,7 @@ One-completion step, backward waits/fusion, parameter views, head fusion and bun
 
 ### Existing — Optimizer and loss
 
-**A/B definition:** [docs/apple-fast/ab-neural/optim.md](../../docs/apple-fast/ab-neural/optim.md). **Notes:** [docs/apple-fast/notes/neural-optim.md](../../docs/apple-fast/notes/neural-optim.md).
+**A/B definition:** [docs/apple-fast/ab-neural/optim.md](../../docs/apple-fast/ab-neural/optim.md). **Notes:** `docs/apple-fast/notes/neural-optim.md@d1c4050591`.
 
 **Implementation files:** [training/afn_optim.mojo](../../training/afn_optim.mojo), [training/checks/optimizer.mojo](../../training/checks/optimizer.mojo), [training/estimator.mojo](../../training/estimator.mojo).
 
@@ -810,7 +810,7 @@ Refusal scans, clipping, multitensor SGD, vector Adam, resident scratch, fused C
 
 ### Existing — MLP, embedding and CNN
 
-**A/B definition:** [docs/apple-fast/ab-neural/mlp.md](../../docs/apple-fast/ab-neural/mlp.md). **Notes:** [docs/apple-fast/notes/neural-mlp.md](../../docs/apple-fast/notes/neural-mlp.md).
+**A/B definition:** [docs/apple-fast/ab-neural/mlp.md](../../docs/apple-fast/ab-neural/mlp.md). **Notes:** `docs/apple-fast/notes/neural-mlp.md@d1c4050591`.
 
 **Implementation files:** [training/mlp_fast.mojo](../../training/mlp_fast.mojo), [training/mlp_ops.mojo](../../training/mlp_ops.mojo), [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo), [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../x_cnn/device.mojo).
 
@@ -827,7 +827,7 @@ Fused, resident and multistep MLP; atomic embedding; implicit convolution. Reuse
 
 ### Existing — Mamba forward
 
-**A/B definition:** [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md). **Notes:** [docs/apple-fast/notes/neural-mamba.md](../../docs/apple-fast/notes/neural-mamba.md).
+**A/B definition:** `docs/apple-fast/ab-neural/mamba.md@d1c4050591`. **Notes:** `docs/apple-fast/notes/neural-mamba.md@d1c4050591`.
 
 **Implementation files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_selective_scan.mojo](../../mamba/impl/ops/afn_selective_scan.mojo), [mamba/impl/modeling/afn_mamba1_fused.mojo](../../mamba/impl/modeling/afn_mamba1_fused.mojo), [mamba/impl/modules/afn_ssd_mma.mojo](../../mamba/impl/modules/afn_ssd_mma.mojo), [mamba/impl/ops/afn_mamba3_fused.mojo](../../mamba/impl/ops/afn_mamba3_fused.mojo), [mamba/impl/modules/afn_arena.mojo](../../mamba/impl/modules/afn_arena.mojo), [mamba/impl/modules/afn_refusal.mojo](../../mamba/impl/modules/afn_refusal.mojo).
 
@@ -835,17 +835,17 @@ Chunk scan, input fusion, SSD MMA, SISO fusion, arena and device-refusal bundle.
 
 | Existing compiler control | Definition and A/B details |
 | --- | --- |
-| `MOJOLEARN_AFN_MAMBA1_CHUNKSCAN` | [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md) |
-| `MOJOLEARN_AFN_MAMBA1_FUSE_IN` | [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md) |
-| `MOJOLEARN_AFN_MAMBA2_SSD_MMA` | [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md) |
-| `MOJOLEARN_AFN_MAMBA3_SISO_FUSED` | [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md) |
-| `MOJOLEARN_AFN_MAMBA_ARENA` | [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md) |
-| `MOJOLEARN_AFN_MAMBA_DEVICE_REFUSAL` | [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md) |
-| `MOJOLEARN_AFN_MAMBA_ALL` | [docs/apple-fast/ab-neural/mamba.md](../../docs/apple-fast/ab-neural/mamba.md) |
+| `MOJOLEARN_AFN_MAMBA1_CHUNKSCAN` | `docs/apple-fast/ab-neural/mamba.md@d1c4050591` |
+| `MOJOLEARN_AFN_MAMBA1_FUSE_IN` | `docs/apple-fast/ab-neural/mamba.md@d1c4050591` |
+| `MOJOLEARN_AFN_MAMBA2_SSD_MMA` | `docs/apple-fast/ab-neural/mamba.md@d1c4050591` |
+| `MOJOLEARN_AFN_MAMBA3_SISO_FUSED` | `docs/apple-fast/ab-neural/mamba.md@d1c4050591` |
+| `MOJOLEARN_AFN_MAMBA_ARENA` | `docs/apple-fast/ab-neural/mamba.md@d1c4050591` |
+| `MOJOLEARN_AFN_MAMBA_DEVICE_REFUSAL` | `docs/apple-fast/ab-neural/mamba.md@d1c4050591` |
+| `MOJOLEARN_AFN_MAMBA_ALL` | `docs/apple-fast/ab-neural/mamba.md@d1c4050591` |
 
 ### Existing — Samba and Mamba backward
 
-**A/B definition:** [docs/apple-fast/ab-neural/samba.md](../../docs/apple-fast/ab-neural/samba.md). **Notes:** [docs/apple-fast/notes/neural-samba.md](../../docs/apple-fast/notes/neural-samba.md).
+**A/B definition:** [docs/apple-fast/ab-neural/samba.md](../../docs/apple-fast/ab-neural/samba.md). **Notes:** `docs/apple-fast/notes/neural-samba.md@d1c4050591`.
 
 **Implementation files:** [training/samba_afn.mojo](../../training/samba_afn.mojo), [training/samba_ops.mojo](../../training/samba_ops.mojo), [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo), [mamba/impl/modules/mamba3_prefill_backward.mojo](../../mamba/impl/modules/mamba3_prefill_backward.mojo).
 
@@ -863,7 +863,7 @@ Fused stack-tail calls, scratch arena, device admission, embedding atomics, Mamb
 
 ### Existing — Shared neural GEMM wave 1
 
-**A/B definition:** [docs/apple-fast/ab-neural/gemm.md](../../docs/apple-fast/ab-neural/gemm.md). **Notes:** [docs/apple-fast/notes/neural-gemm.md](../../docs/apple-fast/notes/neural-gemm.md).
+**A/B definition:** [docs/apple-fast/ab-neural/gemm.md](../../docs/apple-fast/ab-neural/gemm.md). **Notes:** `docs/apple-fast/notes/neural-gemm.md@d1c4050591`.
 
 **Implementation files:** [gemm/afn_apple_fast.mojo](../../gemm/afn_apple_fast.mojo), [gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo).
 
@@ -881,7 +881,7 @@ Simdgroup f32 products, split-K, tile shape, bf16/int8 matrix routes, epilogues 
 
 ### Existing — Shared neural GEMM wave 2
 
-**A/B definition:** [docs/apple-fast/ab-neural/w2-gemm2.md](../../docs/apple-fast/ab-neural/w2-gemm2.md). **Notes:** [docs/apple-fast/notes/neural-w2-gemm2.md](../../docs/apple-fast/notes/neural-w2-gemm2.md).
+**A/B definition:** [docs/apple-fast/ab-neural/w2-gemm2.md](../../docs/apple-fast/ab-neural/w2-gemm2.md). **Notes:** `docs/apple-fast/notes/neural-w2-gemm2.md@d1c4050591`.
 
 **Implementation files:** [gemm/afn_apple_fast2.mojo](../../gemm/afn_apple_fast2.mojo), [gemm/afn_apple_fast.mojo](../../gemm/afn_apple_fast.mojo), [gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo).
 
@@ -897,7 +897,7 @@ Larger tiles, double buffering, direct B loads, grid swizzle and bundle. Histori
 
 ### Existing — LM gradient wave 2
 
-**A/B definition:** [docs/apple-fast/ab-neural/w2-lmgrad.md](../../docs/apple-fast/ab-neural/w2-lmgrad.md). **Notes:** [docs/apple-fast/notes/neural-w2-lmgrad.md](../../docs/apple-fast/notes/neural-w2-lmgrad.md).
+**A/B definition:** [docs/apple-fast/ab-neural/w2-lmgrad.md](../../docs/apple-fast/ab-neural/w2-lmgrad.md). **Notes:** `docs/apple-fast/notes/neural-w2-lmgrad.md@d1c4050591`.
 
 **Implementation files:** [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo), [transformer/checks/transformer_backward.mojo](../../transformer/checks/transformer_backward.mojo).
 
@@ -912,7 +912,7 @@ Weight-gradient split-K, backward GEMM residual epilogue, norm1/residual fusion 
 
 ### Existing — Mamba projection and Samba head epilogues
 
-**A/B definition:** [docs/apple-fast/ab-neural/w2-epi.md](../../docs/apple-fast/ab-neural/w2-epi.md). **Notes:** [docs/apple-fast/notes/neural-w2-epi.md](../../docs/apple-fast/notes/neural-w2-epi.md).
+**A/B definition:** [docs/apple-fast/ab-neural/w2-epi.md](../../docs/apple-fast/ab-neural/w2-epi.md). **Notes:** `docs/apple-fast/notes/neural-w2-epi.md@d1c4050591`.
 
 **Implementation files:** [mamba/impl/modules/afn_proj_gemm.mojo](../../mamba/impl/modules/afn_proj_gemm.mojo), [training/samba_afn.mojo](../../training/samba_afn.mojo).
 

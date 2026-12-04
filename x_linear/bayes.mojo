@@ -233,7 +233,7 @@ comptime BAYES_EIGH_REFUSAL = (
 #: eigenvalues of a few units with noise V'X'y, so z_k = vty_k / (ev_k +
 #: lam/alpha) was huge there; the evidence iteration drove lambda to 1e-8 and
 #: held-out r2 was -4.2e4 IDENTICAL, -3.2e4 FAST (scikit-learn float64:
-#: 0.3287). See docs/apple-fast/notes/bayesq.md. One code path: the device
+#: 0.3287). See docs/apple-fast/notes/bayesq.md@d1c4050591. One code path: the device
 #: team kernel and the host column (nt = 1) both run it, same order.
 
 

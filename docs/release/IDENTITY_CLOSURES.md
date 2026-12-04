@@ -41,11 +41,7 @@ One implementation, `release_identity_reference.floor_receipts`, serves the ledg
 the recorder (`identity_columns.py changed-lanes` through `floor_receipts_for`, which
 `record_identity_column.sh` runs and summarises as `# release floor <c>: n of m row(s) ... measured
 from it`). A ledger basis item carries `floor_receipt` (the floor evidence it rests on) or
-`floor_refused` (why the floor was not honoured). Replayed statically over the 0.8.65 freeze
-(`dryrun-0865b.json`, floor 47fffd4e4a = 0.8.64): 0 of the 1,281 passed rows relied on the floor
-(every passed basis rests on its own record); the 853 floor-based basis items all belonged to the 768
-untested rows, and the 0.8.64 owner waiver names every one of them, so under this rule none is a floor
-(`~/mojolearn-evidence/ledger-floor-receipts-notes/replay-floor-reliance.json`).
+`floor_refused` (why the floor was not honoured).
 
 The old cross-commit selector over ledger attempts (`dependency equivalence blocked: selector
 provenance unresolved`) no longer gates identity rows. `release_requirements.py plan --explain` still
@@ -115,30 +111,6 @@ extension: a body edit of export X selects the lanes whose Python door calls X, 
 registration body is judged per `def_function` line; (3) host_surface function bodies attributed
 to the lanes that call the changed function, as rows already are. Each is a narrowing, so each needs
 a test that it still refuses where it must.
-
-## The 0.8.65 freeze replayed (6519a54c65)
-
-Every `identity-<vendor>/<lane>` row of the 513 lanes judged by this rule (raw:
-`~/mojolearn-evidence/ledger-trusts-reference-notes/dryrun-0865b.json`; the GPU classes of every lane
-treated as required, PTX for NVIDIA wherever the table carries a PTX column):
-
-| Column | Passed | Untested |
-| --- | --- | --- |
-| apple | 428 | 85 |
-| amd | 428 | 85 |
-| cpu | 425 | 85 changed, 3 refused (no CPU `batch` column: device-only lanes) |
-| nvidia | 0 (428 with the NVIDIA column unchanged) | 513: the PTX column rests on 4f7cdf9c2f |
-
-- The 428 passed rows per column are exactly the recorder's routine scope, recorded or reused at
-  0.8.65. No waiver is needed for them.
-- The 85 untested lanes are the neural-training scope, outside the recorder's routine scope. Their
-  rows rest on records before the 0.8.64 floor, and their closures changed after it
-  (`autograd/distributed_*.mojo`, `core/device_plan.mojo`: the multi-GPU encapsulation). They were
-  never re-recorded; they need a record (`SCOPE=neural-training`), or their release rows need to be
-  scoped out.
-- PTX: every PTX column row rests on 4f7cdf9c2f, before the floor, and the CUDA closure of every
-  lane changed after it (the same change that re-recorded the NVIDIA column at 0814836ffb). When the
-  NVIDIA environment binds the sm_80 PTX set, the PTX column needs a record (`nvidia-ptx-*`).
 
 ## Changing the closure definition
 

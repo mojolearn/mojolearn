@@ -491,7 +491,7 @@ comptime QNT_TPB = 256
 # ---------------------------------------------------------------------------
 # lane/apple-fast-linsvr (2026-10-03): FAST on Apple, the C == 1 objective.
 # FAST + Apple; IDENTICAL compiles main's code unchanged
-# (docs/apple-fast/notes/linsvr.md). Quality identical in every arm.
+# (docs/apple-fast/notes/linsvr.md@d1c4050591). Quality identical in every arm.
 #
 #   QN_FAST_SLIM     DEFAULT. memset g + Tikhonov + the gradient norm (+ the
 #                    OWL-QN l1 term) as ONE launch after the fold

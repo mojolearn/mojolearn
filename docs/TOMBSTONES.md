@@ -4191,11 +4191,11 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 ### MOJOLEARN_PT_FOLD_NOX
 
 - What it tried: x_prep/fastred.mojo `pt_fold_fast_kernel` reading X only at the first evaluation (K = 0, the unit's rule) and folding T alone afterwards, to skip a d-strided X read per evaluation (lane af-ptimpute, FAST + Apple; flag bit 16).
-- Verdict: DROP: ptimpute-pt-nox-istella / -taxi recorded no gain (`-`), moot under COLBATCH (docs/apple-fast/notes/ptimpute.md, where the tiled kernel never reads T); and COLBATCH is on under the FAST + Apple default PT_SCORE_STABLE, so this kernel is off the default path. Deleted 2026-10-09 by `f9e6ee32b` on `lane/owed-deletions-D2`.
+- Verdict: DROP: ptimpute-pt-nox-istella / -taxi recorded no gain (`-`), moot under COLBATCH (docs/apple-fast/notes/ptimpute.md@d1c4050591, where the tiled kernel never reads T); and COLBATCH is on under the FAST + Apple default PT_SCORE_STABLE, so this kernel is off the default path. Deleted 2026-10-09 by `f9e6ee32b` on `lane/owed-deletions-D2`.
 - Recoverable at `b639a2bd2`. Patch: `experiments/removed/MOJOLEARN_PT_FOLD_NOX.patch` (applies to the deletion commit's tree).
 - Files the patch restores: `x_prep/fastpt.mojo`, `x_prep/fastred.mojo`, `bindings/_mojolearn_x_prep.mojo`, `python/mojolearn/_expansion_prep.py`
 - Guard refusal (core/six_lane_experiment_guards.mojo:253): removed 2026-10-09 (lane/owed-deletions-D2): MOJOLEARN_PT_FOLD_NOX, the PowerTransformer fold that skips X after K = 0, was DROP: no recorded gain (ptimpute-pt-nox-*), moot under COLBATCH; code at main b639a2bd2; see docs/TOMBSTONES.md
-- EXPERIMENTS.md:379 (lane/apple-fast-ptimpute @ 9623cd7dc): `PT_FOLD_NOX` on power-transformer / istella; taxi, A/B ptimpute-pt-nox-istella, ptimpute-pt-nox-taxi, -, **DROP**: moot under COLBATCH (notes/ptimpute.md); opt-in only
+- EXPERIMENTS.md:379 (lane/apple-fast-ptimpute @ 9623cd7dc): `PT_FOLD_NOX` on power-transformer / istella; taxi, A/B ptimpute-pt-nox-istella, ptimpute-pt-nox-taxi, -, **DROP**: moot under COLBATCH (docs/apple-fast/notes/ptimpute.md@d1c4050591); opt-in only
 - EXPERIMENTS.md:1836 (Owed deletions D2): **DELETED**.
 
 ### MOJOLEARN_PT_FUSED_TRANSFORM
@@ -24142,7 +24142,7 @@ Arms decided by the A/B of wheel 0.8.67.dev0+4519097d380a on the NVIDIA L40S (jo
 - What it was: `-D MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX` (lane neural-pass116; a run-time env read until lane fx-env-dead, 2026-11-18) made `ordered_fold_index()` True, so an Ordered fit with more than one fold took the fold-order compressed index (each permutation's index gathered once, levels read positions) where neither `T22` nor an `ORD_ALL` wide fit already took it; the histogram dither then keyed on the fold position, so cells could move (bits change on every column together).
 - Verdict (A/B nvc-ab-20261124T095727Z-92fd9f, NVIDIA L40S, wheel 4519097d380a, job nvc1-0002): NOISE. 6 cells (gbdt-ordered istella and taxi full, fit and two infer each), arm / base median 1.00, range 0.99..1.01: istella fit 34809 -> 34580 ms, taxi fit 19519 -> 19546 ms. Quality: every cell SAME. AMD not measured (NVIDIA-only campaign).
 - Removed: `ordered_fold_index()` and its two call terms in the fold-order decision (the decision is now `T22` or an `ORD_ALL` wide fit, as it was by default), the unused `is_defined` import, and the sentence naming the define. The fold-order index, its gather kernel and caches stay: `T22` and `ORD_ALL` wide fits use them. Default unchanged: no bits move.
-- Files: `gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo`. No grid_controls entry, no test, no sabotage row; `docs/apple-fast/notes/sym-ordered.md` keeps its history mention.
+- Files: `gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo`. No grid_controls entry, no test, no sabotage row; `docs/apple-fast/notes/sym-ordered.md@d1c4050591` keeps its history mention.
 - Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_FAST_ORDERED_FOLD_INDEX.ab-outcome-2.patch`. Deleted by lane/ab-outcome-2; code recoverable at ba83d4655f. Refusal: `core/experiment_guards_trees.mojo`.
 
 ### mojolearn_gbdt_fast_pw_int_slots_off (ab-outcome-2)

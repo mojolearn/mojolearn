@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/two_device_par_class_amd_leg.sh: the on-box body (MOJOLEARN_GEMM_LEG_EXTRA
 # for tools/gemm_remote_leg.sh amd) of the ONE lease that can move the thirteen
-# `par-*` lanes tools/verification_matrix.py lists under "GPU column on fewer
+# `par-*` lanes tools/verify_surface_index.py lists under "GPU column on fewer
 # than three classes", 2026-09-19.
 #
 #   MOJOLEARN_GEMM_LEG_GPU_COUNT=2 \
@@ -18,7 +18,7 @@
 #       if str(pkg.get("par_devices") or "0") != "0":
 #           return f"par_devices {pkg.get('par_devices')}"
 #
-# `tools/verification_matrix.py:262` builds its gpu coverage "from ADMITTED
+# `tools/verify_surface_index.py:262` builds its gpu coverage "from ADMITTED
 # clean columns" and skips every column `admit` returns a reason for. So a
 # column recorded with MOJOLEARN_PAR_DEVICES=0,1 is, BY CONSTRUCTION, invisible
 # to the count it would appear to answer. The thirteen lanes are not waiting on
@@ -283,7 +283,7 @@ say "import_probe=$(tail -1 "$OUT/logs/import_probe.log" 2>/dev/null)"
 
 # ===================================================== PHASE ONE: THE DELIVERABLE
 # MOJOLEARN_PAR_DEVICES=0 -> package.par_devices="0" -> admit() returns None ->
-# tools/verification_matrix.py counts it. Default fixtures, default size, two
+# tools/verify_surface_index.py counts it. Default fixtures, default size, two
 # repeats in one process. No sabotage switch is set anywhere in this file.
 # It runs FIRST so that a lease that runs short still brings home the half that
 # the matrix can read.

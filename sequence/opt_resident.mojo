@@ -111,7 +111,7 @@ comptime OPT_ASYNC_DEV_STEP = is_defined["MOJOLEARN_OPT_FAST_ASYNC_DEV_STEP"]()
 # deleted 2026-10-09 on lane/owed-deletions-D2: the -D override of the chunk; the default 1 << 21 is unchanged;
 # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_OPT_FAST_PIPE_CH.patch
 comptime OPT_PIPE_CH = 1 << 21
-#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md): its two
+#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md@d1c4050591): its two
 #: parameter read-back candidates were deleted as losers.
 # TOMBSTONE: MOJOLEARN_OPT_FAST_MAP_DOWN (DROPPED-slower: M3 rab7-optfastmapdo rmsprop/adagrad/adamax/nadam +81% .. +86%)
 # deleted 2026-10-09 on lane/owed-deletions-D2 (the define and _map_download); code recoverable at b639a2bd2.
@@ -151,7 +151,7 @@ comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN
 #: while the GPU does chunk c. Main runs upload-all, launch, then the pipelined
 #: download, so the host idles through both 64 MB DMAs and the launch (~5-6 ms of
 #: a ~20 ms step at the board's 16,777,216 floats, docs/apple-fast/notes/
-#: gap-optim.md); here only the first chunk's GPU work is exposed. `op_opt` is
+#: gap-optim.md@d1c4050591); here only the first chunk's GPU work is exposed. `op_opt` is
 #: per element (sequence/ops.mojo), so a chunked launch computes the same bits.
 #: Chunk = OPT_PIPE_CH (8 MB): a transfer
 #: granularity, not a board-size window. Uploads follow OPT_RAW_UP (raw host

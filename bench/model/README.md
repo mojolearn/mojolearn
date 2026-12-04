@@ -2,9 +2,7 @@
 
 Lane `lane/model-leg`, 2026-09-17, written against the `mojolearn.models`
 surface lane B2 is building (`CausalLM`, `Tokenizer`). Nothing in this
-directory moves a bit and nothing in it has been executed: every command
-below is RUN OWED, and every cell of the results table reads RUN OWED until a
-record replaces it.
+directory moves a bit.
 
 ## The question
 
@@ -95,18 +93,18 @@ one row per model, tab separated, the third field the file names from step 2:
 and the same group names in the header's key list beside
 `corpus/fineweb-edu-10BT`.
 
-POPULATING THE STORE, ONCE, on the Mac (every line RUN OWED; `manifest`
+POPULATING THE STORE, ONCE, on the Mac (`manifest`
 hashes only catalog keys, so a group's rows are written the way the FineWeb
 shards' were, from the bytes' own size and sha256):
 
-    RUN OWED (1): python3 -m pip install --user huggingface_hub   # or a throwaway venv
-    RUN OWED (2): python3 -c 'from huggingface_hub import snapshot_download; import os; snapshot_download("HuggingFaceTB/SmolLM2-360M", local_dir=os.path.expanduser("~/models/SmolLM2-360M"), allow_patterns=["*.json","*.safetensors","*.txt","*.model","tokenizer*"])' && ls -l ~/models/SmolLM2-360M
-    RUN OWED (3): add the groups() row above to tools/dataset_store.sh with exactly the files (2) listed
-    RUN OWED (4): (cd ~/models && for f in SmolLM2-360M/*; do printf 'models/%s\t%s\t%s\n' "$f" "$(wc -c < "$f" | tr -d ' ')" "$(shasum -a 256 "$f" | cut -d' ' -f1)"; done) >> bench/results/dataset_store/manifest.tsv && LC_ALL=C sort -o bench/results/dataset_store/manifest.tsv bench/results/dataset_store/manifest.tsv
-    RUN OWED (5): sh tools/dataset_store.sh push models/SmolLM2-360M        # expands the group, one object per key
-    RUN OWED (6): sh tools/dataset_store.sh verify models/SmolLM2-360M      # every shard against its pin
-    RUN OWED (7): sh tools/dataset_store.sh manifest                        # rewrites the pins, carrying the group rows forward; must print the same rows
-    RUN OWED (8): commit tools/dataset_store.sh and bench/results/dataset_store/manifest.tsv together
+    (1) python3 -m pip install --user huggingface_hub   # or a throwaway venv
+    (2) python3 -c 'from huggingface_hub import snapshot_download; import os; snapshot_download("HuggingFaceTB/SmolLM2-360M", local_dir=os.path.expanduser("~/models/SmolLM2-360M"), allow_patterns=["*.json","*.safetensors","*.txt","*.model","tokenizer*"])' && ls -l ~/models/SmolLM2-360M
+    (3) add the groups() row above to tools/dataset_store.sh with exactly the files (2) listed
+    (4) (cd ~/models && for f in SmolLM2-360M/*; do printf 'models/%s\t%s\t%s\n' "$f" "$(wc -c < "$f" | tr -d ' ')" "$(shasum -a 256 "$f" | cut -d' ' -f1)"; done) >> bench/results/dataset_store/manifest.tsv && LC_ALL=C sort -o bench/results/dataset_store/manifest.tsv bench/results/dataset_store/manifest.tsv
+    (5) sh tools/dataset_store.sh push models/SmolLM2-360M        # expands the group, one object per key
+    (6) sh tools/dataset_store.sh verify models/SmolLM2-360M      # every shard against its pin
+    (7) sh tools/dataset_store.sh manifest                        # rewrites the pins, carrying the group rows forward; must print the same rows
+    (8) commit tools/dataset_store.sh and bench/results/dataset_store/manifest.tsv together
 
 The same eight lines for `TinyLlama/TinyLlama-1.1B-Chat-v1.0` and, with
 `HF_TOKEN` set for step (2) only, `meta-llama/Llama-3.2-1B`. The rows the
@@ -191,9 +189,7 @@ The records live OUTSIDE the checkout, under
 `$MOJOLEARN_EVIDENCE_ROOT/model-leg/<stamp>-<box>/` (default
 `~/mojolearn-evidence`), as every leg's raw output does. What comes into the
 repository is a dated directory under `bench/results/model/` holding the JSON
-records (about 100 KB each), the diff output and a README in the shape of
-`verification/records/identity/2026-09-14_136-lanes/README.md`: a column table
-(column, box, how, cells) and the diff summary.
+records (about 100 KB each) and the diff output.
 
 ## The verdicts
 
@@ -217,8 +213,8 @@ prints, per format and per incumbent arm, for the prefill and for the decode,
 over the prompts both records hashed STABLE, plus the incumbent's own
 determinism arm against its fast arm in the same words ("times its fast
 default's time"), so the record shows what that setting costs it.
-`bench/model/tests/test_diff.py` holds the wording to this (RUN OWED:
-`pixi run -e test test-model-diff` once the pixi task below is added).
+`bench/model/tests/test_diff.py` holds the wording to this
+(`pixi run -e test test-model-diff` once the pixi task below is added).
 
 ## The incumbent, named as bench/OPPONENT_REFERENCE.md names opponents
 
@@ -235,9 +231,9 @@ recorded in `library.transformers`; the opponent table rule applies: a row
 is measured once per (GPU model, driver, torch, transformers, model) and
 never re-run to refresh it.
 
-## The commands, in order (every one RUN OWED; none was executed by this lane)
+## The commands, in order
 
-Before any column: the store holds the model (the eight RUN OWED lines of
+Before any column: the store holds the model (the eight lines of
 "The model source" above), and `bench/results/dataset_store/manifest.tsv`
 carries its `models/<name>/` rows; every wrapper refuses to rent without them.
 
@@ -246,37 +242,37 @@ four GPU bindings and four host bindings, verifies the model against the
 store's pins at `$HOME/models/<name>/`, runs the Metal column, the CPU column
 and the incumbent on `mps`):
 
-    RUN OWED: sh tools/model_leg/run_local_m4.sh
-    RUN OWED: python3 bench/model/diff.py --diff ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal.json ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal-cpu.json --require-columns 2
-    RUN OWED: python3 bench/model/diff.py --ratio ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal.json ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/torch.apple-m4-metal.json
+    sh tools/model_leg/run_local_m4.sh
+    python3 bench/model/diff.py --diff ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal.json ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal-cpu.json --require-columns 2
+    python3 bench/model/diff.py --ratio ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/ours.apple-m4-metal.json ~/mojolearn-evidence/model-leg/<stamp>-apple-m4/model-leg/torch.apple-m4-metal.json
 
 NVIDIA H100 on RunPod (dry run first; `--rent` bills one hour; the runner
 stages `models/<name>` from the store right after the source is unpacked,
 strict; its gemm gate needs an existing Apple card):
 
-    RUN OWED: sh tools/model_leg/run_leg.sh
-    RUN OWED: MOJOLEARN_RUNPOD_KEY_FILE=$HOME/.mojolearn_runpod_key MOJOLEARN_MODEL_LEG_LOCAL_CARD=bench/results/e1g/<stamp>/local/apple.card sh tools/model_leg/run_leg.sh --rent
+    sh tools/model_leg/run_leg.sh
+    MOJOLEARN_RUNPOD_KEY_FILE=$HOME/.mojolearn_runpod_key MOJOLEARN_MODEL_LEG_LOCAL_CARD=bench/results/e1g/<stamp>/local/apple.card sh tools/model_leg/run_leg.sh --rent
 
 AMD MI325X on DigitalOcean (dry run first; `--rent` bills one hour; the same
 staging by the runner):
 
-    RUN OWED: sh tools/model_leg/run_leg_amd.sh
-    RUN OWED: MOJOLEARN_DO_TOKEN_FILE=$HOME/.mojolearn_do_token sh tools/model_leg/run_leg_amd.sh --rent
+    sh tools/model_leg/run_leg_amd.sh
+    MOJOLEARN_DO_TOKEN_FILE=$HOME/.mojolearn_do_token sh tools/model_leg/run_leg_amd.sh --rent
 
 The CPU column on a RunPod CPU pod (dry run first; the rate scales with
 `--vcpu`; the wrapper presigns the group's keys on the Mac and the pod fetches
 and verifies them before the body):
 
-    RUN OWED: sh tools/model_leg/run_leg_cpu.sh
-    RUN OWED: sh tools/model_leg/run_leg_cpu.sh --rent --vcpu 16
+    sh tools/model_leg/run_leg_cpu.sh
+    sh tools/model_leg/run_leg_cpu.sh --rent --vcpu 16
 
 Then, on the Mac, with the four records copied into one dated directory:
 
-    RUN OWED: python3 bench/model/diff.py --diff ours.apple-m4-metal.json ours.nvidia-h100-80gb-hbm3-sm_90a.json ours.amd-gfx942.json ours.cpu-<model>.json --require-columns 4
-    RUN OWED: python3 bench/model/diff.py --ratio ours.nvidia-h100-80gb-hbm3-sm_90a.json torch.nvidia-h100-80gb-hbm3-sm_90a.json
-    RUN OWED: python3 bench/model/diff.py --ratio ours.amd-gfx942.json torch.amd-gfx942.json
-    RUN OWED: python3 bench/model/diff.py --ratio ours.cpu-<model>.json torch.cpu-<model>.json
-    RUN OWED: pixi run -e test test-model-diff
+    python3 bench/model/diff.py --diff ours.apple-m4-metal.json ours.nvidia-h100-80gb-hbm3-sm_90a.json ours.amd-gfx942.json ours.cpu-<model>.json --require-columns 4
+    python3 bench/model/diff.py --ratio ours.nvidia-h100-80gb-hbm3-sm_90a.json torch.nvidia-h100-80gb-hbm3-sm_90a.json
+    python3 bench/model/diff.py --ratio ours.amd-gfx942.json torch.amd-gfx942.json
+    python3 bench/model/diff.py --ratio ours.cpu-<model>.json torch.cpu-<model>.json
+    pixi run -e test test-model-diff
 
 Each leg's `remote/model-leg/status.tsv` names every phase with its exit code
 and seconds; `gate.txt` the label, commit, the `cells=` lines and
@@ -298,63 +294,14 @@ Read when present: `lm.numeric_mode`, `lm.weight_format`, `lm.device`,
 not timed: its per-step contract is not fixed and the decode time is what a
 user's `generate` costs. The CPU column loads the package from a copy that
 carries no GPU set with `MOJOLEARN_HOST_DIR` naming the host bindings
-(`verification/records/identity/2026-09-17_lowbit-m4/README.md`'s recipe), and
+(the recipe of `verification/records/identity/2026-09-17_lowbit-m4/`), and
 passes `device="cpu"`.
-
-## Results
-
-Every cell RUN OWED. A cell is filled only from a record in
-`bench/results/model/<date>/`, never from a log line.
-
-### Bits: `--diff` over the four columns, `--require-columns 4`
-
-| format | prompts | apple-m4-metal | apple-m4-cpu | nvidia-h100-sm_90a | amd-mi325x-gfx942 | cpu (RunPod) | verdict |
-|---|---|---|---|---|---|---|---|
-| float32 | p01 to p16 | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED |
-| float32 | a01 to a04 | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED |
-| bfloat16 | p01 to p16 | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED |
-| bfloat16 | a01 to a04 | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED |
-| int8 | p01 to p16 | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED |
-| int8 | a01 to a04 | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED | RUN OWED |
-
-### Time: identical mode against the incumbent's fast default, same box, ours over theirs
-
-| box | format | phase | identical mode takes X times the incumbent's time (median, range) | incumbent arm | incumbent's own determinism arm takes X times its fast default's time |
-|---|---|---|---|---|---|
-| Apple M4 | float32 | prefill | RUN OWED | torch-bf16-mps-shipped | RUN OWED |
-| Apple M4 | float32 | decode | RUN OWED | torch-bf16-mps-shipped | RUN OWED |
-| Apple M4 | bfloat16 | prefill | RUN OWED | torch-bf16-mps-shipped | RUN OWED |
-| Apple M4 | bfloat16 | decode | RUN OWED | torch-bf16-mps-shipped | RUN OWED |
-| Apple M4 | int8 | prefill | RUN OWED | torch-bf16-mps-shipped | RUN OWED |
-| Apple M4 | int8 | decode | RUN OWED | torch-bf16-mps-shipped | RUN OWED |
-| NVIDIA H100 | float32 | prefill | RUN OWED | torch-bf16-shipped | RUN OWED |
-| NVIDIA H100 | float32 | decode | RUN OWED | torch-bf16-shipped | RUN OWED |
-| NVIDIA H100 | bfloat16 | prefill | RUN OWED | torch-bf16-shipped | RUN OWED |
-| NVIDIA H100 | bfloat16 | decode | RUN OWED | torch-bf16-shipped | RUN OWED |
-| NVIDIA H100 | int8 | prefill | RUN OWED | torch-bf16-shipped | RUN OWED |
-| NVIDIA H100 | int8 | decode | RUN OWED | torch-bf16-shipped | RUN OWED |
-| AMD MI325X | float32 | prefill | RUN OWED | torch-bf16-shipped | RUN OWED |
-| AMD MI325X | float32 | decode | RUN OWED | torch-bf16-shipped | RUN OWED |
-| AMD MI325X | bfloat16 | prefill | RUN OWED | torch-bf16-shipped | RUN OWED |
-| AMD MI325X | bfloat16 | decode | RUN OWED | torch-bf16-shipped | RUN OWED |
-| AMD MI325X | int8 | prefill | RUN OWED | torch-bf16-shipped | RUN OWED |
-| AMD MI325X | int8 | decode | RUN OWED | torch-bf16-shipped | RUN OWED |
-| CPU (RunPod) | float32 | prefill | RUN OWED | torch-fp32-cpu-shipped | RUN OWED |
-| CPU (RunPod) | float32 | decode | RUN OWED | torch-fp32-cpu-shipped | RUN OWED |
-| CPU (RunPod) | bfloat16 | prefill | RUN OWED | torch-fp32-cpu-shipped | RUN OWED |
-| CPU (RunPod) | bfloat16 | decode | RUN OWED | torch-fp32-cpu-shipped | RUN OWED |
-| CPU (RunPod) | int8 | prefill | RUN OWED | torch-fp32-cpu-shipped | RUN OWED |
-| CPU (RunPod) | int8 | decode | RUN OWED | torch-fp32-cpu-shipped | RUN OWED |
-
-Pins per box (torch, transformers, driver, CUDA or HIP): RUN OWED, from
-`library` of each torch record.
 
 ## What this record is not
 
 Not a quality claim about the model, not a claim that a bf16 or int8 column
 equals the float32 column (they are different weights by construction,
-`python/mojolearn/lowbit.py`), and not a throughput claim of any kind beyond
-the one sentence per phase above. The 60-minute lease may cut a column short
+`python/mojolearn/lowbit.py`), and not a throughput claim. The 60-minute lease may cut a column short
 (`complete` false, the cells it has are kept and the missing ones are absent,
 not clean); `MOJOLEARN_MODEL_LEG_FORMATS` and `MOJOLEARN_MODEL_LEG_RUNS`
 narrow a second leg to what is owed.

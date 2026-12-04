@@ -6,7 +6,7 @@
 # This includes the pointwise owner and actual gbdt_fit binding. Runtime,
 # identity and negative-control execution remain pending; verifier lane
 # registration is not evidence of passing execution.
-# See docs/GBDT_CPU_RANKING_DRAFT_20261027.md for exact scope and pending work.
+# See docs/GBDT_CPU_RANKING_DRAFT_20261027.md@d1c4050591 for exact scope and pending work.
 #
 # PairLogit/YetiRank derivatives and grouped leaf estimation already exist in
 # the CPU greedy owner. This file supplies the distinct pointwise orchestration:

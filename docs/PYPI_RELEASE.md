@@ -29,8 +29,6 @@ build job. Stable publication retains its existing checks. A local candidate
 or a workflow source edit is not publication: verify the actual PyPI filenames
 and hashes before updating release status.
 
-PyPI 0.6.0 was published and its exact two wheel hashes verified on September
-6. Evidence is retained under `bench/results/releases/2026-09-06-alpha-api/`.
 The published alpha API uses inherited macOS and AMD binaries; newly authored
 byte-LM native code needs a separate build. NVIDIA remains source-build-only.
 

@@ -71,10 +71,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 #: `python/README.md` is absent deliberately: it is gitignored and
 #: `packaging/macos/build_release_wheel.sh` overwrites it with this README at
 #: wheel-build time, so it is an artifact, not a source.
-#: SUPPORT_MATRIX.md and docs/BYTE_LM_CPU_TRAINING.md carry the CPU surface
-#: table (`host_surface_table`) and are held to the same marker check.
+#: SUPPORT_MATRIX.md carries the CPU surface table (`host_surface_table`) and
+#: is held to the same marker check.
 DOCS = ("README.md", "CONTRIBUTING.md", "docs/RELEASE_CHECKLIST.md",
-        "SUPPORT_MATRIX.md", "docs/BYTE_LM_CPU_TRAINING.md")
+        "SUPPORT_MATRIX.md")
 
 
 def _host_surface():

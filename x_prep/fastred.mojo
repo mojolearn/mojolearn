@@ -136,7 +136,7 @@ def pt_fold_fast_kernel(f: FP, q: IP):
     var sm = Float32(0)
     var sj = Float32(0)
     for i in range(tid, nn, TGR):
-        # TOMBSTONE: MOJOLEARN_PT_FOLD_NOX (DROP: moot under COLBATCH, notes/ptimpute.md; ptimpute-pt-nox-* no recorded gain)
+        # TOMBSTONE: MOJOLEARN_PT_FOLD_NOX (DROP: moot under COLBATCH, docs/apple-fast/notes/ptimpute.md@d1c4050591; ptimpute-pt-nox-* no recorded gain)
         # deleted 2026-10-09 on lane/owed-deletions-D2; code recoverable at b639a2bd2.
         # Restore: git apply experiments/removed/MOJOLEARN_PT_FOLD_NOX.patch
         var x = f[X + i * dd + c]

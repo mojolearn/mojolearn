@@ -9,7 +9,7 @@ Bits may change from the previous version; predictive quality may not degrade.
 
 Base: `07f2b3c00`; branch: `ideas/apple-fast-trees-20261006`.
 Source notes used: `docs/apple-fast/PLAN-trees.md`, `NEXT_PASS_TREES.md`,
-`notes/sym-hist.md`, `notes/sym-est.md`, and existing switch comments. Historical
+`docs/apple-fast/notes/sym-hist.md@d1c4050591`, `docs/apple-fast/notes/sym-est.md@d1c4050591`, and existing switch comments. Historical
 notes are leads, not fresh evidence. Already rejected experiments must not be
 reintroduced unchanged under a new name. Existing selectable mechanisms can be
 used as prerequisites, but their provenance and previous outcomes stay explicit.

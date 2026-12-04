@@ -129,7 +129,7 @@ comptime SEQ_LN_COOP = (
 comptime TPB = 128
 
 #: Apple FAST pipelined transport (lane apple-fast-regress, 2026-10-03;
-#: docs/apple-fast/notes/regress-oct3.md). cpu-gpu-cleanup n-seq
+#: docs/apple-fast/notes/regress-oct3.md@d1c4050591). cpu-gpu-cleanup n-seq
 #: (1774263e0) made `_pcopy` one memcpy on the calling thread; at the
 #: board's 64 MB tensors (layernorm, adafactor, the optimizers) each
 #: transfer is then a serial DMA plus a serial single-thread copy, the
@@ -177,7 +177,7 @@ comptime SEQ_PIPE_DOWN = _SEQ_APPLE_FAST or (
 # TOMBSTONE: MOJOLEARN_SEQ_FAST_PIPE_CH (unmeasured Apple FAST knob, EXP:680 MERGED-UNMEASURED; default 1 << 21 kept) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at c5730b729c.
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_FAST_PIPE_CH.patch; record in docs/TOMBSTONES.md.
 comptime SEQ_PIPE_CH = 1 << 21
-#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md):
+#: lane apple-fast-gap-optim (2026-10-03, docs/apple-fast/notes/gap-optim.md@d1c4050591):
 #: its two read-back candidates for the pipelined downloads (map_to_host,
 #: raw chunked DMA) were deleted 2026-10-09 as losers (TOMBSTONES below).
 # TOMBSTONE: MOJOLEARN_SEQ_FAST_MAP_DOWN (DROPPED-slower: M3 afc_ab_def 2026-10-04 layernorm 50.2 -> 79.8 ms; rab2-seqmapdown

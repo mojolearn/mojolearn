@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 import subprocess
 
-import verification_matrix as matrix
+import verify_surface_index as matrix
 
 ROOT = Path(matrix.ROOT)
 PARTS = ('train', 'infer', 'model', 'batch', 'stepfull', 'batchgrad', 'batchscale', 'ragged', 'rlpair')

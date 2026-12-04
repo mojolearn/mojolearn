@@ -26,7 +26,7 @@ Examples
 # CPU training is LanguageModelTrainer(device="cpu") (DEVIATION 2680's composed
 # host step; the former LanguageModelHostTrainer ran the same step, bit for bit,
 # and was folded into it by lane neural-consolidate, 2026-11-22).
-# docs/BYTE_LM_CPU_TRAINING.md records what that step is certified against.
+# docs/BYTE_LM_CPU_TRAINING.md@d1c4050591 records what that step is certified against.
 from ._byte_lm_config import ByteLanguageModelConfig
 from ._byte_lm_impl import SmallByteLanguageModelTrainer
 
