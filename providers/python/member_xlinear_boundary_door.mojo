@@ -87,7 +87,8 @@ from bindings.member_view_native_array_pack import member_view_native_array
 from bindings.py_balanced import py_fields
 from bindings.x_linear_common_unpack import _xl_matrix, _xl_vector, _xl_check_fitted, _xl_width
 from bindings.x_linear_route_unpack import XLinearOps
-from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_UNTESTED
+from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES
+from bindings.x_linear_regressors_pack import _xl_huber_mask
 
 
 def _xl_glm_refuse(model: PythonObject, fields: PythonObject) raises:
@@ -120,16 +121,28 @@ def _xl_glm_words(model: PythonObject, fields: PythonObject, kind: Int) raises -
     return _xl_glm_param_words(model, fields, kind, link)
 
 
-def _xl_huber_words(fields: PythonObject) raises -> List[Float64]:
-    """Kind 3: `xl_fit_huber_unpack`'s refusals, then the six words."""
+def _xl_huber_refuse(fields: PythonObject) raises:
+    """Kind 3: the old `xl_fit_huber_unpack`'s checks before X, in its
+    words and order."""
     var nk = x_linear_keys()
-    var epsilon = py_item(fields, nk[].k_epsilon)
-    if not _ge(epsilon, PythonObject(1.0)):
+    if not _ge(py_item(fields, nk[].k_epsilon), PythonObject(1.0)):
         raise Error("mojolearn HuberRegressor: epsilon must be >= 1.0")
     if _truth(py_item(fields, nk[].k_warm_start)):
         raise Error("mojolearn HuberRegressor: warm_start is not implemented")
+
+
+def _xl_huber_param_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 3: the six NEW words, no checks."""
+    var nk = x_linear_keys()
     return [Float64(XL_MEMBER_HUBER), _intercept_word(fields), Float64(_int(py_item(fields, nk[].k_max_iter))),
-        _float(epsilon), _float(py_item(fields, nk[].k_alpha)), _float(py_item(fields, nk[].k_tol))]
+        _float(py_item(fields, nk[].k_epsilon)), _float(py_item(fields, nk[].k_alpha)),
+        _float(py_item(fields, nk[].k_tol))]
+
+
+def _xl_huber_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 3: `xl_fit_huber_unpack`'s refusals, then the six words."""
+    _xl_huber_refuse(fields)
+    return _xl_huber_param_words(fields)
 
 
 def _xl_bayes_words(model: PythonObject, fields: PythonObject) raises -> List[Float64]:
@@ -1052,11 +1065,12 @@ def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: Member
 # composition (this predict, then the metrics door's R^2).
 #
 # Converted: PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0..2),
-# Lars, LassoLars (6, 7) and QuantileRegressor (8). Old door deleted (code
+# HuberRegressor (3), Lars, LassoLars (6, 7) and QuantileRegressor (8). Old door deleted (code
 # recoverable at f2b535acaf): bindings/x_linear_regressors_unpack.mojo
-# `xl_fit_glm_unpack`, `xl_fit_lars_unpack`, `xl_fit_quantile_unpack`;
-# bindings/x_linear_regressors_pack.mojo `xl_fit_glm_pack`, `xl_fit_lars_pack`,
-# `xl_fit_quantile_pack`.
+# `xl_fit_glm_unpack`, `xl_fit_huber_unpack` (and `XlHuberFit`),
+# `xl_fit_lars_unpack`, `xl_fit_quantile_unpack`;
+# bindings/x_linear_regressors_pack.mojo `xl_fit_glm_pack`, `xl_fit_huber_pack`,
+# `xl_fit_lars_pack`, `xl_fit_quantile_pack`.
 #
 # THE SPLIT of the shared regressor predict: a regressor fitted on its member
 # holds `_link` in its fields (a GLM's fit always wrote it; a converted kind's fit
@@ -1096,6 +1110,8 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         return _xl_glm_param_words(model, fields, kind, 1 if link == LINK_EXP else 0)
     if kind == XL_MEMBER_QUANTILE:
         return _xl_quantile_param_words(fields)
+    if kind == XL_MEMBER_HUBER:
+        return _xl_huber_param_words(fields)
     if kind == XL_MEMBER_LARS or kind == XL_MEMBER_LASSO_LARS:
         return _xl_lars_param_words(model, fields, kind == XL_MEMBER_LASSO_LARS)
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
@@ -1126,7 +1142,7 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
     var link = _xl_plan_link(plan)
-    # THE BLOCK LIST of kinds 0..2, 6..8: coef_ -> COEF (a view, compared);
+    # THE BLOCK LIST of kinds 0..3, 6..8: coef_ -> COEF (a view, compared);
     # intercept_ -> SCALARS[0] (a word, compared: predict reads it); _link (a
     # word, compared: predict reads it); n_iter_ -> SCALARS[1] (a word nothing
     # after fit reads).
@@ -1139,7 +1155,12 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         return owner
     py_setitem(fields, nk[].k_coef_, coef)
     py_setitem(fields, nk[].k_intercept_, PythonObject(scalars[0]))
-    py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
+    if plan.kind == XL_MEMBER_HUBER:
+        # the old `xl_fit_huber_pack`: scale_ (the float32 word), then n_iter_
+        py_setitem(fields, nk[].k_scale_, PythonObject(Float64(Float32(scalars[1]))))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[2])))
+    else:
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
     if plan.kind == XL_MEMBER_LARS or plan.kind == XL_MEMBER_LASSO_LARS:
         # the old `xl_fit_lars_pack`: alpha_ (the float32 word), active_ (one
         # list of the active feature indices, the ACTIVE block's int32 words)
@@ -1152,6 +1173,15 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
             active.append(Int(active_words[i]))
         py_setitem(fields, nk[].k_active_, py_list_int(active))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    if plan.kind == XL_MEMBER_HUBER:
+        # outliers_: one bool per training row, published straight from the
+        # fit's flag bytes (MEMBER_EXPORT_BYTES; the old door's
+        # `_xl_huber_mask` over the same bytes, no int32 copy)
+        call.block = XL_MEMBER_BLOCK_OUTLIERS
+        call.flags = MEMBER_EXPORT_BYTES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        call.flags = 0
+        py_setitem(fields, nk[].k_outliers_, _xl_huber_mask(PythonObject(None), call.dst.data, call.dst.cols))
     py_setitem(fields, nk[].k__link, PythonObject(link))
     return owner
 
@@ -1231,6 +1261,32 @@ def xl_quantile_public_fit(model: PythonObject, args: PythonObject, entries: XLi
     return model
 
 
+def xl_huber_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """HuberRegressor.fit(X, y, sample_weight): the old door's refusals in
+    its order (epsilon, warm_start, the route, X, y, the weights); the member
+    runs the same fit and outlier flags (`xl_huber_fit_run`, one session)."""
+    var fields = py_fields(model)
+    _xl_huber_refuse(fields)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var y = _xl_vector(args[1], x.rows, context)
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], x.rows, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_huber_param_words(fields)
+    _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
+    _ = x
+    _ = y
+    _ = w_keep
+    return model
+
+
 def xl_lars_public_fit(model: PythonObject, args: PythonObject, lasso: Bool, entries: XLinearOps,
     context: PythonObject) raises -> PythonObject:
     """Lars.fit(X, y) and (`lasso`) LassoLars.fit(X, y): the old door's
@@ -1281,7 +1337,7 @@ def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, ent
 
 def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, source: PythonObject,
     stored_link: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """`predict(X)` of a regressor fitted on its member (kinds 0..2, 6..8):
+    """`predict(X)` of a regressor fitted on its member (kinds 0..3, 6..8):
     link(X @ coef_ + intercept_), (n,) float32, RUN by the held member state.
     The old door's checks in its order (fitted, route, X, width); X's finite
     test stays deferred to the decision entry (MEMBER_X_UNTESTED)."""

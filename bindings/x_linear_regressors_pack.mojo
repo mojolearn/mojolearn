@@ -5,7 +5,6 @@
 # one function per public operation; nothing is published before the fit
 # returned. UNPACK is bindings/x_linear_regressors_unpack.mojo.
 from bindings.x_linear_common_unpack import XlFit
-from bindings.x_linear_regressors_unpack import XlHuberFit
 from std.ffi import c_int, c_long
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
@@ -58,18 +57,11 @@ def _xl_huber_mask(flags: PythonObject, address: Int, count: Int) raises -> Pyth
     return out
 
 
-def xl_fit_huber_pack(model: PythonObject, fields: PythonObject, call: XlHuberFit, context: PythonObject) raises -> PythonObject:
-    """HuberRegressor.fit: publish `coef_`, `intercept_`, `scale_`,
-    `n_iter_`, `n_features_in_` and `outliers_` (one bool per training
-    row, from the flag bytes RUN wrote)."""
-    var nk = x_linear_keys()
-    var d = call.fit.request.d
-    _xl_set_linear(fields, call.fit.result, d, context)
-    py_setitem(fields, nk[].k_scale_, _xl_float(call.fit.result, d + 1))
-    py_setitem(fields, nk[].k_n_iter_, PythonObject(_xl_count(call.fit.result, d + 2)))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    py_setitem(fields, nk[].k_outliers_, _xl_huber_mask(call.flags, call.flags_address, call.fit.request.n))
-    return model
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_huber_pack` is
+# deleted: HuberRegressor publishes views of its XLinear member state
+# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
+# same attributes in the same order, outliers_ through `_xl_huber_mask` over the
+# fit's flag bytes, then `_link`). Code recoverable at f2b535acaf.
 
 
 def xl_fit_bayes_pack(model: PythonObject, fields: PythonObject, call: XlFit, context: PythonObject) raises -> PythonObject:

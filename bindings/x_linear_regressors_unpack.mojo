@@ -25,27 +25,12 @@ from bindings.py_balanced import py_item
 from bindings.classical_labels_door import labels_address
 
 
-struct XlHuberFit(Movable):
-    """One admitted HuberRegressor.fit: the fit call, the n targets alone
-    (`targets`; `y` owns them), the n outlier flag bytes (`flags` at
-    `flags_address`), the prediction's link word and epsilon."""
-    var fit: XlFit
-    var targets: Int
-    var y: PythonObject
-    var flags: PythonObject
-    var flags_address: Int
-    var link: Int
-    var epsilon: Float64
-
-    def __init__(out self, var fit: XlFit, targets: Int, var y: PythonObject, var flags: PythonObject,
-                 flags_address: Int, link: Int, epsilon: Float64):
-        self.fit = fit^
-        self.targets = targets
-        self.y = y^
-        self.flags = flags^
-        self.flags_address = flags_address
-        self.link = link
-        self.epsilon = epsilon
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `XlHuberFit` and
+# `xl_fit_huber_unpack` are deleted: HuberRegressor fits through the XLinear
+# member (providers/python/member_xlinear_boundary_door.mojo
+# `xl_huber_public_fit`, same refusals in the same order; core/xlinear_member.mojo
+# `_fit` runs the same `xl_huber_fit_run` request and flags). Code recoverable at
+# f2b535acaf.
 
 
 def _xl_tweedie_link(fields: PythonObject) raises -> Int:
@@ -71,37 +56,6 @@ def _xl_tweedie_link(fields: PythonObject) raises -> Int:
 # XLinear member (providers/python/member_xlinear_boundary_door.mojo
 # `xl_glm_public_fit`, same refusals in the same order, same request words in
 # core/xlinear_member.mojo `_fit`). Code recoverable at f2b535acaf.
-
-
-def xl_fit_huber_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                        context: PythonObject) raises -> XlHuberFit:
-    """HuberRegressor.fit(X, y, sample_weight): the fit, and the outlier
-    flags of the training rows from the X the fit already holds."""
-    var nk = x_linear_keys()
-    var epsilon = py_item(fields, nk[].k_epsilon)
-    if not _ge(epsilon, PythonObject(1.0)):
-        raise Error("mojolearn HuberRegressor: epsilon must be >= 1.0")
-    if _truth(py_item(fields, nk[].k_warm_start)):
-        raise Error("mojolearn HuberRegressor: warm_start is not implemented")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    var intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-    var has_sw = 0
-    var yy = _xl_with_weights(y, args[2], n, has_sw, context)
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if intercept else 0, has_sw]
-    var threshold = _float(epsilon)
-    var fp: List[Float64] = [threshold, _float(py_item(fields, nk[].k_alpha)), _float(py_item(fields, nk[].k_tol))]
-    var sz = xl_fit_sizes(ALGO_HUBER, n, d, intercept)
-    var fit = xl_fit_build(entries, ALGO_HUBER, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^,
-                           fp^, sz.out, sz.fw, sz.iw, context)
-    # `self.predict(a)`: the fitted model on the float32 X this call holds
-    var link = _int(_attr(model, "_link", PythonObject(LINK_IDENTITY)))
-    var flags = admitted_vector(n, "<u1", context)
-    var flags_address = labels_address(flags)
-    return XlHuberFit(fit^, y.address, y.array, flags, flags_address, link, threshold)
 
 
 def xl_fit_bayes_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,

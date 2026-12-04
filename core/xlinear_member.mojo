@@ -120,7 +120,7 @@ best_score_] (with store_cv_results also 2 `XL_MEMBER_BLOCK_CV_RESULTS`,
 features (`active_`, in the order the path took them). Kind 5 also holds 2 `XL_MEMBER_BLOCK_LAMBDA` (`MEMBER_BLOCK_FAMILY` +
 1) float32 1 x features (`lambda_`). Kind 3 after a fit also holds 2 `XL_MEMBER_BLOCK_OUTLIERS`
 (`MEMBER_BLOCK_FAMILY`) int32 1 x training rows, 1 for an outlier row
-(`outliers_`). An import needs COEF and SCALARS; a family block is a training
+(`outliers_`; with MEMBER_EXPORT_BYTES the fit's flag bytes, MEMBER_U8). An import needs COEF and SCALARS; a family block is a training
 record, optional at import (an imported state then exports two blocks).
 Kinds 4 and 5 after a fit also hold, last, `XL_MEMBER_BLOCK_X_OFFSET`
 (`MEMBER_BLOCK_FAMILY` + 9) float32 1 x features (`X_offset_`) and, for
@@ -181,7 +181,7 @@ from x_linear.door_run import (
     xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_r2_run, xl_lbfgs_work,
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
 )
-from core.member_abi import MEMBER_X_UNTESTED
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8
 from x_linear.door_run import (
     XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, XlRidgeSplitsOut, xl_ridge_cv_splits_run,
     xl_ridge_cv_choose_run, XL_RIDGE_SPLITS_EMPTY, XL_RIDGE_SPLITS_SINGULAR, XL_RIDGE_SPLITS_ERROR,
@@ -1342,8 +1342,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block != 0 and block == family and family == XL_MEMBER_BLOCK_OUTLIERS:
-        _outlier_words(slot)
-        call[].dst = MemberMatrix(Int(slot[].outliers.unsafe_ptr()), 1, len(slot[].outliers), MEMBER_I32)
+        if (call[].flags & MEMBER_EXPORT_BYTES) != 0:
+            # the fit's own flag bytes (the public PACK reads each once; no
+            # int32 words are made, as the old door made none)
+            call[].dst = MemberMatrix(Int(slot[].flags.unsafe_ptr()), 1, len(slot[].flags), MEMBER_U8)
+        else:
+            _outlier_words(slot)
+            call[].dst = MemberMatrix(Int(slot[].outliers.unsafe_ptr()), 1, len(slot[].outliers), MEMBER_I32)
     elif block != 0 and block == family and (family == XL_MEMBER_BLOCK_LAMBDA or family == XL_MEMBER_BLOCK_CV_RESULTS):
         call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), 1, len(slot[].record))
     elif block != 0 and block == family and family == XL_MEMBER_BLOCK_ACTIVE:

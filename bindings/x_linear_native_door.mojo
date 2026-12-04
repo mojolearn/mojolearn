@@ -34,7 +34,7 @@ from bindings.x_linear_common_unpack import _b, _truth, _name, _xl_scope, xl_int
 from bindings.x_linear_cd_unpack import xl_cd_host_prediction_unpack
 from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
 from providers.python.member_xlinear_boundary_door import (
-    xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_regressor_public_predict,
+    xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_huber_public_fit, xl_regressor_public_predict,
 )
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
@@ -64,13 +64,12 @@ from bindings.x_linear_isotonic_unpack import (
     xl_isotonic_fit_unpack, xl_isotonic_transform_unpack, xl_isotonic_refit_transform_unpack,
 )
 from bindings.x_linear_isotonic_pack import xl_isotonic_fit_pack, xl_isotonic_transform_pack
-from x_linear.door_run import xl_huber_fit_run
 from x_linear.door_run import XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_decision_run, xl_bayes_sigma_run
 from bindings.x_linear_regressors_unpack import (
-    xl_fit_huber_unpack, xl_fit_bayes_unpack, xl_fit_ard_unpack,
+    xl_fit_bayes_unpack, xl_fit_ard_unpack,
 )
 from bindings.x_linear_regressors_pack import (
-    xl_fit_huber_pack, xl_fit_bayes_pack, xl_fit_ard_pack,
+    xl_fit_bayes_pack, xl_fit_ard_pack,
 )
 from bindings.x_linear_sgd_unpack import (
     xl_fit_sgd_regressor_unpack, xl_fit_one_class_unpack, xl_fit_sgd_classifier_unpack,
@@ -352,8 +351,8 @@ def xl_regressor_predict(model: PythonObject, args: PythonObject, entries: XLine
     var fields = py_fields(model)
     var stored = py_get(fields, nk[].k__link)
     if stored is not None:
-        # A regressor fitted on its XLinear member (a GLM, Lars, LassoLars,
-        # QuantileRegressor:
+        # A regressor fitted on its XLinear member (a GLM, HuberRegressor,
+        # Lars, LassoLars, QuantileRegressor:
         # their fits write `_link`): UNPACK -> the held member state's PREDICT
         # -> PACK (providers/python/member_xlinear_boundary_door.mojo, lane
         # typed-core-L1 wave 4c, THE SPLIT). The same one fields read and one
@@ -531,15 +530,11 @@ def xl_fit_glm(model: PythonObject, args: PythonObject, entries: XLinearOps, con
 
 
 def xl_fit_huber(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """HuberRegressor.fit(X, y, sample_weight): the fit, then the outlier
-    mask of the training rows from the X the fit already holds (one RUN,
-    `xl_huber_fit_run`)."""
-    var fields = py_fields(model)
-    var call = xl_fit_huber_unpack(model, fields, args, entries, context)
-    var py = Python()
-    with GILReleased(py):
-        xl_huber_fit_run(call.fit.request, call.targets, call.flags_address, call.link, call.epsilon)
-    return xl_fit_huber_pack(model, fields, call, context)
+    """HuberRegressor.fit(X, y, sample_weight): UNPACK -> the XLinear
+    member's FIT (the fit, then the outlier flags of the training rows in the
+    same session) -> PACK as views
+    (providers/python/member_xlinear_boundary_door.mojo `xl_huber_public_fit`)."""
+    return xl_huber_public_fit(model, args, entries, context)
 
 
 def xl_regressor_score(model: PythonObject, args: PythonObject, entries: XLinearOps,
