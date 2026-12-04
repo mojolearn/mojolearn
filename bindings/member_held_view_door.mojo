@@ -77,6 +77,20 @@ struct MemberHeldView(Movable):
 # those Python owners into `pins`, which the owner keeps; no copy is made.
 
 
+# THE NO-ARRAY FORM (lane typed-core-L8 wave 4e, the ask of lanes L4 and L6):
+# an estimator with no fitted array (Binarizer, Normalizer,
+# AdditiveChi2Sampler: only scalar words) is held by its words alone. Its
+# owner carries the one view word MEMBER_HELD_NO_ARRAY, never an address (1
+# is below every mapped page and not aligned), so: this hold hits on it by
+# the words (one compare of the marker, then one per word); the generation
+# hold never takes it (generation 0); and `member_held_route_plan` finds it
+# (a non-empty view list). An EMPTY view list stays the generation owner's
+# mark and always misses here. Callers use `member_held_scalars_keep` /
+# `member_held_scalars` (or pass `[MEMBER_HELD_NO_ARRAY]` themselves, the
+# same record): no fallback to the generation hold.
+comptime MEMBER_HELD_NO_ARRAY = 1
+
+
 def member_held_view_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
     member: MemberPlan, state: Int, var views: List[Int], var words: List[Float64]) raises -> PythonObject:
     """Give the fitted `state` to a new owner object kept in `model`'s
@@ -125,6 +139,24 @@ def member_held_view(model: PythonObject, plan_key: PythonObject, context: Pytho
     held.keeper = record
     held.published = True
     return held^
+
+
+def member_held_scalars_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject,
+    pins: PythonObject, member: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """THE NO-ARRAY FORM of `member_held_view_keep`: hold `state` of an
+    estimator with no fitted array by its fitted scalar `words` alone (the
+    view list is the one marker MEMBER_HELD_NO_ARRAY). Same ownership rule."""
+    var views: List[Int] = [MEMBER_HELD_NO_ARRAY]
+    return member_held_view_keep(model, plan_key, context, pins, member, state, views^, words^)
+
+
+def member_held_scalars(model: PythonObject, plan_key: PythonObject, context: PythonObject,
+    words: List[Float64]) raises -> MemberHeldView:
+    """THE NO-ARRAY FORM of `member_held_view`: a hit when the owner was kept
+    by `member_held_scalars_keep` (or with the marker view) for this
+    `plan_key` and `context` and every word is still the held one."""
+    var views: List[Int] = [MEMBER_HELD_NO_ARRAY]
+    return member_held_view(model, plan_key, context, views, words)
 
 
 def member_held_route_plan(model: PythonObject, plan_key: PythonObject, context: PythonObject) raises -> MemberHeldView:
