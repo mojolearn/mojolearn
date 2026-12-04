@@ -157,6 +157,17 @@ dense host F32; empty when there are none), NEW word [2] is 2 for explicit
 starting centers (admitted and refused by the caller's UNPACK in the
 public door's order), and `call.weights` only says whether weights were
 given (their words are in the auxiliary). No copy, no rescan here.
+Kind 5 under MEMBER_SEEDS_LENT at MEMBER_OP_FIT (lane typed-core-L4 wave
+4g; the public mixture doors' lending): NEW holds the 13 scalar words only,
+the entry's auxiliary words (mean prior, covariance prior and warm state,
+or a GaussianMixture's warm state or starts, end to end as the door's
+`_aux` laid them out once) are LENT in `call.y` (1 x count, dense host F32)
+and eight fit words in `call.params` [mean prior given, covariance prior
+mode, warm, the warm state's lower_bound_, plain, weights_init,
+means_init and precisions_init flags]: every refusal ran in the door's
+UNPACK. Such a state also exports its warm-start words (block FAMILY + 47,
+`_warm`'s state); every kind-5 state exports its score words (FAMILY + 46,
+`_score_words`).
 MEMBER_OP_PARTIAL_FIT of kind 0 (`MiniBatchKMeans.partial_fit`, one step
 on all of X; the public door keeps the stream state on the model and reads
 it in its order): the auxiliary words (the first step's explicit starting
@@ -242,6 +253,13 @@ comptime _BLOCK_OPTICS_HIER = MEMBER_BLOCK_FAMILY + 44
 comptime _BGMM_BLOCKS = 16
 comptime _BLOCK_BGMM = MEMBER_BLOCK_FAMILY + 8
 comptime _BGMM_SCALARS = 6
+# The public door's blocks (lane typed-core-L4 wave 4g): the score words (`_score_words`) and, after a fit under
+# MEMBER_SEEDS_LENT, the warm-start words (`_warm`'s state). Family-local block ids.
+comptime _BLOCK_BGMM_SCORE_WORDS = MEMBER_BLOCK_FAMILY + 46
+comptime _BLOCK_BGMM_WARM = MEMBER_BLOCK_FAMILY + 47
+# The fit words a BGMM fit under MEMBER_SEEDS_LENT reads at call.params: [mean prior given, covariance prior mode,
+# warm, lower_bound_ of the warm state, plain, weights_init flag, means_init flag, precisions_init flag].
+comptime _BG_FIT_WORDS = 8
 comptime _BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_TREE_CENTERS = MEMBER_BLOCK_FAMILY + 2
@@ -294,6 +312,10 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     # MiniBatchKMeans (kind 0): the fit loop's [steps, milliseconds] or a
     # partial step's carried stream [high, low, since reassignment].
     var step: List[Float64]
+    # BayesianGaussianMixture under MEMBER_SEEDS_LENT (lane typed-core-L4
+    # wave 4g): the state a warm_start refit resumes from, blocks [11, 4, 5,
+    # 6, 1, 7, 2, 3] end to end (the public door's `_state` layout).
+    var warm: List[Float32]
 
     def __init__(out self):
         self.generation = 0
@@ -320,6 +342,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.predecessor = List[Int32]()
         self.hierarchy = List[Int32]()
         self.step = List[Float64]()
+        self.warm = List[Float32]()
 
     def clear(mut self):
         self.fitted = False
@@ -341,6 +364,7 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.predecessor = List[Int32]()
         self.hierarchy = List[Int32]()
         self.step = List[Float64]()
+        self.warm = List[Float32]()
 
 
 struct XClusterMemberStore(Defaultable, Movable):
@@ -1018,7 +1042,28 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     var flag_m = 0
     var flag_p = 0
     var aux = List[Float32]()
-    if len(slot[].words) > _param_count(kind) and w[21] != 0.0:
+    var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
+    var lent_span = VariantsSpan(0, 0)
+    if lent:
+        # MEMBER_SEEDS_LENT (lane typed-core-L4 wave 4g): the public door's
+        # `bgmm_fit_stage` / `gmm_ext_fit_stage` ran every refusal and laid
+        # out the entry's auxiliary words once (`_aux`); they are lent in
+        # call.y (read by pointer, no copy) and the entry's flag words in
+        # call.params (_BG_FIT_WORDS). NEW holds the 13 scalar words only.
+        if not call[].params or call[].param_count != _BG_FIT_WORDS:
+            raise Error("member ABI: a lent BayesianGaussianMixture fit takes " + String(_BG_FIT_WORDS)
+                + " fit words")
+        var f = _Words(unsafe_from_address=call[].params)
+        mean_prior = f[0] != 0.0
+        cov_mode = Int(f[1])
+        warm = f[2] != 0.0
+        lower = f[3]
+        plain = f[4] != 0.0
+        flag_w = Int(f[5])
+        flag_m = Int(f[6])
+        flag_p = Int(f[7])
+        lent_span = _lent_aux(call, kind)
+    elif len(slot[].words) > _param_count(kind) and w[21] != 0.0:
         # A GaussianMixture (`gmm_ext_fit_stage`): the warm state when its
         # feature count is X's, else the starts, checked against X in the
         # door's order (weights, means, precisions: count, then finite).
@@ -1095,6 +1140,8 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
         1 if plain else 0, flag_w, flag_m, flag_p]
     var floats: List[Float64] = [w[5], w[6], w[7], w[8], w[9], lower]
     var aux_span = VariantsSpan(Int(aux.unsafe_ptr()), len(aux)) if len(aux) > 0 else VariantsSpan(0, 0)
+    if lent:
+        aux_span = lent_span
     var request = BgmmFitRequest(VariantsSpan(call[].x.data, rows * cols), aux_span, ints^, floats^)
     var result = BgmmResultSlot()
     driver.fit(request, result)
@@ -1107,8 +1154,33 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     swap(slot[].scalars, result.storage[0].s)
     slot[].features = cols
     _bgmm_ready(slot)
+    if lent:
+        _bgmm_warm(slot, k)
     if output == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, slot[].labels, rows)
+
+
+def _bgmm_warm(slot: _Slot, k: Int):
+    """The warm-start words of a fitted state: blocks [11, 4, 5, 6, 1, 7, 2,
+    3] end to end, an empty block 5 (Dirichlet distribution) as k zeros:
+    the bytes the public door's `_state` laid out (one allocation of the
+    final size, one copy a block)."""
+    var order: List[Int] = [11, 4, 5, 6, 1, 7, 2, 3]
+    var total = 0
+    for j in range(len(order)):  # driver-loop: the eight warm-state blocks
+        var size = len(slot[].mixture[order[j]])
+        total += k if (order[j] == 5 and size == 0) else size
+    var words = List[Float32](length=total, fill=0.0)
+    var at = 0
+    for j in range(len(order)):  # driver-loop: the eight warm-state blocks
+        var size = len(slot[].mixture[order[j]])
+        if order[j] == 5 and size == 0:
+            at += k  # zero-filled
+            continue
+        if size > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr() + at, src=slot[].mixture[order[j]].unsafe_ptr(), count=size)
+        at += size
+    slot[].warm = words^
 
 
 def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
@@ -1165,6 +1237,12 @@ def _bgmm_export(slot: _Slot, call: _Call, block: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_LABELS:
         call[].dst = _i32_view(slot[].labels, 1, len(slot[].labels))
+    elif block == _BLOCK_BGMM_SCORE_WORDS:
+        # The score entry's model words `_bgmm_ready` laid out (the public `_score_words`).
+        call[].dst = _f32_view(slot[].score_words, 1, len(slot[].score_words))
+    elif block == _BLOCK_BGMM_WARM:
+        # Empty unless the state was fitted under MEMBER_SEEDS_LENT.
+        call[].dst = _f32_view(slot[].warm, 1, len(slot[].warm))
     else:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     call[].block = block
