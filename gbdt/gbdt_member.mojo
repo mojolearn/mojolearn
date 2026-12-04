@@ -1991,10 +1991,13 @@ def _sigmoid_pair(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
         if width != 2:
             raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected 2")
         return
-    var raw32 = List[Float32](length=max(rows, 1), fill=0.0)
+    # The raw scores are rows x approx_dim words (the door's `gbdt_predict` output, widened whole): sized so a
+    # state whose dimension is not 1 never writes past the buffer (wave 5 audit A3: it was rows words).
+    var count = rows * slot[].dim
+    var raw32 = List[Float32](length=max(count, 1), fill=0.0)
     _ = _apply(slot, call, _PREDICT_RAW, Int(raw32.unsafe_ptr()))
-    var raw = List[Float64](length=max(rows, 1), fill=0.0)
-    _widen(Int(raw32.unsafe_ptr()), Int(raw.unsafe_ptr()), rows)
+    var raw = List[Float64](length=max(count, 1), fill=0.0)
+    _widen(Int(raw32.unsafe_ptr()), Int(raw.unsafe_ptr()), count)
     var wrote: Int
     if slot[].kind == _KIND_HOST and call[].route.has_fourth:
         # HostGBDT (wave 4g): its door's FH_GBDT_SIGMOID_PAIR on the forest host image (module flag note).
