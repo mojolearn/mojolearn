@@ -10,7 +10,7 @@
 # weighted fold declares the weights as the plan's next input and the door
 # pins them in that order. Same layout, same records: the bits do not move.
 from core.metrics_program_plan import MetricProgramPlan
-from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run
+from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from std.memory import bitcast
 from bindings.metrics_exp_common_run import MX_NONE
 
@@ -488,3 +488,142 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
     _ = len(codes)  # copied into the program's arena above
     proba_check(arena, got[0], caller)
     return arena.f64(got[1])
+
+
+# ---------------------------------------------------------------- the family entry's RUN
+# Lane typed-core-L8, wave 4c (2026-12-04): the programs the door
+# bindings/metrics_exp_rank_door.mojo built around `metric_door_run` (the
+# same builders, the same stages in the same order, the same post-run
+# checks), run here for core/metrics_rank_entry.mojo. No Python.
+
+comptime RK_BRIER = 0
+comptime RK_D2_LOG = 1
+comptime RK_D2_BRIER = 2
+comptime RK_HINGE = 3
+comptime RK_DCG = 4
+comptime RK_NDCG = 5
+comptime RK_COVERAGE = 6
+comptime RK_LRAP = 7
+comptime RK_RANKLOSS = 8
+comptime RK_PROGRAMS = 9
+
+
+def rank_caller(program: Int) -> String:
+    """The public name a program's refusals carry."""
+    if program == RK_BRIER:
+        return "brier_score_loss"
+    if program == RK_D2_LOG:
+        return "d2_log_loss_score"
+    if program == RK_D2_BRIER:
+        return "d2_brier_score"
+    if program == RK_HINGE:
+        return "hinge_loss"
+    if program == RK_DCG:
+        return "dcg_score"
+    if program == RK_NDCG:
+        return "ndcg_score"
+    if program == RK_COVERAGE:
+        return "coverage_error"
+    if program == RK_LRAP:
+        return "label_ranking_average_precision_score"
+    return "label_ranking_loss"
+
+
+def _ndcg_stages(mut plan: MetricProgramPlan, n: Int, c: Int, weighted: Bool, kind: Int, K: Int) raises -> Tuple[Int, Int]:
+    """`_ndcg`'s program over its inputs: the scores S, the relevance Y
+    (n x c each) and, weighted, the weights (n), in that order (the door's
+    `put_arg` order). (the negative-relevance flag, the binary64 result)."""
+    var S = plan.input(n * c)
+    var Y = plan.input(n * c)
+    var neg = plan.scan_flag(Y, n * c, _SCAN_NEGATIVE)
+    var Dt = dcg_table(plan, c, 2.0)
+    var gain = plan.scratch(n)
+    var ideal = plan.scratch(n)
+    var ratio = plan.scratch(n)
+    plan.stage_op("row_metric", n, [S, c, Y, gain, kind, K, Dt])
+    plan.stage_op("row_metric", n, [Y, c, Y, ideal, _ROW_DCG, K, Dt])
+    plan.stage_op("rank_epi", n, [_RANK_NDCG_ROW, gain, ideal, n, ratio])
+    var zero = plan.scratch(n)
+    plan.stage_op("pair_key", n, [0, 0, zero, 1, 2])
+    var W = MX_NONE
+    if weighted:
+        W = plan.input(n)
+    var tot = plan.group(zero, n, 1, ratio, 1, W, 1)[1]
+    var sw = MX_NONE
+    if weighted:
+        sw = plan.group(zero, n, 1, MX_NONE, 1, W, 1)[1]
+    var res = plan.alloc(2)
+    plan.stage_op("rank_epi", 1, [_RANK_MEAN, tot, n, sw, 1, 0, res])
+    return (neg, res)
+
+
+def rank_request_run(route: MetricRoute, program: Int, s: Int, y: Int, w: Int, n: Int, k: Int, form: Int,
+                     option: Int, K: Int, base: Float64, slots: List[Int], value: Int) raises:
+    """One probability, hinge or ranking metric over its buffer inputs (each
+    ignored where `slots` names a resident slot): `s` the probabilities (n,
+    or n x k), the decision values (n x k) or the scores (n x k); `y` the
+    codes (n int32) or the relevance (n x k float32; 0 for hinge's zero
+    codes, `option` 1); `w` the weights (n float32, 0: none). `form`: the
+    one-column probabilities (RK_BRIER / RK_D2_*), multiclass (RK_HINGE).
+    `option`: scale_by_half (RK_BRIER), zero codes (RK_HINGE), ignore_ties
+    (RK_DCG / RK_NDCG). `K` top-k (0: all); `base` the log base (RK_DCG,
+    after the caller's refusals). The binary64 answer at `value`; the
+    post-run refusals in the door's words and order."""
+    var plan = MetricProgramPlan()
+    var weighted = w != 0
+    var caller = rank_caller(program)
+    var flag = -1
+    var res: Int
+    var y_words = n
+    var s_words = n * k
+    var has_y = True
+    if program == RK_BRIER or program == RK_D2_LOG or program == RK_D2_BRIER:
+        var shape = ProbaShape(n, k, form != 0)
+        var got: Tuple[Int, Int]
+        if program == RK_BRIER:
+            got = brier_stages(plan, shape, weighted, option != 0)
+        else:
+            got = d2_proba_stages(plan, shape, weighted, program == RK_D2_LOG)
+        flag = got[0]
+        res = got[1]
+        s_words = n if form != 0 else n * k
+    elif program == RK_HINGE:
+        res = hinge_stages(plan, n, k, form != 0, option != 0, weighted)
+        has_y = option == 0
+    elif program == RK_NDCG:
+        var got = _ndcg_stages(plan, n, k, weighted, _ROW_DCG_IGNORE_TIES if option != 0 else _ROW_DCG, K)
+        flag = got[0]
+        res = got[1]
+        y_words = n * k
+    else:
+        var S = plan.input(n * k)
+        var Y = plan.input(n * k)
+        y_words = n * k
+        if program == RK_DCG:
+            var Dt = dcg_table(plan, k, base)
+            res = row_mean_stage(plan, S, k, Y, n, _ROW_DCG_IGNORE_TIES if option != 0 else _ROW_DCG, weighted, K,
+                                 Dt, True, False)
+        else:
+            flag = plan.scan_flag(Y, n * k, _SCAN_INDICATOR)
+            var kind = _ROW_COVERAGE if program == RK_COVERAGE else (_ROW_LRAP if program == RK_LRAP else _ROW_RANKLOSS)
+            res = row_mean_stage(plan, S, k, Y, n, kind, weighted, 0, MX_NONE, True, False)
+    var addresses = List[Int](capacity=3)
+    var sizes = List[Int](capacity=3)
+    addresses.append(s)
+    sizes.append(s_words)
+    if has_y:
+        addresses.append(y)
+        sizes.append(y_words)
+    if weighted:
+        addresses.append(w)
+        sizes.append(n)
+    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    if program == RK_BRIER or program == RK_D2_LOG or program == RK_D2_BRIER:
+        proba_check(arena, flag, caller)
+    elif program == RK_NDCG:
+        if arena.i32(flag) != 0:
+            raise Error("ndcg_score should not be used on negative y_true values.")
+    elif program != RK_HINGE and program != RK_DCG:
+        if arena.i32(flag) != 0:
+            raise Error(caller + " requires a binary label indicator y_true")
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = arena.f64(res)

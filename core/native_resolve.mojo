@@ -37,6 +37,7 @@ comptime NATIVE_VENDOR_HIP = 3
 comptime NATIVE_FAMILY_METRICS_REGRESSION = 1
 comptime NATIVE_FAMILY_METRICS_CLASSIFICATION = 2
 comptime NATIVE_FAMILY_METRICS_CLUSTERING = 3
+comptime NATIVE_FAMILY_METRICS_RANKING = 4
 
 
 def native_resolve_word(call: NativeDescriptorCall) -> Int:
