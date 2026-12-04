@@ -534,91 +534,10 @@ def mani_lle_plan(fields: PythonObject, context: PythonObject) raises -> LlePlan
     return plan^
 
 
-def _lle_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`LocallyLinearEmbedding.fit(X)`; returns embedding_."""
-    classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
-    var fields = settings.values
-    var mode = settings.mode
-    var nk = mani_keys()
-    # The plan words are read before X is admitted (one plan function for the
-    # door and the member admit, lane ma-pub-transform round 9).
-    var plan = mani_lle_plan(fields, context)
-    var run = MRun()
-    try:
-        var k = _mani_kit(run, mode, args[0], context)
-        var hk = mk_image(run, String(settings.default_mode), args[1], context)
-        var m = _mani_x(run, k, x)
-        var n = run.r(m)
-        var nn = plan.nn
-        var nc = plan.nc
-        if nn >= n:
-            raise Error("Expected n_neighbors < n_samples, but n_samples = " + String(n) + ", n_neighbors = "
-                        + String(nn))
-        if plan.method == LLE_HESSIAN and nn <= nc + nc * (nc + 1) // 2:
-            raise Error("for method='hessian', n_neighbors must be greater than "
-                        + "[n_components * (n_components + 3) / 2]")
-        if plan.method == LLE_MODIFIED and nn < nc:
-            raise Error("modified LLE requires n_neighbors >= n_components")
-        var fit = LleFit()
-        with GILReleased(Python()):
-            fit = lle_fit_run(run, k, hk, m, plan)
-        _ = x  # the admitted X stays alive through the RUNs above
-        if fit.refusal == 1:
-            raise Error("RuntimeError: LocallyLinearEmbedding: the shift-invert subspace iteration did not settle in "
-                        + String(plan.max_iter) + " iterations (last subspace change "
-                        + String(py=py_call(b.format, PythonObject(fit.change), PythonObject(".3g")))
-                        + "); pass eigen_solver='dense' for the full SVD. "
-                        + "An unconverged embedding is not returned as if it were one.")
-        if fit.refusal == 2:
-            var norms = Python.list()
-            for i in range(len(fit.norms)):  # driver-loop: over (components: the refusal lists each column's squared norm): bounded by n_components
-                _ = py_call(norms.append, PythonObject(fit.norms[i]))
-            raise Error("RuntimeError: LocallyLinearEmbedding: the shift-invert subspace iteration returned columns of "
-                        + "squared norm " + family_repr(norms) + " (not unit); pass eigen_solver='dense' for the full SVD.")
-        # PACK
-        var embedding = mk_out2(run, fit.em, context)
-        var em = mk_owner(run, fit.em)
-        var fit_x = mk_owner(run, m)
-        py_setitem(settings.fields, nk[].k_numeric_mode_, mode)
-        py_setitem(settings.fields, nk[].k_embedding_m_, em)
-        py_setitem(settings.fields, nk[].k_embedding_, embedding)
-        py_setitem(settings.fields, nk[].k_reconstruction_error_, PythonObject(fit.reconstruction_error))
-        py_setitem(settings.fields, nk[].k__fit_X, fit_x)
-        py_setitem(settings.fields, nk[].k__knn, PythonObject(nn))
-        py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(run.c(m)))
-        return embedding
-    finally:
-        mk_finish(run, context)
-
-
-def _lle_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`LocallyLinearEmbedding.transform(X)`."""
-    _mani_check(model, settings.values, "embedding_m_")
-    classical_connect_numpy(context)
-    var bt = builtin_types()
-    var fields = settings.values
-    var run = MRun()
-    var nk = mani_keys()
-    try:
-        var k = _mani_kit(run, settings.mode, args[0], context)
-        var q = _mani_x(run, k, x)
-        var fit_x_owner = mani_field(fields, nk[].k__fit_X, "_fit_X")
-        var em_owner = mani_field(fields, nk[].k_embedding_m_, "embedding_m_")
-        var fit_x = mk_fitted(run, fit_x_owner, "_fit_X")
-        var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
-        var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
-        var em = mk_fitted(run, em_owner, "embedding_m_")
-        var out = -1
-        with GILReleased(Python()):
-            out = lle_transform_run(run, k, q, fit_x, em, nn, reg)
-        _ = x  # the admitted X stays alive through the RUNs above
-        var result = mk_out2(run, out, context)
-        mk_keep(run, fit_x, fit_x_owner)
-        mk_keep(run, em, em_owner)
-        return result
-    finally:
-        mk_finish(run, context)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4h): `_lle_fit` and `_lle_transform` are gone: LocallyLinearEmbedding
+# fit / fit_transform / transform are `lle_public_fit` / `lle_public_transform` over the decomposition member
+# (providers/python/member_xdecomp_boundary_door.mojo), dispatched by bindings/manifold_native_pack.mojo;
+# recoverable at 302806a6dd.
 
 
 def _mani_arguments(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
@@ -690,12 +609,5 @@ def mani_decomp_operation(model: PythonObject, settings: ManifoldSettings, opera
         return _iso_transform(model, settings, args, x.value(), context)
     if operation == MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR:
         return _iso_reconstruction_error(model, settings, args, context)
-    if operation == MANI_OPN_FAMILY_MANI_LLE_FIT:
-        _ = _lle_fit(model, settings, args, x.value(), context)
-        return model
-    if operation == MANI_OPN_FAMILY_MANI_LLE_FIT_TRANSFORM:
-        return _lle_fit(model, settings, args, x.value(), context)
-    if operation == MANI_OPN_FAMILY_MANI_LLE_TRANSFORM:
-        return _lle_transform(model, settings, args, x.value(), context)
     # Unreachable from the entry (an unknown name is refused there by name).
     raise Error("RuntimeError: unknown manifold operation code " + String(operation))

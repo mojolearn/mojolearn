@@ -91,7 +91,11 @@ from bindings.manifold_settings_native_door import ManifoldSettings
 from bindings.manifold_storage_native_unpack import ManifoldMatrix
 from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_ISO_FIT, MANI_OPN_FAMILY_MANI_LLE_FIT
 from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_MDS_FIT
-from bindings.mani_decomp_native_door import mani_iso_plan, mani_lle_plan
+from bindings.mani_decomp_native_door import mani_iso_plan, mani_lle_plan, _mani_check
+from bindings.classical_attributes_door import classical_connect_numpy
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from core.array_metadata import ArrayMetadata
+from bindings.family_common_unpack import family_repr
 from bindings.mani_decomp_native_door import _mani_metric, _mani_truth, _mani_eq, _mani_int, _mani_float, _mani_seed
 from bindings.mani_decomp_run import MDS_INIT_CLASSICAL, MDS_INIT_RANDOM
 from bindings.mani_keys_unpack import mani_keys
@@ -3052,5 +3056,198 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
     _ = words[0]
     _ = x
     _ = dictionary
+    _ = held.keeper
+    return out
+
+
+# ------------------------------------------------------------ LocallyLinearEmbedding (lane typed-core-L5, wave 4h)
+# The old door (bindings/mani_decomp_native_door.mojo `_lle_fit` / `_lle_transform`, recoverable at 302806a6dd):
+# one kit RUN per call over the estimator's x_decomp image (and the default mode's helper image). Here: UNPACK as
+# the old door (mani_lle_plan before X, the X the manifold entry admitted), RUN by the member (kind 17, the same
+# lle_fit_run / lle_transform_run on the same images, its n-dependent refusals in the door's words), PACK with
+# embedding_ a VIEW of the state's embedding block (was a copy) and embedding_m_ / _fit_X the `_ManifoldMatrix`
+# copies the old PACK made (the digest and the import fallback read them). THE VIEW HOLD keyed on embedding_:
+# transform finds the held state (no image built, no fitted matrix re-read), else imports _fit_X / embedding_m_
+# ONCE (`_lle_state`) and re-points embedding_. `_knn` and `reg` are read per call, as the old transform did.
+
+
+def _lle_public_plan(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The LLE member plan for the estimator's image (`binding`, the route owner): the held state's when it was
+    made for this binding (a refit resolves nothing), else resolved ONCE with what the old door's `_mani_kit` /
+    `mk_image` read (`_mani_route`: the image and the helper image words). No scope transport: a public door never
+    passes a scope (the old door had none). `pins` receives what keeps the route's images loaded."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published and prior.plan.kind == XDECOMP_KIND_LLE:
+        pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        return prior.plan.copy()
+    var owner = MemberOwner()
+    var words = List[Float64](length=XDECOMP_LLE_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_LLE)
+    _mani_route(model, settings.values, settings, XDECOMP_LLE_HELPER_WORD, context, owner, words)
+    var plan = owner.plan.copy()
+    plan.route.flags &= ~SEQ_ROUTE_STORE
+    plan.route.has_fifth = False
+    plan.family = MEMBER_FAMILY_XDECOMP
+    plan.kind = XDECOMP_KIND_LLE
+    plan.member = member_resolve_family(MEMBER_FAMILY_XDECOMP, plan.route)
+    plan.params = words^
+    pins = owner.pins
+    return plan^
+
+
+def _lle_refusal(error: Error) raises -> Error:
+    """The old door's refusal words for a refused subspace iteration: the member prints its numbers with Mojo's
+    float format; the door printed the change with Python's '.3g' and the norms as a Python list's repr. Refusal
+    path only."""
+    var text = String(error)
+    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
+    var change = String("(last subspace change ")
+    var at = text.find(change)
+    if text.find("did not settle in") >= 0 and at >= 0:
+        var start = at + len(change)
+        var end = text.find(")", start)
+        if end > start:
+            var number = py_call(bt[].t_float, PythonObject(String(text[byte=start:end])))
+            var shown = String(py=py_call(b.format, number, PythonObject(".3g")))
+            return Error(String(text[byte=0:start]) + shown + String(text[byte=end:]))
+    var norms = String("squared norm [")
+    at = text.find(norms)
+    if text.find("(not unit)") >= 0 and at >= 0:
+        var start = at + len(norms)
+        var end = text.find("]", start)
+        if end > start:
+            var items = Python.list()
+            var pieces = String(text[byte=start:end]).split(", ")
+            for i in range(len(pieces)):  # driver-loop: the refused columns (n_components), refusal path only
+                _ = py_call(items.append, py_call(bt[].t_float, PythonObject(String(pieces[i]))))
+            return Error(String(text[byte=0:at]) + "squared norm " + family_repr(items) + String(text[byte=end + 1:]))
+    return error
+
+
+def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, context: PythonObject,
+    plan: MemberPlan, state: Int, pins: PythonObject, nn: Int, fit: Bool, mut embedding: PythonObject) raises -> PythonObject:
+    """PACK AS VIEWS: `state` to the estimator's held owner; embedding_ a view of its embedding block; `fit`: also
+    the old `_lle_fit` PACK in its order (numeric_mode_, embedding_m_, embedding_, reconstruction_error_, _fit_X,
+    _knn, n_features_in_). Returns the owner; `embedding` receives embedding_."""
+    var fields = settings.fields
+    var call = MemberCall(plan.route, state)
+    var features = 0
+    var error = 0.0
+    var em = MemberMatrix()
+    var fit_x = MemberMatrix()
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        features = Int(scalars[1])
+        error = scalars[3]
+        em = _export(plan, call, XDECOMP_BLOCK_COMPONENTS)
+        if fit:
+            fit_x = _export(plan, call, XDECOMP_BLOCK_COMPONENTS + 1)
+    except e:
+        member_free(plan, call)
+        raise e^
+    var views: List[Int] = [em.data]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    embedding = member_view_array(owner, em.data, em.rows, em.cols, "<f4", context["output_context"])
+    if not fit:
+        py_setitem(fields, "embedding_", embedding)
+        return owner
+    py_setitem(fields, "numeric_mode_", settings.mode)
+    py_setitem(fields, "embedding_m_", _mani_owner(em))
+    py_setitem(fields, "embedding_", embedding)
+    py_setitem(fields, "reconstruction_error_", PythonObject(error))
+    py_setitem(fields, "_fit_X", _mani_owner(fit_x))
+    py_setitem(fields, "_knn", PythonObject(nn))
+    py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def _lle_binding(settings: ManifoldSettings, args: PythonObject, model: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    # The old `_mani_arguments`: the estimator's x_decomp image of the requested mode. The public shell passes no
+    # module; an explicit one (the internal slots) is not carried by the member door.
+    if not (args[0] is None) or not (args[1] is None):
+        raise Error("TypeError: LocallyLinearEmbedding runs on its estimator's x_decomp image; pass None for both "
+            + "binding slots")
+    return estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", context)
+
+
+def lle_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
+    context: PythonObject) raises -> PythonObject:
+    """`LocallyLinearEmbedding.fit(X)` / fit_transform: returns embedding_ (the caller returns the model for fit)."""
+    var binding = _lle_binding(settings, args, model, context)
+    classical_connect_numpy(context)
+    var lle = mani_lle_plan(settings.values, context)  # before X, as the old door
+    var pins = PythonObject(None)
+    var plan = _lle_public_plan(model, settings, binding, context, pins)
+    plan.params[4] = Float64(lle.method)
+    plan.params[5] = Float64(lle.nn)
+    plan.params[6] = Float64(lle.nc)
+    plan.params[7] = lle.reg
+    plan.params[8] = lle.tol
+    plan.params[9] = 1.0 if lle.auto_solver else 0.0
+    plan.params[10] = Float64(lle.max_iter)
+    plan.params[11] = Float64(lle.seed)
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.source.addr, x.source.rows, x.source.cols)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise _lle_refusal(error)
+    _ = x
+    var embedding = PythonObject(None)
+    _ = _lle_pack_views(model, settings, binding, context, plan, call.state, pins, lle.nn, True, embedding)
+    return embedding
+
+
+def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
+    context: PythonObject) raises -> PythonObject:
+    """`LocallyLinearEmbedding.transform(X)` by the held state, `_knn` and `reg` read now (`call.params`)."""
+    var fields = settings.values
+    var nk = mani_keys()
+    _mani_check(model, fields, "embedding_m_")
+    var binding = _lle_binding(settings, args, model, context)
+    classical_connect_numpy(context)
+    var bt = builtin_types()
+    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_embedding_))]
+    var held = member_held_view(model, binding, context, views, List[Float64]())
+    var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
+    var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
+    if not held.published:
+        # THE VIEW HOLD's import fallback: _fit_X and embedding_m_ imported ONCE, embedding_ re-pointed
+        var pins = PythonObject(None)
+        var plan = _lle_public_plan(model, settings, binding, context, pins)
+        var em_owner = mani_field(fields, nk[].k_embedding_m_, "embedding_m_")
+        plan.params[5] = Float64(nn)
+        plan.params[6] = Float64(em_owner.downcast_value_ptr[ManifoldMatrix]()[].cols)
+        plan.params[7] = reg
+        var state = _lle_state(fields, context, plan)
+        var embedding = PythonObject(None)
+        held.keeper = _lle_pack_views(model, settings, binding, context, plan, state, pins, nn, False, embedding)
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var rows = x.source.rows
+    var width = Int(held.plan.params[6])
+    var words = InlineArray[Float64, XDECOMP_LLE_PARAM_COUNT](fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_LLE)
+    words[5] = Float64(nn)
+    words[7] = reg
+    var out = family_array(Python.tuple(rows, width), "<f4", context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.source.addr, rows, x.source.cols)
+    call.dst = MemberMatrix(Int(py=classical_address(out)), rows, width)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = XDECOMP_LLE_PARAM_COUNT
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = words[0]
+    _ = x
     _ = held.keeper
     return out
