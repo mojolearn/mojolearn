@@ -29,6 +29,8 @@ the call returns):
     words are column-major (a kind that documents it; 0: row-major).
   * `MEMBER_W_TESTED` (FIT: the weights are admitted final row weights, no
     scan) and `MEMBER_PROBA_LOG` (PREDICT_PROBA: log(p)), lane typed-core-L1.
+  * `MEMBER_EXPORT_BYTES` (EXPORT: a byte-flag block as its bytes,
+    `MEMBER_U8`), lane typed-core-L1.
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -323,12 +325,20 @@ comptime MEMBER_W_TESTED = 64
 #: the probabilities come from. Only a kind that documents it reads it; 0 (the
 #: default): the probabilities.
 comptime MEMBER_PROBA_LOG = 128
+#: `call.flags` of MEMBER_OP_EXPORT (appended, lane typed-core-L1 wave 4c; the
+#: value 16777216 is this lane's): a block the state keeps as one byte a
+#: element (0 / 1 flags, e.g. an outlier mask) is handed as THOSE bytes
+#: (`dst.dtype` MEMBER_U8) instead of the int32 words made from them, so a
+#: PACK that reads each flag once makes no widened copy. Only a kind that
+#: documents it reads it; 0 (the default, every existing caller): int32 words.
+comptime MEMBER_EXPORT_BYTES = 16777216
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
 comptime MEMBER_F64 = 1
 comptime MEMBER_I32 = 2
 comptime MEMBER_I64 = 3
+comptime MEMBER_U8 = 4   # appended (lane typed-core-L1 wave 4c): only with MEMBER_EXPORT_BYTES
 
 #: Where a view's words live. HOST: `data` is an address. DEVICE: `data` is
 #: the id of a resident store of the route's device holding `rows` x `cols`
@@ -390,6 +400,8 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
             and self.stride == self.cols and self.offset == 0)
 
     def element_bytes(self) -> Int:
+        if self.dtype == MEMBER_U8:
+            return 1
         return 4 if (self.dtype == MEMBER_F32 or self.dtype == MEMBER_I32) else 8
 
     def rows_from(self, first: Int, count: Int) -> Self:
