@@ -84,7 +84,11 @@ KIND-EXACT BITS: `MEMBER_GIL_FREE` when every nested kind has it,
 turns then run on the calling thread, as `member_set_fit` runs them);
 `MEMBER_CAN_SAMPLE_WEIGHT` when every nested kind has it;
 `MEMBER_BORROWS_FIT` always (the nested states read the META's X by view).
-No `MEMBER_CAN_TEST_ROWS`: the caller proves X finite.
+No `MEMBER_CAN_TEST_ROWS`: a caller that sends no MEMBER_X_UNTESTED proves X
+finite (a member set never sends it). With MEMBER_X_UNTESTED (wave 4h, THE
+NESTED FINITE PROOF, `_prove_nested_finite`) FIT proves X and a float y once
+when a nested kind does not test its rows, refusing with `META_NONFINITE`
+and that nested member's index (`meta_nonfinite_member`).
 
 THE LIFETIME RULE: a state owns its nested states, the stack's float32 meta
 features (the final member's fit buffer) and the folds' row numbers until
@@ -239,7 +243,7 @@ from core.member_abi import (
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_SCORE, MEMBER_CAN_MULTI_OUTPUT, MEMBER_OP_SCORE,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM,
-    MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX,
+    MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import (
@@ -247,6 +251,7 @@ from core.member_families import (
     MEMBER_FAMILY_XNEIGHBORS,
 )
 from core.member_notices import member_notices_take
+from core.host_finite_scan import host_all_finite_f32
 from core.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
@@ -4498,10 +4503,83 @@ def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     return not _indexed_kind(slot[].kind)
 
 
+#: THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h): the error text of a
+#: META fit under MEMBER_X_UNTESTED whose X (or float y) holds a NaN or an
+#: infinity: this prefix, the nested member's index, one space, "X" or "y".
+#: The boundary maps it (`meta_nonfinite_member`) to scikit-learn's words in
+#: THAT nested estimator's name, as the public door refused it.
+comptime META_NONFINITE = "mojolearn META nonfinite member "
+
+
+def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
+    """The kind-exact masks of the nested members that read the caller's X at fit, in member order: the
+    voting members, a stack's base members (not its final, which reads the meta features), a unit kind's
+    one base (every unit is a clone of it). Empty for the kinds whose fit proves X its own way (search,
+    RFE, AdaBoost)."""
+    var out = List[Int]()
+    var kind = slot[].kind
+    if _search_kind(kind) or _rfe_kind(kind) or _ada_kind(kind):
+        return out^
+    if _unit_kind(kind):
+        if len(slot[].base_masks) > 0:
+            out.append(slot[].base_masks[0])
+        return out^
+    var count = len(slot[].stack_kinds) if _stack_kind_code(kind) else len(slot[].masks)
+    for u in range(min(count, len(slot[].masks))):  # driver-loop: over the nested members (one mask copy each)
+        out.append(slot[].masks[u])
+    return out^
+
+
+def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h; the public meta door's rule,
+    bindings/trees_public_meta_door.mojo `_fit_units_drawn`, moved here): under MEMBER_X_UNTESTED the
+    first nested member whose kind does not test its own rows (no MEMBER_CAN_TEST_ROWS) has X, then a
+    float y, proved by ONE host scan each (SIMD tasks across the cores); a member that tests its rows
+    refuses them in its own fit, so when every member tests nothing is scanned. A non-finite block raises
+    `META_NONFINITE` with that member's index. Runs before any state is released or fitted."""
+    var masks = _nested_tester_masks(slot)
+    var first = -1
+    for u in range(len(masks)):  # driver-loop: over the nested members (one mask test each)
+        if (masks[u] & MEMBER_CAN_TEST_ROWS) == 0:
+            first = u
+            break
+    if first < 0:
+        return
+    var x = call[].x
+    if x.dense_host(MEMBER_F32) and not host_all_finite_f32(
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols):
+        raise Error(String(META_NONFINITE) + String(first) + " X")
+    var y = call[].y
+    if y.dense_host(MEMBER_F32) and not host_all_finite_f32(
+            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data), y.rows * y.cols):
+        raise Error(String(META_NONFINITE) + String(first) + " y")
+
+
+def meta_nonfinite_member(text: String) -> Tuple[Int, String]:
+    """The nested member index and the refused name ("X" / "y") of a `META_NONFINITE` error text;
+    (-1, "") for any other text (the caller re-raises it)."""
+    var at = text.find(META_NONFINITE)
+    if at < 0:
+        return (-1, String(""))
+    var rest = String(text[byte=at + String(META_NONFINITE).byte_length():])
+    var space = rest.find(" ")
+    if space <= 0:
+        return (-1, String(""))
+    try:
+        var index = Int(String(rest[byte=:space]))
+        return (index, String(rest[byte=space + 1:]))
+    except:
+        return (-1, String(""))
+
+
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     """FIT. THE INDEXED ROWS (lane vdf-meta2): the family union carries MEMBER_CAN_ROW_INDEX, so a member
     set hands a drawn meta member its row index instead of gathering for it; an indexed kind hands it on
-    (`_fit_vote`, `_fit_ovr`, `_fit_multi`), every other kind fits on the rows gathered here once."""
+    (`_fit_vote`, `_fit_ovr`, `_fit_multi`), every other kind fits on the rows gathered here once.
+    MEMBER_X_UNTESTED (wave 4h): THE NESTED FINITE PROOF first, over the caller's whole X, as the public
+    door proved the whole block its drawn members read."""
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        _prove_nested_finite(slot, call)
     if _gather_wanted(slot, call):
         _fit_gathered(slot, call)
         return
