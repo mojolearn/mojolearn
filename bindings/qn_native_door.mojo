@@ -32,10 +32,10 @@ from core.device_route import device_vendor_word, device_mode_word
 from core.estimators_entry_table import estimators_vendor_word
 from providers.python.device_route_boundary_door import device_admit, device_route_clear
 from bindings.qn_boundary_pack import qn_fit_pack
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.native_error_class import error_without_class
-from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
+from bindings.py_error_raise import (
+    native_error_raise_ctx, ERR_NOT_FITTED_CTX, ERR_WARNING_CTX, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED,
+    ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
+)
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_validate_unpack import classical_check_x, classical_check_y, classical_estimator_name
@@ -43,13 +43,16 @@ from bindings.classical_validate_run import classical_check_width
 from providers.python.linear_score_boundary_pack import classical_r2_score
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit, class_record, class_admit
 from bindings.qn_keys_unpack import (
-    qn_keys, QN_OPN_INITIALIZE, QN_OPN_FIT, QN_OPN_PREDICT, QN_OPN_SCORE, QN_OPN_VENDOR_USED, QN_OPN_MODE_USED,
+    qn_keys, QN_OPN_INITIALIZE, QN_OPN_FIT, QN_OPN_PREDICT, QN_OPN_SCORE, QN_OPN_VENDOR_USED, QN_OPN_NUMERIC_MODE_USED,
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 
 comptime _QN_AFTER_FIT_SLOT = "qn_no_after_fit_v1"
 comptime _QN_KNOWN_SLOT = "qn_connected_owner_v1"
+#: The classes this door's errors raise (its ladder before typed-core-L6: these, else ValueError).
+comptime _QN_ERRORS = (ERR_NOT_FITTED_CTX | ERR_WARNING_CTX | ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE
+                       | ERR_IMPORT | ERR_RUNTIME)
 
 
 def _metric_table(metric: PythonObject, context: PythonObject) raises:
@@ -96,28 +99,9 @@ def qn_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var result = qn_public_operation(model, operation, call[1], args, context)
         return result.steal_data()
     except error:
-        if String(error).startswith("NotFittedError:") or String(error).startswith("DataConversionWarning:"):
-            try:
-                ref cpy = Python().cpython()
-                var context = cpy.PyTuple_GetItem(args_ptr, 3)
-                var warning = String(error).startswith("DataConversionWarning:")
-                var cls = causal_borrowed_item(context, "warning_category" if warning else "active_not_fitted_class")
-                return causal_set_exception(error_without_class(error, "DataConversionWarning" if warning else "NotFittedError"), cls)
-            except nested:
-                return raise_python_exception(nested)
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # The one ladder with this door's classes; the context classes (NotFittedError, DataConversionWarning) come
+        # from the call's context, args item 3, as the hand-written ladder read them (bindings/py_error_raise.mojo).
+        return native_error_raise_ctx(error, _QN_ERRORS, args_ptr, 3)
 
 
 # Native public lifecycle, replacing NumericModeMixin's Python decorators.
@@ -269,7 +253,7 @@ def qn_public_operation(model: PythonObject, operation: Int, operation_name: Pyt
         class_admit(mods, _QN_KNOWN_SLOT, cls, owner)
     if operation == QN_OPN_INITIALIZE:
         return _qn_initialize(model, args, context)
-    if operation == QN_OPN_VENDOR_USED or operation == QN_OPN_MODE_USED:
+    if operation == QN_OPN_VENDOR_USED or operation == QN_OPN_NUMERIC_MODE_USED:
         # What the estimator runs on, from its route (resolved here when it
         # has not run yet): the compiled image's own vendor and tier words.
         var used = qn_route(model, py_fields(model), context)

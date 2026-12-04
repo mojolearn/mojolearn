@@ -471,7 +471,7 @@ DEBT = {
     'bindings/py_typed_call.mojo': {'cpython': 3, 'native_loaded_module': 1},
     'bindings/py_version_tags.mojo': {'cpython': 3},
     'bindings/qn_boundary_unpack.mojo': {'native_loaded_module': 4},
-    'bindings/qn_native_door.mojo': {'cpython': 1, 'native_loaded_module': 6},
+    'bindings/qn_native_door.mojo': {'native_loaded_module': 6},
     'bindings/radius_estimators_door.mojo': {'native_loaded_module': 4},
     'bindings/robust_native_pack.mojo': {'cpython': 1, 'native_loaded_module': 4},
     'bindings/robust_native_unpack.mojo': {'native_loaded_module': 4},

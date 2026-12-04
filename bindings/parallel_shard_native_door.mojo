@@ -31,6 +31,7 @@ from std.python import Python, PythonObject
 from core.native_label_codes import NativeLabelCodes
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 from bindings.admitted_family_door import admit_family, admit_family_meta, admit_family_input, admit_family_cast
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.native_error_class import error_without_class
@@ -1844,12 +1845,4 @@ def parallel_shard_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> Py
         var message = String(error)
         if message.startswith("InterruptedError:"):
             return raise_python_exception(error_without_class(error, "InterruptedError"), ExceptionType("PyExc_InterruptedError"))
-        if message.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if message.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if message.startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if message.startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_NOT_IMPLEMENTED | ERR_IMPORT)

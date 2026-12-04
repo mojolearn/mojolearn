@@ -6,9 +6,8 @@ from core.mode_answer import MODE_FAMILY_NEURAL, answer_mode_word
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr, GILReleased
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_TYPE
 from std.memory import unsafe_memcpy
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_contains, py_fields
 from bindings.generation_buffers_door import generation_initialize_binding, generation_array, generation_array_unfilled, generation_address, py_ints
 from bindings.causal_lm_construct_door import _model_shape
@@ -1131,8 +1130,4 @@ def transformer_decode_native_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi
         var result = transformer_decode_native_call(String(args[0]), args[1], args[2])
         return result.steal_data()
     except error:
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_NOT_IMPLEMENTED)
