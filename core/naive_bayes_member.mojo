@@ -198,6 +198,10 @@ comptime NB_PARTIAL_CODES = 0
 # the n selected rows in row-index order, so only X is gathered through the
 # index (the door's DeviceRows fit). 0 (every other caller): y and the
 # weights are the base's columns, read through the index.
+# Callers checked (wave 4i): every other FIT under a row index builds its call fresh
+# (member_new / member_call_of: block 0) and sets no block before FIT: msel_member_units_door
+# _fit_one, member_set_run's units, ensemble_member's search forward (a fresh inner call) and
+# gathered fit (index cleared), prep_select_run's RFE (no row index). So 1 is the door's alone.
 comptime NB_FIT_ROWS_TAKEN = 1
 # MEMBER_FAMILY_QUERY blocks (call.block of PREDICT; dst rows x classes
 # float32): the door's `_predict_log_proba` and `_joint_log_proba`.

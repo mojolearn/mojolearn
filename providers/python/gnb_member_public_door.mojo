@@ -155,6 +155,18 @@ def _gnb_words(fields: PythonObject, K: Int, context: PythonObject) raises -> Li
     return words^
 
 
+def _gnb_same_words(held: List[Float64], words: List[Float64]) -> Bool:
+    """True when the held state's parameter words are the call's: the length
+    (the fixed head plus the prior count) and every word, element by element
+    (no List equality operator relied on)."""
+    if len(held) != len(words):
+        return False
+    for i in range(len(words)):  # driver-loop: over the parameter words (head + class-count priors)
+        if held[i] != words[i]:
+            return False
+    return True
+
+
 def _gnb_plan(model: PythonObject, mode: PythonObject, context: PythonObject, var words: List[Float64],
     mut route_pins: PythonObject) raises -> MemberPlan:
     """The member plan of the image `mode` selects: the held state's plan
@@ -283,6 +295,10 @@ def _gnb_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         raise error^
     var owner = member_held_view_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
         views.copy(), _mode_words(mode))
+    # The array context the old door's ClsProg.get published through: the bridge's
+    # `_numpy_free_context()` (python/mojolearn/_native_prep_classify_bridge.py:54) holds
+    # array_class, array_storage_slots and modules and no ndarray key, so the views are
+    # mojolearn Arrays as the old fields were.
     var oc = py_item(context, nk[].k_output_context)
     py_setitem(fields, nk[].k_gnb_theta_, member_view_array(owner, views[0], K, d, "<f4", oc))
     py_setitem(fields, nk[].k_gnb_var_, member_view_array(owner, views[1], K, d, "<f4", oc))
@@ -391,7 +407,7 @@ def gnb_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
         state = made.state
     else:
         var held = member_held_view(model, context, context, _gnb_field_views(fields), _mode_words(mode))
-        if held.published and held.plan.params == words:
+        if held.published and _gnb_same_words(held.plan.params, words):
             plan = held.plan.copy()
             state = held.state
             keeper = held.keeper
