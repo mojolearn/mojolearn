@@ -1446,7 +1446,7 @@ def _encode_at(words: _F64P, m: Int, kc: Int) raises -> EncodeWords:
 
 
 def _kit_words(slot: _Slot, call: _Call) raises -> _F64P:
-    """The settings a dictionary-learning query reads (wave 4g): the caller's
+    """The settings a dictionary-learning (or, wave 4h, LocallyLinearEmbedding) query reads (wave 4g): the caller's
     current words in `call.params` when given (the public door reads the
     transform options per call, as the old door did: a set_params between
     calls takes effect with no import), else the state's NEW words. A given
@@ -2723,20 +2723,23 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
 def _query_lle(slot: _Slot, call: _Call) raises:
     """`_lle_transform`: barycentric weights of the caller's rows over their
     training neighbors, applied to embedding_ (n_neighbors params [5], reg
-    params [7])."""
+    params [7]; wave 4h: a caller's `call.params` of the kind's word count
+    gives them per call, as the public door read `_knn` and `reg` per call;
+    0: the NEW words, every existing caller unchanged)."""
     var estimator = String("LocallyLinearEmbedding")
     if not slot[].fitted:
         raise Error("NotFittedError: this LocallyLinearEmbedding member is not fitted yet")
     _mani_whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _mani_ready(slot)
+    var settings = _kit_words(slot, call)
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
         var q = _mani_x(call, run, k)
         var fit_x = _mani_fitted(slot, call, run, _LLE_FITX)
         var em = _mani_fitted(slot, call, run, _LLE_EM)
-        var out = lle_transform_run(run, k, q, fit_x, em, Int(slot[].words[5]), slot[].words[7])
+        var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[5]), settings[7])
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, fit_x, _LLE_FITX)
         _mani_keep(slot, call, run, em, _LLE_EM)
