@@ -84,6 +84,18 @@ from bindings.mixture_public_native_unpack import (
 )
 from bindings.svm_keys_unpack import svm_keys
 from mixture.mixture_door_run import MIX_GMM
+from bindings.mixture_public_native_unpack import (
+    _any_f32, _check_mode, _gmm_connection, gmm_default_refuse_options, gmm_fit_settings, gmm_fit_random_state,
+)
+from bindings.boundary_read_door import read_bool
+from bindings.family_raw_attr_unpack import family_raw_has
+from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU, device_vendor_code
+from core.member_families import MEMBER_FAMILY_MIXTURE
+from core.cluster_member_words import member_words_append_text
+from core.member_abi import MEMBER_F64, MEMBER_IMPORT_DONE, MEMBER_OP_IMPORT
+from core.mixture_native_api import (
+    MIXTURE_NATIVE_MODE, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_COUNT, MIXTURE_CAP_FIT_PREDICT,
+)
 from bindings.member_family_view_pack import member_family_view_shape
 from bindings.py_balanced import py_setattr
 from core.entry_table import EntryRef, entry_ref_word
@@ -1443,3 +1455,272 @@ def gmm_ext_public_score(model: PythonObject, binding: PythonObject, x: PythonOb
     var value = 0.0
     _ = _gmm_ext_run(model, binding, x, MEMBER_OP_SCORE, context, value)
     return value
+
+
+# ---------------------------------------------------------------- GaussianMixture, default
+# Lane typed-core-L4 wave 4h: the default GaussianMixture fit (covariance_type='full', n_init=1, no warm start or
+# starts) is an ADAPTER over the mixture member (mixture/mixture_member.mojo kind 0: the same `gmm_fit` and scoring
+# entries of the estimator's mixture binding, GmmDriver). weights_, means_, covariances_, precisions_cholesky_ and
+# log_det_chol_ are views of the state's blocks; the queries run on the held state (the old door's per-model operand
+# record, `_GMM_OPERANDS_SLOT`, is gone with them).
+# = mixture/mixture_member.mojo MIXTURE_SCORE_WORDS (a score call's family-local word: the three entry words).
+comptime _GMM_SCORE_WORDS = MEMBER_BLOCK_FAMILY + 5
+comptime GMM_DEFAULT_SCORE_SAMPLES = 0
+comptime GMM_DEFAULT_PREDICT_PROBA = 1
+comptime GMM_DEFAULT_PREDICT = 2
+
+
+def _gmm_default_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's mixture binding: the held one (a
+    refit or an import resolves nothing again), else resolved ONCE here, as
+    the meta-estimator's UNPACK resolves it
+    (providers/python/member_mixture_boundary_door.mojo `mixture_member_admit`:
+    the typed provider, its mode, the binding's vendor, the capability word;
+    no resident store: the public calls read X on the host, as before)."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published and prior.plan.family == MEMBER_FAMILY_MIXTURE:
+        pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        return prior.plan.copy()
+    var connection = _gmm_connection(binding)
+    var mode = connection.driver.metadata(MIXTURE_NATIVE_MODE)
+    var vendor = device_vendor_code(String(py_call(binding.mixture_vendor)))
+    if vendor < 0:
+        raise Error("ImportError: mojolearn: the mixture binding names no vendor")
+    var owner = MemberOwner()
+    owner.plan.route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+    owner.plan.route.mode = mode
+    owner.plan.route.vendor = vendor
+    owner.plan.route.entry = EntryRef(connection.driver.entry, entry_ref_word(mode, vendor, MIXTURE_NATIVE_COUNT))
+    owner.plan.route.flags = connection.driver.metadata(MIXTURE_NATIVE_CAPABILITIES)
+    owner.plan.family = MEMBER_FAMILY_MIXTURE
+    owner.plan.kind = 0
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_MIXTURE, owner.plan.route)
+    pins = Python.tuple(binding, connection.provider)
+    return owner.plan.copy()
+
+
+def _gmm_default_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write); `fit`: what the old `_gmm_default_fit` published, the same
+    names, shapes, dtypes and order (n_features_in_, weights_, means_,
+    covariances_, precisions_cholesky_, log_det_chol_, n_iter_, converged_,
+    lower_bound_), the five arrays views of the state's blocks (the old door
+    allocated them and the entry wrote into them: no copy either way); else
+    (an import) the five arrays are re-pointed. THE BLOCK LIST (compared):
+    weights_, means_, covariances_, precisions_cholesky_, log_det_chol_."""
+    var call = MemberCall(plan.route, state)
+    var addresses = List[Int](length=5, fill=0)
+    var k = 0
+    var d = 0
+    try:
+        for i in range(5):  # driver-loop: the five fitted blocks
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + i)
+            addresses[i] = call.dst.data
+            if i == 1:
+                k = call.dst.rows
+                d = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, addresses.copy(), List[Float64]())
+    var weights = member_family_view(owner, addresses[0], k, 0, "<f4", False, context)
+    var means = member_family_view(owner, addresses[1], k, d, "<f4", False, context)
+    var covariances = member_family_view_shape(owner, addresses[2], [k, d, d], "<f4", False, context)
+    var precisions = member_family_view_shape(owner, addresses[3], [k, d, d], "<f4", False, context)
+    var log_det = member_family_view(owner, addresses[4], k, 0, "<f4", False, context)
+    if not fit:
+        _set(model, "weights_", weights)
+        _set(model, "means_", means)
+        _set(model, "covariances_", covariances)
+        _set(model, "precisions_cholesky_", precisions)
+        _set(model, "log_det_chol_", log_det)
+        return owner
+    _xc_export(plan, call, MEMBER_BLOCK_SCALARS)
+    var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    py_setattr(model, "n_features_in_", PythonObject(d))
+    py_setattr(model, "weights_", weights)
+    py_setattr(model, "means_", means)
+    py_setattr(model, "covariances_", covariances)
+    py_setattr(model, "precisions_cholesky_", precisions)
+    py_setattr(model, "log_det_chol_", log_det)
+    py_setattr(model, "n_iter_", PythonObject(Int(s[0])))
+    py_setattr(model, "converged_", PythonObject(Int(s[1]) != 0))
+    py_setattr(model, "lower_bound_", PythonObject(s[2]))
+    return owner
+
+
+def gmm_default_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
+    context: PythonObject, fit_predict: Bool) raises -> PythonObject:
+    """The default fit; returns (the float32 X it read, labels). UNPACK in
+    the old `_gmm_default_fit`'s order (`_ext` cleared, the refused options,
+    X admitted, the settings, the mode check, random_state), NEW + FIT of a
+    member state on the borrowed X with the GIL released, PACK as views.
+    `fit_predict` and an image with MIXTURE_CAP_FIT_PREDICT (the GPU
+    binding): the fit writes predict(X) into `labels` (int32 (n,)) in the
+    same crossing; else `labels` is None and the caller predicts as before."""
+    py_setattr(model, "_ext", PythonObject(None))
+    gmm_default_refuse_options(model)
+    var x = admit_family(source, 2, "X", context).array
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var settings = gmm_fit_settings(model)
+    _check_mode(binding, model, context)
+    var pins = PythonObject(None)
+    var plan = _gmm_default_plan(model, binding, context, pins)
+    var labels = PythonObject(None)
+    if fit_predict and (plan.route.flags & MIXTURE_CAP_FIT_PREDICT) != 0:
+        labels = family_array(Python.tuple(n), "<i4", context)
+    var random_state = gmm_fit_random_state(model)
+    # init_params: 0 'kmeans', 1 'random', else -1 and the name's bytes: the entry decodes it by name and refuses
+    # it in its words, as the old door handed it the name.
+    var init_word = 0.0 if settings.init_name == "kmeans" else (1.0 if settings.init_name == "random" else -1.0)
+    var words: List[Float64] = [Float64(settings.k), Float64(settings.max_iter), settings.tol, settings.reg_covar,
+        bitcast[DType.float64](Int64(random_state)), init_word]
+    if init_word < 0.0:
+        words.append(Float64(settings.init_name.byte_length()))
+        member_words_append_text(words, settings.init_name)
+    plan.params = words^
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        if labels is not None:
+            call.dst = MemberMatrix(Int(py=classical_address(labels)), n, 1, MEMBER_I32)
+            call.fit_output = MEMBER_OP_PREDICT
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X and the labels stay alive through the fit above.
+    _ = x
+    _ = labels
+    _ = _gmm_default_pack_views(model, context, plan, call.state, binding, pins, True)
+    return Python.tuple(x, labels)
+
+
+def _gmm_default_state(model: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """UNPACK of an import: a new member state from the five fitted arrays
+    (each as float32, the old door's reads: its operands were cast copies
+    where a field was not float32) and the three fitted scalars."""
+    var names: List[String] = ["weights_", "means_", "covariances_", "precisions_cholesky_", "log_det_chol_"]
+    var arrays = List[PythonObject]()
+    for i in range(5):  # driver-loop: five fitted arrays
+        arrays.append(_any_f32(_get(model, names[i]), names[i], context))
+    var k = Int(py=arrays[0].size)
+    var scalars: List[Float64] = [Float64(py=_get(model, "n_iter_")),
+        1.0 if read_bool(_get(model, "converged_")) else 0.0, Float64(py=_get(model, "lower_bound_"))]
+    var call = member_new(plan)
+    try:
+        # The means first: they set the feature count.
+        var order: List[Int] = [1, 0, 2, 3, 4]
+        for j in range(5):  # driver-loop: five fitted blocks
+            var i = order[j]
+            var rows = 1 if (i == 0 or i == 4) else k
+            call.block = MEMBER_BLOCK_FAMILY + i
+            call.x = MemberMatrix(Int(py=classical_address(arrays[i])), rows, Int(py=arrays[i].size) // rows)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = len(arrays)
+    _ = len(scalars)
+    return call.state
+
+
+def _gmm_default_hold(model: PythonObject, binding: PythonObject, context: PythonObject,
+    fields: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD for the default queries: the held state while
+    the five fitted arrays are still its views; else (load, unpickle, clone,
+    an assigned array) the mode check and the five arrays and three scalars
+    imported ONCE into a kept state, the arrays re-pointed to its views."""
+    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("weights_"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("means_"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("covariances_"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("precisions_cholesky_"), PythonObject(None))),
+        _xc_field_address(py_get(fields, PythonObject("log_det_chol_"), PythonObject(None)))]
+    var hit = member_held_view(model, binding, context, views, List[Float64]())
+    if hit.published:
+        return hit^
+    _check_mode(binding, model, context)
+    var held = MemberHeldView()
+    var pins = PythonObject(None)
+    var plan = _gmm_default_plan(model, binding, context, pins)
+    # A query reads n_components (the weights' length) only; the other words are NEW's admissible defaults.
+    var k = Int(py=_get(model, "weights_").shape[0])
+    var params: List[Float64] = [Float64(k), 1.0, 0.0, 0.0, 0.0, 0.0]
+    plan.params = params^
+    var state = _gmm_default_state(model, context, plan)
+    var owner = _gmm_default_pack_views(model, context, plan, state, binding, pins, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def _gmm_default_run(model: PythonObject, binding: PythonObject, x: PythonObject, operation: Int, what: String,
+    context: PythonObject, words: Int) raises -> PythonObject:
+    """One default query on an admitted float32 X, RUN by the held member
+    state. The old `_gmm_score_call`'s reads first, in its order: the
+    fitted check (weights_), X's feature count against n_features_in_ (its
+    message), then the held state. `words` (MEMBER_OP_SCORE): the address
+    of three float64 words (score, bic, aic)."""
+    if not family_raw_has(model, "weights_"):
+        raise Error(MIX_GMM + "call fit before " + what)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var fitted = _get(model, "n_features_in_")
+    if Bool(py=family_call(native_loaded_module("operator").ne, PythonObject(d), fitted)):
+        raise Error(MIX_GMM + "X has " + String(d) + " features, the fit had " + family_str(fitted))
+    var held = _gmm_default_hold(model, binding, context, py_fields(model))
+    var k = Int(held.plan.params[0])
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    var destination = PythonObject(None)
+    if operation == MEMBER_OP_PREDICT:
+        destination = family_array(Python.tuple(n), "<i4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        destination = family_array(Python.tuple(n, k), "<f4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, k)
+    elif operation == MEMBER_OP_SCORE_SAMPLES:
+        destination = family_array(Python.tuple(n), "<f4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1)
+    else:
+        call.block = _GMM_SCORE_WORDS
+        call.dst = MemberMatrix(words, 1, 3, MEMBER_F64)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, operation, call)
+    # In-flight queries pin the held owner (its state and pins) and the admitted X.
+    _ = held.keeper
+    _ = x
+    return destination
+
+
+def gmm_default_public_query(model: PythonObject, binding: PythonObject, x: PythonObject, which: Int,
+    context: PythonObject) raises -> PythonObject:
+    """score_samples (GMM_DEFAULT_SCORE_SAMPLES, float32 n), predict_proba
+    (GMM_DEFAULT_PREDICT_PROBA, float32 n x k) or predict (GMM_DEFAULT_PREDICT,
+    int32 n) of a default fit, on the admitted float32 X."""
+    if which == GMM_DEFAULT_SCORE_SAMPLES:
+        return _gmm_default_run(model, binding, x, MEMBER_OP_SCORE_SAMPLES, "score_samples", context, 0)
+    if which == GMM_DEFAULT_PREDICT_PROBA:
+        return _gmm_default_run(model, binding, x, MEMBER_OP_PREDICT_PROBA, "predict_proba", context, 0)
+    return _gmm_default_run(model, binding, x, MEMBER_OP_PREDICT, "predict", context, 0)
+
+
+def gmm_default_public_words(model: PythonObject, binding: PythonObject, x: PythonObject,
+    context: PythonObject) raises -> List[Float64]:
+    """(score, bic, aic) of a default fit on the admitted float32 X: the
+    scoring entry's MIXTURE_NATIVE_SCORE_BIC_AIC words, in a Mojo buffer."""
+    var result = List[Float64](length=3, fill=0.0)
+    _ = _gmm_default_run(model, binding, x, MEMBER_OP_SCORE, "score", context, Int(result.unsafe_ptr()))
+    return result^

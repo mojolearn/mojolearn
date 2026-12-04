@@ -82,7 +82,7 @@ from core.cluster_member_words import member_words_append_f32
 from core.host_finite_scan import host_all_finite_f32
 from core.member_families import MEMBER_FAMILY_XCLUSTER
 from bindings.cluster_side_records_unpack import cluster_record_drop
-from bindings.mixture_public_native_unpack import _GMM_ADMIT_SLOT, _GMM_OPERANDS_SLOT
+from bindings.mixture_public_native_unpack import _GMM_ADMIT_SLOT
 from mixture.mixture_door_run import bgmm_count_at_least_one, mixture_by_type_shape
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -817,7 +817,6 @@ def _gmm_plain_pack(model: PythonObject, context: PythonObject, plan: MemberPlan
     dropping the model's admission and operand records as the class's own
     fit does."""
     cluster_record_drop(_GMM_ADMIT_SLOT, model)
-    cluster_record_drop(_GMM_OPERANDS_SLOT, model)
     var k = Int(plan.params[1])
     var ct = Int(plan.params[2])
     _export(plan, call, _BLOCK_BGMM + 1)

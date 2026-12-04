@@ -282,8 +282,9 @@ DEBT = {
     'bindings/metrics_exp_curve_door.mojo': {'native_loaded_module': 1},
     'bindings/metrics_native_support_door.mojo': {'cpython': 2},
     'bindings/minmax_native_door.mojo': {'cpython': 1},
-    # 9 -> 8: the option-parity queries' operator.ne feature-count read moved to member_xcluster_public_door (wave 4h).
-    'bindings/mixture_public_native_unpack.mojo': {'native_loaded_module': 8},
+    # 9 -> 6: the option-parity and default queries' operator.ne feature-count reads moved to
+    # member_xcluster_public_door with their doors (wave 4h; the default record-hit read went with the record).
+    'bindings/mixture_public_native_unpack.mojo': {'native_loaded_module': 6},
     'bindings/model_catalog_native_door.mojo': {'cpython': 1},
     'bindings/model_selection_native_door.mojo': {'native_loaded_module': 3},
     'bindings/msel_common_door.mojo': {'cpython': 6, 'native_loaded_module': 10},
@@ -541,8 +542,9 @@ DEBT = {
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
     # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
     # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
-    # the GaussianMixture option-parity queries' operator.ne feature-count read, moved with `_gmm_ext_score` (wave 4h).
-    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 6},
+    # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
+    # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
+    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
     'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 5},
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},

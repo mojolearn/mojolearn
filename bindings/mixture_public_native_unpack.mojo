@@ -12,12 +12,10 @@
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family, admit_family_refuse_empty
 from bindings.admitted_input_unpack import classical_view
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_item
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.family_raw_attr_unpack import family_raw_has
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.classical_arrays_door import (
     classical_address, classical_is_array, classical_is_f32, classical_c_order, classical_cast_kind,
@@ -40,10 +38,9 @@ from core.admitted_input import admitted_cast_f32
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_owner_lifetime_door import native_release_admit
-from providers.python.estimator_binding_pyapi_door import estimator_binding, _estimator_mode_word
+from providers.python.estimator_binding_pyapi_door import _estimator_mode_word
 from bindings.cluster_side_records_unpack import (
     cluster_refuse_fit_callbacks,
-    cluster_record_put,
 )
 from bindings.cluster_side_records_pack import (
     cluster_record_key,
@@ -56,7 +53,7 @@ from core.bgmm_native_api import (
     BGMM_NATIVE_ABI, BGMM_NATIVE_COUNT, BgmmDriver,
 )
 from core.mixture_native_api import (
-    MIXTURE_NATIVE_ABI, MIXTURE_NATIVE_COUNT, GmmDriver, GmmScoreRequest,
+    MIXTURE_NATIVE_ABI, MIXTURE_NATIVE_COUNT, GmmDriver,
 )
 from bindings.boundary_read_door import read_int_like, read_float_like, read_bool
 from bindings.mode_answer_door import fast_answers_compiled_code
@@ -70,10 +67,8 @@ from mixture.mixture_door_run import (
 )
 
 # Per-model records (bindings/cluster_side_records.mojo, lane perf2-cluster):
-# the public admission of the parameters and fitted state passed for this key,
-# and the scoring operands of the default model read for this key.
+# the public admission of the parameters and fitted state passed for this key.
 comptime _GMM_ADMIT_SLOT = "cluster_gmm_admitted_v1"
-comptime _GMM_OPERANDS_SLOT = "cluster_gmm_operands_v1"
 
 
 # ------------------------------------------------------------------ helpers
@@ -301,16 +296,8 @@ def _gmm_connection(binding: PythonObject) raises -> _GmmConnection:
     var driver = GmmDriver(provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
     return _GmmConnection(provider, driver^)
 
-def _gmm_score_run(binding: PythonObject, operation: Int, request: GmmScoreRequest) raises:
-    """One scoring entry on the typed transport, the GIL released around it
-    (the Python entries released it around the body only). The caller keeps
-    every array the request addresses alive past this call."""
-    var connection = _gmm_connection(binding)
-    try:
-        with GILReleased(Python()):
-            connection.driver.score(operation, request)
-    finally:
-        _ = connection.provider
+# TOMBSTONE: _gmm_score_run (one scoring entry, the descriptor looked up per query) deleted by lane typed-core-L4 wave
+# 4h: the mixture member runs the scoring entries over the held route; recoverable at its parent commit.
 
 
 def _check_mode(binding: PythonObject, model: PythonObject, context: PythonObject) raises:
@@ -414,100 +401,9 @@ def gmm_fit_random_state(model: PythonObject) raises -> Int:
     return read_int_like(_get(model, "random_state"))
 
 
-def _gmm_score_call(model: PythonObject, binding: PythonObject, x: PythonObject, operation: Int, what: String,
-                    out_address: Int, context: PythonObject, key: PythonObject) raises:
-    """`_model_lists` then the scoring `operation` (MIXTURE_NATIVE_*; lane
-    bw2-svm: the callers pass the word, the former entry name and its
-    four-compare map `_gmm_operation` are gone) writing the caller's output
-    at `out_address` (an array or a Mojo buffer the caller keeps alive past
-    this call): the fitted check, the feature count, the mode check and the
-    call.
-
-    Perf (lane perf2-cluster): with a record `key` (a public query whose
-    admission key was built), the fitted operands read here (nine generic
-    attribute reads, three array admissions, the mode check) are kept per
-    model while the key matches and the binding is the same module. They are
-    recorded only when every operand is the fitted array's own storage (no
-    cast copy) read from the instance dictionary, so an in-place edit of a
-    fitted array is still seen by the next query."""
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var held = cluster_record_get(_GMM_OPERANDS_SLOT, model, key)
-    if held is not None and held[0] is binding:
-        var width = held[6]
-        if Bool(py=family_call(native_loaded_module("operator").ne, PythonObject(d), width)):
-            raise Error(MIX_GMM + "X has " + String(d) + " features, the fit had " + family_str(width))
-        # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model.
-        _gmm_score_run(binding, operation, GmmScoreRequest(
-            Int(py=classical_address(held[1])), Int(py=classical_address(held[2])),
-            Int(py=classical_address(held[3])), Int(py=classical_address(held[4])),
-            Int(py=classical_address(held[5])), Int(py=classical_address(x)), out_address,
-            Int(py=held[7]), d, Int(py=held[8]), Int(py=held[9]) != 0, n, Float64(py=held[10])))
-        _ = held^  # the recorded operands stay owned through the native call above
-        _ = x
-        return
-    if not family_raw_has(model, "weights_"):
-        raise Error(MIX_GMM + "call fit before " + what)
-    var fitted = _get(model, "n_features_in_")
-    if Bool(py=family_call(native_loaded_module("operator").ne, PythonObject(d), fitted)):
-        raise Error(MIX_GMM + "X has " + String(d) + " features, the fit had " + family_str(fitted))
-    var weights = _get(model, "weights_")
-    var k = Int(py=weights.shape[0])
-    var kept = key is not None
-    var means = _get(model, "means_")
-    var flat_m = _any_f32_kept(means, "means_", context, kept)
-    var covariances = _get(model, "covariances_")
-    var flat_c = _any_f32_kept(covariances, "covariances_", context, kept)
-    var cholesky = _get(model, "precisions_cholesky_")
-    var flat_p = _any_f32_kept(cholesky, "precisions_cholesky_", context, kept)
-    var log_det = _get(model, "log_det_chol_")
-    var converged_ = _get(model, "converged_")
-    var converged = 1 if read_bool(converged_) else 0
-    var n_iter = _get(model, "n_iter_")
-    var lower = _get(model, "lower_bound_")
-    # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model.
-    # weights, means, covariances, precisions_chol, log_det_chol, x, out;
-    # k, d, n_iter, converged, lower_bound, n (each read once, natively,
-    # after the mode check, as the Python entry read them).
-    _check_mode(binding, model, context)
-    var request = GmmScoreRequest(
-        Int(py=classical_address(weights)), Int(py=classical_address(flat_m)), Int(py=classical_address(flat_c)),
-        Int(py=classical_address(flat_p)), Int(py=classical_address(log_det)), Int(py=classical_address(x)),
-        out_address, k, d, Int(py=n_iter), converged != 0, n, Float64(py=lower))
-    _gmm_score_run(binding, operation, request)
-    _ = x
-    _ = log_det  # keep the Python object alive through the native call above
-    _ = flat_p  # keep the Python object alive through the native call above
-    _ = flat_c  # keep the Python object alive through the native call above
-    _ = flat_m  # keep the Python object alive through the native call above
-    _ = weights  # keep the Python object alive through the native call above
-    if kept:
-        # Every operand must be the value the instance dictionary stores (no
-        # class attribute or descriptor in between) and a native array, so
-        # the record's identities cover exactly what was read.
-        var nk = svm_keys()
-        var fields = py_fields(model)
-        var missing = Python.list()
-        var array_class = py_item(context, nk[].k_array_class)
-        var ndarray = py_get(context, nk[].k_ndarray)
-        var weights_class = py_type(weights)
-        var log_det_class = py_type(log_det)
-        kept = (weights_class is array_class or weights_class is ndarray) and (
-            log_det_class is array_class or log_det_class is ndarray)
-        var names = Python.tuple("n_features_in_", "weights_", "means_", "covariances_", "precisions_cholesky_",
-                                 "log_det_chol_", "converged_", "n_iter_", "lower_bound_")
-        var read = Python.tuple(fitted, weights, means, covariances, cholesky, log_det, converged_, n_iter, lower)
-        for i in range(len(names)):  # small-loop(nine fitted fields read above)
-            kept = kept and py_get(fields, names[i], missing) is read[i]
-        if kept:
-            cluster_record_put(_GMM_OPERANDS_SLOT, model, key,
-                               Python.tuple(binding, weights, flat_m, flat_c, flat_p, log_det, fitted,
-                                            PythonObject(k), n_iter, PythonObject(converged), lower))
-    _ = weights^
-    _ = flat_m^
-    _ = flat_c^
-    _ = flat_p^
-    _ = log_det^
+# TOMBSTONE: _gmm_score_call (the default queries' fitted reads, per-query casts and the per-model operand record
+# `_GMM_OPERANDS_SLOT`) deleted by lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo
+# `_gmm_default_run` (the view hold over the mixture member's state); recoverable at its parent commit.
 
 
 # ------------------------------------------- GaussianMixture, option parity

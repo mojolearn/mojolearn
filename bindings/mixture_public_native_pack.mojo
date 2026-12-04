@@ -18,13 +18,9 @@
 # inputs, same order: the bits do not move.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setattr, py_fields, py_setitem, py_item
-from bindings.family_raw_attr_unpack import family_raw_has
-from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.family_common_pack import family_array
 from bindings.classical_validate_unpack import classical_check_x, classical_estimator_name
 from bindings.classical_validate_run import classical_check_width
 from bindings.classical_exceptions_door import classical_require_fitted
@@ -38,15 +34,9 @@ from bindings.cluster_side_records_unpack import (
     cluster_record_put,
     cluster_record_drop,
 )
-from bindings.cluster_side_records_pack import cluster_record_get
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
-from core.mixture_native_api import (
-    MIXTURE_NATIVE_CAPABILITIES, MIXTURE_CAP_FIT_PREDICT,
-    MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_NATIVE_PREDICT_PROBA, MIXTURE_NATIVE_PREDICT, MIXTURE_NATIVE_SCORE_BIC_AIC,
-)
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_feature_check, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
 from providers.python.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
-from bindings.py_optional import py_or_none
 from bindings.operation_names_mix import (
     MIX_OPN_FAMILY_MIX_GMM_FIT, MIX_OPN_FAMILY_MIX_GMM_FIT_PREDICT, MIX_OPN_FAMILY_MIX_GMM_SCORE_SAMPLES,
     MIX_OPN_FAMILY_MIX_GMM_PREDICT_PROBA, MIX_OPN_FAMILY_MIX_GMM_PREDICT, MIX_OPN_FAMILY_MIX_GMM_BIC,
@@ -61,17 +51,17 @@ from bindings.operation_names_svm import SVM_OPN_FAMILY_SVM_GMM_SAMPLE
 from bindings.svm_keys_unpack import svm_keys
 from providers.python.device_route_boundary_door import device_route_clear
 from mixture.mixture_door_run import (
-    gmm_fit_request, gmm_information,
+    gmm_information,
     gmm_public_fitting, gmm_public_query, gmm_public_which, gmm_public_method, gmm_public_plain,
 )
 from bindings.mixture_public_native_unpack import (
-    _GMM_ADMIT_SLOT, _GMM_OPERANDS_SLOT,
-    _get, _get_or, _x_finite, _check_mode, _gmm_needs_ext, _gmm_connection, _gmm_score_call, _gmm_public_admit,
-    gmm_default_refuse_options, gmm_fit_settings, gmm_fit_random_state,
+    _GMM_ADMIT_SLOT,
+    _get, _get_or, _x_finite, _check_mode, _gmm_needs_ext, _gmm_public_admit,
 )
 from providers.python.member_xcluster_public_door import (
     bgmm_public_fit, bgmm_public_query, BGMM_PUBLIC_PREDICT, BGMM_PUBLIC_PREDICT_PROBA, BGMM_PUBLIC_SCORE_SAMPLES,
     BGMM_PUBLIC_SCORE, gmm_ext_public_fit, gmm_ext_public_query, gmm_ext_public_score, GMM_EXT_PREDICT,
+    gmm_default_public_fit, gmm_default_public_query, gmm_default_public_words, GMM_DEFAULT_PREDICT,
 )
 
 
@@ -81,75 +71,9 @@ from providers.python.member_xcluster_public_door import (
 
 
 # ----------------------------------------------------- GaussianMixture, default
-def _gmm_default_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-                     context: PythonObject, fit_predict: Bool) raises -> PythonObject:
-    """The default fit (`gmm_fit`); returns (the float32 X it read, labels).
-
-    `fit_predict` and a binding that exports `gmm_fit_predict` (the GPU
-    binding; row N401): the fit writes predict(X) of the fitted model into
-    `labels` (an int32 (n,) Array, the array `predict` returns) from its own
-    device buffers, in the same crossing; X is not uploaded again. Else
-    `labels` is None and the caller predicts as before."""
-    py_setattr(model, "_ext", PythonObject(None))
-    gmm_default_refuse_options(model)
-    var x = admit_family(source, 2, "X", context).array
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var settings = gmm_fit_settings(model)
-    var k = settings.k
-    var weights = family_array(Python.tuple(k), "<f4", context)
-    var means = family_array(Python.tuple(k, d), "<f4", context)
-    var covariances = family_array(Python.tuple(k, d, d), "<f4", context)
-    var precisions = family_array(Python.tuple(k, d, d), "<f4", context)
-    var log_det = family_array(Python.tuple(k), "<f4", context)
-    # n_iter, converged, lower_bound: a Mojo buffer (was a Python <f8 Array).
-    var scalars = List[Float64](length=3, fill=0.0)
-    _check_mode(binding, model, context)
-    var connection = _gmm_connection(binding)
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var labels = Optional[PythonObject]()
-    if fit_predict and (connection.driver.metadata(MIXTURE_NATIVE_CAPABILITIES) & MIXTURE_CAP_FIT_PREDICT) != 0:
-        labels = family_array(Python.tuple(n), "<i4", context)
-    # The two names cross as NUL-terminated UTF-8 and are decoded by the
-    # binding's own covariance_type_from_name / init_params_from_name.
-    var covariance_name = settings.covariance_name
-    var init_name = settings.init_name
-    var random_state = gmm_fit_random_state(model)
-    var request = gmm_fit_request(
-        Int(py=classical_address(x)), Int(py=classical_address(weights)), Int(py=classical_address(means)),
-        Int(py=classical_address(covariances)), Int(py=classical_address(precisions)),
-        Int(py=classical_address(log_det)), Int(scalars.unsafe_ptr()),
-        Int(py=classical_address(labels.value())) if Bool(labels) else 0,
-        Int(covariance_name.as_c_string_slice().unsafe_ptr()), Int(init_name.as_c_string_slice().unsafe_ptr()),
-        n, d, k, settings.max_iter, random_state, settings.tol, settings.reg_covar)
-    var n_iter = 0
-    try:
-        with GILReleased(Python()):
-            n_iter = connection.driver.fit(request)
-    finally:
-        # Every address above stays owned through the native call.
-        _ = connection.provider
-        _ = x
-        _ = weights
-        _ = means
-        _ = covariances
-        _ = precisions
-        _ = log_det
-        _ = scalars
-        _ = labels
-        _ = covariance_name
-        _ = init_name
-    py_setattr(model, "n_features_in_", PythonObject(d))
-    py_setattr(model, "weights_", weights)
-    py_setattr(model, "means_", means)
-    py_setattr(model, "covariances_", covariances)
-    py_setattr(model, "precisions_cholesky_", precisions)
-    py_setattr(model, "log_det_chol_", log_det)
-    py_setattr(model, "n_iter_", PythonObject(n_iter))
-    py_setattr(model, "converged_", PythonObject(Int(scalars[1]) != 0))
-    py_setattr(model, "lower_bound_", PythonObject(scalars[2]))
-    _ = scalars^
-    return Python.tuple(x, py_or_none(labels))
+# TOMBSTONE: _gmm_default_fit (the default fit's five owned output Arrays and its `gmm_fit` call) deleted by lane
+# typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `gmm_default_public_fit` (the mixture
+# member, kind 0, the five arrays views of its blocks); recoverable at its parent commit.
 
 
 # ------------------------------------------- GaussianMixture, option parity
@@ -160,12 +84,11 @@ def _gmm_default_fit(model: PythonObject, binding: PythonObject, source: PythonO
 
 
 def _gmm_bic_aic(model: PythonObject, binding: PythonObject, source: PythonObject,
-                 context: PythonObject, admitted: Bool,
-                 key: PythonObject) raises -> List[Float64]:
+                 context: PythonObject, admitted: Bool) raises -> List[Float64]:
     """`GaussianMixture._score_bic_aic`: (score, bic, aic). `admitted`:
     `source` is the X the public door admitted (classical_check_x: 2-D,
     non-empty, finite, float32 in C order), used as is (lane perf2-cluster:
-    X was admitted twice per query). `key`: the public query's record key."""
+    X was admitted twice per query)."""
     if _get_or(model, "_ext", PythonObject(None)) is not None:
         # `_gmm_ext_bic_aic`: scikit-learn's `_n_parameters`, `bic` and
         # `aic`; the mean log-likelihood is the binding's float-float fold
@@ -182,27 +105,21 @@ def _gmm_bic_aic(model: PythonObject, binding: PythonObject, source: PythonObjec
         _ = x^
         return gmm_information(score, n, k, d, ct)
     var x = source if admitted else admit_family(source, 2, "X", context).array
-    # The entry's three float64 words land in a Mojo buffer (it was a Python
-    # `<f8` array allocated per call and read back word by word).
-    var result = List[Float64](length=3, fill=0.0)
-    _gmm_score_call(model, binding, x, MIXTURE_NATIVE_SCORE_BIC_AIC, "score", Int(result.unsafe_ptr()), context,
-                    key)
-    _ = x^
-    return result^
+    # The entry's three float64 words land in a Mojo buffer, written by the held member state.
+    return gmm_default_public_words(model, binding, x, context)
 
 
 def _gmm_infer(model: PythonObject, binding: PythonObject, source: PythonObject, which: Int,
-               context: PythonObject, admitted: Bool,
-               key: PythonObject) raises -> PythonObject:
+               context: PythonObject, admitted: Bool) raises -> PythonObject:
     """score_samples (0), predict_proba (1) or predict (2). `admitted` and
-    `key` as in `_gmm_bic_aic`."""
+    as in `_gmm_bic_aic`."""
     var ext = _get_or(model, "_ext", PythonObject(None))
     if ext is not None:
         var xe = source if admitted else _x_finite(source, "X", context)
         return gmm_ext_public_query(model, estimator_binding(model, "_mojolearn_x_cluster", context), xe, which,
                                     context)
     var x = source if admitted else admit_family(source, 2, "X", context).array
-    return _gmm_default_infer(model, binding, x, which, context, key)
+    return gmm_default_public_query(model, binding, x, which, context)
 
 
 # TOMBSTONE: _gmm_ext_labels (the option-parity queries' owned-Array copies of the score entry's blocks) deleted by
@@ -210,29 +127,9 @@ def _gmm_infer(model: PythonObject, binding: PythonObject, source: PythonObject,
 # writes the one result into the returned array); recoverable at its parent commit.
 
 
-def _gmm_default_infer(model: PythonObject, binding: PythonObject, x: PythonObject, which: Int,
-                       context: PythonObject, key: PythonObject) raises -> PythonObject:
-    var n = Int(py=x.shape[0])
-    if which == 0:
-        var out = family_array(Python.tuple(n), "<f4", context)
-        _gmm_score_call(model, binding, x, MIXTURE_NATIVE_SCORE_SAMPLES, "score_samples", Int(py=classical_address(out)), context, key)
-        _ = out  # the output stays owned through the native call above
-        return out
-    if which == 1:
-        var k = 0
-        var held = cluster_record_get(_GMM_OPERANDS_SLOT, model, key)
-        if held is not None and held[0] is binding:
-            k = Int(py=held[7])
-        elif family_raw_has(model, "weights_"):
-            k = Int(py=_get(model, "weights_").shape[0])
-        var out = family_array(Python.tuple(n, k), "<f4", context)
-        _gmm_score_call(model, binding, x, MIXTURE_NATIVE_PREDICT_PROBA, "predict_proba", Int(py=classical_address(out)), context, key)
-        _ = out  # the output stays owned through the native call above
-        return out
-    var out = family_array(Python.tuple(n), "<i4", context)
-    _gmm_score_call(model, binding, x, MIXTURE_NATIVE_PREDICT, "predict", Int(py=classical_address(out)), context, key)
-    _ = out  # the output stays owned through the native call above
-    return out
+# TOMBSTONE: _gmm_default_infer (the default queries' output Arrays over `_gmm_score_call` and the operand record)
+# deleted by lane typed-core-L4 wave 4h: providers/python/member_xcluster_public_door.mojo `gmm_default_public_query`
+# (the held member state); recoverable at its parent commit.
 
 
 def _gmm_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -240,7 +137,7 @@ def _gmm_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
     the float32 X it read."""
     if _gmm_needs_ext(model):
         return gmm_ext_public_fit(model, args[1], args[2], context)
-    return _gmm_default_fit(model, args[0], args[2], context, False)[0]
+    return gmm_default_public_fit(model, args[0], args[2], context, False)[0]
 
 
 # ------------------------------------------------- BayesianGaussianMixture
@@ -274,25 +171,25 @@ def mixture_operation(model: PythonObject, operation: Int, args: PythonObject,
         # `fit(X).predict(X)` on the float32 X the fit read; on the GPU
         # binding the fit returns those labels itself (N401).
         if not _gmm_needs_ext(model):
-            var held = _gmm_default_fit(model, args[0], args[2], context, True)
+            var held = gmm_default_public_fit(model, args[0], args[2], context, True)
             if held[1] is not None:
                 return held[1]
-            return _gmm_default_infer(model, args[0], held[0], 2, context, PythonObject(None))
+            return gmm_default_public_query(model, args[0], held[0], GMM_DEFAULT_PREDICT, context)
         var x = _gmm_fit(model, args, context)
         if _get_or(model, "_ext", PythonObject(None)) is not None:
             return gmm_ext_public_query(model, estimator_binding(model, "_mojolearn_x_cluster", context), x,
                                         GMM_EXT_PREDICT, context)
-        return _gmm_default_infer(model, args[0], x, 2, context, PythonObject(None))
+        return gmm_default_public_query(model, args[0], x, GMM_DEFAULT_PREDICT, context)
     if operation == MIX_OPN_FAMILY_MIX_GMM_SCORE_SAMPLES:
-        return _gmm_infer(model, args[0], args[1], 0, context, False, PythonObject(None))
+        return _gmm_infer(model, args[0], args[1], 0, context, False)
     if operation == MIX_OPN_FAMILY_MIX_GMM_PREDICT_PROBA:
-        return _gmm_infer(model, args[0], args[1], 1, context, False, PythonObject(None))
+        return _gmm_infer(model, args[0], args[1], 1, context, False)
     if operation == MIX_OPN_FAMILY_MIX_GMM_PREDICT:
-        return _gmm_infer(model, args[0], args[1], 2, context, False, PythonObject(None))
+        return _gmm_infer(model, args[0], args[1], 2, context, False)
     if operation == MIX_OPN_FAMILY_MIX_GMM_BIC:
-        return PythonObject(_gmm_bic_aic(model, args[0], args[1], context, False, PythonObject(None))[1])
+        return PythonObject(_gmm_bic_aic(model, args[0], args[1], context, False)[1])
     if operation == MIX_OPN_FAMILY_MIX_GMM_AIC:
-        return PythonObject(_gmm_bic_aic(model, args[0], args[1], context, False, PythonObject(None))[2])
+        return PythonObject(_gmm_bic_aic(model, args[0], args[1], context, False)[2])
     # BayesianGaussianMixture (lane typed-core-L4 wave 4g): the x_cluster member adapter (kind 5, the view hold).
     if operation == MIX_OPN_FAMILY_MIX_BGMM_FIT:
         return bgmm_public_fit(model, args[0], args[1], False, context)
@@ -387,7 +284,6 @@ def _gmm_public_operation(model: PythonObject, operation: Int, args: PythonObjec
     if fitting:
         # A fit replaces the fitted state: release the old records now.
         cluster_record_drop(_GMM_ADMIT_SLOT, model)
-        cluster_record_drop(_GMM_OPERANDS_SLOT, model)
     # The estimator's binding route (the shared estimator door, slot
     # `device_bindings_v1`): one record read and pointer compares on a hit.
     # Removed here: the per-call `estimator_binding(model, "_mojolearn_mixture", ...)`
@@ -434,7 +330,7 @@ def _gmm_public_operation(model: PythonObject, operation: Int, args: PythonObjec
     var result = PythonObject(None)
     try:
         if query:
-            result = _gmm_public_query(model, operation, binding, x, context, key)
+            result = _gmm_public_query(model, operation, binding, x, context)
         else:
             result = mixture_operation(model, gmm_public_plain(operation), prepared, context)
     except problem:
@@ -454,11 +350,11 @@ def _gmm_public_operation(model: PythonObject, operation: Int, args: PythonObjec
 
 
 def _gmm_public_query(model: PythonObject, operation: Int, binding: PythonObject, x: PythonObject,
-                      context: PythonObject, key: PythonObject) raises -> PythonObject:
+                      context: PythonObject) raises -> PythonObject:
     """predict, predict_proba, score_samples and score on the X the public
     door admitted (classical_check_x: 2-D, non-empty, finite, float32 in C
     order): `mixture_operation`'s routes for those operations, without
     admitting X a second time (lane perf2-cluster)."""
     if operation == MIX_OPN_FAMILY_MIX_GMM_PUBLIC_SCORE:
-        return PythonObject(_gmm_bic_aic(model, binding, x, context, True, key)[0])
-    return _gmm_infer(model, binding, x, gmm_public_which(operation), context, True, key)
+        return PythonObject(_gmm_bic_aic(model, binding, x, context, True)[0])
+    return _gmm_infer(model, binding, x, gmm_public_which(operation), context, True)
