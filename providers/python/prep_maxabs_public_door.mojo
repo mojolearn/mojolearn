@@ -48,7 +48,10 @@ from core.member_abi import (
     MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
-from core.prep_member import PREP_KIND_MAXABS, PREP_BLOCK_MAX_ABS, PREP_BLOCK_SCALE, PREP_ROUTE_RANGES, prep_dst_arena
+from core.prep_member import (
+    PREP_KIND_MAXABS, PREP_BLOCK_MAX_ABS, PREP_BLOCK_SCALE, PREP_ROUTE_RANGES, PREP_ROUTE_MAXABS_DIRECT,
+    prep_dst_arena, prep_fit_dst_arena,
+)
 from providers.python.member_prep_boundary_door import (
     prep_maxabs_fill, prep_maxabs_words, prep_member_pack, prep_member_state,
 )
@@ -179,12 +182,25 @@ def maxabs_public_fit(model: PythonObject, fields: PythonObject, source: PythonO
     var call = member_new(plan)
     var output = PythonObject(None)
     var dst = PythonObject(None)
+    var out_word = 0
     try:
         if project:
             # fit_transform: the training rows' transform into the output (the fused program where the door fused
             # it, else the transform on the same X after the fit: X is admitted once, as the door's record path).
-            dst = xprep_storage(x.rows * x.cols, run)
-            call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
+            # The door's own arena handed as `dst` under MEMBER_DST_ARENA (lane pyout-w4f-L6): the fused fit's
+            # `xprep_storage(plan.arena)`, else the transform's `xprep_storage(host)`; the member runs there and
+            # copies nothing, the output is the door's `xprep_take` at its word. A large output on an image with the
+            # output region keeps the door's n x d output store; past the Int32 bound one word (the member refuses).
+            var direct = (plan.route.flags & PREP_ROUTE_MAXABS_DIRECT) != 0 and x.row_index.rows == 0
+            var layout = prep_fit_dst_arena(PREP_KIND_MAXABS, x.rows, x.cols, plan.params[2] != 0.0,
+                                            plan.route.flags, direct)
+            out_word = layout.out
+            dst = xprep_storage(layout.words if layout.words > 0 else (1 if layout.out < 0 else x.rows * x.cols), run)
+            if layout.words > 0:
+                call.dst = MemberMatrix(Int(py=dst[1]), 1, layout.words)
+                call.flags |= MEMBER_DST_ARENA
+            else:
+                call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
             call.fit_output = MEMBER_OP_TRANSFORM
         # RUN
         _maxabs_call(plan, call, MEMBER_OP_FIT, x, run, project or not direct)
@@ -193,7 +209,7 @@ def maxabs_public_fit(model: PythonObject, fields: PythonObject, source: PythonO
         raise error^
     # PACK
     if project:
-        output = xprep_take(dst[0], 0, x.rows, x.cols, py_item(run, "output_context"))
+        output = xprep_take(dst[0], out_word, x.rows, x.cols, py_item(run, "output_context"))
     _ = dst
     if member_held_type_ready():
         _ = _maxabs_pack_views(model, fields, run, plan, call.state, entries, True, mode)

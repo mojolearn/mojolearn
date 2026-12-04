@@ -241,7 +241,7 @@ from x_prep.robust_native_run import (
 )
 from x_prep.maxabs_native_run import (
     maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse, maxabs_check_features, maxabs_apply_plan,
-    maxabs_apply_program, maxabs_apply_large,
+    maxabs_apply_program, maxabs_apply_large, MAXABS_FUSED_LIMIT,
 )
 from x_prep.prep_stateless_native_run import (
     OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
@@ -415,6 +415,22 @@ def prep_dst_arena(kind: Int, n: Int, d: Int, has_scale: Bool, route_flags: Int)
             return PrepDstArena(0, 0)
         return PrepDstArena(dest + words, dest)
     return PrepDstArena(0, 0)
+
+
+def prep_fit_dst_arena(kind: Int, n: Int, d: Int, work: Bool, route_flags: Int, direct: Bool) -> PrepDstArena:
+    """The door's arena of one fit_transform (FIT with TRANSFORM output) of an n x d X under MEMBER_DST_ARENA:
+    MaxAbsScaler's fused program runs in the fit's own arena (the door's `xprep_storage(plan.arena)`, the scaled X
+    taken at `plan.dest`); the direct fit, or an output too large to fuse, runs the transform after the fit in the
+    transform's arena (`prep_dst_arena`, scale_ held). `work`: the parameter word 2; `direct`: the member's direct
+    route condition (PREP_ROUTE_MAXABS_DIRECT and no row index). Pure arithmetic, no refusal."""
+    if kind == PREP_KIND_MAXABS and not direct and n * d < MAXABS_FUSED_LIMIT:
+        try:
+            var plan = maxabs_fit_plan(n, d, work, True, (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
+            return PrepDstArena(plan.arena, plan.dest)
+        except:
+            # Past the Int32 bound: the member's maxabs_fit_plan refuses in the door's words before it touches dst.
+            return PrepDstArena(0, -1)
+    return prep_dst_arena(kind, n, d, True, route_flags)
 
 
 def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
@@ -942,27 +958,34 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = call[].x.cols
     var project = call[].fit_output == MEMBER_OP_TRANSFORM
+    var flags = call[].route.flags
+    var direct = (flags & PREP_ROUTE_MAXABS_DIRECT) != 0 and call[].row_index.rows == 0
+    var work = slot[].words[2] != 0.0
+    # MEMBER_DST_ARENA (fit_transform): the fused program runs in the caller's arena (the door's fit arena) and the
+    # scaled X stays there for the caller's `xprep_take` at plan.dest; else the transform after the fit runs in the
+    # caller's transform arena (`_transform_maxabs`). Same layout function as the caller (prep_fit_dst_arena).
+    var given = False
     if project:
-        _dense(call[].dst, "the output buffer", estimator)
-        if call[].dst.rows != n or call[].dst.cols != d:
-            raise Error("ValueError: the output buffer holds one value per element of X")
+        given = _dst_arena_given(call, prep_fit_dst_arena(PREP_KIND_MAXABS, n, d, work, flags, direct), n, d, estimator)
     # The door's plan (x_prep/maxabs_native_run.mojo, lane typed-core-pilot): the same layout, program and fused
     # fit_transform the door builds. words[1] (blocked statistics) is reserved and unread: the blocked order is the
     # only order (lane dead-ops).
-    var flags = call[].route.flags
-    if (flags & PREP_ROUTE_MAXABS_DIRECT) != 0 and call[].row_index.rows == 0:
+    if direct:
         _fit_maxabs_direct(slot, call, n, d, project)
         return
-    var plan = maxabs_fit_plan(n, d, slot[].words[2] != 0.0, project, (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
-    var arena = HostZeroArena(max(plan.arena, 1))
+    var plan = maxabs_fit_plan(n, d, work, project, (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
+    # The caller's arena only holds the fused layout; the unfused fit (n*d at the fused limit) keeps its own.
+    var in_dst = given and plan.fused
+    var arena = HostZeroArena(unallocated=True) if in_dst else HostZeroArena(max(plan.arena, 1))
     var program = List[Int32]()
     maxabs_fit_program(program, plan)
     var inputs = List[XprepRunInput](capacity=1)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
-    _execute(call, arena, plan.host, plan.scratch, 0, 0, program, inputs)
+    var address = call[].dst.data if in_dst else Int(arena.unsafe_ptr())
+    _execute_at(call, address, plan.host, plan.scratch, 0, 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    var ap = _F32P(unsafe_from_address=address)
     var ma = plan.ma
     var sc = plan.sc
     maxabs_fit_refuse(ap + ma, d)
@@ -974,7 +997,7 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(n)]
     slot[].fitted = True
-    if plan.fused:
+    if plan.fused and not in_dst:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap + plan.dest, count=n * d)
     _ = arena^
     if project and not plan.fused:
