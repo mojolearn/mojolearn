@@ -9,11 +9,11 @@ from bindings.msel_fixed_owner_unpack import fixed_owner_context, fixed_owner_fi
 from bindings.msel_fixed_owner_pack import fixed_owner_set_params
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.py_trees_resident import trees_resident_stats
-from bindings.trees_public_forest_door import forest_fit, forest_predict, forest_predict_proba, forest_get_params, forest_refresh
+from bindings.trees_public_forest_door import forest_get_params, forest_refresh
+from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict, tree_args_score
 from bindings.trees_constructor_native_pack import forest_construct
 from bindings.trees_boost_constructor_native_pack import dart_construct
 from bindings.trees_public_lifecycle_native_door import forest_public_operation
-from bindings.trees_public_score_door import forest_score
 from providers.python.member_isolation_forest_boundary_door import iforest_operation
 from bindings.iforest_public_lifecycle_pack import iforest_public_operation
 from providers.python.member_isolation_forest_boundary_door import iforest_getstate
@@ -153,13 +153,13 @@ def trees_public_operation(model: PythonObject, operation: Int, name: String, ar
         _ = forest_refresh(model, String(args[0]), context)
         return PythonObject(None)
     if operation == TREES_OPN_TREES_FOREST_FIT:
-        return forest_fit(model, args, context)
+        return tree_public_fit(model, args, context)
     if operation == TREES_OPN_TREES_FOREST_PREDICT:
-        return forest_predict(model, args, context)
+        return tree_args_predict(model, args[0], False, False, context)
     if operation == TREES_OPN_TREES_FOREST_PREDICT_PROBA:
-        return forest_predict_proba(model, args, context)
+        return tree_args_predict(model, args[0], True, False, context)
     if operation == TREES_OPN_TREES_SCORE_FOREST:
-        return forest_score(model, args, context)
+        return tree_args_score(model, args, context)
     if operation >= TREES_FIRST_IFOREST and operation < TREES_END_IFOREST:
         return iforest_operation(model, name, args, context)
     # Lane host-split-1 (2026-11-28): the bagging members, the public boost

@@ -207,7 +207,7 @@ def forest_public_operation(model: PythonObject, operation: Int, opname: String,
 
 def _forest_fit_guarded(model: PythonObject, fit_args: PythonObject, depth: Int, finite: Bool, name: String,
                         context: PythonObject) raises -> PythonObject:
-    """`tree_public_fit` (a splitter='best' DecisionTree on its member, every other class on `forest_fit`),
+    """`tree_public_fit` (every forest class on its forest member; a tree-ID shard on the door's `forest_fit`),
     restoring the fitting depth on a refusal. The fit
     entry's own refusal of a deferred non-finite X (TREES_NONFINITE) is
     raised in the one scikit-learn wording (lane a7c)."""

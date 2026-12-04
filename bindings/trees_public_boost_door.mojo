@@ -92,11 +92,8 @@ from xtrees.trees_boost_run import (
     boost_count_fraction_ok, boost_count_check, boost_weight_flags_check,
     rte_fit_run, rte_numbering_run, rte_transform_run,
 )
+from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict
 from bindings.trees_public_forest_door import (
-    forest_fit,
-    forest_predict,
-    forest_predict_proba,
-    forest_predict_codes,
     forest_get_params,
     forest_refresh,
     forest_capture_mode,
@@ -343,12 +340,12 @@ def _validated_clone(base: PythonObject, template: PythonObject, member_seed: In
 def _member_fit(member: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                 context: PythonObject) raises:
     """`member.fit(X, y[, sample_weight=...])`."""
-    _ = forest_fit(member, Python.tuple(X, y, sample_weight, PythonObject(False), PythonObject(None)), context)
+    _ = tree_public_fit(member, Python.tuple(X, y, sample_weight, PythonObject(False), PythonObject(None)), context)
     _fitted(member)
 
 
 def _member_predict(member: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    return forest_predict(member, Python.tuple(X), context)
+    return tree_args_predict(member, X, False, False, context)
 
 
 def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -360,7 +357,7 @@ def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) 
     themselves: the codes are the answer (int64 narrowed once). Other exact
     int classes in int32 range go through one int32 gather. Anything else
     decodes as before. The int32 values are the decoded labels' in every case."""
-    var pair = forest_predict_codes(member, Python.tuple(X), context)
+    var pair = tree_args_predict(member, X, False, True, context)
     var codes = pair[1]
     var labels = classifier_label_list(pair[0], context)
     var k = len(labels)
@@ -398,7 +395,7 @@ def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) 
 
 
 def _member_proba(member: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    return forest_predict_proba(member, Python.tuple(X), context)
+    return tree_args_predict(member, X, True, False, context)
 
 
 def _member_mode(member: PythonObject, context: PythonObject) raises -> String:
