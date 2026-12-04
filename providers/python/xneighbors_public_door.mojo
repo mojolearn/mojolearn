@@ -83,7 +83,29 @@ from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, lof_check_novelty, lof_refuse_fit_predict_novelty,
 )
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_I64, MEMBER_F32
-from providers.python.member_xneighbors_boundary_door import _pcs_state, _imputer_state
+from providers.python.member_xneighbors_boundary_door import _pcs_state, _imputer_state, _ocsvm_state
+from bindings.svc_ocsvm_boundary_unpack import (
+    oc_binding_unpack, oc_fit_unpack, _oc_float, _oc_int, _oc_kernel_code, _ocsvm_labels_available,
+)
+from bindings.svc_ocsvm_boundary_pack import oc_public_vector
+from bindings.ocsvm_provider_unpack import OcConnection
+from bindings.ocsvm_scalar_boundary_door import oc_precomputed
+from bindings.svc_common_unpack import svc_field
+from bindings.svc_common_pack import svc_scalar_array
+from bindings.svm_keys_unpack import svm_keys
+from bindings.gp_svm_gp_state_door import gp_x_known
+from bindings.admitted_family_door import admit_family
+from bindings.labels_descriptor_boundary_door import labels_scope, _labels_pin
+from bindings.operation_names_svc import (
+    SVC_OPN_FAMILY_SVC_OCSVM_FIT, SVC_OPN_FAMILY_SVC_OCSVM_SCORE_SAMPLES, SVC_OPN_FAMILY_SVC_OCSVM_DECISION,
+    SVC_OPN_FAMILY_SVC_OCSVM_PREDICT, SVC_OPN_FAMILY_SVC_OCSVM_FIT_PREDICT,
+)
+from core.entry_table import EntryRef, entry_ref_word
+from core.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_OCSVM, OC_BLOCK_VECTORS, OC_BLOCK_DUAL, OC_BLOCK_SUPPORT, OC_BLOCK_SCALARS, OC_GAMMA_VALUE,
+    OC_GAMMA_SCALE,
+)
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_module
 from bindings.neighbors_local_native_door import _imp_check, _f32_scalar as _loc_f32_scalar, _out as _loc_out
 from neighbors.neighbors_local_run import imp_check_features
@@ -729,6 +751,249 @@ def xn_local_public_operation(model: PythonObject, operation: String, args: Pyth
     finally:
         neighbors_public_end(model, call)
     return neighbors_public_finish(model, operation, result, call, context)
+
+
+# ---------------------------------------------------------------- OneClassSVM
+#
+# OneClassSVM (wave 4i, lane typed-core-L4) is an adapter over the XNEIGHBORS
+# member, kind 2 (core/xneighbors_member.mojo `_oc_fit`, `_oc_query`:
+# svm/svc_ocsvm_native_run.mojo `oc_fit_run`, `oc_query_run`,
+# `oc_decision_run`, `oc_labels_run`, core/ocsvm_plan.mojo `oc_take_rows_into`,
+# the kernels the deleted door ran, same requests). UNPACK is the door's own
+# `oc_fit_unpack` (every check, the resident probe, the weights), whose request
+# becomes the member's NEW words (the gamma 'auto' value as the door computed
+# it); a weighted fit (NEW word [12]) maps a support that dropped rows by the
+# labels gather on the estimator's labels scope (route.third, else the host).
+# THE VIEW HOLD: support_ (block 66, int32), support_vectors_ (64), dual_coef_
+# (65) are views (mojolearn Arrays, as the door's `family_array`); intercept_
+# stays a copied one-word array. Compared per query: the three blocks; words
+# precomputed, the kernel code, degree, coef0, _gamma (0 for a precomputed
+# kernel: its query reads none), offset_ (all read per query by the old door).
+# A miss reads the words strictly (the door's refusals), imports ONCE
+# (`_ocsvm_state`) and re-points the three arrays.
+
+
+def _oc_word(fields: PythonObject, key: PythonObject, name: String, context: PythonObject, integer: Bool) -> Float64:
+    """A query word read without refusing (a NaN word: a miss, whose strict
+    reads refuse where the old door did)."""
+    try:
+        var value = svc_field(fields, key, name)
+        if integer:
+            return Float64(_oc_int(value, context))
+        return _oc_float(value, context)
+    except:
+        var unread = Float64(0.0)
+        return unread / unread
+
+
+def _oc_query_words(fields: PythonObject, kernel: PythonObject, precomputed: Bool, context: PythonObject,
+    strict: Bool) raises -> List[Float64]:
+    """[precomputed, kernel code, degree, coef0, _gamma, offset_]."""
+    var nk = svm_keys()
+    if strict:
+        var offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
+        if precomputed:
+            return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
+        return [0.0, Float64(_oc_kernel_code(kernel, context)),
+            Float64(_oc_int(svc_field(fields, nk[].k_degree, "degree"), context)),
+            _oc_float(svc_field(fields, nk[].k_coef0, "coef0"), context),
+            _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context), offset]
+    var offset = _oc_word(fields, nk[].k_offset_, "offset_", context, False)
+    if precomputed:
+        return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
+    var code = Float64(0.0)
+    try:
+        code = Float64(_oc_kernel_code(kernel, context))
+    except:
+        var unread = Float64(0.0)
+        code = unread / unread
+    return [0.0, code, _oc_word(fields, nk[].k_degree, "degree", context, True),
+        _oc_word(fields, nk[].k_coef0, "coef0", context, False),
+        _oc_word(fields, nk[].k__gamma, "_gamma", context, False), offset]
+
+
+def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, var words: List[Float64], fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    point support_, support_vectors_ and dual_coef_ at views of its blocks;
+    `fit`: also the scalars, in `oc_fit_pack`'s order (words [4] and [5]
+    filled here from the fitted gamma and offset)."""
+    var call = MemberCall(plan.route, state)
+    var support_address = 0
+    var vectors_address = 0
+    var dual_address = 0
+    var supports = 0
+    var width = 0
+    var gamma = Float64(0.0)
+    var rho = Float64(0.0)
+    var iterations = 0
+    var features = 0
+    try:
+        call.block = OC_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        gamma = scalars[0]
+        rho = scalars[1]
+        iterations = Int(scalars[2])
+        features = Int(scalars[3])
+        call.block = OC_BLOCK_SUPPORT
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        support_address = call.dst.data
+        supports = call.dst.cols
+        call.block = OC_BLOCK_VECTORS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        vectors_address = call.dst.data
+        width = call.dst.cols
+        call.block = OC_BLOCK_DUAL
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        dual_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    if fit and words[0] == 0.0:
+        words[4] = gamma
+    if fit:
+        words[5] = rho
+    var views: List[Int] = [vectors_address, dual_address, support_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    var nk = svm_keys()
+    if fit:
+        py_setitem(fields, nk[].k__gamma, PythonObject(gamma))
+    py_setitem(fields, nk[].k_support_, member_view_native_array(owner, support_address, supports, 0, "<i4", context))
+    py_setitem(fields, nk[].k_support_vectors_, member_view_native_array(owner, vectors_address, supports, width,
+        "<f4", context))
+    py_setitem(fields, nk[].k_dual_coef_, member_view_native_array(owner, dual_address, 1, supports, "<f4", context))
+    if fit:
+        py_setitem(fields, nk[].k_intercept_, svc_scalar_array(-rho, "<f4", context))
+        py_setitem(fields, nk[].k_offset_, PythonObject(rho))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(iterations))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+        py_setitem(fields, nk[].k_fit_status_, PythonObject(0))
+    return owner
+
+
+def _oc_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject, sample_weight: PythonObject,
+    context: PythonObject, mut connection: OcConnection) raises:
+    """`OneClassSVM.fit(X, sample_weight)`: the door's UNPACK
+    (`oc_fit_unpack`), its request as the member's NEW words, FIT with the GIL
+    released, PACK as views. A failed fit leaves the estimator as it was."""
+    var unpacked = oc_fit_unpack(model, binding, source, sample_weight, context, connection)
+    var request = unpacked.request.copy()
+    var b = _loc_b()
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_OCSVM, pins)
+    var gamma_mode = OC_GAMMA_SCALE if request.gamma_scale else OC_GAMMA_VALUE
+    # The door's labels probe (it asked per predict); once per fit here.
+    var fused = (not request.precomputed) and _ocsvm_labels_available(binding)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), Float64(request.kernel), request.nu,
+        Float64(request.degree), request.coef0, Float64(gamma_mode), 0.0 if request.gamma_scale else request.gamma,
+        Float64(request.cap), request.tol, Float64(request.solve), 1.0 if request.resident_fast else 0.0,
+        1.0 if fused else 0.0, 1.0 if request.weighted else 0.0, 1.0 if request.precomputed else 0.0]
+    plan.params = params^
+    plan.route.has_second = False
+    if unpacked.resident:
+        plan.route.second = EntryRef(unpacked.resident.value().entry,
+            entry_ref_word(plan.route.mode, plan.route.vendor, OCSVM_RESIDENT_COUNT))
+        plan.route.has_second = True
+    plan.route.has_third = False
+    var labels_provider = PythonObject(None)
+    if request.weighted:
+        # The door's weight-row gather is a label step on the estimator's labels scope.
+        var pin = _labels_pin(labels_scope(model, context))
+        if pin.driver:
+            plan.route.third = EntryRef(pin.driver.value().entry, 0)
+            plan.route.has_third = True
+        labels_provider = pin.provider
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(request.x, request.rows, request.features)
+        if request.weighted:
+            call.weights = MemberMatrix(request.weights, request.rows, 1)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var words: List[Float64] = [1.0 if request.precomputed else 0.0,
+        0.0 if request.precomputed else Float64(request.kernel),
+        0.0 if request.precomputed else Float64(request.degree),
+        0.0 if request.precomputed else request.coef0, 0.0, 0.0]
+    var kept = Python.tuple(pins, Python.tuple(connection.provider, connection.resident_provider, labels_provider))
+    _ = _oc_pack_views(model, unpacked.fields, binding, context, kept, plan, call.state, words^, True)
+    _ = unpacked  # X and the weights through the member call above
+
+
+def _oc_public_query(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
+    operation: Int, kind: Int) raises -> PythonObject:
+    """score_samples / decision_function / predict (`kind` LOF_RESULT_*): X,
+    dual_coef_, kernel, support_vectors_ as the door read them, the words,
+    the hold (a miss: the words read strictly, one import), the result vector,
+    one member call with the GIL released."""
+    var fields = py_fields(model)
+    var nk = svm_keys()
+    var q = source if gp_x_known(source, context) else admit_family(source, 2, "X", context, True).array
+    var dual = svc_field(fields, nk[].k_dual_coef_, "dual_coef_")
+    var kernel = svc_field(fields, nk[].k_kernel, "kernel")
+    var precomputed = oc_precomputed(kernel, context)
+    var nq = Int(py=q.shape[0])
+    var sv = svc_field(fields, nk[].k_support_vectors_, "support_vectors_")
+    var support = py_get(fields, PythonObject("support_"), PythonObject(None))
+    var views: List[Int] = [_field_address(sv), _field_address(dual), _field_address(support)]
+    var words = _oc_query_words(fields, kernel, precomputed, context, False)
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        words = _oc_query_words(fields, kernel, precomputed, context, True)
+        var b = _loc_b()
+        var pins = PythonObject(None)
+        var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_OCSVM, pins)
+        # The query words of NEW; the fit-only words ([2], [6]-[10], [12]) are not read by a query.
+        var fused = (not precomputed) and _ocsvm_labels_available(binding)
+        var params: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), words[1], 0.0, words[2], words[3],
+            Float64(OC_GAMMA_VALUE), words[4], 0.0, 0.0, 0.0, 0.0, 1.0 if fused else 0.0, 0.0, words[0]]
+        plan.params = params^
+        var state = _ocsvm_state(fields, context, b, plan)
+        held.keeper = _oc_pack_views(model, fields, binding, context, Python.tuple(pins, PythonObject(None)), plan,
+            state, words.copy(), False)
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var labels = kind == LOF_RESULT_LABELS
+    var result = oc_public_vector(nq, "<i8" if labels else "<f4", context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, Int(py=q.shape[1]))
+    call.dst = MemberMatrix(result.address, nq, 1, MEMBER_I64 if labels else MEMBER_F32)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, operation, call)
+    _ = held.keeper  # the held owner (its blocks) through the member call above
+    _ = q
+    return result.value
+
+
+def xn_ocsvm_public_operation(model: PythonObject, operation: Int, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The OneClassSVM public operations, in the old door's frame (the
+    binding admitted once, NumPy, one OcConnection for the fit's UNPACK)."""
+    var binding = oc_binding_unpack(model, args[0], context)
+    classical_connect_numpy(context)
+    var connection = OcConnection(binding)
+    try:
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_FIT:
+            _oc_public_fit(model, binding, args[1], args[2], context, connection)
+            return model
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_SCORE_SAMPLES:
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_SCORE_SAMPLES, LOF_RESULT_SCORES)
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_DECISION:
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_DECISION, LOF_RESULT_DECISION)
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_PREDICT:
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_PREDICT, LOF_RESULT_LABELS)
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_FIT_PREDICT:
+            _oc_public_fit(model, binding, args[1], PythonObject(None), context, connection)
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_PREDICT, LOF_RESULT_LABELS)
+        raise Error("RuntimeError: unknown OneClassSVM operation " + String(operation))
+    finally:
+        _ = connection
+        _ = args
+        _ = binding
 
 
 # ---------------------------------------------------------------- KNNImputer
