@@ -44,7 +44,7 @@ from bindings.msel_common_door import (
     msel_resident_release, msel_resident_close, msel_get_scorer,
 )
 from bindings.msel_split_door import msel_split, msel_check_cv, msel_default_folds, msel_flag_truth, msel_cls, msel_sabotage
-from bindings.msel_member_units_door import msel_member_fit_in_place, msel_text_rows
+from bindings.msel_member_units_door import msel_member_fit_in_place, msel_member_fit_targets, msel_text_rows
 from bindings.msel_search_state_door import msel_search_fields, msel_carrier_search
 
 #: model_selection's CV_FAST bits of the resample binding's define mask.
@@ -157,15 +157,10 @@ def msel_cv_splitter(estimator: PythonObject, y: PythonObject, cv: PythonObject,
                          context)
 
 
-def msel_cv_folds_admitted(splitter: PythonObject, x: PythonObject, y: PythonObject, group_values: PythonObject,
-                           context: PythonObject) raises -> PythonObject:
-    """`msel_cv_folds(...)[2]` over the X, y and groups the caller already
-    materialized and the splitter it resolved once (`msel_cv_splitter`):
-    the same split and the same fold checks, without copying X, re-reading
-    y and the groups, or resolving the splitter again (lane ne2-b-members,
-    N055)."""
-    var n = msel_n_samples(x, context)
-    return msel_checked_folds(msel_splits_of(splitter, x, y, group_values, context), n, context)
+# TOMBSTONE: `msel_cv_folds_admitted` (permutation_test_score's per-permutation fold split over the X, y and groups
+# it materialized once) deleted 2026-12-04 by lane typed-core-L8 wave 5; code recoverable at d8227f9461. Its one
+# caller's permutations redraw their folds in the search RUN (core/msel_search_run.mojo THE TARGETS, the splitter's
+# `MselSplitSpec`).
 
 
 def msel_fold_source(cv: PythonObject, estimator: PythonObject, x: PythonObject, y: PythonObject,
@@ -531,7 +526,8 @@ def _tool_names(scoring: PythonObject, context: PythonObject) raises -> List[Str
 
 def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonObject, folds: PythonObject,
                       scoring: PythonObject, n_jobs: PythonObject, error_score: PythonObject, return_train: Bool,
-                      keep: Bool, method: PythonObject, indices: Bool, context: PythonObject) raises -> PythonObject:
+                      keep: Bool, method: PythonObject, indices: Bool, targets: Int,
+                      context: PythonObject) raises -> PythonObject:
     """THE CV TOOLS through THE ONE TYPED SEARCH RUN (lane mf-msel5;
     core/msel_search_run.mojo module note). UNPACK: a carrier GridSearchCV
     over ONE candidate ({}: the estimator's own parameters) with the tool's
@@ -552,7 +548,10 @@ def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonO
     left beside it. The callers hand X and y their own door already
     materialized (`msel_cv_folds`, `msel_prepare_folds`) and at least one
     fold (`msel_checked_folds`; learning_curve refuses empty train sizes
-    first): the reads below raise their own words, never a fallback."""
+    first): the reads below raise their own words, never a fallback.
+    `targets` (lane typed-core-L8 wave 5): the address of permutation_test_score's permuted-targets descriptor
+    (core/msel_search_run.mojo THE TARGETS), handed to the kind's fit, which searches each permuted target after
+    this one in the same RUN; 0 for every other tool."""
     if len(folds) == 0:
         raise Error("RuntimeError: cv tool invariant: the door handed the search kind no fold"
                     + " (msel_checked_folds refuses an empty split)")
@@ -599,7 +598,10 @@ def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonO
             and member_scope_word(context["family_msel_rows_context"]) == MEMBER_SCOPE_NONE):
         scope = msel_rows_scope_open(context)
     try:
-        msel_member_fit_in_place(search, ya, xa, context, b)  # raises every refusal (THE REFUSAL RULE)
+        if targets != 0:
+            msel_member_fit_targets(search, ya, xa, targets, context, b)  # raises every refusal (THE REFUSAL RULE)
+        else:
+            msel_member_fit_in_place(search, ya, xa, context, b)  # raises every refusal (THE REFUSAL RULE)
     finally:
         if scope is not None:
             msel_rows_scope_close(scope, context)
@@ -701,7 +703,7 @@ def msel_cross_validate(args: PythonObject, context: PythonObject) raises -> Pyt
     # what the kind does not fit is refused there in its words (the units
     # route that ran beside it is gone).
     var by = msel_cv_by_search(estimator, x, y, folds, scoring, args[6], error_score, rt, re, PythonObject(None), ri,
-                               context)
+                               0, context)
     return _tool_scores_dict(by, rt, re, ri, context)
 
 
@@ -734,7 +736,7 @@ def msel_cross_val_score(args: PythonObject, context: PythonObject) raises -> Py
     # side that is one run of rows (lane mf-msel5b; TOMBSTONE above). Lane
     # mf-r9b: the only route (its refusals raise there; no units beside it).
     var by = msel_cv_by_search(estimator, x, y, folds, scoring, args[6], args[7], False, False,
-                               PythonObject(None), False, context)
+                               PythonObject(None), False, 0, context)
     return by["test"][0]
 
 
@@ -830,7 +832,7 @@ def msel_cross_val_predict(args: PythonObject, context: PythonObject) raises -> 
     # fold's test-side `method` answered by its unit. Lane mf-r9b: the only
     # route (its refusals raise there; no units beside it).
     var by = msel_cv_by_search(estimator, x, y, folds, PythonObject(None), args[5], PythonObject("raise"), False,
-                               False, method, False, context)
+                               False, method, False, 0, context)
     # THE RESULT BUFFER (lane mf-msel5b): the RUN wrote every unit's
     # response at its rows; nothing is placed again. A classifier's
     # labels were decoded once for every row, in row order: the decoder's

@@ -230,7 +230,7 @@ from bindings.prep_classify_prog_run import ClsRunPlan
 from bindings.prep_select_run import (
     RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_select_count, rfe_step_count, rfe_final_plan,
 )
-from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier
+from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type
 from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
@@ -1130,6 +1130,13 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # handed to its PACK once (`meta_state_search_failures`).
     var search_fit_failed: List[String]
     var search_score_failed: List[String]
+    # THE TARGETS (lane typed-core-L8 wave 5; core/msel_search_run.mojo `msel_search_run_targets`): per permuted
+    # target of a call with `MemberCall.targets`, in target order, its fits' count, its failed fits' and failed
+    # scores' words and its notices, handed to the PACK once (`meta_state_search_targets`). Empty otherwise.
+    var target_fits: List[Int]
+    var target_fit_failed: List[List[String]]
+    var target_score_failed: List[List[String]]
+    var target_notices: List[List[List[Float64]]]
     var out_classes: List[Int]
     # Lane mf-cluster5: the search's cluster entry and labels' reprs.
     var cluster: EntryRef
@@ -1235,6 +1242,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.search_words = List[Float64]()
         self.search_fit_failed = List[String]()
         self.search_score_failed = List[String]()
+        self.target_fits = List[Int]()
+        self.target_fit_failed = List[List[String]]()
+        self.target_score_failed = List[List[String]]()
+        self.target_notices = List[List[List[Float64]]]()
         self.out_classes = List[Int]()
         self.cluster = entry_ref_unresolved()
         self.label_words = List[String]()
@@ -3995,6 +4006,16 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     if tool:
         _search_tool_words(res, plan.indices, w)
     slot[].search_words = w^
+    # THE TARGETS (lane typed-core-L8 wave 5): permutation_test_score's permuted targets, each searched by the
+    # same candidates after this search (its tables above are the base target's), one entry each for the PACK.
+    # A call without the descriptor (every other search and cv tool) reads one word here.
+    if call[].targets != 0:
+        slot[].target_fits = List[Int]()
+        slot[].target_fit_failed = List[List[String]]()
+        slot[].target_score_failed = List[List[String]]()
+        slot[].target_notices = List[List[List[Float64]]]()
+        msel_search_run_targets(plan, call[].targets, slot[].target_fits, slot[].target_fit_failed,
+                                slot[].target_score_failed, slot[].target_notices)
 
 
 def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
@@ -5865,6 +5886,22 @@ def meta_state_search_failures(state: Int, mut fit_failed: List[String], mut sco
     score_failed = slot[].search_score_failed.copy()
     slot[].search_fit_failed = List[String]()
     slot[].search_score_failed = List[String]()
+
+
+def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: List[List[String]],
+                              mut score_failed: List[List[String]], mut notices: List[List[List[Float64]]]) raises:
+    """PACK (lane typed-core-L8 wave 5): a search state's permuted targets (THE TARGETS, `_fit_search`), per
+    target its fits' count, failed fits' and failed scores' words and notices, handed over once. Empty for a
+    search fitted without `MemberCall.targets`."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    fits = slot[].target_fits.copy()
+    fit_failed = slot[].target_fit_failed.copy()
+    score_failed = slot[].target_score_failed.copy()
+    notices = slot[].target_notices.copy()
+    slot[].target_fits = List[Int]()
+    slot[].target_fit_failed = List[List[String]]()
+    slot[].target_score_failed = List[List[String]]()
+    slot[].target_notices = List[List[List[Float64]]]()
 
 
 # ------------------------------------------------------------------ the entry

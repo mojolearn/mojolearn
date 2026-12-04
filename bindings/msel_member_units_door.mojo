@@ -159,6 +159,9 @@ struct _FitOne(Movable):
     var failed: Bool
     var error: String
     var notices: List[Float64]
+    # THE TARGETS (lane typed-core-L8 wave 5; core/member_abi.mojo `MemberCall.targets`): the address of the
+    # caller's permuted-targets descriptor for the search kind (permutation_test_score), 0: none.
+    var targets: Int
 
     def __init__(out self, var plan: MemberPlan, x: Int, rows: Int, cols: Int):
         self.plan = plan^
@@ -182,6 +185,7 @@ struct _FitOne(Movable):
         self.failed = False
         self.error = String("")
         self.notices = List[Float64]()
+        self.targets = 0
 
 
 def _fit_one(address: Int):
@@ -201,6 +205,7 @@ def _fit_one(address: Int):
         call.pin = run[].pin
         call.y_pin = run[].y_pin if run[].y != 0 else 0
         call.weights_pin = run[].weights_pin if run[].weights != 0 else 0
+        call.targets = run[].targets
         var kept = False
         try:
             try:
@@ -507,7 +512,7 @@ def msel_member_refit(base: PythonObject, parameters: PythonObject, y: PythonObj
     member, data or fit the route does not take is refused natively, before
     any fit, in the words of whoever refuses it (THE REFUSAL RULE, module
     note). y None: a fit without a target (an unsupervised search)."""
-    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), context, b)
+    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), 0, context, b)
 
 
 def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -518,7 +523,16 @@ def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObje
     with the GIL released and packed into it in place. Every refusal
     raises (lane mf-r9a, THE REFUSAL RULE; lane mf-r9b: no Bool, the
     callers' fallback branches are deleted)."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, context, b)
+
+
+def msel_member_fit_targets(model: PythonObject, y: PythonObject, x: PythonObject, targets: Int,
+    context: PythonObject, b: PythonObject) raises:
+    """`msel_member_fit_in_place` of the cv tools' carrier search with the address of a permuted-targets
+    descriptor (lane typed-core-L8 wave 5: permutation_test_score, core/msel_search_run.mojo THE TARGETS): the
+    search kind's fit searches each permuted target after its own, in the same RUN. Every refusal raises, as
+    `msel_member_fit_in_place`."""
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), targets, context, b)
 
 
 def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObject, sample_weight: PythonObject,
@@ -527,7 +541,7 @@ def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObje
     w3f3-b: an owner's fit call of a member-only class). A kind that reads
     no weights (no MEMBER_CAN_SAMPLE_WEIGHT) refuses in words before any
     fit; the weights are admitted as the estimator's own fit admits them."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, 0, context, b)
 
 
 def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -536,7 +550,7 @@ def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject
     `msel_native_clone` (lane mf-msel5c: the search door's carrier), whose
     parameters that clone already admitted: no second admission clone.
     Every refusal raises, as `msel_member_fit_in_place`."""
-    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), context, b)
+    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), 0, context, b)
 
 
 def _admission_refusal(est: PythonObject, fields: PythonObject, plan: PythonObject, member_context: PythonObject,
@@ -655,7 +669,8 @@ def _encode_target(y: PythonObject, rows: Int, text_y: Bool, label_list: Bool, e
 
 
 def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vetted: Bool, y: PythonObject,
-    x: PythonObject, sample_weight: PythonObject, context: PythonObject, b: PythonObject) raises -> PythonObject:
+    x: PythonObject, sample_weight: PythonObject, targets: Int, context: PythonObject,
+    b: PythonObject) raises -> PythonObject:
     """UNPACK, RUN and PACK of the one fit (module note): the fitted
     estimator (`base` itself, or its clone with `parameters` set). Every
     input it does not fit is refused natively, before any fit, in the words
@@ -809,6 +824,7 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
         raise Error(_fit_words(est, fields, "mojolearn: X must be 2-D, got 3-D shape " + sequence_shape, context, b))
     var run = _FitOne(owner.plan.copy(), msel_addr(xv), rows, cols)
     run.steps = steps
+    run.targets = targets  # THE TARGETS: read by the search kind only (0 for every other caller)
     # THE PER-INPUT PINS: the objects that own y's and the weights' words
     # (each made by this UNPACK for this fit and never rewritten).
     var y_owner = PythonObject(None)

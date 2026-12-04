@@ -40,7 +40,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.metrics_native_support_door import metric_warn
 from bindings.native_torch_admission_door import native_torch_exact
 from bindings.msel_helpers_key_unpack import msel_helpers_key
-from bindings.msel_split_run import MselCounterRng, msel_split_signed32
+from bindings.msel_split_run import MselCounterRng
 from bindings.msel_split_plan_run import msel_seed_refusal
 from bindings.msel_helpers_released_unpack import msel_arange_i64
 
@@ -627,9 +627,9 @@ def msel_u64(value: PythonObject) raises -> UInt64:
     return (UInt64(hi) << 32) | UInt64(lo)
 
 
-def msel_signed32(v: UInt64) -> Int:
-    """A 32-bit word as the signed stage parameter (bindings/msel_split_run.mojo)."""
-    return msel_split_signed32(v)
+# TOMBSTONE: `msel_signed32` (the door's wrapper of `msel_split_signed32` for permutation_test_score's per-group
+# draw stages) deleted 2026-12-04 by lane typed-core-L8 wave 5; code recoverable at d8227f9461 (its one caller moved
+# into core/msel_search_run.mojo `_target_rows`, which calls `msel_split_signed32`).
 
 
 struct MselRng(Movable):

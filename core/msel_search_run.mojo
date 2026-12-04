@@ -130,7 +130,7 @@ from core.member_abi import (
 from core.member_class_weight import member_cw_subset
 from core.member_notices import (
     member_notices_take, member_notice_add, MEMBER_NOTICE_FOLD_LACKING, MEMBER_LACKING_STRATIFY,
-    MEMBER_NOTICE_SCORE_FAILED,
+    MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_SPLIT_LEAST,
 )
 from checks.numerics import identical_log, identical_log64
 from std.time import perf_counter_ns
@@ -139,6 +139,14 @@ from core.member_set_run import (
     member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
 )
 from xtrees.glue_calls import xt_device_folds, xt_gather_f32
+from std.memory import unsafe_memcpy
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from bindings.msel_split_run import MselCounterRng, msel_split_signed32
+from bindings.msel_split_plan_run import MselSplitRoute, MselSeed, MselProg, msel_prog_run
+from bindings.msel_split_spec_run import (
+    MselSplitSpec, MselGroupCodes, MselSides, msel_spec_sides, msel_spec_sides_targets, msel_sides_i32,
+    msel_group_codes_run, msel_spec_grouped,
+)
 
 #: `MselSearchPlan.scoring`: the member's own score (scoring=None), or a
 #: scorer code of core/msel_scorer_run.mojo ('accuracy' is 1).
@@ -2372,96 +2380,228 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     return res^
 
 
-# ---------------------------------------------------------------- THE TARGETS (lane typed-core-L8 wave 4h)
+# ---------------------------------------------------------------- THE TARGETS (lane typed-core-L8 waves 4h, 5)
 #: permutation_test_score's permuted targets in ONE plan: the caller's descriptor (core/member_abi.mojo
-#: `MemberCall.targets`), Int words: the target count P, the rows n (the plan's), the address of the int32
-#: P x n row numbers (target t's row i is base row rows[t * n + i], the permutation the door drew), the address
-#: of the P float64 means the RUN writes (each target's mean test score, `msel_row_means` as the door's
-#: `_mean_test` took it), the address of the fold table (0: every target is searched over the plan's own folds,
-#: a splitter that cannot read y) and the int32 base address its rows are counted from. The fold table: P start
-#: words, then per target [K, then per fold train offset, train count, test offset, test count] (offsets in int32
-#: words from the base address).
+#: `MemberCall.targets`), MSEL_TARGETS_WORDS Int words:
+#: - COUNT: the target count P (the permutations); N: the rows n (the plan's).
+#: - SEED: the permutations' counter seed (bindings/msel_common_door.mojo `MselRng.seed`, its 64 bits as an Int).
+#:   Target t is drawn ON DEMAND, by the program the door ran for permutation t (`_target_rows`): one `permute`
+#:   stage of draw t (no groups), or the m groups' `permute` stages of draws t * m .. t * m + m - 1 in group order,
+#:   `group_take` and `gather_i32` (groups). Draw k of the seed is `MselCounterRng(seed, k)`: the order the door's
+#:   one `MselRng` consumed them, permutation-major. Only one target's rows exist at a time (O(n) memory).
+#: - ROUTE: the address of the caller's `MselSplitRoute` (bindings/msel_split_plan_run.mojo; the x_metrics program
+#:   runner the door's own draws ran on, `msel_split_route`), kept alive by the caller through the call.
+#: - MEANS: the address of the P float64 means the RUN writes (each target's mean test score, `msel_row_means`
+#:   as the door's `_mean_test` took it).
+#: - GROUPS: m, the group count (0: no groups), then GROUP_KEY / GROUP_ORDER / GROUP_OFFSETS / GROUP_INVERSE:
+#:   int32 words of the door's `_group_order` (each row's sorted-order group code; the rows in group order; the
+#:   m + 1 group offsets; each row's position in group order), n, n, m + 1 and n words.
+#: - SPEC: the address of the caller's `MselSplitSpec` (bindings/msel_split_spec_run.mojo, read once by UNPACK
+#:   from the splitter the door resolved), whose folds each target redraws over its own target
+#:   (`msel_spec_sides`, the public split door's plans and fill), or 0: every target is searched over the plan's
+#:   own folds (a splitter whose folds do not read y).
+#: - SEEDS: the address of P Int words, target t's splitter seed bits (an unseeded splitter: the door drew one
+#:   seed per permutation, as each permutation's split drew its own), or 0: the spec's own seed for every target.
 comptime MSEL_TARGETS_COUNT = 0
 comptime MSEL_TARGETS_N = 1
-comptime MSEL_TARGETS_ROWS = 2
-comptime MSEL_TARGETS_MEANS = 3
-comptime MSEL_TARGETS_FOLDS = 4
-comptime MSEL_TARGETS_FOLD_ROWS = 5
-comptime MSEL_TARGETS_WORDS = 6
+comptime MSEL_TARGETS_SEED = 2
+comptime MSEL_TARGETS_ROUTE = 3
+comptime MSEL_TARGETS_MEANS = 4
+comptime MSEL_TARGETS_GROUPS = 5
+comptime MSEL_TARGETS_GROUP_KEY = 6
+comptime MSEL_TARGETS_GROUP_ORDER = 7
+comptime MSEL_TARGETS_GROUP_OFFSETS = 8
+comptime MSEL_TARGETS_GROUP_INVERSE = 9
+comptime MSEL_TARGETS_SPEC = 10
+comptime MSEL_TARGETS_SEEDS = 11
+comptime MSEL_TARGETS_WORDS = 12
 
 
-def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fit_failed: List[String],
-                            mut score_failed: List[String]) raises:
+def _target_rows(route: MselSplitRoute, seed: UInt64, t: Int, n: Int, groups: Int, key: Int, order: Int,
+                 offsets: Int, inverse: Int, dst: Int) raises:
+    """Target t's n int32 row numbers into `dst` (target t's row i is base row dst[i]): the program the door ran
+    for permutation t, on the same runner (THE TARGETS, module note). Without groups: draw t's `permute` stage
+    (the rows `MselRng.permutation_rows` gave, read as the stage's int32 words, not widened). With m groups: each
+    group's draw at its offset, in group order (draws t * m ..), `group_take`, and the rows put back in row order by
+    `gather_i32` over the inverse (the words `take_rows64` gave, read as int32)."""
+    var prog = MselProg()
+    var out: Int
+    if groups == 0:
+        var rng = MselCounterRng(seed, UInt64(t))
+        out = rng.permute_stage(prog.plan, n)
+    else:
+        var k = prog.put_i32(key, n)
+        var ordr = prog.put_i32(order, n)
+        var off = prog.put_i32(offsets, groups + 1)
+        var inv = prog.put_i32(inverse, n)
+        var rng = MselCounterRng(seed, UInt64(t) * UInt64(groups))
+        var bounds = _I32P(unsafe_from_address=offsets)
+        var draws = prog.alloc(max(n, 1))
+        var at = 0
+        for g in range(groups):  # driver-loop: over groups (one permute stage each, all in one program)
+            var size = Int(bounds[g + 1]) - Int(bounds[g])
+            var s = rng.salt()
+            prog.stage("permute", 1, [size, draws + at, msel_split_signed32(s), msel_split_signed32(s >> 32)])
+            at += size
+        var src = prog.alloc(max(n, 1))
+        out = prog.alloc(max(n, 1))
+        prog.stage("group_take", n, [k, ordr, off, draws, src])
+        prog.stage("gather_i32", n, [src, inv, out])
+    _ = prog.want(out, n)
+    var arena = msel_prog_run(route, prog)
+    unsafe_memcpy(dest=_I32P(unsafe_from_address=dst), src=_I32P(unsafe_from_address=arena.base() + 4 * out),
+                  count=n)
+    _ = arena^  # the copy above read the arena's words through its address
+    _ = prog^
+
+
+def _gather_rows(src: Int, rows: Int, count: Int, width: Int, dst: Int):
+    """`_gather_words` of `count` rows split over the host's workers (contiguous row spans; each task writes its
+    own span)."""
+    if count <= 0:
+        return
+    var tasks = host_predict_task_count_work(count, count * width)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _span(task: Int) {imm src, imm rows, imm count, imm width, imm dst, imm chunk}:
+        var lo = task * chunk
+        var hi = min(lo + chunk, count)
+        if lo >= hi:
+            return
+        _gather_words(src, rows + 4 * lo, hi - lo, width, dst + 4 * lo * width)
+
+    host_parallelize(_span, tasks)
+
+
+def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: List[Int],
+                            mut fit_failed: List[List[String]], mut score_failed: List[List[String]],
+                            mut notices: List[List[List[Float64]]]) raises:
     """THE TARGETS (module note above): after the plan's own search, each permuted target searched by the same
-    candidates in the same order, its target the base target's rows gathered natively (`_gather_words`: the
-    classifier's codes or the regressor's float32 words, and the given y beside it), over the plan's folds or the
-    target's own (a y-dependent splitter's, drawn by the door). One whole search per target, as the door's
-    per-permutation carrier ran it (lane mf-msel5c `_mean_test`), with no PACK, UNPACK or carrier between them.
-    The plan's target fields are restored before it returns. Each target's fit and score failures are appended
-    to the caller's lists (the PACK's warnings)."""
+    candidates in the same order, one after another: its rows drawn natively on demand (`_target_rows`), its
+    target the base target's rows gathered (`_gather_rows`: the classifier's codes or the regressor's float32
+    words, and the given y beside it), searched over the plan's folds or the folds the caller's splitter draws
+    over that target (`msel_spec_sides`, the door's split of the permuted y). One whole search per target, as the
+    door's per-permutation carrier ran it (lane mf-msel5c `_mean_test`), with no PACK, UNPACK or carrier between
+    them. Per target the caller's lists get one entry each, in target order: its fits' count (`fits`: candidates
+    x folds, the "out of a total of" count), its failed fits' and failed scores' words, and its notices (the
+    splitter's least-populated-class notice first, as the door warned when it split, then the units' notices,
+    whose MEMBER_NOTICE_SCORE_FAILED index that target's own `score_failed` list). The plan's target and fold
+    fields are restored before it returns, on every path."""
     var w = _IntP(unsafe_from_address=targets)
     var count = w[MSEL_TARGETS_COUNT]
     var n = w[MSEL_TARGETS_N]
-    if (count < 0 or n != plan.rows or max(plan.y_cols, 1) != 1 or plan.y == 0 or w[MSEL_TARGETS_ROWS] == 0
-            or (count > 0 and w[MSEL_TARGETS_MEANS] == 0)):
+    var groups_m = w[MSEL_TARGETS_GROUPS]
+    if (count < 0 or n != plan.rows or n < 1 or max(plan.y_cols, 1) != 1 or plan.y == 0
+            or w[MSEL_TARGETS_ROUTE] == 0 or (count > 0 and w[MSEL_TARGETS_MEANS] == 0) or groups_m < 0
+            or (groups_m > 0 and (w[MSEL_TARGETS_GROUP_KEY] == 0 or w[MSEL_TARGETS_GROUP_ORDER] == 0
+                                  or w[MSEL_TARGETS_GROUP_OFFSETS] == 0 or w[MSEL_TARGETS_GROUP_INVERSE] == 0))):
         raise Error("RuntimeError: search targets invariant: a malformed targets descriptor (a 1-D target of the"
-                    + " plan's rows, its row numbers and its means are required)")
-    var rows = w[MSEL_TARGETS_ROWS]
+                    + " plan's rows, the program route, the means and, with groups, the group order are required)")
+    if count == 0:
+        return
+    var route = MutPointer[MselSplitRoute, MutUntrackedOrigin](unsafe_from_address=w[MSEL_TARGETS_ROUTE])[]
+    var seed = UInt64(w[MSEL_TARGETS_SEED])
     var means = _F64P(unsafe_from_address=w[MSEL_TARGETS_MEANS])
-    var table = w[MSEL_TARGETS_FOLDS]
-    var fold_base = w[MSEL_TARGETS_FOLD_ROWS]
-    if table != 0 and fold_base == 0:
-        raise Error("RuntimeError: search targets invariant: a fold table without its rows")
+    var spec_at = w[MSEL_TARGETS_SPEC]
+    var seeds_at = w[MSEL_TARGETS_SEEDS]
+    var spec = MselSplitSpec()
+    var split_groups = MselGroupCodes()
+    if spec_at != 0:
+        spec = MutPointer[MselSplitSpec, MutUntrackedOrigin](unsafe_from_address=spec_at)[].copy()
+        if groups_m > 0 and msel_spec_grouped(spec.kind):
+            # the splitter's groups: the door's sorted-order group codes, encoded once for every target
+            split_groups = msel_group_codes_run(w[MSEL_TARGETS_GROUP_KEY], False, n)
     var base_y = plan.y
     var base_given = plan.given
     var base_pin = plan.y_pin
     var base_kept = plan.y_kept_at
+    var base_splits = plan.n_splits
+    var base_tr_at = plan.fold_train_at.copy()
+    var base_tr_n = plan.fold_train_n.copy()
+    var base_te_at = plan.fold_test_at.copy()
+    var base_te_n = plan.fold_test_n.copy()
     # 8-byte given words (MEMBER_F64 / MEMBER_I64) are two 4-byte words a row
     var given_width = 0 if base_given == 0 else (1 if plan.given_dtype == MEMBER_I32 else 2)
-    # ONE target buffer each for the whole call (rewritten per target, so never offered as a pin: THE PER-INPUT
-    # PINS), O(n) memory.
-    var y_t = List[Int32](length=max(n, 1), fill=Int32(0))
+    # ONE buffer each for the whole call, rewritten per target (so never offered as a pin: THE PER-INPUT PINS):
+    # the target's rows, its target and its given y, O(n) memory whatever the target count.
+    var rows_t = List[Int32](length=n, fill=Int32(0))
+    var y_t = List[Int32](length=n, fill=Int32(0))
     var given_t = List[Int32](length=max(n * given_width, 1), fill=Int32(0))
+    var rows_at = Int(rows_t.unsafe_ptr())
+    var y_at = Int(y_t.unsafe_ptr())
+    var given_at = Int(given_t.unsafe_ptr())
     plan.keep = False
     plan.indices = False
     plan.respond = -1
     plan.refit = False
     plan.y_pin = 0
     plan.y_kept_at = 0
-    plan.y = Int(y_t.unsafe_ptr())
+    plan.y = y_at
     if given_width > 0:
-        plan.given = Int(given_t.unsafe_ptr())
+        plan.given = given_at
     try:
         for t in range(count):  # driver-loop: over the targets (each one whole search over its folds)
-            var r = rows + 4 * t * n
-            _gather_words(base_y, r, n, 1, Int(y_t.unsafe_ptr()))
+            _target_rows(route, seed, t, n, groups_m, w[MSEL_TARGETS_GROUP_KEY], w[MSEL_TARGETS_GROUP_ORDER],
+                         w[MSEL_TARGETS_GROUP_OFFSETS], w[MSEL_TARGETS_GROUP_INVERSE], rows_at)
+            _gather_rows(base_y, rows_at, n, 1, y_at)
             if given_width > 0:
-                _gather_words(base_given, r, n, given_width, Int(given_t.unsafe_ptr()))
-            if table != 0:
-                var tab = _IntP(unsafe_from_address=table)
-                var at = tab[t]
-                var k = tab[at]
+                _gather_rows(base_given, rows_at, n, given_width, given_at)
+            var own = List[List[Float64]]()
+            # the target's own folds (kept alive through its search: the plan reads them through their addresses)
+            var tr32 = List[List[Int32]]()
+            var te32 = List[List[Int32]]()
+            if spec_at != 0:
+                if seeds_at != 0:
+                    spec.seed = MselSeed(UInt64(_IntP(unsafe_from_address=seeds_at)[t]), False)
+                var sides: MselSides
+                if plan.classes > 0:
+                    sides = msel_spec_sides(spec, n, y_at, plan.classes, split_groups)
+                else:
+                    sides = msel_spec_sides_targets(spec, n, y_at, given_at if given_width > 0 else 0,
+                                                    plan.given_dtype, split_groups)
+                for q in range(len(sides.least)):  # small-loop(one notice per splitter warning)
+                    var words = List[Float64]()
+                    member_notice_add(words, MEMBER_NOTICE_SPLIT_LEAST, Float64(sides.least[q]), Float64(spec.k))
+                    own.append(words^)
+                msel_sides_i32(sides, tr32, te32)
+                _ = sides.splits()  # the narrowing read the int64 sides through their addresses
+                var k = len(te32)
+                if k == 0:
+                    raise Error("cv must produce at least one fold")  # bindings/msel_cv_door.mojo msel_checked_folds
                 plan.fold_train_at = List[Int](capacity=k)
                 plan.fold_train_n = List[Int](capacity=k)
                 plan.fold_test_at = List[Int](capacity=k)
                 plan.fold_test_n = List[Int](capacity=k)
-                for f in range(k):  # small-loop(one target's folds: four words each)
-                    var e = at + 1 + 4 * f
-                    plan.fold_train_at.append(fold_base + 4 * tab[e])
-                    plan.fold_train_n.append(tab[e + 1])
-                    plan.fold_test_at.append(fold_base + 4 * tab[e + 2])
-                    plan.fold_test_n.append(tab[e + 3])
+                for f in range(k):  # small-loop(one target's folds: their views and the door's empty-side words)
+                    if len(tr32[f]) == 0:
+                        raise Error("train must be a nonempty 1-D integer index array")
+                    if len(te32[f]) == 0:
+                        raise Error("test must be a nonempty 1-D integer index array")
+                    plan.fold_train_at.append(Int(tr32[f].unsafe_ptr()))
+                    plan.fold_train_n.append(len(tr32[f]))
+                    plan.fold_test_at.append(Int(te32[f].unsafe_ptr()))
+                    plan.fold_test_n.append(len(te32[f]))
                 plan.n_splits = k
             var res = msel_search_run(plan)
+            _ = len(tr32)  # keep-alive: the search read this target's folds through their addresses
+            _ = len(te32)
             means[t] = res.means[0]
-            for i in range(len(res.fit_failed)):  # small-loop(this target's failed fits' words)
-                fit_failed.append(res.fit_failed[i].copy())
-            for i in range(len(res.score_failed)):  # small-loop(this target's failed scores' words)
-                score_failed.append(res.score_failed[i].copy())
+            fits.append(len(res.means) * res.n_splits)
+            fit_failed.append(res.fit_failed.copy())
+            score_failed.append(res.score_failed.copy())
+            for i in range(len(res.notices)):  # driver-loop: over this target's units' notices, in unit order
+                own.append(res.notices[i].copy())
+            notices.append(own^)
     finally:
         plan.y = base_y
         plan.given = base_given
         plan.y_pin = base_pin
         plan.y_kept_at = base_kept
+        plan.n_splits = base_splits
+        plan.fold_train_at = base_tr_at^
+        plan.fold_train_n = base_tr_n^
+        plan.fold_test_at = base_te_at^
+        plan.fold_test_n = base_te_n^
+    _ = len(rows_t)  # keep-alive: every target's draw and gathers wrote it through its address
     _ = len(y_t)  # keep-alive: every target's search read it through plan.y
     _ = len(given_t)  # keep-alive: read through plan.given

@@ -37,7 +37,6 @@ from bindings.msel_common_door import (
     msel_slice_i64, msel_index_i64, msel_get_scorer, msel_score, msel_admit, MselRng, MselGroups, msel_apply,
 )
 from bindings.msel_split_door import msel_truth, msel_flag_truth, msel_field, msel_cls, msel_sabotage
-from bindings.msel_common_door import msel_signed32
 from bindings.msel_helpers_key_unpack import msel_helpers_key
 from bindings.msel_member_device_unpack import msel_member_host_folds, msel_params_name_device
 # lane calltable-msel: the score-table passes both base bindings exported,
@@ -51,15 +50,26 @@ from bindings.member_owner_unpack import MEMBER_SET_FOREIGN
 from bindings.msel_cv_door import (
     msel_cv_folds,
     msel_cv_splitter,
-    msel_cv_folds_admitted,
     msel_materialize_y,
     msel_device_rows_ok,
     msel_rows_scope_open,
     msel_rows_scope_close,
     msel_unit_jobs,
     msel_scorers,
-    MselFoldRows,
     msel_cv_by_search,
+)
+from bindings.msel_split_unpack import msel_split_route, MselRoutePin
+from bindings.msel_split_spec_unpack import msel_split_spec_read
+from bindings.msel_split_plan_run import msel_mix_seed
+from bindings.msel_split_spec_run import (
+    MselSplitSpec, MSEL_SPEC_KFOLD, MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD,
+    MSEL_SPEC_STRATIFIED_GROUP_KFOLD, MSEL_SPEC_SHUFFLE, MSEL_SPEC_GROUP_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE,
+    MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD,
+)
+from core.msel_search_run import (
+    MSEL_TARGETS_COUNT, MSEL_TARGETS_N, MSEL_TARGETS_SEED, MSEL_TARGETS_ROUTE, MSEL_TARGETS_MEANS,
+    MSEL_TARGETS_GROUPS, MSEL_TARGETS_GROUP_KEY, MSEL_TARGETS_GROUP_ORDER, MSEL_TARGETS_GROUP_OFFSETS,
+    MSEL_TARGETS_GROUP_INVERSE, MSEL_TARGETS_SPEC, MSEL_TARGETS_SEEDS, MSEL_TARGETS_WORDS,
 )
 from bindings.msel_estimator_native_door import msel_native_clone
 
@@ -592,7 +602,7 @@ def msel_learning_curve(args: PythonObject, context: PythonObject) raises -> Pyt
     # fit and test-score seconds. Lane mf-r9b: the only route (one scorer,
     # `_one_scorer_check`; the kind refuses what it does not fit in its words).
     var by = msel_cv_by_search(estimator, x, y, unit_folds, scoring, args[7], error_score, True, False,
-                               PythonObject(None), False, context)
+                               PythonObject(None), False, 0, context)
     var te_by = by["test"][0]
     var tr_by = by["train"][0]
     var ft_by = by["fit_time"]
@@ -686,7 +696,7 @@ def _perm_base(y: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 def _mean_test(estimator: PythonObject, x: PythonObject, y: PythonObject, folds: PythonObject, scoring: PythonObject,
-               jobs: Int, context: PythonObject) raises -> Float64:
+               jobs: Int, targets: Int, context: PythonObject) raises -> Float64:
     """`_row_means([cross_validate(...)['test_score']])[0]`: the mean of the
     folds' test scores.
 
@@ -695,14 +705,12 @@ def _mean_test(estimator: PythonObject, x: PythonObject, y: PythonObject, folds:
     scikit-learn's permutation_test_score scores them; n_jobs the call's
     bound), fitted and scored by the search kind's RUN. Lane mf-r9b: the
     only route (what the kind does not fit is refused there in its words).
-    (lane mf-tail5) Resident fold rows: the caller's `MselFoldRows` opened
-    the resident scope the carrier opens (`msel_rows_scope_open`) and the
-    carrier's RUN reads it (its resident route: the whole X plus each side's
-    rows, X pinned once in that scope for every permutation); without one
-    the carrier opens its own."""
+    THE TARGETS (lane typed-core-L8 wave 5): with `targets` (a permuted-targets
+    descriptor, core/msel_search_run.mojo) the same RUN then searches every
+    permuted target and writes their means into the descriptor's buffer."""
     var one = List[List[Float64]]()
     var by = msel_cv_by_search(estimator, x, y, folds, scoring, PythonObject(jobs), PythonObject(_nan()), False,
-                               False, PythonObject(None), False, context)
+                               False, PythonObject(None), False, targets, context)
     var te = by["test"][0]
     var values = List[Float64](capacity=len(te))
     for i in range(len(te)):  # driver-loop: over the folds (their test scores, once per call)
@@ -715,114 +723,88 @@ def _nan() -> Float64:
     return Float64(0.0) / Float64(0.0)
 
 
-def _group_order(groups: PythonObject, n: Int, context: PythonObject) raises -> PythonObject:
-    """`_NativePermutation._group_order`: (sizes, group-sorted rows,
-    inverse) of the groups in sorted-group order, in one program."""
-    var gc = MselGroups(groups, n, "groups", context)
-    var m = gc.m
-    var prog = MetricDoorProg()
-    var key = prog.put_temp(gc.codes)  # this call's group codes: never kept resident (lane vdf-xm-wire2)
-    var off_slot = prog.alloc(m + 1)
-    var off = prog.want(off_slot, m + 1)
-    var ordr = prog.alloc(n)
-    prog.stage("group_sort", 1, [key, n, m, off, ordr])
-    var off2 = prog.alloc(n + 1)
-    var inv = prog.alloc(n)
-    prog.stage("group_sort", 1, [ordr, n, n, off2, inv])
-    var w_ord_slot = prog.alloc(2 * n)
-    var w_ord = prog.want(w_ord_slot, 2 * n)
-    var w_inv_slot = prog.alloc(2 * n)
-    var w_inv = prog.want(w_inv_slot, 2 * n)
-    prog.stage("rows64", n, [ordr, w_ord])
-    prog.stage("rows64", n, [inv, w_inv])
-    # N056: the int32 words of the group order and its inverse, read back
-    # once per call for the per-permutation program (`_group_index`).
-    var w_ord32 = prog.want(ordr, n)
-    var w_inv32 = prog.want(inv, n)
-    var arena = metric_door_run(prog, PythonObject(None), context)
-    var base = arena.base()
-    var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=base + 4 * off)
-    var sizes = Python.list()
-    for g in range(m):  # driver-loop: over groups
-        _ = py_call(sizes.append, PythonObject(Int(offsets[g + 1]) - Int(offsets[g])))
-    var rows_sorted = msel_new(n, "<i8", context)
-    var inverse = msel_new(n, "<i8", context)
-    unsafe_memcpy(dest=msel_p64(rows_sorted), src=FAMILY_I64P(unsafe_from_address=base + 4 * w_ord), count=n)
-    _ = rows_sorted  # keep the Python object alive through the native call above
-    unsafe_memcpy(dest=msel_p64(inverse), src=FAMILY_I64P(unsafe_from_address=base + 4 * w_inv), count=n)
-    _ = inverse  # keep the Python object alive through the native call above
-    var ord32 = msel_new(n, "<i4", context)
-    var inv32 = msel_new(n, "<i4", context)
-    var off32 = msel_new(m + 1, "<i4", context)
-    unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(ord32)), src=FAMILY_I32P(unsafe_from_address=base + 4 * w_ord32), count=n)
-    _ = ord32  # keep the Python object alive through the native copy above
-    unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(inv32)), src=FAMILY_I32P(unsafe_from_address=base + 4 * w_inv32), count=n)
-    _ = inv32  # keep the Python object alive through the native copy above
-    unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(off32)), src=FAMILY_I32P(unsafe_from_address=base + 4 * off), count=m + 1)
-    _ = off32  # keep the Python object alive through the native copy above
-    # Both raw source addresses still point into this arena after the final
-    # offset read. Allocating the result Arrays must not release its storage.
-    _ = arena^
-    _ = prog^
-    # (sizes, rows_sorted, inverse) as before, then the int32 order, inverse,
-    # group offsets and row group codes the one-program `_group_index` reads.
-    return Python.tuple(sizes, rows_sorted, inverse, ord32, inv32, off32, gc.codes)
+struct _GroupOrder(Movable):
+    """`_NativePermutation._group_order`: the groups in sorted-group order as the permuted targets' draws read
+    them (core/msel_search_run.mojo THE TARGETS: GROUP_KEY .. GROUP_INVERSE). The int32 words are host Arrays
+    this call owns; `m` the group count."""
+    var codes: PythonObject
+    var order: PythonObject
+    var offsets: PythonObject
+    var inverse: PythonObject
+    var m: Int
+
+    def __init__(out self):
+        """No groups (m 0)."""
+        self.codes = PythonObject(None)
+        self.order = PythonObject(None)
+        self.offsets = PythonObject(None)
+        self.inverse = PythonObject(None)
+        self.m = 0
+
+    def __init__(out self, groups: PythonObject, n: Int, context: PythonObject) raises:
+        """One program over the groups' codes: the group-sorted rows and the m + 1 group offsets, then each row's
+        position in that order (the inverse), read back as int32 words."""
+        var gc = MselGroups(groups, n, "groups", context)
+        var m = gc.m
+        var prog = MetricDoorProg()
+        var key = prog.put_temp(gc.codes)  # this call's group codes: never kept resident (lane vdf-xm-wire2)
+        var off_slot = prog.alloc(m + 1)
+        var off = prog.want(off_slot, m + 1)
+        var ordr_slot = prog.alloc(n)
+        prog.stage("group_sort", 1, [key, n, m, off, ordr_slot])
+        var off2 = prog.alloc(n + 1)
+        var inv_slot = prog.alloc(n)
+        prog.stage("group_sort", 1, [ordr_slot, n, n, off2, inv_slot])
+        var w_ord32 = prog.want(ordr_slot, n)
+        var w_inv32 = prog.want(inv_slot, n)
+        var arena = metric_door_run(prog, PythonObject(None), context)
+        var base = arena.base()
+        self.order = msel_new(n, "<i4", context)
+        self.inverse = msel_new(n, "<i4", context)
+        self.offsets = msel_new(m + 1, "<i4", context)
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.order)),
+                      src=FAMILY_I32P(unsafe_from_address=base + 4 * w_ord32), count=n)
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.inverse)),
+                      src=FAMILY_I32P(unsafe_from_address=base + 4 * w_inv32), count=n)
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.offsets)),
+                      src=FAMILY_I32P(unsafe_from_address=base + 4 * off), count=m + 1)
+        # The raw source addresses point into this arena: keep it through the copies above.
+        _ = arena^
+        _ = prog^
+        self.codes = gc.codes
+        self.m = m
 
 
-def _group_sizes(order: PythonObject) raises -> List[Int]:
-    """The group sizes of `_group_order`, read once per call."""
-    var sizes_py = order[0]
-    var sizes = List[Int]()
-    for g in range(len(sizes_py)):  # driver-loop: over groups
-        sizes.append(Int(py=sizes_py[g]))
-    return sizes^
+# TOMBSTONE: `_group_sizes` / `_group_index` (permutation_test_score's per-permutation group draw: one door program
+# and one int64 row Array per permutation, then a resident gather of y) and `_group_order`'s int64 rows, inverse and
+# Python list of group sizes deleted 2026-12-04 by lane typed-core-L8 wave 5; code recoverable at d8227f9461. The
+# same draws run on demand in the search RUN (core/msel_search_run.mojo `_target_rows`).
 
 
-def _group_index(mut rng: MselRng, order: PythonObject, sizes: List[Int], n: Int,
-                 context: PythonObject) raises -> PythonObject:
-    """`_NativePermutation._group_index`: each group's rows permuted by its
-    draw over the group-sorted rows, put back in row order. `sizes` is
-    `_group_sizes(order)`, read once per call, not once per permutation.
-
-    N056 (lane ne2-b-search-workers): ONE program per permutation. The
-    groups' draws are `permute` stages at each group's offset (the draws in
-    group order, one per group, as `permutation_rows` made them), then
-    `group_take` permutes each group's rows by its draw and `take_rows64`
-    puts them back in row order: the words the per-group `gather_i64` calls
-    and the final inverse gather gave, read back once. Same draws, same
-    rows, same order: no bit changes."""
-    var prog = MetricDoorProg()
-    # the group order's arrays are this call's: never kept resident (lane vdf-xm-wire2)
-    var key = prog.put_temp(order[6])
-    var ordr = prog.put_temp(order[3])
-    var off = prog.put_temp(order[5])
-    var inv = prog.put_temp(order[4])
-    var draws = prog.alloc(max(n, 1))
-    var at = 0
-    for g in range(len(sizes)):  # driver-loop: over groups (one permute stage each, all in one program)
-        var s = rng.salt()
-        prog.stage("permute", 1, [sizes[g], draws + at, msel_signed32(s), msel_signed32(s >> 32)])
-        at += sizes[g]
-    var src = prog.alloc(max(n, 1))
-    var out_slot = prog.alloc(2 * n)
-    var out = prog.want(out_slot, 2 * n)
-    if n > 0:
-        prog.stage("group_take", n, [key, ordr, off, draws, src])
-        prog.stage("take_rows64", n, [src, inv, out])
-    var arena = metric_door_run(prog, PythonObject(None), context)
-    var idx = msel_new(n, "<i8", context)
-    if n > 0:
-        unsafe_memcpy(dest=msel_p64(idx), src=FAMILY_I64P(unsafe_from_address=arena.base() + 4 * out), count=n)
-    _ = idx  # keep the Python object alive through the native copy above
-    # The copied address points into this arena: keep it through the copy.
-    _ = arena^
-    _ = prog^
-    return idx
+def _splitter_draws(spec: MselSplitSpec) -> Bool:
+    """Whether a split of `spec` draws from its seed: the KFold family when it shuffles, the shuffle family and the
+    repeated splitters (bindings/msel_split_spec_unpack.mojo reads the seed for exactly these)."""
+    var kind = spec.kind
+    if (kind == MSEL_SPEC_KFOLD or kind == MSEL_SPEC_STRATIFIED_KFOLD or kind == MSEL_SPEC_GROUP_KFOLD
+            or kind == MSEL_SPEC_STRATIFIED_GROUP_KFOLD):
+        return spec.shuffle
+    return (kind == MSEL_SPEC_SHUFFLE or kind == MSEL_SPEC_GROUP_SHUFFLE or kind == MSEL_SPEC_STRATIFIED_SHUFFLE
+            or kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD)
 
 
 def msel_permutation_test_score(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`permutation_test_score(estimator, X, y, groups, cv, n_permutations,
-    n_jobs, random_state, verbose, scoring, fit_params, params)`."""
+    n_jobs, random_state, verbose, scoring, fit_params, params)`.
+
+    UNPACK -> ONE search RUN -> PACK (lane typed-core-L8 wave 5): the base
+    target's search and every permutation's search are one carrier fit
+    (`_mean_test` with THE TARGETS descriptor, core/msel_search_run.mojo):
+    each permutation's rows are drawn there on demand by the program this
+    door ran per permutation, its target gathered natively, and its folds
+    are the base folds (a splitter whose folds do not read y, `_y_free`) or
+    the splitter's folds over that permuted target (its `MselSplitSpec`,
+    read once here). Before, every permutation was its own UNPACK, carrier
+    search and PACK."""
     var b = msel_b()
     var estimator = args[0]
     var y = args[2]
@@ -833,7 +815,7 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
     var random_state = _search_seed(args[7], context)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var base = Optional[PythonObject]()
-    # admission of the helper table the permutation gathers use
+    # admission of the helper table the permutations' draws use
     _ = msel_helpers_key(context)
     if not msel_sabotage():
         base = py_present(_perm_base(y, context))
@@ -848,50 +830,62 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
     var x = msel_materialize(args[1], "X", context)
     var sc = msel_get_scorer(args[9], context)
     var n = Int(py=base.value().size)
-    var reuse = not (cv is None or msel_is_integral(cv, context)) and _y_free(cv, context)
     var folds0 = msel_cv_folds(estimator, x, base.value(), cv, groups, False, context)[2]
-    var device = msel_device_rows_ok(estimator, sc, context)
-    var rows0 = MselFoldRows(x, PythonObject(None), folds0, device, context)
-    var score: Float64 = 0.0
-    var perm_scores = List[Float64]()
-    try:
-        score = _mean_test(estimator, x, base.value(), folds0, sc, jobs, context)
+    var count = max(n_permutations, 0)
+    # THE TARGETS descriptor (core/msel_search_run.mojo MSEL_TARGETS_*), its buffers and pins, alive to the PACK.
+    var words = List[Int](length=MSEL_TARGETS_WORDS, fill=0)
+    var means = List[Float64](length=max(count, 1), fill=0.0)
+    var seeds = List[Int]()
+    var spec = MselSplitSpec()
+    var pin = MselRoutePin()
+    var order = _GroupOrder()
+    if count > 0:
+        # The permutations' seed: `MselRng`'s (None draws eight bytes from the operating system once per call).
         var rng = MselRng(random_state, context)
-        var order = PythonObject(None) if groups is None else _group_order(groups, n, context)
-        var group_sizes = List[Int]() if groups is None else _group_sizes(order)
-        # Redrawn folds (lane ne2-b-members, N055): the splitter and the
-        # groups are resolved once per call and every permutation's folds
-        # split the X materialized above (`msel_cv_folds_admitted`); before,
-        # each permutation's msel_cv_folds copied X again, re-read the groups
-        # and resolved the splitter again. check_cv reads y for its target
-        # type only, which a permutation keeps. Same folds.
-        var splitter = PythonObject(None)
-        var group_values = PythonObject(None)
-        if not reuse:
-            group_values = PythonObject(None) if groups is None else msel_materialize_y(groups, context)
-            splitter = msel_cv_splitter(estimator, base.value(), cv, False, context)
-        for _ in range(n_permutations):  # driver-loop: over permutations
-            var idx = PythonObject(None)
-            if order is None:
-                idx = rng.permutation_rows([n], context)[0]
-            else:
-                idx = _group_index(rng, order, group_sizes, n, context)
-            # the permuted y: one device gather out of the resident base y
-            var yp = rows0.resident_take(base.value(), idx, context)
-            rows0.resident_release(idx, context)
-            if reuse:
-                perm_scores.append(_mean_test(estimator, x, yp, folds0, sc, jobs, context))
-            else:
-                # pass 3 (rank 107): the permutation's folds run in rows0's
-                # resident scope (X resident once for the whole call), as the
-                # reused folds do; only the fold index sets change. Lane
-                # mf-r9b: the units' per-permutation swap of rows0.folds and
-                # release of its index entries are gone with the units (the
-                # carrier's RUN takes the rows; rows0 stores no fold index).
-                var folds = msel_cv_folds_admitted(splitter, x, yp, group_values, context)
-                perm_scores.append(_mean_test(estimator, x, yp, folds, sc, jobs, context))
-    finally:
-        rows0.close(context)
+        if groups is not None:
+            order = _GroupOrder(groups, n, context)
+        # The splitter, resolved once (`check_cv(cv, y, classifier)`, as every permutation's split resolved it):
+        # a splitter whose folds do not read y keeps the base folds for every permutation (an integer or None cv
+        # of a regressor resolves to an unshuffled KFold: the same folds the door redrew per permutation before);
+        # any other is read once into its spec and redraws its folds over each permuted target.
+        var splitter = msel_cv_splitter(estimator, base.value(), cv, False, context)
+        if _y_free(splitter, context):
+            pin = msel_split_route(context, True)
+        else:
+            if not msel_split_spec_read(splitter, context, spec, pin, True):
+                raise Error("RuntimeError: permutation_test_score invariant: a splitter whose folds read y is not"
+                            + " one of the sixteen splitters (msel_cv_folds split it above)")
+            words[MSEL_TARGETS_SPEC] = Int(UnsafePointer(to=spec))
+            if _splitter_draws(spec) and msel_field(splitter, "random_state", context) is None:
+                # An unseeded splitter drew a new seed for each permutation's split: one seed per permutation,
+                # derived natively from the seed its spec drew (`msel_mix_seed`, a repeated splitter's rule).
+                seeds = List[Int](length=count, fill=0)
+                for t in range(count):  # driver-loop: over the permutations (one seed word each, no Python)
+                    seeds[t] = msel_mix_seed(spec.seed.value, t)
+                words[MSEL_TARGETS_SEEDS] = Int(seeds.unsafe_ptr())
+        words[MSEL_TARGETS_COUNT] = count
+        words[MSEL_TARGETS_N] = n
+        words[MSEL_TARGETS_SEED] = Int(rng.seed)
+        words[MSEL_TARGETS_ROUTE] = Int(UnsafePointer(to=pin.route))
+        words[MSEL_TARGETS_MEANS] = Int(means.unsafe_ptr())
+        if groups is not None:
+            words[MSEL_TARGETS_GROUPS] = order.m
+            words[MSEL_TARGETS_GROUP_KEY] = msel_addr(order.codes)
+            words[MSEL_TARGETS_GROUP_ORDER] = msel_addr(order.order)
+            words[MSEL_TARGETS_GROUP_OFFSETS] = msel_addr(order.offsets)
+            words[MSEL_TARGETS_GROUP_INVERSE] = msel_addr(order.inverse)
+    var score = _mean_test(estimator, x, base.value(), folds0, sc, jobs,
+                           Int(words.unsafe_ptr()) if count > 0 else 0, context)
+    # keep-alive: the RUN read these through the descriptor's addresses
+    _ = len(words)
+    _ = len(seeds)
+    _ = spec.kind
+    _ = pin.route.ranges
+    _ = order.m
+    var perm_scores = List[Float64](capacity=count)
+    for t in range(count):  # driver-loop: over the permutations (their means, read back once)
+        perm_scores.append(means[t])
+    _ = len(means)
     return Python.tuple(PythonObject(score), msel_f64_list(perm_scores, context),
                         PythonObject(msel_pvalue(perm_scores, score, n_permutations)))
 
