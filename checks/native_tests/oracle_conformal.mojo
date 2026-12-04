@@ -6,7 +6,9 @@
 `split_conformal_interval`, `split_conformal_set`, the four coverage / width metrics, `cross_conformal_interval`,
 `conformalized_quantile_interval` and `adaptive_conformal_interval` each have one file under
 checks/oracle_fixtures/conformal/ (written once, offline, by tools/oracle/gen_conformal.py: the float64 transcription
-of each method's documented formula; MAPIE is not in the oracle environment). A case names the request's CR_* op,
+of each method's documented formula, and since lane oracle-G1b MAPIE 1.6.0's own answers where its API takes the
+endpoint's inputs). The four estimator classes have one file each: their predict step's request (CR_SORTED_IV,
+CR_CLASS_SETS, CR_CROSS_IV, CR_CQR_IV) over the scores their conformalize step sorted, against MAPIE's class. A case names the request's CR_* op,
 its seven float64 input slots (in0 .. in5, levels; bit i of USE clear = address 0) and its words; this check builds
 conformal/request.mojo's ConfReq from them, runs conformal/run.mojo `run_request_host` (the host column the doors
 hand every admitted request to) and compares each output slot with the case's tolerance and reason. The files are
@@ -27,12 +29,12 @@ from checks.native_tests.oracle_fixture import (
 from conformal.common import I32P, assign_folds
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_CLASS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE, CR_CLASS_WIDTH, CR_CROSS,
-    CR_AGGREGATE, CR_CQR, CR_ACI,
+    CR_AGGREGATE, CR_CQR, CR_ACI, CR_SORTED_IV, CR_CLASS_SETS, CR_CROSS_IV, CR_CQR_IV,
 )
 from conformal.run import run_request_host
 
-#: One file per public function with a reference.
-comptime CONFORMAL_ORACLE_FILES = 9
+#: One file per public function with a reference, and one per estimator class (lane oracle-G1b).
+comptime CONFORMAL_ORACLE_FILES = 13
 #: The input slots of every case: in0 .. in5, levels.
 comptime _SLOTS = 7
 
@@ -58,12 +60,25 @@ def _op(name: String) raises -> Int:
         return CR_CQR
     if name == "CR_ACI":
         return CR_ACI
+    if name == "CR_SORTED_IV":
+        return CR_SORTED_IV
+    if name == "CR_CLASS_SETS":
+        return CR_CLASS_SETS
+    if name == "CR_CROSS_IV":
+        return CR_CROSS_IV
+    if name == "CR_CQR_IV":
+        return CR_CQR_IV
     raise Error("unknown conformal operation " + name)
 
 
 def _sets_in(op: Int) -> Bool:
     """in2 holds uint8 sets (the metrics of classification)."""
     return op == CR_CLASS_COVERAGE or op == CR_CLASS_WIDTH
+
+
+def _sets_out(op: Int) -> Bool:
+    """out0 is the uint8 sets (split_conformal_set and the classifier's predict_set)."""
+    return op == CR_CLASS or op == CR_CLASS_SETS
 
 
 def _run_case(c: OracleCase) raises:
@@ -90,7 +105,7 @@ def _run_case(c: OracleCase) raises:
     var sets_out = List[UInt8](length=1, fill=0)
     for o in range(len(c.outs)):  # small-loop(the case's output slots)
         outs.append(List[Float64](length=max(c.outs[o].count, 1), fill=0.0))
-    if op == CR_CLASS and len(c.outs) > 0:
+    if _sets_out(op) and len(c.outs) > 0:
         sets_out = List[UInt8](length=max(c.outs[0].count, 1), fill=0)
     var q = ConfReq(op)
     q.in0 = addr[0]
@@ -103,7 +118,7 @@ def _run_case(c: OracleCase) raises:
     var oaddr = List[Int](length=5, fill=0)
     for o in range(min(len(outs), 5)):  # small-loop(at most five output slots)
         oaddr[o] = Int(outs[o].unsafe_ptr())
-    if op == CR_CLASS and len(outs) > 0:
+    if _sets_out(op) and len(outs) > 0:
         oaddr[0] = Int(sets_out.unsafe_ptr())
     q.out0 = oaddr[0]
     q.out1 = oaddr[1]
@@ -128,7 +143,7 @@ def _run_case(c: OracleCase) raises:
         oracle_refused(c, String(e))
         return
     oracle_answered(c)
-    if op == CR_CLASS and len(outs) > 0:
+    if _sets_out(op) and len(outs) > 0:
         for i in range(c.outs[0].count):  # driver-loop: over the set cells (a widening copy for the comparison)
             outs[0][i] = Float64(Int(sets_out[i]))
     for o in range(len(c.outs)):  # small-loop(the case's output slots)

@@ -550,7 +550,100 @@ def build_aci():
     return f
 
 
-BUILDERS = ["split_interval", "split_set", "metrics", "cross", "cqr", "aci"]
+# ---------------------------------------------------------------- the four estimator classes (lane oracle-G1b)
+# Each class's predict step is one request of its own (bindings/conformal_estimator_door.mojo): predict_interval /
+# predict_set read the sorted conformalization scores (or quantiles) the conformalize step published. The cases hand
+# those, from MAPIE-matched data, to that request and expect MAPIE's class answer. The conformalize step's request
+# (CR_SPLIT, CR_CLASS, CR_CQR and the cross fold models) is the function fixtures' own.
+
+
+def cls_fx(name, call):
+    return Fixture(FAMILY, "mojolearn.conformal." + name, f"{MAPIE} mapie.{'classification' if 'Classifier' in name else 'regression'}.{name}",
+                   call, REGEN)
+
+
+CLS_WHY = EXACT + "; the class's predict request over the scores its conformalize step sorted"
+
+
+def build_classes():
+    out = []
+    r = rng("classes")
+    f = cls_fx("SplitConformalRegressor", "SplitConformalRegressor(prefit=True).conformalize(...).predict_interval(X)")
+    for name, m, n, levels in [("m50_three_levels", 50, 8, [0.8, 0.9, 0.95]), ("m19_integer_rank", 19, 4, [0.9, 0.5])]:
+        y = r.normal(size=m) * 3.0
+        yc = y + r.normal(size=m)
+        yhat = r.normal(size=n) * 3.0
+        _, got = SplitConformalRegressor(_Column(0).fit(), confidence_level=levels, prefit=True).conformalize(
+            yc[:, None], y).predict_interval(yhat[:, None])
+        srt = np.sort(np.abs(yc - y))
+        c = f.case(name).items(n)
+        request(c, "CR_SORTED_IV", [srt, None, None, yhat, None, None, levels],
+                {"M": m, "N": n, "NL": len(levels), "FLAG": 0, "CLIP": 1})
+        c.output(got, 2 * len(levels), 0.0, 0.0).why(CLS_WHY)
+    out.append(f)
+    f = cls_fx("SplitConformalClassifier", "SplitConformalClassifier(prefit=True, 'lac').conformalize(...).predict_set(X)")
+    for name, m, n, k, levels in [("lac_k4", 40, 6, 4, [0.8, 0.9]), ("lac_k3", 30, 5, 3, [0.7])]:
+        pc = r.dirichlet(np.ones(k), size=m)
+        yc = np.array([r.choice(k, p=p) for p in pc], dtype=np.int64)
+        pt = r.dirichlet(np.ones(k), size=n)
+        _, got = SplitConformalClassifier(_Proba(k).fit(), confidence_level=levels, conformity_score="lac",
+                                          prefit=True).conformalize(pc, yc).predict_set(pt)
+        scores = np.sort([1.0 - pc[i, yc[i]] for i in range(m)])
+        qs = [order_stat(scores, rank(m, cl), False) for cl in levels]
+        c = f.case(name).items(n)
+        request(c, "CR_CLASS_SETS", [qs, [0.0] * len(levels), None, pt, None, None, None],
+                {"N": n, "K": k, "NL": len(levels), "KIND": LAC, "LAST": LAST_TRUE}, {"W0": 0.0})
+        c.output(got.astype(np.float64), k * len(levels), 0.0, 0.0)
+        c.why(CLS_WHY + "; in0 the LAC quantile per level (the k-th smallest of 1 - p_true), in1 the k_reg words")
+    out.append(f)
+    f = cls_fx("CrossConformalRegressor", "CrossConformalRegressor(LinearRegression(), method=..., cv=PredefinedSplit)"
+               ".fit_conformalize(X, y).predict_interval(X_test)")
+    for name, method, n, kf, nt, levels in [("plus_k5", PLUS, 30, 5, 4, [0.8, 0.9]), ("minmax_k3", MINMAX, 24, 3, 5, [0.9]),
+                                            ("base_k4", BASE, 20, 4, 3, [0.75, 0.9])]:
+        folds = np.array([i % kf for i in range(n)], dtype=np.float64)
+        r.shuffle(folds)
+        X = r.normal(size=(n, 2))
+        y = X @ np.array([1.0, -2.0]) + r.normal(size=n)
+        Xt = r.normal(size=(nt, 2))
+        oof = np.zeros(n)
+        mu = np.zeros((kf, nt))
+        for fo in range(kf):
+            est = LinearRegression().fit(X[folds != fo], y[folds != fo])
+            oof[folds == fo] = est.predict(X[folds == fo])
+            mu[fo] = est.predict(Xt)
+        yhat = LinearRegression().fit(X, y).predict(Xt) if method == BASE else None
+        _, got = CrossConformalRegressor(LinearRegression(), confidence_level=levels,
+                                         method=["plus", "minmax", "base"][method],
+                                         cv=PredefinedSplit(folds)).fit_conformalize(X, y).predict_interval(Xt)
+        resid = np.abs(y - oof)
+        c = f.case(name).items(nt)
+        request(c, "CR_CROSS_IV", [resid, None, folds, mu, yhat, np.sort(resid), levels],
+                {"N": n, "K": kf, "M": nt, "NL": len(levels), "KIND": method, "CLIP": 1})
+        c.output(got, 2 * len(levels), 0.0, 0.0).why(CLS_WHY + "; in0 the out-of-fold residuals, in5 them sorted")
+    out.append(f)
+    f = cls_fx("ConformalizedQuantileRegressor", "ConformalizedQuantileRegressor(prefit=True).conformalize(...)"
+               ".predict_interval(X, symmetric_correction=...)")
+    for name, m, n, conf, sym in [("symmetric_m40", 40, 6, 0.9, 1), ("asymmetric_m30", 30, 5, 0.8, 0)]:
+        y = r.normal(size=m) * 2.0
+        lo_c = y - np.abs(r.normal(size=m)) + 0.5 * r.normal(size=m)
+        hi_c = lo_c + np.abs(r.normal(size=m)) + 0.2
+        lo = r.normal(size=n)
+        hi = lo + np.abs(r.normal(size=n)) + 0.2
+        xc = np.stack([lo_c, hi_c, 0.5 * (lo_c + hi_c)], axis=1)
+        xt = np.stack([lo, hi, 0.5 * (lo + hi)], axis=1)
+        _, got = ConformalizedQuantileRegressor([_Column(0).fit(), _Column(1).fit(), _Column(2).fit()],
+                                                confidence_level=conf, prefit=True).conformalize(xc, y).predict_interval(
+            xt, symmetric_correction=bool(sym))
+        s_low, s_high = lo_c - y, y - hi_c
+        c = f.case(name).items(n)
+        request(c, "CR_CQR_IV", [np.sort(s_low), np.sort(s_high), np.sort(np.maximum(s_low, s_high)), lo, hi, None,
+                                 None], {"M": m, "N": n, "FLAG": sym, "CLIP": 1}, {"W0": conf})
+        c.output(got[:, :, 0], 2, 0.0, 0.0).why(CLS_WHY + "; in0 / in1 / in2 the sorted low, high and symmetric scores")
+    out.append(f)
+    return out
+
+
+BUILDERS = ["split_interval", "split_set", "metrics", "cross", "cqr", "aci", "classes"]
 
 
 def build(name):
