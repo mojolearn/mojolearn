@@ -269,6 +269,8 @@ from bindings.mani_decomp_run import (
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
     dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
+    dl_encode_budget, dl_needs_gram, dl_fit_components, dl_fit_split, dl_batch_plan, dl_minibatch_iters,
+    dl_coder_check_width,
 )
 
 comptime XDECOMP_KIND_IPCA = 0
@@ -1323,10 +1325,7 @@ def _encode(slot: _Slot, m: Int, kc: Int) -> EncodeWords:
     var index = Int(slot[].words[1])
     var count = 0
     if index == 2 or index == 3:
-        if slot[].words[2] >= 0.0:
-            count = Int(slot[].words[2])
-        else:
-            count = Int(min(max(Float64(m) / 10.0, Float64(1.0)), Float64(kc)))
+        count = dl_encode_budget(slot[].words[2] >= 0.0, Int(slot[].words[2]) if slot[].words[2] >= 0.0 else 0, m, kc)
     return EncodeWords(index, count, slot[].words[3], Int(slot[].words[4]), Int(slot[].words[5]),
                        slot[].words[6] != 0.0, slot[].words[7] != 0.0)
 
@@ -1383,7 +1382,7 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var nc = m if slot[].words[8] < 0.0 else Int(slot[].words[8])
+        var nc = dl_fit_components(m, slot[].words[8] >= 0.0, Int(slot[].words[8]) if slot[].words[8] >= 0.0 else 0)
         var d = -1
         var code = -1
         var scalars = List[Float64]()
@@ -1396,16 +1395,14 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
             var fit = dl_dict_learning(kit, x, words, ci, di)
             d = fit.d
             if project:
-                code = dl_split_sign(kit, fit.code) if slot[].words[7] != 0.0 else fit.code
+                code = dl_split_sign(kit, fit.code) if dl_fit_split(project, slot[].words[7] != 0.0) else fit.code
             scalars = _four(kit.nrows(d), m, fit.done, 0)
             for k in range(len(fit.errors)):  # driver-loop: over the fit's recorded errors (model structure)
                 scalars.append(fit.errors[k])
         else:
-            var batch = min(Int(slot[].words[9]), n)
-            if batch <= 0:
-                raise Error("integer division or modulo by zero")
-            var per_pass = -((-n) // batch)
-            var mb = MiniBatchWords(batch, Int(slot[].words[10]), slot[].words[11] != 0.0,
+            var plan = dl_batch_plan(Int(slot[].words[9]), n)
+            var per_pass = plan.per_pass
+            var mb = MiniBatchWords(plan.batch, Int(slot[].words[10]), slot[].words[11] != 0.0,
                                     Int(slot[].words[12] * Float64(per_pass)), Int(slot[].words[13]),
                                     Int(slot[].words[14]), Int(slot[].words[15]), slot[].words[16] != 0.0,
                                     slot[].words[17] != 0.0, slot[].words[18], slot[].words[19])
@@ -1415,7 +1412,7 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
             if project:
                 var gram = Gram(-1)
                 code = dl_encode_run(kit, x, d, _encode(slot, m, nc), gram)
-            scalars = _four(kit.nrows(d), m, -((-steps) // per_pass), steps)
+            scalars = _four(kit.nrows(d), m, dl_minibatch_iters(steps, per_pass), steps)
         _kit_keep(slot, kit, d, -1, scalars^)
         if project:
             _kit_out(call, kit, code, estimator)
@@ -1433,9 +1430,7 @@ def _fit_coder(slot: _Slot, call: _Call) raises:
     _mani_whole(call, estimator)  # the fit reads X's width only; its fit_transform reads the rows (`_query_kit`)
     var rows = Int(slot[].words[9])
     var cols = Int(slot[].words[10])
-    if call[].x.cols != cols:
-        raise Error("Dictionary and X have different numbers of features:dictionary.shape: (" + String(rows) + ", "
-                    + String(cols) + ") X.shape: (" + String(call[].x.rows) + ", " + String(call[].x.cols) + ")")
+    dl_coder_check_width(rows, cols, call[].x.rows, call[].x.cols)
     var words = List[Float32](length=rows * cols, fill=Float32(0))
     if rows * cols > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(slot[].words[8])), count=rows * cols)
@@ -1463,7 +1458,7 @@ def _fit_spca(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var nc = m if slot[].words[1] < 0.0 else Int(slot[].words[1])
+        var nc = dl_fit_components(m, slot[].words[1] >= 0.0, Int(slot[].words[1]) if slot[].words[1] >= 0.0 else 0)
         var dict_words = DictWords(nc, 0.0, 0, 0.0, 0, 0, False, False, 0)
         var mb = MiniBatchWords(1, 0, False, 0, -1, 0, 0, False, False, 0.0, 0.0)
         var encode = EncodeWords(0, 0, 1.0, 0, 0, False, False)
@@ -1480,18 +1475,16 @@ def _fit_spca(slot: _Slot, call: _Call) raises:
                 ridge = Float32(slot[].words[7])
         else:
             # The fit runs on X^T: its rows are the m features.
-            var batch = min(Int(slot[].words[3]), m)
-            if batch <= 0:
-                raise Error("integer division or modulo by zero")
-            per_pass = -((-m) // batch)
-            mb = MiniBatchWords(batch, Int(slot[].words[4]), slot[].words[5] != 0.0,
+            var plan = dl_batch_plan(Int(slot[].words[3]), m)
+            per_pass = plan.per_pass
+            mb = MiniBatchWords(plan.batch, Int(slot[].words[4]), slot[].words[5] != 0.0,
                                 Int(slot[].words[6] * Float64(per_pass)), Int(slot[].words[7]), Int(slot[].words[8]),
                                 1000, False, False, slot[].words[2], slot[].words[9])
             encode = EncodeWords(0, 0, slot[].words[2], 1000, 0, False, False)
             if project:
                 ridge = Float32(slot[].words[10])
         var fit = dl_spca_fit_run(kit, x, vi, ui, minibatch, dict_words, mb, encode, project, ridge)
-        var iterations = -((-fit.steps) // per_pass) if minibatch else fit.done
+        var iterations = dl_minibatch_iters(fit.steps, per_pass) if minibatch else fit.done
         var scalars = _four(kit.nrows(fit.comps), m, iterations, fit.steps)
         for k in range(len(fit.errors)):  # driver-loop: over the fit's recorded errors (model structure)
             scalars.append(fit.errors[k])
@@ -1530,7 +1523,7 @@ def _query_kit(slot: _Slot, call: _Call, inverse: Bool) raises:
             out = dl_inverse_run(kit, x, comps, slot[].words[7] != 0.0)
         else:
             var words = _encode(slot, call[].x.cols, slot[].count)
-            var gram = _kit_gram(slot, kit, words.algorithm != 4)
+            var gram = _kit_gram(slot, kit, dl_needs_gram(words))
             out = dl_encode_run(kit, x, comps, words, gram)
             _kit_keep_gram(slot, call, kit, gram)
         _kit_out(call, kit, out, estimator)

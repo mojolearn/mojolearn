@@ -9,6 +9,7 @@
 # None: a label is not a str (numbers and mixed lists keep the ORDER RULE's
 # own refusals and encodings in `_labels.sorted_classes`).
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.label_sequence_source_unpack import label_source_count, label_source_raw
 from bindings.label_sequence_source_pack import label_source_value
 from bindings.native_loaded_module_door import native_loaded_module
@@ -113,8 +114,8 @@ def str_codes_into(rows: StrTable, known: StrTable, classes: StrClasses, address
 
 def _store(code: String, n: Int) raises -> PythonObject:
     var array = native_loaded_module("array")
-    var b = native_loaded_module("builtins")
-    return py_call(array.array, code, py_call(b.bytes, 4 * max(n, 0)))
+    var b = builtin_types()
+    return py_call(array.array, code, py_call(b[].t_bytes, 4 * max(n, 0)))
 
 
 def _address(value: PythonObject) raises -> Int:
@@ -209,11 +210,11 @@ def str_lookup(classes: PythonObject, values: PythonObject, as_float: Bool) rais
 def str_labels_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var call = PythonObject(from_borrowed=args_ptr)
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var operation = String(call[0])
         var result = PythonObject(None)
         if operation == "encode":
-            if py_type(call[1]) is not b.list:
+            if py_type(call[1]) is not b[].t_list:
                 raise Error("TypeError: str label encoding requires a native list")
             result = str_encode(call[1])
         elif operation == "decode":
@@ -222,14 +223,14 @@ def str_labels_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # when a code is out of range (the caller's Python indexing
             # then raises its IndexError).
             var cls = py_type(call[1])
-            if cls is not b.list and cls is not b.tuple:
+            if cls is not b[].t_list and cls is not b[].t_tuple:
                 raise Error("TypeError: str label decoding requires a native list or tuple")
             var width = Int(py=call[4])
             if width != 4 and width != 8:
                 raise Error("TypeError: str label decoding requires int32 or int64 codes")
             result = p3_decode_list(call[1], Int(py=call[2]), width, Int(py=call[3]))
         elif operation == "lookup":
-            if py_type(call[1]) is not b.list or py_type(call[2]) is not b.list:
+            if py_type(call[1]) is not b[].t_list or py_type(call[2]) is not b[].t_list:
                 raise Error("TypeError: str label lookup requires native lists")
             result = str_lookup(call[1], call[2], Bool(py=call[3]))
         else:

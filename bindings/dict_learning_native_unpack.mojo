@@ -19,7 +19,6 @@ from bindings.linalg_decomp_native_unpack import ld_device, ld_entries
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from std.memory import unsafe_memcpy
@@ -27,7 +26,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_arrays_door import classical_typed, classical_address
 from bindings.admitted_input_unpack import admit_x
 from bindings.decomp_kit_native_door import (
-    DecompDoor, DecompF32, decomp_int, decomp_float, decomp_seed, decomp_seed_word, decomp_mode,
+    DecompDoor, DecompF32, _repr, decomp_int, decomp_float, decomp_seed, decomp_seed_word, decomp_mode,
     decomp_entries, decomp_entries_routed, decomp_input, decomp_shape, XD_SPARSE_ALGOS, decomp_kit_unpack, decomp_kit_publish,
     decomp_kit_out_shape, decomp_door_borrow, decomp_door_input, decomp_door_resident_hit,
     decomp_door_resident_input, decomp_door_resident_derived, decomp_door_resident_keep,
@@ -36,6 +35,7 @@ from bindings.decomp_kit_run import DKit
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, DictFit, MiniBatchWords, SpcaFit, dl_split_sign, dl_sparse_encode, dl_encode_run,
     dl_inverse_run, dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
+    dl_encode_budget, dl_needs_gram, dl_batch_plan,
 )
 from std.python._cpython import GILReleased
 from bindings.dict_keys_unpack import dict_keys
@@ -100,14 +100,14 @@ def _fit_index(fit_algorithm: PythonObject) raises -> Int:
 def _is_a(model: PythonObject, cls: PythonObject) raises -> Bool:
     var nk = dict_keys()
     # The model's class MRO, read through type's own descriptor, holds cls.
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is b.type:
+    var b = builtin_types()
+    if py_type(cls) is b[].t_type:
         # CPython's own subtype test walks the same tp_mro by identity in one
         # native call (no MRO tuple fetch or per-row Python indexing).
         # Resolved once per process in the shared table (pass 2), not by name per call.
         var t = cpython_table()
         return t[].PyType_IsSubtype(py_type(model)._obj_ptr, cls._obj_ptr) != 0
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(model))
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(model))
     for k in range(len(mro)):  # driver-loop: over the model class's MRO
         if mro[k] is cls:
             return True
@@ -176,7 +176,7 @@ def _gram(mut door: DecompDoor, mut kit: DKit, gram_source: PythonObject, words:
     # fitted components_ Array D was read from; None on every other call)
     # is the same frozen object at the same generation. -1 on a miss, a
     # host binding, or an algorithm that needs no Gram (threshold).
-    if gram_source is None or words.algorithm == 4:
+    if gram_source is None or not dl_needs_gram(words):  # RUN: threshold reads no Gram
         return Gram(-1)
     return Gram(decomp_door_resident_derived(door, kit, gram_source, _GRAM_NAME))
 
@@ -193,16 +193,14 @@ def _encode_words(m: Int, kc: Int, algorithm: PythonObject, alpha: PythonObject,
     # it (`m` the code's input width, `kc` the dictionary's atom count).
     var index = _algo_index(algorithm)
     if index < 0:
-        raise Error("algorithm=" + String(py=py_call(native_loaded_module("builtins").repr, algorithm))
+        raise Error("algorithm=" + _repr(algorithm)
                     + " is not carried; one of " + String(XD_SPARSE_ALGOS))
     var count = 0
     var reg = Float64(1.0)
     if index == 2 or index == 3:
-        if nnz is not None:
-            count = decomp_int(nnz)
-        else:
-            # int(min(max(m / 10, 1), kc))
-            count = Int(min(max(Float64(m) / 10.0, Float64(1.0)), Float64(kc)))
+        # RUN: the given budget, else int(min(max(m / 10, 1), kc))
+        var has = nnz is not None
+        count = dl_encode_budget(has, decomp_int(nnz) if has else 0, m, kc)
     elif alpha is not None:
         reg = decomp_float(alpha)
     var iterations = 0
@@ -243,15 +241,16 @@ def _minibatch_words(n: Int, batch_size: PythonObject, random_state: PythonObjec
                      transform_max_iter: PythonObject, positive_dict: PythonObject, positive_code: PythonObject,
                      alpha: PythonObject, tol: PythonObject, mut per_pass: Int) raises -> MiniBatchWords:
     # UNPACK the mini-batch loop's options, in the order the Python fit read them.
-    var batch = min(decomp_int(batch_size), n)
+    var batch_size_word = decomp_int(batch_size)
     var seed = decomp_seed(random_state)
     var mix = Bool(py=shuffle)
-    if batch <= 0:
-        raise Error("integer division or modulo by zero")
-    per_pass = -((-n) // batch)
+    var plan = dl_batch_plan(batch_size_word, n)  # RUN: min(batch_size, n), its refusal, ceil(n / batch)
+    per_pass = plan.per_pass
+    # max_iter * per_pass stays Python's product of the given object (an int, or whatever the caller set: a float
+    # product truncated by its own int read): the one read kept here so that no value changes.
     var steps = Int(py=max_iter * PythonObject(per_pass))
     var limit = -1 if patience is None else decomp_int(patience)
-    return MiniBatchWords(batch, decomp_seed_word(seed), mix, steps, limit, _fit_index(fit_algorithm),
+    return MiniBatchWords(plan.batch, decomp_seed_word(seed), mix, steps, limit, _fit_index(fit_algorithm),
                           decomp_int(transform_max_iter), Bool(py=positive_dict), Bool(py=positive_code),
                           decomp_float(alpha), decomp_float(tol))
 

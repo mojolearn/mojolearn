@@ -74,7 +74,7 @@ def _tuple_words(mut c: _Cursor, strings: Bool = False) raises -> PythonObject:
     for i in range(count):  # driver-loop: over graph metadata vector
         var item = c.take()
         _ = py_call(values.append, PythonObject(c.strings[item]) if strings else PythonObject(item))
-    return py_call(native_loaded_module("builtins").tuple, values)
+    return py_call(builtin_types()[].t_tuple, values)
 
 
 def _object(cls: PythonObject, names: List[String], values: List[PythonObject]) raises -> PythonObject:
@@ -93,7 +93,7 @@ def _tensor(mut c: _Cursor, views: PythonObject, context: PythonObject) raises -
     var buffer = c.take()
     var first = c.take()
     var end = c.take()
-    var slice = py_call(native_loaded_module("builtins").slice, first, end)
+    var slice = py_call(builtin_types()[].t_slice, first, end)
     return _object(py_item(context, nk[].k_tensor), [String("name"), String("dtype"), String("shape"), String("data")],
         [name, dtype, shape, views[buffer][slice]])
 
@@ -108,7 +108,7 @@ def _value(mut c: _Cursor, context: PythonObject) raises -> PythonObject:
         var symbolic = c.take()
         var value = c.take()
         _ = py_call(dims.append, PythonObject(c.strings[value]) if symbolic != 0 else PythonObject(value))
-    return Python.tuple(name, dtype, py_call(native_loaded_module("builtins").tuple, dims))
+    return Python.tuple(name, dtype, py_call(builtin_types()[].t_tuple, dims))
 
 
 def _attribute(mut c: _Cursor, views: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -134,11 +134,11 @@ def _attribute(mut c: _Cursor, views: PythonObject, context: PythonObject) raise
         var count = c.take()
         for i in range(count):  # driver-loop: over tensor attribute metadata
             _ = py_call(values.append, _tensor(c, views, context))
-    return py_call(native_loaded_module("builtins").tuple, values)
+    return py_call(builtin_types()[].t_tuple, values)
 
 
 def _views(mut c: _Cursor, buffers: List[Int], resource: PythonObject, context: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var views = Python.list()
     var count = c.take()
     if count != len(buffers):
@@ -149,15 +149,15 @@ def _views(mut c: _Cursor, buffers: List[Int], resource: PythonObject, context: 
         _ = c.take()
         var size = c.take()
         if size == 0:
-            _ = py_call(views.append, py_call(bi.memoryview, py_call(bi.bytes)))
+            _ = py_call(views.append, py_call(bi[].t_memoryview, py_call(bi[].t_bytes)))
         else:
             var base = py_item(context, nk[].k_byte_type) * PythonObject(size)
-            var namespace = bi.dict()
+            var namespace = bi[].t_dict()
             py_setitem(namespace, nk[].k___slots__, Python.tuple("owner"))
-            var cls = py_call(bi.type, "_ReaderBytes", Python.tuple(base), namespace)
+            var cls = py_call(bi[].t_type, "_ReaderBytes", Python.tuple(base), namespace)
             var array = py_call(cls.from_address, buffers[i])
             py_setattr(array, "owner", resource)
-            _ = py_call(views.append, py_call(py_call(bi.memoryview, array).cast, "B"))
+            _ = py_call(views.append, py_call(py_call(bi[].t_memoryview, array).cast, "B"))
     return views
 
 
@@ -192,7 +192,7 @@ def _reader_binding(value: PythonObject, context: PythonObject) raises -> Tuple[
 
 
 def reader_read(path: PythonObject, binding: PythonObject, context: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var source = native_path(path)
     var selected = _reader_binding(binding, context)
     var request = List[NativeReaderRequest]()
@@ -227,23 +227,23 @@ def reader_read(path: PythonObject, binding: PythonObject, context: PythonObject
             var name = c.text()
             var ins = _tuple_words(c, True)
             var outs = _tuple_words(c, True)
-            var attrs = bi.dict()
+            var attrs = bi[].t_dict()
             var attr_count = c.take()
             for j in range(attr_count):  # driver-loop: over one node's attributes
                 var key = c.text()
                 py_setitem(attrs, key, _attribute(c, views, context))
             _ = py_call(nodes.append, _object(py_item(context, nk[].k_node), [String("op"), String("domain"), String("name"),
                 String("inputs"), String("outputs"), String("attrs")], [op, domain, name, ins, outs, attrs]))
-        var initializers = bi.dict()
+        var initializers = bi[].t_dict()
         var init_count = c.take()
         for i in range(init_count):  # driver-loop: over initializer metadata, never tensor arithmetic
             var tensor = _tensor(c, views, context)
             py_setitem(initializers, py_item(py_fields(tensor), nk[].k_name), tensor)
         var native = _object(py_item(context, nk[].k_reader), [String("b"), String("h"), String("views"), String("_lifetime")],
-            [selected[0], PythonObject(handle), py_call(bi.tuple, views), resource])
+            [selected[0], PythonObject(handle), py_call(bi[].t_tuple, views), resource])
         return _object(py_item(context, nk[].k_graph), [String("opset"), String("inputs"), String("outputs"), String("nodes"),
-            String("initializers"), String("source"), String("_native")], [PythonObject(opset), py_call(bi.tuple, inputs),
-            py_call(bi.tuple, outputs), py_call(bi.tuple, nodes), initializers, source, native])
+            String("initializers"), String("source"), String("_native")], [PythonObject(opset), py_call(bi[].t_tuple, inputs),
+            py_call(bi[].t_tuple, outputs), py_call(bi[].t_tuple, nodes), initializers, source, native])
     except error:
         resource.downcast_value_ptr[NativeDescriptorResource]()[].close()
         raise error
@@ -251,7 +251,7 @@ def reader_read(path: PythonObject, binding: PythonObject, context: PythonObject
 
 def reader_resolve(value: PythonObject, shapes: PythonObject, context: PythonObject,
                    shape_only: Bool, is_native: Bool) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var native = value
     var source = PythonObject("the model graph")
     var nk = autograd_keys()
@@ -264,7 +264,7 @@ def reader_resolve(value: PythonObject, shapes: PythonObject, context: PythonObj
     var fields = _fields(native, py_item(context, nk[].k_layouts)[py_item(context, nk[].k_reader)])
     var lifetime = py_item(fields, nk[].k__lifetime)
     var owner = lifetime.downcast_value_ptr[NativeDescriptorResource]()
-    if owner[].handle == 0 or py_type(py_item(fields, nk[].k_h)) is not bi.int or owner[].handle != Int(py=py_item(fields, nk[].k_h)):
+    if owner[].handle == 0 or py_type(py_item(fields, nk[].k_h)) is not bi[].t_int or owner[].handle != Int(py=py_item(fields, nk[].k_h)):
         raise Error("TypeError: ONNX reader handle differs from its retained owner")
     var provider = owner[].provider.downcast_value_ptr[NeuralDescriptorProvider]()
     if provider[].factory is not py_get(py_fields(py_item(fields, nk[].k_b)), nk[].k_onnx_native_api_v1):
@@ -281,15 +281,15 @@ def reader_resolve(value: PythonObject, shapes: PythonObject, context: PythonObj
     _ = neural_descriptor_execute(owner[].provider, 2, [owner[].handle, Int(request.unsafe_ptr())], owner[].context, List[Float64](), False)
     var c = _Cursor(request[0].resolved.words.copy(), request[0].resolved.strs.copy(), List[Float64]())
     _ = _header(c, PythonObject("the model graph"), context)
-    var output = bi.dict()
-    var dtypes = bi.dict()
+    var output = bi[].t_dict()
+    var dtypes = bi[].t_dict()
     var count = c.take()
     for i in range(count):  # driver-loop: over resolved graph values
         var name = c.text()
         var dtype = py_item(context, nk[].k_dtypes)[c.take()]
         py_setitem(output, name, _tuple_words(c))
         py_setitem(dtypes, name, dtype)
-    var folded = bi.dict()
+    var folded = bi[].t_dict()
     count = c.take()
     for i in range(count):  # driver-loop: over integer shape metadata folded by the native resolver
         var name = c.text()
@@ -301,7 +301,7 @@ def reader_resolve(value: PythonObject, shapes: PythonObject, context: PythonObj
             _unsupported(source, problems, context)
         return output
     return _object(py_item(context, nk[].k_resolved), [String("shapes"), String("dtypes"), String("folded"), String("no_rule"), String("problems")],
-        [output, dtypes, folded, no_rule, py_call(bi.tuple, problems)])
+        [output, dtypes, folded, no_rule, py_call(bi[].t_tuple, problems)])
 
 
 def reader_frontend_operation(operation: PythonObject, value: PythonObject, options: PythonObject,

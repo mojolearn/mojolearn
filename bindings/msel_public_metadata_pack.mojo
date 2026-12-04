@@ -3,6 +3,7 @@
 # The PACK half of the former `bindings/msel_public_metadata.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/msel_public_metadata_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.native_instance_item_pack import native_instance_item
@@ -46,7 +47,7 @@ def msel_scorer_repr(model: PythonObject, context: PythonObject) raises -> Pytho
 
 
 def msel_estimator_classes(model: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var plan = msel_estimator_plan(model, context)
     var fields = py_call(plan["fields_get"], model, py_type(model))
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
@@ -58,7 +59,7 @@ def msel_estimator_classes(model: PythonObject, context: PythonObject) raises ->
         if not result:
             result = py_present(native_instance_item(fields, PythonObject("_classes_list")))
             msel_admit(result.value(), context)
-            if py_type(result.value()) is not b.list and py_type(result.value()) is not b.tuple:
+            if py_type(result.value()) is not b[].t_list and py_type(result.value()) is not b[].t_tuple:
                 raise Error("TypeError: native neighbor classes require stored class lists")
             if not msel_flag_truth(native_instance_item(fields, PythonObject("outputs_2d_")), context):
                 result = py_present(result.value()[0])
@@ -67,12 +68,12 @@ def msel_estimator_classes(model: PythonObject, context: PythonObject) raises ->
         # plan. A new property cannot bypass the dictionary or invoke a getter.
         var mro = plan["mro"]
         for i in range(len(mro)):  # driver-loop: respect data-descriptor precedence without executing descriptors
-            var namespace = py_call(b.type.__dict__["__dict__"].__get__, mro[i])
+            var namespace = py_call(b[].t_type.__dict__["__dict__"].__get__, mro[i])
             var member = py_get(namespace, "classes_")
             if member is not None:
-                var member_mro = py_call(b.type.__dict__["__mro__"].__get__, py_type(member))
+                var member_mro = py_call(b[].t_type.__dict__["__mro__"].__get__, py_type(member))
                 for j in range(len(member_mro)):  # driver-loop: descriptor protocol metadata only
-                    var slots = py_call(b.type.__dict__["__dict__"].__get__, member_mro[j])
+                    var slots = py_call(b[].t_type.__dict__["__dict__"].__get__, member_mro[j])
                     if py_contains(slots, "__set__") or py_contains(slots, "__delete__"):
                         raise Error("TypeError: estimator class labels require a connected native property")
                 break

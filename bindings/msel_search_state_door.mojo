@@ -61,19 +61,19 @@ def _search_check_class_rows(cls: PythonObject, plan: PythonObject, b: PythonObj
 
 
 def msel_search_fields(model: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var plan = msel_search_plan(model, context)
     var fields = py_call(plan["fields_get"], model, py_type(model))
     if msel_fields_admitted(model, fields, plan):
         return fields
-    var keys = py_call(b.list, fields.keys())
+    var keys = py_call(b[].t_list, fields.keys())
     var protected = plan["protected"]
     for k in range(len(keys)):  # driver-loop: stored field names before dictionary lookup
-        if py_type(keys[k]) is not b.str:
+        if py_type(keys[k]) is not b[].t_str:
             raise Error("TypeError: native search state requires exact string keys")
         if py_contains(protected, keys[k]):
             raise Error("TypeError: native search instance overrides a method or storage hook")
-    if py_type(fields) is b.dict:
+    if py_type(fields) is b[].t_dict:
         msel_fields_admit(model, fields, plan)
     return fields
 

@@ -5,7 +5,7 @@ from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_PCA
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
@@ -16,7 +16,7 @@ from bindings.py_balanced import py_item
 
 def pca_dictionary(context: PythonObject) raises -> PythonObject:
     var nk = pca_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_item(context, nk[].k_pca_class)
     var descriptor = py_item(context, nk[].k_pca_dictionary_descriptor)
     # The finalizer and dictionary-descriptor checks read only the PCA class
@@ -26,10 +26,10 @@ def pca_dictionary(context: PythonObject) raises -> PythonObject:
     var record = class_record(mods, _PCA_DICTIONARY_SLOT, cls)
     if record is not None and record is descriptor:
         return descriptor
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var found = False
     for k in range(len(mro)):  # driver-loop: over native MRO dictionary descriptors before stored-field access
-        var class_fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[k])
+        var class_fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[k])
         if py_get(class_fields, nk[].k___del__) is not None:
             raise Error("TypeError: PCA native owner cannot invoke Python finalizers")
         if not found and py_contains(class_fields, nk[].k___dict__):

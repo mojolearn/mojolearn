@@ -129,11 +129,11 @@ def hierarchy_target(source: PythonObject, rows: Int, name: String, classifier: 
         if required:
             raise Error(name + " requires y to be passed, but the target y is None.")
         return source
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = cluster_keys()
     if host_sparse_format(source).byte_length() > 0:
         var shape = py_item(_sparse_fields(source), nk[].k__shape)
-        if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int:
+        if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int:
             raise Error("TypeError: sparse target shape requires native dimensions")
         if Int(py=shape[0]) != rows:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(Int(py=shape[0])) + "]")
@@ -197,7 +197,7 @@ def hierarchy_target(source: PythonObject, rows: Int, name: String, classifier: 
     var flat = _flatten_labels(source, context)
     classical_admit_value(flat, context)
     for i in range(len(flat)):  # driver-loop: admitted label words, never Python element protocols
-        if py_type(flat[i]) is b.complex:
+        if py_type(flat[i]) is b[].t_complex:
             raise Error("Complex data not supported: " + name + " got a complex y.")
         host_inference_scalar(flat[i], context)
         if metric_is_real(flat[i], context) and not metric_is_integral(flat[i], context):
@@ -206,8 +206,8 @@ def hierarchy_target(source: PythonObject, rows: Int, name: String, classifier: 
                 raise Error(admitted_finite_wording(name, "y"))
             if classifier and floor(number) != number:
                 raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
-    if (not multioutput and len(shape) == 2 and shape[1] == 1 and py_type(source) is not b.list
-            and py_type(source) is not b.tuple and py_type(source) is not b.memoryview):
+    if (not multioutput and len(shape) == 2 and shape[1] == 1 and py_type(source) is not b[].t_list
+            and py_type(source) is not b[].t_tuple and py_type(source) is not b[].t_memoryview):
         classical_warn_column(context)
         return flat
     return source

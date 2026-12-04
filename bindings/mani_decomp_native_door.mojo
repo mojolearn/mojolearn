@@ -78,14 +78,14 @@ def _mani_eq(value: PythonObject, text: String, context: PythonObject) raises ->
 
 def _mani_in(value: PythonObject, choices: PythonObject, context: PythonObject) raises -> Bool:
     """`value in choices`."""
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.str and py_type(choices) is b.tuple:
+    var b = builtin_types()
+    if py_type(value) is b[].t_str and py_type(choices) is b[].t_tuple:
         # An exact str among a tuple of exact strs: native comparisons; any
         # other member type takes Python's containment test.
         var text = String(py=value)
         var plain = True
         for i in range(len(choices)):  # small-loop(the fixed choices of one setting)
-            if py_type(choices[i]) is not b.str:
+            if py_type(choices[i]) is not b[].t_str:
                 plain = False
                 break
             if String(py=choices[i]) == text:
@@ -641,7 +641,7 @@ def _mani_arguments(model: PythonObject, settings: ManifoldSettings, args: Pytho
     var resolved = Python.list(binding, default_binding)
     for i in range(2, len(args)):  # driver-loop: over (args: fixed public operation argument envelope): bounded by the public signature
         _ = py_call(resolved.append, args[i])
-    return py_call(native_loaded_module("builtins").tuple, resolved)
+    return py_call(builtin_types()[].t_tuple, resolved)
 
 
 def mani_decomp_vendor_used(model: PythonObject, settings: ManifoldSettings,

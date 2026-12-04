@@ -8,6 +8,7 @@ from bindings.native_class_admission_door import class_record, class_admit
 from bindings.py_model_records import RECORDS_PREPARED, ContentRecord, records_stamped_get, records_stamped_put
 from bindings.py_cpython_table import cpython_table
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.family_common_pack import family_call, family_array
@@ -99,7 +100,7 @@ def msel_scorer_create(function: PythonObject, response: PythonObject, sign: Int
 
 
 def msel_scorer_fields(scorer: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = _scorer_class(context)
     if py_type(scorer) is not cls:
         raise Error("TypeError: Python scorer callbacks are not accepted; use a scoring string (one of "
@@ -115,11 +116,11 @@ def msel_scorer_fields(scorer: PythonObject, context: PythonObject) raises -> Py
     var hooks = context["family_msel_scorer_hooks"]
     var stamped = records_stamped_get(RECORDS_PREPARED, scorer, _SCORER_FIELDS_RECORD)
     if stamped is None or stamped is not hooks:
-        var keys = py_call(b.list, fields.keys())
+        var keys = py_call(b[].t_list, fields.keys())
         for k in range(len(keys)):  # driver-loop: exact scorer keys before metadata lookup
-            if py_type(keys[k]) is not b.str:
+            if py_type(keys[k]) is not b[].t_str:
                 raise Error("TypeError: native scorer fields require exact string keys")
-        if py_type(fields) is b.dict:
+        if py_type(fields) is b[].t_dict:
             _ = records_stamped_put(RECORDS_PREPARED, scorer, _SCORER_FIELDS_RECORD, ContentRecord(), hooks)
     _ = msel_metric_plan(fields["_score_func"], context)
     return fields

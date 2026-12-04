@@ -501,7 +501,7 @@ def _tuple_ints(xs: List[Int]) raises -> PythonObject:
     var out = Python.list()
     for k in range(len(xs)):  # driver-loop: over returned metadata
         _ = py_call(out.append, xs[k])
-    return py_call(native_loaded_module("builtins").tuple, out)
+    return py_call(builtin_types()[].t_tuple, out)
 
 
 
@@ -689,11 +689,11 @@ def _gradcheck_pack(result: GradcheckResult) raises -> PythonObject:
     # the finite difference, analytical, numerical, difference, tolerance; for an expected rule, difference (the
     # largest |rule - expected|), tolerance (atol), expected_max and worst (the flat position of the largest
     # excess); `mismatches` holds the same dicts of the inputs that disagree.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var entries = Python.list()
     var mismatches = Python.list()
     for k in range(len(result.entries)):  # driver-loop: over the checked inputs (PACK)
-        var d = b.dict()
+        var d = b[].t_dict()
         py_setitem(d, PythonObject("input"), PythonObject(result.entries[k].input_index))
         var dims = List[Int]()
         for j in range(result.entries[k].shape.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata
@@ -888,7 +888,7 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
         if expect.present:
             # the handle's opened source is dropped: the next fit rebuilds it once at the loaded position
             batch_source_reposition(args[1], loaded.source.epoch, loaded.source.consumed)
-        var bundle = native_loaded_module("builtins").dict()
+        var bundle = builtin_types()[].t_dict()
         py_setitem(bundle, PythonObject("program"),
                    program_new_owner(session, program_info(loaded.program, s[].program(loaded.program))))
         py_setitem(bundle, PythonObject("optimizer"), PythonObject(loaded.optimizer))
@@ -974,7 +974,7 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             _ = s[]._opt_index(opt)
         var grad = Bool(py=args[2]) and s[].recording()
         var res = ops_load_state_py[E, KIND](sid, native_path(args[0]), PythonObject(Int(grad)), PythonObject(opt))
-        var result = native_loaded_module("builtins").dict()
+        var result = builtin_types()[].t_dict()
         py_setitem(result, "params", res[0])
         py_setitem(result, "seed", res[3].__lshift__(32).__or__(res[2]))
         py_setitem(result, "epoch", res[4])
@@ -1162,7 +1162,7 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
             _ = py_call(pair.append, PythonObject(got[1]))
         else:
             _ = py_call(pair.append, _tuple_ints(finals))
-        return py_call(native_loaded_module("builtins").tuple, pair)
+        return py_call(builtin_types()[].t_tuple, pair)
     # nn-blocks-scan end
     # activation-ckpt begin
     if op == _SOP_CHECKPOINT:

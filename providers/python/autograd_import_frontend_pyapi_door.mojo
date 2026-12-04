@@ -12,7 +12,6 @@ from providers.python.framework_metadata_pyapi_pack import framework_metadata_op
 from providers.python.autograd_reader_frontend_pyapi_door import reader_frontend_operation
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setattr, py_contains, py_fields
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.native_json_door import native_path
 from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
@@ -79,16 +78,16 @@ def _import(source: PythonObject, label: PythonObject, shapes: PythonObject,
 
 def _import(source: PythonObject, label: PythonObject, shapes: PythonObject,
             mode: PythonObject, context: PythonObject, device: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if mode is not None and py_type(mode) is not b.str:
+    var b = builtin_types()
+    if mode is not None and py_type(mode) is not b[].t_str:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
-    if label is not None and py_type(label) is not b.str:
+    if label is not None and py_type(label) is not b[].t_str:
         raise Error("TypeError: artifact label requires an exact string")
     var nk = autograd_keys()
     var requested = py_item(context, nk[].k_backend)._DEFAULT_MODE if mode is None else mode
     if requested is None:
         requested = py_item(context, nk[].k_backend)._SELECTED
-    if py_type(requested) is not b.str:
+    if py_type(requested) is not b[].t_str:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     var normalized = py_call(py_call(requested.strip).lower)
     var normalized_word = String(normalized)
@@ -96,7 +95,7 @@ def _import(source: PythonObject, label: PythonObject, shapes: PythonObject,
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     answer_mode_object(normalized, normalized_word, MODE_FAMILY_NEURAL)
     var entries = py_item(context, nk[].k_modes)[normalized]
-    if py_type(entries) is b.str:
+    if py_type(entries) is b[].t_str:
         raise Error(String(entries))
     var words = _shape_words(shapes, context)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
@@ -110,7 +109,7 @@ def _import(source: PythonObject, label: PythonObject, shapes: PythonObject,
         if not reader:
             raise Error("TypeError: import_model requires a graph returned by the native ONNX reader")
         name = py_item(graph, nk[].k_source)
-        if py_type(name) is not b.str:
+        if py_type(name) is not b[].t_str:
             raise Error("TypeError: graph source requires an exact string")
     else:
         path = py_present(native_path(source))
@@ -132,14 +131,14 @@ def _import(source: PythonObject, label: PythonObject, shapes: PythonObject,
             var cpu_binding = py_get(context, nk[].k_import_cpu_binding)
             if cpu_binding is not None and py_item(fields, nk[].k__b) is cpu_binding:
                 entries = py_item(context, nk[].k_import_cpu_entries)
-                if py_type(entries) is b.str:
+                if py_type(entries) is b[].t_str:
                     raise Error(String(entries))
         var lifetime = py_item(fields, nk[].k__lifetime)
         var owner = lifetime.downcast_value_ptr[NativeDescriptorResource]()
         var handle = 0
         if Bool(reader):
             var stored = _fields(reader.value(), py_item(context, nk[].k_layouts)[py_item(context, nk[].k_reader)])
-            if py_type(py_item(stored, nk[].k_h)) is not b.int:
+            if py_type(py_item(stored, nk[].k_h)) is not b[].t_int:
                 raise Error("TypeError: native graph handle requires an exact integer")
             var graph_owner = py_item(stored, nk[].k__lifetime).downcast_value_ptr[NativeDescriptorResource]()
             var graph_provider = graph_owner[].provider.downcast_value_ptr[NeuralDescriptorProvider]()
@@ -172,10 +171,10 @@ def _import(source: PythonObject, label: PythonObject, shapes: PythonObject,
         var outputs = Python.list()
         for i in range(len(result[2])):  # driver-loop: over completed input descriptors
             var item = result[2][i]
-            py_call(inputs.append, Python.tuple(item[0], py_call(b.tuple, item[1]), py_get(py_item(context, nk[].k_dtype_names), item[2], item[2])))
+            py_call(inputs.append, Python.tuple(item[0], py_call(b[].t_tuple, item[1]), py_get(py_item(context, nk[].k_dtype_names), item[2], item[2])))
         for i in range(len(result[3])):  # driver-loop: over completed output descriptors
             var item = result[3][i]
-            py_call(outputs.append, Python.tuple(item[0], py_call(b.tuple, item[1]), "int32" if Int(py=item[2]) != 0 else "float32"))
+            py_call(outputs.append, Python.tuple(item[0], py_call(b[].t_tuple, item[1]), "int32" if Int(py=item[2]) != 0 else "float32"))
         var program = native_storage_allocate(py_item(context, nk[].k_imported))
         _initialize(program, session, result[1], inputs, outputs, entries, context)
         return program

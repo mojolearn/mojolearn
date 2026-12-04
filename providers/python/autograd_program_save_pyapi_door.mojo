@@ -4,7 +4,6 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_fields, py_get, py_contains
-from bindings.native_loaded_module_door import native_loaded_module
 from sequence.exec_trait import Exec
 from autograd.ops_api import ops_session, ops_session_registry_token
 from autograd.program_save import program_save_verified
@@ -18,14 +17,14 @@ from bindings.py_balanced import py_item
 
 
 def _save_fields(program: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = autograd_keys()
     var layouts = py_item(context, nk[].k_layouts)
-    if py_type(layouts) is not b.tuple:
+    if py_type(layouts) is not b[].t_tuple:
         raise Error("TypeError: Program save requires its connected native layouts")
     for i in range(len(layouts)):  # small-loop(layouts: connected Program classes): exact owner metadata only
         var layout = layouts[i]
-        if py_type(layout) is not b.dict:
+        if py_type(layout) is not b[].t_dict:
             raise Error("TypeError: Program save requires a native layout dictionary")
         if py_type(program) is py_item(layout, nk[].k_cls):
             return _fields(program, layout)
@@ -36,19 +35,19 @@ def _names(fields: PythonObject, attribute: String, count: Int) raises -> List[S
     # Preserve unnamed/count-mismatch fallback without running hasattr,
     # descriptors, len/index hooks, or arbitrary name string conversions.
     var out = List[String]()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if not py_contains(fields, attribute):
         return out^
     var entries = fields[PythonObject(attribute)]
-    if py_type(entries) is not b.list and py_type(entries) is not b.tuple:
+    if py_type(entries) is not b[].t_list and py_type(entries) is not b[].t_tuple:
         raise Error("TypeError: program names require an exact list or tuple")
     if len(entries) != count:
         return out^
     for k in range(count):  # driver-loop: over admitted input/output name descriptors
         var row = entries[k]
-        if (py_type(row) is not b.list and py_type(row) is not b.tuple) or len(row) == 0:
+        if (py_type(row) is not b[].t_list and py_type(row) is not b[].t_tuple) or len(row) == 0:
             raise Error("TypeError: each program name requires a native descriptor tuple or list")
-        if py_type(row[0]) is not b.str:
+        if py_type(row[0]) is not b[].t_str:
             raise Error("TypeError: program names require exact native strings")
         out.append(String(py=row[0]))
     return out^
@@ -67,10 +66,10 @@ def _save_provenance(context: PythonObject) raises -> Tuple[String, String]:
 def ops_program_save_native_py[E: Exec & Movable & Deinitable, KIND: Int](
     program: PythonObject, path: PythonObject,
 ) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = autograd_keys()
     var context = py_item(program_admission_context(), nk[].k_program_save_context)
-    if py_type(context) is not b.dict:
+    if py_type(context) is not b[].t_dict:
         raise Error("TypeError: Program save requires its native admission context")
     var fields = _save_fields(program, context)
     var state = ops_session_fields(py_item(fields, nk[].k__s))

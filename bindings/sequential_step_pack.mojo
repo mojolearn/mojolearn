@@ -23,7 +23,7 @@ and every read or assignment of those four fields (the class's properties) settl
 arrays, read and written in place (no copy in or out), so no record is held."""
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_item
 from core.cast_in import CastIn
 from autograd.model import (
@@ -89,7 +89,7 @@ def _stacked_rows(mut mods: NativeModules, value: PythonObject, name: String, st
     rows, in order (a view when its memory allows; UNPACK only, no value is touched); None stays None."""
     if value is None:
         return value
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var held = sequential_input(mods, value, context)
     var nd = Int(py=held.ndim)
     if nd < 2 or Int(py=held.shape[0]) != steps or Int(py=held.shape[1]) != batch:
@@ -99,7 +99,7 @@ def _stacked_rows(mut mods: NativeModules, value: PythonObject, name: String, st
     _ = py_call(shape.append, PythonObject(Int(py=held.shape[0]) * Int(py=held.shape[1])))
     for k in range(2, nd):  # driver-loop: over the input's sample rank
         _ = py_call(shape.append, held.shape[k])
-    var flat = py_call(held.reshape, py_call(b.tuple, shape))
+    var flat = py_call(held.reshape, py_call(b[].t_tuple, shape))
     return flat
 
 
@@ -231,8 +231,8 @@ def sequential_assign_field(mut mods: NativeModules, model: PythonObject, args: 
     if Bool(py=args[2]):
         if not py_contains(fields, name):
             raise Error("AttributeError: 'Sequential' object has no attribute '" + String(py=name) + "'")
-        var b = native_loaded_module("builtins")
-        _ = py_call(b.dict.pop, fields, name)
+        var b = builtin_types()
+        _ = py_call(b[].t_dict.pop, fields, name)
     else:
         py_setitem(fields, name, args[1])
     return PythonObject(None)
@@ -588,7 +588,7 @@ def sequential_forward_train(mut mods: NativeModules, model: PythonObject, args:
         var actual = Python.list()
         for k in range(1, rank):  # driver-loop: over the input sample rank
             _ = py_call(actual.append, PythonObject(x_snapshot.shape[k]))
-        if not Bool(py=py_call(native_loaded_module("builtins").tuple, actual) == sample):
+        if not Bool(py=py_call(builtin_types()[].t_tuple, actual) == sample):
             mods.released()
             raise Error("X samples have a different shape from the model")
         mods.released()

@@ -16,7 +16,7 @@ fit / save: `pgseq_door_words` resolves them against the model's tensor layout o
 (autograd/nn_pgseq.mojo pgseq_resolve). Nothing here runs inside a fit.
 """
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_contains, py_get, py_item, py_setitem, py_type
 from bindings.sequential_description_unpack import _integer
 from bindings.nn_optim_compile_pack import nn_optim_compile_words
@@ -236,11 +236,11 @@ def pgseq_door_words(stored: PythonObject, program: List[Int], scalars: List[Flo
 
 def pgseq_words_tuple(words: List[Float64]) raises -> PythonObject:
     """The group words as a tuple of floats (the `_param_groups` field and a checkpoint's resolved options)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var items = Python.list()
     for k in range(len(words)):  # driver-loop: over the group words (once per fit or load)
         _ = py_call(items.append, PythonObject(words[k]))
-    return py_call(b.tuple, items)
+    return py_call(b[].t_tuple, items)
 
 
 def pgseq_resolved_options(words: List[Float64]) raises -> PythonObject:

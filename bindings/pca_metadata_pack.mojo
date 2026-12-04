@@ -4,7 +4,8 @@
 # The PACK half of the former `bindings/pca_metadata.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/pca_metadata_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.py_scalars import builtin_types
+from bindings.native_loaded_module_door import NativeModules
 from bindings.sequential_description_unpack import sequential_fields
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
@@ -51,16 +52,16 @@ def pca_get_params(model: PythonObject, context: PythonObject) raises -> PythonO
 
 
 def pca_set_params(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(values) is not b.dict:
+    var b = builtin_types()
+    if py_type(values) is not b[].t_dict:
         raise Error("TypeError: PCA parameters must be a native dict")
     if len(values) == 0:
         return model
     var current = pca_get_params(model, context)
-    var keys = py_call(b.list, values.keys())
+    var keys = py_call(b[].t_list, values.keys())
     for k in range(len(keys)):  # driver-loop: over caller keyword names before mutation
         var key = keys[k]
-        if py_type(key) is not b.str:
+        if py_type(key) is not b[].t_str:
             raise Error("TypeError: PCA parameter names must be native strings")
         var parts = py_call(key.partition, "__")
         if not py_contains(current, parts[0]):
@@ -72,7 +73,7 @@ def pca_set_params(model: PythonObject, values: PythonObject, context: PythonObj
         py_setitem(current, key, values[key])
     decomp_route_clear(model)
     var fields = sequential_fields(model)
-    var stored = py_call(b.list, fields.values())
+    var stored = py_call(b[].t_list, fields.values())
     for k in range(len(stored)):  # driver-loop: over owned values before resetting the estimator dictionary
         sequential_admit_value(stored[k], context)
     fields.clear()

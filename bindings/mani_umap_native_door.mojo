@@ -265,11 +265,11 @@ def _umap_list_codes(y: PythonObject, n: Int, context: PythonObject) raises -> P
     equals a str). Numbers are unpacked by one array.array construction
     (`label_list_store`), strs coded from their UTF-8 bytes. None for
     anything else (the object path then decides, with its refusals)."""
-    var b = native_loaded_module("builtins")
-    if (py_type(y) is not b.list and py_type(y) is not b.tuple) or len(y) != n or n == 0:
+    var b = builtin_types()
+    if (py_type(y) is not b[].t_list and py_type(y) is not b[].t_tuple) or len(y) != n or n == 0:
         return PythonObject(None)
     var kind = labels_list_scalar_kind(y)
-    var is_tuple = py_type(y) is b.tuple
+    var is_tuple = py_type(y) is b[].t_tuple
     if kind == LABELS_LIST_FLOAT:
         var store = label_list_store(y, "d")
         if store is None:
@@ -287,7 +287,7 @@ def _umap_list_codes(y: PythonObject, n: Int, context: PythonObject) raises -> P
         var ints = label_words_i64(label_store_address(store), 8, CAST_KIND_SIGNED, 8, n)
         _ = store  # keep the unpacked words alive through the reads above
         return _umap_codes(ints, context)
-    var listed = y if not is_tuple else py_call(b.list, y)
+    var listed = y if not is_tuple else py_call(b[].t_list, y)
     var text = p3_text_codes(listed, False)
     if text.status != P3_TEXT_OK:
         return PythonObject(None)
@@ -770,8 +770,8 @@ def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, b: Pyt
 
 def _umap_concat_tuple(config: PythonObject, extras: PythonObject) raises -> PythonObject:
     """`tuple(config) + tuple(extras)`."""
-    var b = native_loaded_module("builtins")
-    return py_call(native_loaded_module("operator").add, py_call(b.tuple, config), py_call(b.tuple, extras))
+    var b = builtin_types()
+    return py_call(native_loaded_module("operator").add, py_call(b[].t_tuple, config), py_call(b[].t_tuple, extras))
 
 
 def umap_transform_refused_without_x(settings: ManifoldSettings) raises:

@@ -25,6 +25,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_INTERRUPTED
 from bindings.native_transport_door import (
     transport_initialize,
     transport_receive,
@@ -461,8 +462,6 @@ def cross_vendor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
     except error:
         if io_error.pending:
             return io_error^.restore()
-        if String(error).startswith("InterruptedError:"):
-            return raise_python_exception(error_without_class(error, "InterruptedError"), ExceptionType("PyExc_InterruptedError"))
         if String(error).startswith("CrossVendorMismatch:"):
             try:
                 ref cpy = Python().cpython()
@@ -470,7 +469,7 @@ def cross_vendor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
                 return causal_set_exception(error_without_class(error, "CrossVendorMismatch"), causal_borrowed_item(context, "mismatch"))
             except nested:
                 return raise_python_exception(nested, ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_INTERRUPTED)
 
 
 # ------------------------------------------------------------ readiness event

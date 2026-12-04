@@ -3,10 +3,10 @@
 # admission, scalar snapshots, native solvers and publication of finished state.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.sequential_arrays_door import sequential_array, sequential_address
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.pca_exact_run import pca_refusal
 from bindings.pca_fit_run import (
     pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count, pca_check_oversamples,
@@ -127,12 +127,12 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
     var on_device = x.store.active()
     var rows = x.rows
     var cols = x.cols
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var source_type = py_type(source)
     # The former pca_copied reports native C-f32 ndarray/Array/buffer inputs
     # as uncopied; sequences, sparse, pandas and Torch are materialized. The
     # conversion bit is captured by the same descriptor used for execution.
-    var direct = source_type is py_item(context, nk[].k_ndarray) or source_type is py_item(context, nk[].k_array_class) or source_type is b.memoryview or source_type is py_item(context, nk[].k_array_type) or source_type is b.bytearray
+    var direct = source_type is py_item(context, nk[].k_ndarray) or source_type is py_item(context, nk[].k_array_class) or source_type is b[].t_memoryview or source_type is py_item(context, nk[].k_array_type) or source_type is b[].t_bytearray
     var copied = not direct or not x.borrowed
     # RUN: the route and the shape refusals (bindings/pca_fit_run.mojo), in the door's old order.
     var fit_route = pca_fit_route(solver == "full", solver == "randomized", cols, capabilities)
@@ -144,9 +144,9 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
     var kind = PCA_KIND_COUNT
     if randomized:
         pass  # the randomized solver reads an integer count only (the type tests were never made)
-    elif py_type(requested) is b.str and String(requested) == "mle":
+    elif py_type(requested) is b[].t_str and String(requested) == "mle":
         kind = PCA_KIND_MLE
-    elif py_type(requested) is b.float or py_type(requested) is py_item(context, nk[].k_float64).type:
+    elif py_type(requested) is b[].t_float or py_type(requested) is py_item(context, nk[].k_float64).type:
         kind = PCA_KIND_FRACTION
     var keep_mode = pca_keep_mode(kind, randomized)
     var fraction = Float64(0)
@@ -163,15 +163,15 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
     var seed = 0
     if randomized:
         var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
-        if py_type(normalizer) is not b.str or (String(normalizer) != "auto" and String(normalizer) != "QR" and String(normalizer) != "LU" and String(normalizer) != "none"):
+        if py_type(normalizer) is not b[].t_str or (String(normalizer) != "auto" and String(normalizer) != "QR" and String(normalizer) != "LU" and String(normalizer) != "none"):
             raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
         var seed_value = py_item(fields, nk[].k_random_state)
-        if seed_value is not None and py_type(seed_value) is not b.int:
+        if seed_value is not None and py_type(seed_value) is not b[].t_int:
             raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
         oversamples = Int(py=settings[extra_setting].convert(operation, context, True))
         pca_check_oversamples(oversamples)
         var power = py_item(fields, nk[].k_iterated_power)
-        auto = py_type(power) is b.str and String(power) == "auto"
+        auto = py_type(power) is b[].t_str and String(power) == "auto"
         if not auto:
             power = settings[power_setting].convert(operation, context, True)
             iterations = Int(py=power)
@@ -179,7 +179,7 @@ def pca_fit_operation(model: PythonObject, args: PythonObject, project: Bool,
         # Exact immutable native integer, frozen before any input/reader work. The low 32 bits are taken by
         # Python's int.__and__ (an arbitrary-precision seed has no typed word before it): UNPACK's read.
         if seed_value is not None:
-            seed = Int(py=py_call(py_item(b.int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
+            seed = Int(py=py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed_value, PythonObject(0xFFFFFFFF)))
     else:
         pca_check_solver_caps(randomized, capabilities)
     var components = PCAFitOutput(count, cols, context)

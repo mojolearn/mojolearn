@@ -42,21 +42,21 @@ def _rows_context(context: PythonObject) raises -> PythonObject:
 
 
 def _pandas_axis_count(axis: PythonObject, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(axis)
     if cls is _pd_class("pandas.core.indexes.range", "RangeIndex"):
         var values = py_get(_pd_fields(axis), "_range")
-        if py_type(values) is not b.range:
+        if py_type(values) is not b[].t_range:
             raise Error("TypeError: pandas RangeIndex requires native range storage")
         return len(values)
     if cls is _pd_class("pandas.core.indexes.multi", "MultiIndex"):
         var codes = py_get(_pd_fields(axis), "_codes")
-        if py_type(codes) is not b.list and py_type(codes) is not _pd_class("pandas.core.indexes.frozen", "FrozenList"):
+        if py_type(codes) is not b[].t_list and py_type(codes) is not _pd_class("pandas.core.indexes.frozen", "FrozenList"):
             raise Error("TypeError: pandas MultiIndex requires native code-list storage")
-        var count = Int(py=py_call(py_attr(b.list, "__len__"), codes))
+        var count = Int(py=py_call(py_attr(b[].t_list, "__len__"), codes))
         var rows = 0
         for i in range(count):  # driver-loop: native code arrays must agree on their row dimension
-            var code = py_call(py_attr(b.list, "__getitem__"), codes, i)
+            var code = py_call(py_attr(b[].t_list, "__getitem__"), codes, i)
             if py_type(code) is not context["ndarray"] or Int(py=code.ndim) != 1:
                 raise Error("TypeError: pandas MultiIndex requires native one-dimensional codes")
             if i > 0 and Int(py=code.shape[0]) != rows:
@@ -194,7 +194,7 @@ def msel_input(value: PythonObject, name: String, context: PythonObject) raises 
     if native_torch_exact(cls):
         return _prepare(native_torch_numpy(value), rows, True)
     var sequence = value
-    if cls is native_loaded_module("builtins").range:
+    if cls is builtin_types()[].t_range:
         sequence = py_call(b["list"], value)
         cls = py_type(sequence)
     if cls is b["list"] or cls is b["tuple"]:
@@ -212,7 +212,7 @@ def msel_input(value: PythonObject, name: String, context: PythonObject) raises 
         return _owned(store, shape, dtype, rows)
     if cls is b["str"] or cls is b["bytes"]:
         raise Error("TypeError: " + name + " must be an array, not a string")
-    if py_get(context, "ndarray") is None and (cls is native_loaded_module("builtins").memoryview or cls is context["array_type"]):
+    if py_get(context, "ndarray") is None and (cls is builtin_types()[].t_memoryview or cls is context["array_type"]):
         var view = native_buffer_view(value)
         var format = String(view.format)
         # 'L' is the 8-byte unsigned long on LP64 platforms (Linux, macOS):
@@ -229,15 +229,15 @@ def msel_input(value: PythonObject, name: String, context: PythonObject) raises 
 def msel_input_count(value: PythonObject, context: PythonObject) raises -> Int:
     msel_admit(value, context)
     var cls = py_type(value)
-    var b = native_loaded_module("builtins")
-    if cls is b.list or cls is b.tuple or cls is b.range or cls is context["array_type"]:
+    var b = builtin_types()
+    if cls is b[].t_list or cls is b[].t_tuple or cls is b[].t_range or cls is context["array_type"]:
         return len(value)
     if cls is context["array_class"] or cls is py_get(context, "ndarray"):
         var shape = arena_array_metadata(value, _rows_context(context))["shape"]
         if len(shape) == 0:
             raise Error("TypeError: a scalar array has no samples")
         return Int(py=shape[0])
-    if cls is b.memoryview or cls is b.bytearray:
+    if cls is b[].t_memoryview or cls is b[].t_bytearray:
         return len(value)
     if native_pandas_exact(value):
         var blocks = _pandas_blocks(value)

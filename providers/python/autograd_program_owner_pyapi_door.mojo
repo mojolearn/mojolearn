@@ -20,8 +20,8 @@ from bindings.py_balanced import py_item
 def program_owner_fields(owner: PythonObject) raises -> PythonObject:
     var nk = autograd_keys()
     var context = py_item(program_admission_context(), nk[].k_program_save_context)
-    var b = native_loaded_module("builtins")
-    if py_type(context) is not b.dict or py_type(py_item(context, nk[].k_layouts)) is not b.tuple:
+    var b = builtin_types()
+    if py_type(context) is not b[].t_dict or py_type(py_item(context, nk[].k_layouts)) is not b[].t_tuple:
         raise Error("TypeError: Program requires its connected native storage layout")
     var layouts = py_item(context, nk[].k_layouts)
     for i in range(len(layouts)):  # small-loop(layouts: Program and ImportedProgram native storage)
@@ -84,7 +84,7 @@ def _integer_tuple(value: PythonObject) raises -> PythonObject:
     var result = Python.list()
     for i in range(len(value)):  # driver-loop: over native graph descriptor words
         py_call(result.append, _integer(value[i], "program descriptor", -9223372036854775807))
-    return py_call(native_loaded_module("builtins").tuple, result)
+    return py_call(builtin_types()[].t_tuple, result)
 
 
 def program_initialize_owner(target: PythonObject, session: PythonObject, info: PythonObject) raises:
@@ -99,7 +99,7 @@ def program_initialize_owner(target: PythonObject, session: PythonObject, info: 
         var dimensions = Python.list()
         for j in range(len(info[k + 1])):  # driver-loop: over graph input/output descriptors
             py_call(dimensions.append, _integer_tuple(info[k + 1][j]))
-        py_call(shapes.append, py_call(native_loaded_module("builtins").tuple, dimensions))
+        py_call(shapes.append, py_call(builtin_types()[].t_tuple, dimensions))
     var parameters = _integer_tuple(info[3])
     var kinds = PythonObject(None)
     if len(info) > 4:
@@ -108,7 +108,7 @@ def program_initialize_owner(target: PythonObject, session: PythonObject, info: 
         var zeros = Python.list()
         for i in range(len(shapes[0])):  # driver-loop: over legacy value-only input descriptors
             py_call(zeros.append, 0)
-        kinds = py_call(native_loaded_module("builtins").tuple, zeros)
+        kinds = py_call(builtin_types()[].t_tuple, zeros)
     var context = program_admission_context()
     classical_connect_numpy(context)
     var nk = autograd_keys()

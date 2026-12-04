@@ -13,7 +13,7 @@ words and the vectors' lengths are checked here; every row is checked by the
 kernels (umap/supplied_graph_cells.mojo, and the layout's own validation).
 Only a fit given `graph=` reaches this file."""
 from std.python import PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_get, py_type, py_contains
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed
@@ -40,7 +40,7 @@ struct UmapGraphInput(Movable):
 def umap_graph_input(source: PythonObject, context: PythonObject) raises -> UmapGraphInput:
     """The graph argument (module docstring), refused by name when it is
     not a square CSR graph of at least two rows."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var indptr_obj = PythonObject(None)
     var indices_obj = PythonObject(None)
     var data_obj = PythonObject(None)
@@ -50,7 +50,7 @@ def umap_graph_input(source: PythonObject, context: PythonObject) raises -> Umap
     if format == "csr":
         var fields = _sparse_fields(source)
         var shape = py_get(fields, PythonObject("_shape"))
-        if (shape is None or py_type(shape) is not b.tuple or len(shape) != 2
+        if (shape is None or py_type(shape) is not b[].t_tuple or len(shape) != 2
                 or not py_contains(fields, PythonObject("indptr")) or not py_contains(fields, PythonObject("indices"))
                 or not py_contains(fields, PythonObject("data"))):
             raise Error("TypeError: UMAP graph: the CSR container's stored buffers are not readable")
@@ -59,7 +59,7 @@ def umap_graph_input(source: PythonObject, context: PythonObject) raises -> Umap
         indptr_obj = py_get(fields, PythonObject("indptr"))
         indices_obj = py_get(fields, PythonObject("indices"))
         data_obj = py_get(fields, PythonObject("data"))
-    elif py_type(source) is b.tuple and len(source) == 3:
+    elif py_type(source) is b[].t_tuple and len(source) == 3:
         indptr_obj = source[0]
         indices_obj = source[1]
         data_obj = source[2]

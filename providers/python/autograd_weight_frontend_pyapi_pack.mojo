@@ -3,6 +3,7 @@
 # Checkpoint files use native mmap ownership; no Python safetensors reader,
 # NumPy conversion, tensor conversion or package callback executes here.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_contains, py_setitem, py_type
 from bindings.native_torch_admission_door import native_torch_metadata
@@ -29,9 +30,9 @@ def _file_header(path: PythonObject) raises -> PythonObject:
         count |= UInt64(py=raw[k]) << UInt64(8 * k)
     if count > UInt64(len(raw) - 8):
         raise Error("ValueError: safetensors header exceeds the file")
-    var b = native_loaded_module("builtins")
-    var header = native_json_parse(raw[py_call(b.slice, 8, 8 + Int(count))])
-    if py_type(header) is not b.dict:
+    var b = builtin_types()
+    var header = native_json_parse(raw[py_call(b[].t_slice, 8, 8 + Int(count))])
+    if py_type(header) is not b[].t_dict:
         raise Error("ValueError: safetensors header must be an object")
     var out = Python.list()
     _ = py_call(out.append, view)

@@ -2,8 +2,8 @@
 # Python door for control-flow VJPs (program_control_grad.mojo): argument
 # unpacking and ndarray gradient results around the typed entries.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_setitem
-from bindings.native_loaded_module_door import native_loaded_module
 from sequence.exec_trait import Exec
 from autograd.program_io import ProgramInput, HostArray
 from providers.python.autograd_program_pyapi_door import program_input, program_inputs, _integer, _result, _dict
@@ -67,7 +67,7 @@ def ops_program_control_vjp_py[E: Exec & Movable & Deinitable, KIND: Int](
     var result = _dict()
     var nk = autograd_keys()
     py_setitem(result, nk[].k_outputs, _result(host_arrays_py(r.values)))
-    py_setitem(result, nk[].k_input_gradients, py_call(native_loaded_module("builtins").tuple, input_gradients))
+    py_setitem(result, nk[].k_input_gradients, py_call(builtin_types()[].t_tuple, input_gradients))
     py_setitem(result, nk[].k_parameter_gradients, parameter_gradients)
     py_setitem(result, nk[].k_iterations, r.iterations)
     py_setitem(result, nk[].k_stopped, r.stopped)

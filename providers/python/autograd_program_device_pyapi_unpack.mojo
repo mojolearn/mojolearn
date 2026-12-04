@@ -28,7 +28,7 @@
 # Device: the session's shared sequence context, the process's GPU 0; the
 # caller routes only tensors on that GPU here.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from bindings.py_balanced import py_call
 from core.cast_in import CastIn
@@ -52,7 +52,7 @@ def ops_imported_run_device_py[KIND: Int](
     comptime if TARGET_HAS_APPLE_GPU:
         raise Error("ValueError: ops_imported_run_device takes CUDA or ROCm device buffers; on Apple GPUs "
                     + "pass host arrays to ops_imported_run")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var declared = program.inputs
     var declared_out = program.outputs
     if len(inputs) != len(declared):
@@ -65,10 +65,10 @@ def ops_imported_run_device_py[KIND: Int](
     var shapes = List[ShapeN]()
     for k in range(len(declared)):  # driver-loop: over the model's declared inputs
         var want = List[Int]()
-        var shape = py_call(b.tuple, declared[k][1])
+        var shape = py_call(b[].t_tuple, declared[k][1])
         for j in range(len(shape)):  # small-loop(shape: a declared input's rank): shape metadata, never array elements
             want.append(Int(py=shape[j]))
-        var given = py_call(b.tuple, inputs[k][1])
+        var given = py_call(b[].t_tuple, inputs[k][1])
         var got = List[Int]()
         for j in range(len(given)):  # small-loop(given: an input's rank, at most eight): shape metadata, never array elements
             got.append(Int(py=given[j]))
@@ -92,7 +92,7 @@ def ops_imported_run_device_py[KIND: Int](
     var out_addrs = List[Int]()
     var out_texts = List[String]()
     for k in range(len(declared_out)):  # driver-loop: over the model's declared outputs
-        var shape = py_call(b.tuple, declared_out[k][1])
+        var shape = py_call(b[].t_tuple, declared_out[k][1])
         var count = 1
         # The refusal text Python's repr gives an int tuple, built natively
         # from the same words (no repr call per output on every run).

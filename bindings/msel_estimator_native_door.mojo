@@ -6,6 +6,7 @@ from bindings.native_loaded_module_door import NativeModules, native_loaded_modu
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.msel_plan_records_unpack import MSEL_PLAN_CLASS_SLOT, msel_fields_admitted, msel_fields_admit
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_buffer_owner_pack import native_storage_allocate, native_buffer_view
 from bindings.native_numpy_metadata_pack import native_numpy_type
@@ -391,7 +392,7 @@ def msel_rng_record(context: PythonObject, connect: Bool = False) raises -> Pyth
     var record = py_get(context, "family_msel_rng")
     if record is not None:
         return record
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var sys = native_loaded_module("sys")
     var random = py_get(sys.modules, "numpy.random")
     if random is None:
@@ -428,7 +429,7 @@ def msel_rng_record(context: PythonObject, connect: Bool = False) raises -> Pyth
     py_setitem(record, "set_state", set_state)
     py_setitem(record, "state_get", state_getter.__get__)
     py_setitem(record, "bitgenerators", classes)
-    py_setitem(record, "classes", py_call(b.tuple, py_call(classes.values)))
+    py_setitem(record, "classes", py_call(b[].t_tuple, py_call(classes.values)))
     py_setitem(context, "family_msel_rng", record)
     return record
 
@@ -450,11 +451,11 @@ def msel_randomstate_state(value: PythonObject, record: PythonObject) raises -> 
 def msel_randomstate_from_state(state: PythonObject, record: PythonObject) raises -> PythonObject:
     """A fresh exact RandomState over a fresh BitGenerator of the class `state` names, set to `state`
     (the RandomState.get_state(legacy=False) record): what deepcopy of a RandomState returns."""
-    var b = native_loaded_module("builtins")
-    if py_type(state) is not b.dict:
+    var b = builtin_types()
+    if py_type(state) is not b[].t_dict:
         raise Error("TypeError: native RandomState state must be an exact dict")
     var name = py_get(state, "bit_generator")
-    if name is None or py_type(name) is not b.str:
+    if name is None or py_type(name) is not b[].t_str:
         raise Error("TypeError: native RandomState state must name its bit generator")
     var cls = py_get(record["bitgenerators"], name)
     if cls is None:
