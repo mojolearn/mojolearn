@@ -13,10 +13,17 @@ from glm.impl.lm_finish import lm_intercept
 from x_decomp.descriptor_schema import XD_MODE, XD_VENDOR, XD_FLAGS, XD_TSQR_R, XD_OLS_TSQR_R
 
 
-def linear_ols_plan(entry: NativeDescriptorCall, rows: Int, cols: Int, estimator: String) raises -> LinearOlsPlan:
+def linear_ols_rows_refuse(rows: Int, cols: Int, estimator: String) raises:
+    """LinearRegression's sample-count refusal, in the estimator's words.
+    The public adapter calls it where the old door's plan raised it (before
+    the sample weights are admitted); `linear_ols_plan` calls it too."""
     if rows < 2:
         raise Error(estimator + " cannot be fit on n_samples=" + String(rows) + ": Found array with " + String(rows)
             + " sample(s) (shape=(" + String(rows) + ", " + String(cols) + ")) while a minimum of 2 is required.")
+
+
+def linear_ols_plan(entry: NativeDescriptorCall, rows: Int, cols: Int, estimator: String) raises -> LinearOlsPlan:
+    linear_ols_rows_refuse(rows, cols, estimator)
     var flags = native_descriptor_call(entry, LF_FLAGS, [], [], [])
     # This is TSQR's factorization width limit, not a benchmark shape.
     var tsqr = cols >= 1 and cols + 1 <= 512 and rows >= cols + 1 and not (flags & LF_HAS_OLS_RESIDENT)

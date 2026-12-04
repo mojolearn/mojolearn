@@ -20,7 +20,7 @@ from core.linear_metadata import (
     linear_public_fitted_key, linear_fitted_names,
 )
 from core.linear_model_state import LinearModelState, linear_state_is_fitted
-from providers.python.linear_state_boundary_door import linear_state_clear
+from bindings.member_held_view_door import member_held_drop
 
 
 def _linear_dict_items(value: PythonObject) raises -> Tuple[List[PythonObject], List[PythonObject]]:
@@ -107,7 +107,7 @@ def classical_set_params(model: PythonObject, params: PythonObject, ridge: Bool,
     # `set_params(device=...)` ALONE moves a fitted estimator to the other device and keeps its fitted state
     # (the rule of bindings/full_reset_params_native_door.mojo `_device_move` and of the declared setters; lane
     # gs-fix-4: the reset below made a GPU-fitted Ridge / LinearRegression unfitted on the CPU,
-    # test_metrics_device_score on the L40S). The fitted state is host coefficients (LinearStateOwner), so it is
+    # test_metrics_device_score on the L40S). The fitted state is the held member state (THE VIEW HOLD), so it is
     # the same state on either device. The caller admitted the value in the shared words before this call and
     # clears the route after it; every other change keeps the reset.
     var device_name = PythonObject("device")
@@ -146,7 +146,7 @@ def classical_set_params(model: PythonObject, params: PythonObject, ridge: Bool,
     cpy.lib.get_function[NoneType]("PyDict_Clear")(fields._obj_ptr)
     if cpy.lib.get_function[Int32]("PyDict_Update")(fields._obj_ptr, values._obj_ptr) < 0:
         raise cpy.unsafe_get_error()
-    linear_state_clear(model)
+    member_held_drop(model)
     _ = bump_model_generation(model)
     return model
 

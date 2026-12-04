@@ -7,13 +7,11 @@ Public fitted buffers remain writable; each operation reconciles their
 admitted descriptors before taking its immutable native snapshot.
 """
 from std.python import PythonObject
-from std.memory import ArcPointer
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.native_owner_registry_pack import borrowed_native_owner
 from bindings.classical_arrays_door import classical_address
-from bindings.py_model_records import records_get, records_put, records_drop, RECORDS_PREPARED
 from core.linear_model_state import LinearModelState
 from core.linear_registry import LINEAR_STATES
 from core.state_registry import StateHandle
@@ -47,61 +45,14 @@ struct LinearStateOwner(Movable, Writable):
         self.write_to(writer)
 
 
-def linear_state_owner(model: PythonObject) raises -> PythonObject:
-    return records_get(RECORDS_PREPARED, model, _LINEAR_STATE_SLOT)
-
-
-def linear_state_publish(model: PythonObject, coefficients: PythonObject, means: PythonObject,
-    features: Int, intercept: Float64, ymean: Float64, copied: Bool, targets: Int = 1) raises:
-    var state = LinearModelState()
-    state.coef = Int(py=classical_address(coefficients))
-    # Lane w3f3-k: a multi-target Ridge's targets x features coefficients.
-    state.targets = targets
-    state.coef_count = features * targets
-    state.features = features
-    state.intercept = intercept
-    # Loaded archives restore coefficients/intercept without a training mean
-    # buffer. None stays an owner-boundary sentinel; native state uses null.
-    state.mean = 0 if means is None else Int(py=classical_address(means))
-    state.ymean = ymean
-    state.has_coef = True
-    state.fitted = True
-    state.input_copied = copied
-    var owner = PythonObject(alloc=LinearStateOwner(state, coefficients, means))
-    _ = records_put(RECORDS_PREPARED, model, _LINEAR_STATE_SLOT, owner)
-
-
-def linear_state_clear(model: PythonObject) raises:
-    records_drop(RECORDS_PREPARED, model, _LINEAR_STATE_SLOT)
-
-
-@fieldwise_init
-struct LinearStateCall(Movable):
-    var owner: PythonObject
-    var lease: ArcPointer[LinearModelState]
-
-
-def linear_state_refresh(model: PythonObject, var owner: PythonObject,
-    state: LinearModelState, coefficients: PythonObject,
-    prior: Optional[ArcPointer[LinearModelState]]) raises -> LinearStateCall:
-    # UNPACK passes its already acquired snapshot. Unchanged public weights
-    # need one registry acquisition, not repeated lock/lookups of that state.
-    if owner is None:
-        owner = PythonObject(alloc=LinearStateOwner(state, coefficients, PythonObject(None)))
-        _ = records_put(RECORDS_PREPARED, model, _LINEAR_STATE_SLOT, owner)
-        var handle = owner.downcast_value_ptr[LinearStateOwner]()[].handle.copy()
-        return LinearStateCall(owner, LINEAR_STATES.acquire(handle))
-    if not prior:
-        raise Error("native linear state: missing admitted snapshot")
-    var native = owner.downcast_value_ptr[LinearStateOwner]()
-    var lease = prior.value().copy()
-    if (lease[].coef != state.coef or lease[].coef_count != state.coef_count
-            or lease[].features != state.features or lease[].intercept != state.intercept
-            or lease[].has_coef != state.has_coef):
-        LINEAR_STATES.replace(native[].handle, state.copy())
-        lease = LINEAR_STATES.acquire(native[].handle)
-    native[].coefficients = coefficients
-    return LinearStateCall(owner, lease^)
+# TOMBSTONE (lane typed-core-L1, wave 3, 2026-12-04): linear_state_owner,
+# linear_state_publish, linear_state_clear, LinearStateCall and
+# linear_state_refresh are deleted: LinearRegression / Ridge hold their fitted
+# state as a member state (bindings/member_held_view_door.mojo, THE VIEW HOLD)
+# and their public arrays are its views. Code recoverable at fe49734640.
+# `LinearStateOwner` and its registration stay until the entry binding
+# bindings/_mojolearn_runtime_classical_host.mojo:41,124 drops them (an ask:
+# entry bindings are not a lane's to edit); nothing constructs it now.
 
 
 def linear_state_owner_pins(value: Int, index: Int) abi("C") -> Int:

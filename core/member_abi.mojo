@@ -22,6 +22,9 @@ the call returns):
     family's own resolver. The member entry reads its kernels' entries from
     the route it is handed: it asks no process-wide device question and
     reads no table per call.
+  * `MEMBER_X_UNTESTED` in `call.flags` of a FIT / PREDICT / SCORE /
+    TRANSFORM: the caller's admission deferred X's finite test (0, every
+    caller that scans X itself: no test in the member).
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -288,6 +291,16 @@ comptime MEMBER_EXPORT_OWN = 4
 #: `call.flags` of MEMBER_OP_IMPORT: this was the last block; check the
 #: state is complete and mark it fitted (`call.classes` = its class count).
 comptime MEMBER_IMPORT_DONE = 2
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
+#: MEMBER_OP_TRANSFORM: the caller has NOT tested X for non-finite values
+#: (its admission deferred the test, as the estimator's public door does).
+#: The member tests X exactly where that door's entries do: in the entry
+#: that uploads X on a route whose entry tests (its status word), else once
+#: on the host where the door scanned, and refuses with the entry wording
+#: "X contains NaN or infinity" (the caller's UNPACK maps it to the public
+#: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
+#: 0 (the default; every caller that admitted X finite): no test, no scan.
+comptime MEMBER_X_UNTESTED = 4
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0

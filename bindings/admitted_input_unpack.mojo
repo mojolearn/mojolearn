@@ -1122,6 +1122,21 @@ def register_admitted_buffer_pin(mut module: PythonModuleBuilder) raises:
     py_type_attach(module.module, "_AdmittedBufferPin", existing)
 
 
+def admitted_raw_view(address: Int, nbytes: Int, readonly: Bool, typestr: String) raises -> PythonObject:
+    """A memoryview of `typestr` items over `nbytes` raw bytes at `address`
+    (the public CPython raw-memory view: no exporter, so the CALLER pins what
+    owns the words, as `_typed_borrow_array` and the member view arrays of
+    bindings/member_view_array_pack.mojo do in the Array's `_pin`)."""
+    ref cpy = Python().cpython()
+    var raw = cpy.lib.get_function[PyObjectPtr]("PyMemoryView_FromMemory")(
+        MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=address), nbytes,
+        Int32(0x100 if readonly else 0x200))
+    if not raw:
+        raise cpy.unsafe_get_error()
+    var bytes_view = PythonObject(from_owned=raw)
+    return py_call(bytes_view.cast, _store_code(typestr))
+
+
 def _typed_borrow_array(v: TensorView, var input: AdmittedTypedPin, typestr: String, context: PythonObject) raises -> AdmittedBuf:
     # Array.from_buffer's zero-copy ownership semantics from metadata already
     # admitted once. The public CPython raw-memory view does not ask the exporter
@@ -1130,14 +1145,7 @@ def _typed_borrow_array(v: TensorView, var input: AdmittedTypedPin, typestr: Str
     var held_pin = Optional[AdmittedBorrowedBuffer]()
     swap(held_pin, input.pin)
     var pin = PythonObject(alloc=AdmittedBufferPin[](held_pin^))
-    ref cpy = Python().cpython()
-    var raw = cpy.lib.get_function[PyObjectPtr]("PyMemoryView_FromMemory")(
-        MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=v.addr), v.nbytes,
-        Int32(0x100 if v.readonly else 0x200))
-    if not raw:
-        raise cpy.unsafe_get_error()
-    var bytes_view = PythonObject(from_owned=raw)
-    var view = py_call(bytes_view.cast, _store_code(typestr))
+    var view = admitted_raw_view(v.addr, v.nbytes, v.readonly, typestr)
     py_setattr(array, "_store", input.keep)
     py_setattr(array, "_base", PythonObject(None))
     py_setattr(array, "_pin", pin)

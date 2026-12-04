@@ -14,7 +14,6 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.classical_archive_output_door import archive_numeric_pack
 from bindings.classical_arrays_door import classical_numpy, classical_array, classical_address
-from providers.python.linear_state_boundary_door import linear_state_publish
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_linear import NativeLinearArchivePlan, native_archive_needs_float_text
 from bindings.classical_keys_unpack import classical_keys
@@ -53,6 +52,7 @@ def archive_linear_pack(cls: PythonObject, plan: NativeLinearArchivePlan,
         py_setitem(fields, nk[].k_solver, "auto")
         py_setitem(fields, nk[].k_normalize, False)
         py_setitem(fields, nk[].k_solver_, "eig")
-    linear_state_publish(model, coefficients, PythonObject(None), plan.features, plan.intercept, 0.0, False,
-                         plan.targets)
+    # THE VIEW HOLD (lane typed-core-L1): no state record here; the loaded
+    # estimator's first predict imports these fields once into its held
+    # member state and re-points them to its views.
     return model
