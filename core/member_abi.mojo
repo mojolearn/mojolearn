@@ -332,6 +332,13 @@ comptime MEMBER_NO_RESIDENT = 268435456
 #: result to `weights`, a host output view of the result's rows x cols (no
 #: weights are read). 0 (the default): X only, as before.
 comptime MEMBER_PAIRED = 17179869184
+#: `call.flags` of MEMBER_OP_PREDICT (lane typed-core-L2, wave 4f; the Gp
+#: regressor's predict(return_cov=True), sample_y and
+#: log_marginal_likelihood(theta)): the call is the family's own named query
+#: `call.block`, with the operands and results the family documents beside
+#: its entry (gaussian_process/gp_member.mojo). 0 (the default): a plain
+#: predict, as before.
+comptime MEMBER_FAMILY_QUERY = 34359738368
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
