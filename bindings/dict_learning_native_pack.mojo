@@ -38,6 +38,7 @@ from bindings.decomp_kit_native_door import (
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, DictFit, MiniBatchWords, SpcaFit, dl_split_sign, dl_sparse_encode, dl_encode_run,
     dl_inverse_run, dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
+    dl_fit_components, dl_fit_split, dl_minibatch_iters, dl_coder_check_width,
 )
 from bindings.py_lists import py_list_f64
 from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any
@@ -119,14 +120,15 @@ def dictionary_learning_fit(model: PythonObject, args: PythonObject, project: Bo
     try:
         var x = _matrix(door, kit, args[0], "X", context)
         var requested = py_item(fields, nk[].k_n_components)
-        var nc = kit.ncols(x) if requested is None else decomp_int(requested)
+        var has_nc = requested is not None
+        var nc = dl_fit_components(kit.ncols(x), has_nc, decomp_int(requested) if has_nc else 0)  # RUN
         var ci = -1 if py_item(fields, nk[].k_code_init) is None else _matrix(door, kit, py_item(fields, nk[].k_code_init), "code_init", context)
         var di = -1 if py_item(fields, nk[].k_dict_init) is None else _matrix(door, kit, py_item(fields, nk[].k_dict_init), "dict_init", context)
         var method = _fit_index(py_item(fields, nk[].k_fit_algorithm))
         var words = _dict_words(nc, py_item(fields, nk[].k_alpha), py_item(fields, nk[].k_max_iter), py_item(fields, nk[].k_tol), method, py_item(fields, nk[].k_random_state),
                                 Bool(py=py_item(fields, nk[].k_positive_dict)), Bool(py=py_item(fields, nk[].k_positive_code)),
                                 py_item(fields, nk[].k_transform_max_iter))
-        var split = project and Bool(py=py_item(fields, nk[].k_split_sign))
+        var split = dl_fit_split(project, Bool(py=py_item(fields, nk[].k_split_sign)) if project else False)  # RUN
         var fit = DictFit()
         var code = -1
         var py = Python()
@@ -163,11 +165,12 @@ def minibatch_dictionary_fit(model: PythonObject, args: PythonObject, project: B
     try:
         var x = _matrix(door, kit, args[0], "X", context)
         var requested = py_item(fields, nk[].k_n_components)
-        var nc = kit.ncols(x) if requested is None else decomp_int(requested)
+        var has_nc = requested is not None
+        var nc = dl_fit_components(kit.ncols(x), has_nc, decomp_int(requested) if has_nc else 0)  # RUN
         var init = -1
         if py_item(fields, nk[].k_dict_init) is not None:
             # (after the batch size and the seed are read, as the Python fit did)
-            _ = min(decomp_int(py_item(fields, nk[].k_batch_size)), kit.nrows(x))
+            _ = decomp_int(py_item(fields, nk[].k_batch_size))
             _ = decomp_seed(py_item(fields, nk[].k_random_state))
             init = _matrix(door, kit, py_item(fields, nk[].k_dict_init), "dict_init", context)
         var per_pass = 1
@@ -191,7 +194,7 @@ def minibatch_dictionary_fit(model: PythonObject, args: PythonObject, project: B
                 var gram = Gram(-1)
                 code = dl_encode_run(kit, x, d, encode, gram)
         py_setitem(fields, nk[].k_n_steps_, PythonObject(n_steps))
-        py_setitem(fields, nk[].k_n_iter_, PythonObject(-((-n_steps) // per_pass)))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(dl_minibatch_iters(n_steps, per_pass)))
         py_setitem(fields, nk[].k_components_, decomp_kit_publish(door, kit, d))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(kit.ncols(x)))
         if not project:
@@ -211,10 +214,7 @@ def sparse_coder(model: PythonObject, operation: Int, args: PythonObject, contex
         var dictionary = _coder_dictionary(fields, context)
         var rows = Int(py=dictionary.shape[0])
         var cols = Int(py=dictionary.shape[1])
-        if shape[1] != cols:
-            raise Error("Dictionary and X have different numbers of features:dictionary.shape: ("
-                        + String(rows) + ", " + String(cols) + ") X.shape: (" + String(shape[0]) + ", "
-                        + String(shape[1]) + ")")
+        dl_coder_check_width(rows, cols, shape[0], shape[1])  # RUN
         py_setitem(fields, nk[].k_numeric_mode_, decomp_mode(py_item(fields, nk[].k_numeric_mode), context))
         py_setitem(fields, nk[].k_components_, _copy_out(dictionary, rows, cols, context))
         py_setitem(fields, nk[].k_n_components_, PythonObject(rows))
@@ -290,7 +290,8 @@ def sparse_pca_fit(model: PythonObject, args: PythonObject, project: Bool, conte
         var x = _matrix(door, kit, args[0], "X", context)
         var cols = kit.ncols(x)
         var requested = py_item(fields, nk[].k_n_components)
-        var nc = cols if requested is None else decomp_int(requested)
+        var has_nc = requested is not None
+        var nc = dl_fit_components(cols, has_nc, decomp_int(requested) if has_nc else 0)  # RUN
         var vi = -1
         var ui = -1
         var dict_words = DictWords(nc, 0.0, 0, 0.0, 0, 0, False, False, 0)
@@ -328,7 +329,7 @@ def sparse_pca_fit(model: PythonObject, args: PythonObject, project: Bool, conte
             py_setitem(fields, nk[].k_error_, py_list_f64(fit.errors))
             py_setitem(fields, nk[].k_n_iter_, PythonObject(fit.done))
         else:
-            py_setitem(fields, nk[].k_n_iter_, PythonObject(-((-fit.steps) // per_pass)))
+            py_setitem(fields, nk[].k_n_iter_, PythonObject(dl_minibatch_iters(fit.steps, per_pass)))
         py_setitem(fields, nk[].k_mean_, decomp_kit_out_shape(door, kit, fit.mean, Python.tuple(cols)))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
         if not project:

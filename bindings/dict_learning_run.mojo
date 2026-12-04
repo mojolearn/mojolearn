@@ -12,7 +12,23 @@ The Gram `G = D D^T` of a query's fitted components is served from the
 model's resident record by UNPACK (`g_held`, -1 on a miss); RUN computes it
 on a miss and reports the matrix (`gram`) so PACK can keep it for the next
 query (N339, N333). The words are the ones this gemm computes, so no bit
-changes."""
+changes.
+
+Typed core (lane typed-core-L7 wave 2, 2026-12-04; docs/plans/TYPED_CORE.md): every decision the door
+(bindings/dict_learning_native_unpack.mojo, _pack.mojo) and the native member (core/xdecomp_member.mojo) each made
+is one function here, called by both. Old site -> new site (the same expression on the same words: no value
+changes):
+
+| decision | old | new |
+|---|---|---|
+| lars / omp nonzero budget int(min(max(m / 10, 1), kc)) | door `_encode_words`, member `_encode` | `dl_encode_budget` |
+| whether a query's encode reads a Gram (not threshold) | door `_gram` (`algorithm == 4`), member `words.algorithm != 4` | `dl_needs_gram` |
+| n_components default (X's width when None) | door DL / MBDL / SPCA fits, member `_fit_dl` / `_fit_spca` | `dl_fit_components` |
+| fit_transform's sign split | door `project and split_sign` | `dl_fit_split` |
+| batch = min(batch_size, n), its zero refusal, per_pass = ceil(n / batch) | door `_minibatch_words`, member `_fit_dl` / `_fit_spca` | `dl_batch_plan` |
+| n_iter_ = ceil(n_steps / per_pass) | door MBDL / MBSPCA PACK, member `_fit_dl` / `_fit_spca` | `dl_minibatch_iters` |
+| SparseCoder's dictionary / X width refusal | door `sparse_coder` fit, member `_fit_coder` | `dl_coder_check_width` |
+"""
 from std.memory import unsafe_memcpy
 from bindings.decomp_kit_run import (
     DKit, DK_SUB, DK_ADD, DK_MUL, DK_DIV, DK_MAXS, DK_MINS, DK_SCALE, DK_SOFT, DK_SQ, DK_SQRT, DK_SELECT,
@@ -53,6 +69,61 @@ struct Gram(Copyable, Movable):
     def __init__(out self, served: Int):
         self.served = served
         self.computed = -1
+
+
+#: `_SPARSE_ALGOS` position of "threshold", the one encode that reads no Gram.
+comptime DL_ALGO_THRESHOLD = 4
+
+
+def dl_encode_budget(has_given: Bool, given: Int, m: Int, kc: Int) -> Int:
+    """The lars / omp nonzero budget: the given n_nonzero_coefs, else int(min(max(m / 10, 1), kc)) for the code's
+    input width m and kc atoms."""
+    if has_given:
+        return given
+    return Int(min(max(Float64(m) / 10.0, Float64(1.0)), Float64(kc)))
+
+
+def dl_needs_gram(words: EncodeWords) -> Bool:
+    """Whether the encode reads the Gram D D^T (every algorithm but threshold)."""
+    return words.algorithm != DL_ALGO_THRESHOLD
+
+
+def dl_fit_components(cols: Int, has_requested: Bool, requested: Int) -> Int:
+    """The atom count: n_components when given, else X's width."""
+    return requested if has_requested else cols
+
+
+def dl_fit_split(project: Bool, split_sign: Bool) -> Bool:
+    """DictionaryLearning fit_transform's code is split by sign when asked; a plain fit never splits."""
+    return project and split_sign
+
+
+@fieldwise_init
+struct DlBatchPlan(ImplicitlyCopyable, Movable):
+    """The mini-batch loop's batch (min(batch_size, n), positive) and the batches per pass ceil(n / batch)."""
+    var batch: Int
+    var per_pass: Int
+
+
+def dl_batch_plan(batch_size: Int, n: Int) raises -> DlBatchPlan:
+    """The batch and passes of the mini-batch loop over n rows; a batch below one is refused in Python's words."""
+    var batch = min(batch_size, n)
+    if batch <= 0:
+        raise Error("integer division or modulo by zero")
+    return DlBatchPlan(batch, -((-n) // batch))
+
+
+def dl_minibatch_iters(steps: Int, per_pass: Int) -> Int:
+    """n_iter_ of a mini-batch fit: ceil(steps / per_pass)."""
+    return -((-steps) // per_pass)
+
+
+def dl_coder_check_width(rows: Int, cols: Int, x_rows: Int, x_cols: Int) raises:
+    """SparseCoder's fit refusal of an X whose width is not the dictionary's (rows x cols)."""
+    if x_cols != cols:
+        raise Error("Dictionary and X have different numbers of features:dictionary.shape: ("
+                    + String(rows) + ", " + String(cols) + ") X.shape: (" + String(x_rows) + ", "
+                    + String(x_cols) + ")")
 
 
 def dl_gram(mut kit: DKit, d: Int, mut gram: Gram) raises -> Int:

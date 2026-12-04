@@ -173,7 +173,7 @@ DEBT = {
     'bindings/decomp_scalar_compare_unpack.mojo': {'cpython': 2},
     'bindings/decomp_truth_boundary_unpack.mojo': {'native_loaded_module': 1},
     'bindings/device_plan_binding_pack.mojo': {'native_loaded_module': 1},
-    'bindings/dict_learning_native_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
+    'bindings/dict_learning_native_unpack.mojo': {'cpython': 1},
     'bindings/embedding_layer_native_door.mojo': {'native_loaded_module': 2},
     'bindings/entry/dev_verifier_repairs.mojo': {'import_module': 2},
     'bindings/fa_native_unpack.mojo': {'native_loaded_module': 1},
