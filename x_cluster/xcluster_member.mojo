@@ -1155,26 +1155,27 @@ def _bgmm_fit(slot: _Slot, call: _Call) raises:
     slot[].features = cols
     _bgmm_ready(slot)
     if lent:
-        _bgmm_warm(slot, k)
+        _bgmm_warm(slot, k, plain)
     if output == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, slot[].labels, rows)
 
 
-def _bgmm_warm(slot: _Slot, k: Int):
+def _bgmm_warm(slot: _Slot, k: Int, plain: Bool):
     """The warm-start words of a fitted state: blocks [11, 4, 5, 6, 1, 7, 2,
-    3] end to end, an empty block 5 (Dirichlet distribution) as k zeros:
-    the bytes the public door's `_state` laid out (one allocation of the
-    final size, one copy a block)."""
+    3] end to end, an empty block 5 (Dirichlet distribution) as k zeros;
+    `plain` (a GaussianMixture, `_gmm_ext_fit`'s order [11, 4, -1, 6, 1, 7,
+    2, 3]): k zeros in block 5's place always. The bytes the public doors'
+    `_state` laid out (one allocation of the final size, one copy a block)."""
     var order: List[Int] = [11, 4, 5, 6, 1, 7, 2, 3]
     var total = 0
     for j in range(len(order)):  # driver-loop: the eight warm-state blocks
         var size = len(slot[].mixture[order[j]])
-        total += k if (order[j] == 5 and size == 0) else size
+        total += k if (order[j] == 5 and (plain or size == 0)) else size
     var words = List[Float32](length=total, fill=0.0)
     var at = 0
     for j in range(len(order)):  # driver-loop: the eight warm-state blocks
         var size = len(slot[].mixture[order[j]])
-        if order[j] == 5 and size == 0:
+        if order[j] == 5 and (plain or size == 0):
             at += k  # zero-filled
             continue
         if size > 0:
