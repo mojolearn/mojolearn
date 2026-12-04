@@ -2,10 +2,10 @@
 """Native ownership for the existing sequential layer-partitioned CausalLM."""
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from std.python.bindings import raise_python_exception
 from bindings.torch_parameter_form_pack import torch_parameter_form
 from bindings.native_error_class import error_without_class
-from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
+from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE, ERR_INTERRUPTED, ERR_FILE_NOT_FOUND
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_initialize_binding, generation_copy, generation_array, generation_array_snapshot, generation_address, py_ints
 from bindings.causal_lm_construct_door import causal_model_read_weights_binding, _causal_model_prepare_snapshot, _model_construction_set, _model_options_snapshot, _model_weights_snapshot, _model_block, _model_bindings, _model_profile, _model_quantize15, _model_parts_mask
 from core.numeric_profile_parts import NP_PART_HEAD, np_part_on
@@ -1491,12 +1491,8 @@ def parallel_causal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
             var nil = PythonObject(None)
             return nil.steal_data()
         var message = String(error)
-        # The family-only classes first (no ERR_* bit holds them), then the one ladder (B3) with the classes the
-        # old ladder raised; the prefixes are disjoint, so the order decides no class.
-        if message.startswith("InterruptedError:"):
-            return raise_python_exception(error_without_class(error, "InterruptedError"), ExceptionType("PyExc_InterruptedError"))
-        if message.startswith("FileNotFoundError:"):
-            return raise_python_exception(error_without_class(error, "FileNotFoundError"), ExceptionType("PyExc_FileNotFoundError"))
+        # The family-only class first (UnsupportedModel: its class comes from the call's config context), then the one
+        # ladder (B3) with the classes the old ladder raised; the prefixes are disjoint, so the order decides no class.
         if message.startswith("UnsupportedModel:"):
             try:
                 ref cpy = Python().cpython()
@@ -1505,4 +1501,4 @@ def parallel_causal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
                 return causal_set_exception(error_without_class(error, "UnsupportedModel"), causal_borrowed_item(config, "unsupported_class"))
             except nested:
                 return raise_python_exception(nested)
-        return native_error_raise(error, ERR_RUNTIME | ERR_TYPE | ERR_NOT_IMPLEMENTED)
+        return native_error_raise(error, ERR_RUNTIME | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_INTERRUPTED | ERR_FILE_NOT_FOUND)

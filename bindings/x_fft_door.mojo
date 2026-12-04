@@ -31,9 +31,7 @@ The operation codes belong to this door alone: no existing dispatch chain reads 
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_owner_pack import native_storage_allocate
@@ -702,8 +700,4 @@ def x_fft_finish(var job: FftJob) -> PythonObject:
 
 
 def x_fft_python_error(error: Error) -> PyObjectPtr:
-    var message = String(error)
-    if message.startswith("ZeroDivisionError:"):
-        return raise_python_exception(error_without_class(error, "ZeroDivisionError"),
-                                      ExceptionType("PyExc_ZeroDivisionError"))
-    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED)
+    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED | ERR_ZERO_DIVISION)

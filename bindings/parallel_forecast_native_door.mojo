@@ -26,9 +26,7 @@ that family publishes an entry table; the frames are the codec's.
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, native_interpreter_finalizing
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.py_error_raise import native_error_raise, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE, ERR_INTERRUPTED
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setattr, py_fields, py_contains
 from std.ffi import external_call
 from bindings.native_prepared_owner_unpack import prepared_key_fields, prepared_key_same, prepared_get, prepared_put
@@ -1098,7 +1096,4 @@ def parallel_forecast_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") ->
         var result = parallel_forecast_call(py_op_code(nk[].ops_forecast, args[0]), args[0], args[1])
         return result.steal_data()
     except error:
-        var message = String(error)
-        if message.startswith("InterruptedError:"):
-            return raise_python_exception(error_without_class(error, "InterruptedError"), ExceptionType("PyExc_InterruptedError"))
-        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_NOT_IMPLEMENTED | ERR_INDEX)
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_NOT_IMPLEMENTED | ERR_INDEX | ERR_INTERRUPTED)

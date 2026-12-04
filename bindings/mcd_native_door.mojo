@@ -16,11 +16,10 @@ from std.python import Python, PythonObject
 from bindings.py_c_entry import c_entry_args
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_error_raise import (
     native_error_raise, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
+    ERR_ZERO_DIVISION,
 )
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_labels_door import classical_accuracy_routed, labels_shape_of
@@ -63,7 +62,7 @@ from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 
 #: The classes this door's errors raise (its ladder before typed-core-L6: these, ZeroDivisionError, else ValueError).
-comptime _MCD_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
+comptime _MCD_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME | ERR_ZERO_DIVISION
 
 
 def _name(model: PythonObject) raises -> String:
@@ -339,8 +338,6 @@ def mcd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         result = decomp_public_finish(model, method, args, result, kind, context)
         return result.steal_data()
     except error:
-        # The one ladder (bindings/py_error_raise.mojo) with this door's classes; ZeroDivisionError (elliptic_score's
-        # weights) is this family's own class, tested first as before (prefixes are disjoint).
-        if String(error).startswith("ZeroDivisionError:"):
-            return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
+        # The one ladder (bindings/py_error_raise.mojo) with this door's classes, ZeroDivisionError (elliptic_score's
+        # weights) included (prefixes are disjoint, so the order decides no class).
         return native_error_raise(error, _MCD_ERRORS)

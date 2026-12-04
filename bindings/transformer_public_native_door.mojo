@@ -5,6 +5,8 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from std.python._cpython import PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_TYPE
+from bindings.py_c_entry import c_entry_args
+from bindings.py_scalars import builtin_types
 from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _class_fields
@@ -403,8 +405,8 @@ def transformer_public_call(mut mods: NativeModules, operation: String, values: 
 def transformer_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     var mods = NativeModules()
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 4 or py_type(args[0]) is not mods.module("builtins").str:
+        var args = c_entry_args(args_ptr, 4, "TypeError: Transformer public operation requires its connected arguments")
+        if py_type(args[0]) is not builtin_types()[].t_str:
             raise Error("TypeError: Transformer public operation requires its connected arguments")
         var result = transformer_public_call(mods, String(args[0]), args[1], args[2], args[3])
         return result.steal_data()
