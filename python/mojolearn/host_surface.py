@@ -3811,8 +3811,8 @@ FAMILIES = (
             "rms_norm_backward", "linear_forward", "linear_backward",
             "neural_rng", "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train",
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "mlp_sessions", "mlp_sessions_rows",
-            "residual_dropout", "residual_dropout_backward",
+            # mlp_sessions, mlp_sessions_rows, residual_dropout, residual_dropout_backward: deleted (lane typed-core-L8
+            # wave 4f; the doors call optimizer_native_api_v1)
             # checkpoint integrity digest (core/sha256.mojo)
             "sha256_hex",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source

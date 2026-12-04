@@ -61,10 +61,6 @@ the clip, the loss, the linear operations and the RMSNorm weight gradient.
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.python import Python,PythonObject
 from core.hostptr import f32_ptr
-from bindings.residual_dropout_common_unpack import residual_dropout_args
-from training.residual_dropout_common_run import residual_dropout_addresses
-from training.residual_dropout_host import residual_dropout_host
-from training.neural_session_mlp_host import nn_mlp_sessions_host
 
 from std.os import abort
 from training.host.native_primitive_dispatch import NATIVE_HOST_TRAINING_PRIMITIVE_API
@@ -366,47 +362,11 @@ def rms_norm_backward_binding(
     return PythonObject(count)
 
 
-def mlp_sessions_rows_binding(shapes: PythonObject, width: PythonObject) raises -> PythonObject:
-    """Output sizing for `mlp_sessions`: `shapes` is the session inputs'
-    shape tuples (metadata only, never row values) and `width` the model's
-    input width. Checks every session is a (rows, width) matrix and returns
-    the total row count, so the caller sizes the output from Mojo's number
-    (no Python `sum` over session rows)."""
-    var w = Int(py=width)
-    var n = len(shapes)
-    if n == 0:
-        raise Error("MLP sessions require at least one (rows, width) input")
-    var total = 0
-    for i in range(n):  # small-loop(n: session shape tuples): reads caller metadata, not data
-        var shape = shapes[i]
-        if len(shape) != 2 or Int(py=shape[1]) != w or Int(py=shape[0]) < 0:
-            raise Error("MLP sessions require at least one (rows, width) input")
-        total += Int(py=shape[0])
-    return PythonObject(total)
-
-
-def mlp_sessions_binding(addresses: PythonObject, input_addresses: PythonObject,
-                         shapes: PythonObject, dims: PythonObject) raises -> PythonObject:
-    """Native whole-model A/B: shared weights, independent session row batches.
-    `shapes` is the session inputs' shape tuples; the rows are their first
-    entries (`mlp_sessions_rows` checked them and sized the output)."""
-    var a = _addrs(addresses, 5, "mlp_sessions")
-    _params(dims, 3, "mlp_sessions")
-    var n_sessions = len(shapes)
-    if len(input_addresses) != n_sessions:
-        raise Error("neural MLP sessions: metadata length mismatch")
-    var inputs = List[Int]()
-    var rows = List[Int]()
-    for i in range(n_sessions):  # small-loop(n_sessions: session handles): reads buffer addresses and shapes, not data
-        inputs.append(Int(py=input_addresses[i]))
-        rows.append(Int(py=shapes[i][0]))
-    var in_width = Int(py=dims[0])
-    var hidden = Int(py=dims[1])
-    var out_width = Int(py=dims[2])
-    var count = 0
-    with GILReleased(Python()):
-        count = nn_mlp_sessions_host(inputs, rows, f32_ptr(a[1]), f32_ptr(a[2]), f32_ptr(a[3]), f32_ptr(a[4]), f32_ptr(a[0]), in_width, hidden, out_width)
-    return PythonObject(count)
+# TOMBSTONE: the by-name `mlp_sessions` / `mlp_sessions_rows` / `residual_dropout` / `residual_dropout_backward`
+# entries (unread: the doors call OPT_NATIVE_MLP_SESSIONS / RESIDUAL_DROPOUT / RESIDUAL_DROPOUT_BACKWARD of
+# optimizer_native_api_v1 since lane dw-autograd-seq; the bridge still retained them) deleted 2026-12-04 by lane
+# typed-core-L8 wave 4f; code recoverable at e3e2b97f13.
+# Restore: git show e3e2b97f13:bindings/_mojolearn_training_host.mojo
 
 
 def linear_forward_binding(
@@ -516,41 +476,6 @@ def neural_rng_binding(
 # Public training residual-dropout layer; CPU-only forward and backward.
 
 
-def residual_dropout_binding(x_addr: PythonObject,residual_addr: PythonObject,
-    output_addr: PythonObject,params: PythonObject) raises -> PythonObject:
-    var args = residual_dropout_args(params)
-    var x = Int(py=x_addr)
-    var r = Int(py=residual_addr)
-    var y = Int(py=output_addr)
-    residual_dropout_addresses[False](x,r,y,y,args.n)
-    if args.n==0:
-        return PythonObject(0)
-    var xp = f32_ptr(x)
-    var rp = f32_ptr(r)
-    var yp = f32_ptr(y)
-    var count = 0
-    with GILReleased(Python()):
-        count = residual_dropout_host[False](yp,yp,xp,rp,args.n,args.offset,args.p,args.seed_lo,args.seed_hi,args.stream)
-    return PythonObject(count)
-
-
-def residual_dropout_backward_binding(dy_addr: PythonObject,dx_addr: PythonObject,
-    dresidual_addr: PythonObject,params: PythonObject) raises -> PythonObject:
-    var args = residual_dropout_args(params)
-    var dy = Int(py=dy_addr)
-    var dx = Int(py=dx_addr)
-    var dr = Int(py=dresidual_addr)
-    residual_dropout_addresses[True](dy,dy,dx,dr,args.n)
-    if args.n==0:
-        return PythonObject(0)
-    var yp = f32_ptr(dy)
-    var xp = f32_ptr(dx)
-    var rp = f32_ptr(dr)
-    var count = 0
-    with GILReleased(Python()):
-        count = residual_dropout_host[True](xp,rp,yp,yp,args.n,args.offset,args.p,args.seed_lo,args.seed_hi,args.stream)
-    return PythonObject(count)
-
 # ---- from bindings/optimizer_public_host_pyapi_pack.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
@@ -656,10 +581,6 @@ def build__mojolearn_training_host() -> PythonObject:
         module.def_function[rms_norm_forward_binding]("rms_norm_forward")
         module.def_function[rms_norm_backward_binding]("rms_norm_backward")
         module.def_function[linear_forward_binding]("linear_forward")
-        module.def_function[mlp_sessions_binding]("mlp_sessions")
-        module.def_function[mlp_sessions_rows_binding]("mlp_sessions_rows")
-        module.def_function[residual_dropout_binding]("residual_dropout")
-        module.def_function[residual_dropout_backward_binding]("residual_dropout_backward")
         module.def_function[linear_backward_binding]("linear_backward")
         module.def_function[neural_rng_binding]("neural_rng")
         module.def_function[chunked_lm_head_v2_loss_binding]("chunked_lm_head_v2_loss")

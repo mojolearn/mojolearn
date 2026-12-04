@@ -10,8 +10,8 @@
 # has no native device entry for this training layer" (9 fn-training-* and
 # training-param-groups-device lanes, L40S smoke of main 3cd641b37e; lane gs-fix).
 _DEVICE_LAYER_ENTRIES = ("rms_norm_forward_dev", "rms_norm_backward_dev", "embedding_forward_dev",
-                         "embedding_backward_dev", "chunked_lm_head_dev", "clip_dev", "accumulate_dev",
-                         "mlp_sessions_dev")
+                         "embedding_backward_dev", "chunked_lm_head_dev")
+# clip_dev / accumulate_dev / mlp_sessions_dev: deleted (lane typed-core-L8 wave 4f; OPT_NATIVE_*_DEV of the table)
 
 
 def _training_cpu_cells(_backend, entries, optional_entries):
@@ -63,11 +63,9 @@ def connect(training):
     # OPT_NATIVE_CE_LOSS_DEV of the typed tables)
     entries = ("optimizer_native_api_v1", "neural_primitives_api_v1", "training_numeric_mode",
                "linear_forward_dev", "linear_backward_dev",
-               "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train", "mlp_sessions_rows", "mlp_sessions",
-               "residual_dropout", "residual_dropout_backward") + _DEVICE_LAYER_ENTRIES
+               "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train") + _DEVICE_LAYER_ENTRIES
     optional_entries = ("linear_forward_dev", "linear_backward_dev", "chunked_lm_head_v2_loss",
-                        "chunked_lm_head_v2_train", "mlp_sessions_rows", "mlp_sessions", "residual_dropout",
-                        "residual_dropout_backward") + _DEVICE_LAYER_ENTRIES
+                        "chunked_lm_head_v2_train") + _DEVICE_LAYER_ENTRIES
     for mode in ("identical", "fast"):  # glue: connect every supported numeric-mode ABI at import
         try:
             binding = _backend.binding("_mojolearn_training", mode)
