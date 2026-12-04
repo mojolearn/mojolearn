@@ -17,11 +17,19 @@ from bindings.x_prep_native_owner_door import xprep_caps
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from bindings.prep_stateless_words_unpack import _degrees as poly_degrees
+from bindings.prep_stateless_words_unpack import (
+    _repr as stateless_repr, _fam as stateless_fam, _pt_flags as stateless_pt_flags, quantile_subsample_rows,
+)
+from bindings.scaler_door_unpack import _input as scaler_input
+from bindings.x_prep_native_owner_run import xprep_r3
+from bindings.py_balanced import py_call
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_arrays_door import classical_address
 from core.prep_member import (
     PREP_KIND_BINARIZER, PREP_STATELESS_PARAM_COUNT, PREP_KIND_POLYNOMIAL, PREP_POLY_PARAM_COUNT,
     PREP_BLOCK_POLY_INDEX, PREP_BLOCK_POLY_START,
+    PREP_KIND_QUANTILE, PREP_QUANTILE_PARAM_COUNT, PREP_KIND_POWER, PREP_POWER_PARAM_COUNT,
+    PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_ANCHOR_KIND,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
 )
 from core.member_abi import (
@@ -180,6 +188,123 @@ def prep_poly_state(fields: PythonObject, context: PythonObject, plan: MemberPla
     try:
         _poly_vector(plan, call, fields["_poly_index"], PREP_BLOCK_POLY_INDEX, -1, context)
         _poly_vector(plan, call, fields["_poly_start"], PREP_BLOCK_POLY_START, Int(scalars[1]) + 1, context)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# Lane pyout-w4g-L6: the boundary's QuantileTransformer / PowerTransformer admission, its fitted-field readers
+# (`_int_field`, `_import_vector`) and its `_fitted_state` quantile / power branches, moved here unchanged so the
+# public adapters the stateless door calls import them without a module cycle (the boundary imports them back).
+def prep_quantile_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
+    mut owner: MemberOwner) raises -> Bool:
+    # The door's `_quantile_fit` reads, once here (the door per fit).
+    var b = builtin_types()
+    var distribution = fields["output_distribution"]
+    if py_type(distribution) is not b[].t_str or (String(distribution) != "uniform" and String(distribution) != "normal"):
+        raise Error("mojolearn: invalid output_distribution " + stateless_repr(distribution))
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = stateless_entries(model, mode, context)
+    var words = List[Float64](length=PREP_QUANTILE_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_QUANTILE)
+    words[1] = 1.0 if String(distribution) == "normal" else 0.0
+    # max(1, n_quantiles): the door's max(1, min(n_quantiles, n)) is unchanged by it.
+    words[2] = Float64(max(1, Int(py=py_call(b[].t_int, fields["n_quantiles"]))))
+    # The door's own subsample read (scikit-learn's refusal below 1).
+    words[3] = Float64(quantile_subsample_rows(fields["subsample"]))
+    var state = fields["random_state"]
+    var seed = PythonObject(0) if state is None else py_call(b[].t_int, state)
+    var mask = PythonObject(0xFFFFFFFF)
+    words[4] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask)))
+    words[5] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed,
+        PythonObject(32)), mask)))
+    words[6] = Float64(stateless_fam(mode, entries))
+    words[7] = 1.0 if xprep_r3("work") else 0.0
+    prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
+    owner.plan.params = words^
+    return True
+
+
+def prep_power_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # The door's `_power_fit` reads, once here (the door per fit).
+    var b = builtin_types()
+    var method_name = fields["method"]
+    if py_type(method_name) is not b[].t_str or (String(method_name) != "yeo-johnson" and String(method_name) != "box-cox"):
+        raise Error("mojolearn: invalid method " + stateless_repr(method_name))
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = stateless_entries(model, mode, context)
+    var words = List[Float64](length=PREP_POWER_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_POWER)
+    words[1] = 1.0 if String(method_name) == "box-cox" else 0.0
+    words[2] = 1.0 if Bool(py=fields["standardize"]) else 0.0
+    words[3] = Float64(stateless_fam(mode, entries))
+    words[4] = Float64(stateless_pt_flags(mode, entries))
+    words[5] = 1.0 if py_get(entries, "x_prep_host_column") is not None else 0.0
+    words[6] = 1.0 if String(mode) == "identical" else 0.0
+    words[7] = 1.0 if xprep_r3("work") else 0.0
+    prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
+    owner.plan.params = words^
+
+
+def prep_int_field(fields: PythonObject, name: String) raises -> Int:
+    if not py_contains(fields, name):
+        raise Error("NotFittedError: this member is not fitted yet")
+    if py_type(fields[name]) is not builtin_types()[].t_int:
+        raise Error("TypeError: " + name + " must be a native integer")
+    return Int(py=fields[name])
+
+
+def prep_import_vector(plan: MemberPlan, mut call: MemberCall, source: PythonObject, block: Int, count: Int,
+    context: PythonObject) raises:
+    # One fitted vector (None: an empty block), its size checked.
+    call.block = block
+    call.flags = 0
+    if source is None:
+        call.x = MemberMatrix(0, 1, 0)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        return
+    var vector = prep_fitted_vector(source, context)
+    if Int(py=vector.size) != count:
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+    call.x = MemberMatrix(Int(py=classical_address(vector)), 1, count)
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    _ = vector
+
+
+def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    # QuantileTransformer / PowerTransformer: the attributes the stateless door's transform reads (the boundary's
+    # `_fitted_state` branches for these two kinds).
+    var d = prep_int_field(fields, "n_features_in_")
+    var scalars: List[Float64] = [Float64(d)]
+    if plan.kind == PREP_KIND_QUANTILE:
+        scalars.append(Float64(prep_int_field(fields, "n_quantiles_")))
+    var call = member_new(plan)
+    try:
+        if plan.kind == PREP_KIND_QUANTILE:
+            var nq = Int(scalars[1])
+            prep_import_vector(plan, call, fields["_q"], PREP_BLOCK_CENTER, nq * d, context)
+            prep_import_vector(plan, call, fields["references_"], PREP_BLOCK_SCALE, nq, context)
+            # quantiles_ is (n_quantiles_, features): read as a C-order float32 matrix.
+            var quantiles = scaler_input(fields["quantiles_"], 2, True, context)
+            if Int(py=quantiles.size) != nq * d:
+                raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
+            call.block = PREP_BLOCK_EXTRA
+            call.flags = 0
+            call.x = MemberMatrix(Int(py=classical_address(quantiles)), 1, nq * d)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+            _ = quantiles
+        else:
+            prep_import_vector(plan, call, fields["lambdas_"], PREP_BLOCK_EXTRA, d, context)
+            prep_import_vector(plan, call, fields["_mean"], PREP_BLOCK_CENTER, d, context)
+            prep_import_vector(plan, call, fields["_scale"], PREP_BLOCK_SCALE, d, context)
+            prep_import_vector(plan, call, py_get(fields, "_pt_anchor"), PREP_BLOCK_ANCHOR, d, context)
+            prep_import_vector(plan, call, py_get(fields, "_pt_anchor_kind"), PREP_BLOCK_ANCHOR_KIND, d, context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE

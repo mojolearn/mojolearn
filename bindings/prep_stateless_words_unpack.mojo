@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The stateless preprocessing door's word helpers (`_repr`, `_int_like`, `_degrees`) and its column-major output
-builder (`_take_f`), moved unchanged from bindings/prep_stateless_native_door.mojo (lane pyout-w4f-L6). A leaf: it
+builder (`_take_f`), and (lane pyout-w4g-L6) `_fam`, `_pt_flags`, `quantile_subsample_rows`, moved unchanged from bindings/prep_stateless_native_door.mojo (lane pyout-w4f-L6). A leaf: it
 imports no preprocessing door and no member boundary, so the member admission leaf
 (providers/python/member_prep_route_unpack.mojo) and the public adapters the stateless door calls import it without
 a module cycle (AGENTS.md part 6). Its importers: the stateless, encode and iterative-imputer doors, the Prep member
@@ -10,6 +10,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get
 from bindings.classical_arrays_door import classical_wrap_array
 from bindings.py_scalars import builtin_types
+from bindings.prep_entry_cache_unpack import prep_entry_word
 
 
 def _repr(value: PythonObject) raises -> String:
@@ -51,3 +52,36 @@ def _take_f(storage: PythonObject, offset: Int, rows: Int, cols: Int, context: P
     var store = py_call(context["array_type"], "f")
     _ = py_call(store.frombytes, py_call(part.cast, "B"))
     return classical_wrap_array(store, Python.tuple(rows, cols), "<f4", "F", context["output_context"])
+
+
+# Lane pyout-w4g-L6: the binding words `_fam` / `_pt_flags` and QuantileTransformer's subsample read moved unchanged
+# from the stateless door, so the Prep member admission leaf and the Quantile / Power adapters import them without
+# a module cycle.
+def _fam(mode: PythonObject, entries: PythonObject) raises -> Int:
+    # `_idn_fam`: the IDENTICAL binding's family switches, 0 on another tier.
+    if String(mode) != "identical":
+        return 0
+    return prep_entry_word(entries, "x_prep_idn_fam")  # read once per binding
+
+
+def _pt_flags(mode: PythonObject, entries: PythonObject) raises -> Int:
+    # `_ptimpute_flags`: the FAST binding's x_prep_ptimpute_flags, else 0.
+    if String(mode) != "fast":
+        return 0
+    return prep_entry_word(entries, "x_prep_ptimpute_flags")  # read once per binding
+
+
+def quantile_subsample_rows(subsample: PythonObject) raises -> Int:
+    """QuantileTransformer's subsample as its row count (-1: None), one body
+    for the door's fit and the member's admission (lane mf-ens6).
+    scikit-learn refuses a subsample below 1
+    (sklearn/preprocessing/_data.py QuantileTransformer._parameter_constraints:
+    "subsample": [Interval(Integral, 1, None, closed="left"), None]): refused
+    here in its InvalidParameterError words."""
+    if subsample is None:
+        return -1
+    var rows = Int(py=py_call(builtin_types()[].t_int, subsample))
+    if rows < 1:
+        raise Error("ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range "
+                    + "[1, inf) or None. Got " + _repr(subsample) + " instead.")
+    return rows

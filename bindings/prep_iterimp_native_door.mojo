@@ -78,8 +78,8 @@ from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.x_prep_native_owner_door import xprep_values, xprep_storage, xprep_run_records
 from bindings.x_prep_native_owner_run import XprepInput, XprepCaps, XPREP_OWNER_NATIVE, xprep_r3
 from bindings.user_objects_native_door import user_objects_call
-from bindings.prep_stateless_native_door import _name, _fam
-from bindings.prep_stateless_words_unpack import _int_like, _repr
+from bindings.prep_stateless_native_door import _name
+from bindings.prep_stateless_words_unpack import _int_like, _repr, _fam
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_has, prep_estimator_plan)
 from bindings.prep_encode_prog_run import EncProgram

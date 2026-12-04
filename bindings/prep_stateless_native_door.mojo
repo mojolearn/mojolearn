@@ -18,6 +18,8 @@ from bindings.scaler_door_unpack import _ptr, _input
 # Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
 # admission leaf and the PolynomialFeatures adapter import them without a module cycle).
 from bindings.prep_stateless_words_unpack import _repr
+# Lane pyout-w4g-L6: `_fam`, `_pt_flags` and `quantile_subsample_rows` moved unchanged to the same leaf.
+from bindings.prep_stateless_words_unpack import _fam, _pt_flags, quantile_subsample_rows
 from core.preprocessing_program import prep_program_stage as _stage
 from x_prep.prep_stateless_native_run import (
     F32P,
@@ -38,7 +40,6 @@ from x_prep.prep_stateless_native_run import (
 )
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.scaler_lifecycle_native_door import _entries
-from bindings.prep_entry_cache_unpack import prep_entry_word
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.prep_stateless_route_unpack import stateless_route_context, stateless_entries, stateless_caps
@@ -279,22 +280,6 @@ def _vector(value: Float64, context: PythonObject) raises -> PythonObject:
     return out
 
 
-def quantile_subsample_rows(subsample: PythonObject) raises -> Int:
-    """QuantileTransformer's subsample as its row count (-1: None), one body
-    for the door's fit and the member's admission (lane mf-ens6).
-    scikit-learn refuses a subsample below 1
-    (sklearn/preprocessing/_data.py QuantileTransformer._parameter_constraints:
-    "subsample": [Interval(Integral, 1, None, closed="left"), None]): refused
-    here in its InvalidParameterError words."""
-    if subsample is None:
-        return -1
-    var rows = Int(py=py_call(builtin_types()[].t_int, subsample))
-    if rows < 1:
-        raise Error("ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range "
-                    + "[1, inf) or None. Got " + _repr(subsample) + " instead.")
-    return rows
-
-
 def _quantile_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:
     """QuantileTransformer.fit: the optional keyed row subsample (f2_perm_rows,
     p2m_rgather), the reference grid (c2_grid), sort_cols, column statistics,
@@ -402,20 +387,6 @@ def _quantile_apply(model: PythonObject, values: PythonObject, inverse: Bool, co
     _ = references^
     _ = arena^
     return result
-
-
-def _fam(mode: PythonObject, entries: PythonObject) raises -> Int:
-    # `_idn_fam`: the IDENTICAL binding's family switches, 0 on another tier.
-    if String(mode) != "identical":
-        return 0
-    return prep_entry_word(entries, "x_prep_idn_fam")  # read once per binding
-
-
-def _pt_flags(mode: PythonObject, entries: PythonObject) raises -> Int:
-    # `_ptimpute_flags`: the FAST binding's x_prep_ptimpute_flags, else 0.
-    if String(mode) != "fast":
-        return 0
-    return prep_entry_word(entries, "x_prep_ptimpute_flags")  # read once per binding
 
 
 def _power_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:

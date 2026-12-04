@@ -63,7 +63,8 @@ from bindings.admitted_input_unpack import admit_f32, admitted_vector, classical
 from bindings.scaler_door_unpack import _ptr
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.x_prep_native_owner_door import xprep_values
-from bindings.prep_stateless_native_door import _select_transform, _select_gather, _support_columns, _fam
+from bindings.prep_stateless_native_door import _select_transform, _select_gather, _support_columns
+from bindings.prep_stateless_words_unpack import _fam
 from bindings.prep_encode_native_door import (
     EncProg, _fit_categories, _take1, _take2, _default_mode, _seed64, _category_build, _cat_block,
     _record_sizes, IDN_STATS_BLOCKED)
