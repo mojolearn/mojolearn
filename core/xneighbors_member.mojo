@@ -47,7 +47,7 @@ An import needs all four; `MEMBER_IMPORT_DONE` reads `call.classes`.
 
 LocalOutlierFactor (kind 1). RUN: neighbors/lof_run.mojo (`lof_fit_run`,
 `lof_fit_labels_run`, `lof_query_run`), as the estimator's door
-(bindings/neighbors_local_native_door.mojo `_lof_fit`, `_lof_query`) runs
+(the deleted bindings/neighbors_local_native_door.mojo `_lof_fit`, `_lof_query`) ran
 them. MEMBER_OP_NEW parameters (count 7): [0] kind 1, [1] n_neighbors, [2]
 novelty (0 / 1), [3] contamination 'auto' (0 / 1), [4] contamination (when
 not auto), [5] the unfused-kNN switch (the context flag the door reads),
@@ -72,12 +72,15 @@ kernel code (the family's `family_svc_xn_kernels` code), [2] nu, [3] degree,
 features), [6] gamma value, [7] the solve's iteration cap (max_iter, or
 10000000 for -1), [8] tol, [9] the solve (svm/svc_ocsvm_native_run.mojo
 OC_SOLVE_*), [10] the resident solve's fast tier (0 / 1), [11] the image's
-fused labels (0 / 1), [12] reserved, 0 (was the old-items switch, deleted 2026-12-02),
+fused labels (0 / 1), [12] weighted fits (0 / 1, default 0; was the old-items
+switch, deleted 2026-12-02: the public door's weighted fit, wave 4i: call.weights
+float32 rows x 1, the rows with a positive weight solved, a support that dropped
+rows mapped by the labels gather on `route.third` (has_third) else the host),
 [13] a precomputed kernel (lane mf-nbr6: X is the square Gram matrix, the
 Gram solve, no support vectors kept (supports x 0), queries on the support
 columns, OC_QUERY_GRAM_PRECOMPUTED). Views: X float32
-rows x features (host, dense; no y, no weights: MEMBER_CAN_SAMPLE_WEIGHT is
-not set, no index, no device view). FIT with `fit_output = MEMBER_OP_PREDICT`
+rows x features (host, dense; no y; weights only under word [12]:
+MEMBER_CAN_SAMPLE_WEIGHT is not set, no index, no device view). FIT with `fit_output = MEMBER_OP_PREDICT`
 also writes fit_predict's int64 labels. PREDICT int64 (-1 / 1), DECISION and
 SCORE_SAMPLES float32, rows x 1. Blocks: 64 support vectors float32
 supports x features, 65 dual coefficients float32 1 x supports, 66 support
@@ -110,8 +113,8 @@ kept, 67 the fitted column means float32 1 x rows, 68 their total float32
 
 PolynomialCountSketch (kind 4). RUN: core/pcs_native_api.mojo
 `PCSNativeDriver.draw` / `.query` over the x_neighbors entry (`entry`), as
-bindings/neighbors_native_unpack.mojo `_pcs_fit` and
-bindings/neighbors_native_pack.mojo `_pcs_transform` run them. MEMBER_OP_NEW
+the deleted door (bindings/neighbors_native_unpack.mojo `_pcs_fit` and
+bindings/neighbors_native_pack.mojo `_pcs_transform`) ran them. MEMBER_OP_NEW
 parameters (count 7): [0] kind 4, [1] degree, [2] n_components, [3] gamma,
 [4] coef0, [5] the seed word (`pcs_seed_unpack` of the door's `pcs_seed`:
 an exact int, or ONE native draw from a RandomState / None made at the
@@ -152,8 +155,8 @@ n_components is refused).
 KNNImputer (kind 9). RUN: neighbors/knn_imputer_run.mojo `imp_fit_run`
 (the fit's column masks; the missing number's cells masked into the slot's
 rows) and `imp_transform_run`, over the x_neighbors entry, as
-bindings/neighbors_local_native_door.mojo `_imp_fit` / `_imp_transform`
-run them; the kept-column plan (`imp_keep_plan`) is built once per fitted
+the deleted bindings/neighbors_local_native_door.mojo `_imp_fit` / `_imp_transform`
+ran them; the kept-column plan (`imp_keep_plan`) is built once per fitted
 state (the door builds it per transform). MEMBER_OP_NEW parameters (count
 10): [0] kind 9, [1] n_neighbors, [2] weights 'distance' (0 / 1), [3]
 missing_values is a number (0: NaN), [4] that number as a float32 word, [5]
@@ -298,6 +301,8 @@ from neighbors.neighbors_local_run import (
     nc_check_classes, nc_check_priors_size, nc_check_variance, nc_refuse_decision_metric,
     ImpKeepPlan, imp_keep_plan, imp_check_features,
 )
+from core.labels_native_api import LabelsNativeDriver, LabelsGatherRequest
+from core.labels_native_host import LabelsHostKernels
 from neighbors.svgp_run import SVGP_VARIANCE_NONE, SvgpFitRequest, SvgpQueryRequest, svgp_fit_run, svgp_query_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
@@ -437,6 +442,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var oc_fast: Bool
     var oc_labels: Bool
     var oc_precomputed: Bool
+    var oc_weighted: Bool
     var oc_gamma: Float64
     var oc_rho: Float64
     var oc_iterations: Int
@@ -586,6 +592,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.oc_fast = False
         self.oc_labels = False
         self.oc_precomputed = False
+        self.oc_weighted = False
         self.oc_gamma = 0.0
         self.oc_rho = 0.0
         self.oc_iterations = 0
@@ -789,6 +796,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].oc_solve = Int(words[9])
             slot[].oc_fast = words[10] != 0.0
             slot[].oc_labels = words[11] != 0.0
+            slot[].oc_weighted = words[12] != 0.0
             slot[].oc_precomputed = words[13] != 0.0
         elif slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
             slot[].kp_kernel = Int(words[1])
@@ -1525,7 +1533,8 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     and the support vectors gathered from X, in the door's order."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].weights.rows > 0:
+    var weighted = call[].weights.rows > 0
+    if weighted and not slot[].oc_weighted:
         raise Error("TypeError: a " + estimator + " member fits no sample_weight")
     var labels = call[].fit_output == MEMBER_OP_PREDICT
     if call[].fit_output != 0 and not labels:
@@ -1533,6 +1542,12 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
     var features = call[].x.cols
+    if weighted:
+        # NEW word [12] (the public door's weighted fit): the admitted float32
+        # weights, one per row of X (`oc_fit_unpack` refused a mismatch first).
+        _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
+        if call[].weights.rows * call[].weights.cols != rows:
+            raise Error("sample_weight and X have different numbers of samples")
     if labels:
         _dense(call[].dst, MEMBER_I64, "the label buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != 1:
@@ -1560,6 +1575,9 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     request.kernel = slot[].oc_kernel
     request.solve = slot[].oc_solve
     request.resident_fast = slot[].oc_fast
+    if weighted:
+        request.weighted = True
+        request.weights = call[].weights.data
     var driver = XnDriver(call[].route.entry.call)
     var resident = Optional[OcResidentDriver]()
     if slot[].oc_solve == OC_SOLVE_RESIDENT:
@@ -1574,7 +1592,22 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].oc_support = List[Int32](length=supports, fill=Int32(0))
     slot[].oc_dual = List[Float32](length=supports, fill=Float32(0.0))
     if supports > 0:
-        unsafe_memcpy(dest=slot[].oc_support.unsafe_ptr(), src=run.state.support_rows.unsafe_ptr(), count=supports)
+        if run.weights.selected:
+            # A weighted fit that dropped rows (bindings/svc_ocsvm_boundary_pack.mojo
+            # `oc_fit_outputs`): the prefix mapped through the kept rows by the
+            # labels gather (int32), on the labels image the caller put in
+            # route.third (the estimator's labels scope), else the host kernels
+            # (a CPU labels scope), as the door's `labels_gather`.
+            var gather = LabelsGatherRequest(Int(run.weights.rows.unsafe_ptr()),
+                Int(run.state.support_rows.unsafe_ptr()), Int(slot[].oc_support.unsafe_ptr()), run.weights.count,
+                supports)
+            if call[].route.has_third:
+                LabelsNativeDriver(call[].route.third.call).gather(0, gather)
+            else:
+                LabelsHostKernels.gather(0, gather)
+        else:
+            unsafe_memcpy(dest=slot[].oc_support.unsafe_ptr(), src=run.state.support_rows.unsafe_ptr(),
+                count=supports)
         unsafe_memcpy(dest=slot[].oc_dual.unsafe_ptr(), src=run.state.support_values.unsafe_ptr(), count=supports)
     # A precomputed kernel keeps no support vectors (the door's PACK: supports x 0).
     var width = 0 if precomputed else features

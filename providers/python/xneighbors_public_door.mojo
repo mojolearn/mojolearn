@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The public AdditiveChi2Sampler and SkewedChi2Sampler methods
+"""The public LocalOutlierFactor methods (the section of that name below:
+fit, fit_predict, score_samples, decision_function, predict over kind
+XNEIGHBORS_KIND_LOF) and the public AdditiveChi2Sampler and SkewedChi2Sampler methods
 (python/mojolearn/_neighbors_chi2_samplers.py `fit`, `transform`,
 `fit_transform`) as adapters over the XNEIGHBORS member, kinds
 XNEIGHBORS_KIND_ACHI2 (core/xneighbors_member.mojo `_ac_fit`, `_ac_transform`)
@@ -56,7 +58,7 @@ from core.xneighbors_member import XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2,
 from bindings.classical_arrays_door import classical_address
 from bindings.family_common_pack import family_call
 from bindings.family_common_unpack import family_is_int
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_array, member_view_native_array
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.neighbors_semi_native_door import _semi_seed, _semi_float, _semi_out, _schi2_weights
 from bindings.py_balanced import py_get
@@ -69,6 +71,57 @@ from providers.python.family_public_lifecycle_run import family_lifecycle_spec
 from providers.python.member_xneighbors_boundary_door import _route_of
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
+from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_finish
+from providers.python.member_xneighbors_boundary_door import _lof_state
+from bindings.neighbors_local_native_door import (
+    neighbors_local_admit, _lof_check, _f32 as _loc_f32, _flag as _loc_flag, _truth as _loc_truth,
+    _int_word as _loc_int, _eq as _loc_eq, _b as _loc_b,
+)
+from bindings.admitted_input_unpack import admitted_storage_native
+from bindings.py_balanced import py_type
+from neighbors.neighbors_local_run import (
+    LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, lof_check_novelty, lof_refuse_fit_predict_novelty,
+)
+from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES, MEMBER_I64, MEMBER_F32
+from providers.python.member_xneighbors_boundary_door import _pcs_state, _imputer_state, _ocsvm_state
+from bindings.svc_ocsvm_boundary_unpack import (
+    oc_binding_unpack, oc_fit_unpack, _oc_float, _oc_int, _oc_kernel_code, _ocsvm_labels_available,
+)
+from bindings.svc_ocsvm_boundary_pack import oc_public_vector
+from bindings.ocsvm_provider_unpack import OcConnection
+from bindings.ocsvm_scalar_boundary_door import oc_precomputed
+from bindings.svc_common_unpack import svc_field
+from bindings.svc_common_pack import svc_scalar_array
+from bindings.svm_keys_unpack import svm_keys
+from bindings.gp_svm_gp_state_door import gp_x_known
+from bindings.admitted_family_door import admit_family
+from bindings.labels_descriptor_boundary_door import labels_scope, _labels_pin
+from bindings.operation_names_svc import (
+    SVC_OPN_FAMILY_SVC_OCSVM_FIT, SVC_OPN_FAMILY_SVC_OCSVM_SCORE_SAMPLES, SVC_OPN_FAMILY_SVC_OCSVM_DECISION,
+    SVC_OPN_FAMILY_SVC_OCSVM_PREDICT, SVC_OPN_FAMILY_SVC_OCSVM_FIT_PREDICT,
+)
+from core.entry_table import EntryRef, entry_ref_word
+from core.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_OCSVM, OC_BLOCK_VECTORS, OC_BLOCK_DUAL, OC_BLOCK_SUPPORT, OC_BLOCK_SCALARS, OC_GAMMA_VALUE,
+    OC_GAMMA_SCALE,
+)
+from providers.python.x_neighbors_descriptor_pyapi_door import xn_module
+from bindings.neighbors_local_native_door import _imp_check, _f32_scalar as _loc_f32_scalar, _out as _loc_out
+from neighbors.neighbors_local_run import imp_check_features
+from core.member_abi import MEMBER_OP_OUTPUTS
+from core.xneighbors_member import XNEIGHBORS_KIND_IMPUTER, IM_BLOCK_ROWS, IM_BLOCK_VALID, IM_BLOCK_MISSING
+from providers.python.pcs_rng_pyapi_pack import pcs_seed
+from bindings.neighbors_native_unpack import _pcs_int, _pcs_real
+from bindings.pcs_native_boundary_unpack import pcs_seed_unpack
+from bindings.pcs_native_boundary_pack import pcs_output
+from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
+from core.pcs_native_api import PCSFitPlan, pcs_feature_width
+from core.xneighbors_member import XNEIGHBORS_KIND_PCS, PC_BLOCK_INDEX_HASH, PC_BLOCK_BIT_HASH
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_LOF, LOF_BLOCK_ROWS, LOF_BLOCK_DISTANCES, LOF_BLOCK_DENSITIES, LOF_BLOCK_SCORES,
+    LOF_BLOCK_OFFSET,
+)
 
 
 # The one view word of an AdditiveChi2Sampler hold (no fitted block exists;
@@ -385,6 +438,898 @@ def _schi2_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
     if transformed:
         return _schi2_public_transform(model, args, context)
     return model
+
+
+# ---------------------------------------------------------------- LocalOutlierFactor
+#
+# LocalOutlierFactor (wave 4i, lane typed-core-L4) is an adapter over the
+# XNEIGHBORS member, kind 1 (core/xneighbors_member.mojo `_lof_fit`,
+# `_lof_query`: neighbors/lof_run.mojo `lof_fit_run`, `lof_fit_labels_run`,
+# `lof_query_run`, the kernels the deleted door ran, same requests, same
+# order). THE VIEW HOLD: `_fit_X` is the admitted fit X itself (the member
+# BORROWS it, MEMBER_BORROWS_FIT: the owner pins it, no copy, as the old door
+# kept it), `_fit_dist`, `_lrd` and `negative_outlier_factor_` are views of
+# the state's blocks 65, 66 and 67. Compared per query (what the old door
+# read by address per call): `_fit_X`, `_fit_dist`, `_lrd`; words
+# n_neighbors_, n_samples_fit_, offset_ and the current novelty (the member
+# refuses on its fitted novelty; the old door read the field per call). A
+# miss (load, unpickle, clone, an assigned field, set_params(novelty=...))
+# imports the fields ONCE (`_lof_state`) and re-points the four arrays.
+
+comptime _LOF_F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _IM_I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+def _lof_refuse(error: Error, name: String) -> Error:
+    """Failure path only: the member names the class LocalOutlierFactor; the
+    old door named the model's own class (a subclass's name)."""
+    if name == "LocalOutlierFactor":
+        return Error(String(error))
+    return Error(String(error).replace("LocalOutlierFactor", name))
+
+
+def _lof_plan(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    return _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LOF, pins)
+
+
+def _lof_plan_kind(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
+    kind: Int, mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan, resolved ONCE per estimator: the held one on a refit
+    or a re-import, else the binding's route and the member entry. `pins`:
+    the route's (an owner keeps (route pins, the borrowed fit X))."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published:
+        var kept = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        pins = kept[0]
+        return prior.plan.copy()
+    var owner = MemberOwner()
+    _route_of(binding, b, owner)
+    owner.plan.family = MEMBER_FAMILY_XNEIGHBORS
+    owner.plan.kind = kind
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_XNEIGHBORS, owner.plan.route)
+    pins = owner.pins
+    return owner.plan.copy()
+
+
+def _lof_offset_word(fields: PythonObject, strict: Bool) raises -> Float64:
+    """offset_ as the state's word (the member negates it: the old door's
+    shift). `strict` (decision_function, predict): the old door's reads and
+    refusals (an exact float read directly, else float(-offset_)).
+    score_samples never read offset_: an unreadable value is a NaN word (a
+    miss; its import raises where the value cannot be used)."""
+    if strict:
+        return _lof_offset_value(fields)
+    try:
+        return _lof_offset_value(fields)
+    except:
+        var unread = Float64(0.0)
+        return unread / unread
+
+
+def _lof_offset_value(fields: PythonObject) raises -> Float64:
+    var b = _loc_b()
+    var offset = family_field(fields, "offset_")
+    if py_type(offset) is b.float:
+        return Float64(py=offset)
+    # The old door's scalar negation (native integer / NumPy semantics), then float.
+    var op = native_loaded_module("operator")
+    return -Float64(py=family_call(b.float, family_call(op.neg, offset)))
+
+
+def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, fit_x: PythonObject, var words: List[Float64],
+    fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    publish `_fit_dist`, `_lrd`, `negative_outlier_factor_` as views of its
+    blocks. `fit`: `_fit_X` is `fit_x` (borrowed, pinned) and the scalars are
+    written, in the old `_lof_fit_pack` order, `words` filled here (novelty in
+    words[3] from the caller); else (the re-point after an import) `_fit_X`
+    is a view of the imported rows block and `words` are the caller's."""
+    var call = MemberCall(plan.route, state)
+    var rows_address = 0
+    var rows = 0
+    var features = 0
+    var dist_address = 0
+    var k = 0
+    var lrd_address = 0
+    var score_address = 0
+    var offset = Float64(0.0)
+    try:
+        if fit:
+            rows_address = Int(py=classical_address(fit_x))
+            rows = Int(py=fit_x.shape[0])
+            features = Int(py=fit_x.shape[1])
+        else:
+            call.block = LOF_BLOCK_ROWS
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            rows_address = call.dst.data
+            rows = call.dst.rows
+            features = call.dst.cols
+        call.block = LOF_BLOCK_DISTANCES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        dist_address = call.dst.data
+        k = call.dst.cols
+        call.block = LOF_BLOCK_DENSITIES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        lrd_address = call.dst.data
+        call.block = LOF_BLOCK_SCORES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        score_address = call.dst.data
+        call.block = LOF_BLOCK_OFFSET
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        offset = _LOF_F64P(unsafe_from_address=call.dst.data)[0]
+    except error:
+        member_free(plan, call)
+        raise error^
+    if fit:
+        var novelty = words[3]
+        words = [Float64(k), Float64(rows), offset, novelty]
+    var views: List[Int] = [rows_address, dist_address, lrd_address]
+    var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    if fit:
+        py_setitem(fields, "_fit_X", fit_x)
+    else:
+        py_setitem(fields, "_fit_X", member_view_native_array(owner, rows_address, rows, features, "<f4", context))
+    py_setitem(fields, "_fit_dist", member_view_native_array(owner, dist_address, rows, k, "<f4", context))
+    py_setitem(fields, "_lrd", member_view_native_array(owner, lrd_address, rows, 0, "<f4", context))
+    if fit:
+        py_setitem(fields, "n_neighbors_", PythonObject(k))
+        py_setitem(fields, "n_features_in_", PythonObject(features))
+        py_setitem(fields, "n_samples_fit_", PythonObject(rows))
+    py_setitem(fields, "negative_outlier_factor_", member_view_native_array(owner, score_address, rows, 0, "<f4",
+        context))
+    if fit:
+        py_setitem(fields, "offset_", PythonObject(offset))
+    return owner
+
+
+def _lof_public_fit(model: PythonObject, args: PythonObject, context: PythonObject,
+    labels: Bool) raises -> PythonObject:
+    """`LocalOutlierFactor.fit(X)` (`labels` False: the model) or
+    `fit_predict(X)` (the fit rows' int64 labels, fused into the fit), in
+    the old door's order: fit_predict's novelty refusal, `_check_params`, X;
+    the member checks the rows, picks k and refuses non-finite distances
+    where the old RUN did. args: (binding, X, y)."""
+    var fields = py_fields(model)
+    var name = String(py_type(model).__name__)
+    var novelty = Float64(0.0)
+    if labels:
+        if _loc_truth(family_field(fields, "novelty")):
+            lof_refuse_fit_predict_novelty()
+    else:
+        # The old fit never read novelty: the word only (an unreadable value is
+        # 0, and the next query's own read refuses it where the old one did).
+        try:
+            novelty = 1.0 if _loc_truth(family_field(fields, "novelty")) else 0.0
+        except:
+            novelty = 0.0
+    var b = _loc_b()
+    _lof_check(fields, context)
+    var binding = args[0]
+    var x = _loc_f32(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var contamination = family_field(fields, "contamination")
+    var auto = _loc_eq(contamination, PythonObject("auto"))
+    var c = 0.0 if auto else Float64(py=family_call(b.float, contamination))
+    var k = Int(py=family_call(b.int, family_field(fields, "n_neighbors")))
+    var unfused = _loc_flag(context, "unfused_knn")
+    var pins = PythonObject(None)
+    var plan = _lof_plan(model, binding, context, b, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOF), Float64(k), novelty, 1.0 if auto else 0.0, c,
+        1.0 if unfused else 0.0, 0.0]
+    plan.params = params^
+    var dst = PythonObject(None)
+    if labels:
+        dst = admitted_storage_native([n], "<i8", context, as_array=True)
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        if labels:
+            call.dst = MemberMatrix(Int(py=classical_address(dst)), n, 1, MEMBER_I64)
+            call.fit_output = MEMBER_OP_PREDICT
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        var failure = _lof_refuse(error, name)
+        raise failure^
+    var words: List[Float64] = [0.0, 0.0, 0.0, novelty]
+    _ = _lof_pack_views(model, fields, binding, context, pins, plan, call.state, x, words^, True)
+    _ = x  # pinned by the owner from here on
+    if labels:
+        return dst
+    return model
+
+
+def _lof_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    fit_x: PythonObject, fit_dist: PythonObject, fit_lrd: PythonObject, words: List[Float64]) raises -> MemberHeldView:
+    """THE VIEW HOLD of a query: the held state while `_fit_X`, `_fit_dist`
+    and `_lrd` are its blocks and `words` (n_neighbors_, n_samples_fit_,
+    offset_, novelty) the ones it was kept with; else the fields imported
+    ONCE (the member's float32 import), kept with these words, and the four
+    arrays re-pointed."""
+    var views: List[Int] = [_field_address(fit_x), _field_address(fit_dist), _field_address(fit_lrd)]
+    var held = member_held_view(model, binding, context, views, words)
+    if held.published:
+        return held^
+    var b = _loc_b()
+    var pins = PythonObject(None)
+    var plan = _lof_plan(model, binding, context, b, pins)
+    # Fit-only words ([3], [4]: contamination) are not read by a query.
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOF), words[0], words[3], 1.0, 0.0,
+        1.0 if _loc_flag(context, "unfused_knn") else 0.0, 0.0]
+    plan.params = params^
+    var state = _lof_state(fields, context, b, plan)
+    var owner = _lof_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None),
+        words.copy(), False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonObject, operation: Int,
+    kind: Int, what: String) raises -> PythonObject:
+    """`score_samples(X)`, `decision_function(X)` or `predict(X)` (`kind`
+    LOF_RESULT_SCORES / _DECISION / _LABELS), in the old door's order: the
+    novelty refusal, X, n_neighbors_, n_samples_fit_, _fit_X, _fit_dist,
+    _lrd, offset_ (decision and labels), the result buffer; then the hold
+    and one member call with the GIL released. args: (binding, X)."""
+    var fields = py_fields(model)
+    var novelty = _loc_truth(family_field(fields, "novelty"))
+    lof_check_novelty(novelty, what)
+    var name = String(py_type(model).__name__)
+    var binding = args[0]
+    var q = _loc_f32(args[1], context)
+    var k = _loc_int(family_field(fields, "n_neighbors_"))
+    var nf = _loc_int(family_field(fields, "n_samples_fit_"))
+    var fit_x = family_field(fields, "_fit_X")
+    var nq = Int(py=q.shape[0])
+    var d = Int(py=q.shape[1])
+    var fit_dist = family_field(fields, "_fit_dist")
+    var fit_lrd = family_field(fields, "_lrd")
+    var offset = _lof_offset_word(fields, kind != LOF_RESULT_SCORES)
+    var labels = kind == LOF_RESULT_LABELS
+    var dst = admitted_storage_native([nq], "<i8" if labels else "<f4", context, as_array=True)
+    var words: List[Float64] = [Float64(k), Float64(nf), offset, 1.0 if novelty else 0.0]
+    var held = _lof_hold(model, fields, binding, context, fit_x, fit_dist, fit_lrd, words)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, d)
+    call.dst = MemberMatrix(Int(py=classical_address(dst)), nq, 1, MEMBER_I64 if labels else MEMBER_F32)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, operation, call)
+    except error:
+        var failure = _lof_refuse(error, name)
+        raise failure^
+    _ = held.keeper  # the held owner (its state, blocks and pinned rows) through the member call above
+    _ = q
+    return dst
+
+
+def _lof_public_route(model: PythonObject, operation: String, var args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    _ = neighbors_local_admit(model, operation, args, context)
+    if operation == "family_xn_loc_lof_fit":
+        return _lof_public_fit(model, args, context, False)
+    if operation == "family_xn_loc_lof_fit_predict":
+        return _lof_public_fit(model, args, context, True)
+    if operation == "family_xn_loc_lof_score_samples":
+        return _lof_public_query(model, args, context, MEMBER_OP_SCORE_SAMPLES, LOF_RESULT_SCORES, "score_samples")
+    if operation == "family_xn_loc_lof_decision_function":
+        return _lof_public_query(model, args, context, MEMBER_OP_DECISION, LOF_RESULT_DECISION,
+            "decision_function")
+    if operation == "family_xn_loc_lof_predict":
+        return _lof_public_query(model, args, context, MEMBER_OP_PREDICT, LOF_RESULT_LABELS, "predict")
+    if operation == "family_xn_loc_imp_fit":
+        _imp_public_fit(model, args, context)
+        return model
+    if operation == "family_xn_loc_imp_transform":
+        return _imp_public_transform(model, args, context)
+    if operation == "family_xn_loc_imp_fit_transform":
+        _imp_public_fit(model, args, context)
+        return _imp_public_transform(model, args, context)
+    raise Error("RuntimeError: unknown neighbors operation " + operation)
+
+
+def xn_local_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """A LocalOutlierFactor or KNNImputer public operation inside the lifecycle the old
+    door's `neighbors_local_operation` ran (begin, refusal translation, end,
+    finish)."""
+    var call = neighbors_public_begin(model, operation, args, context)
+    var result = PythonObject(None)
+    try:
+        result = _lof_public_route(model, operation, call.args, context)
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return neighbors_public_finish(model, operation, result, call, context)
+
+
+# ---------------------------------------------------------------- OneClassSVM
+#
+# OneClassSVM (wave 4i, lane typed-core-L4) is an adapter over the XNEIGHBORS
+# member, kind 2 (core/xneighbors_member.mojo `_oc_fit`, `_oc_query`:
+# svm/svc_ocsvm_native_run.mojo `oc_fit_run`, `oc_query_run`,
+# `oc_decision_run`, `oc_labels_run`, core/ocsvm_plan.mojo `oc_take_rows_into`,
+# the kernels the deleted door ran, same requests). UNPACK is the door's own
+# `oc_fit_unpack` (every check, the resident probe, the weights), whose request
+# becomes the member's NEW words (the gamma 'auto' value as the door computed
+# it); a weighted fit (NEW word [12]) maps a support that dropped rows by the
+# labels gather on the estimator's labels scope (route.third, else the host).
+# THE VIEW HOLD: support_ (block 66, int32), support_vectors_ (64), dual_coef_
+# (65) are views (mojolearn Arrays, as the door's `family_array`); intercept_
+# stays a copied one-word array. Compared per query: the three blocks; words
+# precomputed, the kernel code, degree, coef0, _gamma (0 for a precomputed
+# kernel: its query reads none), offset_ (all read per query by the old door).
+# A miss reads the words strictly (the door's refusals), imports ONCE
+# (`_ocsvm_state`) and re-points the three arrays.
+
+
+def _oc_word(fields: PythonObject, key: PythonObject, name: String, context: PythonObject, integer: Bool) -> Float64:
+    """A query word read without refusing (a NaN word: a miss, whose strict
+    reads refuse where the old door did)."""
+    try:
+        var value = svc_field(fields, key, name)
+        if integer:
+            return Float64(_oc_int(value, context))
+        return _oc_float(value, context)
+    except:
+        var unread = Float64(0.0)
+        return unread / unread
+
+
+def _oc_query_words(fields: PythonObject, kernel: PythonObject, precomputed: Bool, context: PythonObject,
+    strict: Bool) raises -> List[Float64]:
+    """[precomputed, kernel code, degree, coef0, _gamma, offset_]."""
+    var nk = svm_keys()
+    if strict:
+        var offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
+        if precomputed:
+            return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
+        return [0.0, Float64(_oc_kernel_code(kernel, context)),
+            Float64(_oc_int(svc_field(fields, nk[].k_degree, "degree"), context)),
+            _oc_float(svc_field(fields, nk[].k_coef0, "coef0"), context),
+            _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context), offset]
+    var offset = _oc_word(fields, nk[].k_offset_, "offset_", context, False)
+    if precomputed:
+        return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
+    var code = Float64(0.0)
+    try:
+        code = Float64(_oc_kernel_code(kernel, context))
+    except:
+        var unread = Float64(0.0)
+        code = unread / unread
+    return [0.0, code, _oc_word(fields, nk[].k_degree, "degree", context, True),
+        _oc_word(fields, nk[].k_coef0, "coef0", context, False),
+        _oc_word(fields, nk[].k__gamma, "_gamma", context, False), offset]
+
+
+def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, var words: List[Float64], fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    point support_, support_vectors_ and dual_coef_ at views of its blocks;
+    `fit`: also the scalars, in `oc_fit_pack`'s order (words [4] and [5]
+    filled here from the fitted gamma and offset)."""
+    var call = MemberCall(plan.route, state)
+    var support_address = 0
+    var vectors_address = 0
+    var dual_address = 0
+    var supports = 0
+    var width = 0
+    var gamma = Float64(0.0)
+    var rho = Float64(0.0)
+    var iterations = 0
+    var features = 0
+    try:
+        call.block = OC_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        gamma = scalars[0]
+        rho = scalars[1]
+        iterations = Int(scalars[2])
+        features = Int(scalars[3])
+        call.block = OC_BLOCK_SUPPORT
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        support_address = call.dst.data
+        supports = call.dst.cols
+        call.block = OC_BLOCK_VECTORS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        vectors_address = call.dst.data
+        width = call.dst.cols
+        call.block = OC_BLOCK_DUAL
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        dual_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    if fit and words[0] == 0.0:
+        words[4] = gamma
+    if fit:
+        words[5] = rho
+    var views: List[Int] = [vectors_address, dual_address, support_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    var nk = svm_keys()
+    if fit:
+        py_setitem(fields, nk[].k__gamma, PythonObject(gamma))
+    py_setitem(fields, nk[].k_support_, member_view_native_array(owner, support_address, supports, 0, "<i4", context))
+    py_setitem(fields, nk[].k_support_vectors_, member_view_native_array(owner, vectors_address, supports, width,
+        "<f4", context))
+    py_setitem(fields, nk[].k_dual_coef_, member_view_native_array(owner, dual_address, 1, supports, "<f4", context))
+    if fit:
+        py_setitem(fields, nk[].k_intercept_, svc_scalar_array(-rho, "<f4", context))
+        py_setitem(fields, nk[].k_offset_, PythonObject(rho))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(iterations))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+        py_setitem(fields, nk[].k_fit_status_, PythonObject(0))
+    return owner
+
+
+def _oc_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject, sample_weight: PythonObject,
+    context: PythonObject, mut connection: OcConnection) raises:
+    """`OneClassSVM.fit(X, sample_weight)`: the door's UNPACK
+    (`oc_fit_unpack`), its request as the member's NEW words, FIT with the GIL
+    released, PACK as views. A failed fit leaves the estimator as it was."""
+    var unpacked = oc_fit_unpack(model, binding, source, sample_weight, context, connection)
+    var request = unpacked.request.copy()
+    var b = _loc_b()
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_OCSVM, pins)
+    var gamma_mode = OC_GAMMA_SCALE if request.gamma_scale else OC_GAMMA_VALUE
+    # The door's labels probe (it asked per predict); once per fit here.
+    var fused = (not request.precomputed) and _ocsvm_labels_available(binding)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), Float64(request.kernel), request.nu,
+        Float64(request.degree), request.coef0, Float64(gamma_mode), 0.0 if request.gamma_scale else request.gamma,
+        Float64(request.cap), request.tol, Float64(request.solve), 1.0 if request.resident_fast else 0.0,
+        1.0 if fused else 0.0, 1.0 if request.weighted else 0.0, 1.0 if request.precomputed else 0.0]
+    plan.params = params^
+    plan.route.has_second = False
+    if unpacked.resident:
+        plan.route.second = EntryRef(unpacked.resident.value().entry,
+            entry_ref_word(plan.route.mode, plan.route.vendor, OCSVM_RESIDENT_COUNT))
+        plan.route.has_second = True
+    plan.route.has_third = False
+    var labels_provider = PythonObject(None)
+    if request.weighted:
+        # The door's weight-row gather is a label step on the estimator's labels scope.
+        var pin = _labels_pin(labels_scope(model, context))
+        if pin.driver:
+            plan.route.third = EntryRef(pin.driver.value().entry, 0)
+            plan.route.has_third = True
+        labels_provider = pin.provider
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(request.x, request.rows, request.features)
+        if request.weighted:
+            call.weights = MemberMatrix(request.weights, request.rows, 1)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var words: List[Float64] = [1.0 if request.precomputed else 0.0,
+        0.0 if request.precomputed else Float64(request.kernel),
+        0.0 if request.precomputed else Float64(request.degree),
+        0.0 if request.precomputed else request.coef0, 0.0, 0.0]
+    var kept = Python.tuple(pins, Python.tuple(connection.provider, connection.resident_provider, labels_provider))
+    _ = _oc_pack_views(model, unpacked.fields, binding, context, kept, plan, call.state, words^, True)
+    _ = unpacked  # X and the weights through the member call above
+
+
+def _oc_public_query(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
+    operation: Int, kind: Int) raises -> PythonObject:
+    """score_samples / decision_function / predict (`kind` LOF_RESULT_*): X,
+    dual_coef_, kernel, support_vectors_ as the door read them, the words,
+    the hold (a miss: the words read strictly, one import), the result vector,
+    one member call with the GIL released."""
+    var fields = py_fields(model)
+    var nk = svm_keys()
+    var q = source if gp_x_known(source, context) else admit_family(source, 2, "X", context, True).array
+    var dual = svc_field(fields, nk[].k_dual_coef_, "dual_coef_")
+    var kernel = svc_field(fields, nk[].k_kernel, "kernel")
+    var precomputed = oc_precomputed(kernel, context)
+    var nq = Int(py=q.shape[0])
+    var sv = svc_field(fields, nk[].k_support_vectors_, "support_vectors_")
+    var support = py_get(fields, PythonObject("support_"), PythonObject(None))
+    var views: List[Int] = [_field_address(sv), _field_address(dual), _field_address(support)]
+    var words = _oc_query_words(fields, kernel, precomputed, context, False)
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        words = _oc_query_words(fields, kernel, precomputed, context, True)
+        var b = _loc_b()
+        var pins = PythonObject(None)
+        var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_OCSVM, pins)
+        # The query words of NEW; the fit-only words ([2], [6]-[10], [12]) are not read by a query.
+        var fused = (not precomputed) and _ocsvm_labels_available(binding)
+        var params: List[Float64] = [Float64(XNEIGHBORS_KIND_OCSVM), words[1], 0.0, words[2], words[3],
+            Float64(OC_GAMMA_VALUE), words[4], 0.0, 0.0, 0.0, 0.0, 1.0 if fused else 0.0, 0.0, words[0]]
+        plan.params = params^
+        var state = _ocsvm_state(fields, context, b, plan)
+        held.keeper = _oc_pack_views(model, fields, binding, context, Python.tuple(pins, PythonObject(None)), plan,
+            state, words.copy(), False)
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var labels = kind == LOF_RESULT_LABELS
+    var result = oc_public_vector(nq, "<i8" if labels else "<f4", context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, Int(py=q.shape[1]))
+    call.dst = MemberMatrix(result.address, nq, 1, MEMBER_I64 if labels else MEMBER_F32)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, operation, call)
+    _ = held.keeper  # the held owner (its blocks) through the member call above
+    _ = q
+    return result.value
+
+
+def xn_ocsvm_public_operation(model: PythonObject, operation: Int, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The OneClassSVM public operations, in the old door's frame (the
+    binding admitted once, NumPy, one OcConnection for the fit's UNPACK)."""
+    var binding = oc_binding_unpack(model, args[0], context)
+    classical_connect_numpy(context)
+    var connection = OcConnection(binding)
+    try:
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_FIT:
+            _oc_public_fit(model, binding, args[1], args[2], context, connection)
+            return model
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_SCORE_SAMPLES:
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_SCORE_SAMPLES, LOF_RESULT_SCORES)
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_DECISION:
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_DECISION, LOF_RESULT_DECISION)
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_PREDICT:
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_PREDICT, LOF_RESULT_LABELS)
+        if operation == SVC_OPN_FAMILY_SVC_OCSVM_FIT_PREDICT:
+            _oc_public_fit(model, binding, args[1], PythonObject(None), context, connection)
+            return _oc_public_query(model, binding, args[1], context, MEMBER_OP_PREDICT, LOF_RESULT_LABELS)
+        raise Error("RuntimeError: unknown OneClassSVM operation " + String(operation))
+    finally:
+        _ = connection
+        _ = args
+        _ = binding
+
+
+# ---------------------------------------------------------------- KNNImputer
+#
+# KNNImputer (wave 4i, lane typed-core-L4) is an adapter over the XNEIGHBORS
+# member, kind 9 (core/xneighbors_member.mojo `_im_fit`, `_im_transform`:
+# neighbors/knn_imputer_run.mojo `imp_fit_run`, `imp_transform_run`, the
+# kernels the deleted door ran, same requests). The member builds the kept-
+# column plan ONCE per fitted state (the old door rebuilt it per transform from
+# a Python loop over `_valid`). THE VIEW HOLD: `_fit_X` is the admitted X
+# when no number is masked (BORROWED: pinned in the owner as (route pins, X),
+# as the estimator kept the user's rows), else a view of the member's masked
+# rows (block 64); `_valid` and `_miss_cols` stay Python lists built from
+# blocks 65 / 66 at fit, compared by identity (id); words n_neighbors,
+# weights == 'distance', missing_values (is a number, its float32 word),
+# keep_empty_features, add_indicator, n_features_in_ (all read per transform by
+# the old door). A miss imports `_fit_X`, `_valid`, `_miss_cols` ONCE
+# (`_imputer_state`) and re-points `_fit_X`.
+
+
+def _imp_object_word(value: PythonObject, b: PythonObject) raises -> Int:
+    """The identity word of a fitted list (`id`): a replaced list misses."""
+    return Int(py=py_call(b.id, value))
+
+
+def _imp_words(fields: PythonObject, size: Int, strict: Bool, width: Int = 0) raises -> List[Float64]:
+    """[n_neighbors, distance, missing is a number, its float32 word,
+    keep_empty_features, add_indicator (, n_features_in_ when `strict`, after
+    the feature check of X's `width`)]: the old transform's reads in its
+    order (`strict`); a fit (the old fit read none but missing_values) reads
+    them non-raising, an unreadable value becoming 0 (the next transform's own
+    read refuses it where the old one did)."""
+    var mv = family_field(fields, "missing_values")
+    var number = _loc_eq(mv, mv)
+    var value = Float64(0.0)
+    if number and size != 0:
+        value = _loc_f32_scalar(mv)
+    elif number:
+        try:
+            value = _loc_f32_scalar(mv)
+        except:
+            value = Float64(0.0)
+    if strict:
+        # The old transform's feature check, after its missing-number read.
+        var features = Int(py=family_field(fields, "n_features_in_"))
+        imp_check_features(width, features)
+        var k = _loc_int(family_field(fields, "n_neighbors"))
+        var distance = _loc_eq(family_field(fields, "weights"), PythonObject("distance"))
+        var keep_empty = _loc_truth(family_field(fields, "keep_empty_features"))
+        var indicator = _loc_truth(family_field(fields, "add_indicator"))
+        return [Float64(k), 1.0 if distance else 0.0, 1.0 if number else 0.0, value, 1.0 if keep_empty else 0.0,
+            1.0 if indicator else 0.0, Float64(features)]
+    var words: List[Float64] = [0.0, 0.0, 1.0 if number else 0.0, value, 0.0, 0.0]
+    try:
+        words[0] = Float64(_loc_int(family_field(fields, "n_neighbors")))
+    except:
+        words[0] = 0.0
+    try:
+        words[1] = 1.0 if _loc_eq(family_field(fields, "weights"), PythonObject("distance")) else 0.0
+    except:
+        words[1] = 0.0
+    try:
+        words[4] = 1.0 if _loc_truth(family_field(fields, "keep_empty_features")) else 0.0
+    except:
+        words[4] = 0.0
+    try:
+        words[5] = 1.0 if _loc_truth(family_field(fields, "add_indicator")) else 0.0
+    except:
+        words[5] = 0.0
+    return words^
+
+
+def _imp_params(words: List[Float64], uncompact: Bool, lean: Bool) -> List[Float64]:
+    return [Float64(XNEIGHBORS_KIND_IMPUTER), words[0], words[1], words[2], words[3], words[4], words[5],
+        1.0 if uncompact else 0.0, 0.0, 1.0 if lean else 0.0]
+
+
+def _imp_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`KNNImputer.fit(X)` in the old door's order: `_check`, X, the missing
+    number, the image's lean fit entry (probed per fit, as before); the member
+    masks the number's cells into its own rows (or borrows X) and computes the
+    column masks with the GIL released; PACK: `_valid`, `_miss_cols`, `_fit_X`,
+    n_features_in_."""
+    var b = _loc_b()
+    var fields = py_fields(model)
+    _imp_check(fields, context)
+    var binding = args[0]
+    var x = _loc_f32(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var size = Int(py=x.size)
+    var words = _imp_words(fields, size, False)
+    var masked = words[2] != 0.0 and size != 0
+    var lean = False
+    var probe = py_call(b.getattr, xn_module(binding), PythonObject("x_neighbors_nc_fit_lean"), PythonObject(None))
+    if probe is not None:
+        lean = Int(py=family_call(b.int, family_call(probe))) != 0
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_IMPUTER, pins)
+    plan.params = _imp_params(words, _loc_flag(context, "uncompact_impute"), lean)
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    words.append(Float64(d))
+    _ = _imp_pack_views(model, fields, binding, context, pins, plan, call.state, x, masked, words^, True)
+    _ = x  # pinned by the owner when borrowed
+
+
+def _imp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, fit_x: PythonObject, masked: Bool, var words: List[Float64],
+    fit: Bool) raises -> PythonObject:
+    """PACK: `fit` builds `_valid` and `_miss_cols` from blocks 65 / 66 (the
+    old PACK's two loops) and publishes `_fit_X` (the borrowed X, or a view of
+    the masked rows); the re-point after an import only re-points `_fit_X` to
+    a view of the imported rows and keeps the lists. One record write."""
+    var b = _loc_b()
+    var call = MemberCall(plan.route, state)
+    var rows_address = 0
+    var rows = 0
+    var features = 0
+    var valid = PythonObject(None)
+    var miss = PythonObject(None)
+    try:
+        if fit and not masked:
+            rows_address = Int(py=classical_address(fit_x))
+            rows = Int(py=fit_x.shape[0])
+            features = Int(py=fit_x.shape[1])
+        else:
+            call.block = IM_BLOCK_ROWS
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            rows_address = call.dst.data
+            rows = call.dst.rows
+            features = call.dst.cols
+        if fit:
+            call.block = IM_BLOCK_VALID
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            valid = Python.list()
+            var flags = _IM_I32P(unsafe_from_address=call.dst.data)
+            for f in range(call.dst.cols):  # driver-loop: over the d feature columns (packing the fit's column masks)
+                _ = py_call(valid.append, PythonObject(flags[f] != 0))
+            call.block = IM_BLOCK_MISSING
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            miss = Python.list()
+            var columns = _IM_I32P(unsafe_from_address=call.dst.data)
+            for i in range(call.dst.cols):  # driver-loop: over the columns missing at fit (packing)
+                _ = py_call(miss.append, PythonObject(Int(columns[i])))
+        else:
+            valid = family_field(fields, "_valid")
+            miss = family_field(fields, "_miss_cols")
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [rows_address, _imp_object_word(valid, b), _imp_object_word(miss, b)]
+    var borrowed = fit and not masked
+    var kept = Python.tuple(pins, fit_x if borrowed else PythonObject(None))
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    var rows_field = fit_x if borrowed else member_view_native_array(owner, rows_address, rows, features, "<f4",
+        context)
+    if fit:
+        py_setitem(fields, "_valid", valid)
+        py_setitem(fields, "_miss_cols", miss)
+    py_setitem(fields, "_fit_X", rows_field)
+    if fit:
+        py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def _imp_public_transform(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`KNNImputer.transform(X)` in the old door's reads: X, the missing
+    number, n_features_in_, `_fit_X`, n_neighbors, weights,
+    `_valid`, keep_empty_features, `_miss_cols`, add_indicator; then the hold,
+    the result's width (the member's fitted plan; no per-feature loop), one
+    member call with the GIL released (the feature and n_neighbors refusals
+    where the old RUN's unpack made them)."""
+    var b = _loc_b()
+    var fields = py_fields(model)
+    var binding = args[0]
+    var x = _loc_f32(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var words = _imp_words(fields, Int(py=x.size), True, d)
+    var fit_x = family_field(fields, "_fit_X")
+    var valid = family_field(fields, "_valid")
+    var miss = family_field(fields, "_miss_cols")
+    var views: List[Int] = [_field_address(fit_x), _imp_object_word(valid, b), _imp_object_word(miss, b)]
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        var pins = PythonObject(None)
+        var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_IMPUTER, pins)
+        # Word [9] (the lean fit entry) is read by fit only.
+        plan.params = _imp_params(words, _loc_flag(context, "uncompact_impute"), False)
+        var state = _imputer_state(fields, context, plan)
+        held.keeper = _imp_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None), True,
+            words.copy(), False)
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var call = MemberCall(held.plan.route, held.state)
+    _ = member_call(held.plan.member, MEMBER_OP_OUTPUTS, call)
+    var width = call.out_cols
+    if n == 0 and words[5] != 0.0:
+        width -= len(miss)  # no indicator columns without rows (the member's `_im_width`)
+    var dst = _loc_out(Python.tuple(n, width), "<f4", context)
+    call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    call.dst = MemberMatrix(Int(py=classical_address(dst)), n, width)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = held.keeper  # the held owner (its rows) through the member call above
+    _ = x
+    return dst
+
+
+# ---------------------------------------------------------------- PolynomialCountSketch
+#
+# PolynomialCountSketch (wave 4i, lane typed-core-L4) is an adapter over the
+# XNEIGHBORS member, kind 4 (core/xneighbors_member.mojo `_pc_fit`,
+# `_pc_transform`: core/pcs_native_api.mojo `PCSNativeDriver.draw` / `.query`,
+# the kernels the deleted door ran, same requests). The lifecycle, settings,
+# X admission and dispatch stay bindings/neighbors_native_pack.mojo
+# `_pcs_operation`. THE VIEW HOLD: indexHash_ and bitHash_ are views (int32
+# Arrays, as the door's `pcs_array`) of the state's blocks 64 and 65, both
+# compared per transform (the old door re-admitted both per call); words
+# degree, n_components, gamma, coef0 and n_features_in_ (read per call by the
+# old door). A miss imports the settings' three fitted values ONCE
+# (`_pcs_state`) and re-points both fields.
+
+
+def _pcs_route_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    return _xn_public_plan(model, binding, context, _loc_b(), XNEIGHBORS_KIND_PCS, pins)
+
+
+def _pcs_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    point indexHash_ and bitHash_ at views of its two tables (degree x
+    augmented int32 each). Used by fit and by the hold's re-point."""
+    var call = MemberCall(plan.route, state)
+    var index_address = 0
+    var bit_address = 0
+    var degree = 0
+    var augmented = 0
+    try:
+        call.block = PC_BLOCK_INDEX_HASH
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        index_address = call.dst.data
+        degree = call.dst.rows
+        augmented = call.dst.cols
+        call.block = PC_BLOCK_BIT_HASH
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        bit_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [index_address, bit_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    py_setitem(fields, "indexHash_", member_view_native_array(owner, index_address, degree, augmented, "<i4",
+        context))
+    py_setitem(fields, "bitHash_", member_view_native_array(owner, bit_address, degree, augmented, "<i4", context))
+    return owner
+
+
+def xn_pcs_public_fit(model: PythonObject, fields: PythonObject, settings: PythonObject, binding: PythonObject,
+    plan: PCSFitPlan, coef0: Float64, x_address: Int, rows: Int, context: PythonObject) raises:
+    """`PolynomialCountSketch.fit` after the door's settings and X admission:
+    the seed (`pcs_seed`; its word only when the tables are drawn, as the old
+    `_pcs_fit`), the member's draw into its own tables (zeros with no
+    augmented column), `lifecycle_admit_fields`, the tables as views,
+    n_features_in_. gamma (the fit never read it) is a word only: an
+    unreadable value is 0 here and the next transform's own read refuses it."""
+    var seed = pcs_seed(family_field(settings, "random_state"), context)
+    var word = 0
+    if plan.augmented > 0:
+        word = pcs_seed_unpack(seed)
+    var gamma = Float64(0.0)
+    try:
+        gamma = _pcs_real(settings["gamma"], "gamma")
+    except:
+        gamma = Float64(0.0)
+    var pins = PythonObject(None)
+    var member = _pcs_route_plan(model, binding, context, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PCS), Float64(plan.options.degree),
+        Float64(plan.options.components), gamma, coef0, Float64(word), 0.0]
+    member.params = params^
+    var call = member_new(member)
+    try:
+        call.x = MemberMatrix(x_address, rows, plan.features)
+        with GILReleased(Python()):
+            _ = member_call(member.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(member, call)
+        raise error^
+    lifecycle_admit_fields(fields)
+    var words: List[Float64] = [Float64(plan.options.degree), Float64(plan.options.components), gamma, coef0,
+        Float64(plan.features)]
+    _ = _pcs_pack_views(model, fields, binding, context, pins, member, call.state, words^)
+    py_setitem(fields, "n_features_in_", PythonObject(plan.features))
+
+
+def xn_pcs_public_transform(model: PythonObject, fields: PythonObject, settings: PythonObject,
+    binding: PythonObject, plan: PCSFitPlan, coef0: Float64, x_address: Int, rows: Int, cols: Int, gamma: Float64,
+    context: PythonObject) raises -> PythonObject:
+    """`PolynomialCountSketch.transform` in the old door's order: the width
+    check against n_features_in_, the hold (the tables' admission only on a
+    miss), the output, one member call with the GIL released."""
+    var features = _pcs_int(settings["n_features_in_"], "n_features_in_")
+    pcs_feature_width(cols, features)
+    var views: List[Int] = [_field_address(settings["indexHash_"]), _field_address(settings["bitHash_"])]
+    var words: List[Float64] = [Float64(plan.options.degree), Float64(plan.options.components), gamma, coef0,
+        Float64(features)]
+    var held = member_held_view(model, binding, context, views, words)
+    if not held.published:
+        var pins = PythonObject(None)
+        var member = _pcs_route_plan(model, binding, context, pins)
+        var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PCS), Float64(plan.options.degree),
+            Float64(plan.options.components), gamma, coef0, 0.0, 0.0]
+        member.params = params^
+        var state = _pcs_state(settings, context, member)
+        held.keeper = _pcs_pack_views(model, fields, binding, context, pins, member, state, words.copy())
+        held.plan = member^
+        held.state = state
+        held.published = True
+    var dst = pcs_output(plan.output_shape(rows), context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x_address, rows, cols)
+    call.dst = MemberMatrix(Int(py=classical_address(dst)), rows, plan.options.components)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = held.keeper  # the held owner (its tables) through the member call above
+    return dst
 
 
 # ---------------------------------------------------------------- dispatch

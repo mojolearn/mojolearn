@@ -53,11 +53,14 @@ def test_existing_provider_is_admitted_outside_packed_operation_loops():
         # Every step of these doors runs on one typed connection (the image's native descriptor
         # entry) inside a single GIL release; no door packs Python lists for a named xn_* export.
         assert 'xn_execute(' not in source and 'Python.list(classical_address' not in source, filename
-        assert 'LofConnection(' in source and 'with GILReleased(Python()):' in source, filename
+        # LocalOutlierFactor and KNNImputer left the local door for the XNEIGHBORS member (wave 4i): its
+        # NearestCentroid steps run on NcConnection.
+        assert ('LofConnection(' in source or 'NcConnection(' in source) and 'with GILReleased(Python()):' in source, filename
     # OneClassSVM admits its binding once per public operation and runs every step on one typed
     # connection (OcConnection: the native driver), never a named per-step provider lookup.
-    ocsvm = (ROOT / 'bindings/svc_ocsvm_native_door.mojo').read_text()
-    operation = ocsvm[ocsvm.index('def svc_ocsvm_operation('):]
+    # Wave 4i: the door is the XNEIGHBORS member adapter (providers/python/xneighbors_public_door.mojo).
+    ocsvm = (ROOT / 'providers/python/xneighbors_public_door.mojo').read_text()
+    operation = ocsvm[ocsvm.index('def xn_ocsvm_public_operation('):]
     assert operation.count('oc_binding_unpack(model, args[0], context)') == 1
     assert operation.count('OcConnection(binding)') == 1
     unpack = (ROOT / 'bindings/svc_ocsvm_boundary_unpack.mojo').read_text()

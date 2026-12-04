@@ -9,9 +9,7 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_validate_unpack import classical_view
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from core.cast_in import CAST_KIND_SIGNED
-from providers.python.pcs_rng_pyapi_pack import pcs_seed
 from core.pcs_native_api import PCSFitPlan, pcs_options, pcs_feature_width
-from bindings.pcs_native_boundary_unpack import PCSConnection, pcs_seed_unpack, pcs_run_draw, pcs_run_query
 from bindings.pcs_native_boundary_pack import pcs_binding, pcs_array
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.family_common_pack import family_field
@@ -42,27 +40,6 @@ def _pcs_hash(source: PythonObject, degree: Int, name: String, context: PythonOb
     return result^
 
 
-def _pcs_fit(fields: PythonObject, settings: PythonObject, binding: PythonObject,
-             plan: PCSFitPlan, context: PythonObject) raises:
-    """Draw directly into public tables; no additional table copy or owner."""
-    var seed = pcs_seed(family_field(settings, "random_state"), context)
-    if plan.augmented > 0:
-        var connection = PCSConnection(binding)
-        connection.driver.require_draw()
-        var indices = pcs_array(plan.hash_shape(), "<i4", context)
-        var signs = pcs_array(plan.hash_shape(), "<i4", context)
-        var word = pcs_seed_unpack(seed)
-        var request = plan.draw(word, Int(py=classical_address(indices)), Int(py=classical_address(signs)))
-        try:
-            pcs_run_draw(connection, request)
-            lifecycle_admit_fields(fields)
-            py_setitem(fields, "indexHash_", indices)
-            py_setitem(fields, "bitHash_", signs)
-        finally:
-            _ = indices
-            _ = signs
-    else:
-        lifecycle_admit_fields(fields)
-        py_setitem(fields, "indexHash_", pcs_array(plan.hash_shape(), "<i4", context))
-        py_setitem(fields, "bitHash_", pcs_array(plan.hash_shape(), "<i4", context))
-    py_setitem(fields, "n_features_in_", PythonObject(plan.features))
+# `_pcs_fit` (the draw into public tables) deleted in wave 4i, lane typed-core-L4: PolynomialCountSketch.fit
+# is an adapter over the XNEIGHBORS member (providers/python/xneighbors_public_door.mojo `xn_pcs_public_fit`);
+# recoverable at the parent of the commit that removed it.

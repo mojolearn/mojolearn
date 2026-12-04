@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# One native call per public method (lane native-neighbors-20261024): LocalOutlierFactor, NearestCentroid and KNNImputer public methods
+# One native call per public method (lane native-neighbors-20261024): NearestCentroid public methods (LocalOutlierFactor and KNNImputer: providers/python/xneighbors_public_door.mojo)
 # (python/mojolearn/_expansion_neighbors.py).
 # Each `family_xn_loc_*` operation validates, prepares, runs the family's compiled
 # kernels and returns, with the former Python method's refusals, operations
@@ -21,10 +21,6 @@ from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_argument
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from neighbors.neighbors_local_run import ImpFitColumns
-from neighbors.knn_imputer_run import (
-    ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns,
-)
 from bindings.admitted_family_door import admit_family
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -51,15 +47,9 @@ from bindings.classical_labels_door import (
 )
 from bindings.labels_descriptor_boundary_door import labels_class_ratio_f64
 from bindings.nearest_centroid_provider_unpack import NcConnection
-from bindings.lof_provider_unpack import LofConnection
-from neighbors.lof_run import (
-    LofFitRequest, LofFitOutcome, LofQueryRequest, lof_fit_run, lof_fit_labels_run, lof_query_run,
-)
 from neighbors.neighbors_local_run import (
-    LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS,
     local_check_n_neighbors,
-    lof_refuse_metric, lof_refuse_metric_params, lof_check_contamination, lof_check_fit_rows,
-    lof_fit_neighbors, lof_refuse_fit_predict_novelty, lof_check_novelty,
+    lof_refuse_metric, lof_refuse_metric_params, lof_check_contamination,
     nc_refuse_metric, nc_check_label_rows, nc_check_classes, nc_check_priors_ndim, nc_check_priors_size,
     nc_check_variance, nc_refuse_decision_metric,
     imp_refuse_missing_values, imp_refuse_metric, imp_refuse_weights, imp_round_f32, imp_check_features,
@@ -251,192 +241,15 @@ def _lof_check(fields: PythonObject, context: PythonObject) raises:
     local_check_n_neighbors(Int(py=family_call(b.int, family_field(fields, "n_neighbors"))))
 
 
-# LocalOutlierFactor is UNPACK / RUN / PACK. UNPACK (`_lof_fit_unpack`,
-# `_lof_query_unpack`) reads every public value once into a typed request of
-# neighbors/lof_run.mojo and keeps the Python owners as pins. RUN is that
-# module (no Python import), entered once with the GIL released. PACK
-# publishes the arrays UNPACK allocated and turns the finite word into the
-# public refusal.
-
-
-struct _LofFitOperands(Movable):
-    # Boundary owners only: lifetime pins of the storage the request addresses.
-    var x: PythonObject
-    var distances: PythonObject
-    var densities: PythonObject
-    var scores: PythonObject
-    var request: LofFitRequest
-
-    def __init__(out self, x: PythonObject, distances: PythonObject, densities: PythonObject,
-                 scores: PythonObject, request: LofFitRequest):
-        self.x = x
-        self.distances = distances
-        self.densities = densities
-        self.scores = scores
-        self.request = request.copy()
-
-
-def _lof_fit_unpack(fields: PythonObject, source: PythonObject, context: PythonObject) raises -> _LofFitOperands:
-    """UNPACK of LocalOutlierFactor.fit: checked parameters, the rows and
-    the three result arrays."""
-    var b = _b()
-    _lof_check(fields, context)
-    var x = _f32(source, context)
-    var n = _rows(x)
-    var d = _cols(x)
-    lof_check_fit_rows(n, d)
-    var k = lof_fit_neighbors(Int(py=family_call(b.int, family_field(fields, "n_neighbors"))), n)
-    var unfused = _flag(context, "unfused_knn")
-    var contamination = family_field(fields, "contamination")
-    var auto = _eq(contamination, PythonObject("auto"))
-    var c = 0.0 if auto else Float64(py=family_call(b.float, contamination))
-    var request = LofFitRequest(Int(py=classical_address(x)), n, d, k, unfused, auto, c)
-    var dist = admitted_storage_native([n, k], "<f4", context, as_array=True)
-    var lrd = admitted_storage_native([n], "<f4", context, as_array=True)
-    var score = admitted_storage_native([n], "<f4", context, as_array=True)
-    request.distances = Int(py=classical_address(dist))
-    request.densities = Int(py=classical_address(lrd))
-    request.scores = Int(py=classical_address(score))
-    return _LofFitOperands(x, dist, lrd, score, request)
-
-
-def _lof_fit_pack(model: PythonObject, fields: PythonObject, call: _LofFitOperands,
-                  outcome: LofFitOutcome) raises:
-    """PACK of LocalOutlierFactor.fit: the finite refusal, else the fitted
-    fields in their published order."""
-    if outcome.status != 0:
-        admitted_finite_refuse(outcome.status, String(py_type(model).__name__))
-    py_setitem(fields, "_fit_X", call.x)
-    py_setitem(fields, "_fit_dist", call.distances)
-    py_setitem(fields, "_lrd", call.densities)
-    py_setitem(fields, "n_neighbors_", _i(call.request.neighbors))
-    py_setitem(fields, "n_features_in_", _i(call.request.features))
-    py_setitem(fields, "n_samples_fit_", _i(call.request.rows))
-    py_setitem(fields, "negative_outlier_factor_", call.scores)
-    py_setitem(fields, "offset_", PythonObject(outcome.offset))
-
-
-def _lof_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """LocalOutlierFactor.fit: UNPACK, one typed RUN with the GIL released, PACK."""
-    var fields = py_fields(model)
-    var call = _lof_fit_unpack(fields, args[1], context)
-    var connection = LofConnection(args[0])
-    var outcome = LofFitOutcome()
-    with GILReleased(Python()):
-        outcome = lof_fit_run(connection.driver, call.request)
-    _lof_fit_pack(model, fields, call, outcome)
-    _ = connection^
-    _ = call^  # the rows and result arrays outlive every kernel above
-
-
-def _lof_fit_predict(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
-    if _truth(family_field(fields, "novelty")):
-        lof_refuse_fit_predict_novelty()
-    var call = _lof_fit_unpack(fields, args[1], context)
-    var connection = LofConnection(args[0])
-    var rows = call.request.rows
-    var result = admitted_storage_native([rows], "<i8", context, as_array=True)
-    var result_address = Int(py=classical_address(result))
-    var outcome = LofFitOutcome()
-    with GILReleased(Python()):
-        outcome = lof_fit_run(connection.driver, call.request)
-        if outcome.status == 0:
-            lof_fit_labels_run(connection.driver, call.request.scores, rows, outcome.offset, result_address)
-    _lof_fit_pack(model, fields, call, outcome)
-    _ = connection^
-    _ = call^
-    return result
-
-
-def _lof_novelty(fields: PythonObject, what: String) raises:
-    lof_check_novelty(_truth(family_field(fields, "novelty")), what)
-
-
-struct _LofQueryOperands(Movable):
-    # Boundary owners only: lifetime pins of the storage the request addresses.
-    var query: PythonObject
-    var fit_x: PythonObject
-    var fit_distances: PythonObject
-    var fit_densities: PythonObject
-    var result: PythonObject
-    var request: LofQueryRequest
-
-    def __init__(out self, query: PythonObject, fit_x: PythonObject, fit_distances: PythonObject,
-                 fit_densities: PythonObject, result: PythonObject, request: LofQueryRequest):
-        self.query = query
-        self.fit_x = fit_x
-        self.fit_distances = fit_distances
-        self.fit_densities = fit_densities
-        self.result = result
-        self.request = request.copy()
-
-
-def _lof_query_unpack(fields: PythonObject, source: PythonObject, context: PythonObject,
-                      result_kind: Int) raises -> _LofQueryOperands:
-    """UNPACK of a LocalOutlierFactor query: the rows, the fitted arrays,
-    the negated offset (decisions and labels only) and the result array."""
-    var q = _f32(source, context)
-    var k = _int_word(family_field(fields, "n_neighbors_"))
-    var nf = _int_word(family_field(fields, "n_samples_fit_"))
-    var fit_x = family_field(fields, "_fit_X")
-    var nq = _rows(q)
-    var unfused = _flag(context, "unfused_knn")
-    var fit_dist = family_field(fields, "_fit_dist")
-    var fit_lrd = family_field(fields, "_lrd")
-    var shift = Float64(0)
-    if result_kind != LOF_RESULT_SCORES:
-        var offset = family_field(fields, "offset_")
-        if py_type(offset) is _b().float:
-            shift = -Float64(py=offset)
-        else:
-            # Scalar unpack preserves native integer/NumPy negation semantics
-            # (including unsigned wrap/refusal) before Float64 conversion.
-            var op = native_loaded_module("operator")
-            shift = Float64(py=family_call(_b().float, family_call(op.neg, offset)))
-    var request = LofQueryRequest(Int(py=classical_address(q)), Int(py=classical_address(fit_x)),
-        Int(py=classical_address(fit_dist)), Int(py=classical_address(fit_lrd)), nq, _rows(fit_x), _cols(q),
-        k, nf, unfused, result_kind, shift)
-    var result = admitted_storage_native([nq], "<i8" if result_kind == LOF_RESULT_LABELS else "<f4",
-                                         context, as_array=True)
-    request.dst = Int(py=classical_address(result))
-    return _LofQueryOperands(q, fit_x, fit_dist, fit_lrd, result, request)
-
-
-def _lof_query(binding: PythonObject, fields: PythonObject, source: PythonObject,
-               context: PythonObject, name: String, result_kind: Int) raises -> PythonObject:
-    """A LocalOutlierFactor query: UNPACK, one typed RUN with the GIL
-    released, PACK. result_kind is LOF_RESULT_SCORES, LOF_RESULT_DECISION or
-    LOF_RESULT_LABELS; private scores and decisions never cross Python."""
-    var call = _lof_query_unpack(fields, source, context, result_kind)
-    var connection = LofConnection(binding)
-    var status = 0
-    with GILReleased(Python()):
-        status = lof_query_run(connection.driver, call.request)
-    admitted_finite_refuse(status, name)
-    var result = call.result
-    _ = connection^
-    _ = call^  # the query rows and fitted arrays outlive every kernel above
-    return result
-
-
-def _lof_score_samples(binding: PythonObject, fields: PythonObject, source: PythonObject,
-                       context: PythonObject, name: String) raises -> PythonObject:
-    return _lof_query(binding, fields, source, context, name, LOF_RESULT_SCORES)
-
-
-def _lof_decision(model: PythonObject, args: PythonObject, context: PythonObject,
-                  predict: Bool = False) raises -> PythonObject:
-    var fields = py_fields(model)
-    _lof_novelty(fields, "decision_function")
-    return _lof_query(args[0], fields, args[1], context, String(py_type(model).__name__),
-                      LOF_RESULT_LABELS if predict else LOF_RESULT_DECISION)
-
-
-def _lof_predict(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
-    _lof_novelty(fields, "predict")
-    return _lof_decision(model, args, context, True)
+# LocalOutlierFactor's fit, fit_predict, score_samples, decision_function and
+# predict are adapters over the XNEIGHBORS member, kind 1
+# (providers/python/xneighbors_public_door.mojo `xn_local_public_operation`,
+# wave 4i, lane typed-core-L4). Deleted here: _LofFitOperands,
+# _lof_fit_unpack, _lof_fit_pack, _lof_fit, _lof_fit_predict, _lof_novelty,
+# _LofQueryOperands, _lof_query_unpack, _lof_query, _lof_score_samples,
+# _lof_decision, _lof_predict (same kernels: neighbors/lof_run.mojo, run by
+# core/xneighbors_member.mojo `_lof_fit` / `_lof_query`); recoverable at the
+# parent of the commit that removed them.
 
 
 # ------------------------------------------------------------ NearestCentroid
@@ -752,119 +565,37 @@ def _imp_missing(fields: PythonObject, count: Int) raises -> Tuple[Bool, Float64
     return (False, Float64(0.0))
 
 
-def _imp_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`KNNImputer.fit(X)`."""
-    # UNPACK
-    var b = _b()
-    var fields = py_fields(model)
-    _imp_check(fields, context)
-    var binding = args[0]
-    var source = _f32(args[1], context)
-    var n = _rows(source)
-    var d = _cols(source)
-    var missing = _imp_missing(fields, _size(source))
-    # The fitted rows: X, or a new Array with the missing number's cells as NaN.
-    var x = source
-    var masked_at = 0
-    if missing[0]:
-        x = _out(py_call(b.tuple, source.shape), "<f4", context)
-        masked_at = Int(py=classical_address(x))
-    # Whether the bound image's column-count-only entry writes no cell list.
-    var lean = False
-    var probe = py_call(b.getattr, xn_module(binding), PythonObject("x_neighbors_nc_fit_lean"), PythonObject(None))
-    if probe is not None:
-        lean = Int(py=family_call(b.int, family_call(probe))) != 0
-    var request = ImpFitRequest(Int(py=classical_address(source)), masked_at, n, d, missing[1], lean)
-    var connection = LofConnection(binding)
-    var columns = ImpFitColumns(List[Bool](), List[Int]())
-    # RUN
-    with GILReleased(Python()):
-        columns = imp_fit_run(connection.driver, request)
-    _ = source  # keep the Python object alive through the native call above
-    # PACK
-    var valid = Python.list()
-    var miss = Python.list()
-    for f in range(d):  # driver-loop: over the d feature columns (packing the fit's column masks)
-        _ = py_call(valid.append, PythonObject(columns.valid[f]))
-    for i in range(len(columns.missing)):  # driver-loop: over the columns missing at fit (packing)
-        _ = py_call(miss.append, _i(columns.missing[i]))
-    py_setitem(fields, "_valid", valid)
-    py_setitem(fields, "_miss_cols", miss)
-    py_setitem(fields, "_fit_X", x)
-    py_setitem(fields, "n_features_in_", _i(d))
+# KNNImputer's fit, transform and fit_transform are adapters over the
+# XNEIGHBORS member, kind 9 (providers/python/xneighbors_public_door.mojo,
+# section "KNNImputer", wave 4i, lane typed-core-L4). Deleted here: _imp_fit,
+# _imp_transform (same requests, run by core/xneighbors_member.mojo `_im_fit` /
+# `_im_transform`); recoverable at the parent of the commit that removed them.
 
 
-def _imp_transform(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`KNNImputer.transform(X)`."""
-    # UNPACK, with the refusals in the public method's order
-    var b = _b()
-    var fields = py_fields(model)
-    var binding = args[0]
-    var x = _f32(args[1], context)
-    var n = _rows(x)
-    var d = _cols(x)
-    var missing = _imp_missing(fields, _size(x))
-    imp_check_features(d, Int(py=family_field(fields, "n_features_in_")))
-    var fit_x = family_field(fields, "_fit_X")
-    var m = _rows(fit_x)
-    var k = _int_word(family_field(fields, "n_neighbors"))
-    local_check_n_neighbors(k)
-    var distance = _eq(family_field(fields, "weights"), PythonObject("distance"))
-    var uncompact = _flag(context, "uncompact_impute")
-    var valid = family_field(fields, "_valid")
-    var present = List[Bool]()
-    var true_word = PythonObject(True)
-    for f in range(d):  # driver-loop: over the d feature columns (the fit's column masks, read once)
-        # Perf (perf2-neighbors): fit stores exact bools; read those by
-        # identity instead of one Python `bool()` call per feature.
-        var item = valid[f]
-        present.append((item is true_word) if py_type(item) is b.bool else _truth(item))
-    var columns = imp_keep_plan(present)
-    var keep_empty = _truth(family_field(fields, "keep_empty_features"))
-    var miss = family_field(fields, "_miss_cols")
-    var indicator = List[Int]()
-    if _truth(family_field(fields, "add_indicator")) and _truth(miss) and n != 0:
-        for i in range(len(miss)):  # driver-loop: over the indicator columns (features missing at fit)
-            indicator.append(Int(py=miss[i]))
-    var result = _out(Python.tuple(n, imp_result_columns(d, keep_empty, columns, len(indicator))), "<f4", context)
-    var request = ImpTransformRequest(Int(py=classical_address(x)), Int(py=classical_address(fit_x)),
-                                      Int(py=classical_address(result)), n, m, d, k, distance, missing[0],
-                                      missing[1], uncompact, keep_empty)
-    var connection = LofConnection(binding)
-    # RUN
-    with GILReleased(Python()):
-        imp_transform_run(connection.driver, request, columns, indicator)
-    _ = x  # keep the Python object alive through the native call above
-    _ = fit_x  # keep the Python object alive through the native call above
-    _ = result  # keep the Python object alive through the native call above
-    # PACK
-    return result
 
 
 # ------------------------------------------------------------------ door
 
 
-def _neighbors_local_operation(model: PythonObject, operation: String, var args: PythonObject,
-                              context: PythonObject) raises -> PythonObject:
+def neighbors_local_admit(model: PythonObject, operation: String, mut args: PythonObject,
+                          context: PythonObject) raises -> PythonObject:
+    """The door's admissions ahead of every operation, in its order: NumPy,
+    the fitted and parameter state (`_admit_local_state`), each dense data
+    argument, then the binding (`xn_admit_arguments`, which replaces `args`).
+    Returns NearestCentroid's admitted label list (None otherwise). Shared with
+    the LocalOutlierFactor adapters (providers/python/xneighbors_public_door.mojo)."""
     classical_connect_numpy(context)
     var labels = _admit_local_state(model, context, operation.endswith("_fit") or "_fit_" in operation)
     for i in range(1, len(args)):  # small-loop(public data arguments, before native preparation)
         if host_sparse_format(args[i]).byte_length() == 0:
             classical_admit_value(args[i], context)
     args = xn_admit_arguments(args, context)
-    if operation == "family_xn_loc_lof_fit":
-        _lof_fit(model, args, context)
-        return model
-    if operation == "family_xn_loc_lof_fit_predict":
-        return _lof_fit_predict(model, args, context)
-    if operation == "family_xn_loc_lof_score_samples":
-        var fields = py_fields(model)
-        _lof_novelty(fields, "score_samples")
-        return _lof_score_samples(args[0], fields, args[1], context, String(py_type(model).__name__))
-    if operation == "family_xn_loc_lof_decision_function":
-        return _lof_decision(model, args, context)
-    if operation == "family_xn_loc_lof_predict":
-        return _lof_predict(model, args, context)
+    return labels
+
+
+def _neighbors_local_operation(model: PythonObject, operation: String, var args: PythonObject,
+                              context: PythonObject) raises -> PythonObject:
+    var labels = neighbors_local_admit(model, operation, args, context)
     if operation == "family_xn_loc_nc_fit":
         _nc_fit(model, args, context)
         return model
@@ -878,14 +609,6 @@ def _neighbors_local_operation(model: PythonObject, operation: String, var args:
         return _nc_predict_log_proba(model, args, context)
     if operation == "family_xn_loc_nc_score":
         return _nc_score(model, args, context, labels)
-    if operation == "family_xn_loc_imp_fit":
-        _imp_fit(model, args, context)
-        return model
-    if operation == "family_xn_loc_imp_transform":
-        return _imp_transform(model, args, context)
-    if operation == "family_xn_loc_imp_fit_transform":
-        _imp_fit(model, args, context)
-        return _imp_transform(model, args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)
 
 

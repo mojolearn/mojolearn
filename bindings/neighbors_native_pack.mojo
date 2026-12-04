@@ -7,10 +7,8 @@
 from std.python import PythonObject
 from bindings.py_balanced import py_type, py_setitem
 from bindings.classical_arrays_door import classical_address
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
-from core.pcs_native_api import PCSFitPlan, pcs_options, pcs_feature_width
-from bindings.pcs_native_boundary_unpack import PCSConnection, pcs_seed_unpack, pcs_run_draw, pcs_run_query
-from bindings.pcs_native_boundary_pack import pcs_binding, pcs_output
+from core.pcs_native_api import PCSFitPlan, pcs_options
+from bindings.pcs_native_boundary_pack import pcs_binding
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from providers.python.pcs_public_lifecycle_pyapi_unpack import pcs_public_begin
 from providers.python.pcs_public_lifecycle_pyapi_pack import pcs_feature_names
@@ -20,7 +18,7 @@ from providers.python.radius_public_lifecycle_pyapi_door import radius_fit, radi
 from bindings.neighbors_knn_native_door import neighbors_knn_operation, knn_release
 from bindings.neighbors_local_native_door import neighbors_local_operation
 from bindings.neighbors_semi_native_door import neighbors_semi_operation, schi2_public_weights, schi2_public_set_weights
-from providers.python.xneighbors_public_door import xn_sampler_public_operation
+from providers.python.xneighbors_public_door import xn_sampler_public_operation, xn_local_public_operation
 from providers.python.neighbors_feature_names_pyapi_door import neighbors_feature_names
 from bindings.neighbors_graph_native_door import neighbors_graph_operation
 from bindings.neighbors_ann_native_door import neighbors_ann_operation
@@ -29,39 +27,17 @@ from bindings.neighbors_spatial_native_door import neighbors_spatial_operation
 from bindings.radius_estimators_door import radius_estimators_operation
 
 
-from bindings.neighbors_native_unpack import (
-    _pcs_fit,
-    _pcs_hash,
-    _pcs_int,
-    _pcs_real,
-)
+from bindings.neighbors_native_unpack import _pcs_int, _pcs_real
+from providers.python.xneighbors_public_door import xn_pcs_public_fit, xn_pcs_public_transform
 
 
-def _pcs_transform(settings: PythonObject, binding: PythonObject, x: ArrayMetadata,
-                   plan: PCSFitPlan, gamma: Float64, coef0: Float64,
-                   context: PythonObject) raises -> PythonObject:
-    """Capture mutable public hashes anew; RUN sees only pinned addresses."""
-    pcs_feature_width(x.source.cols, _pcs_int(family_field(settings, "n_features_in_"), "n_features_in_"))
-    var index_pin = ArrayPin()
-    var bit_pin = ArrayPin()
-    var index_hash = _pcs_hash(family_field(settings, "indexHash_"), plan.options.degree, "indexHash_", context, index_pin)
-    var bit_hash = _pcs_hash(family_field(settings, "bitHash_"), plan.options.degree, "bitHash_", context, bit_pin)
-    plan.admit_hash_widths(index_hash.source.cols, bit_hash.source.cols)
-    var dst = pcs_output(plan.output_shape(x.source.rows), context)
-    # TOMBSTONE: MOJOLEARN_XN_OLD_ITEMS (unmeasured old-path arm; the tiled / resident / fused forms are the only forms) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 3758b6481a.
-    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XN_OLD_ITEMS.patch
-    var request = plan.query(x.source.addr, index_hash.source.addr, bit_hash.source.addr,
-        Int(py=classical_address(dst)), x.source.rows, gamma, coef0)
-    try:
-        pcs_run_query(binding, request)
-    finally:
-        _ = dst
-        _ = index_hash
-        _ = bit_hash
-        _ = index_pin^  # the door's pins hold both hash tables through RUN
-        _ = bit_pin^
-        _ = x
-    return dst
+# PolynomialCountSketch's fit and transform are adapters over the XNEIGHBORS
+# member, kind 4 (providers/python/xneighbors_public_door.mojo
+# `xn_pcs_public_fit` / `xn_pcs_public_transform`, wave 4i, lane
+# typed-core-L4). Deleted: this file's `_pcs_transform` and
+# bindings/neighbors_native_unpack.mojo `_pcs_fit` (same draw and query
+# requests, run by core/xneighbors_member.mojo `_pc_fit` / `_pc_transform`);
+# recoverable at the parent of the commit that removed them.
 
 
 def _pcs_operation(model: PythonObject, operation: String, args: PythonObject,
@@ -78,7 +54,8 @@ def _pcs_operation(model: PythonObject, operation: String, args: PythonObject,
         var coef0 = _pcs_real(settings["coef0"], "coef0")
         var plan = PCSFitPlan(options, public.x.source.cols, coef0)
         if public.call.fitting:
-            _pcs_fit(fields, settings, binding, plan, context)
+            xn_pcs_public_fit(model, fields, settings, binding, plan, coef0, public.x.source.addr,
+                public.x.source.rows, context)
             lifecycle_admit_fields(fields)
             py_setitem(settings, "n_features_in_", fields["n_features_in_"])
             py_setitem(settings, "indexHash_", fields["indexHash_"])
@@ -87,7 +64,8 @@ def _pcs_operation(model: PythonObject, operation: String, args: PythonObject,
             result = model
         else:
             var gamma = _pcs_real(settings["gamma"], "gamma")
-            result = _pcs_transform(settings, binding, public.x, plan, gamma, coef0, context)
+            result = xn_pcs_public_transform(model, fields, settings, binding, plan, coef0, public.x.source.addr,
+                public.x.source.rows, public.x.source.cols, gamma, context)
     except error:
         var refused = neighbors_public_refusal(error, public.call, model)
         raise refused^
@@ -120,6 +98,9 @@ def neighbors_operation(model: PythonObject, operation: String, args: PythonObje
         return _pcs_operation(model, operation, args, context)
     if operation.startswith("family_xn_knn_"):
         return neighbors_knn_operation(model, operation, args, context)
+    # LocalOutlierFactor, KNNImputer: adapters over the XNEIGHBORS member (wave 4i, lane typed-core-L4).
+    if operation.startswith("family_xn_loc_lof_") or operation.startswith("family_xn_loc_imp_"):
+        return xn_local_public_operation(model, operation, args, context)
     if operation.startswith("family_xn_loc_"):
         return neighbors_local_operation(model, operation, args, context)
     # AdditiveChi2Sampler, SkewedChi2Sampler: adapters over the XNEIGHBORS member (wave 4b, lane typed-core-L4).
