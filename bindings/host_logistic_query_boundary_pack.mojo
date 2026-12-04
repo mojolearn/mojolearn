@@ -11,6 +11,7 @@ from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.host_logistic_native_door import host_logistic_classes, host_logistic_inference
 from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.py_balanced import py_item
+from bindings.host_logistic_run import host_infer_method, host_infer_check_mode
 
 
 def host_logistic_operation(model: PythonObject, fields: PythonObject, operation: String,
@@ -33,19 +34,8 @@ def host_logistic_operation(model: PythonObject, fields: PythonObject, operation
         host_inference_scalar(py_item(fields, nk[].k_n_features_in_), context)
     if py_contains(fields, nk[].k_fit_intercept):
         host_inference_scalar(py_item(fields, nk[].k_fit_intercept), context, True)
-    var method = String("inverse_transform") if operation == "host_infer_inverse_transform" else (String("transform") if operation == "host_infer_transform" else String("predict"))
-    if operation == "host_infer_decision_function":
-        method = "decision_function"
-    elif operation == "host_infer_predict_proba":
-        method = "predict_proba"
-    elif operation == "host_infer_predict_log_proba":
-        method = "predict_log_proba"
-    elif operation == "host_infer_score_samples":
-        method = "score_samples"
-    elif operation == "host_infer_score":
-        method = "score"
-    classical_require_fitted(model, False, method, error_context)
+    classical_require_fitted(model, False, host_infer_method(operation), error_context)  # RUN word
     var mode = py_get(fields, nk[].k_numeric_mode)
-    if mode is not None and (py_type(mode) is not bt[].t_str or String(mode) != "identical"):
-        raise Error("explicit host models run identical mode only")
+    var present = mode is not None
+    host_infer_check_mode(present, present and py_type(mode) is bt[].t_str and String(mode) == "identical")  # RUN
     return host_logistic_inference(model, fields, labels, operation, source, context, public)

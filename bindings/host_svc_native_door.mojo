@@ -4,6 +4,7 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
+from bindings.host_logistic_run import host_infer_check_mode
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_TYPE, ERR_DEFAULT_RAW
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.classical_attributes_door import classical_check_layout, classical_getattribute, classical_connect_numpy
@@ -348,8 +349,8 @@ def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
         # ownership does not freeze their contents: recheck mutable mode at the
         # original position, while reusing the admitted immutable string type.
         var mode = py_get(fields, nk[].k_numeric_mode)
-        if mode is not None and (py_type(mode) is not string_type or String(mode) != "identical"):
-            raise Error("explicit host models run identical mode only")
+        var present = mode is not None
+        host_infer_check_mode(present, present and py_type(mode) is string_type and String(mode) == "identical")  # RUN
         var dual = _kernel_buffer(py_item(fields, nk[].k_dual_coef_) if pairs is None else py_item(pairs[i], nk[].k_dual), count, "<f4", context)
         var support = _svr_matrix(py_item(fields, nk[].k_support_vectors_) if pairs is None else py_item(pairs[i], nk[].k_sv), count, features, context)
         _ = py_call(_kernel_entry("svc_dual_gemv", context), classical_address(dual), classical_address(support),
