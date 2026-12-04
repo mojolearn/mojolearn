@@ -29,6 +29,7 @@ from bindings.prep_labels_prog_run import (
 )
 from x_prep.label_fast import IDN_LABEL
 from checks.native_tests.prep_enc_host import enc_host_run
+from checks.native_tests.prep_labels_host import word64, label_fit
 from checks.native_tests.prep_cls_host import arena_words, arena_codes
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from std.testing import TestSuite
@@ -47,30 +48,6 @@ def raw_words(path: String, count: Int) raises -> List[Float32]:
     for i in range(count):  # small-loop(fixture: the raw label words)
         out[i] = bitcast[DType.float32](words[i])
     return out^
-
-
-def word64(arena: List[Float32], at: Int) -> UInt64:
-    return UInt64(bitcast[DType.uint32](arena[at])) | (UInt64(bitcast[DType.uint32](arena[at + 1])) << UInt64(32))
-
-
-def label_fit(words: List[Float32], kind: Int, n: Int, nw: Int) raises -> List[Float32]:
-    """`_label_fit_device`: the presence route, else the sort; the sorted distinct float32 class words."""
-    var owners = List[List[Float32]]()
-    owners.append(words.copy())
-    comptime if IDN_LABEL:
-        var prog = EncProgram(False)
-        var plan = lab_fit_stage(prog, LabelWords(kind, n, nw, 0), True, False, False)
-        var arena = enc_host_run(prog, owners)
-        if bitcast[DType.int32](arena[plan.bad]) == 0:
-            var K = Int(arena[plan.k])
-            require(K > 0 and not isnan(arena[plan.u + K - 1]), "the presence fit found no class")
-            return arena_words(arena, plan.u, K)
-    var prog = EncProgram(False)
-    var plan = lab_fit_stage(prog, LabelWords(kind, n, nw, 0), False, False, False)
-    var arena = enc_host_run(prog, owners)
-    var K = Int(arena[plan.k])
-    require(K > 0 and not isnan(arena[plan.u + K - 1]), "a label has no exact float32 word")
-    return arena_words(arena, plan.u, K)
 
 
 def check_classes(got: List[Float32], tag: String, label: String) raises:

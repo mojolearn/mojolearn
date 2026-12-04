@@ -186,3 +186,5 @@ mojolearn.lowbit.unpack	python/mojolearn/tests/test_lowbit_weights.py	pack then 
 mojolearn.lowbit.materialize	python/mojolearn/tests/test_lowbit_weights.py;checks/native_tests/oracle_lowbit.mojo	the exact float32 widening of the packed words (materialize_one's fixture)
 mojolearn.lowbit.format_of	python/mojolearn/tests/test_lowbit_weights.py	names the format a dict was packed with
 mojolearn.lowbit.is_packed	python/mojolearn/tests/test_lowbit_weights.py	true for a packed weight and false for a plain array
+mojolearn.kernel_methods	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.svm	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own

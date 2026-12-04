@@ -41,7 +41,7 @@ from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_classify_prog_door import cls_selection, cls_image_plan, f32_array, f32_input
 from bindings.prep_classify_common_door import (
     cls_requested_mode, cls_mode, cls_entry, cls_float, idn_fam, idn_int, float_list, check_priors,
-    gnb_refuse, is_real, IDN_CLASS_ONEPASS, IDN_NB_ONEPASS,
+    gnb_refuse, nb_alpha, IDN_CLASS_ONEPASS, IDN_NB_ONEPASS,
 )
 from bindings.x_prep_native_owner_run import xprep_r3
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
@@ -118,9 +118,7 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
     mode its fit runs in, the parameter words."""
     var nk = prep_keys()
     var name = _kind_name(kind)
-    var alpha = py_item(fields, nk[].k_alpha)
-    if not is_real(alpha, context) or not (cls_float(alpha) > 0):
-        raise Error("NotImplementedError: mojolearn: " + name + " needs alpha > 0 (alpha = 0 makes log(0) terms)")
+    var alpha = nb_alpha(fields, name, context)
     var priors = List[Float64]()
     var given = py_get(fields, nk[].k_class_prior)
     if given is not None:
@@ -149,7 +147,7 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
                     mins.append(Float64(Int(listed[j])))
     var words = List[Float64](length=NB_DISCRETE_PARAM_HEAD + len(priors) + len(mins), fill=0.0)
     words[0] = Float64(kind)
-    words[1] = cls_float(alpha)
+    words[1] = alpha
     words[2] = 1.0
     words[3] = 1.0 if xprep_r3("work") else 0.0
     words[4] = Float64(len(priors))

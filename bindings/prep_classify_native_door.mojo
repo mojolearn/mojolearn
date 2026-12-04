@@ -56,7 +56,7 @@ from bindings.prep_classify_common_door import (
     XIn, CsrIn, PartialCodes, cls_builtins, cls_name, cls_repr, cls_str, cls_kind, cls_mode, cls_requested_mode, cls_entry,
     cls_vendor_used, cls_numeric_mode_used,
     idn_int, classical_shared, check_fitted, check_width, cls_x2d, is_sparse, csr_input, csr_dense_x,
-    float_list, given_priors, is_real, cls_float, cls_da_mode,
+    float_list, given_priors, cls_float, cls_da_mode, nb_alpha,
     da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
     nb_onepass, encode_y, partial_codes, partial_labels, own_partial_labels, partial_refuse,
     IDN_NB_CSR, idn_fam, IDN_CLASS_ONEPASS, gnb_refuse,
@@ -573,10 +573,7 @@ struct Counts(Copyable, Movable):
 
 
 def _check_alpha(model: PythonObject, fields: PythonObject, context: PythonObject) raises:
-    var nk = prep_keys()
-    var alpha = py_item(fields, nk[].k_alpha)
-    if not is_real(alpha, context) or not (cls_float(alpha) > 0):
-        raise Error("NotImplementedError: mojolearn: " + cls_name(model) + " needs alpha > 0 (alpha = 0 makes log(0) terms)")
+    _ = nb_alpha(fields, cls_name(model), context)
 
 
 struct DnbPrior(Movable):
@@ -722,7 +719,7 @@ def _params(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind: St
     var d = c.d
     var norm = kind == "cnb" and Bool(py=py_item(fields, nk[].k_norm))
     var o = cls_dnb_params(pr.program, _kind_word(kind), ClsCounts(c.n, d, K, c.st, c.cnt, c.fc, c.clp),
-                           cls_float(py_item(fields, nk[].k_alpha)), norm)
+                           nb_alpha(fields, cls_name(model), context), norm)
     var flp = o.flp
     var w = o.w
     var bias = o.bias
@@ -924,7 +921,7 @@ def _cat_fit_programs(model: PythonObject, fields: PythonObject, arr: XIn, pc: P
         if prev_cmax > 0:
             _prev_block(fields, "_cc", table_words, table_owners, context)
     var q = ClsProg(model)
-    var t = cls_cat_table_program(q.program, n, d, K, labels, ncat, cmax, cls_float(py_item(fields, nk[].k_alpha)),
+    var t = cls_cat_table_program(q.program, n, d, K, labels, ncat, cmax, nb_alpha(fields, cls_name(model), context),
                                   weighted, merge, prev_cmax, table_words[0] if len(table_words) > 0 else 0)
     q.own(arr.value)
     own_partial_labels(q, pc)

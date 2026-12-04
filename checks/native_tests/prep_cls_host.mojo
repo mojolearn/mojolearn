@@ -154,12 +154,12 @@ struct NbModel(Movable):
 
 
 def gnb_fit(x: List[Float32], codes: List[Int32], weights: List[Float32], n: Int, d: Int, K: Int,
-            priors: List[Float64]) raises -> NbModel:
-    """GaussianNB.fit as core/naive_bayes_member.mojo `_fit_gaussian` builds it (var_smoothing 1e-9; `weights`
-    empty: unweighted; records X, the codes, the weights)."""
+            priors: List[Float64], var_smoothing: Float64 = 1e-9) raises -> NbModel:
+    """GaussianNB.fit as core/naive_bayes_member.mojo `_fit_gaussian` builds it (`weights` empty: unweighted;
+    records X, the codes, the weights)."""
     var weighted = len(weights) > 0
     var program = ClsProgram(False)
-    var o = cls_gnb_fit_program(program, n, d, K, weighted, 1e-9, len(priors) > 0, priors,
+    var o = cls_gnb_fit_program(program, n, d, K, weighted, var_smoothing, len(priors) > 0, priors,
         IDN_CLASS_ONEPASS)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
