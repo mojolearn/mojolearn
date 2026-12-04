@@ -25,7 +25,8 @@ MEMBER_OP_NEW parameters (Float64 words, 9):
   [0] kind: 0 PCA, 1 TruncatedSVD
   [1] n_components: -1 None (min(n_samples, n_features)), else the count
   [2] keep mode (PCA): 0 the count in [1], 1 a fraction in (0, 1) ([3]), 2 'mle'
-  [3] the fraction (keep mode 1)
+  [3] the fraction (keep mode 1); TruncatedSVD: 1 = [7] is n_iter as given (a negative count passed to the
+      driver as given, never 'auto'; lane typed-core-L5, wave 4g), 0 = [7] < 0 is 'auto' (every existing caller)
   [4] solver: 0 covariance ('auto', 'covariance_eigh', 'jacobi'), 1 'full', 2 'randomized', 3 'auto' named
       (lane typed-core-L5, wave 4d: a dense X fits it as 0; a CSR X takes the sparse rule's 'auto',
       `pca_csr_plan`); every existing caller sends 0 for 'auto'
@@ -841,12 +842,14 @@ def _fit_tsvd_csr(slot: _Slot, call: _Call) raises:
     slot[].singular = List[Float32](length=nc, fill=0.0)
     var noise = List[Float64](length=1, fill=0.0)
     var iterations = Int(slot[].words[7])
+    # word [3] = 1: n_iter as given (the public door's count, a negative one included); 0: < 0 is 'auto'
+    var literal = slot[].words[3] != 0.0
     # the door's request_block(center=False, mean=0, projection, noise)
     var block = _csr_block(call, False, 0, projection, Int(noise.unsafe_ptr()))
     var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
         Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), rows, cols, nc,
-        Int(slot[].words[6]), max(iterations, 0), iterations < 0, Int(slot[].words[8]), True, TSVD_CSR_FIT,
-        PCAFoldStore())
+        Int(slot[].words[6]), iterations if literal else max(iterations, 0), not literal and iterations < 0,
+        Int(slot[].words[8]), True, TSVD_CSR_FIT, PCAFoldStore())
     var result = TSVDNativeDriver(call[].route.second.call).fit(request)
     # audit-9: the densified fit this route replaces refused a non-finite sparse X in admit_x's plain words
     if result.finite != 0:
@@ -941,9 +944,11 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
     if Int(slot[].words[4]) == 2:
         tsvd_randomized_refuse(route.has_second and (flags & DECOMP_ROUTE_RANDOMIZED) != 0)  # RUN, as the door
         var iterations = Int(slot[].words[7])
+        # word [3] = 1: n_iter as given (the public door's count, a negative one included); 0: < 0 is 'auto'
+        var literal = slot[].words[3] != 0.0
         request.oversamples = Int(slot[].words[6])
-        request.iterations = max(iterations, 0)
-        request.auto_iterations = iterations < 0
+        request.iterations = iterations if literal else max(iterations, 0)
+        request.auto_iterations = not literal and iterations < 0
         request.seed = Int(slot[].words[8])
         request.route = TSVD_RANDOMIZED
         var result = TSVDNativeDriver(route.second.call).fit(request)

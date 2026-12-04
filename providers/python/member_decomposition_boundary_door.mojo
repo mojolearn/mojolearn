@@ -1057,8 +1057,8 @@ def _tsvd_public_plan(model: PythonObject, held: DecompRoute, provider: PythonOb
 def _tsvd_random_words(fields: PythonObject, context: PythonObject, mut words: List[Float64]) raises:
     """The old door's randomized options (`_randomized` / `_csr_fit`), in its order and words:
     power_iteration_normalizer, n_iter ('auto': -1), n_oversamples, random_state's type, the seed's low 32 bits.
-    A negative n_iter is passed as 0 iterations (the member's -1 is 'auto'; the drivers run no power iteration
-    for a count below 1, so the value is the old door's)."""
+    A given n_iter goes to the driver as given, a negative one included (word [3] = 1: the member reads word [7]
+    literally), as the old door's request did; 'auto' is word [7] = -1 with word [3] = 0."""
     var nk = tsvd_keys()
     var b = builtin_types()
     var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
@@ -1076,7 +1076,8 @@ def _tsvd_random_words(fields: PythonObject, context: PythonObject, mut words: L
     # The Philox seed is taken mod 2^32, with Python integer semantics.
     var word = py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
     words[6] = Float64(oversamples)
-    words[7] = -1.0 if auto else Float64(max(iterations, 0))
+    words[3] = 0.0 if auto else 1.0
+    words[7] = -1.0 if auto else Float64(iterations)
     words[8] = Float64(Int(py=word))
 
 
