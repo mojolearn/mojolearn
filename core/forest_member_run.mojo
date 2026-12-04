@@ -181,6 +181,12 @@ comptime FM_HEAD = 13
 #: the out-of-bag output blocks, exported by name only
 comptime FM_BLOCK_OOB = MEMBER_BLOCK_FAMILY + 5
 comptime FM_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 6
+#: THE FIT LOOP WORDS (lane typed-core-L3, wave 4c): a FIT whose `call.flags` has `FM_FLAG_FIT_LOOP` passes the
+#: image the two `fit_loop_` words (XF_W_LOOP: iterations, ns) the estimator's own fit door asks
+#: (`_rf_fit_arrays` / `_et_fit_arrays`); exported by name as FM_BLOCK_FIT_LOOP, float64 1 x 2 ([-1, -1]: not
+#: asked, or an imported state). Family-local flag; off, a fit asks nothing (every older caller).
+comptime FM_FLAG_FIT_LOOP = 1048576
+comptime FM_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 7
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -234,6 +240,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: FIT NOTICES (core/member_notices.mojo): the RF layout's notice mask of
     #: the last fit (the third metadata word); empty after an import.
     var notices: List[Float64]
+    #: the fit loop words of the last fit (FM_BLOCK_FIT_LOOP), [-1, -1] when not asked
+    var fit_loop: List[Float64]
     #: the image the snapshot lives in, and the predict route words
     var key: EntryRef
     var route: Int
@@ -288,6 +296,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.oob_rows = 0
         self.oob_cols = 0
         self.notices = List[Float64]()
+        self.fit_loop = [-1.0, -1.0]
         self.key = entry_ref_unresolved()
         self.route = FOREST_ROUTE_SEQUENTIAL
         self.labels = False
@@ -379,6 +388,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         slot[].fitted = False
         slot[].imp = List[Float32]()
         _clear_oob(slot)
+        slot[].fit_loop = [-1.0, -1.0]
         slot[].snapshot = 0
         slot[].prepared = 0
         slot[].caps = -1
@@ -416,6 +426,7 @@ def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
             slot[].imp = List[Float32]()
             _clear_oob(slot)
             slot[].notices = List[Float64]()
+            slot[].fit_loop = [-1.0, -1.0]
             store[].free.append(index)
         return address
     finally:
@@ -1036,10 +1047,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var w_max = 0.0
     if weighted and not slot[].classifier and not slot[].et:
         w_max = _largest_rows(call[].weights.data, fold.index, rows) if w_dev else _largest(w_addr, rows)
+    # THE FIT LOOP WORDS (FM_FLAG_FIT_LOOP): the image writes them here, as into the door's frame words.
+    var loop_words = List[Int](length=2, fill=-1)
+    var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
                         oob=Int(oob_out.unsafe_ptr()) if slot[].oob else 0,
                         score=Int(oob_score.unsafe_ptr()) if slot[].oob else 0,
-                        importance=Int(imp.unsafe_ptr()) if slot[].importances else 0, weight_max=w_max)
+                        importance=Int(imp.unsafe_ptr()) if slot[].importances else 0, weight_max=w_max,
+                        loop=Int(loop_words.unsafe_ptr()) if asks_loop else 0)
     var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
     config.criterion = slot[].criterion
     config.features.form = slot[].form
@@ -1061,6 +1076,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         handle = forest_fit_core(key, slot[].classifier, not column_major, request, device_scan)
     _ = len(codes)
     _ = len(x_cols)
+    _ = len(loop_words)  # written through its address by the fit above
     _ = len(x_fold)
     _ = len(y_fold)
     _ = len(t_fold)
@@ -1092,6 +1108,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         xf_export_release(key, handle)
     if slot[].importances:
         slot[].imp = imp^
+    slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     if slot[].oob:
         slot[].oob_out = oob_out^
         slot[].oob_score = oob_score^
@@ -1270,6 +1287,8 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].oob_out.unsafe_ptr()), slot[].oob_rows, slot[].oob_cols, MEMBER_F64)
     elif block == FM_BLOCK_OOB_SCORE:
         call[].dst = MemberMatrix(Int(slot[].oob_score.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == FM_BLOCK_FIT_LOOP:
+        call[].dst = MemberMatrix(Int(slot[].fit_loop.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block
@@ -1305,6 +1324,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         # an imported state has no out-of-bag outputs.
         slot[].imp = List[Float32]()
         _clear_oob(slot)
+        slot[].fit_loop = [-1.0, -1.0]
         slot[].offsets = _copy_i32(call[].x, estimator)
     elif block == MEMBER_BLOCK_FAMILY + 1:
         slot[].colid = _copy_i32(call[].x, estimator)
