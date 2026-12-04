@@ -60,7 +60,7 @@ def connect(training):
     metadata_bindings = {}
     # neural_primitives_api_v1: the host layer doors' typed table (lane typed-core-L8 wave 4e; both images export it)
     entries = ("optimizer_native_api_v1", "neural_primitives_api_v1", "training_numeric_mode",
-               "linear_forward_dev", "linear_backward_dev", "embedding_forward", "embedding_backward", "ce_loss", "ce_loss_dev",
+               "linear_forward_dev", "linear_backward_dev", "ce_loss", "ce_loss_dev",
                "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train", "mlp_sessions_rows", "mlp_sessions",
                "residual_dropout", "residual_dropout_backward") + _DEVICE_LAYER_ENTRIES
     optional_entries = ("linear_forward_dev", "linear_backward_dev", "ce_loss_dev", "chunked_lm_head_v2_loss",
