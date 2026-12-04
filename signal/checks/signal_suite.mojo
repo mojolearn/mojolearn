@@ -32,7 +32,7 @@ On the GPU build every filter also runs through the device column and its words 
     change points: CUSUM of a step is exact; PELT finds the two steps of a noiseless signal; every BOCPD column sums
         to 1; lgamma at 1/2, 1 and 10
 """
-from std.math import cos, sin, pow
+from std.math import cos, sin, pow, floor
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
 from signal.sig_math import sinpi64, cospi64, bessel_i0_64, PI64
@@ -174,8 +174,12 @@ def check_sinpi_cospi() raises:
     require(sinpi64(Float64(-1.5)) == Float64(1) and cospi64(Float64(1)) == Float64(-1), "sinpi(-3/2), cospi(1)")
     for i in range(-200, 201):
         var x = Float64(i) * 0.0371
-        _close64(sinpi64(x), sin(PI64 * x), 2e-15, "sinpi64(" + String(x) + ")")
-        _close64(cospi64(x), cos(PI64 * x), 2e-15, "cospi64(" + String(x) + ")")
+        # The reference reduces x by whole periods first (exact: x - 2k is representable for |x| < 8): sin(PI64 * x)
+        # at |x| ~ 7 carries PI64 * x's own rounding (~2.5e-15), more than the tolerance (cospi64(-7.3829) was off
+        # the unreduced reference by 2.3e-15 and within one ulp of the reduced one).
+        var r = x - Float64(2) * floor(x * Float64(0.5) + Float64(0.5))
+        _close64(sinpi64(x), sin(PI64 * r), 2e-15, "sinpi64(" + String(x) + ")")
+        _close64(cospi64(x), cos(PI64 * r), 2e-15, "cospi64(" + String(x) + ")")
 
 
 def check_bessel_i0() raises:
@@ -237,7 +241,9 @@ def check_firwin() raises:
     var sh = Float64(0)
     for i in range(31):
         sh += hp[i]
-    _close64(sh, Float64(0), 1e-13, "firwin highpass DC gain")
+    # scipy.signal.firwin(31, 0.3, pass_zero=False): the windowed band sums do not cancel at DC; scaled to unit gain
+    # at Nyquist the DC gain is -0.0016425422411250833 (float64 closed form of scipy's algorithm), not 0
+    _close64(sh, -0.0016425422411250833, 1e-13, "firwin highpass DC gain")
     var raised = False
     try:
         _ = firwin_design(30, cut, _spec(WIN_HAMMING), False, True)
