@@ -1744,8 +1744,9 @@ LANE_REVISIONS = {
     "fn-statespace-kf": "statespace-sqrt-filter-1",
     "fn-statespace-nl": "statespace-sqrt-filter-1",
     "fn-statespace-uc": "statespace-sqrt-filter-1",
-    # lane astro-precision (2026-12-03): geodetic -> local from angle differences, ENU -> geodetic corrected
-    "fn-astro-frames": "astro-precision-local-differences-1",
+    # lane oracle-framework (2026-12-04): the Earth rotation angle keeps the half turn of a half-whole jd_day
+    # (before: lane astro-precision, geodetic -> local from angle differences, ENU -> geodetic corrected)
+    "fn-astro-frames": "oracle-era-half-day-1",
     # lane untangle-loads-2 (2026-12-02): the class-weight cells (device and HostLogisticRegression)
     "logistic": "class-weight-cells-1",
     # lane nf-neural-ops (2026-12-01): the graph layers' spmm, degree and norm bodies shared with
@@ -2188,7 +2189,11 @@ NON_SIZE_REVISIONS = {
     "fn-statespace-uc": ("2026-12-04 (lane fix-statespace-sqrt, orchestrator): the structural smoother's filter and "
                          "RTS pass carry the Cholesky factor (square-root form, statespace/kalman.mojo) from the 1e6 "
                          "approximate diffuse start; the smoothed states and covariances move"),
-    "fn-astro-frames": ("2026-12-03 (lane astro-precision): geodetic2enu / geodetic2ned are formed from the angle and "
+    "fn-astro-frames": ("2026-12-04 (lane oracle-framework): earth_rotation_angle adds the half turn a half-whole "
+                        "jd_day leaves (1.00273781191135448 d = d + rate d; the angle was pi off at every midnight "
+                        "day, astro/geodesy.mojo earth_rotation_angle); the era part and the eci part (it rotates by "
+                        "that angle) move. Before, "
+                        "2026-12-03 (lane astro-precision): geodetic2enu / geodetic2ned are formed from the angle and "
                         "height differences instead of subtracting two float32 ECEF words, and enu2geodetic / "
                         "ned2geodetic take one residual correction after Bowring (astro/geodesy.mojo to_local, "
                         "from_local); parts to_local and from_local move; fixture sizes unchanged"),
