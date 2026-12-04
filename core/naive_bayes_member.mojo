@@ -80,7 +80,8 @@ gather: NB_ROUTE_RANGES and NB_ROUTE_TAKE_ROWS with device scratch): host
 int64 row numbers, or int32 (a meta-estimator's draws: widened once per call
 in chunks across the host's cores, `nb_wide_index`); X is then the WHOLE base and its rows are taken on the
 device (the door's DeviceRows gather); y and the weights are the base's
-columns, read through the index. `call.scope` / `call.pin`
+columns, read through the index (FIT with `call.block` NB_FIT_ROWS_TAKEN:
+they are the selected rows already). `call.scope` / `call.pin`
 (`MEMBER_CAN_SCOPE`, answered on a route with NB_ROUTE_DEV_STORE and
 NB_ROUTE_RANGES): with a scope and `pin != 0`, X (the whole base under a
 row index) stays resident in the scope's x_prep cache, the door's cache, so
@@ -191,6 +192,13 @@ comptime NB_ROUTE_NB_ONEPASS = 128
 # (0 or the same after). An unknown label: `call.value` = their count and the
 # state is unchanged.
 comptime NB_PARTIAL_CODES = 0
+# FIT under a row index, family-local `call.block` (lane typed-core-L2, wave
+# 4h; the public GaussianNB door's model-selection fold, whose y and weights
+# are the fold's own): NB_FIT_ROWS_TAKEN says y and the weights already hold
+# the n selected rows in row-index order, so only X is gathered through the
+# index (the door's DeviceRows fit). 0 (every other caller): y and the
+# weights are the base's columns, read through the index.
+comptime NB_FIT_ROWS_TAKEN = 1
 # MEMBER_FAMILY_QUERY blocks (call.block of PREDICT; dst rows x classes
 # float32): the door's `_predict_log_proba` and `_joint_log_proba`.
 comptime NB_QUERY_LOG_PROBA = 1
@@ -384,6 +392,12 @@ def _route_gathers(flags: Int) -> Bool:
             and (flags & NB_ROUTE_TAKE_ROWS) != 0 and (flags & (NB_ROUTE_OUT | NB_ROUTE_SCRATCH)) != 0)
 
 
+def nb_route_gathers(flags: Int) -> Bool:
+    """The route gathers a row index on the device (MEMBER_CAN_ROW_INDEX):
+    the public door's test before it hands a fold as its base and index."""
+    return _route_gathers(flags)
+
+
 def _capabilities(flags: Int) -> Int:
     # No MEMBER_CAN_TEST_ROWS, for all four kinds (read 2026-11-21): the
     # stage kernels these programs run (x_prep/stats.mojo, x_prep/blocked.mojo,
@@ -546,26 +560,31 @@ def _fit_views(call: _Call, rows: _Rows, estimator: String) raises -> _FitViews:
     index (one word per row)."""
     var n = rows.n
     var label_dtype = call[].y.dtype
+    # NB_FIT_ROWS_TAKEN: y and the weights are the selected rows already (n
+    # words each); only X is read through the index.
+    var rows_taken = rows.index != 0 and call[].block == NB_FIT_ROWS_TAKEN
+    var label_rows = n if rows_taken else rows.base_rows
+    var take_index = 0 if rows_taken else rows.index
     if (not (call[].y.dense_host(MEMBER_I32) or call[].y.dense_host(MEMBER_I64)) or call[].y.cols != 1
-            or call[].y.rows != rows.base_rows):
+            or call[].y.rows != label_rows):
         raise Error("TypeError: a " + estimator + " member reads y as one host int32 or int64 column of class codes, "
                     + "one per row of X")
     var weighted = call[].weights.rows > 0
     if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
-                     or call[].weights.rows != rows.base_rows):
+                     or call[].weights.rows != label_rows):
         raise Error("TypeError: a " + estimator + " member reads sample weights as one host float32 column, "
                     + "one per row of X")
     var codes = List[Int32]()
     var codes_address = call[].y.data
-    if rows.index != 0 or label_dtype == MEMBER_I64:
+    if take_index != 0 or label_dtype == MEMBER_I64:
         codes = List[Int32](unsafe_uninit_length=max(n, 1))
-        _take_codes(call[].y.data, label_dtype == MEMBER_I64, rows.index, Int(codes.unsafe_ptr()), n)
+        _take_codes(call[].y.data, label_dtype == MEMBER_I64, take_index, Int(codes.unsafe_ptr()), n)
         codes_address = Int(codes.unsafe_ptr())
     var taken = List[Float32]()
     var weights_address = call[].weights.data
-    if weighted and rows.index != 0:
+    if weighted and take_index != 0:
         taken = List[Float32](unsafe_uninit_length=max(n, 1))
-        _take_weights(call[].weights.data, rows.index, Int(taken.unsafe_ptr()), n)
+        _take_weights(call[].weights.data, take_index, Int(taken.unsafe_ptr()), n)
         weights_address = Int(taken.unsafe_ptr())
     return _FitViews(codes^, taken^, codes_address, weights_address, weighted, label_dtype)
 
