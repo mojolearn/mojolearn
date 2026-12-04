@@ -11,8 +11,6 @@ every mode.
 | `identical` | The default. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. |
 | `fast` | Opt-in mode for throughput. Results can vary across runs and devices. |
 
-A release ships only when its recorded Apple, NVIDIA and AMD results agree.
-
 Three things to know about `identical`:
 
 - It holds within one release. Bits may change between releases, for example when a kernel moves to a

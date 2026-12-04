@@ -1,9 +1,10 @@
-"""Write the "Verified models" page (user_guide/verified_models.md) from the documented release's model
+"""Write the "Pretrained models" page (user_guide/verified_models.md) from the documented release's model
 catalog (mojolearn.models.catalog(), the shipped catalog.json that tools/model_catalog.py builds).
 
 Only entries whose status is 'verified' are listed (broken or unverified = not documented). With no
 verified entry the page is not written and an old one is removed; user_guide/index.md lists it through a
-glob, so the guide then simply has no such page.
+glob, so the guide then simply has no such page. The page describes the models and how to check one; it states
+no check outcome (AGENTS.md, "No maintained documentation of verify success or failure").
 Usage: python tools/gen_models.py   (from docs-site/, with the documented mojolearn installed)
 """
 # cpu-route: documentation build tooling, never imported by the mojolearn runtime.
@@ -51,12 +52,11 @@ def page(entries):
     if not rows:
         return None
     slices = sorted({((_newest(e)[1] or {}).get("accuracy") or {}).get("slice") for e in rows} - {None})
-    out = ["# Verified models", "",
-           "These published pretrained models import with {func}`mojolearn.import_model` and give the same "
-           "output on every GPU listed: their output digests on a fixed, seeded check input are equal on "
-           "each vendor. " + CONTRACT, "",
-           "| Model | Source | Input | Top-1, published | Top-1, mojolearn | Output digest | Checked on |",
-           "|---|---|---|---|---|---|---|"]
+    out = ["# Pretrained models", "",
+           "These published pretrained models import with {func}`mojolearn.import_model`. " + CONTRACT
+           + " The output digest is the digest of the model's output on a fixed, seeded check input.", "",
+           "| Model | Source | Input | Top-1, published | Top-1, Mojolearn | Output digest |",
+           "|---|---|---|---|---|---|"]
     for e in rows:
         version, cell = _newest(e)
         acc = e.get("accuracy") or {}
@@ -64,13 +64,12 @@ def page(entries):
         ours = (cell.get("accuracy") or {}).get("value")
         shape = " x ".join(str(d) for d in (e.get("inputs") or [{}])[0].get("shape", []))
         digests = cell.get("digests") or {}
-        on = ", ".join(name for v, name in VENDORS if v in digests)
         digest = next(iter(digests.values()), "-")
         out.append("| " + " | ".join(_cell(x) for x in (
-            f"`{e['name']}`", _source(e), shape, _pct(pub), _pct(ours), f"`{digest}` ({version})", on)) + " |")
+            f"`{e['name']}`", _source(e), shape, _pct(pub), _pct(ours), f"`{digest}` ({version})")) + " |")
     out += [""]
     if slices:
-        out += ["Top-1, published, is the number published with the weights. Top-1, mojolearn, is the imported "
+        out += ["Top-1, published, is the number published with the weights. Top-1, Mojolearn, is the imported "
                 "model's accuracy on " + "; ".join(slices) + ".", ""]
     out += ["## Latency and memory", "",
             "One run on the check input, after one warm-up run. The time includes copying the input to the GPU "
