@@ -281,6 +281,43 @@ comptime _SOP_SPX_FIRST = 1280
 comptime _SOP_SPX_LAST = 1289
 # fft-2 end
 
+# tensor-ops begin: the broader tensor-op library (autograd/tensor_ops.mojo typed entries; door
+# providers/python/tensor_ops_pyapi_door.mojo); frontend codes 1400..1439, no session code of their own (each records
+# existing session operations)
+comptime _SOP_TNS_EINSUM = 1400
+comptime _SOP_TNS_STACK = 1401
+comptime _SOP_TNS_SLICE = 1402
+comptime _SOP_TNS_INDEX_SELECT = 1403
+comptime _SOP_TNS_ROLL = 1404
+comptime _SOP_TNS_TILE = 1405
+comptime _SOP_TNS_REPEAT_INTERLEAVE = 1406
+comptime _SOP_TNS_TRIL = 1407
+comptime _SOP_TNS_TRIU = 1408
+comptime _SOP_TNS_MASKED_FILL = 1409
+comptime _SOP_TNS_CLAMP = 1410
+comptime _SOP_TNS_LOGICAL_XOR = 1411
+comptime _SOP_TNS_ONE_HOT = 1412
+comptime _SOP_TNS_MIN = 1413
+comptime _SOP_TNS_ARGMIN = 1414
+comptime _SOP_TNS_VAR = 1415
+comptime _SOP_TNS_STD = 1416
+comptime _SOP_TNS_SORT = 1417
+comptime _SOP_TNS_ARGSORT = 1418
+comptime _SOP_TNS_CUMPROD = 1419
+comptime _SOP_TNS_CUMMAX = 1420
+comptime _SOP_TNS_CUMMIN = 1421
+comptime _SOP_TNS_SCATTER = 1422
+comptime _SOP_TNS_SCATTER_REDUCE = 1423
+comptime _SOP_TNS_NEG = 1424
+comptime _SOP_TNS_SQUARE = 1425
+comptime _SOP_TNS_RSQRT = 1426
+comptime _SOP_TNS_OUTER = 1427
+comptime _SOP_TNS_ARANGE = 1428
+comptime _SOP_TNS_EYE = 1429
+comptime _SOP_TNS_FIRST = 1400
+comptime _SOP_TNS_LAST = 1439
+# tensor-ops end
+
 # session-ops-rest begin: Sequential's norms, prelu, mish, multi-head attention, positional encoding, losses and raw
 # SSM scans (session codes 160..174, autograd/session_ops_rest.mojo); frontend codes 1000 + the session code
 comptime _SOP_SOR_BATCH_NORM = 1160
@@ -564,6 +601,38 @@ struct _SessionOpCodes(Defaultable, Movable):
         self.codes["rfftn"] = _SOP_SPX_RFFTN
         self.codes["irfftn"] = _SOP_SPX_IRFFTN
         # fft-2 end
+        # tensor-ops begin
+        self.codes["einsum"] = _SOP_TNS_EINSUM
+        self.codes["stack"] = _SOP_TNS_STACK
+        self.codes["slice"] = _SOP_TNS_SLICE
+        self.codes["index_select"] = _SOP_TNS_INDEX_SELECT
+        self.codes["roll"] = _SOP_TNS_ROLL
+        self.codes["tile"] = _SOP_TNS_TILE
+        self.codes["repeat_interleave"] = _SOP_TNS_REPEAT_INTERLEAVE
+        self.codes["tril"] = _SOP_TNS_TRIL
+        self.codes["triu"] = _SOP_TNS_TRIU
+        self.codes["masked_fill"] = _SOP_TNS_MASKED_FILL
+        self.codes["clamp"] = _SOP_TNS_CLAMP
+        self.codes["logical_xor"] = _SOP_TNS_LOGICAL_XOR
+        self.codes["one_hot"] = _SOP_TNS_ONE_HOT
+        self.codes["min"] = _SOP_TNS_MIN
+        self.codes["argmin"] = _SOP_TNS_ARGMIN
+        self.codes["var"] = _SOP_TNS_VAR
+        self.codes["std"] = _SOP_TNS_STD
+        self.codes["sort"] = _SOP_TNS_SORT
+        self.codes["argsort"] = _SOP_TNS_ARGSORT
+        self.codes["cumprod"] = _SOP_TNS_CUMPROD
+        self.codes["cummax"] = _SOP_TNS_CUMMAX
+        self.codes["cummin"] = _SOP_TNS_CUMMIN
+        self.codes["scatter"] = _SOP_TNS_SCATTER
+        self.codes["scatter_reduce"] = _SOP_TNS_SCATTER_REDUCE
+        self.codes["neg"] = _SOP_TNS_NEG
+        self.codes["square"] = _SOP_TNS_SQUARE
+        self.codes["rsqrt"] = _SOP_TNS_RSQRT
+        self.codes["outer"] = _SOP_TNS_OUTER
+        self.codes["arange"] = _SOP_TNS_ARANGE
+        self.codes["eye"] = _SOP_TNS_EYE
+        # tensor-ops end
 
 
 # One table per process (identical contents in every extension that links this file).
@@ -572,7 +641,8 @@ struct _SessionOpCodes(Defaultable, Movable):
 # V8 (merge-wave-5, 2026-11-29): onnx-ops-4's scatter_nd (1117) and non_max_suppression (1250).
 # V9 (merge-wave-7, 2026-11-29): fft-2's spectral names fft .. irfftn and afno2d (1280..1288).
 # V10 (p090n-gradcheck, 2026-12-01): gradcheck (1262).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV10"]
+# V11 (tensor-ops, 2026-12-04): the tensor-op library's names (1400..1429).
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV11"]
 
 
 # The name lookup is the door's (providers/python/autograd_ops_frontend_pyapi_door.mojo

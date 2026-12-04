@@ -238,6 +238,9 @@ from autograd.session_ops_extra import (
 # session-ops-rest begin: norms, prelu, mish, multi-head attention, positional encoding, losses, raw SSM scans
 from autograd.autograd_ops_frontend_run import _SOP_SOR_FIRST, _SOP_SOR_LAST
 from providers.python.session_ops_rest_pyapi_door import sor_unpack
+# tensor-ops: the tensor-op library (providers/python/tensor_ops_pyapi_door.mojo), the chain's last names
+from autograd.autograd_ops_frontend_run import _SOP_TNS_FIRST, _SOP_TNS_LAST
+from providers.python.tensor_ops_pyapi_door import tns_session_call_py
 # session-ops-rest end
 # scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (frontend codes 1240..1245)
 from autograd.autograd_ops_frontend_run import _SOP_SPF_FIRST, _SOP_SPF_LAST, _SOP_SPF_RANDN_LIKE, _SOP_SPF_POISSON
@@ -1927,6 +1930,9 @@ def ops_session_call_admitted_py[E: Exec & Movable & Deinitable, KIND: Int](
         # included)
         elif op >= _SOP_SPX_FIRST and op <= _SOP_SPX_LAST:
             code = _spx_unpack(op, args, hs, ints, fs)
+        # tensor-ops: after every name of before (fft-2's included): UNPACK -> one typed entry -> PACK
+        elif op >= _SOP_TNS_FIRST and op <= _SOP_TNS_LAST:
+            return tns_session_call_py[E](s, op, args)
         else:
             raise Error("unknown native session operation: " + String(operation))
     return PythonObject(s[].op(code, hs, ints, fs))
