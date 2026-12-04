@@ -1114,7 +1114,6 @@ tools/test_qualify_native_runtime_installed.py	59	Artifact admission negative co
 tools/test_qualify_verifier_wheel.py	23	ptx target and physical architecture are distinct native cpu missing	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_quality_scorers.py	19	The scorer-gap fixes (lane quality-scorers, 2026-10-15): declared rules for metrics	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_race_fairness.py	35	tools/race_fairness.py: the race-fairness rule (AGENTS.md "Race fairness"). python3 -m unittest	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_receipt_output_cap.py	2	scored_receipt: outputs above MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES are hashed, not retained.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_record_identity_installed.py	4	record_identity_column.sh RECORD_FROM_INSTALLED=1 (Andrew 2026-11-05: the one identity run is on	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_record_index.py	2	tools/record_index.py and the index readers in python/mojolearn/_verify_reference.py.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_recurrent_opponent_quality.py	1	Exercise real Torch recurrent opponents through fit, infer and quality	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1215,7 +1214,7 @@ tools/test_runtime_reused_only.py	1	release_runtime_installed.py run --reused-on
 tools/test_runtime_sequential_connection.py	3	Sequential import connection with inert native substitutes, no product loads.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_test_source.py	5	Test-only source selection must never relabel or mutate product inputs.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_test_tree_reuse.py	11	Input-closure tooling fixtures, not product execution evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_scored_byte_retention.py	14	CPU-only proof that scored receipts retain verifiable bytes, without refitting.	TOOLING	tests a tool or the verify/release machinery; never delete
+tools/test_scored_receipts.py	13	CPU-only proof that scored receipts carry output and model hashes and keep no bytes, without refitting.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_sequence_device_identity_lanes.py	1	The device identity probes must consume outputs and reject moved	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_sequence_moe_lane.py	1	The tie fixture must replace MoE weights through their public	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_sequential_native_provider.py	5	Source-only boundary checks; public execution is qualified separately.	TOOLING	tests a tool or the verify/release machinery; never delete
