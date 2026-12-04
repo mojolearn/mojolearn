@@ -385,8 +385,8 @@ comptime LD_KRINIT = 91
 comptime LD_KREFINE = 92
 comptime LD_KRAPPLY = 93
 comptime LD_KRS2 = 94
-# fix-native-rest (2026-12-04): the KL move phase's communities split into connected parts (`_ld_kl_split`), after
-# every older id; only the KL drivers launch them
+# fix-native-rest (2026-12-04): the Leiden move phase's communities split into connected parts (`_ld_split`, every
+# quality), after every older id; only the Leiden drivers launch them
 comptime LD_KCINIT = 95
 comptime LD_KCPROP = 96
 comptime LD_KCSET = 97
@@ -2197,8 +2197,8 @@ def _ld_kl_rs2(t: Int, g: GA):
     _lv_tadd_s(g, L_GLO, L_GHI, 3, d)
 
 
-# fix-native-rest (2026-12-04): the KL move phase's communities split into their connected parts (module note
-# "Leiden: Significance and Surprise", `_ld_kl_split`). L_PREV is the label: it is scratch once the sweeps end.
+# fix-native-rest (2026-12-04): the Leiden move phase's communities split into their connected parts under every
+# quality (`_ld_split`). L_PREV is the label: it is scratch once the sweeps end.
 @always_inline
 def _ld_kc_init(t: Int, g: GA):
     """Node t's component label = t."""
@@ -3556,17 +3556,18 @@ def _ld_kl_rebuild[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises:
         ex.run(LD_KS2ALL, nn, q)
 
 
-def _ld_kl_split[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises:
-    """Significance / Surprise (fix-native-rest, 2026-12-04): every community of the moved partition on graph q.n3
-    becomes its connected parts, each labelled by its smallest node id, and the size totals, internal weights and
-    globals are rebuilt for the refinement. The move phase takes neighbour communities only, so when a node that
-    bridged two parts of its community leaves, the parts stay together with no edge between them; leidenalg's move
-    also offers each node an empty community (Optimiser consider_empty_community, on by default), which a node with
-    no edge into its community takes, since a KL term of a community sparser than p is negative. Without it the
-    80-node Significance fixture ended with a 2-node community and no edge (x_neighbors_leiden_check
-    kl_quality_of_labels). Splitting into connected parts gives the partition leidenalg's guarantee: every
-    community connected; the refinement and the aggregation keep it so on the original graph. The propagation runs
-    until a round changes no label (at most the largest part's diameter + 1 rounds)."""
+def _ld_split[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, q: GA, nn: Int) raises:
+    """Every Leiden quality (fix-native-rest, 2026-12-04; modularity, CPM and RBER joined the KL qualities the same
+    day): every community of the moved partition on graph q.n3 becomes its connected parts, each labelled by its
+    smallest node id, and the totals are rebuilt for the refinement (KQ != 0: also the internal weights and
+    globals). The move phase takes neighbour communities only, so when a node that bridged two parts of its
+    community leaves, the parts stay together with no edge between them; leidenalg's move also offers each node an
+    empty community (Optimiser consider_empty_community, on by default), which a node with no edge into its
+    community takes (its removal gain is positive under every quality here). Without it the 80-node Significance
+    fixture ended with a 2-node community and no edge (x_neighbors_leiden_check kl_quality_of_labels). Splitting
+    into connected parts gives the partition leidenalg's guarantee: every community connected; the refinement and
+    the aggregation keep it so on the original graph. The propagation runs until a round changes no label (at most
+    the largest part's diameter + 1 rounds)."""
     ex.run(LD_KCINIT, nn, q)
     var z = q
     z.n1 = 6
@@ -3577,7 +3578,8 @@ def _ld_kl_split[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises:
             break
     ex.run(LD_KCSET, nn, q)
     _lv_rebuild(ex, g, nn)
-    _ld_kl_rebuild(ex, g, q, nn)
+    comptime if KQ != 0:
+        _ld_kl_rebuild(ex, g, q, nn)
 
 
 def _ld_kl_quality[E: GExec](mut ex: E, g: GA, gb: Int, nn: Int) raises -> Float32:
@@ -3656,11 +3658,11 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
         cq.n2 = mix
         var coff = _lv_colour[True](ex, g, cq, nn)
         _ = _lv_sweeps[True, KQ](ex, g, q, nn, coff, qprev, Float32(0))
-        # ---- refinement (the totals of the moved partition are current)
+        # ---- the moved communities split into their connected parts (`_ld_split`, every quality), then the
+        # refinement (the totals of the split partition are current)
+        _ld_split[KQ](ex, g, q, nn)
         var rounds = len(coff) - 1
         comptime if KQ != 0:
-            # fix-native-rest: the moved communities split into their connected parts first (`_ld_kl_split`)
-            _ld_kl_split(ex, g, q, nn)
             # lane ref-gaps-3: the KL refinement (its own items, the refined globals 2 and 3 zeroed first)
             var zr = g
             zr.n1 = 2

@@ -1714,8 +1714,11 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
-    # lane fix-native-rest (2026-12-04): Leiden Significance / Surprise split the moved communities into connected parts
-    "x-neighbors-leiden": "fix-native-rest-kl-connected-1",
+    # lane fix-native-rest (2026-12-04): Leiden splits the moved communities into connected parts (every quality)
+    "x-neighbors-leiden": "fix-native-rest-connected-2",
+    "x-neighbors-leiden-fit-predict": "fix-native-rest-connected-2",
+    "x-neighbors-snn": "fix-native-rest-connected-2",
+    "x-neighbors-paga": "fix-native-rest-connected-2",
     # lane native-triage (2026-12-03): as_euler in SciPy's sequence order (was wrong for every sequence)
     "fn-astro-attitude": "native-triage-euler-order-1",
     # lane native-triage (2026-12-03): fixed_prefix scans each chunk from +0.0, then adds its offset
@@ -2028,7 +2031,7 @@ LANE_REVISIONS = {
     "gbdt-scale-pos-weight": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS); was columns-diverge-20261201-1
     "gbdt-depthwise": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS)
     "gbdt-exact-mae": "r17-gbdt-importance-20261201-1",  # lane r17-gbdt-importance (NON_SIZE_REVISIONS)
-    "x-neighbors-phenograph": "columns-diverge-20261201-1",
+    "x-neighbors-phenograph": "fix-native-rest-connected-2",  # lane fix-native-rest (NON_SIZE_REVISIONS); before: columns-diverge-20261201-1
     # lane r17-session-cnn (2026-12-01): the public Session's CNN ops are ordered against the x_cnn queue; the CNN
     # classifier's probabilities and weights leave with the one NaN word (NON_SIZE_REVISIONS)
     "nn-pg-session-blocks": "r17-session-cnn-20261201-1",
@@ -2139,9 +2142,10 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
-    "x-neighbors-leiden": ("2026-12-04 (lane fix-native-rest): Leiden under Significance and Surprise splits every "
-                           "community of the move phase into its connected parts before the refinement (leidenalg's "
-                           "guarantee; its move offers the empty community); lab_sg, q_sg, lab_sp and q_sp move"),
+    "x-neighbors-leiden": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
+    "x-neighbors-leiden-fit-predict": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
+    "x-neighbors-snn": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
+    "x-neighbors-paga": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
     "fn-astro-attitude": ("2026-12-03 (lane native-triage): quaternion_to_euler reverses an intrinsic sequence and "
                           "swaps its outer angle slots as SciPy does (the body reversed the extrinsic one and returned "
                           "other angles for all 24 sequences); part to-euler moves; fixture unchanged"),
@@ -2894,10 +2898,7 @@ NON_SIZE_REVISIONS = {
                  "ALSO 2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged",
     "gbdt-depthwise": "2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged",
     "gbdt-exact-mae": "2026-12-01 (lane r17-gbdt-importance): feature_importances_ bins the fit's rows with the fit's bit-pattern compare (gbdt/gbdt_importance.mojo gbdt_imp_bin_body -> exact_f32_gt), so Metal no longer flushes a subnormal value against a zero border; the saved model's importances on denormal change on the Apple column only (to the host words); fixture sizes unchanged",
-    "x-neighbors-phenograph": "2026-12-01 (lane columns-diverge-1): the pruned and unweighted Leiden fits read kNN "
-                              "lists over rank bins of column 3 (eight rows a bin) in place of half-unit bins, "
-                              "which on wide collapsed to two bins and left the pruned graph without an edge; "
-                              "lab_p, q_p, w_p, lab_u and q_u change on every column; fixture sizes unchanged",
+    "x-neighbors-phenograph": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement (every quality); lab_p, q_p, lab_u and q_u move. Before, 2026-12-01 (lane columns-diverge-1): kNN lists over rank bins of column 3"),
     # lane r17-session-cnn (2026-12-01): see LANE_REVISIONS
     "nn-pg-session-blocks": "2026-12-01 (lane r17-session-cnn): the public Session's conv_block / conv_linear now drain the "
                             "session queue before the x_cnn entry and wait for it (sequence/model_device_dispatch.mojo "
