@@ -41,6 +41,10 @@ subagents; a rule that also binds Codex belongs in `AGENTS.md`, never here.
 - Do not poll a running subagent. Check the artifact it is producing (a build log's counts, a branch head).
 - Check `ListAgents` for live sessions before resuming a handoff; the author may still be running.
 
+## Disk cleanups
+
+- KEEP CACHES, always (AGENTS.md "Keep caches"). A cleanup removes old evidence, logs and superseded builds only.
+
 ## Memory
 
 - The file memory under `~/.claude/projects/.../memory/` is Claude's. Save there only what changes behavior in

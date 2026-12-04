@@ -798,6 +798,12 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   services are disabled; do not install, restart or replace them. Active build and measurement controllers are not
   watchers.
 
+### Keep caches (Andrew, 2026-12-04)
+
+- Never delete a cache: the binding cache (local and R2), the Apple build tree, pixi/rattler, pip, Playwright, actions
+  caches or any other cache that saves a rebuild or a download. Disk cleanups take old evidence, logs and superseded
+  builds, never caches.
+
 ### Logs and context
 
 - Save complete build, test and GPU logs to files. Read the exit status and the structured summary first. Never
