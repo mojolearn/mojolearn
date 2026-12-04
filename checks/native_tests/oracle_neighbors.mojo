@@ -359,6 +359,9 @@ def _nc(c: OracleCase) raises -> List[List[Float64]]:
     _ = labels^
     _ = qq^
     _ = codes^
+    _ = centroids^  # read through `query` by the decision and proba runs above
+    _ = stats^
+    _ = prior^
     return res^
 
 
