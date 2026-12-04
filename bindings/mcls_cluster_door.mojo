@@ -38,6 +38,7 @@ from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
     cluster_ops_entry, cluster_pair_run, cluster_hcv_run, cluster_silhouette_run,
+    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, cluster_scalar_run, cluster_trustworthiness_run,
 )
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
@@ -209,8 +210,15 @@ def _entropy(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if device:
         value = Float64(py=_as_float(device.value()))
     else:
-        value = Float64(py=_as_float(family_call(mc_entry(args[0], "entropy"), classical_address(lab),
-                                                 _params(n, lower, upper))))
+        # UNPACK -> CLUSTER_OP_ENTROPY of the cluster table, GIL released (lane typed-core-L8 wave 4f; was the
+        # binding's by-name `entropy` export with a params list)
+        var entry = _cluster_entry(args[0])
+        var la = Int(py=classical_address(lab))
+        var lo = Int(lower)
+        var hi = Int(upper)
+        value = 0.0
+        with GILReleased(Python()):
+            value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, la, 0, n, lo, hi)
     _ = lab  # keep the Python object alive through the native call above
     _ = lab^
     if args[2] is None:
@@ -380,8 +388,17 @@ def _trustworthiness(args: PythonObject, context: PythonObject) raises -> Python
         var ints: List[Int] = [rows, m, Int(py=emb.shape[1]), mc_int(args[3]), batch, 1 if on_rows else 0]
         result = _as_float(mc_slots_call(args[0], MS_TRUST, addrs, slots, ints, List[Float64](), List[Int](), state))
     else:
-        result = _as_float(family_call(mc_entry(args[0], "trustworthiness"), classical_address(x), classical_address(emb),
-                                       _params(rows, m, Int(py=emb.shape[1]), mc_int(args[3]), batch)))
+        # UNPACK -> CLUSTER_OP_TRUSTWORTHINESS, GIL released (lane typed-core-L8 wave 4f; was the by-name
+        # `trustworthiness` export with a params list)
+        var entry = _cluster_entry(args[0])
+        var xa = Int(py=classical_address(x))
+        var ea = Int(py=classical_address(emb))
+        var d = Int(py=emb.shape[1])
+        var neighbors = mc_int(args[3])
+        var value = Float64(0.0)
+        with GILReleased(Python()):
+            value = cluster_trustworthiness_run(entry, xa, ea, rows, m, d, neighbors, batch)
+        result = PythonObject(value)
     _ = emb  # keep the Python object alive through the native call above
     _ = x  # keep the Python object alive through the native call above
     _ = x^
@@ -408,8 +425,16 @@ def _kl_divergence(args: PythonObject, context: PythonObject) raises -> PythonOb
     if device:
         result = _as_float(device.value())
     else:
-        result = _as_float(family_call(mc_entry(args[0], "kl_divergence"), classical_address(p), classical_address(q),
-                                       _params(Int(py=p.size))))
+        # UNPACK -> CLUSTER_OP_KL_DIVERGENCE, GIL released (lane typed-core-L8 wave 4f; was the by-name
+        # `kl_divergence` export with a params list)
+        var entry = _cluster_entry(args[0])
+        var pa = Int(py=classical_address(p))
+        var qa = Int(py=classical_address(q))
+        var n = Int(py=p.size)
+        var value = Float64(0.0)
+        with GILReleased(Python()):
+            value = cluster_scalar_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0)
+        result = PythonObject(value)
     _ = q  # keep the Python object alive through the native call above
     _ = p  # keep the Python object alive through the native call above
     _ = p^

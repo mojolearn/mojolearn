@@ -18,12 +18,13 @@ from core.shared_slot import SharedSlot
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
+    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS,
     ClusterWordPtr, ClusterFloatPtr, cluster_ops_check_spans,
 )
 from metrics.estimator import (
     adjusted_rand_score_host, completeness_score_host, fowlkes_mallows_score_host, homogeneity_score_host,
     mutual_info_score_host, rand_score_host, v_measure_score_host, homogeneity_completeness_v_measure_host,
-    silhouette_host,
+    silhouette_host, entropy_host, kl_divergence_host, trustworthiness_host,
 )
 
 
@@ -98,6 +99,26 @@ def metrics_cluster_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         if operation == CLUSTER_OP_SILHOUETTE:
             var mean = metrics_silhouette_device_run(a[0], a[1], p[0], p[1], p[2], p[3], a[2])
             ClusterFloatPtr(unsafe_from_address=a[3])[] = Float64(mean)
+            r[] = 1
+            return 0
+        if operation == CLUSTER_OP_ENTROPY:
+            # lane typed-core-L8 wave 4f: the body of bindings/_mojolearn_metrics.mojo's former `entropy` export.
+            var lab = read_i32(a[0], max(0, p[0]))
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = entropy_host(lab, p[0], Int32(p[1]), Int32(p[2]))
+            r[] = 1
+            return 0
+        if operation == CLUSTER_OP_KL_DIVERGENCE:
+            # the former `kl_divergence` export: both operands copied once, the float32 answer widened.
+            var pv = read_f32(a[0], max(0, p[0]))
+            var qv = read_f32(a[1], max(0, p[0]))
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = Float64(kl_divergence_host(pv, qv, p[0]))
+            r[] = 1
+            return 0
+        if operation == CLUSTER_OP_TRUSTWORTHINESS:
+            # the former `trustworthiness` export.
+            var x = read_f32(a[0], max(0, p[0] * p[1]))
+            var emb = read_f32(a[1], max(0, p[0] * p[2]))
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = trustworthiness_host(x, emb, p[0], p[1], p[2], p[3], p[4])
             r[] = 1
             return 0
         r[] = metrics_cluster_device_run(operation, a[0], a[1], p[0], p[1], p[2], f[0],

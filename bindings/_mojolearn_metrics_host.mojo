@@ -201,9 +201,10 @@ def adjusted_rand_score_binding(
     return _cluster_export(CLUSTER_OP_ADJUSTED_RAND, y_true_addr, y_pred_addr, n, lower, upper, beta)
 
 
-def entropy_binding(
-    labels_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `entropy` export (made unnecessary: the door calls CLUSTER_OP_ENTROPY of the cluster table, metrics/host/cluster_entry_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics_host.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::entropy` on the host, in NATS. `params`: `0 n, 1
     lower_class_range, 2 upper_class_range`."""
@@ -534,10 +535,10 @@ def precision_recall_fscore_binding(
     return PythonObject(written)
 
 
-def kl_divergence_binding(
-    p_addr: PythonObject,
-    q_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `kl_divergence` export (made unnecessary: the door calls CLUSTER_OP_KL_DIVERGENCE of the cluster table, metrics/host/cluster_entry_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics_host.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::kl_divergence` on the host, the float overload
     (DEVIATIONS 653, 658), not normalized. `params`: `0 n`."""
@@ -552,10 +553,10 @@ def kl_divergence_binding(
     return PythonObject(Float64(out))
 
 
-def trustworthiness_binding(
-    x_addr: PythonObject,
-    x_embedded_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `trustworthiness` export (made unnecessary: the door calls CLUSTER_OP_TRUSTWORTHINESS of the cluster table, metrics/host/cluster_entry_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics_host.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::trustworthiness_score<float, L2SqrtUnexpanded>` on the
     host (DEVIATION 655). `params`: `0 n, 1 m, 2 d, 3 n_neighbors,
@@ -617,7 +618,6 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[entry_numeric_mode]("metrics_numeric_mode")
         module.def_function[accuracy_score_binding]("accuracy_score")
         module.def_function[adjusted_rand_score_binding]("adjusted_rand_score")
-        module.def_function[entropy_binding]("entropy")
         module.def_function[mutual_info_score_binding]("mutual_info_score")
         module.def_function[fowlkes_mallows_score_binding]("fowlkes_mallows_score")
         module.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
@@ -637,8 +637,6 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[log_loss_binding]("log_loss")
         module.def_function[confusion_matrix_binding]("confusion_matrix")
         module.def_function[precision_recall_fscore_binding]("precision_recall_fscore")
-        module.def_function[kl_divergence_binding]("kl_divergence")
-        module.def_function[trustworthiness_binding]("trustworthiness")
         # `umap_numeric_mode` stays registered here as the tier read-back alias the GPU binding keeps; the
         # UMAP entries left with their bodies for bindings/_mojolearn_umap_host.mojo (lane binding-split-3).
         module.def_function[entry_numeric_mode]("umap_numeric_mode")

@@ -33,6 +33,10 @@ silhouette_samples' host-input route; the body of the binding's
      scores out (rows float32), mean out (one float64)]
   p [rows, cols, k, chunk]
   f [unread]
+CLUSTER_OP_ENTROPY (wave 4f): a [labels (n int32), 0, result (one float64)], p [n, lower, upper]: nats.
+CLUSTER_OP_KL_DIVERGENCE: a [P (n float32), Q (n float32), result], p [n, 0, 0]: the float32 answer widened.
+CLUSTER_OP_TRUSTWORTHINESS: a [X (n x m float32), X_embedded (n x d float32), result],
+  p [n, m, d, n_neighbors, batch_size].
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
@@ -49,7 +53,12 @@ comptime CLUSTER_OP_V_MEASURE = 5
 comptime CLUSTER_OP_FOWLKES_MALLOWS = 6
 comptime CLUSTER_OP_HCV = 7
 comptime CLUSTER_OP_SILHOUETTE = 8
-comptime CLUSTER_OPERATION_COUNT = 9
+# lane typed-core-L8 wave 4f: entropy, kl_divergence and trustworthiness's host-input route (the bodies of the
+# bindings' by-name exports, deleted).
+comptime CLUSTER_OP_ENTROPY = 9
+comptime CLUSTER_OP_KL_DIVERGENCE = 10
+comptime CLUSTER_OP_TRUSTWORTHINESS = 11
+comptime CLUSTER_OPERATION_COUNT = 12
 
 comptime ClusterWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime ClusterFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -64,7 +73,8 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     if operation < 0 or operation >= CLUSTER_OPERATION_COUNT:
         raise Error("metrics cluster ops: unknown operation " + String(operation))
     var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
-    if na != spans or np != spans or nf != 1 or not aa or not pp or not ff:
+    var ints = 5 if operation == CLUSTER_OP_TRUSTWORTHINESS else spans
+    if na != spans or np != ints or nf != 1 or not aa or not pp or not ff:
         raise Error("metrics cluster ops: request spans differ from operation " + String(operation))
 
 
@@ -203,3 +213,32 @@ def cluster_silhouette_run(entry: EntryRef, x: Int, codes: Int, rows: Int, cols:
     var value = mean[0]
     _ = mean
     return value
+
+
+def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int, n: Int, lower: Int,
+                       upper: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_ENTROPY (first = labels, second = 0, lower / upper the class range) and
+    CLUSTER_OP_KL_DIVERGENCE (first = P, second = Q, lower = upper = 0): one float64 answer (lane typed-core-L8
+    wave 4f; the bindings' by-name `entropy` / `kl_divergence` exports, one call each)."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 3] = [first, second, Int(value.unsafe_ptr())]
+    var p: Array[Int, 3] = [n, lower, upper]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, operation, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
+
+
+def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, m: Int, d: Int, n_neighbors: Int,
+                                batch_size: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_TRUSTWORTHINESS (lane typed-core-L8 wave 4f; the bindings' by-name
+    `trustworthiness` export, one call)."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 3] = [x, embedded, Int(value.unsafe_ptr())]
+    var p: Array[Int, 5] = [n, m, d, n_neighbors, batch_size]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_TRUSTWORTHINESS, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer

@@ -17,12 +17,15 @@ from core.shared_slot import SharedSlot
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
+    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS,
     ClusterWordPtr, ClusterFloatPtr, cluster_ops_check_spans,
 )
 from metrics.host.metrics_oracle import (
     host_adjusted_rand_score, host_fowlkes_mallows, host_homogeneity_score, host_mutual_info_ptr, host_v_measure,
 )
-from metrics.host.classification_oracle import host_rand_score
+from metrics.host.classification_oracle import host_rand_score, host_kl_divergence, host_trustworthiness
+from metrics.host.metrics_oracle import host_entropy_ptr
+from metrics.label_pair_admission import metrics_check_float_pair
 from metrics.label_pair_admission import metrics_check_pair as _check_pair, metrics_check_range as _check_range
 from metrics.mojolearn_metrics_host_run import homogeneity_completeness_v_measure_run, silhouette_run
 
@@ -99,6 +102,32 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if operation == CLUSTER_OP_SILHOUETTE:
             var mean = metrics_silhouette_host_run(a[0], a[1], p[0], p[1], p[2], p[3], a[2])
             ClusterFloatPtr(unsafe_from_address=a[3])[] = Float64(mean)
+            r[] = 1
+            return 0
+        if operation == CLUSTER_OP_ENTROPY:
+            # lane typed-core-L8 wave 4f: the body of bindings/_mojolearn_metrics_host.mojo's former `entropy` export.
+            if p[0] <= 0:
+                raise Error("entropy: n must be positive, got " + String(p[0]))
+            _check_range(Int32(p[1]), Int32(p[2]))
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(i32_ptr(a[0]), p[0], Int32(p[1]), Int32(p[2]))
+            r[] = 1
+            return 0
+        if operation == CLUSTER_OP_KL_DIVERGENCE:
+            # the former `kl_divergence` export.
+            var pv = read_f32(a[0], max(0, p[0]))
+            var qv = read_f32(a[1], max(0, p[0]))
+            metrics_check_float_pair(pv, qv, p[0])
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = Float64(host_kl_divergence(pv, qv, p[0]))
+            r[] = 1
+            return 0
+        if operation == CLUSTER_OP_TRUSTWORTHINESS:
+            # the former `trustworthiness` export.
+            var x = read_f32(a[0], max(0, p[0] * p[1]))
+            var emb = read_f32(a[1], max(0, p[0] * p[2]))
+            if p[0] <= 0 or p[1] <= 0 or p[2] <= 0:
+                raise Error("trustworthiness: n, n_features and n_components must all be positive, got "
+                            + String(p[0]) + ", " + String(p[1]) + ", " + String(p[2]))
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_trustworthiness(x, emb, p[0], p[1], p[2], p[3], p[4])
             r[] = 1
             return 0
         r[] = metrics_cluster_host_run(operation, a[0], a[1], p[0], p[1], p[2], f[0],

@@ -178,9 +178,10 @@ def adjusted_rand_score_binding(
     return _cluster_export(CLUSTER_OP_ADJUSTED_RAND, y_true_addr, y_pred_addr, n, lower, upper, beta)
 
 
-def entropy_binding(
-    labels_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `entropy` export (made unnecessary: the door calls CLUSTER_OP_ENTROPY of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::entropy`, in NATS (DEVIATIONS 650, 651).
 
@@ -449,10 +450,10 @@ def precision_recall_fscore_binding(
     return PythonObject(written)
 
 
-def kl_divergence_binding(
-    p_addr: PythonObject,
-    q_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `kl_divergence` export (made unnecessary: the door calls CLUSTER_OP_KL_DIVERGENCE of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::kl_divergence`, the float overload (DEVIATIONS 653,
     658). NOT normalized, exactly as theirs.
@@ -523,10 +524,10 @@ def silhouette_binding(
 # ===========================================================================
 
 
-def trustworthiness_binding(
-    x_addr: PythonObject,
-    x_embedded_addr: PythonObject,
-    params: PythonObject,
+# TOMBSTONE: the by-name `trustworthiness` export (made unnecessary: the door calls CLUSTER_OP_TRUSTWORTHINESS of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
+# Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
+
+
 ) raises -> PythonObject:
     """`ML::Metrics::trustworthiness_score<float, L2SqrtUnexpanded>`
     (DEVIATION 655).
@@ -678,7 +679,6 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[accuracy_score_binding]("accuracy_score")
         m.def_function[rand_score_binding]("rand_score")
         m.def_function[adjusted_rand_score_binding]("adjusted_rand_score")
-        m.def_function[entropy_binding]("entropy")
         m.def_function[mutual_info_score_binding]("mutual_info_score")
         m.def_function[fowlkes_mallows_score_binding]("fowlkes_mallows_score")
         m.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
@@ -697,9 +697,7 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[regression_error_binding[True, False]]("mean_absolute_error")
         m.def_function[regression_error_binding[False, True]]("root_mean_squared_error")
         m.def_function[umap_numeric_mode_binding]("metrics_numeric_mode")
-        m.def_function[kl_divergence_binding]("kl_divergence")
         m.def_function[silhouette_binding]("silhouette")
-        m.def_function[trustworthiness_binding]("trustworthiness")
         m.def_function[metric_slots_binding]("metric_slots")
         m.def_function[metric_slot_create_binding]("metric_slot_create")
         var published_module = m.finalize()

@@ -2720,7 +2720,7 @@ FAMILIES = (
             "metrics_host_numeric_mode", "metrics_host_vendor",
             "metrics_host_column", "metrics_host_sabotage", "metrics_vendor",
             "metrics_numeric_mode", "accuracy_score", "adjusted_rand_score",
-            "entropy", "mutual_info_score", "homogeneity_score",
+            "mutual_info_score", "homogeneity_score",
             "completeness_score", "v_measure_score", "r2_score", "silhouette",
             # manifest sync (ne-fix-tests-b, 2026-11-07): registered in the binding source
             "homogeneity_completeness_v_measure",
@@ -2728,7 +2728,7 @@ FAMILIES = (
             "rand_score", "mean_squared_error", "mean_absolute_error",
             "root_mean_squared_error", "roc_auc_score", "precision_recall_curve",
             "log_loss", "confusion_matrix", "precision_recall_fscore",
-            "kl_divergence", "trustworthiness", "fowlkes_mallows_score",
+            "fowlkes_mallows_score",  # entropy, kl_divergence, trustworthiness: deleted (lane typed-core-L8 wave 4f; the cluster table)
             "accuracy_score_weighted", "r2_score_weighted",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
