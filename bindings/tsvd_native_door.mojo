@@ -18,9 +18,10 @@ from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.native_error_class import error_without_class
+from bindings.py_scalars import builtin_types
+from bindings.py_error_raise import (
+    native_error_raise, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_IMPORT, ERR_ATTRIBUTE, ERR_RUNTIME,
+)
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_typed
@@ -34,7 +35,7 @@ from core.decomp_csr_impl import csr_rows_ascending
 from bindings.decomp_csr_door import decomp_csr_capable, decomp_csr_fit, decomp_csr_project
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
-from x_decomp.tsvd_run import _too_small
+from x_decomp.tsvd_run import _too_small, tsvd_component_count, tsvd_normalizer_check
 from core.pca_native_api import PCAFoldStore
 from core.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
@@ -60,11 +61,14 @@ from bindings.tsvd_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
+from bindings.py_c_entry import c_entry_args
 
 #: x_decomp/tsqr_core.mojo TS_MAX_N (`_linalg_impl._TS_MAX_N`): the widest X the TSQR takes
 comptime _TS_MAX_N = 512
 #: x_decomp/qfix.mojo TSVD_QFIX's bit in `x_decomp_qfix_flags`
 comptime _QFIX_TSVD = 2
+#: The classes TruncatedSVD's entry raises (its ladder before the conversion: these, else ValueError).
+comptime _TSVD_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_IMPORT | ERR_ATTRIBUTE | ERR_RUNTIME
 
 
 def _admitted(model: PythonObject, context: PythonObject) raises -> Bool:
@@ -120,18 +124,18 @@ def _attr(model: PythonObject, fields: PythonObject, name: String) raises -> Pyt
 
 def _int(value: PythonObject, context: PythonObject) raises -> Int:
     decomp_scalar_admit(value, context)
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def _mode(fields: PythonObject, context: PythonObject) raises -> String:
     var nk = tsvd_keys()
     # The estimator's numeric mode (None: the process mode), as
     # `_backend.binding` resolves it.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mode = py_get(fields, nk[].k_numeric_mode)
     if mode is None:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(mode) is not b.str:
+    if py_type(mode) is not b[].t_str:
         raise Error("numeric_mode must be fast, identical or None")
     # The exact spellings answer natively (two Python calls per use before;
     # p3 rank 833); any other text is normalized as before.
@@ -205,7 +209,7 @@ def _route_resolve(model: PythonObject, routed: TSVDRouted, context: PythonObjec
     tables or of the CPU tables, stored for the estimator's later calls."""
     if routed.found:
         return routed.route
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var route = routed.route
     var cpu_image = _route_tables(route, context)
     var name = String("identical") if route.mode == 1 else String("fast")
@@ -215,7 +219,7 @@ def _route_resolve(model: PythonObject, routed: TSVDRouted, context: PythonObjec
     # The x_decomp image (randomized, TSQR). One that is unbuilt or foreign
     # is refused by the fit that needs it, in the old words (`_decomp_refuse`).
     var decomp = tsvd_factory(context, String("tsvd_cpu_decomp") if cpu_image else String("tsvd_decomp"), name)
-    if py_type(decomp) is not b.str:
+    if py_type(decomp) is not b[].t_str:
         try:
             route.extra = tsvd_connect(decomp, route.mode, vendor)
         except ignored:
@@ -246,10 +250,8 @@ def _components(fields: PythonObject, rows: Int, cols: Int, context: PythonObjec
     var nk = tsvd_keys()
     # `_component_count`: n_components (None: the smaller dimension) in [1, cols].
     var requested = py_item(fields, nk[].k_n_components)
-    var value = min(rows, cols) if requested is None else _int(requested, context)
-    if value < 1 or value > cols:
-        raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(value))
-    return value
+    var given = requested is not None
+    return tsvd_component_count(given, _int(requested, context) if given else 0, rows, cols)  # RUN
 
 
 def _address(value: PythonObject, context: PythonObject) raises -> Int:
@@ -271,7 +273,7 @@ def _algorithm(fields: PythonObject) raises -> String:
     """The algorithm name ('' for a non-str value, which no arm accepts)."""
     var nk = tsvd_keys()
     var value = py_item(fields, nk[].k_algorithm)
-    if py_type(value) is native_loaded_module("builtins").str:
+    if py_type(value) is builtin_types()[].t_str:
         return String(value)
     return ""
 
@@ -281,35 +283,34 @@ def _randomized(model: PythonObject, fields: PythonObject, x: PythonObject, rows
     """algorithm='randomized': `_randomized_decompose(x, nc, center=False,
     ...)` as one x_decomp call, its arrays stored as the shell stored them."""
     var nk = tsvd_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # The route's x_decomp connection; one that did not connect is refused
     # here and below at the stages the per-call connection refused it.
     var connection = route.extra
     if connection < 0:
         var decomp = _decomp(route, context)
-        if py_type(decomp) is b.str:
+        if py_type(decomp) is b[].t_str:
             raise Error(String(decomp))
     var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
-    var name = String(normalizer) if py_type(normalizer) is b.str else String("")
-    if name != "auto" and name != "QR" and name != "LU" and name != "none":
-        raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
+    var name = String(normalizer) if py_type(normalizer) is b[].t_str else String("")
+    tsvd_normalizer_check(name)  # RUN
     if connection < 0:
         connection = tsvd_connect(_decomp(route, context), route.mode, decomp_route_expected_vendor(route.device, context))
     var n_iter = py_item(fields, nk[].k_n_iter)
-    var auto = py_type(n_iter) is b.str and String(n_iter) == "auto"
+    var auto = py_type(n_iter) is b[].t_str and String(n_iter) == "auto"
     var iterations = 0 if auto else _int(n_iter, context)
     var oversamples = _int(py_item(fields, nk[].k_n_oversamples), context)
     var seed = py_item(fields, nk[].k_random_state)
     if seed is None:
         seed = PythonObject(0)
-    elif py_type(seed) is not b.int:
+    elif py_type(seed) is not b[].t_int:
         raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
     if (tsvd_capabilities(connection) & TSVD_CAP_RANDOMIZED) == 0:
         raise Error("NotImplementedError: mojolearn TruncatedSVD: this build of _mojolearn_x_decomp does not export "
                     + "x_decomp_tsvd_randomized; rebuild it with bindings/build_x_decomp.sh")
     # The Philox seed is taken mod 2^32, with Python integer semantics
     # (`_Kit.rand`'s `int(seed) & 0xFFFFFFFF`).
-    var word = py_call(py_item(b.int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
+    var word = py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
     var components = _f32(Python.tuple(nc, cols), context)
     var singular = _f32(Python.tuple(nc), context)
     var variance = _f32(Python.tuple(nc), context)
@@ -421,7 +422,7 @@ def _csr_fit(model: PythonObject, fields: PythonObject, source: PythonObject, ro
     variance's column deviations, `csr_segment_css_cell`, centre each stored
     word, exact only for one word per (row, column))."""
     var nk = tsvd_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var x = DecompCsr(source, _TSVD_EST, context)
     if not csr_rows_ascending(x.ptr, x.idx, x.rows):
         x.keep_alive()
@@ -435,19 +436,18 @@ def _csr_fit(model: PythonObject, fields: PythonObject, source: PythonObject, ro
     var nc = _components(fields, rows, cols, context)
     # `_randomized`'s option refusals, in its order and words
     var normalizer = py_item(fields, nk[].k_power_iteration_normalizer)
-    var name = String(normalizer) if py_type(normalizer) is b.str else String("")
-    if name != "auto" and name != "QR" and name != "LU" and name != "none":
-        raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
+    var name = String(normalizer) if py_type(normalizer) is b[].t_str else String("")
+    tsvd_normalizer_check(name)  # RUN
     var n_iter = py_item(fields, nk[].k_n_iter)
-    var auto = py_type(n_iter) is b.str and String(n_iter) == "auto"
+    var auto = py_type(n_iter) is b[].t_str and String(n_iter) == "auto"
     var iterations = 0 if auto else _int(n_iter, context)
     var oversamples = _int(py_item(fields, nk[].k_n_oversamples), context)
     var seed = py_item(fields, nk[].k_random_state)
     if seed is None:
         seed = PythonObject(0)
-    elif py_type(seed) is not b.int:
+    elif py_type(seed) is not b[].t_int:
         raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
-    var word = py_call(py_item(b.int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
+    var word = py_call(py_item(b[].t_int.__dict__, nk[].k___and__), seed, PythonObject(0xFFFFFFFF))
     var components = _f32(Python.tuple(nc, cols), context)
     var singular = _f32(Python.tuple(nc), context)
     var variance = _f32(Python.tuple(nc), context)
@@ -501,13 +501,13 @@ def tsvd_fit[PROJECT: Bool = False](model: PythonObject, source: PythonObject, c
     one `py_fields` read fewer), so a CSR fit can return its own.
     """
     var nk = tsvd_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     # New components replace the old: their device copy goes now (N351).
     tsvd_owner_drop(model)
     var tolerance = _attr(model, fields, "tol")
     decomp_scalar_admit(tolerance, context)
-    if Float64(py=py_call(b.float, tolerance)) != 0.0:
+    if Float64(py=py_call(b[].t_float, tolerance)) != 0.0:
         raise Error("NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance "
                     + "and algorithm='arpack' is not implemented; leave tol=0.0")
     var algorithm = _algorithm(fields)
@@ -725,9 +725,7 @@ def tsvd_inverse_transform(model: PythonObject, source: PythonObject, context: P
 
 def tsvd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 4:
-            raise Error("TypeError: tsvd_native_call requires model, operation, arguments and connected context")
+        var call = c_entry_args(args_ptr, 4, "TypeError: tsvd_native_call requires model, operation, arguments and connected context")
         var model = call[0]
         var b = native_loaded_module("builtins")
         if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:
@@ -771,16 +769,4 @@ def tsvd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         result = lifecycle_result(model, method, result, "", context)
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, _TSVD_ERRORS)

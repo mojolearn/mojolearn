@@ -13,6 +13,7 @@ from bindings.optimizer_public_words_unpack import optimizer_python_error, stash
 from bindings.backend_public_native_door import backend_public_operation
 from core.shared_slot import SharedSlot
 from std.sys import is_defined
+from bindings.py_c_entry import c_entry_args
 
 # SABOTAGE ARM MOJOLEARN_NUMERIC_PROFILE_SABOTAGE_DROP_SAVED (default off; verify's sabotage registry
 # lists it with lane numeric_profile_parts, case "save and reload with a per-part spec"): the
@@ -656,9 +657,7 @@ def numeric_profile_operation(operation: String, values: PythonObject, context: 
 
 def numeric_profile_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 3:
-            raise Error("TypeError: numeric profile entry expects operation, values and context")
+        var args = c_entry_args(args_ptr, 3, "TypeError: numeric profile entry expects operation, values and context")
         var operation = _str(args[0], "operation")
         return numeric_profile_operation(operation, args[1], args[2]).steal_data()
     except error:

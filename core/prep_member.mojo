@@ -12,7 +12,7 @@ One entry, `prep_member_v2`, published by each preprocessing image beside
 the scaler member (`prep_member_publish`, bindings/_mojolearn_preprocessing.mojo
 and bindings/_mojolearn_preprocessing_host.mojo). RobustScaler runs the
 door's own x_prep programs (x_prep/robust_native_run.mojo
-`_robust_fit_program`, the affine stage 3) through the typed RUN of the
+`robust_fit_plan` + `robust_fit_program`, `robust_apply_plan` + `robust_apply_program`) through the typed RUN of the
 x_prep transport (bindings/x_prep_native_owner_run.mojo `xprep_execute`,
 `xprep_release`) over the transport entry of the `DeviceRoute` it is handed
 (`second`): the same arena layout, input records, range runner, device
@@ -229,7 +229,10 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from bindings.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
 from core.host_zero_arena import HostZeroArena
-from x_prep.robust_native_run import _robust_fit_program as robust_fit_program
+from x_prep.robust_native_run import (
+    robust_fit_plan, robust_fit_program, robust_fill_fractions, robust_check_features, robust_apply_plan,
+    robust_apply_program,
+)
 from x_prep.maxabs_native_run import (
     maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse, maxabs_check_features, maxabs_apply_plan,
     maxabs_apply_program,
@@ -775,40 +778,24 @@ def _fit_robust(slot: _Slot, call: _Call) raises:
     var select = slot[].words[6] != 0.0
     # words[7] (blocked statistics) is reserved and unread: the blocked order is the only order (lane dead-ops).
     var work = slot[].words[8] != 0.0
-    # The door's arena layout (bindings/robust_native_pack.mojo robust_fit).
-    var blocks = (n + 2047) // 2048
-    var sort_words = 0 if select else n * d
-    var part_words = 5 * blocks * d
-    var scratch = sort_words + part_words if work else 0
-    var sorted = n * d
-    var stats = n * d + (0 if work else sort_words)
-    var fractions = stats + 6 * d
-    var q = fractions + 3
-    var center = q + 3 * d
-    var scale = center + d
-    var host = scale + d + (0 if work else part_words)
-    var fused = project and n * d < _FUSED_LIMIT
-    var dest = host
-    if fused:
-        host += n * d
-    var part = scale + d
-    if work:
-        sorted = host
-        part = host + sort_words
-    if host + scratch > _INT32_BOUND:
-        raise Error("x_prep: the program exceeds the native Int32 indexing bound")
+    # The door's plan (x_prep/robust_native_run.mojo, lane typed-core-L1): the same layout, fractions, program and
+    # fused fit_transform the door builds.
     var flags = call[].route.flags
-    var device_scratch = scratch > 0 and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    var arena = HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
-    var fraction_values: List[Float32] = [Float32(lo / 100.0), Float32(0.5), Float32(hi / 100.0)]
+    var plan = robust_fit_plan(n, d, work, select, project, (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
+    var center = plan.center
+    var scale = plan.scale
+    var fused = plan.fused
+    var dest = plan.dest
+    var arena = HostZeroArena(max(plan.arena, 1))
+    var fraction_values = List[Float32](length=3, fill=Float32(0))
+    robust_fill_fractions(_F32P(unsafe_from_address=Int(fraction_values.unsafe_ptr())), lo, hi)
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
-    inputs.append(XprepRunInput(fractions, 3, Int(fraction_values.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(plan.fractions, 3, Int(fraction_values.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
-    robust_fit_program(program, select, unit, fused, centering, scaling, n, d, blocks, sorted, part, stats,
-        fractions, q, center, scale, dest)
-    _execute(call, arena, host, scratch, 0, 0, program, inputs)
+    robust_fit_program(program, plan, unit, centering, scaling)
+    _execute(call, arena, plan.host, plan.scratch, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
     _ = fraction_values^
     slot[].clear()
@@ -839,33 +826,29 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
     _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
-    if call[].x.cols != d:
-        raise Error("RobustScaler input feature count differs from fit")
+    robust_check_features(call[].x.cols, d)
     if call[].dst.rows != n or call[].dst.cols != d:
         raise Error("ValueError: the output buffer holds one value per element of X")
     var has_center = len(slot[].center) > 0
     var has_scale = len(slot[].scale) > 0
-    # The door's layout (robust_transform).
-    var center_at = n * d if has_center else -1
-    var scale_at = n * d + (d if has_center else 0) if has_scale else -1
-    var dest = n * d + (d if has_center else 0) + (d if has_scale else 0)
-    if dest + n * d > _INT32_BOUND:
-        raise Error("x_prep: the program exceeds the native Int32 indexing bound")
-    var dev_out = n * d >= _FUSED_LIMIT and (call[].route.flags & PREP_ROUTE_OUT) != 0
-    var host = dest + (0 if dev_out else n * d)
-    var arena = HostZeroArena(max(host, 1))
+    # The door's plan (x_prep/robust_native_run.mojo robust_apply_plan): center_ and scale_ after X, the output
+    # region for a large output.
+    var plan = robust_apply_plan(n, d, has_center, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var dest = plan.dest
+    var dev_out = plan.dev_out
+    var arena = HostZeroArena(max(plan.host, 1))
     var inputs = List[XprepRunInput](capacity=3)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
     if has_center:
-        inputs.append(XprepRunInput(center_at, d, Int(slot[].center.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+        inputs.append(XprepRunInput(plan.center_at, d, Int(slot[].center.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     if has_scale:
-        inputs.append(XprepRunInput(scale_at, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+        inputs.append(XprepRunInput(plan.scale_at, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
-    _stage(program, 3, n * d, 0, n * d, d, center_at, scale_at, dest)
+    robust_apply_program(program, plan)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, n * d if dev_out else 0, program, inputs)
+    _execute(call, arena, plan.host, 0, call[].dst.data if dev_out else 0, n * d if dev_out else 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
     if not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),

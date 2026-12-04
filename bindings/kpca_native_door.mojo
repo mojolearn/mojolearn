@@ -5,6 +5,7 @@ from core.device_route import device_mode_word
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem, py_contains
 from bindings.classical_arrays_door import classical_address, classical_typed_native
 from bindings.admitted_input_unpack import AdmittedX, admit_f32
@@ -49,12 +50,12 @@ def _attr(model: PythonObject, fields: PythonObject, name: String) raises -> Pyt
 
 def _int(value: PythonObject, context: PythonObject) raises -> Int:
     decomp_scalar_admit(value, context)
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def _float(value: PythonObject, context: PythonObject) raises -> Float64:
     decomp_scalar_admit(value, context)
-    return Float64(py=py_call(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call(builtin_types()[].t_float, value))
 
 
 def _name(value: PythonObject, name: String, context: PythonObject) raises -> Bool:

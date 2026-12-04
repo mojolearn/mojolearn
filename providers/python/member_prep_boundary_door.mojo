@@ -76,7 +76,9 @@ from bindings.scaler_route_unpack import (
 from bindings.x_prep_native_owner_door import xprep_caps, xprep_storage, xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
-from bindings.robust_native_pack import _quantiles as robust_quantiles
+from bindings.robust_native_pack import _quantiles as robust_quantiles, robust_range_refuse, robust_select_unpack
+from bindings.robust_keys_unpack import robust_keys
+from x_prep.robust_native_run import robust_range_valid, robust_unit_refuse
 from bindings.robust_native_unpack import _truth as robust_truth
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
@@ -105,23 +107,17 @@ from core.member_abi import (
 def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
     var mode = scaler_requested_mode(fields, context)
     var entries = scaler_entries(model, mode, context)
-    var quantiles = robust_quantiles(fields["quantile_range"], context)
+    # The door's UNPACK and RUN (bindings/robust_native_pack.mojo, x_prep/robust_native_run.mojo; lane typed-core-L1):
+    # the same admission, refusals and quantile route, in the door's order.
+    var nk = robust_keys()
+    var given = fields["quantile_range"]
+    var quantiles = robust_quantiles(given, context, nk)
     var lo = Float64(py=quantiles[0])
     var hi = Float64(py=quantiles[1])
-    if not (0.0 <= lo and lo <= hi and hi <= 100.0):
-        var b = native_loaded_module("builtins")
-        var given = fields["quantile_range"]
-        if py_type(given) is b.tuple or py_type(given) is b.list:
-            var safe = True
-            for k in range(2):  # small-loop(params: the two admitted quantile metadata values)
-                var cls = py_type(given[k])
-                safe = safe and (cls is b.float or cls is b.int or cls is b.bool or cls is b.str or cls is b.bytes)
-            if safe:
-                raise Error("mojolearn: invalid quantile range " + String(py_call(b.repr, given)))
-        raise Error("mojolearn: invalid quantile range")
+    if not robust_range_valid(lo, hi):
+        robust_range_refuse(given)
     var unit = robust_truth(fields["unit_variance"], context)
-    if unit and not (0.0 < lo and lo < hi and hi < 100.0):
-        raise Error("mojolearn: RobustScaler(unit_variance=True) needs 0 < q_min < q_max < 100 (norm.ppf of 0 or 1 is infinite)")
+    robust_unit_refuse(unit, lo, hi)
     var words = List[Float64](length=PREP_ROBUST_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_ROBUST)
     words[1] = 1.0 if robust_truth(fields["with_centering"], context) else 0.0
@@ -129,10 +125,7 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     words[3] = lo
     words[4] = hi
     words[5] = 1.0 if unit else 0.0
-    var select = False
-    if String(mode) == "fast" and Bool(py=context["robust_qselect"]) and not py_contains(entries, "x_prep_host_column"):
-        var vendor = py_get(entries, "x_prep_vendor")
-        select = vendor is not None and String(py_call(vendor)) == "metal"
+    var select = robust_select_unpack(mode, entries, context, nk)
     words[6] = 1.0 if select else 0.0
     # The door reads this per call; a member reads it once, here.
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.

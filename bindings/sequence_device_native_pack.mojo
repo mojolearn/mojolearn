@@ -46,6 +46,7 @@ from bindings.sequence_ops_door import (
 )
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_execute_id, neural_descriptor_provider_id
 from sequence.neural_model_dispatch import SEQ_TENSOR_FREE
+from bindings.py_c_entry import c_entry_args
 
 
 def seq_device_entries(binding: PythonObject, context: PythonObject, required: Bool = True) raises -> PythonObject:
@@ -175,9 +176,7 @@ def sequence_tensor_finalize_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi(
     # not enter the former Python __del__ wrapper. The retained release path
     # remains usable during interpreter shutdown without module imports.
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 2:
-            raise Error("TypeError: sequence tensor finalizer requires context and owner")
+        var args = c_entry_args(args_ptr, 2, "TypeError: sequence tensor finalizer requires context and owner")
         return sequence_device_finalize(args[1], Python.tuple(), args[0]).steal_data()
     except error:
         return optimizer_python_error(error)
