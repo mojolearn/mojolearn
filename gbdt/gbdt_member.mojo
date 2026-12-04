@@ -126,7 +126,7 @@ from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from core.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, gbdt_string_at
 from gbdt.fit_calls import (
-    xg_row_major, xg_model_dim, xg_fit, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
+    xg_row_major, xg_model_dim, xg_fit, xg_fit_words, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
     xg_predict_multi, xg_sigmoid_pair, xg_binary, xg_feature_freq_fit, xg_ordered_fit, xg_importances, xg_slot_x,
     xg_caps, xg_slot_nan, xg_slot_category_fit,
 )
@@ -216,6 +216,14 @@ comptime GB_FLAG_BINARY_OUT = 2199023255552
 #: records on the host image, vendor 0): a raw predict with no resident model runs `_apply_host_ctr`, the
 #: door's `host_tree_ctr_predict` (bindings/host_tree_native_door.mojo `_host_gbdt_run`), moved unchanged.
 #: No other caller sets the slot: their routes are unchanged.
+#: FIT REQUEST (wave 4f; FIT): GradientBoosting's own fit door hands its typed request (its UNPACK, unchanged)
+#: and the member runs the door's RUN (`_fit_request`): `call.dst` MEMBER_I64 words [row_major, ints address,
+#: ints count, floats address, floats count, address-word count, address words address (`xg_fit_addresses`),
+#: held-out rows, ordered (0/1), category map address, its int64 word count, then three words the member writes:
+#: the fit loop's iterations, nanoseconds, recorded]; `call.x` the fit's block (rows x features, the request's
+#: layout), `call.weights` rows x 1 when weighted, `call.value` the resolved learning rate.
+comptime GB_FLAG_FIT_REQUEST = 4398046511104
+comptime _FIT_REQUEST_WORDS = 14
 comptime _PREDICT_RAW = 0
 comptime _PREDICT_SOFTMAX = 1
 comptime _PREDICT_SIGMOID = 2
@@ -1247,6 +1255,74 @@ def _pairs_words(call: _CallPtr, rows: Int, mut flat: List[UInt32], mut weights:
     for t in range(len(bads)):  # small-loop(tasks): the first task that noted a bad weight
         if bads[t] >= 0:
             raise Error("mojolearn: pairs_weight[" + String(bads[t]) + "] must be a finite nonnegative number")
+
+
+def _fit_request[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
+    """GB_FLAG_FIT_REQUEST (module flag note): the RUN of GradientBoosting's own fit door, moved
+    (bindings/trees_public_gbdt_fit_door.mojo `gbdt_fit_run` + `gbdt_fit_importances`): `xg_fit` over the
+    request the door's UNPACK built (its plain words, unchanged), the model dimension (the archive parse for a
+    CTR model of the host image, else XG_MODEL_DIM), `xg_importances` on the fit's own block (`call.x`, its
+    layout the request's; `call.weights` the fit's weights), then the fitted state: the text, the curves, the
+    door's scalars, the category map the door fitted, the importances. Writes the fit loop's three words back
+    into `call.dst` [11..13]. The same entries in the same order: no value changes."""
+    _dense(call[].dst, MEMBER_I64, "the fit request words")
+    if call[].dst.rows * call[].dst.cols < _FIT_REQUEST_WORDS:
+        raise Error("member ABI: a Gbdt fit request carries " + String(_FIT_REQUEST_WORDS) + " words")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    var entry = entry_ref_gil_free(call[].route.entry)
+    var row_major = w[0] != 0
+    var ints = List[Int](length=Int(w[2]), fill=0)
+    var src_i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[1]))
+    for k in range(Int(w[2])):  # small-loop(the request's parameter words: tens, once per fit)
+        ints[k] = src_i[k]
+    var floats = List[Float64](length=Int(w[4]), fill=0.0)
+    if Int(w[4]) > 0:
+        unsafe_memcpy(dest=floats.unsafe_ptr(), src=_F64P(unsafe_from_address=Int(w[3])), count=Int(w[4]))
+    var addrs = List[Int](length=Int(w[5]), fill=0)
+    var src_a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[6]))
+    for k in range(Int(w[5])):  # small-loop(the request's address words: seven plus two per option string)
+        addrs[k] = src_a[k]
+    var outcome = xg_fit_words(entry, row_major, addrs, ints, floats)
+    var dim: Int
+    if entry_ref_vendor(entry) == 0 and gbdt_text_has_ctr(outcome.text):
+        # The host image's CTR model: its dimension from the model text's own parse (the door's PACK read the
+        # same word through `host_archive_gbdt_state`).
+        var parsed = host_archive_gbdt_text(outcome.text)
+        dim = parsed.metadata["dim"]
+    else:
+        dim = xg_model_dim(entry, outcome.text)
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    var imp = xg_importances(entry, outcome.text, call[].x.data, rows, cols, row_major, addrs[2], call[].weights.rows)
+    var cat_map = List[UInt64](length=Int(w[10]), fill=0)
+    if Int(w[10]) > 0:
+        unsafe_memcpy(dest=cat_map.unsafe_ptr(), src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(w[9])),
+                      count=Int(w[10]))
+    _clear[I](slot)
+    swap(slot[].cat_map, cat_map)
+    swap(slot[].imp, imp)
+    slot[].bias = gbdt_bias_of(outcome.text)
+    swap(slot[].text, outcome.text)
+    swap(slot[].learn, outcome.learn)
+    slot[].has_test = w[7] > 0
+    slot[].test = List[Float64]()
+    if w[7] > 0:
+        swap(slot[].test, outcome.test)
+    slot[].best_iteration = outcome.best_iteration
+    slot[].stopped_early = outcome.stopped_early
+    slot[].features = cols
+    slot[].dim = dim
+    ref loss = slot[].config.loss
+    slot[].classes = dim + 1 if loss == "MultiClass" else (dim if loss == "MultiClassOneVsAll" else 0)
+    slot[].rate = call[].value
+    slot[].ordered = w[8] != 0
+    slot[].fitted = True
+    w[11] = Int64(outcome.fit_loop.iterations)
+    w[12] = Int64(outcome.fit_loop.loop_ns)
+    w[13] = 1 if outcome.fit_loop.recorded else 0
+    _ = len(addrs)
+    _ = len(ints)
+    _ = len(floats)
 
 
 def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -2516,7 +2592,10 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             or operation == MEMBER_OP_SCORE):
         _fold_op[I](slot, call, operation)
     elif operation == MEMBER_OP_FIT:
-        _fit[I](slot, call)
+        if (call[].flags & GB_FLAG_FIT_REQUEST) != 0:
+            _fit_request[I](slot, call)
+        else:
+            _fit[I](slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     elif operation == MEMBER_OP_PREDICT_PROBA:
