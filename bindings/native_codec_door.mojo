@@ -8,6 +8,7 @@ arbitrary Python classes are deliberately outside this private wire format.
 """
 from bindings.native_array_storage_door import native_array_empty
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.native_array_snapshot_door import native_array_snapshot, native_array_slots
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.native_instance_item_pack import native_instance_item
@@ -210,8 +211,8 @@ def _codec_dtype(format: String, itemsize: Int) raises -> String:
 
 
 def _codec_integer(value: PythonObject, maximum: Int) raises -> Int:
-    var bi = native_loaded_module("builtins")
-    if py_type(value) is not bi.int:
+    var bi = builtin_types()
+    if py_type(value) is not bi[].t_int:
         raise Error("codec: expected an exact integer extent")
     var n = Int(py=value)
     if n < 0 or n > maximum:

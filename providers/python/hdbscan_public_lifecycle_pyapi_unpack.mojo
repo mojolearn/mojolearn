@@ -10,6 +10,7 @@ from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.py_balanced import py_type, py_get, py_contains, py_fields, py_setitem, py_item
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
+from bindings.py_scalars import builtin_types
 from bindings.cluster_side_records_unpack import cluster_refuse_fit_callbacks
 from bindings.cluster_side_records_pack import cluster_record_key, cluster_record_get
 from bindings.classical_pandas_door import classical_admit_value
@@ -94,7 +95,7 @@ def _admit(model: PythonObject, context: PythonObject, fitting: Bool, key: Pytho
     admission record skips the per-value admissions of every setting and
     fitted field; the flag checks run on every call. Returns whether the
     record matched."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     cluster_refuse_fit_callbacks(py_type(model), "TypeError: HDBSCAN cannot invoke Python fit callbacks")
     var nk = cluster_keys()
@@ -121,10 +122,10 @@ def _admit(model: PythonObject, context: PythonObject, fitting: Bool, key: Pytho
                 if fitting:
                     native_release_admit(fields[arrays[i]], context)
     var depth = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
-    if py_type(depth) is not b.int:
+    if py_type(depth) is not b[].t_int:
         raise Error("TypeError: native fitting depth requires an exact integer")
     var fitted = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(fitted) is not b.int and py_type(fitted) is not b.bool:
+    if py_type(fitted) is not b[].t_int and py_type(fitted) is not b[].t_bool:
         raise Error("TypeError: native fitted flags require exact booleans or integers")
     return recorded
 

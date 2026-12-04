@@ -14,6 +14,7 @@ from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.arena_materialize_native_door import _address
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.native_numpy_metadata_pack import native_numpy_type
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -455,8 +456,8 @@ def _rp_timezone(tz: PythonObject) raises:
     var cls = py_type(tz)
     if cls is _pd_class("datetime", "timezone") or cls is _pd_class("zoneinfo", "ZoneInfo"):
         var method = py_get(_pd_type_fields(cls), nk[].k_utcoffset)
-        var b = native_loaded_module("builtins")
-        if py_type(method) is not py_type(py_item(b.list.__dict__, nk[].k_copy)) or method.__objclass__ is not cls:
+        var b = builtin_types()
+        if py_type(method) is not py_type(py_item(b[].t_list.__dict__, nk[].k_copy)) or method.__objclass__ is not cls:
             raise Error("TypeError: native timezone requires its native UTC-offset descriptor")
         return
     # Custom/dateutil/pytz tzinfo methods are Python callbacks. Admission must
@@ -887,8 +888,8 @@ def _rp_temporal_scalar_array(value: PythonObject, context: PythonObject) raises
             _rp_timezone(tz)
             if tz is not None:
                 var method = py_get(_pd_type_fields(cls), nk[].k_utcoffset)
-                var b = native_loaded_module("builtins")
-                if py_type(method) is not py_type(py_item(b.list.__dict__, nk[].k_copy)) or method.__objclass__ is not cls:
+                var b = builtin_types()
+                if py_type(method) is not py_type(py_item(b[].t_list.__dict__, nk[].k_copy)) or method.__objclass__ is not cls:
                     raise Error("TypeError: datetime fill requires its native UTC-offset method")
                 var offset = py_call(method, value)
                 if offset is not None:

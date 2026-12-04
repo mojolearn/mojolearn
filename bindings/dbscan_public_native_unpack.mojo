@@ -29,7 +29,7 @@ from core.dbscan_native_state import dbscan_method_accepts
 from core.dbscan_native_state import dbscan_metric_code, dbscan_method_code
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_repr
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.family_raw_attr_unpack import family_raw_has
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.cluster_keys_unpack import cluster_keys
@@ -41,7 +41,7 @@ def _dbscan_text(value: PythonObject, context: PythonObject) raises -> String:
     var nk = cluster_keys()
     if py_type(value) is py_get(context, nk[].k_ndarray):
         return decomp_scalar_repr(value, context)
-    return String(py=family_call(native_loaded_module("builtins").str, value))
+    return String(py=family_call(builtin_types()[].t_str, value))
 
 
 @fieldwise_init
@@ -162,4 +162,4 @@ def dbscan_predict_metric(model: PythonObject, context: PythonObject) raises -> 
 def dbscan_predict_eps(model: PythonObject, context: PythonObject) raises -> Float64:
     var eps_value = family_raw_get(model, "eps")
     host_inference_scalar(eps_value, context, True)
-    return Float64(py=family_call(native_loaded_module("builtins").float, eps_value))
+    return Float64(py=family_call(builtin_types()[].t_float, eps_value))

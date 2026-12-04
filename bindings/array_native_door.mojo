@@ -22,6 +22,7 @@ from bindings.base_helpers_released_unpack import base_reduce_stat, base_equal_e
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr
 from bindings.py_typed_call import py_call_typed
@@ -144,12 +145,12 @@ def _attr(owner: PythonObject, name: String) raises -> PythonObject:
 
 
 def _truth(value: PythonObject) raises -> Bool:
-    return Bool(py=_call(native_loaded_module("builtins").bool, value))
+    return Bool(py=_call(builtin_types()[].t_bool, value))
 
 
 def _text(value: PythonObject) raises -> String:
     """`str(value)`, as an f-string field formats it."""
-    return String(_call(native_loaded_module("builtins").str, value))
+    return String(_call(builtin_types()[].t_str, value))
 
 
 def _repr(value: PythonObject) raises -> String:
@@ -288,12 +289,12 @@ def _new_store(code: PythonObject, size: Int, context: PythonObject) raises -> P
 def _values(view: PythonObject, dtype: String, context: PythonObject) raises -> PythonObject:
     """`_to_py_values`: Python scalars of a flat store memoryview."""
     var nk = array_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if dtype == "<f2":
         var n = len(view)
         if n == 0:
             return Python.list()
-        return _call(b.list, _call(py_item(context, nk[].k_struct_unpack), PythonObject("<" + String(n) + "e"), _call(view.tobytes)))
+        return _call(b[].t_list, _call(py_item(context, nk[].k_struct_unpack), PythonObject("<" + String(n) + "e"), _call(view.tobytes)))
     if dtype == _C8:
         return _complex_values(view)
     return _call(view.tolist)
@@ -1040,10 +1041,10 @@ def _sum(a: PythonObject, context: PythonObject) raises -> PythonObject:
     var parts = labels_stat_pack(base_reduce_stat(base_helpers_key(py_item(context, nk[].k_helpers)), Int(py=a._addr), Int(py=code),
                                                   size, 5))
     var operator = py_item(context, nk[].k_operator)
-    var b = native_loaded_module("builtins")
-    var hi = _call(b.int, parts[0])
-    var mid = _call(b.int, parts[1])
-    var low = _call(b.int, parts[2])
+    var b = builtin_types()
+    var hi = _call(b[].t_int, parts[0])
+    var mid = _call(b[].t_int, parts[1])
+    var low = _call(b[].t_int, parts[2])
     var total = _call(operator.add, _call(operator.lshift, hi, PythonObject(64)), _call(operator.lshift, mid, PythonObject(32)))
     return _call(operator.add, total, low)
 
@@ -1237,7 +1238,7 @@ def _array_protocol(a: PythonObject, dtype: PythonObject, copy: PythonObject, co
     """`numpy.asarray(a)` through `__array__`; NumPy is read from
     `sys.modules`, never imported."""
     var nk = array_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var np = py_get(py_item(context, nk[].k_sys_modules), PythonObject("numpy"))
     if np is None:
         raise Error("TypeError: mojolearn: Array.__array__ needs NumPy loaded")
@@ -1246,7 +1247,7 @@ def _array_protocol(a: PythonObject, dtype: PythonObject, copy: PythonObject, co
     py_setattr(carrier, "__array_interface__", _interface(a, context))
     var out = _call(np.asarray, carrier)
     if dtype is not None and _truth(_call(py_item(context, nk[].k_operator).ne, out.dtype, _call(np.dtype, dtype))):
-        if copy is not None and py_type(copy) is b.bool and not _truth(copy):
+        if copy is not None and py_type(copy) is b[].t_bool and not _truth(copy):
             raise Error("ValueError: mojolearn: a dtype change needs a copy")
         return _call(out.astype, dtype)
     if _truth(copy):

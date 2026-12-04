@@ -15,6 +15,7 @@
 # under two names is refused as two values.
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 
 
@@ -39,7 +40,7 @@ def names_in_table(keywords: PythonObject, table: PythonObject) raises -> Bool:
     none). Read only after the canonical binding refused a keyword."""
     if table is None:
         return False
-    var names = py_call(native_loaded_module("builtins").list, keywords)
+    var names = py_call(builtin_types()[].t_list, keywords)
     for i in range(len(names)):  # driver-loop: over the caller's keyword names, never their values
         if py_contains(table, names[i]):
             return True

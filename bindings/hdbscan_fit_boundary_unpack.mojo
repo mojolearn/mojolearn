@@ -10,7 +10,7 @@ from std.memory import unsafe_memcpy
 from core.hdbscan_fit_api import HdbscanFitOptions
 from core.mode_answer import MODE_FAMILY_CLUSTER
 from bindings.mode_answer_door import fast_answers_compiled_code
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.family_common_unpack import (
     family_repr, family_is_str, family_is_int, family_isinstance, family_type_name,
@@ -54,17 +54,17 @@ def hdbscan_buffer_span(value: PythonObject, count: Int) raises -> VariantsSpan:
 
 def _truthy(value: PythonObject) raises -> Bool:
     """`bool(value)`."""
-    return Bool(py=family_call(native_loaded_module("builtins").bool, value))
+    return Bool(py=family_call(builtin_types()[].t_bool, value))
 
 
 def _int(value: PythonObject) raises -> PythonObject:
     """`int(value)`."""
-    return family_call(native_loaded_module("builtins").int, value)
+    return family_call(builtin_types()[].t_int, value)
 
 
 def _float(value: PythonObject) raises -> PythonObject:
     """`float(value)`."""
-    return family_call(native_loaded_module("builtins").float, value)
+    return family_call(builtin_types()[].t_float, value)
 
 
 def _hdbscan_int_param(model: PythonObject, name: String) raises -> PythonObject:
@@ -127,7 +127,7 @@ struct HdbscanFitSettings(Movable):
 
 def hdbscan_fit_settings(model: PythonObject, context: PythonObject) raises -> HdbscanFitSettings:
     """Every setting's type refusal, in the public order and wording."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var settings = HdbscanFitSettings()
     settings.min_cluster_size = _hdbscan_int_param(model, "min_cluster_size")
     settings.max_cluster_size = _hdbscan_int_param(model, "max_cluster_size")
@@ -158,16 +158,16 @@ def hdbscan_fit_settings(model: PythonObject, context: PythonObject) raises -> H
     else:
         settings.method = _int(method_field)
     settings.alpha = family_raw_get(model, "alpha")
-    if not family_isinstance(settings.alpha, Python.tuple(b.int, b.float)) or family_isinstance(settings.alpha, b.bool):
+    if not family_isinstance(settings.alpha, Python.tuple(b[].t_int, b[].t_float)) or family_isinstance(settings.alpha, b[].t_bool):
         raise Error("TypeError: mojolearn HDBSCAN: alpha must be a real number")
     settings.epsilon = family_raw_get(model, "cluster_selection_epsilon")
-    if not family_isinstance(settings.epsilon, Python.tuple(b.int, b.float)) or family_isinstance(settings.epsilon, b.bool):
+    if not family_isinstance(settings.epsilon, Python.tuple(b[].t_int, b[].t_float)) or family_isinstance(settings.epsilon, b[].t_bool):
         raise Error("TypeError: mojolearn HDBSCAN: cluster_selection_epsilon must be a real number")
     if hdbscan_epsilon_refused(Float64(py=_float(settings.epsilon))):
         raise Error("mojolearn HDBSCAN: cluster_selection_epsilon must be a finite number >= 0, got "
                     + family_repr(settings.epsilon) + " (scikit-learn's range)")
     var want_pd_field = family_raw_get(model, "prediction_data")
-    if not family_isinstance(want_pd_field, b.bool):
+    if not family_isinstance(want_pd_field, b[].t_bool):
         raise Error("TypeError: mojolearn HDBSCAN: prediction_data must be a bool")
     settings.prediction_data = Bool(py=want_pd_field)
     return settings^

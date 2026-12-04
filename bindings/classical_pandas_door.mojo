@@ -6,6 +6,7 @@ without DataFrame.__array__, manager properties or extension callbacks. Typed
 shape/dtype/placement/preparation decisions live in core.pandas_input_plan.
 """
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
+from bindings.py_scalars import builtin_types
 from std.python import Python, PythonObject
 from bindings.device_rows_door import door_is_device_rows
 from bindings.native_buffer_owner_pack import native_buffer_view
@@ -313,10 +314,10 @@ def _pd_raw(value: PythonObject, offset: Int) raises -> UInt64:
 
 
 def _pd_object_number(value: PythonObject, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     var number = Float64(0.0)
-    if cls is b.int or cls is b.float or cls is b.bool:
+    if cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool:
         number = Float64(py=value)
     else:
         # The key table is fetched only off the exact int/float/bool path

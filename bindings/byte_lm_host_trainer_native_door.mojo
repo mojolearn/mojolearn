@@ -14,7 +14,8 @@ from bindings.byte_lm_trainer_native_door import byte_state_unpack, _tier_proces
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 from providers.python.byte_lm_json_checkpoint_pyapi_door import byte_json_payload, byte_json_arrays, byte_json_read
 from bindings.linalg_ops_native_unpack import linalg_ops_operation
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
+from bindings.py_scalars import builtin_types
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from providers.python.byte_lm_metadata_pyapi_door import _Shape, _shape_of, byte_lm_lengths, byte_lm_config_operation
 from bindings.admitted_sequence_door import admit_nd_owned_f32
@@ -37,8 +38,8 @@ comptime _IGNORE_INDEX = -100
 
 
 def _text(value: PythonObject) raises -> String:
-    var b = native_loaded_module("builtins")
-    return String(py=py_call(b.str, value))
+    var b = builtin_types()
+    return String(py=py_call(b[].t_str, value))
 
 
 def _f32_array(n: Int, context: PythonObject) raises -> PythonObject:

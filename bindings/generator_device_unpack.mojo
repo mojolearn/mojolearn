@@ -24,6 +24,7 @@ pick the table key (vendor 0) and nothing else.
 """
 from std.python import PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type
 from core.device_route import device_cpu_fast
 from providers.python.device_route_boundary_door import device_cpu_connect_late
@@ -41,8 +42,8 @@ def generator_mode_identical(mode: PythonObject, context: PythonObject) raises -
     var word = mode
     if not Bool(py=word):
         word = context["generator_backend"]._DEFAULT_MODE
-    var b = native_loaded_module("builtins")
-    if py_type(word) is not b.str:
+    var b = builtin_types()
+    if py_type(word) is not b[].t_str:
         return False
     return String(py=py_call(word.strip).lower()) == "identical"
 
