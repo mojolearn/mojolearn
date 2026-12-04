@@ -20,7 +20,7 @@ from providers.python.radius_public_lifecycle_pyapi_door import radius_fit, radi
 from bindings.neighbors_knn_native_door import neighbors_knn_operation, knn_release
 from bindings.neighbors_local_native_door import neighbors_local_operation
 from bindings.neighbors_semi_native_door import neighbors_semi_operation, schi2_public_weights, schi2_public_set_weights
-from providers.python.xneighbors_achi2_public_door import achi2_public_operation
+from providers.python.xneighbors_public_door import xn_sampler_public_operation
 from providers.python.neighbors_feature_names_pyapi_door import neighbors_feature_names
 from bindings.neighbors_graph_native_door import neighbors_graph_operation
 from bindings.neighbors_ann_native_door import neighbors_ann_operation
@@ -122,9 +122,9 @@ def neighbors_operation(model: PythonObject, operation: String, args: PythonObje
         return neighbors_knn_operation(model, operation, args, context)
     if operation.startswith("family_xn_loc_"):
         return neighbors_local_operation(model, operation, args, context)
-    # AdditiveChi2Sampler: an adapter over the XNEIGHBORS member (wave 4b, lane typed-core-L4).
-    if operation.startswith("family_xn_semi_achi2_"):
-        return achi2_public_operation(model, operation, args, context)
+    # AdditiveChi2Sampler, SkewedChi2Sampler: adapters over the XNEIGHBORS member (wave 4b, lane typed-core-L4).
+    if operation.startswith("family_xn_semi_achi2_") or operation.startswith("family_xn_semi_schi2_"):
+        return xn_sampler_public_operation(model, operation, args, context)
     if operation.startswith("family_xn_semi_"):
         return neighbors_semi_operation(model, operation, args, context)
     if operation.startswith("family_xn_graph_"):

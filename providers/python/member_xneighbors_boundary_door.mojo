@@ -185,7 +185,7 @@ def _route(model: PythonObject, context: PythonObject, b: PythonObject, mut owne
 
 def _route_of(binding: PythonObject, b: PythonObject, mut owner: MemberOwner) raises:
     """`_route` of a resolved binding: the public adapters
-    (providers/python/xneighbors_achi2_public_door.mojo) hand the binding
+    (providers/python/xneighbors_public_door.mojo) hand the binding
     their door was called with; resolved once per estimator (the held plan)."""
     var module = xn_module(binding)
     var mode = Int(py=_image_word(module, "x_neighbors_numeric_mode", b))
