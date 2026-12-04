@@ -36,7 +36,7 @@ SERIAL BY NATURE: one public operation's UNPACK and PACK; the member's kernels s
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_item, py_get, py_setitem, py_type
+from bindings.py_balanced import py_item, py_get, py_setitem, py_setattr, py_type
 from bindings.py_scalars import builtin_types
 from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_exceptions_door import classical_not_fitted_class
@@ -218,18 +218,40 @@ def minmax_public_fit(model: PythonObject, source: PythonObject, run: PythonObje
 
 
 struct _Held(Movable):
-    """The state an operation runs on: its plan, handle, owner (kept alive through the call) and whether it is
-    loose (no owner type: the caller frees it)."""
+    """The state an operation runs on: its plan, handle, owner (kept alive through the call), whether it is
+    loose (no owner type: the caller frees it), and the published min_ / scale_ it serves (for `_rows_read_only`)."""
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject
     var loose: Bool
+    var min_value: PythonObject
+    var scale_value: PythonObject
 
-    def __init__(out self, var plan: MemberPlan, state: Int, keeper: PythonObject, loose: Bool):
+    def __init__(out self, var plan: MemberPlan, state: Int, keeper: PythonObject, loose: Bool,
+                 min_value: PythonObject, scale_value: PythonObject):
         self.plan = plan^
         self.state = state
         self.keeper = keeper
         self.loose = loose
+        self.min_value = min_value
+        self.scale_value = scale_value
+
+
+def _rows_read_only(min_value: PythonObject, scale_value: PythonObject, readonly: Bool) raises:
+    """THE OLD DOOR'S HAZARD-CLASS-A PROTECTION (bindings/minmax_native_door.mojo `minmax_transform` before wave 4b):
+    once the derived transform rows of min_ / scale_ are built (the member keeps them per fitted state, from the
+    first transform), both published Arrays are read-only, so an in-place write raises (NumPy's read-only error
+    through `__array_interface__`, the Array's own refusal) instead of being silently ignored; `readonly` False:
+    partial_fit, whose new rows the door published writable until the next transform (the member drops its derived
+    rows there). The door's arrays and these views are Arrays (`output_context` is NumPy-free,
+    python/mojolearn/_native_minmax_bridge.py). Only the flag word is written, and only when it changes."""
+    if min_value is None or scale_value is None:
+        return
+    if Bool(py=min_value._readonly) == readonly and Bool(py=scale_value._readonly) == readonly:
+        return
+    # INTEGRATION: use member_view_native_array(read_only=True)
+    py_setattr(min_value, "_readonly", PythonObject(readonly))
+    py_setattr(scale_value, "_readonly", PythonObject(readonly))
 
 
 def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, d: Int,
@@ -252,7 +274,7 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
                 or Int(py=classical_address(high)) != min_address - 12 * d):
             held.published = False
     if held.published:
-        return _Held(held.plan.copy(), held.state, held.keeper, False)
+        return _Held(held.plan.copy(), held.state, held.keeper, False, min_value, scale_value)
     # A MISS: the door's refusals of the rows it read, then a serving plan on the fitted mode's image and words.
     _ = _statistic(min_value, d, "min_", run)
     _ = _statistic(scale_value, d, "scale_", run)
@@ -265,8 +287,9 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var state = scaler_member_state(model, fields, run, PythonObject(None), plan)
     if member_held_type_ready():
         var keeper = _pack_views(model, fields, run, plan, state, entries, False, PythonObject(None))
-        return _Held(plan^, state, keeper, False)
-    return _Held(plan^, state, PythonObject(None), True)
+        # The re-pointed rows (min_ / scale_ were read above; None stays None).
+        return _Held(plan^, state, keeper, False, py_item(fields, nk[].k_min_), py_item(fields, nk[].k_scale_))
+    return _Held(plan^, state, PythonObject(None), True, min_value, scale_value)
 
 
 def minmax_public_partial_fit(model: PythonObject, source: PythonObject, run: PythonObject) raises -> PythonObject:
@@ -314,6 +337,9 @@ def minmax_public_partial_fit(model: PythonObject, source: PythonObject, run: Py
         else:
             py_setitem(fields, nk[].k_n_samples_seen_, py_item(fields, nk[].k_n_samples_seen_) + PythonObject(n))
             py_setitem(fields, nk[].k_clip_, configuration[4])
+            # The rows changed in place and the member dropped its derived rows: writable until the next
+            # transform, as the door's new arrays were.
+            _rows_read_only(held.min_value, held.scale_value, False)
     finally:
         if loose:
             member_free(plan, call)
@@ -362,6 +388,8 @@ def minmax_public_transform(model: PythonObject, source: PythonObject, inverse: 
         _run(plan, call, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM)
         _ = values
         _ = output
+        # The member built (or holds) the derived rows of min_ / scale_: the door made both read-only here.
+        _rows_read_only(held.min_value, held.scale_value, True)
     finally:
         if loose:
             var free_call = MemberCall(plan.route, state)
