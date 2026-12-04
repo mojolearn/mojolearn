@@ -306,7 +306,7 @@ comptime MEMBER_X_UNTESTED = 4
 #: estimator's public door does). A member whose door routes a sparse input
 #: differently takes that route (the random projections: no fused fit, the
 #: plain product). 0 (the default): X was given dense; nothing changes.
-comptime MEMBER_X_FROM_SPARSE = 8
+comptime MEMBER_X_FROM_SPARSE = 16  # 8 is MEMBER_X_F_ORDER (lane L1)
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
