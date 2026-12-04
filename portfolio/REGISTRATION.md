@@ -90,7 +90,7 @@ and `entry__mojolearn_x_portfolio_host.mojo`.
   column, with `build_x_portfolio` / `build_x_portfolio_host` in their bindings column, when the sabotage runner
   can rebuild two bindings for one arm; otherwise leave them as they are.
 - Native checks: `portfolio/checks/portfolio_suite.mojo` (`run_checks()`), standalone wrapper
-  `portfolio/checks/portfolio_check.mojo`. For the native-checks runner create `checks/native_tests/portfolio.mojo`:
+  `portfolio/checks/portfolio_check.mojo`. For the native-checks runner create `checks/native_tests/portfolio_check.mojo` (not `portfolio.mojo`: a check named like its package cannot import it):
 
 ```
 # SPDX-License-Identifier: Apache-2.0

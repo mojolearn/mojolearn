@@ -77,7 +77,7 @@ the per-binding build (`tools/merged_bindings.py entry`) writes `build/entry/ent
 
 - Native checks: `optimize/checks/optimize_suite.mojo` (`run_checks()`), standalone wrapper
   `optimize/checks/optimize_check.mojo`. For the native-checks runner (`tools/ops/native_testsuite.sh`, which reads
-  `checks/native_tests/*.mojo` with a `# native-check:` second line), create `checks/native_tests/optimize.mojo`:
+  `checks/native_tests/*.mojo` with a `# native-check:` second line), create `checks/native_tests/optimize_check.mojo` (not `optimize.mojo`: a check named like its package cannot import it):
 
 ```
 # SPDX-License-Identifier: Apache-2.0

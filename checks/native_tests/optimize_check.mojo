@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu gpu
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The standalone wrapper of optimize/checks/optimize_suite.mojo (lane nf-lpqp):
+"""The standalone wrapper of optimize/checks/optimize_suite.mojo (lane nf-lpqp).
 
     tools/with_identical_mode.sh pixi run mojo run -I . -D MOJOLEARN_COLUMN_CPU optimize/checks/optimize_check.mojo
     tools/with_identical_mode.sh pixi run mojo run -I . optimize/checks/optimize_check.mojo      (a GPU box)
