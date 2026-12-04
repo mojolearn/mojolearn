@@ -310,7 +310,8 @@ def _prep_file(unit: Int) raises:
             try:
                 _run_case(fx.cases[k], route == 0)
             except e:
-                failures += "\n      " + ("" if route == 0 else "[plain stages] ") + String(e)
+                var tag = String("") if route == 0 else String("[plain stages] ")
+                failures += "\n      " + tag + String(e)
     if failures.byte_length() > 0:
         raise Error(fx.endpoint + " (" + fx.reference + "):" + failures)
 
