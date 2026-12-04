@@ -786,6 +786,9 @@ def parse(argv):
     ap.add_argument("--cpu-on", default="github", choices=("github", "laptop"),
                     help="--record cpu: on GitHub's free runners (from the Linux core wheel; default) or on this Mac "
                          "(from the macOS wheel, --apple-wheel)")
+    ap.add_argument("--build-backend", default="github", choices=("github", "cpu-box"),
+                    help="where the Linux sets compile: GitHub's free runners (default) or RunPod CPU pods, one per set "
+                         "(tools/release.py cpu_legs; Andrew 2026-12-03: prefer RunPod CPU when the free runners stall)")
     ap.add_argument("--dry-run", action="store_true", help="print the Release plan of the five steps; run nothing")
     ap.add_argument("--no-prebuild-check", action="store_true", help="do not run tools/prebuild_check.py (the pack "
                     "source audits) before the build is dispatched")
@@ -931,7 +934,7 @@ def main(argv=None, release=None):
         return record_in_advance(a, release, release_reuse, work, src, state, version)
     steps = run_steps(a, defines, release)
     argv = [version, "--only", ",".join(steps), "--state-dir", str(work), "--source-checkout", str(src),
-            "--build-backend", "github", "--macos-build-backend", "github",
+            "--build-backend", a.build_backend, "--macos-build-backend", "github",
             "--identity-on-wheels"] + (["--dry-run"] if a.dry_run else [])
     args = release.release_parser().parse_args(argv)
     args.release_modes = release_reuse.release_modes(default=("identical",))
