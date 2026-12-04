@@ -14,6 +14,12 @@ codes) and the splitter's words; this check builds the plan the door builds (bin
 `msel_shuffle_sizes_run`) on the host route (the helper table and the x_metrics host program runner), fills it with
 `msel_split_fill` and compares every side.
 
+PARAMETERGRID (lane oracle-G7b): ParameterGrid.oracle pins scikit-learn's enumeration (keys sorted, rightmost
+fastest, dictionaries in list order, an empty dictionary one empty candidate) as (dictionary, choice positions);
+`_grid` steps the door's odometer (`parameter_grid_advance`) and checks `locate` (grid[i]) at every index, `count`
+(len), grid[-1] (list indexing: a recorded difference, scikit-learn does not normalize a negative index) and the
+IndexError past the end.
+
 THE INVARIANTS (no reference stream: Mojolearn's shuffled rows are its own counter-based draws, documented):
 KFold(shuffle=True), StratifiedKFold(shuffle=True), RepeatedKFold and RepeatedStratifiedKFold give splits whose test
 sides partition the rows (each row in exactly one test side per repeat) and whose train side is the complement, with
@@ -41,9 +47,10 @@ from bindings.msel_split_plan_run import (
     msel_plan_group_set, msel_plan_shuffle, msel_plan_strat_shuffle, msel_plan_group_shuffle, msel_plan_repeat,
     msel_code_counts, msel_split_fill, msel_shuffle_sizes_run,
 )
+from bindings.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
 
-#: One file per pinned splitter (gen_model_selection.py BUILDERS).
-comptime MSEL_ORACLE_FILES = 14
+#: One file per pinned splitter, and ParameterGrid (gen_model_selection.py BUILDERS).
+comptime MSEL_ORACLE_FILES = 15
 
 
 def _route() raises -> MselSplitRoute:
@@ -114,7 +121,61 @@ def _size_word(c: OracleCase, prefix: String) -> MselSizeWord:
     return MselSizeWord(MSEL_SIZE_NONE, 0, 0.0, 64, String("None"))
 
 
+def _grid_shape(c: OracleCase) -> ParameterGridShape:
+    """The prepared grid's shape: input 0 each dictionary's rank, input 1 a placeholder word then the widths in
+    sorted-key order (the door's `ParameterGridRow` order)."""
+    var shape = ParameterGridShape()
+    var at = 1
+    for g in range(c.word("GRIDS", 0)):  # small-loop(a case's dictionaries)
+        var widths = List[Int]()
+        for _ in range(Int(c.ins[0].words[g])):  # small-loop(one dictionary's parameters)
+            widths.append(Int(c.ins[1].words[at]))
+            at += 1
+        shape.add(widths^)
+    return shape^
+
+
+def _grid(c: OracleCase) raises -> List[List[Float64]]:
+    """ParameterGrid's RUN (bindings/msel_parameter_grid_run.mojo): `count` (len), the odometer the door's
+    `expand` steps (`parameter_grid_advance`, iteration) and `locate` (grid[i]); every candidate's (dictionary,
+    positions) by iteration must equal the one `locate` gives at its index."""
+    var shape = _grid_shape(c)
+    var res = List[List[Float64]]()
+    if c.op == "MS_GRID_ITEM":
+        var positions = List[Int]()
+        var g = shape.locate(c.word("INDEX", 0), positions)
+        var one: List[Float64] = [Float64(g)]
+        for j in range(len(positions)):  # small-loop(one candidate's positions)
+            one.append(Float64(positions[j]))
+        res.append(one^)
+        return res^
+    var count: List[Float64] = [Float64(shape.count())]
+    res.append(count^)
+    var seq = List[Float64]()
+    var index = 0
+    for g in range(shape.grids()):  # small-loop(a case's dictionaries)
+        var positions = List[Int](length=shape.rank(g), fill=0)
+        while True:  # small-loop(one dictionary's candidates, the door's odometer)
+            seq.append(Float64(g))
+            for j in range(len(positions)):  # small-loop(one candidate's positions)
+                seq.append(Float64(positions[j]))
+            var located = List[Int]()
+            var lg = shape.locate(index, located)
+            require(lg == g and len(located) == len(positions), c.label() + ": grid[" + String(index)
+                    + "] is not the iteration's candidate")
+            for j in range(len(positions)):  # small-loop(one candidate's positions)
+                require(located[j] == positions[j], c.label() + ": grid[" + String(index) + "] position "
+                        + String(j) + " differs from the iteration's")
+            index += 1
+            if not parameter_grid_advance(shape.widths[g], positions):
+                break
+    res.append(seq^)
+    return res^
+
+
 def _run(c: OracleCase) raises -> List[List[Float64]]:
+    if c.op == "MS_GRID" or c.op == "MS_GRID_ITEM":
+        return _grid(c)
     var route = _route()
     var n = c.word("N", -1)
     var no_seed = MselSeed(0, False)
