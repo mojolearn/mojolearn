@@ -110,53 +110,12 @@ def logged(cmd, log):
         return subprocess.run(cmd, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT).returncode
 
 
-def retain(archive, members):
-    """Archive `members` ({name: bytes}) at `archive` and upload it to R2 (bench_board_evidence: PUT, then
-    GET and sha256 check). Returns the public ref; raises ValueError when retention failed (local bytes
-    kept)."""
-    Path(archive).parent.mkdir(parents=True, exist_ok=True)
-    ref = E.archive(str(archive), members)
-    return E.public_ref(E.upload(ref))
-
-
-def _read(path, limit=64 * 1024 * 1024):
-    path = Path(path)
-    return path.read_bytes() if path.is_file() and path.stat().st_size <= limit else None
-
-
-def recipe_members(row, log, directory):
-    """Everything one recipe left (log as we go, 2026-10-14): its log, every preflight.json and the
-    board.json it wrote (if any), the parameter-probe logs and its campaign row."""
-    members = {"campaign-row.json": E.encoded(row)}
-    data = _read(log)
-    if data is not None:
-        members["recipe.log"] = data
-    directory = Path(directory)
-    if directory.is_dir():
-        for path in sorted(directory.rglob("*")):
-            if path.is_file() and (path.name in ("preflight.json", "board.json", "probe.log")
-                                   or path.name.endswith(".params.json")):
-                data = _read(path)
-                if data is not None:
-                    members["out/" + str(path.relative_to(directory))] = data
-    return members
-
-
-def retain_recipe(out, rid, row, log, directory, state, path):
-    """Upload this recipe's evidence and then campaign.json, right after the recipe finished, refused or
-    timed. Returns None or the retention failure."""
-    name = rid.replace("/", ".")
-    try:
-        row["retention"] = retain(out / "retained" / (name + ".tar.gz"),
-                                  recipe_members(row, log, directory))
-        E.write(path, state)
-        ref = retain(out / "retained" / "campaign.tar.gz", {"campaign.json": path.read_bytes()})
-        E.write(out / "campaign-retention.json", ref)
-        return None
-    except (OSError, ValueError) as exc:
-        row["retention_failure"] = str(exc)[:600]
-        E.write(path, state)
-        return str(exc)[:600]
+def record_recipe(row, state, path):
+    """Write the campaign row and campaign.json as each recipe finishes (log as we go, 2026-10-14). Nothing is
+    archived or uploaded (AGENTS.md "What a run keeps", 2026-12-04): the recipe's log, preflight.json, board.json
+    and row stay in the results dir, whose results bundle leaves the box (tools/box_persist_run.sh)."""
+    row["retention"] = dict(E.NOT_ARCHIVED)
+    E.write(path, state)
 
 
 def prepare_arm_venvs(args, plan, out):
@@ -217,13 +176,10 @@ def prepare_fixtures(args, plan, out):
     for cmd in fixture_commands(args, lanes, fixtures):
         if logged(cmd, out / "fixture-preparation.log"):
             raise RuntimeError("fixture preparation failed; no measurements started")
-    archive = out / "prepared-fixtures.tar.gz"
-    if logged(["tar", "-czf", str(archive), "-C", str(fixtures.parent), fixtures.name], out / "fixture-retention.log"):
-        raise RuntimeError("fixture archive failed")
-    ref = E.upload(dict(local_path=str(archive), sha256=E.file_hash(archive), bytes=archive.stat().st_size))
-    E.write(out / "fixture-retention.json", ref)
+    # generated from the pinned worker torch and verified above; no archive of them is kept (AGENTS.md "What a run
+    # keeps", 2026-12-04: no arrays, locally or in R2)
     os.environ["MOJOLEARN_NEURAL_FIXTURES"] = str(fixtures)
-    return E.public_ref(ref)
+    return dict(E.NOT_ARCHIVED, directory=str(fixtures), verified="tools/neural_fixtures.py verify")
 
 
 # ---------------------------------------------------------------------------
@@ -418,14 +374,14 @@ def problem_kind(text):
 
 def smoke_exit_code(doc):
     """Completed retained smoke accepts matched recipes and explicit comparison skips."""
-    if doc.get("retention_failure") or not doc.get("checks"):
+    if not doc.get("checks"):
         return 1
     if any(c.get("status") != "ok" for c in doc["checks"].values()):
         return 1
     rows = list(doc.get("rows", {}).values())
     if any(r.get("status") not in ("MATCHED", "REFUSED", "STARTED") for r in rows):
         return 1
-    if doc.get("retention_pending") or not doc.get("finished") or len(rows) != doc.get("expected") or any(
+    if not doc.get("finished") or len(rows) != doc.get("expected") or any(
             r.get("status") == "STARTED" for r in rows):
         return 2
     return 0
@@ -908,16 +864,12 @@ def worker_row(race, mode, reply, restart, directory, log, timeout):
 def run_smoke(args, plans, out, suspects=None):
     """--smoke: load everything once (the smoke worker), stage the data once, read the box facts once, then
     every recipe of every mode's plan in the worker, each with its own --smoke-timeout from when its check
-    starts. Never stops early: an error, refusal or timeout is recorded and the loop goes on. Uploads the smoke
-    archive (smoke.json, smoke.txt, every recipe's log and preflight) to R2 after each recipe."""
+    starts. Never stops early: an error, refusal or timeout is recorded and the loop goes on. Writes smoke.json
+    and smoke.txt after each recipe; no archive (AGENTS.md "What a run keeps")."""
     out = out / "smoke"
     if (out / "smoke.json").exists():
         raise ValueError("smoke directory already exists; preserve it and use a new --out")
     out.mkdir(parents=True, exist_ok=True)
-    def retain_smoke(archive, members):
-        if getattr(args, "smoke_local_evidence", False):
-            return E.public_ref(E.archive(str(archive), members))
-        return retain(archive, members)
     doc = dict(schema=SMOKE_SCHEMA, vendor=args.vendor, modes=sorted(plans), source_commit=B.repo_commit(),
                started=time.time(), timeout_s=args.smoke_timeout, expected=sum(len(p) for p in plans.values()),
                scope="does every recipe start: no timed work, no fits, no warm-ups", checks={}, rows={},
@@ -976,7 +928,6 @@ def run_smoke(args, plans, out, suspects=None):
         facts = worker.warm(request, args.smoke_stage_timeout)
         doc["worker"]["box_facts"] = facts or dict(status="failed", problem="no answer (worker killed)")
         write_smoke(out, doc)
-    members = {}
     try:
         for mode, plan in sorted(plans.items()):
             if mode != worker_mode:
@@ -1024,34 +975,12 @@ def run_smoke(args, plans, out, suspects=None):
                 row["timeout_s"], row["timeout_reason"] = timeout, timeout_reason
                 doc["rows"][key] = row
                 doc["worker"] = worker.report
-                members.update({name + "/" + k: v for k, v in recipe_members(row, log, directory).items()})
-                write_smoke(out, doc)
-                members["smoke.json"] = (out / "smoke.json").read_bytes()
-                members["smoke.txt"] = (out / "smoke.txt").read_bytes()
-                try:
-                    doc["retention"] = retain_smoke(out / "smoke.tar.gz", members)
-                    doc.pop("retention_failure", None)
-                except (OSError, ValueError) as exc:
-                    doc["retention_failure"] = str(exc)[:600]
                 write_smoke(out, doc)
     finally:
         doc["workers"][worker_mode] = worker.report
         worker.stop()
     doc["finished"] = time.time()
-    write_smoke(out, doc)
-    members["smoke.json"] = (out / "smoke.json").read_bytes()
-    members["smoke.txt"] = (out / "smoke.txt").read_bytes()
-    for path in sorted((out / "worker").glob("*.log")):
-        data = _read(path)
-        if data is not None:
-            members["worker/" + path.name] = data
-    try:
-        doc["retention"] = retain_smoke(out / "smoke.tar.gz", members)
-        doc.pop("retention_failure", None)
-    except (OSError, ValueError) as exc:
-        doc["retention_failure"] = str(exc)[:600]
-    if getattr(args, "smoke_local_evidence", False):
-        doc["retention_pending"] = "copy full evidence to Mac and R2 before admission or teardown"
+    doc["retention"] = dict(E.NOT_ARCHIVED)
     write_smoke(out, doc)
     print((out / "smoke.txt").read_text().splitlines()[0])
     return smoke_exit_code(doc)
@@ -1093,8 +1022,6 @@ def main(argv=None):
                     help="does every recipe start: everything loaded once in one worker, box checks once, then "
                          "each recipe's preflight-only check in that worker under --smoke-timeout; writes "
                          "<out>/smoke/smoke.json and smoke.txt; no timing")
-    ap.add_argument("--smoke-local-evidence", action="store_true",
-                    help="retain smoke evidence locally for explicit Mac/R2 transfer; remains incomplete until retained")
     ap.add_argument("--smoke-timeout", type=float, default=5.0,
                     help="seconds per recipe check before it is recorded STARTED (no verdict yet) and stopped")
     ap.add_argument("--smoke-grace", type=float, default=30.0,
@@ -1208,14 +1135,9 @@ def main(argv=None):
             row["status"] = "incomplete"
             state.setdefault("incomplete_recipes", []).append(race["id"])
         E.write(path, state)
-        # LOG AS WE GO (2026-10-14): every recipe, refused or timed, uploads its log, preflight.json,
-        # board.json and campaign row, then campaign.json, before the next recipe starts.
-        failure = retain_recipe(out, race["id"], row, out / (race["id"].replace("/", ".") + ".log"),
-                                directory, state, path)
-        if failure:
-            state["stop_reason"] = "recipe evidence upload failed (local bytes kept): " + failure
-            controller_failed = True
-            break
+        # LOG AS WE GO (2026-10-14): every recipe, refused or timed, writes its row and campaign.json before the
+        # next recipe starts
+        record_recipe(row, state, path)
         print("CAMPAIGN_RECIPE_DONE " + json.dumps({"id": race["id"], "directory": str(directory),
               "status": row["status"], "returncode": rc}), flush=True)
         if any(E.blocks_campaign(r) for r in board.get("races", {}).values()):

@@ -11,19 +11,23 @@ import tarfile
 import time
 
 
-def deduplicate_sources(campaign):
-    """Hardlink byte-identical retained sources before the teardown archive."""
-    seen, links = {}, []
-    for path in sorted(Path(campaign).glob('measured/*/evidence/source/source.tar.gz')):
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        if digest not in seen:
-            seen[digest] = path
-            continue
-        temporary = path.with_suffix('.dedup')
-        os.link(seen[digest], temporary)
-        temporary.replace(path)
-        links.append({'path': str(path), 'same_bytes_as': str(seen[digest]), 'sha256': digest})
-    return links
+#: each log in a recipe's results archive keeps its last LOG_TAIL_BYTES (AGENTS.md "What a run keeps", 2026-12-04)
+LOG_TAIL_BYTES = 64 * 1024
+
+
+def add_result(archive, path, arcname):
+    """Add one results file; a log longer than LOG_TAIL_BYTES goes in as its tail, never whole."""
+    import io
+    size = path.stat().st_size
+    if path.suffix != '.log' or size <= LOG_TAIL_BYTES:
+        archive.add(path, arcname=arcname, recursive=False)
+        return
+    with path.open('rb') as f:
+        f.seek(size - LOG_TAIL_BYTES)
+        data = b'# %d-byte log: last %d bytes kept\n' % (size, LOG_TAIL_BYTES) + f.read()
+    info = tarfile.TarInfo(arcname)
+    info.size, info.mode, info.mtime = len(data), 0o644, int(path.stat().st_mtime)
+    archive.addfile(info, io.BytesIO(data))
 
 
 def run(root):
@@ -75,9 +79,6 @@ def run(root):
         python, manifest, cache = cfg['python'], cfg['wheel_manifest'], cfg['cache']
     if cfg['vendor'] == 'amd':
         os.environ['LD_LIBRARY_PATH'] = ':'.join(glob.glob(cache+'/venv/lib/python*/site-packages/*/lib64'))
-    # Prove remote retention works before any fit starts.
-    proof = E.archive(root/'retention-preflight.tar.gz', {'run.json': E.encoded(cfg)})
-    E.write(root/'retention-preflight.json', E.public_ref(E.upload(proof)))
     if cfg.get('neural_smoke'):
         selected = json.loads((root/'manifest.json').read_text())[cfg['vendor']]
         neural = [rid for rid in selected if rid.startswith('neural/')]
@@ -121,17 +122,16 @@ def run(root):
             with tarfile.open(path, 'w:gz', compresslevel=1) as archive:
                 for f in directory.rglob('*'):
                     if f.is_file() and f.suffix in ('.json', '.log', '.txt', '.csv') and f.stat().st_size <= 50*1024*1024:
-                        archive.add(f, arcname=str(f.relative_to(directory)), recursive=False)
+                        add_result(archive, f, str(f.relative_to(directory)))
                 recipe_log = campaign/(event['id'].replace('/', '.')+'.log')
                 if recipe_log.exists():
-                    archive.add(recipe_log, arcname='recipe-controller.log')
+                    add_result(archive, recipe_log, 'recipe-controller.log')
             event['local_archive'] = str(path)
             # A completion event reaches the Mac only after R2 retention.
             print('CAMPAIGN_RECIPE_DONE '+json.dumps(event), flush=True)
         rc = proc.wait()
     gate = Gate.Gate(cfg['vendor'], cfg['version'], root/'runtime', profile='performance-campaign-v1')
     merged = gate.merge_boards(campaign)
-    E.write(root/'source-archive-dedup.json', deduplicate_sources(campaign))
     E.write(root/'exit.json', {'returncode': rc, 'finished': time.time(), 'board': merged})
     return rc
 

@@ -40,6 +40,11 @@ expire (at most 7 days, the SigV4 limit). Box-job objects in R2 expire after 30 
         pinned/measurements/box-jobs/<date>/<tag>/, verified by sha256 (PINNED / PIN-FAILED lines; exit 1 on any
         failure): the 30-day expiry of measurements/box-jobs/ never reaches it. fetch reads the pinned copy when
         the job's own objects are gone.
+  box_persist.py expire [--days 30] [--apply]
+        lists measurements/box-jobs/ and measurements/box-archive/ and deletes every object older than --days (never
+        anything under pinned/), in parallel; prints EXPIRE counts and GB per prefix, then EXPIRED deleted/failed. A
+        dry run unless --apply. tools/nvidia_central.sh down and tools/do_amd_steward.sh down run it with --apply once
+        at their end (the R2 token cannot set a bucket lifecycle rule, so tools/r2_lifecycle.py apply is refused).
   box_persist.py opt-out --tool NAME --detail TEXT
         the explicit --no-persist path of the box entry points: always logged to
         ~/mojolearn-evidence/box-persist/unpersisted.log; exit 0 only with MOJOLEARN_ALLOW_UNPERSISTED=1.
@@ -106,8 +111,9 @@ def load_creds():
     return vals
 
 
-def sigv4_query(method, scheme, host, uri, akid, secret, amzdate, expires, region="auto", service="s3"):
-    """A SigV4 query-string presigned URL (UNSIGNED-PAYLOAD, only the host header signed)."""
+def sigv4_query(method, scheme, host, uri, akid, secret, amzdate, expires, region="auto", service="s3", extra=None):
+    """A SigV4 query-string presigned URL (UNSIGNED-PAYLOAD, only the host header signed); EXTRA: more query
+    parameters (a ListObjectsV2 call's list-type, prefix, continuation-token)."""
     datestamp = amzdate[:8]
     scope = "%s/%s/%s/aws4_request" % (datestamp, region, service)
     q = {"X-Amz-Algorithm": "AWS4-HMAC-SHA256",
@@ -115,6 +121,7 @@ def sigv4_query(method, scheme, host, uri, akid, secret, amzdate, expires, regio
          "X-Amz-Date": amzdate,
          "X-Amz-Expires": str(int(expires)),
          "X-Amz-SignedHeaders": "host"}
+    q.update(extra or {})
     cqs = "&".join("%s=%s" % (urllib.parse.quote(k, safe="-_.~"), urllib.parse.quote(v, safe="-_.~"))
                    for k, v in sorted(q.items()))
     creq = "\n".join([method, uri, cqs, "host:%s\n" % host, "host", "UNSIGNED-PAYLOAD"])
@@ -137,12 +144,13 @@ class Signer:
         else:
             self.scheme, self.host, self.base = "https", "%s.r2.cloudflarestorage.com" % self.c["R2_ACCOUNT_ID"], ""
 
-    def url(self, method, key, secs):
+    def url(self, method, key, secs, query=None):
         if not 1 <= secs <= MAX_EXPIRY_SEC:
             die("expiry %ss is outside 1..%s (7 days, the SigV4 limit)" % (secs, MAX_EXPIRY_SEC))
-        uri = self.base + "/" + urllib.parse.quote("%s/%s" % (self.c["R2_BUCKET"], key), safe="/~")
+        path = "%s/%s" % (self.c["R2_BUCKET"], key) if key else self.c["R2_BUCKET"]
+        uri = self.base + "/" + urllib.parse.quote(path, safe="/~")
         return sigv4_query(method, self.scheme, self.host, uri, self.c["R2_ACCESS_KEY_ID"],
-                           self.c["R2_SECRET_ACCESS_KEY"], self.now.strftime("%Y%m%dT%H%M%SZ"), secs)
+                           self.c["R2_SECRET_ACCESS_KEY"], self.now.strftime("%Y%m%dT%H%M%SZ"), secs, extra=query)
 
 
 # ---------------------------------------------------------------- mint
@@ -591,6 +599,89 @@ def pin(a):
     return 1 if bad else 0
 
 
+# ---------------------------------------------------------------- expire (the 30-day rule, without bucket lifecycle)
+#: what `expire` deletes from: every box-persisted job and every teardown archive. pinned/ is never listed.
+EXPIRE_PREFIXES = (KEY_ROOT + "/", "measurements/box-archive/")
+_S3 = "{http://s3.amazonaws.com/doc/2006-03-01/}"
+
+
+def parse_list(body):
+    """(objects [(key, last-modified datetime, size)], next continuation token or None) of one ListObjectsV2 page."""
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(body)
+    out = []
+    for c in root.findall(_S3 + "Contents"):
+        when = datetime.datetime.strptime(c.findtext(_S3 + "LastModified")[:19], "%Y-%m-%dT%H:%M:%S").replace(
+            tzinfo=datetime.timezone.utc)
+        out.append((c.findtext(_S3 + "Key"), when, int(c.findtext(_S3 + "Size") or 0)))
+    more = (root.findtext(_S3 + "IsTruncated") or "false") == "true"
+    return out, (root.findtext(_S3 + "NextContinuationToken") if more else None)
+
+
+def list_prefix(s, prefix):
+    """Every object under PREFIX (paged ListObjectsV2 through presigned GETs)."""
+    out, token = [], None
+    while True:
+        q = {"list-type": "2", "prefix": prefix, "max-keys": "1000"}
+        if token:
+            q["continuation-token"] = token
+        code, body = http_get(s.url("GET", "", 600, query=q), None, 120)
+        if code != 200:
+            raise OSError("list %s: http %s" % (prefix, code))
+        page, token = parse_list(body)
+        out.extend(page)
+        if not token:
+            return out
+
+
+def http_delete(url, timeout=120):
+    try:
+        ctx = tls_context() if url.startswith("https:") else None
+        with urllib.request.urlopen(urllib.request.Request(url, method="DELETE"), timeout=timeout, context=ctx) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except (urllib.error.URLError, OSError):
+        return 0
+
+
+def expire(a, lister=None, deleter=None, now=None):
+    """Delete box-job objects older than --days (AGENTS.md "What a run keeps": box-job uploads expire after 30 days
+    unless pinned; the R2 token cannot set a bucket lifecycle, so this does it). Dry run unless --apply. Lists
+    EXPIRE_PREFIXES only, so a pinned copy (pinned/...) is never touched; a key under pinned/ is refused anyway.
+    Deletes run in parallel (independent objects; the worker count is I/O-bound, not the core count)."""
+    import concurrent.futures
+    if a.days <= 0:
+        die("--days must be > 0")
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    cutoff = now - datetime.timedelta(days=a.days)
+    s = None if (lister and deleter) else Signer()
+    lister = lister or (lambda prefix: list_prefix(s, prefix))
+    deleter = deleter or (lambda key: http_delete(s.url("DELETE", key, 600)))
+    old = []
+    for prefix in EXPIRE_PREFIXES:
+        objs = lister(prefix)
+        mine = [o for o in objs if o[1] < cutoff and o[0].startswith(prefix) and not o[0].startswith(PIN_ROOT + "/")]
+        old.extend(mine)
+        print("EXPIRE prefix=%s objects=%d gb=%.2f older_than_%gd=%d old_gb=%.2f" % (
+            prefix, len(objs), sum(o[2] for o in objs) / 1e9, a.days, len(mine), sum(o[2] for o in mine) / 1e9))
+    gb = sum(o[2] for o in old) / 1e9
+    if not a.apply:
+        print("EXPIRE dry-run: %d objects, %.2f GB would be deleted (--apply deletes)" % (len(old), gb))
+        return 0
+    failed = []
+    if old:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(32, len(old))) as pool:
+            for (key, _, _), code in zip(old, pool.map(lambda o: deleter(o[0]), old)):
+                if code not in (200, 204, 404):
+                    failed.append((key, code))
+    for key, code in failed[:20]:
+        print("EXPIRE-FAILED %s http=%s" % (key, code))
+    print("EXPIRED deleted=%d failed=%d gb=%.2f" % (len(old) - len(failed), len(failed),
+                                                    sum(o[2] for o in old if o[0] not in dict(failed)) / 1e9))
+    return 1 if failed else 0
+
+
 def promote_ts(extracted):
     """The native-check programs a job uploaded to R2's inbox (its results' ts-uploads/, written by
     tools/ops/native_testsuite_cache.py) go to their content address: tools/bincache.py promote --namespace ts, which
@@ -668,6 +759,9 @@ def main(argv=None):
     pn = sub.add_parser("pin")
     pn.add_argument("--tag", required=True)
     pn.add_argument("--date")
+    ex = sub.add_parser("expire")
+    ex.add_argument("--days", type=float, default=30.0)
+    ex.add_argument("--apply", action="store_true", help="delete (default: dry run, counts only)")
     o = sub.add_parser("opt-out")
     o.add_argument("--tool", required=True)
     o.add_argument("--detail", default="")
@@ -692,6 +786,8 @@ def main(argv=None):
         return fetch(a)
     if a.cmd == "pin":
         return pin(a)
+    if a.cmd == "expire":
+        return expire(a)
     if a.cmd == "opt-out":
         return opt_out(a)
     if a.cmd == "new-tag":
