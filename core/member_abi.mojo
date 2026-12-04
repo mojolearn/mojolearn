@@ -340,6 +340,9 @@ comptime MEMBER_STATE_UNTESTED = 8388608
 #: Flag bit 2^32 (4294967296) is taken, family-local: core/xdecomp_member.mojo `XDECOMP_CODER_LENT` (SparseCoder's
 #: lent dictionary, lane typed-core-L5 wave 4h). Do not reuse it. Bit 2^33 (8589934592) likewise:
 #: core/xdecomp_member.mojo `XDECOMP_MDS_INIT_LENT` (MDS's lent init array, wave 4h).
+#: Bits 2^51 .. 2^55 likewise, family-local (lane typed-core-L5, wave 4i): core/manifold_member.mojo
+#: `MANIFOLD_FIT_IVF`, `MANIFOLD_FIT_CURVE`, `MANIFOLD_Y_CODES`, `MANIFOLD_FIT_GRAPH`, `MANIFOLD_DST_ZEROED` (UMAP's
+#: public door). Next free: 2^56.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
