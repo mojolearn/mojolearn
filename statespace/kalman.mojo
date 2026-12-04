@@ -13,8 +13,8 @@ H observation_matrices, d observation_offsets, R observation_covariance.
 
 THE FILTER (covariance form). Predict: x_p = F x_f + b; P_p = F P_f F' + Q (lower triangle, mirrored). Update:
 S = H P_p H' + R (lower, mirrored), its Cholesky factor L (refused by name when S is not positive definite);
-K' = S^{-1} H P_p by two triangular solves; v = z - H x_p - d; x_f = x_p + K v; P_f = P_p - K (H P_p) (lower,
-mirrored). The step's log-likelihood term is -1/2 (m log 2 pi + 2 sum_k log L_kk + |L^{-1} v|^2); the terms are
+K' = S^{-1} H P_p by two triangular solves; v = z - H x_p - d; x_f = x_p + K v; P_f = (I - K H) P_p (I - K H)' + K R K'
+(Joseph form, lower, mirrored). The step's log-likelihood term is -1/2 (m log 2 pi + 2 sum_k log L_kk + |L^{-1} v|^2); the terms are
 summed afterwards over time as a fixed tree (statespace/arith.mojo `tree_sum`).
 MISSING OBSERVATIONS (pykalman's masked-row rule): a step whose observation has any NaN word skips the update
 (x_f = x_p, P_f = P_p) and adds a log-likelihood term of exactly 0.
@@ -52,6 +52,9 @@ comptime W_E = 9
 comptime W_G = 10
 comptime W_AUG = 11  # two slots: 11 and 12 (n x 2n)
 comptime W_T = 13
+# the Joseph update's I - K H and (I - K H) P_p (slots 18 and 19; statespace/request.mojo SS_NMAT)
+comptime W_JA = 18
+comptime W_JT = 19
 # workspace vector slots (nb words each)
 comptime V_XP = 0
 comptime V_XF = 1
@@ -132,9 +135,25 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
     var term = smul(Float32(-0.5), sadd(sadd(smul(Float32(m), SS_LOG_2PI), logdet), quad))
     for i in range(n):
         xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
+    # JOSEPH FORM (orchestrator, 2026-12-04): P_f = (I - K H) P_p (I - K H)' + K R K', the lower triangle formed
+    # and mirrored. The short form P_p - K H P_p subtracts two words near the approximate diffuse prior (1e6 x the
+    # series scale, statsmodels' start) and in float32 left P_f indefinite where the diffuse part collapses (the
+    # structural fit's smoother refused S at step 6 = the state count); the Joseph form is a congruence plus a
+    # positive term, so the posterior stays positive semidefinite. K[i, k] = kt[k n + i].
+    var ja = wmat(ws, nb, W_JA)
+    var jt = wmat(ws, nb, W_JT)
+    for i in range(n):
+        for l in range(n):
+            var kh = tdot[W](kt + i, n, hb + l, n, m)
+            ja[i * n + l] = ssub(Float32(1.0), kh) if i == l else ssub(Float32(0.0), kh)
+    mat_mul[W](ja, pp, jt, n, n, n)
+    # R K' (m x n) into hp, which the gain no longer needs
+    for k in range(m):
+        for j in range(n):
+            hp[k * n + j] = tdot[W](rb + k * m, 1, kt + j, n, m)
     for i in range(n):
         for j in range(i + 1):
-            pf[i * n + j] = ssub(pp[i * n + j], tdot[W](kt + i, n, hp + j, n, m))
+            pf[i * n + j] = sadd(tdot[W](jt + i * n, 1, ja + j * n, 1, n), tdot[W](kt + i, n, hp + j, n, m))
     mirror_lower(pf, n)
     var slot = wvec(ws, nb, V_T1)
     slot[0] = term

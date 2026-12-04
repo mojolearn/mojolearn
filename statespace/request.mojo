@@ -105,8 +105,9 @@ def ss_status_text(word: Int32, filt: Int) -> String:
 
 # ---------------------------------------------------------------- workspace (per filter)
 
-#: matrix slots: 0 .. 13 the filters' matrices, 14 .. 17 the square-root forms' compound matrix and reflector
-comptime SS_NMAT = 18
+#: matrix slots: 0 .. 13 the filters' matrices, 14 .. 17 the square-root forms' compound matrix and reflector,
+#: 18 .. 19 the Joseph update's I - K H and (I - K H) P_p (statespace/kalman.mojo kf_update_v)
+comptime SS_NMAT = 20
 comptime SS_NVEC = 12
 comptime SS_NSIG = 3
 

@@ -1731,6 +1731,10 @@ LANE_REVISIONS = {
     "fn-survx-rsf": "native-triage-rsf-offsets-1",
     # lane native-triage (2026-12-04): sc_ndtri is AS 241 (Acklam's form cancelled in float32)
     "fn-logistic-inference": "native-triage-ndtri-as241-1",
+    # lane native-triage (2026-12-04): the Kalman update's covariance is the Joseph form
+    "fn-statespace-kf": "native-triage-joseph-1",
+    "fn-statespace-nl": "native-triage-joseph-1",
+    "fn-statespace-uc": "native-triage-joseph-1",
     # lane astro-precision (2026-12-03): geodetic -> local from angle differences, ENU -> geodetic corrected
     "fn-astro-frames": "astro-precision-local-differences-1",
     # lane untangle-loads-2 (2026-12-02): the class-weight cells (device and HostLogisticRegression)
@@ -2153,6 +2157,9 @@ NON_SIZE_REVISIONS = {
     "fn-logistic-inference": ("2026-12-04 (lane native-triage): the normal quantile of the intervals is AS 241 "
                               "(x_prep/scorecard.mojo sc_ndtri -> identical_ndtri; Acklam's central denominator "
                               "cancelled in float32, 9e-5 off at 0.975); conf_int words move"),
+    "fn-statespace-kf": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
+    "fn-statespace-nl": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
+    "fn-statespace-uc": ("2026-12-04 (lane native-triage, orchestrator): the covariance update is the Joseph form (I - K H) P_p (I - K H)' + K R K' (statespace/kalman.mojo kf_update_v), positive semidefinite in float32 under the 1e6 approximate diffuse start; filtered and smoothed covariances, states and log-likelihoods move"),
     "fn-astro-frames": ("2026-12-03 (lane astro-precision): geodetic2enu / geodetic2ned are formed from the angle and "
                         "height differences instead of subtracting two float32 ECEF words, and enu2geodetic / "
                         "ned2geodetic take one residual correction after Bowring (astro/geodesy.mojo to_local, "
