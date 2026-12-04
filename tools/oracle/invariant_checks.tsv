@@ -1,0 +1,33 @@
+# Invariant checks that exist, one row per public name (tools/oracle/build_endpoint_map.py reads it: `invariant-done`).
+# name<TAB>check file(s), ';'-separated (each must exist)<TAB>the invariant. Lane oracle-G7, 2026-12-04.
+mojolearn.model_selection	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.metrics	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.image	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.mcrisk	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.optimize	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.portfolio	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.pde	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.mcrisk.simulate_gbm	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	exact-scheme mean of S_T within 4 standard errors of S0 e^{mu T}; Milstein closer than Euler to the exact path (strong order); same random_state same words
+mojolearn.mcrisk.simulate_ou	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	exact-scheme mean and variance of X_T within 4 standard errors of theta + (x0 - theta) e^{-kappa T} and sigma^2 (1 - e^{-2 kappa T}) / (2 kappa)
+mojolearn.mcrisk.simulate_heston	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	S_T's mean within 4 standard errors of S0 e^{mu T} (Euler and Milstein)
+mojolearn.mcrisk.mc_european	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	call and put (plain and antithetic) within 4 standard errors of the Black-Scholes closed form
+mojolearn.mcrisk.mc_asian	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	discrete geometric Asian call within 4 standard errors of its closed form; arithmetic >= geometric on the same paths
+mojolearn.mcrisk.mc_barrier	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	up-and-out plus up-and-in equal the vanilla on the same paths (in-out parity) within 1e-4
+mojolearn.mcrisk.mc_american	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	Longstaff-Schwartz's American put (S 36, K 40, r 0.06, sigma 0.2, T 1: 4.478) within 0.08 and not below the European put
+mojolearn.mcrisk.monte_carlo_var	checks/native_tests/mcrisk_risk.mojo;mcrisk/checks/risk_check.mojo	normal VaR and ES of a linear portfolio within 2% of -(w.mu) + z_c s and -(w.mu) + s phi(z_c) / (1 - c); a non positive definite covariance refused; Student t VaR above the normal one
+mojolearn.pde.heat	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	explicit: a periodic sine decays by the FTCS factor; CG and Jacobi: a 2-D periodic mode decays by the backward-Euler factor, Neumann mass conserved, Dirichlet edges hold
+mojolearn.pde.advection	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	upwind at Courant number 1 is an exact shift; Lax-Wendroff multiplies a 2-D mode by its amplification factor
+mojolearn.pde.wave	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	a standing mode at rest is cos(n theta) sin(k x), cos(theta) = 1 - 2 s sin^2(k h / 2)
+mojolearn.pde.shallow_water	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	the lake at rest is exact; periodic mass is conserved; the fixed step's time is steps x dt
+mojolearn.pde.spectral_poisson	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	Poisson of -sin x - 4 cos 2x is sin x + cos 2x
+mojolearn.pde.spectral_heat	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	each Fourier mode decays by exp(-D k^2 t)
+mojolearn.pde.spectral_burgers	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	Burgers' equation against the Cole-Hopf solution
+mojolearn.portfolio.min_variance	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	closed form w proportional to cov^-1 1 (long only), a binding upper bound, bound pair lo > hi refused
+mojolearn.portfolio.mean_variance	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	quadratic utility closed form w = mu + lambda 1; a binding target return
+mojolearn.portfolio.max_sharpe	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	w proportional to cov^-1 mu; every excess return negative (long only) is not solved (NaN)
+mojolearn.portfolio.risk_parity	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	equal risk shares x_i^2 cov_ii; budgets (1, 3) give shares (0.25, 0.75); a zero variance refused
+mojolearn.portfolio.PortfolioResult	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	the result words (status, return, variance, Sharpe, risk shares) of the four solvers' closed forms
+mojolearn.optimize.solve_qp	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	osqp's documentation QP x = (0.3, 0.7); unconstrained x = -P^-1 q; box projection; non-convex, primal and dual infeasible and max-iteration status words; batch invariance
+mojolearn.optimize.QPResult	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	the QP result words (x, status, iterations, objective) of solve_qp's hand-solved cases
+mojolearn.optimize.QPInfo	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	the QP info words (QI_STATUS, QI_ITER, QI_OBJ) of solve_qp's hand-solved cases
+mojolearn.optimize.UserObjective	checks/native_tests/usermodel_check.mojo;optimize/checks/usermodel_checks.mojo	a user objective is minimized to the built-in family's answer

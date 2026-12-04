@@ -27,6 +27,7 @@ from providers.python.neural_descriptor_pyapi_door import (
 from mcrisk.api import MC_ABI, MC_COUNT, McDriver
 from mcrisk.bs import BS_WHAT_MAX
 from mcrisk.risk import mc_tail_count
+from mcrisk.copula import copula_check_theta
 from core.host_finite_scan import host_all_finite_f32
 
 comptime _BINDING = "_mojolearn_mcrisk"
@@ -734,17 +735,7 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
                 raise Error("ValueError: " + where + ": theta is required")
             var theta = _float(theta_in, b)
             _finite(theta, "theta", where)
-            if family == 3 and not (theta >= 1.0):
-                raise Error("ValueError: " + where + ": theta must be at least 1")
-            if family == 2 and not (theta > 0.0):
-                raise Error("ValueError: " + where + ": theta must be positive")
-            # Frank: any nonzero theta for the density, the distribution function (statsmodels' FrankCopula; a
-            # negative theta is negative dependence, and fit_corr_param answers one for a negative tau); sampling
-            # (Marshall and Olkin's logarithmic mixing) needs theta > 0 (lane oracle-G7, 2026-12-04)
-            if family == 4 and not (theta != 0.0):
-                raise Error("ValueError: " + where + ": theta must be nonzero")
-            if family == 4 and task == 0 and not (theta > 0.0):
-                raise Error("ValueError: " + where + ": sampling needs theta > 0")
+            copula_check_theta(family, task, theta, where)
             raw.append(Float32(theta))
     else:
         raw.append(Float32(0))
