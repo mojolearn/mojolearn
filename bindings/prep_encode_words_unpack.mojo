@@ -9,7 +9,7 @@ from std.python import PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_type
 from bindings.prep_stateless_words_unpack import _int_like, _repr
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_c_order
 from core.host_finite_scan import host_all_finite_f32
 from bindings.py_scalars import builtin_types
 from bindings.py_typed_call import py_call_typed
@@ -194,3 +194,16 @@ def _kbins_finite(values: PythonObject) raises:
     var count = Int(py=values[3]) * Int(py=values[4])
     if not host_all_finite_f32(_KB_F32P(unsafe_from_address=Int(py=classical_address(values[1]))), count):
         raise Error("Input X contains NaN or infinity (KBinsDiscretizer).")
+
+
+def kbins_i64_values(value: PythonObject, context: PythonObject) raises -> List[Int]:
+    # A fitted int64 vector's values (`n_bins_.tolist()`): the encode door's `_i64_values`, moved unchanged (lane
+    # pyout-w4i-L6; its one caller, `_kbins_inverse`, is the KBinsDiscretizer adapter's now).
+    if String(value.dtype) != "<i8" or Int(py=value.ndim) != 1 or not classical_c_order(value, context):
+        raise Error("TypeError: a fitted int64 vector must remain a contiguous int64 Array")
+    var count = Int(py=value.size)
+    var source = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(value)))
+    var out = List[Int]()
+    for i in range(count):  # driver-loop: over a fitted per-column vector
+        out.append(Int(source[i]))
+    return out^

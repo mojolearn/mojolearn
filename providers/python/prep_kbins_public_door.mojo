@@ -4,20 +4,23 @@
 kind 8 (core/prep_member.mojo), the one implementation, on THE VIEW HOLD (bindings/member_held_view_door.mojo; recipe:
 the lane typed-core-L1 RESULT "Lifetime scheme v2"). The estimator's door (bindings/prep_encode_native_door.mojo
 `_fit` / `_transform`) keeps the public lifecycle and X's admission (`xprep_values`, before these) and decides and
-computes nothing of its own. inverse_transform stays the door's `_kbins_inverse` (it reads `_edges`, `n_bins_`,
-`_stride`, which this PACK writes as before).
+computes nothing of its own. inverse_transform (lane pyout-w4i-L6) is the door's `_kbins_inverse` on the member in
+the same way (`kbins_public_inverse`).
 
   UNPACK  the door's image selection (`scaler_entries` on the process's default mode at fit, on `numeric_mode_` at
           transform), the door's admitted X record, the `_kbins_fit` reads (`prep_kbins_admit`: encode, strategy,
           subsample / random_state, n_bins, the route's image words), X's finite scan (`_kbins_finite`), the
           weights as the door admitted them (`_input`, its length check); at transform X's width, the finite scan
-          and `encode` per transform as `call.params` [1]; the route admission on the estimator's FIRST fit only (a
-          refit reuses the held plan's member, `member_held_route_plan`).
+          and `encode` per transform as `call.params` [1]; one-hot (and every inverse) the current `n_bins_` entries
+          (`kbins_i64_values`, the door's `_i64_values`) past the kind's words under PREP_KBINS_WIDTHS_GIVEN; the
+          route admission on the estimator's FIRST fit only (a refit reuses the held plan's member,
+          `member_held_route_plan`).
   RUN     one member operation, the GIL released (kind 8 is MEMBER_GIL_DOOR): FIT into a NEW state (the weights'
           `enc_weights_stage`, then `kbins_fit_stage`; a fold's weights are its own rows, PREP_WEIGHTS_OF_ROWS);
           TRANSFORM on the held state in the door's arena (`xprep_storage` of `prep_kbins_dst_arena`) handed as
           `dst` under MEMBER_DST_ARENA: the member runs there and copies nothing; a large one-hot output goes to the
-          door's output store through the image's output region.
+          door's output store through the image's output region; INVERSE_TRANSFORM likewise in the door's
+          `_kbins_inverse` arena (`prep_kbins_inverse_dst_arena`), its bad-row refusal in the door's words.
   PACK    the door's `_kbins_fit` attributes in its order: `bin_edges_` (one float32 vector per column, copied as
           the door's `_take1` did), `n_bins_` (int64), `_edges` / `_ne` (VIEWS of the state's CENTER / SCALE blocks),
           `_stride`, `numeric_mode_`, `n_features_in_`; the output as the door took it (`_take2`).
@@ -40,7 +43,7 @@ from bindings.member_held_view_door import member_held_view_keep, member_held_vi
 from bindings.member_view_array_pack import member_view_array
 from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.scaler_door_unpack import _input as scaler_input
-from bindings.prep_encode_words_unpack import enc_caps, _is_str as enc_is_str, _kbins_finite
+from bindings.prep_encode_words_unpack import enc_caps, _is_str as enc_is_str, _kbins_finite, kbins_i64_values
 from bindings.x_prep_native_owner_door import xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
@@ -48,12 +51,13 @@ from providers.python.member_held_field_unpack import held_field_address
 from core.hostptr import f32_ptr
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS,
+    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT,
+    MEMBER_BLOCK_SCALARS,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
     PREP_KIND_KBINS, PREP_KBINS_HEADER, PREP_KBINS_ONEHOT, PREP_KBINS_ORDINAL, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE,
-    PREP_WEIGHTS_OF_ROWS, prep_kbins_dst_arena,
+    PREP_WEIGHTS_OF_ROWS, PREP_KBINS_WIDTHS_GIVEN, prep_kbins_dst_arena, prep_kbins_inverse_dst_arena,
 )
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_kbins_admit, prep_kbins_state
 from providers.python.prep_binarizer_public_door import (
@@ -275,6 +279,89 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
             var dst = prep_stateless_dst(call, layout, x.rows, cols, run)
             prep_stateless_member_call(plan, call, MEMBER_OP_TRANSFORM, x.x, x.row_index, x.record[1], run)
             output = xprep_take(dst[0], layout.out, x.rows, cols, run["output_context"])
+            _ = dst
+    finally:
+        if loose:
+            var free_call = MemberCall(plan.route, state)
+            member_free(plan, free_call)
+    _ = keeper
+    _ = x^
+    _ = entries
+    return output
+
+
+def _with_widths(mut plan: MemberPlan, widths: List[Int]):
+    # The kind's words, then words[8] = m and the caller's current m n_bins_ entries (PREP_KBINS_WIDTHS_GIVEN): one
+    # list per call, as the door's `widths` list was.
+    var words = List[Float64](capacity=PREP_KBINS_HEADER + len(widths))
+    for i in range(PREP_KBINS_HEADER):  # small-loop(params: the kind's fixed words)
+        words.append(plan.params[i])
+    words[8] = Float64(len(widths))
+    for j in range(len(widths)):  # driver-loop: over the per-column bin counts (feature metadata)
+        words.append(Float64(widths[j]))
+    plan.params = words^
+
+
+def kbins_public_inverse(model: PythonObject, values: PythonObject, run: PythonObject) raises -> PythonObject:
+    """inverse_transform of the public KBinsDiscretizer `model` over the door's admitted X record `values` (the door
+    checked the model is fitted), with the door's `_kbins_inverse` refusals in its words and order."""
+    var fields = py_fields(model)
+    var name = String(py_type(model).__name__)
+    var x = prep_record_x(values)
+    # UNPACK, in the door's `_kbins_inverse` order: n_bins_ (its columns), the fitted mode's image, `encode`, X's
+    # width (ordinal: n_features_in_; one-hot: the n_bins_ sum), `_edges`, `_stride`.
+    var widths = kbins_i64_values(fields["n_bins_"], run)
+    var m = len(widths)
+    var entries = scaler_entries(model, fields["numeric_mode_"], run)
+    var encode = fields["encode"]
+    var ordinal = enc_is_str(encode) and String(encode) == "ordinal"
+    var fitted = fields["n_features_in_"]
+    var bt = builtin_types()
+    var features = Int(py=fitted) if py_type(fitted) is bt[].t_int else -1
+    if ordinal:
+        if features < 0 or features != x.cols:
+            raise Error("mojolearn: X has " + String(x.cols) + " features, " + name + " was fitted with "
+                        + String(py_call(bt[].t_str, fitted)))
+    else:
+        var total = 0
+        for j in range(m):  # driver-loop: over the fitted per-column bin counts
+            total += widths[j]
+        if x.cols != total:
+            raise Error("mojolearn: X has " + String(x.cols) + " columns, expected " + String(total))
+    var stride = Int(py=fields["_stride"])
+    var views: List[Int] = [held_field_address(fields["_edges"]), held_field_address(fields["_ne"])]
+    var words: List[Float64] = [Float64(features), Float64(stride)]
+    var held = member_held_view(model, entries, run, views, words)
+    var plan = held.plan.copy()
+    var state = held.state
+    var keeper = held.keeper
+    var loose = False
+    if not held.published:
+        # A MISS: a serving admission on the fitted mode's image, the fields imported ONCE, then held and `_edges` /
+        # `_ne` re-pointed at the new state's views.
+        plan = _plan(model, fields, entries, run, True)
+        state = prep_kbins_state(fields, run, plan, True)
+        if member_held_type_ready():
+            _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+        else:
+            loose = True
+    # The door's per-call encode and n_bins_ reads; `plan` is this call's own copy.
+    plan.params[1] = Float64(PREP_KBINS_ORDINAL if ordinal else PREP_KBINS_ONEHOT)
+    _with_widths(plan, widths)
+    var output = PythonObject(None)
+    try:
+        if x.rows * m == 0:
+            # The door's `_take2` of no words: an empty block.
+            output = classical_wrap_array(py_call(run["array_type"], "f"), Python.tuple(x.rows, m), "<f4", "C",
+                                          run["output_context"])
+        else:
+            var layout = prep_kbins_inverse_dst_arena(x.rows, x.cols, m, features * stride, ordinal,
+                                                      plan.route.flags)
+            var call = member_call_of(plan, state)
+            call.flags |= PREP_KBINS_WIDTHS_GIVEN
+            var dst = prep_stateless_dst(call, layout, x.rows, m, run)
+            prep_stateless_member_call(plan, call, MEMBER_OP_INVERSE_TRANSFORM, x.x, x.row_index, x.record[1], run)
+            output = xprep_take(dst[0], layout.out, x.rows, m, run["output_context"])
             _ = dst
     finally:
         if loose:

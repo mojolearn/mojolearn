@@ -22,7 +22,7 @@ from bindings.native_caller_frame_pack import native_frame_globals
 from bindings.py_cpython_table import cpython_table
 from bindings.prep_native_estimator_door import prep_native_split, prep_entry_call
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array, classical_c_order
+from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from bindings.scaler_door_unpack import _ptr, _input
 from bindings.scaler_lifecycle_native_door import _entries, scaler_entries
 from bindings.prep_owner_route_unpack import (
@@ -35,13 +35,12 @@ from bindings.prep_encode_words_unpack import (
     IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
 )
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
-from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform
+from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform, kbins_public_inverse
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
     enc_col_stats, enc_mark_missing)
-from bindings.prep_encode_kbins_run import (
-    KBinsInverse, enc_weights_stage, kbins_inverse_stage, enc_seed_words)
+from bindings.prep_encode_kbins_run import enc_weights_stage, enc_seed_words
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_i2f_stage, cat_grouped_sizes,
@@ -80,7 +79,6 @@ from bindings.py_scalars import builtin_types
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
-comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 # x_prep_idn_fam bits 2 IDN_CLASS_ONEPASS and 4 IDN_SELECT_BLOCKED.
 comptime IDN_CLASS_ONEPASS = 2
@@ -303,18 +301,6 @@ def _check_width(model: PythonObject, d: Int) raises:
         raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + _str_text(fitted))
 
 
-def _i64_values(value: PythonObject, context: PythonObject) raises -> List[Int]:
-    # A fitted int64 vector's values (`n_bins_.tolist()`).
-    if String(value.dtype) != "<i8" or Int(py=value.ndim) != 1 or not classical_c_order(value, context):
-        raise Error("TypeError: a fitted int64 vector must remain a contiguous int64 Array")
-    var count = Int(py=value.size)
-    var source = I64P(unsafe_from_address=Int(py=classical_address(value)))
-    var out = List[Int]()
-    for i in range(count):  # driver-loop: over a fitted per-column vector
-        out.append(Int(source[i]))
-    return out^
-
-
 def _default_mode(context: PythonObject) raises -> PythonObject:
     # `_mode()`: the process numeric mode.
     return context["backend_fields"]["_DEFAULT_MODE"]
@@ -367,45 +353,6 @@ def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject
         raise Error("mojolearn: " + who + " sample_weight is all zero")
     _ = ran^
     return (w, m)
-
-
-def _kbins_inverse(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    # UNPACK: the fitted fields, read once into the typed request; X and the
-    # fitted edges as owners of the program.
-    var fields = py_fields(model)
-    var widths = _i64_values(fields["n_bins_"], context)
-    var d = len(widths)
-    var n = Int(py=values[3])
-    var cols = Int(py=values[4])
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var encode = fields["encode"]
-    var ordinal = _is_str(encode) and String(encode) == "ordinal"
-    var why = String("hold codes that name no bin")
-    if ordinal:
-        _check_width(model, cols)
-    else:
-        var total = 0
-        for j in range(d):  # driver-loop: over the fitted per-column bin counts
-            total += widths[j]
-        if cols != total:
-            raise Error("mojolearn: X has " + String(cols) + " columns, expected " + String(total))
-        why = "can not be inverted because they contain all zeros"
-    var edges = _fitted_flat(model, "_edges", fields["_edges"], context)
-    var edges_words = Int(py=edges[2])
-    var stride = Int(py=fields["_stride"])
-    var p = EncProg()
-    var x = p.own_x(values)
-    var edges_owner = p.own(edges[1], edges_words)
-    var request = KBinsInverse(n, cols, x, ordinal, widths^, edges_owner, edges_words, stride)
-    # RUN: the typed stages, then the typed run.
-    var plan = kbins_inverse_stage(p.prog, request, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the refusal's first rows, or the bin centers.
-    var bad = _bad_rows(ran, (plan.bad_rows, plan.bad_count), 10)
-    if len(bad) > 0:
-        raise Error("mojolearn: samples " + _list_text(bad) + " " + why)
-    return _take2(ran, plan.centers, n, d, context)
 
 
 # ---------------------------------------------------------------- categories
@@ -2631,7 +2578,7 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
         if operation == "transform":
             result = _transform(model, kind, values, PythonObject(None), context)
         elif kind == "kbins":
-            result = _kbins_inverse(model, values, context)
+            result = kbins_public_inverse(model, values, context)
         elif kind == "ordinal":
             result = _ordinal_inverse(model, values, context)
         elif kind == "onehot":
