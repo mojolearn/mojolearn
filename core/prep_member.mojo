@@ -144,9 +144,11 @@ door's `encode_given_words` reads them, checked at FIT in the door's order),
 then e entries `[a Python float NaN 0 / 1, float32 value, m, the m
 codepoints of str(value)]`.
 
-The Apple fast direct fit entry (`x_prep_maxabs_fit_direct`, opt-in
-PREP3_MAXABS) is not a member route: the admit answers False there and the
-caller keeps the door.
+MaxAbsScaler's direct fit (`maxabs_fit_direct`, x_prep/fastmaxabs.mojo, the
+measured PREP3_MAXABS route of the public door; lane pyout-w4-L6) is a member
+route: where the image ships it (PREP_ROUTE_MAXABS_DIRECT, the transport
+operation XP_MAXABS_FIT_DIRECT) a fit over a whole host X runs it, as the
+door did; a fold (row index) keeps the program route.
 
 Views: X dense row-major host float32 (NaN allowed, as the estimator allows
 it); no y (ignored), no sample weights (refused, except KBinsDiscretizer and SplineTransformer), no column index, no
@@ -230,6 +232,8 @@ bookkeeping; the programs are the family's.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from bindings.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
+from core.prep_entry_table import xp_transport_call
+from x_prep.transport_abi import XP_MAXABS_FIT_DIRECT
 from core.host_zero_arena import HostZeroArena
 from x_prep.robust_native_run import (
     robust_fit_plan, robust_fit_program, robust_fill_fractions, robust_check_features, robust_apply_plan,
@@ -355,6 +359,9 @@ comptime PREP_ROUTE_RANGES = 4
 comptime PREP_ROUTE_DEV_PUT = 8
 #: The image exports the device row gather (`x_prep_dev_take_rows`).
 comptime PREP_ROUTE_TAKE_ROWS = 16
+#: The image ships MaxAbsScaler's direct fit (XP_MAXABS_FIT_DIRECT, PREP3_MAXABS; the door's
+#: SCALER_CAP_MAXABS_DIRECT): a fit over a whole host X runs it (lane pyout-w4-L6).
+comptime PREP_ROUTE_MAXABS_DIRECT = 32
 
 #: The door's limits: the fused fit_transform and the output region
 #: (bindings/robust_native_pack.mojo), the direct put (x_prep_native_owner_door).
@@ -859,7 +866,7 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
 
 
 def _fit_maxabs(slot: _Slot, call: _Call) raises:
-    """The door's `maxabs_fit` (bindings/maxabs_native_door.mojo) over the
+    """The door's `maxabs_fit` (deleted bindings/maxabs_native_door.mojo, at f2ed0dbf1e) over the
     caller's X: the same arena layout, program and fused fit_transform."""
     var estimator = _name(slot)
     _whole(call, estimator)
@@ -879,6 +886,9 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     # fit_transform the door builds. words[1] (blocked statistics) is reserved and unread: the blocked order is the
     # only order (lane dead-ops).
     var flags = call[].route.flags
+    if (flags & PREP_ROUTE_MAXABS_DIRECT) != 0 and call[].row_index.rows == 0:
+        _fit_maxabs_direct(slot, call, n, d, project)
+        return
     var plan = maxabs_fit_plan(n, d, slot[].words[2] != 0.0, project, (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
     var arena = HostZeroArena(max(plan.arena, 1))
     var program = List[Int32]()
@@ -907,6 +917,31 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
         _transform_maxabs(slot, call)
 
 
+def _fit_maxabs_direct(slot: _Slot, call: _Call, n: Int, d: Int, project: Bool) raises:
+    """The door's direct fit (the deleted bindings/maxabs_native_door.mojo `maxabs_fit` direct route, recoverable at
+    f2ed0dbf1e; lane pyout-w4-L6):
+    the image's `maxabs_fit_direct` writes max_abs_ then scale_ (2 d words) from the whole host X (one upload, two
+    launches), the infinite-input refusal, then for fit_transform the transform program on the same X (the door's
+    `_maxabs_apply` after a direct fit: no fused projection on this route). The same calls and words as the door."""
+    # The shape and buffer checks are the transport operation's (the entry's own, in its words).
+    var output = List[Float32](length=2 * d, fill=Float32(0))
+    var addresses: List[Int] = [call[].x.data, Int(output.unsafe_ptr())]
+    _ = xp_transport_call(call[].route.second, XP_MAXABS_FIT_DIRECT, addresses, [n, d])
+    var op = _F32P(unsafe_from_address=Int(output.unsafe_ptr()))
+    maxabs_fit_refuse(op, d)
+    slot[].clear()
+    slot[].center = List[Float32](length=d, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=op, count=d)
+    slot[].scale = List[Float32](length=d, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=op + d, count=d)
+    slot[].features = d
+    slot[].scalars = [Float64(d), Float64(n)]
+    slot[].fitted = True
+    _ = output^
+    if project:
+        _transform_maxabs(slot, call)
+
+
 def _transform_maxabs(slot: _Slot, call: _Call) raises:
     """The door's `_maxabs_apply`: stage 3 with scale_ after X."""
     var estimator = _name(slot)
@@ -921,13 +956,16 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     maxabs_check_features(call[].x.cols, d)
     if call[].dst.rows != n or call[].dst.cols != d:
         raise Error("ValueError: the output buffer holds one value per element of X")
-    # The door's plan (x_prep/maxabs_native_run.mojo): scale_ after X, the output region for a large output.
-    var plan = maxabs_apply_plan(n, d, True, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    # The door's plan (x_prep/maxabs_native_run.mojo): scale_ after X (none for an empty scale_ block: the public
+    # transform of an estimator whose scale_ is None, as the door), the output region for a large output.
+    var has_scale = len(slot[].scale) > 0
+    var plan = maxabs_apply_plan(n, d, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var arena = HostZeroArena(max(plan.host, 1))
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
-    inputs.append(XprepRunInput(n * d, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    if has_scale:
+        inputs.append(XprepRunInput(n * d, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     maxabs_apply_program(program, plan)
     # A large output comes back through the image's output region straight
@@ -2600,7 +2638,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         # KBinsDiscretizer invert; KBinsDiscretizer and SplineTransformer
         # read weights; no kind reads a column index.
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
-        if held[].kind() == PREP_KIND_ROBUST:
+        if held[].kind() == PREP_KIND_ROBUST or held[].kind() == PREP_KIND_MAXABS:
             # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_DOOR; lane pyout-L6,
             # the public RobustScaler runs this member): (1) no operation of the kind touches CPython (fx-gil trace:
             # CLEAN); (2) its RUN calls are the transport `xprep_execute` / `xprep_release`, which the door ran inside
@@ -2608,6 +2646,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # cache (bindings/arena_cache_run.mojo, written to run with the lock released, its own lock word), and
             # pure layout / program builders (x_prep/robust_native_run.mojo) over local words; (3) the slot store has
             # its own lock (`_mint` / `_lookup`). The other kinds stay GIL-held until each is traced.
+            # MaxAbsScaler (lane pyout-w4-L6, its public door runs this member): the same three facts (its programs
+            # are x_prep/maxabs_native_run.mojo builders over local words, the same transport and cache), and its
+            # direct fit is the transport operation the door's entry ran with the GIL released.
             mask |= MEMBER_GIL_DOOR
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM

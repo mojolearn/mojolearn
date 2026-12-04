@@ -2,9 +2,9 @@
 """The member boundary of the Prep family: its place in
 `bindings/member_boundary_door.mojo` (recipe: MEMBER-ABI-V2.md; RUN:
 core/prep_member.mojo). Published: RobustScaler (kind 0,
-`_mojolearn_member = (35, 0)`), MaxAbsScaler (kind 1, `(35, 1)`; on the
-Apple fast image the member runs the program route, not the door's direct
-entry: exact maxima, the same words), Binarizer (kind 2, `(35, 2)`), Normalizer (kind 3, `(35, 3)`),
+`_mojolearn_member = (35, 0)`), MaxAbsScaler (kind 1, `(35, 1)`; where the
+image ships the direct fit, PREP3_MAXABS, the member runs it for a whole X,
+as the door did, lane pyout-w4-L6), Binarizer (kind 2, `(35, 2)`), Normalizer (kind 3, `(35, 3)`),
 PolynomialFeatures (kind 4, `(35, 4)`), QuantileTransformer (kind 5,
 `(35, 5)`; a subsample below 1 is scikit-learn's refusal, in the door and
 here), PowerTransformer (kind 6, `(35, 6)`), SimpleImputer (kind 7, `(35, 7)`),
@@ -71,7 +71,7 @@ from bindings.py_typed_call import py_call_typed
 from bindings.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
 from bindings.x_prep_native_owner_run import XprepCaps
 from bindings.scaler_route_unpack import (
-    scaler_route_held, scaler_held_caps, ScalerHeld,
+    scaler_route_held, scaler_held_caps, scaler_held_flags, ScalerHeld, SCALER_CAP_MAXABS_DIRECT,
 )
 from bindings.x_prep_native_owner_door import xprep_caps, xprep_storage, xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
@@ -97,6 +97,7 @@ from core.prep_member import (
     PREP_ONEHOT_WARN, PREP_ENC_TAIL_ORDINAL, PREP_ENC_TAIL_ONEHOT, PREP_BLOCK_GROUPS, PREP_BLOCK_INFREQUENT,
     PREP_BLOCK_DROP_IDX,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
+    PREP_ROUTE_MAXABS_DIRECT,
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
@@ -195,21 +196,32 @@ def _maxabs_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     var mode = scaler_requested_mode(fields, context)
     var entries = scaler_entries(model, mode, context)
     var held = scaler_route_held(model, entries)
-    # On the Apple fast image the door's fit calls the image's direct entry
-    # (a Python-called export with its own upload). The member runs the
-    # image's x_prep program route there too (`_maxabs_fit_program`, the
-    # transport its transform already uses): column maxima of |X| are exact,
-    # so max_abs_ and scale_ are the same words (lane mf-ens6).
+    prep_maxabs_fill(model, entries, held, scaler_held_flags(held, entries), context, owner)
+    return True
+
+
+def prep_maxabs_fill(model: PythonObject, entries: PythonObject, held: ScalerHeld, flags: Int,
+    context: PythonObject, mut owner: MemberOwner) raises:
+    """MaxAbsScaler's admission over an image route the caller already resolved (`entries`, the held selection
+    `held` and its capability bits `flags`: the public door resolves them once for its X admission, lane
+    pyout-w4-L6; `_maxabs_admit` resolves them for every other caller). Fills `owner.plan.route`, `.params` and
+    `.pins`. Where the image ships the door's direct fit (SCALER_CAP_MAXABS_DIRECT, the measured PREP3_MAXABS route)
+    the route carries PREP_ROUTE_MAXABS_DIRECT and the member's fit over a whole host X runs it, as the door's fit."""
+    _route_admit(model, entries, context, owner, scaler_held_caps(held), True)
+    if (flags & SCALER_CAP_MAXABS_DIRECT) != 0:
+        owner.plan.route.flags |= PREP_ROUTE_MAXABS_DIRECT
+    owner.plan.params = prep_maxabs_words()
+
+
+def prep_maxabs_words() raises -> List[Float64]:
+    """MaxAbsScaler's parameter words (core/prep_member.mojo layout), read where the door read them: per fit."""
     var words = List[Float64](length=PREP_MAXABS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_MAXABS)
-    # The door reads this per fit; a member reads it once, here.
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     words[1] = 1.0
     words[2] = 1.0 if xprep_r3("work") else 0.0
-    _route_admit(model, entries, context, owner, scaler_held_caps(held), True)
-    owner.plan.params = words^
-    return True
+    return words^
 
 
 def _stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -1055,8 +1067,9 @@ def prep_member_state(model: PythonObject, fields: PythonObject, context: Python
         if not py_contains(fields, "n_samples_seen_") or py_type(fields["n_samples_seen_"]) is not bi[].t_int:
             raise Error("TypeError: MaxAbsScaler n_samples_seen_ must be a native integer")
         scalars.append(Float64(Int(py=fields["n_samples_seen_"])))
-        if fields["max_abs_"] is None or fields["scale_"] is None:
-            raise Error("NotFittedError: this MaxAbsScaler member needs max_abs_ and scale_")
+        # A None max_abs_ / scale_ imports an empty block (`_import`): the public transform read scale_ alone and
+        # transformed without a divisor when it was None (the deleted bindings/maxabs_native_door.mojo
+        # `_maxabs_apply`; lane pyout-w4-L6), and the member's transform does the same.
     var call = member_new(plan)
     try:
         _import(plan, call, fields, "max_abs_" if maxabs else "center_", PREP_BLOCK_CENTER, d, context)
