@@ -6,9 +6,8 @@
 # RidgeCV path; nothing is published before the fit returned. UNPACK is
 # bindings/x_linear_cv_unpack.mojo.
 from std.python import Python, PythonObject
-from bindings.x_linear_common_unpack import _b, _xl_word, _xl_float, _xl_count, _xl_slice, _xl_reals
-from bindings.x_linear_regressors_pack import _xl_set_linear
-from bindings.x_linear_cv_unpack import XlEnetCvFit, XlLogCvFit
+from bindings.x_linear_common_unpack import _b, _xl_word, _xl_count, _xl_slice, _xl_reals
+from bindings.x_linear_cv_unpack import XlLogCvFit
 from bindings.py_balanced import py_call, py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
 
@@ -35,54 +34,11 @@ from bindings.x_linear_keys_unpack import x_linear_keys
 # ------------------------------------------------------ LassoCV / ElasticNetCV
 
 
-def _xl_enetcv_pack(fields: PythonObject, call: XlEnetCvFit, context: PythonObject) raises -> PythonObject:
-    """`_enetcv_fit`, PACK: `coef_`, `intercept_`, `alpha_`, `n_iter_`,
-    `alphas_`, `mse_path_` and `n_features_in_`; returns the l1_ratio grid
-    entry nearest the best one."""
-    var nk = x_linear_keys()
-    var d = call.fit.request.d
-    var L = call.count
-    var grid = call.grid
-    var folds = call.folds
-    _xl_set_linear(fields, call.fit.result, d, context)
-    py_setitem(fields, nk[].k_alpha_, _xl_float(call.fit.result, d + 1))
-    var l1_best = Float64(_xl_word(call.fit.result, d + 2))
-    py_setitem(fields, nk[].k_n_iter_, PythonObject(_xl_count(call.fit.result, d + 3)))
-    var off = d + 4
-    if L == 1:
-        py_setitem(fields, nk[].k_alphas_, _xl_slice(call.fit.result, off, grid, Python.tuple(grid), context))
-        py_setitem(fields, nk[].k_mse_path_, _xl_slice(call.fit.result, off + grid, grid * folds, Python.tuple(grid, folds), context))
-    else:
-        py_setitem(fields, nk[].k_alphas_, _xl_slice(call.fit.result, off, L * grid, Python.tuple(L, grid), context))
-        py_setitem(fields, nk[].k_mse_path_, _xl_slice(call.fit.result, off + L * grid, L * grid * folds, Python.tuple(L, grid, folds), context))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    # the user's own value (the kernel carried it as float32): the first
-    # entry nearest the returned one
-    var pick = 0
-    var gap = abs(Float64(py=call.ratios[0]) - l1_best)
-    for i in range(1, L):  # driver-loop: over the l1_ratio grid
-        var g = abs(Float64(py=call.ratios[i]) - l1_best)
-        if g < gap:
-            gap = g
-            pick = i
-    return call.ratios[pick]
-
-
-def xl_fit_lasso_cv_pack(model: PythonObject, fields: PythonObject, call: XlEnetCvFit,
-                         context: PythonObject) raises -> PythonObject:
-    """LassoCV.fit: the fitted attributes of the path."""
-    _ = _xl_enetcv_pack(fields, call, context)
-    return model
-
-
-def xl_fit_elastic_net_cv_pack(model: PythonObject, fields: PythonObject, call: XlEnetCvFit,
-                               context: PythonObject) raises -> PythonObject:
-    """ElasticNetCV.fit: the fitted attributes of the path, then
-    `l1_ratio_` (the grid entry nearest the best one)."""
-    var nk = x_linear_keys()
-    var chosen = _xl_enetcv_pack(fields, call, context)
-    py_setitem(fields, nk[].k_l1_ratio_, chosen)
-    return model
+# TOMBSTONE (lane typed-core-L1, wave 4e, 2026-12-04): `_xl_enetcv_pack`,
+# `xl_fit_lasso_cv_pack` and `xl_fit_elastic_net_cv_pack` are deleted: the
+# attributes are views of the XLinear member state (`_xl_regressor_pack_views`,
+# same order; alphas_ / mse_path_ views of ALPHAS / MSE_PATH). Code recoverable
+# at dab3070a13.
 
 
 # ---------------------------------------------------- LogisticRegressionCV

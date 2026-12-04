@@ -146,7 +146,7 @@ Serial by nature here: the store's bookkeeping.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from core.entry_table import entry_ref_unresolved
+from core.entry_table import entry_ref_unresolved, EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
@@ -827,19 +827,10 @@ def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], inter
     split order and then the refusal, as the door's
     `xl_ridge_cv_splits_finish` did."""
     var estimator = _name(slot)
-    var given = call[].column_index
-    if (given.dtype != MEMBER_I64 or given.cols != 4 or given.home != MEMBER_HOME_HOST or given.rows == 0
-            or not call[].route.has_fourth or not call[].route.has_fifth):
-        raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words, the route's helper "
-            + "table (fourth) and R^2 entry (fifth)")
-    var k = given.rows
-    var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.data)
-    var words = XlSplitWords(List[Int](), List[Int](), List[Int](), List[Int]())
-    for s in range(k):  # driver-loop: over the cv splits (their words, once; the door's `_xl_split_words`)
-        words.train.append(Int(at[4 * s]))
-        words.train_sizes.append(Int(at[4 * s + 1]))
-        words.test.append(Int(at[4 * s + 2]))
-        words.test_sizes.append(Int(at[4 * s + 3]))
+    if not call[].route.has_fifth:
+        raise Error("member ABI: MEMBER_SPLITS_GIVEN on RidgeCV needs the route's R^2 entry (fifth)")
+    var words = _given_words(call)
+    var k = len(words.train)
     var grid = len(alphas)
     var table = List[Float64](length=max(grid * k, 1), fill=0.0)
     var means = List[Float64](length=max(grid, 1), fill=0.0)
@@ -881,6 +872,25 @@ def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], inter
     slot[].fitted = True
 
 
+def _given_words(call: _CallP) raises -> XlSplitWords:
+    """THE CALLER'S SPLITS (MEMBER_SPLITS_GIVEN): the int64 rows of
+    `call.column_index` as the x_linear RUNs read them, once (the door's
+    `_xl_split_words` words). The caller keeps the index buffers alive."""
+    var given = call[].column_index
+    if (given.dtype != MEMBER_I64 or given.cols != 4 or given.home != MEMBER_HOME_HOST or given.rows == 0
+            or not call[].route.has_fourth):
+        raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words and the route's "
+            + "helper table (fourth)")
+    var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.data)
+    var words = XlSplitWords(List[Int](), List[Int](), List[Int](), List[Int]())
+    for s in range(given.rows):  # driver-loop: over the cv splits (their words, once)
+        words.train.append(Int(at[4 * s]))
+        words.train_sizes.append(Int(at[4 * s + 1]))
+        words.test.append(Int(at[4 * s + 2]))
+        words.test_sizes.append(Int(at[4 * s + 3]))
+    return words^
+
+
 def _split_words_of(sides: MselSides) -> XlSplitWords:
     """The splits' int64 sides as the x_linear RUNs read them: each side's
     address (0 when empty) and count. `sides` stays alive in the caller."""
@@ -903,18 +913,26 @@ def _cv_fold_words(spec: MselSplitSpec, sides: MselSides, n: Int, estimator: Str
     otherwise -(n + 1) there and each split's train (1) / test (2) row marks
     in `roles` (splits x n float32)."""
     var words = _split_words_of(sides)
+    _cv_fold_words_at(spec.rows_helpers, words, n, estimator, ids_dst, roles)
+    _ = len(sides.train)  # the RUNs read every side through its address
+
+
+def _cv_fold_words_at(helpers: EntryRef, words: XlSplitWords, n: Int, estimator: String, ids_dst: Int,
+    mut roles: List[Float32]) raises:
+    """The body of `_cv_fold_words` over split words and a helper table (a
+    spec's, or THE CALLER'S SPLITS and its table, MEMBER_SPLITS_GIVEN). The
+    caller keeps the sides alive."""
+    var k = len(words.train)
     var ids = List[Int32](length=max(n, 1), fill=Int32(-1))
-    var partition = xl_cv_fold_ids_run(spec.rows_helpers, words, n, Int(ids.unsafe_ptr()))
+    var partition = xl_cv_fold_ids_run(helpers, words, n, Int(ids.unsafe_ptr()))
     if partition:
         _codes_f32(Int(ids.unsafe_ptr()), ids_dst, n)
         _ = len(ids)
-        _ = len(sides.train)
         return
     xl_cv_roles_limit(n, estimator)
-    roles = List[Float32](length=max(sides.splits() * n, 1), fill=0.0)
-    xl_cv_roles_run(spec.rows_helpers, words, n, Int(roles.unsafe_ptr()), estimator)
-    _ = len(sides.train)  # the RUNs read every side through its address
-    roles.resize(sides.splits() * n, 0.0)
+    roles = List[Float32](length=max(k * n, 1), fill=0.0)
+    xl_cv_roles_run(helpers, words, n, Int(roles.unsafe_ptr()), estimator)
+    roles.resize(k * n, 0.0)
     _fill_f32(ids_dst, n, Float32(-(n + 1)))
 
 
@@ -1019,7 +1037,14 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     var ids = List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
-    if p[6] < 0.0:
+    if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
+        # THE DOOR'S SPLIT ROUTE (lane typed-core-L1 wave 4e): the public
+        # door's own splits (`_xl_cv_splits`) and helper table, the same two
+        # RUNs as its `_xl_cv_fold_ids_f32`; word 6 is not read.
+        var given_words = _given_words(call)
+        folds = len(given_words.train)
+        _cv_fold_words_at(call[].route.fourth, given_words, n, estimator, Int(ids.unsafe_ptr()), roles)
+    elif p[6] < 0.0:
         var sides = _cv_sides(p[6], n, 0, 0, call[].y.data, _given_at(call), call[].y_given.dtype, spec)
         folds = sides.splits()
         _cv_fold_words(spec, sides, n, estimator, Int(ids.unsafe_ptr()), roles)

@@ -30,18 +30,17 @@ from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.x_linear_route_unpack import XLinearOps, xl_route, xl_route_host, xl_host_only, xl_device_admit, xl_route_drop, xl_route_vendor_used
 from bindings.x_linear_route_unpack import xl_route_numeric_mode_used
-from bindings.x_linear_common_unpack import _b, _truth, _name, _xl_scope, xl_intercept_words, _float, _xl_words
+from bindings.x_linear_common_unpack import _truth, _name, _xl_scope, xl_intercept_words, _float, _xl_words
 from bindings.x_linear_cd_unpack import xl_cd_host_prediction_unpack
 from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
 from providers.python.member_xlinear_boundary_door import (
     xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_huber_public_fit, xl_regressor_public_predict,
     xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std, xl_ridge_cv_public_fit,
-    xl_ridge_cv_splits_public_fit,
+    xl_ridge_cv_splits_public_fit, xl_enetcv_public_fit,
 )
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
-from bindings.x_linear_common_unpack import _xl_float
 from bindings.x_linear_common_unpack import xl_decision_released
 from core.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
 from x_linear.door_run import LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, ROWS_LRCV_PROBA, xl_run_word
@@ -79,11 +78,10 @@ from x_linear.door_run import (
 )
 from bindings.x_linear_sgd_unpack import xl_class_fit_released
 from bindings.x_linear_cv_unpack import (
-    xl_ridge_cv_refuse, _xl_is_int_cv, xl_fit_lasso_cv_unpack,
-    xl_fit_elastic_net_cv_unpack, xl_fit_logistic_cv_unpack,
+    xl_ridge_cv_refuse, _xl_is_int_cv, xl_fit_logistic_cv_unpack,
 )
 from bindings.x_linear_cv_pack import (
-    xl_fit_lasso_cv_pack, xl_fit_elastic_net_cv_pack, xl_fit_logistic_cv_pack,
+    xl_fit_logistic_cv_pack,
 )
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_contains
@@ -726,20 +724,20 @@ def xl_fit_ridge_cv(model: PythonObject, args: PythonObject, entries: XLinearOps
 
 
 def xl_fit_lasso_cv(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """LassoCV.fit(X, y, sample_weight): the l1_ratio grid [1.0]."""
-    var fields = py_fields(model)
-    var call = xl_fit_lasso_cv_unpack(model, fields, args, entries, context)
-    xl_fit_released(call.fit, model)
-    return xl_fit_lasso_cv_pack(model, fields, call, context)
+    """LassoCV.fit(X, y, sample_weight): the l1_ratio grid [1.0], on the
+    XLinear member (providers/python/member_xlinear_boundary_door.mojo
+    `xl_enetcv_public_fit`, lane typed-core-L1 wave 4e)."""
+    return xl_enetcv_public_fit(model, args, False, entries, context)
 
 
 def xl_fit_elastic_net_cv(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
     """ElasticNetCV.fit(X, y, sample_weight): l1_ratio_ is the grid entry
-    nearest the best one."""
-    var fields = py_fields(model)
-    var call = xl_fit_elastic_net_cv_unpack(model, fields, args, entries, context)
-    xl_fit_released(call.fit, model)
-    return xl_fit_elastic_net_cv_pack(model, fields, call, context)
+    nearest the best one; on the XLinear member (`xl_enetcv_public_fit`).
+    TOMBSTONE (wave 4e, 2026-12-04): `xl_fit_lasso_cv_unpack`,
+    `xl_fit_elastic_net_cv_unpack`, `_xl_enetcv_unpack`, `XlEnetCvFit`,
+    `_xl_kfold_ids_f32`, `_xl_enetcv_pack` and the two fit packs are deleted;
+    code recoverable at dab3070a13."""
+    return xl_enetcv_public_fit(model, args, True, entries, context)
 
 
 def xl_fit_logistic_cv(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:

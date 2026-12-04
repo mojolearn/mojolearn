@@ -25,14 +25,13 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.device_route import device_mode_code, device_vendor_code
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from x_linear.door_run import (
-    ALGO_ENETCV, ALGO_LOGCV, xl_enetcv_sizes, xl_logcv_sizes, xl_run_parts, xl_parts_total, XlSplitWords,
+    ALGO_LOGCV, xl_logcv_sizes, xl_run_parts, xl_parts_total, XlSplitWords,
     xl_cv_fold_ids_run,
     xl_cv_roles_limit, xl_cv_roles_run, XlClassPrepRequest,
 )
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
-    _b, _truth, _float, _int, _lt, _eq, _isinstance, _is_int, _name, _attr, _xl_scope, _xl_matrix, _xl_vector,
-    _xl_with_weights, _xl_owned, XlFit, xl_fit_build, xl_class_weights_unpack,
+    _b, _truth, _float, _int, _eq, _isinstance, _is_int, _name, _xl_scope, _xl_matrix, _xl_owned, XlFit, xl_fit_build, xl_class_weights_unpack,
 )
 from bindings.x_linear_sgd_unpack import _xl_class_codes
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_item
@@ -47,11 +46,10 @@ from bindings.msel_split_plan_run import MselSplitPlan, MselSeed, msel_plan_kfol
 from x_linear.cv_fold_ids_run import xl_kfold_ids_f32_run
 from bindings.msel_inputs_unpack import msel_admit
 from bindings.admitted_input_unpack import admit_weight_words, admitted_vector, admitted_storage_native, admit_ids
-from bindings.admitted_input_unpack import AdmittedX
 from bindings.py_optional import py_or_none, py_present
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.classical_labels_door import (
-    labels_full_f32, labels_address, labels_cast, labels_real_type, labels_integral_type, labels_table,
+    labels_full_f32, labels_address, labels_cast, labels_integral_type, labels_table,
 )
 
 # ------------------------------------------------------------ cv helpers
@@ -146,23 +144,6 @@ def _xl_default_folds(n: Int, k: Int, context: PythonObject) raises -> PythonObj
     with GILReleased(Python()):
         plan = msel_plan_kfold(route, n, k, False, MselSeed(0, False), False)
     return msel_split_finish(pin, plan, native)
-
-
-def _xl_kfold_ids_f32(n: Int, k: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_kfold_ids_f32(n, k)`: KFold's contiguous fold ids as float32."""
-    if not _is_int(k) or _lt(k, PythonObject(2)):
-        raise Error("mojolearn: cv must be None or an int in [2, n_samples]")
-    var folds = _int(k)
-    if folds > n:
-        raise Error("Cannot have number of splits n_splits=" + String(folds) + " greater than the "
-                    + "number of samples: n_samples=" + String(n) + ".")
-    # The one body of the contiguous ids (lane mf-split5; the member calls it too). Before: the base
-    # binding's `fold_ids` by name into int32 words, then a cast.
-    var out = admitted_vector(n, "<f4", context)
-    var at = labels_address(out)
-    with GILReleased(Python()):
-        xl_kfold_ids_f32_run(at, n, folds)
-    return out
 
 
 def _xl_split_words(splits: PythonObject) raises -> XlSplitWords:
@@ -319,152 +300,20 @@ def xl_ridge_cv_refuse(fields: PythonObject) raises -> List[Float64]:
 # ------------------------------------------------------ LassoCV / ElasticNetCV
 
 
-struct XlEnetCvFit(Movable):
-    """One admitted LassoCV / ElasticNetCV fit: the fit call, the l1_ratio
-    grid as the user's own floats (`ratios`, `count` of them), the alpha
-    grid's length and the folds."""
-    var fit: XlFit
-    var ratios: PythonObject
-    var count: Int
-    var grid: Int
-    var folds: Int
-
-    def __init__(out self, var fit: XlFit, var ratios: PythonObject, count: Int, grid: Int, folds: Int):
-        self.fit = fit^
-        self.ratios = ratios^
-        self.count = count
-        self.grid = grid
-        self.folds = folds
-
-
-def _xl_enetcv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, l1_ratios: PythonObject,
-                      entries: XLinearOps, context: PythonObject) raises -> XlEnetCvFit:
-    """`_enetcv_fit(est, X, y, l1_ratios, sample_weight)`, UNPACK: the
-    alpha grid, the folds (ids, or per-split roles for splits that are not
-    a partition) and the weights as one target vector, and the typed fit
-    request of the path on the binding."""
-    var nk = x_linear_keys()
-    var name = _name(model)
-    var b = _b()
-    if not _eq(py_item(fields, nk[].k_selection), PythonObject("cyclic")):
-        raise Error("mojolearn " + name + ": selection='random' is not implemented")
-    var L = len(l1_ratios)
-    for i in range(L):  # driver-loop: over the l1_ratio grid
-        var r = Float64(py=l1_ratios[i])
-        if not (r > 0 and r <= 1):
-            raise Error("mojolearn " + name + ": l1_ratio must be in (0, 1]")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    var cv = py_item(fields, nk[].k_cv)
-    var ids = PythonObject(None)
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var roles = Optional[PythonObject]()
-    var folds = 0
-    if cv is None or _xl_is_int_cv(cv, context):
-        var k = PythonObject(5) if cv is None else py_call(b.int, cv)
-        ids = _xl_kfold_ids_f32(n, k, context)
-        folds = _int(k)
-    else:
-        var splits = _xl_cv_splits(cv, args[0], args[1], context)
-        folds = len(splits)
-        var got = _xl_cv_fold_ids_f32(splits, n, name, context)
-        ids = got[0]
-        roles = py_present(got[1])
-    var alphas = py_item(fields, nk[].k_alphas)
-    var n_alphas = _attr(model, "n_alphas", PythonObject(None))
-    var explicit = False
-    var grid = 0
-    var values = Python.list()
-    if _is_int(alphas):
-        grid = _int(alphas)
-    elif alphas is None or py_contains(Python.tuple("warn", "deprecated"), alphas):
-        grid = _int(n_alphas) if _is_int_plain(n_alphas) else 100
-    else:
-        explicit = True
-        values = py_call(b.sorted, py_call(b.map, b.float, alphas), reverse=PythonObject(True))
-        grid = len(values)
-    if grid < 1:
-        raise Error("mojolearn " + name + ": at least one alpha is required")
-    var sample_weight = args[2]
-    # A plain number is no weight vector (the former numbers.Number test,
-    # by exact native type identity).
-    if labels_real_type(py_type(sample_weight), context) or py_type(sample_weight) is _b().complex:
-        sample_weight = PythonObject(None)
-    var addrs = List[Int]()
-    var counts = List[Int]()
-    addrs.append(y.address)
-    _ = y  # keep the Python object alive through the native call above
-    counts.append(n)
-    addrs.append(labels_address(ids))
-    _ = ids  # keep the Python object alive through the native call above
-    counts.append(n)
-    var weighted = 0
-    var w_keep = PythonObject(None)
-    if Bool(roles):
-        # per-split roles ride the weighted arm, after the weights
-        if sample_weight is None:
-            w_keep = labels_full_f32(n, 1.0, context)
-        else:
-            w_keep = _xl_owned(admit_weight_words(sample_weight, n, context), context)
-        addrs.append(labels_address(w_keep))
-        _ = w_keep  # keep the Python object alive through the native call above
-        counts.append(n)
-        addrs.append(labels_address(roles.value()))
-        _ = roles  # keep the Python object alive through the native call above
-        counts.append(Int(py=roles.value().size))
-        weighted = 1
-    elif sample_weight is not None:
-        w_keep = _xl_owned(admit_weight_words(sample_weight, n, context), context)
-        addrs.append(labels_address(w_keep))
-        _ = w_keep  # keep the Python object alive through the native call above
-        counts.append(n)
-        weighted = 1
-    var yy = _xl_parts(addrs, counts, context)
-    _ = y  # keep the parts' owners alive through the copies above
-    _ = ids  # keep the parts' owners alive through the copies above
-    _ = w_keep  # keep the parts' owners alive through the copies above
-    _ = roles  # keep the parts' owners alive through the copies above
-    var fp = List[Float64]()
-    fp.append(_float(py_item(fields, nk[].k_eps)))
-    fp.append(_float(py_item(fields, nk[].k_tol)))
-    for i in range(L):  # driver-loop: over the l1_ratio grid
-        fp.append(Float64(py=l1_ratios[i]))
-    if explicit:
-        for i in range(grid):  # driver-loop: over the user alpha grid
-            fp.append(Float64(py=values[i]))
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, grid, folds, L,
-                         1 if explicit else 0, 1 if _truth(py_item(fields, nk[].k_positive)) else 0, weighted]
-    # the parts were copied into `yy`: X and `yy` are what the fit reads
-    var sz = xl_enetcv_sizes(d, grid, folds, L)
-    var fit = xl_fit_build(entries, ALGO_ENETCV, x.address, n * d, n, d, x.array, labels_address(yy),
-                           Int(py=yy.size), yy, ip^, fp^, sz.out, sz.fw, sz.iw, context)
-    return XlEnetCvFit(fit^, l1_ratios, L, grid, folds)
+# TOMBSTONE (lane typed-core-L1, wave 4e, 2026-12-04): LassoCV / ElasticNetCV
+# (`XlEnetCvFit`, `_xl_enetcv_unpack`, `xl_fit_lasso_cv_unpack`,
+# `xl_fit_elastic_net_cv_unpack`, `_xl_kfold_ids_f32`) fit on the XLinear member
+# (providers/python/member_xlinear_boundary_door.mojo `xl_enetcv_public_fit`:
+# the same refusals in the same order; the member makes the contiguous ids
+# with the same `xl_kfold_ids_f32_run` and, for the door's own splits,
+# MEMBER_SPLITS_GIVEN runs the same fold-id / role RUNs). Code recoverable at
+# dab3070a13.
 
 
 def _is_int_plain(value: PythonObject) raises -> Bool:
     """`isinstance(value, int)` (bools included, as the Python test was)."""
     return _isinstance(value, _b().int)
 
-
-def xl_fit_lasso_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                           context: PythonObject) raises -> XlEnetCvFit:
-    """LassoCV.fit(X, y, sample_weight): the l1_ratio grid [1.0]."""
-    return _xl_enetcv_unpack(model, fields, args, Python.list(PythonObject(1.0)), entries, context)
-
-
-def xl_fit_elastic_net_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject,
-                                 entries: XLinearOps, context: PythonObject) raises -> XlEnetCvFit:
-    """ElasticNetCV.fit(X, y, sample_weight): the l1_ratio grid of the
-    estimator, as floats."""
-    var nk = x_linear_keys()
-    var b = _b()
-    var given = py_item(fields, nk[].k_l1_ratio)
-    var ratios = py_call(b.list, given) if Bool(py=py_call(b.hasattr, given, PythonObject("__len__"))) else Python.list(given)
-    var floats = py_call(b.list, py_call(b.map, b.float, ratios))
-    return _xl_enetcv_unpack(model, fields, args, floats, entries, context)
 
 
 # ---------------------------------------------------- LogisticRegressionCV

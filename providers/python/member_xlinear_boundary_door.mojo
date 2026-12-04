@@ -39,7 +39,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from bindings.admitted_input_unpack import admitted_array
 from bindings.py_lists import py_list_f64
 from bindings.py_lists import py_list_int
-from bindings.py_balanced import py_call
+from bindings.py_balanced import py_call, py_type
 from bindings.py_balanced import py_get, py_item, py_contains, py_setitem
 from bindings.x_linear_common_unpack import _truth, _ge, _float, _int, _name, _class_attr, _attr, _lt, _b, _xl_bayes_refuse, _xl_or
 from bindings.x_linear_common_unpack import _eq, _is_int, _isinstance
@@ -53,7 +53,7 @@ from core.member_abi import MEMBER_SPLITS_GIVEN, MEMBER_I64, MEMBER_BLOCK_NOTICE
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_R2_FEW
 from bindings.prep_native_estimator_door import prep_native_context
 from bindings.base_helpers_key_unpack import base_helpers_key
-from bindings.classical_labels_door import labels_address
+from bindings.classical_labels_door import labels_address, labels_real_type
 from bindings.msel_inputs_unpack import msel_admit
 from bindings.msel_split_door import MselSplitter, SPLITTER_ITERABLE
 from bindings.msel_split_unpack import MselRoutePin, msel_split_route
@@ -86,7 +86,7 @@ from bindings.classical_attributes_door import classical_getattribute
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_native_array_pack import member_view_native_array
+from bindings.member_view_native_array_pack import member_view_native_array, member_view_native_array3
 from bindings.py_balanced import py_fields
 from bindings.x_linear_common_unpack import _xl_matrix, _xl_vector, _xl_check_fitted, _xl_width
 from bindings.x_linear_route_unpack import XLinearOps
@@ -390,13 +390,10 @@ def _xl_ridge_cv_words(fields: PythonObject, context: PythonObject,
     return words^
 
 
-def _xl_enetcv_words(model: PythonObject, fields: PythonObject, context: PythonObject, elastic: Bool,
-    mut pins: PythonObject) raises -> List[Float64]:
-    """Kinds 11, 12: `_xl_enetcv_unpack`'s refusals (selection, the
-    l1_ratio range, the cv count, an empty grid), then 10 + L (+ G) words;
-    word 6 minus the handle of the cv's splitter spec for one of our
-    splitters or an index list (lane mf-split5; every cv the door splits,
-    lane mf-lin6: `_xl_cv_spec`); `pins` the spec's pins."""
+def _xl_enetcv_ratios(model: PythonObject, fields: PythonObject, elastic: Bool) raises -> PythonObject:
+    """Kinds 11, 12, the first refusals of `_xl_enetcv_unpack` in its order
+    (selection, the l1_ratio range); returns the l1_ratio grid as floats
+    (LassoCV: [1.0])."""
     var nk = x_linear_keys()
     var name = _name(model)
     var b = _b()
@@ -412,6 +409,61 @@ def _xl_enetcv_words(model: PythonObject, fields: PythonObject, context: PythonO
         var r = Float64(py=ratios[i])
         if not (r > 0 and r <= 1):
             raise Error("mojolearn " + name + ": l1_ratio must be in (0, 1]")
+    return ratios
+
+
+def _xl_enetcv_grid(model: PythonObject, fields: PythonObject, mut explicit: Bool,
+    mut values: PythonObject) raises -> Int:
+    """Kinds 11, 12: the alpha grid's length (`explicit` and the user's
+    values sorted descending when given) and its empty-grid refusal, as
+    `_xl_enetcv_unpack`."""
+    var nk = x_linear_keys()
+    var b = _b()
+    var alphas = py_item(fields, nk[].k_alphas)
+    var n_alphas = _attr(model, "n_alphas", PythonObject(None))
+    var grid = 0
+    explicit = False
+    if _is_int(alphas):
+        grid = _int(alphas)
+    elif alphas is None or py_contains(Python.tuple("warn", "deprecated"), alphas):
+        grid = _int(n_alphas) if _is_int_plain(n_alphas) else 100
+    else:
+        explicit = True
+        values = py_call(b.sorted, py_call(b.map, b.float, alphas), reverse=PythonObject(True))
+        grid = len(values)
+    if grid < 1:
+        raise Error("mojolearn " + _name(model) + ": at least one alpha is required")
+    return grid
+
+
+def _xl_enetcv_param_words(fields: PythonObject, elastic: Bool, folds: Int, grid: Int, explicit: Bool,
+    ratios: PythonObject, values: PythonObject) raises -> List[Float64]:
+    """Kinds 11, 12: the 10 + L (+ G) NEW words (core/xlinear_member.mojo)."""
+    var nk = x_linear_keys()
+    var L = len(ratios)
+    var kind = XL_MEMBER_ELASTIC_NET_CV if elastic else XL_MEMBER_LASSO_CV
+    var words: List[Float64] = [Float64(kind), _intercept_word(fields), Float64(_int(py_item(fields, nk[].k_max_iter))),
+        _float(py_item(fields, nk[].k_eps)), _float(py_item(fields, nk[].k_tol)),
+        1.0 if _truth(py_item(fields, nk[].k_positive)) else 0.0, Float64(folds), Float64(grid),
+        1.0 if explicit else 0.0, Float64(L)]
+    for i in range(L):  # driver-loop: over the l1_ratio grid
+        words.append(Float64(py=ratios[i]))
+    if explicit:
+        for i in range(grid):  # driver-loop: over the user alpha grid
+            words.append(Float64(py=values[i]))
+    return words^
+
+
+def _xl_enetcv_words(model: PythonObject, fields: PythonObject, context: PythonObject, elastic: Bool,
+    mut pins: PythonObject) raises -> List[Float64]:
+    """Kinds 11, 12: `_xl_enetcv_unpack`'s refusals (selection, the
+    l1_ratio range, the cv count, an empty grid), then 10 + L (+ G) words;
+    word 6 minus the handle of the cv's splitter spec for one of our
+    splitters or an index list (lane mf-split5; every cv the door splits,
+    lane mf-lin6: `_xl_cv_spec`); `pins` the spec's pins."""
+    var b = _b()
+    var nk = x_linear_keys()
+    var ratios = _xl_enetcv_ratios(model, fields, elastic)
     var cv = py_item(fields, nk[].k_cv)
     var folds = 5
     if cv is not None:
@@ -426,32 +478,10 @@ def _xl_enetcv_words(model: PythonObject, fields: PythonObject, context: PythonO
             if not _is_int(k) or _lt(k, PythonObject(2)):
                 raise Error("mojolearn: cv must be None or an int in [2, n_samples]")
             folds = _int(k)
-    var alphas = py_item(fields, nk[].k_alphas)
-    var n_alphas = _attr(model, "n_alphas", PythonObject(None))
     var explicit = False
-    var grid = 0
     var values = Python.list()
-    if _is_int(alphas):
-        grid = _int(alphas)
-    elif alphas is None or py_contains(Python.tuple("warn", "deprecated"), alphas):
-        grid = _int(n_alphas) if _is_int_plain(n_alphas) else 100
-    else:
-        explicit = True
-        values = py_call(b.sorted, py_call(b.map, b.float, alphas), reverse=PythonObject(True))
-        grid = len(values)
-    if grid < 1:
-        raise Error("mojolearn " + name + ": at least one alpha is required")
-    var kind = XL_MEMBER_ELASTIC_NET_CV if elastic else XL_MEMBER_LASSO_CV
-    var words: List[Float64] = [Float64(kind), _intercept_word(fields), Float64(_int(py_item(fields, nk[].k_max_iter))),
-        _float(py_item(fields, nk[].k_eps)), _float(py_item(fields, nk[].k_tol)),
-        1.0 if _truth(py_item(fields, nk[].k_positive)) else 0.0, Float64(folds), Float64(grid),
-        1.0 if explicit else 0.0, Float64(L)]
-    for i in range(L):  # driver-loop: over the l1_ratio grid
-        words.append(Float64(py=ratios[i]))
-    if explicit:
-        for i in range(grid):  # driver-loop: over the user alpha grid
-            words.append(Float64(py=values[i]))
-    return words^
+    var grid = _xl_enetcv_grid(model, fields, explicit, values)
+    return _xl_enetcv_param_words(fields, elastic, folds, grid, explicit, ratios, values)
 
 
 def _xl_logistic_cv_words(fields: PythonObject, context: PythonObject,
@@ -1141,6 +1171,10 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         # cv=None and no grid: the import reads coef_, intercept_, alpha_ and
         # best_score_ only (no spec is minted, nothing is checked)
         return [Float64(XL_MEMBER_RIDGE_CV), _intercept_word(fields), 0.0, 0.0, 0.0]
+    if kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV:
+        # five folds, one alpha, one ratio: the import reads coef_ and the
+        # scalars only (no spec is minted, nothing is checked)
+        return [Float64(kind), _intercept_word(fields), 0.0, 0.0, 0.0, 0.0, 5.0, 1.0, 0.0, 1.0, 1.0]
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
 
 
@@ -1218,6 +1252,27 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
             _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
             py_setitem(fields, nk[].k_cv_results_, member_view_native_array(owner, call.dst.data, call.dst.cols, 0,
                 "<f4", context))
+    elif plan.kind == XL_MEMBER_LASSO_CV or plan.kind == XL_MEMBER_ELASTIC_NET_CV:
+        # the old `_xl_enetcv_pack`: alpha_ (the float32 word), n_iter_, then
+        # alphas_ and mse_path_ as views of ALPHAS / MSE_PATH ((grid,) and
+        # (grid, folds) for one ratio, else (L, grid) and (L, grid, folds))
+        py_setitem(fields, nk[].k_alpha_, PythonObject(scalars[1]))
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[3])))
+        var L = Int(plan.params[9])
+        var grid = Int(plan.params[7])
+        call.block = XL_MEMBER_BLOCK_ALPHAS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        py_setitem(fields, nk[].k_alphas_, member_view_native_array(owner, call.dst.data, grid if L == 1 else L,
+            0 if L == 1 else grid, "<f4", context))
+        call.block = XL_MEMBER_BLOCK_MSE_PATH
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var folds = call.dst.cols
+        if L == 1:
+            py_setitem(fields, nk[].k_mse_path_, member_view_native_array(owner, call.dst.data, grid, folds, "<f4",
+                context))
+        else:
+            py_setitem(fields, nk[].k_mse_path_, member_view_native_array3(owner, call.dst.data, L, grid, folds,
+                "<f4", context))
     else:
         py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
     if plan.kind == XL_MEMBER_LARS or plan.kind == XL_MEMBER_LASSO_LARS:
@@ -1232,6 +1287,10 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
             active.append(Int(active_words[i]))
         py_setitem(fields, nk[].k_active_, py_list_int(active))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    if plan.kind == XL_MEMBER_ELASTIC_NET_CV:
+        # the old `xl_fit_elastic_net_cv_pack`: l1_ratio_ last, the user's own
+        # grid entry nearest the returned word (the member's pick)
+        py_setitem(fields, nk[].k_l1_ratio_, PythonObject(scalars[2]))
     if posterior:
         _xl_posterior_views(fields, context, plan, call, owner, cols, blocks, True)
     if plan.kind == XL_MEMBER_HUBER:
@@ -1603,6 +1662,97 @@ def xl_ridge_cv_splits_public_fit(model: PythonObject, fields: PythonObject, arg
     _ = _xl_regressor_pack_views(model, fields, context, plan, call.state, entries.owner, True)
     _ = x
     _ = y
+    return model
+
+
+def _xl_member_fit_splits(model: PythonObject, fields: PythonObject, plan: MemberPlan, x: AdmittedX, y: AdmittedX,
+    weights: Int, rows: List[Int64], helpers: EntryRef, entries: XLinearOps, context: PythonObject) raises:
+    """`_xl_member_fit` with THE CALLER'S SPLITS (MEMBER_SPLITS_GIVEN): the
+    door's admitted split words in `column_index`, its helper table in
+    `route.fourth`. The caller keeps the index Arrays alive."""
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.address, x.rows, x.cols)
+    call.y = MemberMatrix(y.address, x.rows, 1)
+    if weights != 0:
+        call.weights = MemberMatrix(weights, x.rows, 1)
+    call.flags = MEMBER_SPLITS_GIVEN
+    call.column_index = MemberMatrix(Int(rows.unsafe_ptr()), len(rows) // 4, 4, MEMBER_I64)
+    call.route.fourth = helpers
+    call.route.has_fourth = True
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        _xl_refuse_as_model(error^, model)
+    _ = len(rows)  # the RUN read every split's words through the block
+    _ = _xl_regressor_pack_views(model, fields, context, plan, call.state, entries.owner, True)
+
+
+def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """LassoCV.fit / (`elastic`) ElasticNetCV.fit(X, y, sample_weight) on the
+    XLinear member (lane typed-core-L1 wave 4e). The old `_xl_enetcv_unpack`
+    in its order: selection, the l1_ratio range, the route, X, y, the cv
+    (None or an integer: its range and fold count, the member making KFold's
+    contiguous ids with the door's own body `xl_kfold_ids_f32_run`; any other
+    cv: the door's own splits `_xl_cv_splits`, passed to the member's DOOR
+    SPLIT ROUTE, MEMBER_SPLITS_GIVEN, which runs the door's fold-id / role
+    RUNs `_xl_cv_fold_ids_f32` over them on the door's helper table), the
+    alpha grid, the weights (a plain number is none). The member joins
+    [y | fold ids | weights (| roles)] as the door's `_xl_parts` did and runs
+    the same ALGO_ENETCV request; PACK as views."""
+    var nk = x_linear_keys()
+    var b = _b()
+    var fields = py_fields(model)
+    var ratios = _xl_enetcv_ratios(model, fields, elastic)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var n = x.rows
+    var y = _xl_vector(args[1], n, context)
+    var cv = py_item(fields, nk[].k_cv)
+    var folds = 0
+    var splits = PythonObject(None)
+    if cv is None or _xl_is_int_cv(cv, context):
+        # `_xl_kfold_ids_f32`'s refusals, in its order
+        var k = PythonObject(5) if cv is None else py_call(b.int, cv)
+        if not _is_int(k) or _lt(k, PythonObject(2)):
+            raise Error("mojolearn: cv must be None or an int in [2, n_samples]")
+        folds = _int(k)
+        if folds > n:
+            raise Error("Cannot have number of splits n_splits=" + String(folds) + " greater than the "
+                        + "number of samples: n_samples=" + String(n) + ".")
+    else:
+        splits = _xl_cv_splits(cv, args[0], args[1], context)
+        folds = len(splits)
+    var explicit = False
+    var values = Python.list()
+    var grid = _xl_enetcv_grid(model, fields, explicit, values)
+    var sample_weight = args[2]
+    # A plain number is no weight vector (the former numbers.Number test,
+    # by exact native type identity).
+    if labels_real_type(py_type(sample_weight), context) or py_type(sample_weight) is b.complex:
+        sample_weight = PythonObject(None)
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if sample_weight is not None:
+        var w = admit_weight_words(sample_weight, n, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_enetcv_param_words(fields, elastic, folds, grid, explicit, ratios, values)
+    if splits is None:
+        _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
+    else:
+        var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
+        var rows = _xl_split_rows(splits)
+        _xl_member_fit_splits(model, fields, plan, x, y, w_addr, rows, helpers, entries, context)
+        _ = splits  # the index Arrays are read through the RUN above
+    _ = x
+    _ = y
+    _ = w_keep
     return model
 
 
