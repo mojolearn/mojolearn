@@ -77,7 +77,7 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from kernel_methods.km_door_run import (
     KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_nonnegative, km_check_features, km_gamma_default,
-    km_check_scale_cells, km_components_clamp, km_nys_fit_operation,
+    km_check_scale_cells, km_check_components, km_components_clamp, km_nys_fit_operation,
 )
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_nys_fit_call, km_nys_transform_call, km_rbf_fit_call, km_rbf_transform_call,
@@ -585,8 +585,8 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: unknown kernel approximation member kind")
         if Int(words[1]) == KM_KERNEL_PRECOMPUTED:
             raise Error("member ABI: kernel='precomputed' is refused by name (Nystroem's own rule)")
-        if Int(words[6]) < 1:
-            raise Error("mojolearn: n_components must be positive, got " + String(Int(words[6])))
+        # The door's public words (km_door_run `km_check_components`), with the member's estimator name.
+        km_check_components(Int(words[6]), String("Nystroem") if words[0] == 0.0 else String("RBFSampler"))
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:

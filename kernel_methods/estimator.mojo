@@ -138,7 +138,7 @@ from core.soft_f64 import sf64_sqrt, sf64_to_f32
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.input_device import device_buffer_any_negative
-from kernel_methods.km_door_run import km_chi2_refuse
+from kernel_methods.km_chi2_refusal import km_chi2_refuse
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from svm.impl.svm_parameter import KernelParams
 from x_decomp.cells import F32Ptr
