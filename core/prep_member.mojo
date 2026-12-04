@@ -1076,18 +1076,19 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, words, held))
+    # The kind's word (Binarizer threshold, Normalizer norm code) is the caller's current one (`call.params` [1] when
+    # it passes the kind's two words: each public door read `threshold` / `norm` per transform, and set_params may
+    # change it after fit), else the state's.
+    var word = slot[].words[1]
+    if call[].param_count == PREP_STATELESS_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(kind):
+            word = given_words[1]
     if kind == PREP_KIND_BINARIZER:
         # X, the threshold word, then the output, all host words at every size (the door's binarizer branch,
         # bindings/prep_stateless_native_door.mojo `_transform` before lane pyout-w4d-L6: it never took the output
-        # region). The threshold is the caller's current word (`call.params` [1] when it passes the Binarizer's two
-        # words: the public door read `threshold` per transform, and set_params may change it after fit), else the
-        # state's.
-        var threshold_word = slot[].words[1]
-        if call[].param_count == PREP_STATELESS_PARAM_COUNT and call[].params != 0:
-            var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-            if given_words[0] == Float64(PREP_KIND_BINARIZER):
-                threshold_word = given_words[1]
-        var threshold: List[Float32] = [Float32(threshold_word)]
+        # region).
+        var threshold: List[Float32] = [Float32(word)]
         var out = words + 1
         var host = out + words
         if host > _INT32_BOUND:
@@ -1110,7 +1111,7 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     var host = words + (0 if dev_out else words)
     if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    _stage(program, OP_NORMALIZE, n, 0, n, d, Int(slot[].words[1]), host if dev_out else words)
+    _stage(program, OP_NORMALIZE, n, 0, n, d, Int(word), host if dev_out else words)
     var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
                 call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
@@ -2721,8 +2722,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # are x_prep/maxabs_native_run.mojo builders over local words, the same transport and cache), and its
             # direct fit is the transport operation the door's entry ran with the GIL released.
             mask |= MEMBER_GIL_DOOR
-        if held[].kind() == PREP_KIND_BINARIZER:
-            # Binarizer (lane pyout-w4d-L6, its public door runs this member): the same three facts. Its fit
+        if held[].kind() == PREP_KIND_BINARIZER or held[].kind() == PREP_KIND_NORMALIZER:
+            # Binarizer (lane pyout-w4d-L6) and Normalizer (lane pyout-w4e-L6; its door's `_normalizer_apply` ran
+            # `xprep_run`, the same transport inside the same GIL release), their public doors run this member:
+            # the same three facts. Its fit
             # records X's width (no CPython), its transform's program is `_stage` over local words and its RUN the
             # transport `_execute`, which the door's `xprep_run_caps` ran inside its GIL release.
             mask |= MEMBER_GIL_DOOR
