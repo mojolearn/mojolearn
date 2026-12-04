@@ -1324,6 +1324,20 @@ def _splits(xt: PythonObject, cv: PythonObject, X: PythonObject, y: PythonObject
     return out
 
 
+def _meta_rows_check(X: PythonObject, n_y: Int, context: PythonObject) raises:
+    """The row check `_splits` makes first (audit A7, wave 5), for the META route of a Stacking fit, which
+    runs no `_splits`: X's row count (a DeviceRows fold's own, no host word read; else
+    `msel_input_count`, X not admitted) against y's `n_y`, refused in `_splits`' words. Once per fit, as
+    the old door's `_splits` counted it."""
+    var x_rows = X
+    if door_is_device_rows(X, context):
+        x_rows = py_call(trees_builtins().range, PythonObject(DoorRows(X, context).rows))
+    var n_x = msel_input_count(x_rows, prep_native_context(context))
+    if n_x != n_y:
+        raise Error("Found input variables with inconsistent numbers of samples: [" + String(n_x) + ", "
+                    + String(n_y) + "]")
+
+
 # ------------------------------------------------------------------ Voting
 
 
@@ -1342,6 +1356,11 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var nk = trees_keys()
     # The voting value, then n_jobs / verbose: one body with the META kind's admission (lane mf-refuse5).
     _ = meta_voting_validate(model, classifier)
+    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`). Read
+    # once, handed to the one route; X before y, as the old door refused them (audit A7, wave 5: wave 4i
+    # had moved X after the labels and the admission; the admission reads no X, so the order costs nothing).
+    var mx = _meta_x_fit(X, context)
+    var n = mx.n
     var target = y
     if classifier:
         var labels = trees_encode_labels(y, labels_scope(model, context))
@@ -1353,14 +1372,12 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var device = py_get(fields, "device")
     var origin = meta_device_origin(model, device)
     meta_members_device(device, active.ests, owner, origin, context, trees_builtins())
-    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted.
+    # THE META ADMISSION (wave 4i): from the configuration alone (no X, y or weights read).
     var classes_of = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
     var adm = _meta_fit_admit(model, fields, classes_of, context)
-    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`). Read
-    # once, handed to the route that runs.
-    var mx = _meta_x_fit(X, context)
-    var n = mx.n
     var weights = _member_weights(active.names, active.ests, sample_weight, n, context)
+    # The old door's empty member list, set before any fit (audit A7, wave 5: a failed fit leaves it).
+    _set(model, "estimators_", Python.list())
     # THE META ROUTE (lane typed-core-L7, wave 4h; the only fit route since wave 4i): one META member NEW,
     # FIT and PACK (every nested member fitted by its own member in the META's nested set, each adopted
     # into its clone's hold). The admission serves every configuration the door's clone set fitted (a
@@ -1464,11 +1481,14 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
     var meta_context = adm.context
     var n = mx.base_rows
     var targets = codes
-    if not classifier:
+    if not classifier and codes is None:
         targets = _f32_array(y, 1, "y", context)
-        if _rows(targets) != mx.n:
-            raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
-                        + String(mx.n) + ", " + String(_rows(targets)) + "]")
+    # scikit-learn's check_consistent_length (audit A7, wave 5): a regressor's float32 y (`codes`: a caller
+    # that converted it already, Stacking), and now a classifier's codes, whose length the old Voting /
+    # OneVsRest doors never compared with X's (the member then read past them). One compare per fit.
+    if _rows(targets) != mx.n:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
+                    + String(mx.n) + ", " + String(_rows(targets)) + "]")
     var yt = _meta_take(mx, targets, context)
     var wt = _meta_take(mx, weights, context)
     var given_store = List[Float64]()
@@ -2622,6 +2642,9 @@ def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, X: PythonObjec
     META FIT; no added call, copy or scan."""
     var owner = _owner(model)
     var nk = trees_keys()
+    # X first, then the final estimator's and the device's checks, as the old door's `_stacking_fit` read
+    # them (audit A7, wave 5: wave 4h read X last).
+    var mx = _meta_x_fit(X, context)
     var active = _active(_attr(model, nk[].k_estimators, PythonObject(None)), owner, context)
     var final = _attr(model, nk[].k_final_estimator, PythonObject(None))
     if final is None:
@@ -2635,8 +2658,9 @@ def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, X: PythonObjec
     var device = py_get(py_fields(model), "device")
     var origin = meta_device_origin(model, device)
     meta_members_device(device, all_ests, owner, origin, context, trees_builtins())
-    var mx = _meta_x_fit(X, context)
     var sw = _member_weights(all_names, all_ests, sample_weight, mx.n, context)
+    # The old door's empty member list, set before any fit (audit A7, wave 5: a failed fit leaves it).
+    _set(model, "estimators_", Python.list())
     var mctx = PythonObject(None)
     var scope = PythonObject(None)
     if _meta_rows_resident(mx.x, mx.base_rows, mx.d, context):
@@ -2661,6 +2685,9 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
     # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted by either route.
     var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
     if adm.owner.published:
+        # The old door's `_splits` compared X's and y's rows first, in its words (audit A7, wave 5: the
+        # META route had dropped that check, so the FIT read past a short y).
+        _meta_rows_check(X, labels.n, context)
         _stacking_member_fit(adm, model, X, labels.codes, y, sample_weight, True, context)
         return model
     var xt = _xt(py_fields(model), context)
@@ -2677,10 +2704,13 @@ def _stacking_regressor_fit(model: PythonObject, X: PythonObject, y: PythonObjec
     _stacking_validate(model, context)
     # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted by either route.
     var adm = _meta_fit_admit(model, py_fields(model), PythonObject(None), context)
-    if adm.owner.published:
-        _stacking_member_fit(adm, model, X, PythonObject(None), y, sample_weight, False, context)
-        return model
     var y32 = _f32_array(y, 1, "y", context)
+    if adm.owner.published:
+        # y's words, then the old door's `_splits` row check, in its words, before X (audit A7, wave 5); the
+        # converted y goes on to the FIT (`_meta_member_fit` converts nothing again).
+        _meta_rows_check(X, _rows(y32), context)
+        _stacking_member_fit(adm, model, X, y32, y, sample_weight, False, context)
+        return model
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()
     var splits = _splits(xt, _attr(model, nk[].k_cv, PythonObject(None)), X, y, _rows(y32), PythonObject(None), True, 0,
@@ -3668,6 +3698,9 @@ def _multioutput_score_codes(model: PythonObject, codes: PythonObject, n: Int, y
 
 def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = _jobs(model, True)  # its words only (the META FIT runs its own workers)
+    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`). Read
+    # once, handed to the one route; X before y, as the old door refused them (audit A7, wave 5).
+    var mx = _meta_x_fit(X, context)
     var labels = trees_encode_labels(y, labels_scope(model, context))
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
@@ -3680,11 +3713,10 @@ def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: Pyt
     var device = py_get(py_fields(model), "device")
     var origin = meta_device_origin(model, device)
     meta_members_device(device, Python.list(est), _owner(model), origin, context, trees_builtins())
-    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted.
+    # THE META ADMISSION (wave 4i): from the configuration alone (no X or y read).
     var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
-    # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`). Read
-    # once, handed to the route that runs.
-    var mx = _meta_x_fit(X, context)
+    # The old door's empty member list, set before any fit (audit A7, wave 5: a failed fit leaves it).
+    _set(model, "estimators_", Python.list())
     # THE META ROUTE (lane typed-core-L7, wave 4h): one META_OVR member (core/ensemble_member.mojo `_fit_ovr`:
     # the same units on the codes or the class indicators), each unit adopted into its clone's hold; the
     # only fit route since wave 4i (the door's clone-set route deleted). Per site: loop = one public fit;
