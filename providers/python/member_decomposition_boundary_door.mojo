@@ -1029,12 +1029,6 @@ def pca_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
 # n_features_in_, n_components_ (the old door read both per call), so a replaced array or count imports once.
 
 
-def _tsvd_pins(held: DecompRoute) raises -> PythonObject:
-    """The connections' images, as the door's provider pins hold them (the member plan's entries live in them)."""
-    return Python.tuple(tsvd_provider(held.connection),
-                        tsvd_provider(held.extra) if held.extra >= 0 else PythonObject(None))
-
-
 def _tsvd_new_plan(held: DecompRoute, extra: Int, randomized: Bool, context: PythonObject) raises -> MemberPlan:
     """The member plan of the estimator's TruncatedSVD route, resolved ONCE per route (the caller first asks the
     held owner)."""
@@ -1156,7 +1150,9 @@ def tsvd_public_fit(model: PythonObject, source: PythonObject, project: Bool, fo
     # connected; a first fit's resolution now precedes X's admission).
     var held = tsvd_route(model, fields, context)
     var provider = tsvd_provider(held.connection)
-    var pins = _tsvd_pins(held)
+    # The owner pins the estimators image's provider, as PCA's; the x_decomp image of `route.second` stays held
+    # by the process's provider pins (TSVD_PROVIDER_PINS), as the old door relied on: no tuple per fit.
+    var pins = provider
     # A DeviceRows fold of an identical exact fit is gathered on the device by the base image's fold entry (the
     # old door's `tsvd_fold_route`, its entry now the plan's); read only for a DeviceRows X.
     var fold_ok = False
@@ -1271,7 +1267,7 @@ def _tsvd_hold(model: PythonObject, fields: PythonObject, held: DecompRoute, fea
     params[1] = -1.0
     plan.params = params^
     var state = decomposition_member_state(model, fields, context, PythonObject(None), plan)
-    var owner = _tsvd_pack_views(model, fields, context, plan, state, provider, _tsvd_pins(held), False)
+    var owner = _tsvd_pack_views(model, fields, context, plan, state, provider, provider, False)
     hold.plan = plan^
     hold.state = state
     hold.keeper = owner
