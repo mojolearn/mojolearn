@@ -82,6 +82,7 @@ failure = b.x_pde_run(words.ctypes.data, words.size)
 assert failure is None, failure
 want = x + np.float32(0.25) * (np.roll(x, 1) + np.roll(x, -1) - 2 * x)
 assert np.allclose(y, want, rtol=1e-6, atol=1e-6), (y, want)
+assert callable(b.pde_native_api_v1)  # audit lane A1 wave 5: the typed table another image's door runs
 print('PASS x_pde native ABI', b.x_pde_numeric_mode(), b.x_pde_vendor())
 PY
 mkdir -p "$outdir"

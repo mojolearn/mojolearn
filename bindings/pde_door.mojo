@@ -14,8 +14,8 @@ points), the input fields (float32 C-order: a float32 C-contiguous array is read
 dtype is converted once, natively; a complex field is refused), the `device` word and from it the image that runs
 the work; the request words and their coefficients are made here (pde/pde_plan.mojo `pde_request_*`), once.
 RUN is typed Mojo only, the GIL released: in the image this entry belongs to when the call's device and numeric
-mode select it, else through the selected image's `x_pde_run(words, count)` (an explicit device="cpu" beside a
-GPU set, or another numeric mode than this image's).
+mode select it, else through the selected image's typed table `pde_native_api_v1` (operation 0 over the words; an
+explicit device="cpu" beside a GPU set, or another numeric mode than this image's).
 PACK returns the new float32 Array(s): one field, or for the shallow-water solver the tuple (h, hu, hv, t).
 
 The operation codes belong to this door alone: no existing dispatch chain reads them.
@@ -26,7 +26,6 @@ from std.python._cpython import PyObjectPtr
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type
-from bindings.py_attr import py_attr
 from bindings.py_scalars import builtin_types
 from bindings.tensor_view import base_format, shape_text
 from bindings.admitted_input_unpack import (
@@ -36,6 +35,8 @@ from bindings.admitted_input_run import admitted_view_kind
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from pde.native_abi import PDE_NATIVE_ABI, PDE_NATIVE_COUNT, PDE_OP_RUN_WORDS
 from pde.pde_plan import (
     PdeRequest, PDE_OP_HEAT, PDE_OP_ADVECTION, PDE_OP_WAVE, PDE_OP_SHALLOW_WATER, PDE_OP_POISSON_SPECTRAL,
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL,
@@ -196,10 +197,16 @@ def _route(device_word: PythonObject, fname: String, context: PythonObject, mut 
 
 
 def x_pde_run_elsewhere(job: PdeJob) raises:
-    """RUN in another image: its typed entry over the request words (it releases the GIL)."""
-    var failure = py_call(py_attr(job.image, "x_pde_run"), PythonObject(job.words_addr()), PythonObject(len(job.words)))
-    if failure is not None:
-        raise Error(String(py=failure))
+    """RUN in another image: operation 0 of its typed table `pde_native_api_v1` (pde/native_entry.mojo,
+    pde/host/native_entry.mojo: the body `x_pde_run` runs) over the request words, with the GIL released, connected
+    once per process (a hit is one entry read and one identity compare); its refusal propagates in its own words.
+    Audit lane A1 (wave 5): was a by-name `x_pde_run` attribute read and a Python call with two boxed integers whose
+    returned error text was raised here (the same text). The words are read in place: `job` (the caller's) keeps
+    them alive."""
+    var provider = neural_descriptor_connect_once(job.image, "pde_native_api_v1", String(PDE_NATIVE_ABI),
+                                                  PDE_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, PDE_OP_RUN_WORDS, [job.words_addr()], [len(job.words)],
+                                  List[Float64]())
 
 
 def _output(shape: List[Int], context: PythonObject, mut keep: PythonObject) raises -> Int:

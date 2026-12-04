@@ -8,7 +8,7 @@ the door (bindings/pde_door.mojo) made while it read the arguments, on typed val
     pde_bc_code / pde_sw_bc_code                  a boundary word -> its code (PDE_BC_*, PDE_SW_*)
     pde_heat_scheme / pde_adv_scheme              a method or scheme word -> its code (PDE_HEAT_*, PDE_ADV_*)
     pde_check_shape / pde_same_shape              the field-shape refusals (rank, points per axis, point count)
-    pde_run_here                                  the route: this image, or the selected image's `x_pde_run`
+    pde_run_here                                  the route: this image, or the selected image's `pde_native_api_v1`
     pde_<op>_plan                                 the request of one operation (pde/pde_plan.mojo `pde_request_*`)
 
 The door calls each check at the place its old reader made it, so a call with several bad arguments is refused for
@@ -156,7 +156,7 @@ def pde_same_shape(a: List[Int], b: List[Int]) -> Bool:
 @always_inline
 def pde_run_here(host_beside: Bool, own_mode: Bool) -> Bool:
     """This image runs the call when the call's device is the installation's (no CPU image beside a GPU set) and
-    the call's numeric mode is this image's; else the selected image's `x_pde_run` does."""
+    the call's numeric mode is this image's; else the selected image's typed table `pde_native_api_v1` does."""
     return not host_beside and own_mode
 
 

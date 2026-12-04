@@ -4,9 +4,11 @@
 bindings/_mojolearn_x_pde.mojo (pde/REGISTRATION.md).
 
 `x_pde_call` is the public functions' door (bindings/pde_door.mojo: UNPACK, the image of the call, PACK);
-`x_pde_run` is RUN on this image's column: the device sequence of pde/device/pde_device.mojo over the request words
-the door made (one upload, one launch per stage over every point, one download), the GIL released. The host binding
-`_mojolearn_x_pde_host` exports the same names with the host column behind `x_pde_run`.
+`pde_native_api_v1` is RUN on this image's column for another image's door (pde/native_entry.mojo, operation 0: the
+device sequence of pde/device/pde_device.mojo over the request words the door made: one upload, one launch per stage
+over every point, one download), called with the GIL released. `x_pde_run` runs the same body by name for the build
+gate (bindings/build_x_pde.sh) only: no door calls it. The host binding `_mojolearn_x_pde_host` exports the same
+names with the host column behind them.
 
 Module state: the DeviceContext slot of pde/device/pde_device.mojo (`MojolearnXPdeContext*V1`), and, through the
 spectral solvers' FFT passes, the FFT family's device table store (x_fft/device/fft_device.mojo `_DEVICE_TABLES`,
@@ -25,11 +27,13 @@ from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from pde.pde_plan import pde_request_read
 from pde.device.pde_device import pde_run_device
+from pde.native_entry import PDE_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_pde_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN: the request of `count` Int64 words at address `words` (the door's, alive for the call); None, or the
-    error's text."""
+    """RUN: the request of `count` Int64 words at address `words`; None, or the error's text. The build gate's probe
+    (bindings/build_x_pde.sh); a door reaches another image through its `pde_native_api_v1` table instead."""
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
@@ -43,9 +47,15 @@ def x_pde_run_binding(words: PythonObject, count: PythonObject) raises -> Python
     return PythonObject(None)
 
 
+def pde_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (pde/native_entry.mojo) as a descriptor capsule."""
+    var api = PDE_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
+
+
 def x_pde_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_pde_call(op, args, context)`: the public functions' one native call (UNPACK, RUN in this image with the
-    GIL released, PACK; no second Python call unless the call's device or mode is another image's)."""
+    GIL released, PACK; another image's typed table when the call's device or mode is that image's)."""
     try:
         var job = x_pde_prepare(PythonObject(from_borrowed=args_ptr))
         if job.run_here:
@@ -69,6 +79,7 @@ def build__mojolearn_x_pde() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_pde_c, "x_pde_call")
         m.def_function[x_pde_run_binding]("x_pde_run")
+        m.def_function[pde_native_api_v1_binding]("pde_native_api_v1")
         m.def_function[entry_numeric_mode]("x_pde_numeric_mode")
         m.def_function[entry_vendor]("x_pde_vendor")
         var published = m.finalize()

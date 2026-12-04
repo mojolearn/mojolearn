@@ -33,7 +33,7 @@ FAMILIES = (
         ),
         exports=(
             "x_pde_host_numeric_mode", "x_pde_host_vendor", "x_pde_host_column", "x_pde_host_sabotage",
-            "x_pde_call", "x_pde_run", "x_pde_numeric_mode", "x_pde_vendor",
+            "x_pde_call", "x_pde_run", "pde_native_api_v1", "x_pde_numeric_mode", "x_pde_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the CPU route of mojolearn.pde (every solver on an installed CPU).",
