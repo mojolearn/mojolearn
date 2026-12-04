@@ -381,13 +381,32 @@ jobs:
           mkdir -p "$RUNNER_TEMP/w/mojolearn" "$RUNNER_TEMP/w/out" "$RUNNER_TEMP/w/bincache/hot"
           # shellcheck disable=SC2086
           git -C src ls-files -z -- . $EXCLUDES | tar -C src --null -T - -cf - | tar -C "$RUNNER_TEMP/w/mojolearn" -xf -
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: shard-${{ matrix.arch }}-*
-          run-id: ${{ inputs.reuse_shards_run || github.run_id }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/shards
-          merge-multiple: true
+      # EVERY SHARD'S ARTIFACT (2026-12-04, lane fix-host-compose). actions/download-artifact v4.3.0 with run-id
+      # listed only the run's 100 newest artifacts: the cuda-sm_89 owner leg of e53f127be5 (131 shard artifacts)
+      # lost its 29 oldest shards, so this job compiled their 30 groups again (kernel_host to other bytes than its
+      # shard 11 lent the borrowing legs), its records lacked shard 11, and the pack's host composition refused
+      # 'Missing or ambiguous original host shard'. gh run download pages through every artifact, and the count is
+      # held to the run's successful shard jobs of this set: a missing shard fails here, it never compiles again.
+      - name: The shards' artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.reuse_shards_run || github.run_id }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -u
+          mkdir -p "$RUNNER_TEMP/shards/shard"
+          want=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" --paginate \
+            --jq '.jobs[] | select(.conclusion == "success") | .name' | grep -Ec "^shard [a-z]+-$ARCH [0-9]+ ") || want=0
+          for _try in 1 2 3; do
+            [ "$want" -gt 0 ] || break
+            rm -rf "$RUNNER_TEMP/shards-dl"
+            gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern "shard-$ARCH-*" --dir "$RUNNER_TEMP/shards-dl" && break
+            sleep 30
+          done
+          for d in "$RUNNER_TEMP"/shards-dl/*/shard/*; do [ -d "$d" ] && mv "$d" "$RUNNER_TEMP/shards/shard/"; done
+          got=$(find "$RUNNER_TEMP/shards/shard" -mindepth 1 -maxdepth 1 -type d | wc -l)
+          echo "shard artifacts: $got of $want successful shard jobs of run $RUN"
+          [ "$got" -ge "$want" ] || { echo "::error::$((want - got)) shard artifacts of run $RUN were not downloaded"; exit 1; }
       - name: The shards' archives into the hot directory
         run: |
           set -u

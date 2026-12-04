@@ -1199,9 +1199,20 @@ def compose_host_mismatch(legs, mismatch, source_root, out_dir):
         raise StepFailed(f"host bindings differ and the retained host composition from {owner} is refused: {exc}")
     why = ("bytes differ with identical recorded source closure, compiler, flags and cache inputs on every leg "
            "(build-machine-dependent host codegen); the host owner leg's retained bytes ship in every set")
+    # WHERE EACH LEG'S BYTES CAME FROM (2026-12-04): every leg's binding-cache record of the file (key, outcome:
+    # its own compile, a shard's archive it restored, or an earlier commit's cache entry, and the commit that
+    # compiled it), so the receipt names the owner bytes' origin and no pick is silent
+    cache = {s["leg"].replace("/", "-"): hc.decoded(s["proof"]).get("bincache") or {} for s in doc["sources"]}
+
+    def origin(leg, name):
+        row = cache.get(leg, {}).get("mojolearn/" + leg.replace("-", "/", 1) + "/host/" + name) or {}
+        return {k: row.get(k) for k in ("key", "outcome", "compiled_from_commit")}
     return dict(receipt=str(receipt), receipt_sha256=sha256(receipt), sets=str(out_dir / "sets"),
                 selected_leg=selected, owner=owner, host_contract_sha256=doc["host_contract_sha256"],
-                taken={n: dict(from_leg=owner, sha256=row[owner], legs=dict(sorted(row.items())))
+                taken={n: dict(from_leg=owner, sha256=row[owner], legs=dict(sorted(row.items())),
+                               cache_key=origin(owner, n)["key"],
+                               compiled_from_commit=origin(owner, n)["compiled_from_commit"],
+                               origins={leg: origin(leg, n) for leg in sorted(row)})
                        for n, row in sorted(mismatch.items())},
                 why=why, at=now())
 
@@ -4058,8 +4069,10 @@ class Release(release_identity_wheels.IdentityOnWheels):
             self.say("  host bindings differ across legs:\n    " + "\n    ".join(lines[:12]))
             composition = compose_host_mismatch(legs, mismatch, self.src, self.rel / HOST_COMPOSITION_DIR)
             for name, row in composition["taken"].items():
-                self.say(f"  {name}: taken from {row['from_leg']} ({row['sha256'][:12]}) for every set: "
-                         + composition["why"])
+                self.say(f"  {name}: taken from {row['from_leg']} ({row['sha256'][:12]}; cache key "
+                         f"{(row.get('cache_key') or '?')[:16]}, compiled from {(row.get('compiled_from_commit') or '?')[:12]}; "
+                         + ", ".join(f"{leg} {o.get('outcome')}" for leg, o in (row.get("origins") or {}).items())
+                         + ") for every set: " + composition["why"])
             self.say(f"  host composition receipt {composition['receipt']} sha256 {composition['receipt_sha256']}")
         with self._lock:
             if composition:
