@@ -47,13 +47,14 @@ from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
-from bindings.classical_arrays_door import classical_address, classical_c_bytes
+from bindings.classical_arrays_door import classical_address, classical_c_bytes, classical_wrap_array
+from bindings.native_array_storage_door import native_array_unfilled
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.cluster_fit_public_native_unpack import _attr, _int, _float, _eq, _one_of, _seed, _set, _truthy
-from bindings.cluster_fit_public_native_unpack import _optics_metric
+from bindings.cluster_fit_public_native_unpack import _optics_metric, _f32
 from bindings.optics_fit_boundary_door import optics_fit_connection
 from core.optics_fit_api import OPTICS_FIT_COUNT
-from cluster.cluster_fit_door_run import optics_eps_refused, optics_xi_range
+from cluster.cluster_fit_door_run import optics_eps_refused, optics_xi_range, optics_precomputed_square
 from bindings.cluster_centroid_fit_boundary_door import centroid_fit_connection
 from bindings.native_loaded_module_door import native_loaded_module
 from core.cluster_centroid_fit_api import CENTROID_FIT_COUNT
@@ -84,7 +85,7 @@ from bindings.cluster_side_records_unpack import cluster_record_drop
 from bindings.mixture_public_native_unpack import _GMM_ADMIT_SLOT, _GMM_OPERANDS_SLOT
 from mixture.mixture_door_run import bgmm_count_at_least_one, mixture_by_type_shape
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE,
     MEMBER_F64, MEMBER_I32,
 )
@@ -104,7 +105,12 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 def _variants_route(model: PythonObject, context: PythonObject, mut owner: MemberOwner, centroid: Bool = False) raises:
     """The estimator's x_cluster binding and its variants entry -> the route;
     `centroid`: also its centroid-fit entry -> `route.second`."""
-    var binding = estimator_binding(model, "_mojolearn_x_cluster", context)
+    _variants_route_bound(estimator_binding(model, "_mojolearn_x_cluster", context), owner, centroid)
+
+
+def _variants_route_bound(binding: PythonObject, mut owner: MemberOwner, centroid: Bool = False) raises:
+    """`_variants_route` over an x_cluster `binding` a public lifecycle
+    already resolved (`estimator_binding(model, "_mojolearn_x_cluster")`)."""
     var connection = variants_connection(binding)
     var mode = connection.driver.metadata(VARIANTS_MODE)
     var vendor = device_vendor_code(String(py_call(binding.x_cluster_vendor)))
@@ -215,17 +221,26 @@ def _meanshift_admit(model: PythonObject, context: PythonObject, mut owner: Memb
     return True
 
 
-def _optics_size_words(value: PythonObject, name: String, mut words: List[Float64]) raises:
-    """`OPTICS._size`'s reads without the row count (bindings/
-    cluster_fit_public_native_unpack.mojo `_optics_size`): its refusals that
-    need no n, in its words, then (mode, value, float word) for the fit."""
+def _optics_size_words(value: PythonObject, name: String, n: Int, mut words: List[Float64]) raises:
+    """`OPTICS._size`'s reads (the public fit's `_optics_size`, moved here by
+    lane typed-core-L4 wave 3 with its words and order): its refusals, then
+    (mode, value, float word) for the fit. `n` < 0 (a member caller that
+    hands X over only at FIT): the count's range against the rows is checked
+    at fit, in the same words. `n` >= 0 (the public `OPTICS.fit`, X already
+    admitted): the range refusal runs here, where the public method made it;
+    the member's fit then finds the count in range."""
     var b = builtin_types()
     var op = native_loaded_module("operator")
     if family_isinstance(value, b[].t_bool) or value is None:
         raise Error(name + " must be an int >= 2 or a float in (0, 1]")
     var is_float = family_isinstance(value, b[].t_float)
     if family_isinstance(value, b[].t_int) or (is_float and _truthy(py_call(op.gt, value, PythonObject(1)))):
-        # A count: its range against n is checked at fit, in these words.
+        if n >= 0:
+            if (_truthy(py_call(op.ne, _int(value), value)) or _truthy(py_call(op.lt, value, PythonObject(2)))
+                    or _truthy(py_call(op.gt, value, PythonObject(n)))):
+                raise Error(name + " must be no greater than the number of samples (" + String(n)
+                            + ") and >= 2, got " + family_str(value))
+        # A count: (with n < 0) its range against n is checked at fit, in these words.
         words.append(0.0)
         words.append(Float64(py=_float(value)))
         words.append(1.0 if is_float else 0.0)
@@ -238,24 +253,63 @@ def _optics_size_words(value: PythonObject, name: String, mut words: List[Float6
 
 
 def _optics_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
-    """Lane mf-member8: `optics_fit_stage`'s reads, in its order, without X
-    (metric, cluster_method, the two sizes, max_eps, eps, xi,
-    predecessor_correction, the second xi read); the row-count refusals and
-    the precomputed square check run at fit. The binding's OPTICS entry is
-    `route.third`."""
+    """Lane mf-member8: the OPTICS settings without X (a member caller hands
+    X over only at FIT): `_optics_settings` with no X, the row-count refusals
+    and the precomputed square check run at fit; the estimator's binding
+    route, resolved after every refusal."""
+    _ = _optics_settings(model, PythonObject(None), PythonObject(None), context, owner)
+    return True
+
+
+def optics_member_admit_x(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
+    mut owner: MemberOwner) raises -> PythonObject:
+    """UNPACK of the public `OPTICS.fit(X)` (lane typed-core-L4 wave 3: the
+    class's adapter, bindings/cluster_fit_public_native_pack.mojo
+    `optics_fit`): the one OPTICS admission with X, in the public method's
+    order (metric, cluster_method, X, the two sizes against its rows, max_eps,
+    eps, xi, the precomputed square check, predecessor_correction, the second
+    xi read), over the `binding` the public lifecycle already resolved (no
+    second binding resolution). Fills `owner` as `member_leaf_admit` does
+    (family, kind, route, words, resolved member) and returns the admitted
+    float32 C-order X (finite: refused by name), which the caller keeps alive
+    through its FIT."""
+    owner.plan.family = MEMBER_FAMILY_XCLUSTER
+    owner.plan.kind = _KIND_OPTICS
+    var x = _optics_settings(model, binding, source, context, owner)
+    owner.plan.member = member_resolve_family(owner.plan.family, owner.plan.route)
+    owner.published = True
+    return x
+
+
+def _optics_settings(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
+    mut owner: MemberOwner) raises -> PythonObject:
+    """The one body of the OPTICS admission (`optics_fit_stage`'s reads, in
+    its order). `source` None: no X here (the sizes' range checks and the
+    precomputed square check run at the member's fit); else X is admitted
+    after cluster_method, exactly where the public fit admitted it, and those
+    checks run here. `binding` None: the estimator's own x_cluster binding,
+    resolved after every refusal. The binding's OPTICS entry is
+    `route.third`. Returns the admitted X (None without a source)."""
     var code = _optics_metric(model, context)
     var method = _attr(model, "cluster_method")
     if not _one_of(method, "xi", "dbscan"):
         raise Error("cluster_method must be 'xi' or 'dbscan', got " + family_repr(method))
+    var x = PythonObject(None)
+    var n = -1
+    var d = -1
+    if source is not None:
+        x = _f32(source, "X", context)
+        n = Int(py=x.shape[0])
+        d = Int(py=x.shape[1])
     var words: List[Float64] = [Float64(_KIND_OPTICS)]
-    _optics_size_words(_attr(model, "min_samples"), "min_samples", words)
+    _optics_size_words(_attr(model, "min_samples"), "min_samples", n, words)
     var mcs_field = _attr(model, "min_cluster_size")
     if mcs_field is None:
         words.append(-1.0)
         words.append(0.0)
         words.append(0.0)
     else:
-        _optics_size_words(mcs_field, "min_cluster_size", words)
+        _optics_size_words(mcs_field, "min_cluster_size", n, words)
     var max_eps = _float(_attr(model, "max_eps"))
     var eps_field = _attr(model, "eps")
     var eps = max_eps if eps_field is None else _float(eps_field)
@@ -263,6 +317,8 @@ def _optics_admit(model: PythonObject, context: PythonObject, mut owner: MemberO
     if optics_eps_refused(_eq(method, PythonObject("dbscan")), Float64(py=eps), Float64(py=max_eps)):
         raise Error("Specify an epsilon smaller than " + family_str(max_eps) + ". Got " + family_str(eps) + ".")
     optics_xi_range(Float64(py=_float(_attr(model, "xi"))))
+    if source is not None:
+        optics_precomputed_square(code.code, n, d)
     var predecessor_correction = _truthy(_attr(model, "predecessor_correction"))
     var repeated_xi = Float64(py=_float(_attr(model, "xi")))
     words.append(0.0 if is_xi else 1.0)
@@ -272,15 +328,18 @@ def _optics_admit(model: PythonObject, context: PythonObject, mut owner: MemberO
     words.append(Float64(py=max_eps))
     words.append(repeated_xi)
     words.append(Float64(py=eps))
-    _variants_route(model, context, owner)
-    var binding = owner.pins[0]
-    var optics = optics_fit_connection(binding)
+    if binding is None:
+        _variants_route(model, context, owner)
+    else:
+        _variants_route_bound(binding, owner)
+    var bound = owner.pins[0]
+    var optics = optics_fit_connection(bound)
     owner.plan.route.third = EntryRef(optics.driver.entry, entry_ref_word(owner.plan.route.mode,
         owner.plan.route.vendor, OPTICS_FIT_COUNT))
     owner.plan.route.has_third = True
     owner.pins = Python.tuple(owner.pins[0], owner.pins[1], optics.provider)
     owner.plan.params = words^
-    return True
+    return x
 
 
 def _affinity_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
@@ -610,12 +669,29 @@ def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises:
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
 
 
+def _unfilled(view: MemberMatrix, shape: PythonObject, code: String, typestr: String,
+    context: PythonObject) raises -> PythonObject:
+    """The Array a fitted block is copied into: unfilled when the copy writes
+    all of it (the shape holds exactly the view's words), else zero-filled as
+    before (`family_array`)."""
+    var count = 1
+    for k in range(len(shape)):  # driver-loop: over array rank metadata (one or two axes)
+        count *= Int(py=shape[k])
+    if count != view.rows * view.cols:
+        return family_array(shape, typestr, context)
+    return classical_wrap_array(native_array_unfilled(code, count), shape, typestr, "C", context)
+
+
 def _f32_array(view: MemberMatrix, context: PythonObject) raises -> PythonObject:
     return _f32_shaped(view, Python.tuple(view.rows, view.cols), context)
 
 
 def _f32_shaped(view: MemberMatrix, shape: PythonObject, context: PythonObject) raises -> PythonObject:
-    var array = family_array(shape, "<f4", context)
+    # Perf (lane typed-core-L4 wave 3): the store is written once, whole, by the
+    # copy below (shape = the view's words), so it is not zero-filled first: one
+    # allocation and one copy per fitted array, as the class's own fit doors'
+    # `array.array` results (bindings/family_common_array_pack.mojo `_xc_array`).
+    var array = _unfilled(view, shape, "f", "<f4", context)
     if view.rows * view.cols > 0:
         unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(array))), src=f32_ptr(view.data),
             count=view.rows * view.cols)
@@ -623,7 +699,7 @@ def _f32_shaped(view: MemberMatrix, shape: PythonObject, context: PythonObject) 
 
 
 def _i32_array(view: MemberMatrix, shape: PythonObject, context: PythonObject) raises -> PythonObject:
-    var array = family_array(shape, "<i4", context)
+    var array = _unfilled(view, shape, "i", "<i4", context)
     if view.rows * view.cols > 0:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(py=classical_address(array))),
             src=_I32P(unsafe_from_address=view.data), count=view.rows * view.cols)

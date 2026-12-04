@@ -217,6 +217,3 @@ def optics_fit_request(source: VariantsSpan, n: Int, d: Int, min_samples: Int, m
                             predecessor_correction, metric.copy(), max_eps, xi, eps)
 
 
-def optics_hierarchy_rows(words: Int) -> Int:
-    """The xi hierarchy's (start, end) row count."""
-    return words // 2
