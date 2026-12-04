@@ -786,8 +786,9 @@ def _with_values_of(slot: _Slot, values: List[Float64]) -> GPKernelStorage:
 
 def _lml(slot: _Slot, call: _Call) raises:
     var free = Int(slot[].params[10])
-    _dense(call[].x, MEMBER_F64, "theta")
     var count = call[].x.rows * call[].x.cols
+    if count > 0:  # a kernel with no free hyperparameter takes an empty theta
+        _dense(call[].x, MEMBER_F64, "theta")
     if count != free:
         raise Error(String(_GPR) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
                     + " free hyperparameters")
