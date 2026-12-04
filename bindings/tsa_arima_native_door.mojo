@@ -7,7 +7,11 @@ native call each, through `tsa_native_call` (bindings/tsa_public_native.mojo):
              information-criterion penalties (the pinned `log` entry), one
              `arima_fit` on the model's tier, then `_adopt_fit`'s state
     predict  `_check_fitted`, the width refusal, `_future_exog`'s three
-             checks in cuML's order and words, one `arima_predict`
+             checks in cuML's order and words, then the ARIMA MEMBER
+             (tsa/forecast_member.mojo) on the view hold: one PREDICT
+             (span or forecast) on the held state (lane typed-core-L7,
+             wave 4b; it replaced the `tsa_arima_resident_v1` record and
+             the per-call admission of the fitted arrays)
 
 UNPACK and PACK only: every kernel call goes through RUN
 (core/arima_run.mojo) on the estimator's route
@@ -21,7 +25,7 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from arima.tsa_arima_run import _penalties
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import native_loaded_module
 from bindings.mode_metadata_native_door import _fields
 from providers.python.arima_lifecycle_pyapi_door import arima_order
 from providers.python.autoarima_lifecycle_pyapi_door import _buffer, _packed, _integer, _integer_object
@@ -33,23 +37,20 @@ from bindings.tsa_hw_native_door import tsa_array
 from core.xseq_marshal import xseq_widen_f32_f64
 from core.admitted_input_nd import admitted_cast_nd_f32
 from bindings.admitted_sequence_door import admitted_array_f32
-from bindings.native_prepared_owner_unpack import prepared_get
-from bindings.tsa_arima_resident_unpack import (
-    arima_resident_hit,
-    arima_resident_call,
-)
-from bindings.tsa_hw_route_unpack import tsa_hw_resident_handle
-from bindings.tsa_arima_resident_pack import (
-    ARIMA_RESIDENT_SLOT,
-    arima_resident_mint,
-)
-from arima.tsa_arima_resident_run import arima_resident_words
 from bindings.tsa_arima_route_unpack import arima_route
 from bindings.tsa_hw_route_unpack import TsaHwCall
 from core.arima_run import (
-    arima_fit_run, arima_forecast_run, arima_ic_run, arima_predict_run, arima_route_fits, arima_route_has_ic,
+    arima_fit_run, arima_ic_run, arima_route_fits, arima_route_has_ic, arima_route_resident,
 )
 from core.device_route import DeviceRoute, DEVICE_INSTALL
+from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_IMPORT, MEMBER_OP_PREDICT, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64,
+)
+from core.member_families import MEMBER_FAMILY_FORECAST
 from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item
 
@@ -343,8 +344,6 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
     var nk = tsa_keys()
     # The route is resolved where the former entry selection ran: after the
     # argument and fitted-state refusals, once per call.
-    var call = TsaHwCall(DeviceRoute(DEVICE_INSTALL), PythonObject(None))
-    var routed = False
     var order = _order(fields, context)
     var width = Int(py=PythonObject(end) - start)
     if width <= 0:
@@ -361,103 +360,134 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
     if batch <= 0 or n_obs <= 0 or n_exog < 0 or k < 0 or k > 1:
         raise Error("ValueError: ARIMA fitted dimension metadata is invalid")
     var complexity = Int(py=PythonObject(order[0]) + order[2] + order[3] + order[5] + k + n_exog + 1)
-    var words = arima_resident_words(batch, n_obs, order, k, n_exog)
-    var mods = NativeModules()
-    var record = prepared_get(mods, ARIMA_RESIDENT_SLOT, model)
-    if record is not None:
-        # A resident record exists: the fitted arrays it names were admitted
-        # and checked against these words when it was minted and are frozen
-        # since, so a hit skips their admission and upload; only the future
-        # regressors are admitted (the same checks, the same words).
-        call = arima_route(model, fields, context, _b())
-        routed = True
-        var hit = arima_resident_hit(record, fields, call, words)
-        if hit >= 0:
-            var fut = PythonObject(None)
-            var fut_addr = 0
-            var fut_owner = PythonObject(None)
-            if n_exog > 0 and end > n_obs:
-                var fe = _exog_array(exog, batch, end - n_obs, _integer(py_get(fields, nk[].k__y_ndim, PythonObject(2)), context), "exog", context)
-                if Int(py=fe[1]) != n_exog:
-                    # The same wording as the cold path below, so a resident
-                    # hit and a first query refuse one bad exog identically.
-                    raise Error("ValueError: " + _A + "dimensions mismatch, `exog` has " + String(Int(py=fe[1]))
-                                + " regressor column(s) and the model was fit with " + String(n_exog))
-                fut = fe[0]
-                var fb = arima_buffer(fut, "prepared future exog", context, True)
-                fut_addr = fb.address
-                fut_owner = Python.tuple(fb.keep, fb.owner)
-                _ = fb
-            var out = tsa_array("f", "<f4", Python.tuple(batch, width), Int(py=PythonObject(batch) * width), 4, context)
-            if fut_addr == 0:
-                # an unread future pointer must still be a live address
-                fut_addr = Int(py=classical_address(out))
-            arima_resident_call(call, hit, fut_addr, Int(py=classical_address(out)), start, end, width, forecast)
-            _ = out  # keep the Python object alive through the native call above
-            _ = record  # the record (and its lifetime owner) outlive the query
-            _ = fut_owner
-            _ = fut
-            return out
-    var y = arima_buffer(py_item(fields, nk[].k__y), "y", context, True)
-    var params = arima_buffer(py_item(fields, nk[].k_params_), "params", context, True)
-    if y.count != Int(py=PythonObject(batch) * n_obs) or params.count != Int(py=PythonObject(batch) * complexity):
-        raise Error("ValueError: ARIMA fitted buffer dimensions disagree with model metadata")
-    # Unused exog pointers remain live through the admitted y owner.
-    var ex_addr = y.address
-    var future_addr = y.address
-    var ex_owner = y.copy()
-    var future_owner = y.copy()
+    # THE HOLD (lane typed-core-L7, wave 4b; bindings/member_held_view_door.mojo):
+    # the ARIMA member's state (tsa/forecast_member.mojo, family 37 kind 0)
+    # BORROWS `_y`, `params_` and `_exog` and is keyed on their IDENTITIES
+    # (the old resident record's `is` checks: the owner pins the three
+    # objects, so their addresses cannot be recycled) and on the plan words
+    # the old record compared (batch, observations, n_exog, k, the seven
+    # order words); the plan key is the route owner. A HIT predicts on the
+    # held state. A MISS (first predict after a fit, load or clone; a
+    # replaced array or changed word) admits the three arrays as the old
+    # per-call path did, freezes them where the old record froze them (a
+    # resident route, freezable arrays), and imports them BORROWED (no copy).
+    var call = arima_route(model, fields, context, _b())
+    var y_obj = py_get(fields, nk[].k__y)
+    var params_obj = py_get(fields, nk[].k_params_)
+    var ex_obj = py_get(fields, nk[].k__exog, PythonObject(None))
+    var views: List[Int] = [Int(y_obj._obj_ptr), Int(params_obj._obj_ptr), Int(ex_obj._obj_ptr)]
+    var key: List[Float64] = [
+        Float64(batch), Float64(n_obs), Float64(n_exog), Float64(k), Float64(order[0]), Float64(order[1]),
+        Float64(order[2]), Float64(order[3]), Float64(order[4]), Float64(order[5]), Float64(order[6]),
+    ]
+    var held = member_held_view(model, call.owner, context, views, key)
+    var plan: MemberPlan
+    var state: Int
+    var keeper: PythonObject
+    if held.published:
+        plan = held.plan.copy()
+        state = held.state
+        keeper = held.keeper
+    else:
+        var y = arima_buffer(py_item(fields, nk[].k__y), "y", context, True)
+        var params = arima_buffer(py_item(fields, nk[].k_params_), "params", context, True)
+        if y.count != Int(py=PythonObject(batch) * n_obs) or params.count != Int(py=PythonObject(batch) * complexity):
+            raise Error("ValueError: ARIMA fitted buffer dimensions disagree with model metadata")
+        var ex_owner = y.copy()
+        if n_exog > 0:
+            ex_owner = arima_buffer(py_item(fields, nk[].k__exog), "exog", context, True)
+            if ex_owner.count != Int(py=PythonObject(batch) * n_obs * n_exog):
+                raise Error("ValueError: ARIMA fitted exog dimensions disagree")
+        # The old resident record's rule (bindings/tsa_arima_resident_pack.mojo
+        # `arima_resident_mint`): on a resident route, freezable arrays are
+        # frozen read-only and uploaded once; otherwise every predict reads
+        # them in place.
+        var frozen = False
+        if arima_route_resident(call.route):
+            if fitted_is_freezable_any(y_obj) and fitted_is_freezable_any(params_obj) and (
+                    n_exog == 0 or fitted_is_freezable_any(ex_obj)):
+                _ = fitted_freeze_any(y_obj)
+                _ = fitted_freeze_any(params_obj)
+                if n_exog > 0:
+                    _ = fitted_freeze_any(ex_obj)
+                frozen = True
+        plan = _arima_plan(model, call, context, order, k)
+        var st = member_new(plan)
+        var scalars: List[Float64] = [0.0, Float64(batch), Float64(n_obs), Float64(n_exog), Float64(complexity)]
+        try:
+            st.flags = MEMBER_SERIES_MAJOR
+            st.block = MEMBER_BLOCK_FAMILY
+            st.x = MemberMatrix(y.address, batch, n_obs)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
+            if n_exog > 0:
+                st.block = MEMBER_BLOCK_FAMILY + 1
+                st.x = MemberMatrix(ex_owner.address, batch * n_obs, n_exog)
+                _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
+            st.block = MEMBER_BLOCK_FAMILY + 2
+            st.x = MemberMatrix(params.address, batch, complexity)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
+            st.block = MEMBER_BLOCK_SCALARS
+            st.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+            st.flags = MEMBER_SERIES_MAJOR | MEMBER_IMPORT_DONE
+            st.classes = 1 if frozen else 0
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
+        except error:
+            member_free(plan, st)
+            raise error^
+        _ = len(scalars)
+        # The owner frees the state from here; it pins the route's image and
+        # the three borrowed arrays (and their admitted owners).
+        keeper = member_held_view_keep(model, call.owner, context,
+            Python.tuple(call.owner, y_obj, params_obj, ex_obj, y.keep, y.owner, params.keep, params.owner,
+                         ex_owner.keep, ex_owner.owner), plan, st.state, views^, key^)
+        state = st.state
     var future = PythonObject(None)
-    if n_exog > 0:
-        ex_owner = arima_buffer(py_item(fields, nk[].k__exog), "exog", context, True)
-        if ex_owner.count != Int(py=PythonObject(batch) * n_obs * n_exog):
-            raise Error("ValueError: ARIMA fitted exog dimensions disagree")
-        ex_addr = ex_owner.address
-        if end > n_obs:
-            var e = _exog_array(exog, batch, end - n_obs, _integer(py_get(fields, nk[].k__y_ndim, PythonObject(2)), context), "exog", context)
-            if Int(py=e[1]) != n_exog:
-                raise Error("ValueError: " + _A + "dimensions mismatch, `exog` has " + String(Int(py=e[1]))
-                            + " regressor column(s) and the model was fit with " + String(n_exog))
-            future = e[0]
-            future_owner = arima_buffer(future, "prepared future exog", context, True)
-            future_addr = future_owner.address
+    var fb_keep = PythonObject(None)
+    var x = MemberMatrix()
+    if n_exog > 0 and end > n_obs:
+        var e = _exog_array(exog, batch, end - n_obs, _integer(py_get(fields, nk[].k__y_ndim, PythonObject(2)), context), "exog", context)
+        if Int(py=e[1]) != n_exog:
+            raise Error("ValueError: " + _A + "dimensions mismatch, `exog` has " + String(Int(py=e[1]))
+                        + " regressor column(s) and the model was fit with " + String(n_exog))
+        future = e[0]
+        var fb = arima_buffer(future, "prepared future exog", context, True)
+        x = MemberMatrix(fb.address, batch * (end - n_obs), n_exog)
+        fb_keep = Python.tuple(fb.keep, fb.owner)
     var result = tsa_array("f", "<f4", Python.tuple(batch, width), Int(py=PythonObject(batch) * width), 4, context)
-    if not routed:
-        call = arima_route(model, fields, context, _b())
-    var result_address = Int(py=classical_address(result))
-    var minted = arima_resident_mint(model, fields, call, words, y.address, ex_addr, params.address)
-    if minted is not None:
-        arima_resident_call(call, tsa_hw_resident_handle(minted[3]), future_addr, result_address, start, end, width,
-                            forecast)
-        _ = result  # keep the Python object alive through the native call above
-        _ = minted  # the record (and its lifetime owner) outlive the query
-        _ = y
-        _ = params
-        _ = ex_owner
-        _ = future_owner
-        _ = future
-        return result
-    var route = call.route
-    var y_address = y.address
-    var params_address = params.address
+    var mc = MemberCall(plan.route, state)
+    mc.dst = MemberMatrix(Int(py=classical_address(result)), batch, width)
+    mc.x = x^
+    mc.flags = MEMBER_SERIES_MAJOR if forecast else MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
+    mc.classes = start
     var py = Python()
-    try:
-        with GILReleased(py):
-            if forecast:
-                _ = arima_forecast_run(route, y_address, ex_addr, future_addr, params_address, result_address,
-                                       batch, n_obs, width, order, k, n_exog)
-            else:
-                _ = arima_predict_run(route, y_address, ex_addr, future_addr, params_address, result_address,
-                                      batch, n_obs, start, end, order, k, n_exog)
-    finally:
-        _ = result  # keep the Python object alive through the native call above
-        _ = y
-        _ = params
-        _ = ex_owner
-        _ = future_owner
-        _ = future
-        _ = call.owner  # the route owner pins the image through the call
+    with GILReleased(py):
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, mc)
+    _ = result  # keep the Python object alive through the native call above
+    _ = future
+    _ = fb_keep
+    _ = keeper  # the owner (the state, its borrowed arrays and the route image) outlives the query
     return result
+
+
+def _arima_plan(model: PythonObject, call: TsaHwCall, context: PythonObject, order: List[Int], k: Int) raises -> MemberPlan:
+    """The member plan of this estimator's route: the held one (a new state
+    on a replaced array resolves nothing), else resolved ONCE here. The NEW
+    words carry the order and k the predict reads; method and maxiter are
+    fit-only words, 0 for an imported state."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, call.owner, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_FORECAST
+        plan.kind = 0
+        plan.route = call.route
+        plan.member = member_resolve_family(MEMBER_FAMILY_FORECAST, plan.route)
+    plan.params = [
+        0.0, Float64(order[0]), Float64(order[1]), Float64(order[2]), Float64(order[3]), Float64(order[4]),
+        Float64(order[5]), Float64(order[6]), Float64(k), 0.0, 0.0,
+    ]
+    return plan^
 
 
 def arima_forecast(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:

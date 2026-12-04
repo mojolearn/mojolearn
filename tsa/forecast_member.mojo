@@ -41,6 +41,19 @@ FITTED-STATE BLOCKS, in index order:
 An import needs blocks 0, 1, 3 (and 2 with regressors); the rest are
 optional (a predict reads only the series, the regressors and params_).
 
+THE PUBLIC FORM (lane typed-core-L7, wave 4b; the estimator's own
+predict, bindings/tsa_arima_native_door.mojo `arima_predict_fields`):
+IMPORT with `MEMBER_SERIES_MAJOR` BORROWS the series (series x
+observations), regressors ((series * observations) x n_exog) and params_
+(series x N) blocks in place (the caller's held owner pins them); with
+MEMBER_IMPORT_DONE `call.classes` 1 says the caller froze them read-only,
+so a resident copy may be made, 0 that every predict reads them in place
+(the door's per-call path). PREDICT with `MEMBER_SERIES_MAJOR` writes
+`dst` = series x width; with `MEMBER_PREDICT_SPAN` it is the estimator's
+`predict(start, end)` (start in `call.classes`, end = start + width) through
+the predict kernels, else the forecast; future regressors in `x` as
+(series * future rows) x n_exog.
+
 RESIDENT STATE: on a route with the resident operations (a GPU image), the
 first PREDICT of a fitted state uploads it once (`arima_resident_prepare_run`)
 and every predict queries it, as the estimator's own predict record does;
@@ -59,7 +72,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST,
+    MEMBER_CAN_FORECAST, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -71,7 +84,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.arima_run import (
-    arima_fit_run, arima_forecast_run, arima_route_fits, arima_route_resident, arima_resident_prepare_run,
+    arima_fit_run, arima_forecast_run, arima_predict_run, arima_route_fits, arima_route_resident, arima_resident_prepare_run,
     arima_resident_release_run, arima_resident_query_run,
 )
 from arima.tsa_arima_run import _penalties
@@ -113,6 +126,16 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
     # made it (its release goes through the same entry).
     var resident: Int
     var resident_route: DeviceRoute
+    # BORROWED blocks (an IMPORT with MEMBER_SERIES_MAJOR): their addresses
+    # and word counts (0: the owned lists above), and whether the caller
+    # froze them (a resident copy is allowed; owned lists always are).
+    var series_at: Int
+    var series_count: Int
+    var exog_at: Int
+    var exog_count: Int
+    var params_at: Int
+    var params_count: Int
+    var frozen: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -130,6 +153,13 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
         self.ics = List[Float64]()
         self.resident = 0
         self.resident_route = DeviceRoute(0)
+        self.series_at = 0
+        self.series_count = 0
+        self.exog_at = 0
+        self.exog_count = 0
+        self.params_at = 0
+        self.params_count = 0
+        self.frozen = True
 
 
 struct ForecastMemberStore(Defaultable, Movable):
@@ -169,6 +199,37 @@ def _clear(slot: _SlotP):
     slot[].stats = List[Float32]()
     slot[].flags = List[Int32]()
     slot[].ics = List[Float64]()
+    slot[].series_at = 0
+    slot[].series_count = 0
+    slot[].exog_at = 0
+    slot[].exog_count = 0
+    slot[].params_at = 0
+    slot[].params_count = 0
+    slot[].frozen = True
+
+
+def _series(slot: _SlotP) -> Int:
+    return slot[].series_at if slot[].series_at != 0 else Int(slot[].series.unsafe_ptr())
+
+
+def _series_len(slot: _SlotP) -> Int:
+    return slot[].series_count if slot[].series_at != 0 else len(slot[].series)
+
+
+def _exog(slot: _SlotP) -> Int:
+    return slot[].exog_at if slot[].exog_at != 0 else Int(slot[].exog.unsafe_ptr())
+
+
+def _exog_len(slot: _SlotP) -> Int:
+    return slot[].exog_count if slot[].exog_at != 0 else len(slot[].exog)
+
+
+def _params(slot: _SlotP) -> Int:
+    return slot[].params_at if slot[].params_at != 0 else Int(slot[].params.unsafe_ptr())
+
+
+def _params_len(slot: _SlotP) -> Int:
+    return slot[].params_count if slot[].params_at != 0 else len(slot[].params)
 
 
 def _release_resident(slot: _SlotP) raises:
@@ -342,48 +403,75 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this ARIMA member is not fitted yet")
     _whole(call)
-    _dense(call[].dst, MEMBER_F32, "the forecast buffer (horizon x series)")
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
     var n_exog = Int(slot[].scalars[3])
-    if call[].dst.cols != batch:
-        raise Error("ValueError: the forecast buffer holds one column per fitted series")
-    var h = call[].dst.rows
+    var major = (call[].flags & MEMBER_SERIES_MAJOR) != 0
+    var span = (call[].flags & MEMBER_PREDICT_SPAN) != 0
+    var width: Int
+    if major:
+        # series x width (the public estimator's own result layout).
+        if (call[].dst.data == 0 or call[].dst.rows <= 0 or call[].dst.home != MEMBER_HOME_HOST
+                or call[].dst.dtype != MEMBER_F32 or call[].dst.stride != call[].dst.cols or call[].dst.offset != 0):
+            raise Error("TypeError: an ARIMA member writes the prediction buffer (series x width) as a dense host "
+                + "float32 view")
+        if call[].dst.rows != batch:
+            raise Error("ValueError: the prediction buffer holds one row per fitted series")
+        width = call[].dst.cols
+    else:
+        _dense(call[].dst, MEMBER_F32, "the forecast buffer (horizon x series)")
+        if call[].dst.cols != batch:
+            raise Error("ValueError: the forecast buffer holds one column per fitted series")
+        width = call[].dst.rows
+    if span and not major:
+        raise Error("member ABI: an ARIMA span predict writes series x width (MEMBER_SERIES_MAJOR)")
+    var start = call[].classes if span else n_obs
+    var end = start + width
+    var future_rows = end - n_obs if end > n_obs else 0
     # An unread future pointer must still be a live address (the door's rule).
-    var future = Int(slot[].series.unsafe_ptr())
-    if n_exog > 0:
+    var future = _series(slot)
+    if n_exog > 0 and future_rows > 0:
         if call[].x.rows == 0:
             raise Error("ValueError: " + String(_A) + "the model was fit with a regression component, so future "
                 + "values must be provided via `exog`")
         _dense(call[].x, MEMBER_F32, "the future regressors x (horizon x n_exog)")
-        if call[].x.rows != h or call[].x.cols != n_exog:
+        var rows = batch * future_rows if major else future_rows
+        if call[].x.rows != rows or call[].x.cols != n_exog:
             raise Error("ValueError: " + String(_A) + "dimensions mismatch, `exog` has " + String(call[].x.cols)
                 + " regressor column(s) and the model was fit with " + String(n_exog))
         future = call[].x.data
     elif call[].x.rows > 0:
+        if n_exog > 0:
+            raise Error("ValueError: " + String(_A) + "a value was given for `exog` but only in-sample predictions "
+                + "were requested")
         raise Error("ValueError: " + String(_A) + "a value was given for `exog` but the model was fit without any "
             + "regression component")
-    var exog = Int(slot[].exog.unsafe_ptr()) if n_exog > 0 else Int(slot[].series.unsafe_ptr())
-    # Series-major (batch x h); one series is the caller's layout already.
+    var exog = _exog(slot) if n_exog > 0 else _series(slot)
+    # Series-major (batch x width); one series, or the public form, is the
+    # caller's layout already.
     var staged = List[Float32]()
     var target = call[].dst.data
-    if batch > 1:
-        staged = List[Float32](length=batch * h, fill=0.0)
+    if not major and batch > 1:
+        staged = List[Float32](length=batch * width, fill=0.0)
         target = Int(staged.unsafe_ptr())
     var order = _order(slot)
     var k = Int(slot[].words[8])
-    if arima_route_resident(call[].route):
+    if arima_route_resident(call[].route) and slot[].frozen:
         if slot[].resident == 0:
             var words = arima_resident_words(batch, n_obs, order, k, n_exog)
-            slot[].resident = arima_resident_prepare_run(call[].route, Int(slot[].series.unsafe_ptr()), exog,
-                Int(slot[].params.unsafe_ptr()), words)
+            slot[].resident = arima_resident_prepare_run(call[].route, _series(slot), exog, _params(slot), words)
             slot[].resident_route = call[].route
-        _ = arima_resident_query_run(slot[].resident_route, slot[].resident, future, target, 0, 0, h, True)
+        # The public form passes the door's span words; the meta form its own.
+        _ = arima_resident_query_run(slot[].resident_route, slot[].resident, future, target,
+            start if major else 0, end if major else 0, width, not span)
+    elif span:
+        _ = arima_predict_run(call[].route, _series(slot), exog, future, _params(slot), target, batch, n_obs,
+            start, end, order, k, n_exog)
     else:
-        _ = arima_forecast_run(call[].route, Int(slot[].series.unsafe_ptr()), exog, future,
-            Int(slot[].params.unsafe_ptr()), target, batch, n_obs, h, order, k, n_exog)
-    if batch > 1:
-        _transpose(target, call[].dst.data, batch, h)
+        _ = arima_forecast_run(call[].route, _series(slot), exog, future, _params(slot), target, batch, n_obs,
+            width, order, k, n_exog)
+    if not major and batch > 1:
+        _transpose(target, call[].dst.data, batch, width)
     _ = staged^
 
 
@@ -404,14 +492,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_SERIES:
-        call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), batch, n_obs)
+        call[].dst = MemberMatrix(_series(slot), batch, n_obs)
     elif block == _BLOCK_EXOG:
         if n_exog > 0:
-            call[].dst = MemberMatrix(Int(slot[].exog.unsafe_ptr()), batch * n_obs, n_exog)
+            call[].dst = MemberMatrix(_exog(slot), batch * n_obs, n_exog)
         else:
             call[].dst = MemberMatrix()
     elif block == _BLOCK_PARAMS:
-        call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()), batch, big_n)
+        call[].dst = MemberMatrix(_params(slot), batch, big_n)
     elif block == _BLOCK_X:
         call[].dst = MemberMatrix(Int(slot[].x.unsafe_ptr()), batch, len(slot[].x) // max(batch, 1))
     elif block == _BLOCK_X0:
@@ -451,15 +539,36 @@ def _import(slot: _SlotP, call: _CallP) raises:
         var words = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
         slot[].ics = words^
+    elif (call[].flags & MEMBER_SERIES_MAJOR) != 0 and (block == _BLOCK_SERIES or block == _BLOCK_EXOG
+            or block == _BLOCK_PARAMS):
+        # BORROWED (the public estimator's own fitted arrays, pinned by its
+        # held owner): the address and the word count, no copy.
+        _dense(call[].x, MEMBER_F32, "a fitted block")
+        var count = call[].x.rows * call[].x.cols
+        if block == _BLOCK_SERIES:
+            slot[].series = List[Float32]()
+            slot[].series_at = call[].x.data
+            slot[].series_count = count
+        elif block == _BLOCK_EXOG:
+            slot[].exog = List[Float32]()
+            slot[].exog_at = call[].x.data
+            slot[].exog_count = count
+        else:
+            slot[].params = List[Float32]()
+            slot[].params_at = call[].x.data
+            slot[].params_count = count
     elif block >= _BLOCK_SERIES and block <= _BLOCK_STATS:
         _dense(call[].x, MEMBER_F32, "a fitted block")
         var words = _copy_f32(call[].x)
         if block == _BLOCK_SERIES:
             slot[].series = words^
+            slot[].series_at = 0
         elif block == _BLOCK_EXOG:
             slot[].exog = words^
+            slot[].exog_at = 0
         elif block == _BLOCK_PARAMS:
             slot[].params = words^
+            slot[].params_at = 0
         elif block == _BLOCK_X:
             slot[].x = words^
         elif block == _BLOCK_X0:
@@ -481,10 +590,14 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var k = Int(slot[].words[8])
     if batch <= 0 or n_obs <= 0 or n_exog < 0 or big_n != _complexity(_order(slot), k, n_exog):
         raise Error("ValueError: ARIMA fitted dimension metadata is invalid")
-    if len(slot[].series) != batch * n_obs or len(slot[].params) != batch * big_n:
+    if _series_len(slot) != batch * n_obs or _params_len(slot) != batch * big_n:
         raise Error("ValueError: ARIMA fitted buffer dimensions disagree with model metadata")
-    if n_exog > 0 and len(slot[].exog) != batch * n_obs * n_exog:
+    if n_exog > 0 and _exog_len(slot) != batch * n_obs * n_exog:
         raise Error("ValueError: ARIMA fitted exog dimensions disagree")
+    # Borrowed blocks: the caller says whether it froze them (`call.classes`);
+    # owned copies cannot change under a resident copy.
+    var borrowed = slot[].series_at != 0 or slot[].params_at != 0 or slot[].exog_at != 0
+    slot[].frozen = not borrowed or call[].classes == 1
     slot[].fitted = True
 
 
