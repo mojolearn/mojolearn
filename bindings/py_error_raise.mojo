@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The one error-class ladder of a C entry (lane typed-core-pilot, 2026-12-04; docs/plans/TYPED_CORE.md "The shared
+blocks", B3).
+
+Native code raises `Error("<Class>: words")`; the C entry raises the Python class the prefix names, once without the
+prefix (bindings/native_error_class.mojo `error_without_class`). 418 hand-written ladder rungs in 105 files
+(boundary-measure-RESULT.md section 1) each list the classes that family admits, and every other prefix falls to
+ValueError with its text kept. This is that ladder, written once: the door passes the classes it admits as bits, so
+a converted door raises exactly the classes, and the words, its own ladder raised.
+
+    native_error_raise(error, classes)                    the ladder; ValueError for every prefix not admitted
+    native_error_raise_ctx(error, classes, args_ptr, at)  the same, after the context classes: a
+                                                          `NotFittedError:` (ERR_NOT_FITTED_CTX) or
+                                                          `DataConversionWarning:` (ERR_WARNING_CTX) error raises the
+                                                          class the call's context dictionary (the args tuple's item
+                                                          `at`) holds under `active_not_fitted_class` /
+                                                          `warning_category`
+
+The error path only: nothing here runs on a call that returns.
+"""
+from std.python import Python, PythonObject
+from std.python._cpython import PyObjectPtr
+from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.native_error_class import error_without_class
+from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
+from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
+
+comptime ERR_TYPE = 1
+comptime ERR_ATTRIBUTE = 2
+comptime ERR_IMPORT = 4
+comptime ERR_RUNTIME = 8
+comptime ERR_NOT_IMPLEMENTED = 16
+comptime ERR_INDEX = 32
+comptime ERR_KEY = 64
+#: A caller's own Python exception stashed by `stash_python_error` is restored (optimizer_python_error).
+comptime ERR_PENDING = 128
+comptime ERR_NOT_FITTED_CTX = 256
+comptime ERR_WARNING_CTX = 512
+
+
+def native_error_raise(error: Error, classes: Int) -> PyObjectPtr:
+    """Raise the Python class `error`'s prefix names when `classes` admits it, else ValueError (the text keeps any
+    other prefix, as every family ladder did)."""
+    var message = String(error)
+    if (classes & ERR_PENDING) != 0 and message == PYTHON_ERROR_PENDING:
+        return optimizer_python_error(error)
+    if (classes & ERR_TYPE) != 0 and message.startswith("TypeError:"):
+        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+    if (classes & ERR_ATTRIBUTE) != 0 and message.startswith("AttributeError:"):
+        return raise_python_exception(error_without_class(error, "AttributeError"),
+                                      ExceptionType("PyExc_AttributeError"))
+    if (classes & ERR_IMPORT) != 0 and message.startswith("ImportError:"):
+        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
+    if (classes & ERR_RUNTIME) != 0 and message.startswith("RuntimeError:"):
+        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
+    if (classes & ERR_NOT_IMPLEMENTED) != 0 and message.startswith("NotImplementedError:"):
+        return raise_python_exception(error_without_class(error, "NotImplementedError"),
+                                      ExceptionType("PyExc_NotImplementedError"))
+    if (classes & ERR_INDEX) != 0 and message.startswith("IndexError:"):
+        return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
+    if (classes & ERR_KEY) != 0 and message.startswith("KeyError:"):
+        return raise_python_exception(error_without_class(error, "KeyError"), ExceptionType("PyExc_KeyError"))
+    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+
+
+def native_error_raise_ctx(error: Error, classes: Int, args_ptr: PyObjectPtr, at: Int) -> PyObjectPtr:
+    """`native_error_raise` after the context classes (ERR_NOT_FITTED_CTX, ERR_WARNING_CTX): the class is the one
+    the call's context dictionary, item `at` of the borrowed args tuple, holds."""
+    var message = String(error)
+    var not_fitted = (classes & ERR_NOT_FITTED_CTX) != 0 and message.startswith("NotFittedError:")
+    var warning = (classes & ERR_WARNING_CTX) != 0 and message.startswith("DataConversionWarning:")
+    if not_fitted or warning:
+        try:
+            ref cpy = Python().cpython()
+            var context = cpy.PyTuple_GetItem(args_ptr, at)
+            var cls = causal_borrowed_item(context, "warning_category" if warning else "active_not_fitted_class")
+            return causal_set_exception(error_without_class(error, "DataConversionWarning" if warning else "NotFittedError"),
+                                        cls)
+        except nested:
+            return raise_python_exception(nested)
+    return native_error_raise(error, classes)
