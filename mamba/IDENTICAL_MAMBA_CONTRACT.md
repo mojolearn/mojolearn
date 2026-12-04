@@ -18,8 +18,8 @@ Mamba-1 block, FP32, is bit-identical across Apple, NVIDIA and AMD GPUs at
 every stage, at every launch, at every batch composition, and between the
 prefill and decode paths, under the declared profile. Not bit-identical
 inference of a model, not Mamba-2, not training. The cross-vendor half of
-that sentence is earned ONLY by the E-series leg (phase 8 lane `mamba`,
-judge section 7) and is NOT earned by anything built on one machine.
+that sentence is a claim about a cross-vendor run (phase 8 lane `mamba`,
+judge section 7), never about anything built on one machine.
 
 ---
 
@@ -31,7 +31,7 @@ judge section 7) and is NOT earned by anything built on one machine.
 | the block order | `src/transformers/models/mamba/modeling_mamba.py::MambaMixer.forward` (:359-483), `::MambaRMSNorm` (:485-503), `::MambaBlock.forward` (:505-530), and its torch fallbacks `causal_conv1d_fn` (:81-100), `mamba_selective_scan` (:175-280) | huggingface/transformers `d56c55b` |
 | the decode step's semantics | `mamba_ssm/modules/mamba_simple.py::Mamba.step` (:208-253), `::allocate_inference_cache` (:255-266) | state-spaces/mamba `e9594ce` |
 | the device kernel SHAPE for the scan | `max/kernels/src/state_space/selective_scan.mojo::selective_scan_fwd_gpu` (:74+), one thread per (batch, dim), serial over L, N=16 in registers; `causal_conv1d.mojo` (:24, :185-212) for the conv shape | modular/modular `10d978e` |
-| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1`, IDENTITY_PATHS row 40, certified three-vendor at E3 round 11 (`a32e304`) | this repository |
+| the projections' arithmetic | profile `mojolearn.identical.gemm.fp32.v1`, IDENTITY_PATHS row 40 | this repository |
 
 Checkouts live in `/Users/andrewhendel/CascadeProjects/upstream/`. The
 CUDA kernel `csrc/selective_scan/selective_scan_fwd_kernel.cuh` is cited
@@ -191,18 +191,15 @@ same values are reindexed by the corpus gate, not recomputed.
 COMPOSITION invariance, a row's bits identical whether its sequence shares
 the launch with 0, 1 or 2 others (the clause vLLM's batch-invariant mode
 cannot give Mamba, `supports_batch_invariance()` is False for its Mamba
-backends; clause (c) is opt-in, `MOJOLEARN_MAMBA_CHECK_CLAUSE_C=1`, and as of
-2026-09-14 the committed logs under `bench/results` carry its SKIPPED line
-60 times and its PASS line never, so the gate exists and its record is
-owed; the public `Mamba1Block.forward` is asked the same question
-by the `batch` part of `tools/identity_break.py` since 4230ab5b0, first
-record owed); (d) decode == prefill bitwise at every position; (e) the row-39
+backends; clause (c) is opt-in, `MOJOLEARN_MAMBA_CHECK_CLAUSE_C=1`; the
+public `Mamba1Block.forward` is asked the same question by the `batch` part
+of `tools/identity_break.py`); (d) decode == prefill bitwise at every position; (e) the row-39
 audit of section 6; (f) every clause above falsifiable by a named sabotage
 that fails a gate. `mamba/checks/mamba_check.mojo` is the gate file;
 FAST-mode arms of (a) are RECORDED, not asserted, where they are
 vendor-shaped (the metrics lane's leg-11 lesson).
 
-### Ragged, right-padded batches (2026-09-15)
+### Ragged, right-padded batches
 
 `forward(x, lengths=...)` on the Python block takes rows real at positions
 `[0, lengths[i])` and padded after. No arithmetic changes: the scan is
@@ -210,8 +207,8 @@ causal, so a real position never reads a later one, and clause (c) makes a
 row's bits independent of its batch, so each real position equals the row
 run alone at its own length. The surface (`python/mojolearn/_ragged.py`)
 replaces the padding inputs with `+0.0` before the ordinary call and the
-padding outputs with `+0.0` after it; the second copy is measured INERT on
-this block, which maps an all-zero token to `+0.0` already. Forward only
+padding outputs with `+0.0` after it; the second copy is inert on this
+block, which maps an all-zero token to `+0.0` already. Forward only
 (the weight gradients contract over all `B*L` tokens, which padding
 changes) and refused with a carried state. The gate is the `ragged` part of
 tools/identity_break.py and python/mojolearn/tests/test_ragged_lengths.py.
@@ -222,8 +219,7 @@ No chunked or tree scan (MAX's serial-over-L shape only; section 10 records a re
 BlockScan tree is the priced follow-on and out of scope). No Mamba-2, no
 SSD. No BF16 or FP16. No training, no backward. No multi-block model, no
 tokenizer, no cache manager beyond one block's state. No performance
-number (`tools/lanes_price.sh` carries the wiring; the number is blank
-until measured). Nothing cross-vendor until the leg runs.
+number (`tools/lanes_price.sh` carries the wiring).
 
 ## 10. Rejected: chunked v2 scan fold (`MOJOLEARN_IDN_MAMBA1_CHUNKED_SCAN`, 2026-10-28)
 

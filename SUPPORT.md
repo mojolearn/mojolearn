@@ -60,7 +60,7 @@ can find them.
 1. Security issues, silent wrong results and data corruption.
 2. `IDENTICAL` contract violations or crashes on certified configurations.
 3. Regressions on supported configurations.
-4. Verified performance regressions and incorrect refusals.
+4. Reproducible performance regressions and incorrect refusals.
 5. Experimental configurations, compatibility work and feature requests.
 
 Silent wrong answers outrank crashes. Identity violations outrank performance

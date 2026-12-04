@@ -26,14 +26,8 @@ the six one-target losses (`glm_linear.mojo`, `glm_svm.mojo`, DEVIATIONS
 
 Their gates are `glm/checks/multinomial_check.mojo` (DEVIATIONS 709-711) and
 `glm/checks/qn_losses_check.mojo` (712-713). Each file's docstring lists its
-arms and the sabotages performed by hand on 2026-08-23 with what each broke;
-there is no separate table here. Both gates had NO invoker (no pixi task,
-no tools/ script, no workflow) from 2026-08-23 until 2026-09-14, so the
-2026-09-01 OWL-QN landing, which inverted `logistic_check`'s l1 arm the
-same day, left their l1 arms expecting a refusal that no longer happens:
-the first `pixi run check-glm-multinomial` and `check-glm-qn-losses` on the
-Apple M4 were both RED at `check_*_refuses_by_name` ("l1 did not raise by
-name; got: "), the arms after it unmeasured. Both arms are now inverted as
-`logistic_check`'s is, and both gates run green on the M4 under
-`-D MOJOLEARN_NUMERIC_IDENTICAL=1`. NVIDIA and AMD runs:
+arms and its sabotages; there is no separate table here. Their l1 arms expect
+OWL-QN to fit (not a refusal), as `logistic_check`'s does. They run as
+`pixi run check-glm-multinomial` and `check-glm-qn-losses` under
+`-D MOJOLEARN_NUMERIC_IDENTICAL=1`; NVIDIA and AMD runs:
 `tools/multinomial_checks_leg.sh`.

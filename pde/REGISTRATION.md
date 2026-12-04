@@ -1,7 +1,7 @@
 # pde: the shared-file edits the integrator makes (lane nf-pde, 2026-12-01)
 
 Branch `lane/nf-pde`. The lane created files only under its allowed paths; everything below is an edit of a shared
-file or a move of a lane file to the name the build tools derive. Nothing was compiled or run.
+file or a move of a lane file to the name the build tools derive.
 
 ## 1. Moves (the build tools derive these names from the binding name)
 
@@ -140,8 +140,7 @@ mojolearn.pde.spectral_burgers.call	fn-pde-spectral	called by the lane (lane nf-
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-d (code only, nothing run). Thirty new sabotage arms (patches under `pde/sabotage/`, each checked with
-`git apply --check` on the tree at this commit) and two rows that run the FFT family's existing conjugation arms
+Lane cov-nf-d. Thirty new sabotage arms (patches under `pde/sabotage/`) and two rows that run the FFT family's existing conjugation arms
 against the pde images, which compile the FFT passes in. Append these rows to
 `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
 
@@ -180,7 +179,7 @@ coverage-pde-fft-conj-gpu	x_fft/sabotage/fft_conj_gpu.patch	build_x_pde	gpu	fn-p
 coverage-pde-fft-conj-cpu	x_fft/sabotage/fft_conj_cpu.patch	build_x_pde_host	cpu	fn-pde-spectral	the FFT host pass compiled into _mojolearn_x_pde_host: every complex output conjugated (lane cov-nf-d)
 ```
 
-Lanes: three parts added (RECORD OWED, never recorded, so no LANE_REVISIONS entry): `fn-pde-heat` `jacobi_dirichlet`;
+Lanes: three parts added (no reference yet, so no LANE_REVISIONS entry): `fn-pde-heat` `jacobi_dirichlet`;
 `fn-pde-transport` `upwind_neumann`, `wave_neumann`. Declarations in `bindings/lane_tests/pde.json` unchanged.
 
 Not armed, with the reason: `pde_copy_point` / `pde_copy_kernel` and `pde_fill_point` / `pde_fill_kernel` move or

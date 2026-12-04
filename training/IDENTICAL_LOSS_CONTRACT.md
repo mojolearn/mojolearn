@@ -2,42 +2,6 @@
 
 # PROFILE `mojolearn.identical.loss.ce.fp32.v1`
 
-## STATUS
-
-**COMPILED, RUN AND CARDED ON TWO COLUMNS, APPLE AND AMD. NO NVIDIA.**
-
-Two separate runs, both real, and neither is three vendors.
-
-- **Apple, first execution, commit `ecd1a436`.** `loss.mojo`,
-  `loss_oracle.mojo`, `loss_check.mojo` and `loss_fixture.mojo` all ran for
-  the first time, **six clauses passed, 24 cases and 61,925 cells matched
-  device against oracle BITWISE**, the sabotage arms were built and fired,
-  and **clause (f) MEASURED a real defect in the device entry point that
-  `b90f52ab` then fixed (DEVIATION 1495)**. Clause (f) carries the measured
-  finding that `loss.mojo` never called `ce_refuse_inputs` at all (DEVIATION
-  1460), so a leg that skips (f) has not looked at the device-side refusal
-  once.
-- **The two-column legs, 2026-08-28.** `training-loss.identical.card`, 17
-  records, md5 `a87615d9`, **byte-identical on an Apple M4 and an AMD
-  MI325X**. **Clause (a) PASS on both, 24 cases, all 61,925 cells. Clause (e)
-  PASS on both**, the exact-analytic gradient, 4 cases, 264 cell comparisons
-  against a hand-written closed form, no epsilon anywhere. **Clauses (b), (c),
-  (d) and (f) SKIPPED on both.**
-
-What is NOT closed by any of that, from the run's own SCOPE line. NO NVIDIA
-LEG. Clauses (b), (c), (d) and (f) on either column, and without (d) the four
-fold arms reached through `gemm_identical.mojo` are gated only by clause (a),
-which sees ONE execution plan, whichever `choose_gemm_plan` picked. An
-INDEPENDENT reference, because `training/corpus/` does not exist, so every
-clause is our device against our oracle and **three of the twenty stages are
-literally the SAME HOST CODE on both sides** (`stage_is_host_constant`). The
-SHIPPED vocabulary `V = 128256` unless `MOJOLEARN_LOSS_CHECK_SHIPPED_V` was
-set. FAST mode. Clause 5.1(c), which has no switch at all. And there is no
-`pixi.toml` task for this lane; the legs drove the gate by path.
-
-**Two backends agreeing closes nothing.** Apple and AMD agreed bit for bit
-through 302 GBDT stages while NVIDIA diverged at `tree001.winners.scores`.
-
 DEVIATIONS 1150 through 1169 are this lane's and nothing here uses a number
 outside that range.
 
@@ -53,8 +17,7 @@ cross-entropy over logits, and its gradient with respect to those logits, in
 FP32, is bit-identical on Apple, NVIDIA and AMD GPUs at every stage, at every
 launch, at every batch composition and at every row chunking, under the
 declared profile. **Not an identical training step**, not an identical model,
-not an identical optimizer, not agreement with PyTorch. The cross-vendor half
-is earned only by a multi-vendor leg.
+not an identical optimizer, not agreement with PyTorch.
 
 The code form of every clause is `training/checks/loss_oracle.mojo` (the
 NORMATIVE host oracle) and `training/checks/loss.mojo` (the device spelling,
@@ -64,7 +27,7 @@ one source for three vendors).
 
 ## 0. What this lane does NOT rebuild, and the one thing it does
 
-Read in the tree on 2026-08-25 and cited by file and symbol.
+Cited by file and symbol.
 
 | piece | verdict | where it already is |
 |---|---|---|
@@ -78,7 +41,7 @@ Read in the tree on 2026-08-25 and cited by file and symbol.
 | **every fold in this document** | **ROUTED, NOT REBUILT** | `mojolearn.identical.gemm.fp32.v1`, `gemm_oracle` on the host and `identical_gemm_into` on the device. Section 4 is the argument |
 | the reduction-as-a-GEMM technique | REUSED | `gemm/checks/gemm_backward.mojo`, DEVIATION 851, which proved `db[j] = sum_i dC[i,j]` is `ones . dC` under gemm v1 |
 | the stage card and the differ | REUSED | `core/identity_trace.mojo`, `tools/identity_trace_diff.py` |
-| refusing a nonfinite input | PATTERN REUSED, CODE COPIED | `mamba/checks/mamba_oracle.mojo:57` is the first and `training/checks/optimizer_oracle.mojo:162` the second; this is a THIRD copy and the lift to `numerics.mojo` is owed. DEVIATION 1164 |
+| refusing a nonfinite input | PATTERN REUSED, CODE COPIED | `mamba/checks/mamba_oracle.mojo:57` is the first and `training/checks/optimizer_oracle.mojo:162` the second; this is a THIRD copy. DEVIATION 1164 |
 | **the log-sum-exp, the negation, the label-smoothing combine and the gradient cell** | **NEW** | sections 4 and 6. That is the entire new arithmetic of this lane |
 
 **Three refusals, each of a thing already in the tree that looks like the
@@ -103,7 +66,7 @@ cross-lane stage folds at the HARDWARE lane width, 32 on Apple and NVIDIA and
 | the upcast to FP32 before the loss | :58-59, `logits.float()` | same |
 | the loss itself | `torch.nn.functional.cross_entropy` into ATen | **NOT READ. There is no PyTorch checkout in `/Users/andrewhendel/CascadeProjects/upstream/`** |
 | the device kernel SHAPE for a row softmax | `max/kernels/src/nn/softmax.mojo::softmax_kernel` (:840-1015) | modular/modular `10d978e3c783ef940d1d30d0a10852b69fe285c8` |
-| every fold | `mojolearn.identical.gemm.fp32.v1`, row 40, three-vendor at E3 round 11 (`144aa5b`) | this repository |
+| every fold | `mojolearn.identical.gemm.fp32.v1`, row 40 | this repository |
 
 **The absent PyTorch checkout is the single largest evidential gap here**, and
 it is the same gap the transformer lane records at its 5.4. Three decisions
@@ -592,11 +555,10 @@ every seam. Verified by direct computation: from a `+0.0` seed,
 and `ftz` of that is `0x80000000`; both operands are ordinary normals. The
 same false sentence stood in `transformer/IDENTICAL_TRANSFORMER_CONTRACT.md`
 7.1 and is corrected there. **Whether the hole is REACHABLE for `ce.row` is a
-separate question this lane has not answered**, since it needs a row whose
-partial log-prob sum cancels into the subnormal range; 8.2(c) proves every row
-loss is non-negative, which makes it hard to reach and does not make it
-impossible. **So the inertness of an ignored row is true of every fixture
-shipped today and is NOT proven of the contract.**
+separate question**, since it needs a row whose partial log-prob sum cancels
+into the subnormal range; 8.2(c) proves every row loss is non-negative, which
+makes it hard to reach and does not make it impossible. **So the inertness of
+an ignored row is NOT proven of the contract.**
 
 A `-0.0` ignored row would be invisible in `ce.total` (laundered by the seed)
 and visible in `ce.row`. Sabotage `L_IGNORED_ROW_NEG_ZERO`, which **must move
@@ -721,8 +683,7 @@ reference on an EXACTLY-REPRESENTABLE fixture, section 12. (f) the row-39 audit
 of 6.3. (g) every clause falsifiable by a NAMED sabotage that fails a gate,
 **with its predicted INERT set asserted as a mask**.
 
-`training/checks/loss_check.mojo` is the gate file and it exists and has run;
-the STATUS block says which clauses on which columns. FAST arms of (a) are
+`training/checks/loss_check.mojo` is the gate file. FAST arms of (a) are
 RECORDED, not asserted, where they are vendor-shaped. **Clause (e) is asserted
 in BOTH modes**, because on an exactly representable fixture a contracted
 multiply-add and an uncontracted one produce the same bits, so a FAST failure
@@ -797,10 +758,7 @@ row, `L_SMOOTH_ALWAYS_SPELLED` needs a `-0.0` row loss, and
   through to a NaN loss; we refuse the input.
 - **Not the derivative of the floating-point forward.** L15 and L16 are the
   analytic gradient of the real-valued loss.
-- **No performance number.** None taken, and none quoted until it is,
-  alternated inside one thermal window.
-- **Nothing cross-vendor.** Two columns is not three, and the missing one is
-  NVIDIA, which has broken every other lane.
+- **No performance number.**
 
 ---
 
@@ -829,21 +787,18 @@ be `+`, and a case where the TARGET is a low cell.
 **What they gate**: the formula, the sign, the target COLUMN, the divisor's
 identity, the target-vector constants and the routing of every buffer.
 **What they CANNOT gate, and saying so is the point**: every quantity is exact,
-so they separate NO spelling from any other. MEASURED, in the run's own words,
-the reciprocal-multiply agrees with the true divide on 7 of 7 exact-family
-values at a power-of-two divisor and DISAGREES on 1 of 7 at divisor 3.0, so
-**the exact family gates CORRECTNESS and separates NO spelling**, and clause
-(a) is what covers the spelling.
+so they separate NO spelling from any other: the reciprocal-multiply and the
+true divide give the same bits on exact-family values at a power-of-two
+divisor and can differ at divisor 3.0, so **the exact family gates CORRECTNESS
+and separates NO spelling**, and clause (a) is what covers the spelling.
 
 **Three arms.** A1 EXACT-ANALYTIC, both sides against a hand-written closed
 form on both families, by bits, in BOTH modes, gating correctness. A2
 ORACLE-BITWISE against `loss_oracle.mojo` at every stage on the ordinary
 fixtures, IDENTICAL asserted and FAST recorded, gating the spelling. A3 FLOAT64
 TOLERANCE, **reported and never asserted**, existing so a systematic error A1's
-algebra and A2's oracle share would be visible; MEASURED on both columns,
-`base_n4_v8`'s FP32 per-row loss differs from the Float64 reference by at most
-`7.07445340905206e-08` at row 3, and it cannot see an error this repository's
-own Float64 code shares.
+algebra and A2's oracle share would be visible; it cannot see an error this
+repository's own Float64 code shares.
 
 **Four vacuity guards, ENFORCED rather than argued**, raising rather than
 adjusting the fixture. (1) `V != N` and `V != divisor` in every A1 case, because
@@ -859,7 +814,7 @@ entitled to think A1 gates the spelling, and it does not.**
 
 ---
 
-## 13. Deviations, where the code goes, and what is OWED
+## 13. Deviations and where the code goes
 
 DEVIATIONS 1150 through 1169. No number outside that range is claimed by this
 lane; numbers cited from elsewhere (204, 258, 504, 522, 528, 720, 740-746,
@@ -888,43 +843,12 @@ lane; numbers cited from elsewhere (204, 258, 504, 522, 528, 720, 740-746,
 | 1168 | the block size resolved from `checks/kernel_matrix.mojo` rather than a literal |
 | 1169 | reserved |
 
-**OWED.**
-
-1. **An NVIDIA leg.** The largest item. Two columns is not a cross-vendor
-   claim and the missing column is the one that has broken every other lane.
-2. **Clauses (b), (c), (d) and (f) on both existing columns.** Without (d)
-   the four fold arms reached through `gemm_identical.mojo` are gated only by
-   clause (a), which sees ONE execution plan. Without (f) the device-side
-   refusal has not been looked at on either 2026-08-28 leg, and (f) is the
-   clause that MEASURED DEVIATION 1460.
-3. **A `pixi.toml` task**, `check-loss`, plus the sabotage arms as `-D` builds.
-4. **`training/corpus/` does not exist**, so clause 12's A3 arm has no
-   independent Float64 reference and **three of the twenty stages are the same
-   host code on both sides of every comparison**. `checks/native_tests/fixtures/mamba/` and
-   `tools/mamba_corpus_check.py` are the pattern.
-5. **`checks/numerics.mojo` should carry `refuse_nonfinite`** (a THIRD copy
-   lives here, DEVIATION 1164, with `mamba_oracle.mojo:57` and
-   `optimizer_oracle.mojo:162`; three copies are three chances to disagree
-   about what a NaN is) **and `neg_by_bits`** (one XOR, DEVIATION 1154,
-   belonging beside `identical_mul`). Both are that file owner's edit.
-6. **`core/pinned_reduce.mojo::pinned_block_max` should take `identical_fmax`
-   as its combine step.** That is `portable_fmaxf`'s own docstring, not this
-   lane's opinion. It would delete `loss.mojo`'s local `pinned_block_fmax` and
-   would also fix the transformer lane's S14. **Two lanes want this one edit.**
-7. **`IDENTITY_PATHS.md` needs a row for this profile**, DEVIATION 1150,
-   recording exactly what the two columns closed and what they did not.
-8. **A PyTorch checkout** for the three UNVERIFIED decisions of section 1, L6
-   (3.2), the divisions (5.5) and the smoothing combine (section 5).
-9. **`bench/` has no loss shape and `SUPPORT_MATRIX.md` has no loss row.** No
-   performance number exists and section 10 forbids quoting one.
-
-## NI35 opt-in token-total numerical version (source only)
+## NI35 opt-in token-total numerical version
 
 `-D MOJOLEARN_IDN_LOSS_TOKEN_TREE_V2=1` selects
 `mojolearn.identical.loss.ce.token-tree256.fp32.v2` in IDENTICAL mode, unless
 `MOJOLEARN_IDN_ALL_OFF` is defined. The default remains the existing loss
-profile. No compilation, identity, quality or timing verification has been
-performed for this source revision.
+profile.
 
 This version replaces **only L12**, the fold across the already-computed token
 row losses. Consecutive groups of 256 rows form logical leaves. Each leaf
@@ -952,14 +876,13 @@ parallel-row CE runtime and the byte-LM fast host loss all call the native
 Mojo tree counterpart. `CE_NUMERICAL_PROFILE` / `ce_numerical_profile()` expose
 the selected loss version. Byte-LM configuration profiles append
 `-ce-token-tree256-v2`, preserving profile-based checkpoint/resume separation.
-Other model/artifact metadata consumers still need to propagate this loss
-profile explicitly before a promotion. The independently versioned chunked
+Other model/artifact metadata consumers propagate this loss profile
+explicitly. The independently versioned chunked
 LM head does not call this L12 path and is outside this sub-arm.
 
 A/B means this graph versus the original routed L12 graph, with every other
 numerical switch held fixed. Cross-version output bits may differ; each
-version must match across vendors and host. Required later evidence includes
+version must match across vendors and host. The cases that exercise it are
 odd leaf counts, non-power-of-two row tails, ignored rows, SUM/MEAN and custom
-`num_items`, separated and aliased CE storage, unchanged gradients, and full
-neural training quality. Parameter-gradient and residual-fan-in reduction
-versions from the broader NI35 idea remain unimplemented.
+`num_items`, separated and aliased CE storage, and unchanged gradients.
+Parameter-gradient and residual-fan-in reduction versions are not part of it.

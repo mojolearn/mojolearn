@@ -84,8 +84,7 @@ better and identical in output becomes the default. Reach is per-branch.
 
 `identical` is the default everywhere and the product: the same bits on
 Apple Metal, NVIDIA CUDA, AMD HIP and the host column. `fast` is the Apple tier:
-it ships for the tree learners, classical ML and, since the Apple FAST neural
-pass (2026-10-03, docs/apple-fast/PLAN-neural.md), the neural GPU surface
+it ships for the tree learners, classical ML and the neural GPU surface
 (the LM trainer, the transformer and Mamba blocks, the Samba stack, the MLP,
 the GEMMs); on NVIDIA and AMD the neural surface is raced `identical` only.
 Every `fast` change compiles under a FAST + Apple guard and `identical`

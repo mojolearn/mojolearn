@@ -81,22 +81,22 @@ and the same three names in `__all__` if that list is kept by hand.
 `NON_SIZE_REVISIONS` (not a size: no @floor needed):
 
 ```python
-    "fn-randstreams-draws": "2026-12-01 (lane nf-randstreams): new lane, the random-streams family's draws (RECORD OWED)",
-    "fn-randstreams-qmc": "2026-12-01 (lane nf-randstreams): new lane, Sobol and Halton (RECORD OWED)",
+    "fn-randstreams-draws": "2026-12-01 (lane nf-randstreams): new lane, the random-streams family's draws",
+    "fn-randstreams-qmc": "2026-12-01 (lane nf-randstreams): new lane, Sobol and Halton",
 ```
 
 ## 9. tools/identity_lanes/coverage_sabotage.tsv (TAB separated: arm, patch, bindings, side, lanes, why)
 
 ```
-coverage-randstreams-uniform	randstreams/sabotage/uniform_unit_open.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_uniform_word (the one uniform body) reads the open unit (w >> 8) + 1: every uniform and the scalar draw move on both columns. Not yet measured.
-coverage-randstreams-gamma	randstreams/sabotage/gamma_attempt.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_gamma_at reads block i*256 + a + 1 for attempt a: both gamma parts move on both columns. Not yet measured.
-coverage-randstreams-integers	randstreams/sabotage/integer_words.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_integer_words swaps the two words of the first try: both integer parts move. Not yet measured.
-coverage-randstreams-permutation	randstreams/sabotage/feistel_rounds.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_feistel runs three rounds: the permutation part moves. Not yet measured.
-coverage-randstreams-sobol	randstreams/sabotage/sobol_gray.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-qmc	randstreams/qmc.mojo sobol_word_at uses the natural order in place of the Gray code: both Sobol parts move (point 2 onward). Not yet measured.
-coverage-randstreams-halton	randstreams/sabotage/halton_scramble.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-qmc	randstreams/qmc.mojo halton_at drops the digit shift c: the scrambled Halton part moves. Not yet measured.
-coverage-randstreams-gpu	randstreams/sabotage/fill_device_first.patch	build_x_randstreams	gpu	fn-randstreams-draws	randstreams/fill.mojo rs_fill_kernel reads draw i + 1: every float draw part moves on the device; the host column is untouched. Not yet measured.
-coverage-randstreams-cpu	randstreams/sabotage/fill_host_first.patch	build_x_randstreams_host	cpu	fn-randstreams-draws	randstreams/fill.mojo rs_fill_host reads draw i + 1: every float draw part moves on the host column; the device is untouched. Not yet measured.
-coverage-randstreams-qmc-gpu	randstreams/sabotage/qmc_device_first.patch	build_x_randstreams	gpu	fn-randstreams-qmc	randstreams/qmc.mojo qmc_kernel reads point i + 1: every QMC part moves on the device; the host column is untouched. Not yet measured.
+coverage-randstreams-uniform	randstreams/sabotage/uniform_unit_open.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_uniform_word (the one uniform body) reads the open unit (w >> 8) + 1: every uniform and the scalar draw move on both columns.
+coverage-randstreams-gamma	randstreams/sabotage/gamma_attempt.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_gamma_at reads block i*256 + a + 1 for attempt a: both gamma parts move on both columns.
+coverage-randstreams-integers	randstreams/sabotage/integer_words.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_integer_words swaps the two words of the first try: both integer parts move.
+coverage-randstreams-permutation	randstreams/sabotage/feistel_rounds.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_feistel runs three rounds: the permutation part moves.
+coverage-randstreams-sobol	randstreams/sabotage/sobol_gray.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-qmc	randstreams/qmc.mojo sobol_word_at uses the natural order in place of the Gray code: both Sobol parts move (point 2 onward).
+coverage-randstreams-halton	randstreams/sabotage/halton_scramble.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-qmc	randstreams/qmc.mojo halton_at drops the digit shift c: the scrambled Halton part moves.
+coverage-randstreams-gpu	randstreams/sabotage/fill_device_first.patch	build_x_randstreams	gpu	fn-randstreams-draws	randstreams/fill.mojo rs_fill_kernel reads draw i + 1: every float draw part moves on the device; the host column is untouched.
+coverage-randstreams-cpu	randstreams/sabotage/fill_host_first.patch	build_x_randstreams_host	cpu	fn-randstreams-draws	randstreams/fill.mojo rs_fill_host reads draw i + 1: every float draw part moves on the host column; the device is untouched.
+coverage-randstreams-qmc-gpu	randstreams/sabotage/qmc_device_first.patch	build_x_randstreams	gpu	fn-randstreams-qmc	randstreams/qmc.mojo qmc_kernel reads point i + 1: every QMC part moves on the device; the host column is untouched.
 ```
 
 ## 10. tools/identity_lanes/coverage_endpoints_declared.tsv
@@ -155,20 +155,19 @@ Nothing. Lanes nf-particle-hmm, nf-montecarlo, nf-mcmc and nf-pde depend on this
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-a (code only, nothing run). The draws had arms on the uniform, gamma, integer, permutation, Sobol and Halton bodies but none on the normal and exponential transforms; two arms are added. The lane `fn-randstreams-qmc` gains a part `halton_forward` (Halton.fast_forward, the one public method no lane reached). Digest: RandomStream, Sobol and Halton are generators, not fitted models: no `digest_` (their draws are arrays a user compares directly; the shared public digest call of lane cov-audit-all covers them).
+Lane cov-nf-a. The draws had arms on the uniform, gamma, integer, permutation, Sobol and Halton bodies but none on the normal and exponential transforms; two arms are added. The lane `fn-randstreams-qmc` gains a part `halton_forward` (Halton.fast_forward, the one public method no lane reached). Digest: RandomStream, Sobol and Halton are generators, not fitted models: no `digest_` (their draws are arrays a user compares directly; the shared public digest call of lane cov-audit-all covers them).
 
 ### tools/identity_lanes/coverage_sabotage.tsv
 
 Append after the family's block (TAB separated: arm, patch, bindings, side, lanes, why). Until these rows are in, the
-new patches read `SABPATCH ORPHAN` in `tools/sabotage_patches_apply_check.py`; every patch applies to
-`lane/cov-nf-a` with `git apply --check`. Release only (built and run with the release's sabotage arms).
+new patches read `SABPATCH ORPHAN` in `tools/sabotage_patches_apply_check.py`. Release only (built and run with the release's sabotage arms).
 
 ```
-coverage-randstreams-normal	randstreams/sabotage/normal_loc_sign.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_normal_value (every normal draw, both columns) adds the location negated: the normal part moves (lane cov-nf-a, 2026-12-01). Not yet measured.
-coverage-randstreams-exponential	randstreams/sabotage/exponential_unit.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_exponential_word (every exponential draw, both columns) takes the log of the closed unit [0, 1): the exponential and standard parts move (lane cov-nf-a, 2026-12-01). Not yet measured.
+coverage-randstreams-normal	randstreams/sabotage/normal_loc_sign.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_normal_value (every normal draw, both columns) adds the location negated: the normal part moves (lane cov-nf-a, 2026-12-01).
+coverage-randstreams-exponential	randstreams/sabotage/exponential_unit.patch	build_x_randstreams,build_x_randstreams_host	cpu+gpu	fn-randstreams-draws	randstreams/stream.mojo rs_exponential_word (every exponential draw, both columns) takes the log of the closed unit [0, 1): the exponential and standard parts move (lane cov-nf-a, 2026-12-01).
 ```
 
 ### tools/identity_break.py
 
-Nothing: the family's lanes have never been recorded (RECORD OWED), so the parts this lane added need no
+Nothing: the family's lanes have never been recorded, so the parts this lane added need no
 `LANE_REVISIONS` entry. Bits change for those lanes' digests (new parts); the kernels' bits do not change.

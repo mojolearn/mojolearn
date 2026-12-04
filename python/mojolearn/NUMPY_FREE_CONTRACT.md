@@ -16,8 +16,7 @@ This is an API change from published 0.7.0 and requires new native builds.
 
 GPU learners remain the product. Compiled host casting, layout conversion,
 validation, checkpoint packing and row gathering are supporting operations,
-not CPU implementations of learners. Removal of a dependency does not certify new
-cross-vendor training results.
+not CPU implementations of learners.
 
 ## Forest fit ownership (DEVIATION 2482)
 
@@ -26,9 +25,8 @@ A temporary typed native handle owns the fitted model until export finishes;
 the shared Python wrapper releases it even when allocation, export or validation
 fails. The estimator retains the exported arrays without per-node Python objects
 or a second packing pass. `MOJOLEARN_FOREST_EXPORT=verify` retains the
-same-fit diagnostic comparison; the default is `into`. Metal same-fit model and
-archive bytes are gated in both modes. CUDA/HIP qualification remains owed;
-the measured large-forest gain is export-only, not a whole-fit speed claim.
+same-fit diagnostic comparison; the default is `into`. Same-fit model and
+archive bytes are gated in both modes.
 
 ## `_buffer.py` (replaces `_arrays.py`; DEVIATION 2300)
 

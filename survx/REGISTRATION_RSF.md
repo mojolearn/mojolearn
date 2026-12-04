@@ -68,21 +68,21 @@ Then the per-binding build (`tools/merged_bindings.py entry`) (entries for both 
 
 - Lane `fn-survx-rsf` (fragment `tools/identity_lanes/survx_rsf.py`, created). `bindings/lane_tests/survx.json`: add
   `"fn-survx-rsf": "survx"`. `tools/identity_break.py` `LANE_REVISIONS`: `"fn-survx-rsf": "nf-portfolio-rsf-20261201-1",`
-  (RECORD OWED; no floor). Unlike the other survx lanes it is two-sided (GPU and CPU).
+  (no floor). Unlike the other survx lanes it is two-sided (GPU and CPU).
 - `tools/identity_lanes/coverage_endpoints_declared.tsv`:
   - `mojolearn.survx.RandomSurvivalForest.fit	fn-survx-rsf	the lane fits three forests (lane nf-portfolio-rsf, 2026-12-01)`
   - `mojolearn.survx.RandomSurvivalForest.predict	fn-survx-rsf	risk scores of 24 subjects per part`
   - `mojolearn.survx.RandomSurvivalForest.predict_cumulative_hazard_function	fn-survx-rsf	per part`
   - `mojolearn.survx.RandomSurvivalForest.predict_survival_function	fn-survx-rsf	per part`
-- `tools/identity_lanes/coverage_sabotage.tsv` (every patch passed `git apply --check` against the lane's head; the
+- `tools/identity_lanes/coverage_sabotage.tsv` (the
   cpu gain arm needs patch 1 applied first, since it edits the function that branch calls):
 
 | arm | patch | bindings | side | lanes | why |
 |---|---|---|---|---|---|
-| coverage-survx-rsf-gain-gpu | survx/sabotage/rsf_gain_gpu.patch | build_x_survx_rsf | gpu | fn-survx-rsf | survx/rsf_objective.mojo `GainStrided` adds 1e-3 per bin index to the log-rank statistic (the device builder only): splits move, every part moves on the device side. Not yet measured. |
-| coverage-survx-rsf-gain-cpu | survx/sabotage/rsf_gain_cpu.patch | build_x_survx_rsf_host | cpu | fn-survx-rsf | survx/rsf_body.mojo `rsf_host_logrank_gain` (the host builder's branch only) adds 1e-3 per bin index: splits move on the host side. Not yet measured. |
-| coverage-survx-rsf-curves-cpu | survx/sabotage/rsf_curves_cpu.patch | build_x_survx_rsf_host | cpu | fn-survx-rsf | survx/rsf_body.mojo `rsf_leaf_curves` scales each hazard step by 1.001 on the CPU bindings only (hazard row F4): every curve and prediction moves on the host side. Not yet measured. |
-| coverage-survx-rsf-average-gpu | survx/sabotage/rsf_average_gpu.patch | build_x_survx_rsf | gpu | fn-survx-rsf | survx/rsf_body.mojo `rsf_predict_row` scales 1 / n_trees by 0.999 on the GPU bindings only (F6): every prediction moves on the device side. Not yet measured. |
+| coverage-survx-rsf-gain-gpu | survx/sabotage/rsf_gain_gpu.patch | build_x_survx_rsf | gpu | fn-survx-rsf | survx/rsf_objective.mojo `GainStrided` adds 1e-3 per bin index to the log-rank statistic (the device builder only): splits move, every part moves on the device side. |
+| coverage-survx-rsf-gain-cpu | survx/sabotage/rsf_gain_cpu.patch | build_x_survx_rsf_host | cpu | fn-survx-rsf | survx/rsf_body.mojo `rsf_host_logrank_gain` (the host builder's branch only) adds 1e-3 per bin index: splits move on the host side. |
+| coverage-survx-rsf-curves-cpu | survx/sabotage/rsf_curves_cpu.patch | build_x_survx_rsf_host | cpu | fn-survx-rsf | survx/rsf_body.mojo `rsf_leaf_curves` scales each hazard step by 1.001 on the CPU bindings only (hazard row F4): every curve and prediction moves on the host side. |
+| coverage-survx-rsf-average-gpu | survx/sabotage/rsf_average_gpu.patch | build_x_survx_rsf | gpu | fn-survx-rsf | survx/rsf_body.mojo `rsf_predict_row` scales 1 / n_trees by 0.999 on the GPU bindings only (F6): every prediction moves on the device side. |
 
 - Native checks: `survx/checks/rsf_suite.mojo` (`run_checks()`), standalone `survx/checks/run_rsf_checks.mojo`; for
   the runner create `checks/native_tests/survx_rsf_check.mojo` (`# native-check: cpu gpu`, importing

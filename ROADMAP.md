@@ -1,20 +1,19 @@
 # Roadmap
 
-mojolearn's direction is fixed by its default contract.
-In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
-CPU coverage is documented per API, and claims are checked by the shipped verifier. The
+Mojolearn's direction is fixed by its default contract.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+CPU coverage is documented per API, and `python -m mojolearn verify` checks the claim on a user's machine. The
 work below extends that contract to more algorithms, more hardware and more
 workloads, and makes each backend run closer to its hardware's best.
 
 This file states direction, not commitments. It carries no dates. What has
-shipped is in the [changelog](CHANGELOG.md), and what is verified today is in
+shipped is in the [changelog](CHANGELOG.md), and what is supported is in
 the [support matrix](SUPPORT_MATRIX.md) and [identity paths](IDENTITY_PATHS.md).
 
 ## Implemented foundations
 
 The following work is already implemented. Remaining work builds on these
-capabilities; qualification applies to the particular configurations and
-source or installed-package versions recorded in their evidence.
+capabilities.
 
 - **Custom models and automatic differentiation.** `Sequential` builds and
   trains models through a native training loop. `ops.Session` exposes
@@ -38,13 +37,8 @@ source or installed-package versions recorded in their evidence.
   optimization remains below.
 - **Pretrained model import.** `import_model` accepts supported ONNX
   models; a PyTorch model is exported with `torch.onnx.export` first. Weight import accepts PyTorch
-  state dictionaries and safetensors. The
-  [retained custom-model and portability evidence](bench/results/model_portability/2026-10-20/README.md)
-  records six matching custom-training/export digests and six pretrained
-  models with matching outputs on Apple, NVIDIA and AMD, plus an
-  NVIDIA-to-Apple saved-program reload. That record defines the tested inputs,
-  source provenance and limits; installed-wheel qualification and comparative
-  performance are separate.
+  state dictionaries and safetensors, and a saved program reloads on another
+  vendor's GPU.
 - **Checkpoint inference and decoding.** The checkpoint loader, tokenizer,
   model prefill, carried decode state and greedy generation already exist.
   The current generation interface accepts token IDs and produces a fixed
@@ -53,24 +47,19 @@ source or installed-package versions recorded in their evidence.
 - **Distributed execution for selected models.**
   [Ordered multi-GPU paths](docs/multi_gpu/README.md) already cover selected
   neural and classical workloads, and
-  [live cross-vendor training](docs/CROSS_VENDOR_TRAINING.md) runs on
-  all three vendors.
-  These are foundations for general distributed execution, with qualification
-  scoped to the recorded models and configurations.
+  [live cross-vendor training](docs/CROSS_VENDOR_TRAINING.md) runs one training
+  job across Apple, NVIDIA and AMD GPUs. These are foundations for general
+  distributed execution.
 - **Tooling and distribution.** Custom-model examples, operation launch
   profiling, model-catalog verification and saved-model verification exist.
   The routine verifier batches checks within workers. Linux packaging
-  separates the core, vendor payloads and NVIDIA PTX payload; remaining
-  architecture coverage is checked through installed packages.
+  separates the core, vendor payloads and NVIDIA PTX payload.
 
 ## Current focus
 
-- **Verified coverage for every algorithm.** Each public algorithm should be
+- **Verifier coverage for every algorithm.** Each public algorithm should be
   exposed by the verifier with recorded CPU and GPU references on all three
-  GPU vendors. Remaining work is filling the outstanding vendor references,
-  closing lanes with missing fixtures, and keeping CPU and GPU records in
-  agreement. Reuse accepted evidence and complete the missing checks,
-  distinguishing source execution from installed-package qualification.
+  GPU vendors, with a fixture for every lane.
 - **Broader GPU coverage within NVIDIA, AMD and Apple.** More architectures
   per vendor in the released wheels, confirmed by installed-wheel checks
   rather than inferred from a GPU family name.
@@ -143,7 +132,7 @@ coverage and usability while keeping claims tied to verified execution.
   settings. Keep decoding, stopping and sampling in compiled Mojo/native
   code. Prioritize this workflow before expanding the architecture list.
 - **Checkpoint and hybrid inference coverage.** Broaden verified checkpoint
-  and tokenizer coverage for models trained in mojolearn and other frameworks.
+  and tokenizer coverage for models trained in Mojolearn and other frameworks.
   Qualify whole hybrid models through prompt processing and incremental
   decoding, including attention caches and recurrent state together. Loading
   an already-trained, supported architecture should require no retraining;

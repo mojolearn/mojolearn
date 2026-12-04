@@ -40,10 +40,8 @@ family and visible evidence for extra selections. Synthetic tests still
 require proven narrow helper/import paths. The original desired real-tree
 exclusions and duplicated numerical/generator bounds remain in three **strict expected-failure** tests named
 `test_pending_precision_*`, plus `test_shared_binding_paths_exclude_unrelated_lanes`; only their explicit
-exclusion failure is expected. (That fourth one passed for a day after 8188d819d only because the selector had
-lost the edge to the classical owner: `_mojolearn_tokenizer_host`'s `classical_native_call` became a stub that
-`load_host_module` aliases to `_mojolearn_runtime_classical_host`. `host_routes` follows
-`HOST_IMPORT_ALIASES` since 2026-10-24, and the exclusion is pending again.)
+exclusion failure is expected. (`_mojolearn_tokenizer_host`'s `classical_native_call` is a stub that
+`load_host_module` aliases to `_mojolearn_runtime_classical_host`; `host_routes` follows `HOST_IMPORT_ALIASES`.)
 
 Since 2026-10-24 an export is reached from a native body only through a call site (`_mojo_export_refs`: a
 whole-identifier string literal, an attribute name, or a call in code), never through a word in a comment,

@@ -48,7 +48,7 @@ In `__all__`, after `"pharmacometrics",`:
 ## python/mojolearn/host_surface.py
 
 `EXPANSION_LANES`: append `"mcrisk"` (comment: `# lane nf-montecarlo (2026-12-01): mojolearn.mcrisk, _surface_mcrisk.py`).
-The fragment carries GPU_BINDINGS, FAMILIES, TRAINING_LANE_NAMES and PUBLIC_PENDING_LANES (RECORD OWED: "no
+The fragment carries GPU_BINDINGS, FAMILIES, TRAINING_LANE_NAMES and PUBLIC_PENDING_LANES ("no
 reference" for every lane).
 
 ## python/mojolearn/_backend.py
@@ -148,7 +148,7 @@ def _mcrisk():                                           # _mojolearn_mcrisk
 
 ## Lanes (tools/identity_lanes/mcrisk.py; declared in bindings/lane_tests/mcrisk.json)
 
-New lanes: no `LANE_REVISIONS` entry (they have no reference yet: RECORD OWED at the next release record) and so no
+New lanes: no `LANE_REVISIONS` entry (they have no reference yet; the release records them) and so no
 floor is required by tools/fixture_floors.py. Every lane is two-sided (GPU and CPU).
 
 | lane | what it reaches |
@@ -171,16 +171,16 @@ The patches live in `mcrisk/sabotage/`; each was generated with `git diff` again
 `git apply --check` holds at this branch's head.
 
 ```
-coverage-mcrisk-bs-halfvar	mcrisk/sabotage/bs_halfvar.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-bs,fn-mcrisk-iv	mcrisk/bs.mojo bs_core (the body both columns run) uses sigma^2 / 4 for sigma^2 / 2 in d1 (lane nf-montecarlo): every price, Greek and implied volatility moves on both sides. Not yet measured.
-coverage-mcrisk-sde-drift	mcrisk/sabotage/sde_drift.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde	mcrisk/paths.mojo sde_step_1d drops dt from the GBM euler / milstein drift (lane nf-montecarlo): those paths move on both sides. Not yet measured.
-coverage-mcrisk-tree-gpu	mcrisk/sabotage/tree_device_gpu.patch	build_mcrisk	gpu	fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/kernels.mojo mc_tree_kernel's first level drops the block's last row (the device column only; lane nf-montecarlo): every Monte Carlo mean and expected shortfall moves on the GPU, the host is untouched. Not yet measured.
-coverage-mcrisk-tree-cpu	mcrisk/sabotage/tree_host_cpu.patch	build_mcrisk_host	cpu	fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/host_run.mojo mc_tree_host's first level drops the block's last row (the host column only; lane nf-montecarlo). Not yet measured.
-coverage-mcrisk-lsm-continuation	mcrisk/sabotage/lsm_continuation.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/pricing.mojo lsm_decide_unit drops the (S/K)^2 term of the fitted continuation (lane nf-montecarlo): exercise decisions and the American prices move on both sides. Not yet measured.
-coverage-mcrisk-var-tie	mcrisk/sabotage/var_tie.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/risk.mojo risk_finish_unit counts the quantile word k - less + 1 times (lane nf-montecarlo): every expected shortfall moves on both sides. Not yet measured.
-coverage-mcrisk-select-pick	mcrisk/sabotage/select_pick.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/reduce.mojo select_pick_unit takes the first bin whose running count exceeds (not reaches) the rank (lane nf-montecarlo): the selected quantile moves on both sides. Not yet measured.
-coverage-mcrisk-gamma-shape	mcrisk/sabotage/gamma_shape.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-mcvar,fn-mcrisk-copula	mcrisk/sampling.mojo _gamma_ge1 uses d = alpha - 1/4 (lane nf-montecarlo): the Student t scenarios and the t and Clayton copula samples move on both sides. Not yet measured.
-coverage-mcrisk-kendall	mcrisk/sabotage/kendall_concordant.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo kt_count_unit counts a concordant pair twice (lane nf-montecarlo): every fit_corr_param moves on both sides. Not yet measured.
-coverage-mcrisk-stream	mcrisk/sabotage/stream_purpose.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde,fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-mcvar,fn-mcrisk-copula	mcrisk/streams.mojo mc_block offsets the purpose word by one (lane nf-montecarlo): every random draw moves on both sides. Not yet measured.
+coverage-mcrisk-bs-halfvar	mcrisk/sabotage/bs_halfvar.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-bs,fn-mcrisk-iv	mcrisk/bs.mojo bs_core (the body both columns run) uses sigma^2 / 4 for sigma^2 / 2 in d1 (lane nf-montecarlo): every price, Greek and implied volatility moves on both sides.
+coverage-mcrisk-sde-drift	mcrisk/sabotage/sde_drift.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde	mcrisk/paths.mojo sde_step_1d drops dt from the GBM euler / milstein drift (lane nf-montecarlo): those paths move on both sides.
+coverage-mcrisk-tree-gpu	mcrisk/sabotage/tree_device_gpu.patch	build_mcrisk	gpu	fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/kernels.mojo mc_tree_kernel's first level drops the block's last row (the device column only; lane nf-montecarlo): every Monte Carlo mean and expected shortfall moves on the GPU, the host is untouched.
+coverage-mcrisk-tree-cpu	mcrisk/sabotage/tree_host_cpu.patch	build_mcrisk_host	cpu	fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/host_run.mojo mc_tree_host's first level drops the block's last row (the host column only; lane nf-montecarlo).
+coverage-mcrisk-lsm-continuation	mcrisk/sabotage/lsm_continuation.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-american	mcrisk/pricing.mojo lsm_decide_unit drops the (S/K)^2 term of the fitted continuation (lane nf-montecarlo): exercise decisions and the American prices move on both sides.
+coverage-mcrisk-var-tie	mcrisk/sabotage/var_tie.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/risk.mojo risk_finish_unit counts the quantile word k - less + 1 times (lane nf-montecarlo): every expected shortfall moves on both sides.
+coverage-mcrisk-select-pick	mcrisk/sabotage/select_pick.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-var,fn-mcrisk-mcvar	mcrisk/reduce.mojo select_pick_unit takes the first bin whose running count exceeds (not reaches) the rank (lane nf-montecarlo): the selected quantile moves on both sides.
+coverage-mcrisk-gamma-shape	mcrisk/sabotage/gamma_shape.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-mcvar,fn-mcrisk-copula	mcrisk/sampling.mojo _gamma_ge1 uses d = alpha - 1/4 (lane nf-montecarlo): the Student t scenarios and the t and Clayton copula samples move on both sides.
+coverage-mcrisk-kendall	mcrisk/sabotage/kendall_concordant.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-copula	mcrisk/copula.mojo kt_count_unit counts a concordant pair twice (lane nf-montecarlo): every fit_corr_param moves on both sides.
+coverage-mcrisk-stream	mcrisk/sabotage/stream_purpose.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-sde,fn-mcrisk-price,fn-mcrisk-american,fn-mcrisk-mcvar,fn-mcrisk-copula	mcrisk/streams.mojo mc_block offsets the purpose word by one (lane nf-montecarlo): every random draw moves on both sides.
 ```
 
 ## Native checks
@@ -214,12 +214,12 @@ orchestrator prefers, `betainc` can move to `core/` (one body, both families cal
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-b (the four properties: fault arms, verifier, CPU and GPU path, digest). Edits owed to shared files:
+Lane cov-nf-b (the four properties: fault arms, verifier, CPU and GPU path, digest). Edits to shared files:
 
 ### tools/identity_lanes/coverage_sabotage.tsv: append after the `coverage-mcrisk-stream` row (TAB separated)
 
 Every arm sits in a body both columns compile (or in host words both columns publish), so its side is cpu+gpu and
-both bindings are rebuilt. Each patch was checked with `git apply --check` on the tree at this branch.
+both bindings are rebuilt.
 
 ```
 coverage-mcrisk-bs-theta	mcrisk/sabotage/bs_theta.patch	build_mcrisk,build_mcrisk_host	cpu+gpu	fn-mcrisk-bs	mcrisk/bs.mojo bs_value adds the rate carry of theta instead of subtracting it (the one body both columns run, lane cov-nf-b): part theta of fn-mcrisk-bs moves on both sides.

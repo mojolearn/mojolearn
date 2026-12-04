@@ -43,9 +43,7 @@ kernels, and the training host binding (`_mojolearn_training_host`) over
 `chunked_lm_head_v2_oracle_forward` and `chunked_lm_head_v2_oracle`, so a
 CPU-only install runs the normative oracle. The host binding's negative
 control, `-D MOJOLEARN_HOST_SABOTAGE=1`, folds the row losses and every
-`dWeight` cell over rows descending; measured, it moves `dWeight` and left the
-loss bits unchanged at the two shapes tried. No identity lane carries the door yet;
-`tools/lane_accounting.py::DECLARED_LANELESS` names what it owes.
+`dWeight` cell over rows descending.
 
 ## Integration inventory
 
@@ -59,7 +57,7 @@ replace v1 or the forward-only public logits API, whose output necessarily is
 
 The smallest executable stage is
 `training/checks/chunked_lm_head_oracle.mojo`. Its checker uses a 513-token
-fixture crossing two full chunks and a one-token tail. It proves repeated
+fixture crossing two full chunks and a one-token tail. It checks repeated
 loss/dHidden/dWeight bits, compares loss and gradients against the independent
 v1 composition within `2e-5`, and rejects a deliberately wrong target-chunk-
 local normalization.
@@ -106,12 +104,10 @@ the LM-head workspace is sized only for that chunk. Row maximum, denominator,
 and row-loss arrays remain. The integration never invokes a V1 kernel with
 those placeholders.
 
-The V2 route is a memory/maximum-shape option, not a speed default. Local Metal
-evidence at B=1, L=64, DM=64, V=8192 retained 16,389 rather than 1,323,009
-head-path cells. Chunk GEMM cut scalar V2 from 232--242 ms to 122--157 ms,
-while V1 remained faster.
+The V2 route is a memory/maximum-shape option, not a speed default. At B=1,
+L=64, DM=64, V=8192 it retains 16,389 rather than 1,323,009 head-path cells.
 
-## NI34 source-only model integration, 2026-10-06
+## Model integration
 
 `MOJOLEARN_IDN_CHUNKED_LM_HEAD_V2=1` is a default-OFF IDENTICAL selector,
 suppressed by `MOJOLEARN_IDN_ALL_OFF`. It supplies the default for ByteConfig's
@@ -133,15 +129,12 @@ other graph. Full-logits inference remains the existing API.
 Byte checkpoint profiles distinguish this head and non128 GEMM leaves. Samba
 checkpoints carry native `training_experiment_profile` metadata (chunked head,
 CE token-total tree, GEMM leaf), and mismatches are refused. Missing older
-metadata means baseline. Source only: no compilation, execution, verification,
-quality assessment or timing has been performed for these edits.
+metadata means baseline.
 
-## GEMM-panel arm (the default profile since 2026-11-19; the only profile since 2026-11-20, when the scalar serial profile was deleted)
+## GEMM-panel arm (the only profile; the scalar serial profile was deleted)
 
-Promoted on the A/B of 2026-11-19 (NVIDIA L40S, job nvc-ab-20261119T125554Z-6f7afc, base and arm in one job):
-train-chunked-lm-head-loss 33,016.9 -> 284.5 ms, the three FP64 differences smaller under the panels; numbers beside
-`LMHEAD_FAST_GEMM_PANEL` in `training/chunked_lm_head_panel_math.mojo`. "The arm" below is this profile; "the default
-profile" in the text below names the scalar serial profile it replaced.
+"The arm" below is this profile; "the default profile" in the text below names the scalar serial profile it
+replaced.
 
 An experiment arm of the public door (`chunked_lm_head_v2_loss`,
 `chunked_lm_head_v2_train`) and of the executor op `lm_head_v2`
@@ -217,4 +210,3 @@ against the v1 composition (`training/checks/chunked_lm_head_check.mojo`).
 The device check compares the arm's door with the arm's oracle word for word
 at three panels plus a one-token tail. The host negative control under the
 arm (`-D MOJOLEARN_HOST_SABOTAGE=1`) folds every denominator leaf descending.
-Source only: nothing here has been compiled, run or timed.

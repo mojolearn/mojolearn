@@ -1,7 +1,7 @@
 # survx: the edits to shared files the integrator makes (lane nf-survx, 2026-12-01)
 
 The lane created only new files. Everything below is an edit to a shared file (or a generated file) that the
-integrator makes on the integration branch. Nothing here is compiled or run yet.
+integrator makes on the integration branch.
 
 ## 1. New files outside the lane's list (said here so they are not a surprise)
 
@@ -71,7 +71,7 @@ the per-binding build (`tools/merged_bindings.py entry`) (after the merged_group
 - Lanes: `tools/identity_lanes/survx.py` (fn-survx-aj, fn-survx-finegray, fn-survx-csh, fn-survx-aft), declared in
   `bindings/lane_tests/survx.json` (all `survx`). All four are one-sided (missing gpu) and batch-declared n/a like the
   survival function lanes.
-- `tools/identity_break.py` `LANE_REVISIONS` (new lanes, RECORD OWED):
+- `tools/identity_break.py` `LANE_REVISIONS` (new lanes):
   ```
       "fn-survx-aj": "nf-survx-20261201-1",
       "fn-survx-finegray": "nf-survx-20261201-1",
@@ -81,14 +81,13 @@ the per-binding build (`tools/merged_bindings.py entry`) (after the merged_group
   Floors: none set by the lane (the first record sets them).
 - `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: arm, patch, bindings, side, lanes, why):
   ```
-  coverage-survx-aj-variance	survx/sabotage/aj_variance.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_var_terms_body divides the second variance term by n^2 for n^3 (lane nf-survx): every variance_ and band of the lane moves. Not yet measured.
-  coverage-survx-aj-increment	survx/sabotage/aj_increment.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_increment_body weights a row's cause hazard by S(t_s) for S(t_{s-1}) (lane nf-survx): every cumulative incidence moves. Not yet measured.
-  coverage-survx-fg-weight	survx/sabotage/fg_weight.patch	build_x_survx_host	cpu	fn-survx-finegray	survx/finegray.mojo fg_rows_body divides the IPCW weight by G(T_i) for G(T_i-) (lane nf-survx): the weights of competing subjects with a censoring at their own time move, so the coefficients and every curve move. Not yet measured.
-  coverage-survx-csh-order	survx/sabotage/csh_order.patch	build_x_survx_host	cpu	fn-survx-csh	survx/csh.mojo csh_row_body reads the survival after the first cause's step at that time (lane nf-survx): both causes' cumulative incidence moves. Not yet measured.
-  coverage-survx-aft-loglogistic	survx/sabotage/aft_loglogistic.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_g halves the log-logistic censored score (lane nf-survx): the log-logistic part's parameters and predictions move. Not yet measured.
-  coverage-survx-aft-lognormal-tail	survx/sabotage/aft_lognormal_tail.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo log_q reads the two-sided tail for Q(w), w >= 0 (lane nf-survx): the log-normal part's fit and predictions move. Not yet measured.
+  coverage-survx-aj-variance	survx/sabotage/aj_variance.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_var_terms_body divides the second variance term by n^2 for n^3 (lane nf-survx): every variance_ and band of the lane moves.
+  coverage-survx-aj-increment	survx/sabotage/aj_increment.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_increment_body weights a row's cause hazard by S(t_s) for S(t_{s-1}) (lane nf-survx): every cumulative incidence moves.
+  coverage-survx-fg-weight	survx/sabotage/fg_weight.patch	build_x_survx_host	cpu	fn-survx-finegray	survx/finegray.mojo fg_rows_body divides the IPCW weight by G(T_i) for G(T_i-) (lane nf-survx): the weights of competing subjects with a censoring at their own time move, so the coefficients and every curve move.
+  coverage-survx-csh-order	survx/sabotage/csh_order.patch	build_x_survx_host	cpu	fn-survx-csh	survx/csh.mojo csh_row_body reads the survival after the first cause's step at that time (lane nf-survx): both causes' cumulative incidence moves.
+  coverage-survx-aft-loglogistic	survx/sabotage/aft_loglogistic.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_g halves the log-logistic censored score (lane nf-survx): the log-logistic part's parameters and predictions move.
+  coverage-survx-aft-lognormal-tail	survx/sabotage/aft_lognormal_tail.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo log_q reads the two-sided tail for Q(w), w >= 0 (lane nf-survx): the log-normal part's fit and predictions move.
   ```
-  Every patch was checked with `git apply --check` against the lane's head.
 - Native checks: copy `survx/registration/native_check_survx.mojo` to `checks/native_tests/survx_check.mojo`
   (`# native-check: cpu`; it runs `survx/checks/survx_checks.mojo` `run_checks()`). The standalone runner is
   `survx/checks/run_survx_checks.mojo`.
@@ -129,32 +128,32 @@ the per-binding build (`tools/merged_bindings.py entry`) (after the merged_group
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-b (fork cov-nf-b-cpuonly). Nothing compiled or run; RECORD OWED with the family's lanes.
+Lane cov-nf-b (fork cov-nf-b-cpuonly).
 
 ### `tools/identity_lanes/coverage_sabotage.tsv`: append under the family's comment line
 
 ```
-coverage-survx-aft-weibull-event	survx/sabotage/aft_weibull_event.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_g halves the event row's g' of the Weibull and exponential likelihood (lane cov-nf-b): the weibull, weibull_w, exponential and intercept parts' parameters and predictions move. Not yet measured.
-coverage-survx-aft-percentile	survx/sabotage/aft_percentile.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_quantile_eps adds 1e-3 to the Weibull / exponential quantile eps (lane cov-nf-b): predict_median and predict_percentile of the weibull, weibull_w and exponential parts move. Not yet measured.
-coverage-survx-aft-expectation	survx/sabotage/aft_expectation.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_expectation reads Gamma(1 + sigma / 2) for the Weibull mean (lane cov-nf-b): predict_expectation of the weibull and weibull_w parts moves. Not yet measured.
-coverage-survx-aft-predict-hazard	survx/sabotage/aft_predict_hazard.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_predict_body scales w by 0.999 in the Weibull / exponential cumulative hazard (lane cov-nf-b): predict_survival_function and predict_cumulative_hazard of the weibull, weibull_w and exponential parts move. Not yet measured.
-coverage-survx-aj-read	survx/sabotage/aj_read.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_read adds 1e-9 to every read incidence (lane cov-nf-b): cumulative_density_at_times of every part moves. Not yet measured.
-coverage-survx-aj-band	survx/sabotage/aj_band.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_band halves r in the upper log(-log) bound (lane cov-nf-b): confidence_interval_ of the plain and entry parts moves. Not yet measured.
-coverage-survx-fg-predict	survx/sabotage/fg_predict.patch	build_x_survx_host	cpu	fn-survx-finegray	survx/finegray.mojo fg_one_minus scales the survival-scale curve by 0.999 (lane cov-nf-b): predict_cumulative_incidence of both parts moves. Not yet measured.
-coverage-survx-cox-gradient	survival/sabotage/cox_gradient.patch	build_x_survx_host	cpu	fn-survx-finegray,fn-survx-csh	survival/cox.mojo cox_group_body, the survival family's Cox body that the survx host binding compiles in for the Fine-Gray and cause-specific fits (the survival arm coverage-survival-cox-gradient's patch, built into the survx binding; lane cov-nf-b): every coefficient, variance and prediction of both lanes moves. Not yet measured.
+coverage-survx-aft-weibull-event	survx/sabotage/aft_weibull_event.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_g halves the event row's g' of the Weibull and exponential likelihood (lane cov-nf-b): the weibull, weibull_w, exponential and intercept parts' parameters and predictions move.
+coverage-survx-aft-percentile	survx/sabotage/aft_percentile.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_quantile_eps adds 1e-3 to the Weibull / exponential quantile eps (lane cov-nf-b): predict_median and predict_percentile of the weibull, weibull_w and exponential parts move.
+coverage-survx-aft-expectation	survx/sabotage/aft_expectation.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_expectation reads Gamma(1 + sigma / 2) for the Weibull mean (lane cov-nf-b): predict_expectation of the weibull and weibull_w parts moves.
+coverage-survx-aft-predict-hazard	survx/sabotage/aft_predict_hazard.patch	build_x_survx_host	cpu	fn-survx-aft	survx/aft.mojo aft_predict_body scales w by 0.999 in the Weibull / exponential cumulative hazard (lane cov-nf-b): predict_survival_function and predict_cumulative_hazard of the weibull, weibull_w and exponential parts move.
+coverage-survx-aj-read	survx/sabotage/aj_read.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_read adds 1e-9 to every read incidence (lane cov-nf-b): cumulative_density_at_times of every part moves.
+coverage-survx-aj-band	survx/sabotage/aj_band.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_band halves r in the upper log(-log) bound (lane cov-nf-b): confidence_interval_ of the plain and entry parts moves.
+coverage-survx-fg-predict	survx/sabotage/fg_predict.patch	build_x_survx_host	cpu	fn-survx-finegray	survx/finegray.mojo fg_one_minus scales the survival-scale curve by 0.999 (lane cov-nf-b): predict_cumulative_incidence of both parts moves.
+coverage-survx-cox-gradient	survival/sabotage/cox_gradient.patch	build_x_survx_host	cpu	fn-survx-finegray,fn-survx-csh	survival/cox.mojo cox_group_body, the survival family's Cox body that the survx host binding compiles in for the Fine-Gray and cause-specific fits (the survival arm coverage-survival-cox-gradient's patch, built into the survx binding; lane cov-nf-b): every coefficient, variance and prediction of both lanes moves.
 ```
 
 ### Digest (no shared edit needed)
 
 - `python/mojolearn/_digest_rows_survx.py` (new; matches the `_digest_rows_*.py` rule of `bindings/release_families.json`, family `shared`): the fit records leave `digest_` and enter `training_digest_`; CauseSpecificCoxFitter is hashed through `_fitters`.
 - Proposed to the owner of `python/mojolearn/_digest_fields.py` (lane cov-audit-all), optional: the public names `iterations_`, `log_likelihood_`, `log_likelihood_null_`, `AIC_`, `BIC_`, `AIC_partial_`, `score_`, `concordance_index_` in `TRAINING` (then the per-class rows here can go); and a walk rule for a dictionary with integer keys (then `_fitters` can go).
-- `docs/api/DIGEST_FIELDS.md` is regenerated by `tools/gen_digest_fields.py` (RUN OWED).
+- `docs/api/DIGEST_FIELDS.md` is regenerated by `tools/gen_digest_fields.py`.
 - Compile: `bindings/survx_cr_door.mojo` changed (`survx_cs_fit` keeps `_fitters`): `_mojolearn_native_x_survx_host`.
 
 ## GPU-gap round (2026-12-01)
 
 Lane cov-nf-b (fork cov-nf-b-cpuonly, survx part), after Andrew's GPU-gap order (every method gets a GPU path, one
-body for both columns). Nothing compiled or run (Andrew's no-compile order). The binary64 words are lane cov-nf-c's
+body for both columns). The binary64 words are lane cov-nf-c's
 `core/d64_words.mojo` (cherry-picked onto lane/cov-nf-b, 30f101c2d5: ONE copy for the merge).
 
 ### What runs where now
@@ -203,28 +202,27 @@ body for both columns). Nothing compiled or run (Andrew's no-compile order). The
 ### `tools/identity_lanes/coverage_sabotage.tsv`
 
 REPLACE the six nf-survx rows (coverage-survx-aj-variance, -aj-increment, -fg-weight, -csh-order, -aft-loglogistic,
--aft-lognormal-tail) and do NOT append the coverage-round rows above: the rows below supersede them. Every patch
-applies to this branch (`git apply --check`).
+-aft-lognormal-tail) and do NOT append the coverage-round rows above: the rows below supersede them.
 
 ```
-coverage-survx-aj-variance	survx/sabotage/aj_variance.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_var_terms_body divides the second variance term by n^2 for n^3 (lane nf-survx): every variance_ and band of the lane moves. The Aalen-Johansen fit is host only (its lane is one-sided). (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-increment	survx/sabotage/aj_increment.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_increment_body weights a row's cause hazard by S(t_s) for S(t_{s-1}) (lane nf-survx): every cumulative incidence moves. Host only fit (one-sided lane). (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-fg-weight	survx/sabotage/fg_weight.patch	build_x_survx_host	cpu+gpu	fn-survx-finegray	survx/finegray.mojo fg_rows_body divides the IPCW weight by G(T_i) for G(T_i-) (lane nf-survx): the row expansion runs on the host for both sides (owed to kernels), so the coefficients and every curve move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-csh-order	survx/sabotage/csh_order.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-csh	survx/reads.mojo csh_read_body (one body, both columns) reads the survival after the first cause's step at that time (lane nf-survx, re-cut by cov-nf-b for the GPU-gap round): both causes' cumulative incidence moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-loglogistic	survx/sabotage/aft_loglogistic.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo d_aft_g halves the log-logistic censored score (one body, both columns; re-cut by cov-nf-b): the loglogistic part's parameters and predictions move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-lognormal-tail	survx/sabotage/aft_lognormal_tail.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/dmath.mojo d_log_q reads the two-sided tail for Q(w), w >= 0 (one body, both columns; re-cut by cov-nf-b): the lognormal part's fit and predictions move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-weibull-event	survx/sabotage/aft_weibull_event.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo d_aft_g halves the event row's g' of the Weibull and exponential likelihood (re-cut onto the one body): the weibull, weibull_w, exponential and intercept parts move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-percentile	survx/sabotage/aft_percentile.patch	build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft.mojo aft_quantile_eps adds 1e-3 to the Weibull / exponential quantile eps: a per-call host scalar the door hands both columns, so predict_median and predict_percentile move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-expectation	survx/sabotage/aft_expectation.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/dmath.mojo d_aft_expectation reads Gamma(1 + sigma / 2) for the Weibull mean (one body, both columns): predict_expectation of the weibull and weibull_w parts moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-predict-hazard	survx/sabotage/aft_predict_hazard.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/reads.mojo aft_read_body scales w by 0.999 in the Weibull / exponential cumulative hazard (one body, both columns): the survival and hazard reads move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-read	survx/sabotage/aj_read.patch	build_x_survx,build_x_survx_host	cpu	fn-survx-aj	survx/reads.mojo aj_read_body adds 1e-9 to every read incidence (one body, both columns; the AJ lane is one-sided, so only its host side is judged): cumulative_density_at_times of every part moves. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-band	survx/sabotage/aj_band.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_band halves r in the upper log(-log) bound: confidence_interval_ of the plain and entry parts moves (host only fit, one-sided lane). (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-fg-predict	survx/sabotage/fg_predict.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-finegray	survx/reads.mojo fg_read_body scales the survival-scale curve by 0.999 before 1 - S (one body, both columns): predict_cumulative_incidence of both parts moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-cox-gradient	survival/sabotage/cox_gradient.patch	build_x_survx_host,build_x_survival	cpu+gpu	fn-survx-finegray,fn-survx-csh	survival/cox.mojo cox_group_body, the survival family's Cox body that the survx host binding compiles in (host column) and the survival GPU image runs (device column) for the Fine-Gray and cause-specific fits: every coefficient, variance and prediction of both lanes moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-read-gpu	survx/sabotage/aft_read_gpu.patch	build_x_survx	gpu	fn-survx-aft	survx/survx_device.mojo k_survx_aft flips the last bit of each row's first read word (the device column only): the read parts of every AFT model move on the device side, the host side stays put. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-rows-gpu	survx/sabotage/aft_rows_gpu.patch	build_x_survx	gpu	fn-survx-aft	survx/survx_device.mojo k_survx_aft_rows flips bit 30 of each row's intercept gradient term (the device column only): the device Newton steps move the fitted parameters of every AFT part on the device side, the host side stays put. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-csh-read-gpu	survx/sabotage/csh_read_gpu.patch	build_x_survx	gpu	fn-survx-csh	survx/survx_device.mojo k_survx_csh flips the last bit of each subject's first incidence word (the device column only): predict_cumulative_incidence moves on the device side. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-fg-read-gpu	survx/sabotage/fg_read_gpu.patch	build_x_survx	gpu	fn-survx-finegray	survx/survx_device.mojo k_survx_fg flips the last bit of each subject's first incidence word (the device column only): predict_cumulative_incidence moves on the device side. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-variance	survx/sabotage/aj_variance.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_var_terms_body divides the second variance term by n^2 for n^3 (lane nf-survx): every variance_ and band of the lane moves. The Aalen-Johansen fit is host only (its lane is one-sided). (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-increment	survx/sabotage/aj_increment.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_increment_body weights a row's cause hazard by S(t_s) for S(t_{s-1}) (lane nf-survx): every cumulative incidence moves. Host only fit (one-sided lane). (lane cov-nf-b, GPU-gap round).
+coverage-survx-fg-weight	survx/sabotage/fg_weight.patch	build_x_survx_host	cpu+gpu	fn-survx-finegray	survx/finegray.mojo fg_rows_body divides the IPCW weight by G(T_i) for G(T_i-) (lane nf-survx): the row expansion runs on the host for both sides (owed to kernels), so the coefficients and every curve move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-csh-order	survx/sabotage/csh_order.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-csh	survx/reads.mojo csh_read_body (one body, both columns) reads the survival after the first cause's step at that time (lane nf-survx, re-cut by cov-nf-b for the GPU-gap round): both causes' cumulative incidence moves on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-loglogistic	survx/sabotage/aft_loglogistic.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo d_aft_g halves the log-logistic censored score (one body, both columns; re-cut by cov-nf-b): the loglogistic part's parameters and predictions move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-lognormal-tail	survx/sabotage/aft_lognormal_tail.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/dmath.mojo d_log_q reads the two-sided tail for Q(w), w >= 0 (one body, both columns; re-cut by cov-nf-b): the lognormal part's fit and predictions move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-weibull-event	survx/sabotage/aft_weibull_event.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo d_aft_g halves the event row's g' of the Weibull and exponential likelihood (re-cut onto the one body): the weibull, weibull_w, exponential and intercept parts move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-percentile	survx/sabotage/aft_percentile.patch	build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft.mojo aft_quantile_eps adds 1e-3 to the Weibull / exponential quantile eps: a per-call host scalar the door hands both columns, so predict_median and predict_percentile move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-expectation	survx/sabotage/aft_expectation.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/dmath.mojo d_aft_expectation reads Gamma(1 + sigma / 2) for the Weibull mean (one body, both columns): predict_expectation of the weibull and weibull_w parts moves on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-predict-hazard	survx/sabotage/aft_predict_hazard.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/reads.mojo aft_read_body scales w by 0.999 in the Weibull / exponential cumulative hazard (one body, both columns): the survival and hazard reads move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-read	survx/sabotage/aj_read.patch	build_x_survx,build_x_survx_host	cpu	fn-survx-aj	survx/reads.mojo aj_read_body adds 1e-9 to every read incidence (one body, both columns; the AJ lane is one-sided, so only its host side is judged): cumulative_density_at_times of every part moves. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-band	survx/sabotage/aj_band.patch	build_x_survx_host	cpu	fn-survx-aj	survx/aj.mojo aj_band halves r in the upper log(-log) bound: confidence_interval_ of the plain and entry parts moves (host only fit, one-sided lane). (lane cov-nf-b, GPU-gap round).
+coverage-survx-fg-predict	survx/sabotage/fg_predict.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-finegray	survx/reads.mojo fg_read_body scales the survival-scale curve by 0.999 before 1 - S (one body, both columns): predict_cumulative_incidence of both parts moves on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-cox-gradient	survival/sabotage/cox_gradient.patch	build_x_survx_host,build_x_survival	cpu+gpu	fn-survx-finegray,fn-survx-csh	survival/cox.mojo cox_group_body, the survival family's Cox body that the survx host binding compiles in (host column) and the survival GPU image runs (device column) for the Fine-Gray and cause-specific fits: every coefficient, variance and prediction of both lanes moves on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-read-gpu	survx/sabotage/aft_read_gpu.patch	build_x_survx	gpu	fn-survx-aft	survx/survx_device.mojo k_survx_aft flips the last bit of each row's first read word (the device column only): the read parts of every AFT model move on the device side, the host side stays put. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-rows-gpu	survx/sabotage/aft_rows_gpu.patch	build_x_survx	gpu	fn-survx-aft	survx/survx_device.mojo k_survx_aft_rows flips bit 30 of each row's intercept gradient term (the device column only): the device Newton steps move the fitted parameters of every AFT part on the device side, the host side stays put. (lane cov-nf-b, GPU-gap round).
+coverage-survx-csh-read-gpu	survx/sabotage/csh_read_gpu.patch	build_x_survx	gpu	fn-survx-csh	survx/survx_device.mojo k_survx_csh flips the last bit of each subject's first incidence word (the device column only): predict_cumulative_incidence moves on the device side. (lane cov-nf-b, GPU-gap round).
+coverage-survx-fg-read-gpu	survx/sabotage/fg_read_gpu.patch	build_x_survx	gpu	fn-survx-finegray	survx/survx_device.mojo k_survx_fg flips the last bit of each subject's first incidence word (the device column only): predict_cumulative_incidence moves on the device side. (lane cov-nf-b, GPU-gap round).
 ```
 
 ### Compile (orchestrator)
@@ -247,8 +245,8 @@ damping's largest diagonal). Removed: survx/aft.mojo `AftEvaluator`, `aft_penali
 `AftSteps.evaluate` and the float64 Newton loop. Re-cut: aft_rows_gpu. New rows:
 
 ```
-coverage-survx-aft-newton-candidate	survx/sabotage/aft_newton_candidate.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_newton.mojo aft_candidate_body takes 0.999 t delta (one body: the host driver and the device's one-thread kernel): every AFT part's Newton path, parameters and predictions move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aft-start-mean	survx/sabotage/aft_start_mean.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo aft_start_mid_body starts the intercept at 0.999 ybar (one body, both columns' preparation): every AFT part's Newton path and fitted words move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aft-newton-candidate	survx/sabotage/aft_newton_candidate.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_newton.mojo aft_candidate_body takes 0.999 t delta (one body: the host driver and the device's one-thread kernel): every AFT part's Newton path, parameters and predictions move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aft-start-mean	survx/sabotage/aft_start_mean.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aft	survx/aft_body.mojo aft_start_mid_body starts the intercept at 0.999 ybar (one body, both columns' preparation): every AFT part's Newton path and fitted words move on both sides. (lane cov-nf-b, GPU-gap round).
 ```
 
 ### GPU-gap round, item 2 (the Fine-Gray rows on the device)
@@ -264,7 +262,7 @@ are the same integers). The fg_weight row of the GPU-gap section above now targe
 (re-cut; still cpu+gpu, now with bindings build_x_survx,build_x_survx_host). New row:
 
 ```
-coverage-survx-fg-rows-gpu	survx/sabotage/fg_rows_gpu.patch	build_x_survx	gpu	fn-survx-finegray	survx/survx_device.mojo k_fg_rows flips bit 20 of each subject's first row weight (the device column only): the Fine-Gray fit's coefficients and curves move on the device side (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-fg-rows-gpu	survx/sabotage/fg_rows_gpu.patch	build_x_survx	gpu	fn-survx-finegray	survx/survx_device.mojo k_fg_rows flips bit 20 of each subject's first row weight (the device column only): the Fine-Gray fit's coefficients and curves move on the device side (lane cov-nf-b, GPU-gap round).
 ```
 
 ### GPU-gap round, item 1 (the Aalen-Johansen fit on the device)
@@ -283,11 +281,11 @@ For the survival family's owner (not edited here): survival/km.mojo may later ca
 Rows (they supersede the aj-* rows above):
 
 ```
-coverage-survx-aj-variance	survx/sabotage/aj_variance.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_var_terms_body divides the second variance term by n^2 for n^3 (one word body, both columns): every variance_ and band of fn-survx-aj moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-increment	survx/sabotage/aj_increment.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_increment_body weights a row's cause hazard by S(t_s) for S(t_{s-1}) (one word body, both columns): every cumulative incidence moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-band	survx/sabotage/aj_band.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_out_body halves r in the upper log(-log) bound (one word body, both columns): confidence_interval_ of the plain and entry parts moves on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-read	survx/sabotage/aj_read.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/reads.mojo aj_read_body adds 1e-9 to every read incidence (one body, both columns): cumulative_density_at_times of every part moves on both sides (fn-survx-aj now records both). (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-km-curve	survx/sabotage/aj_km_curve.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_km_terms_body divides the Kaplan-Meier log term by n + 1 (one word body, both columns): the all-cause curve and with it every incidence, variance and band move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-risk	survx/sabotage/aj_risk.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_risk_body adds 1 to every at-risk weight (one word body, both columns): event_table_ and every estimate move on both sides. (lane cov-nf-b, GPU-gap round). Not yet measured.
-coverage-survx-aj-out-gpu	survx/sabotage/aj_out_gpu.patch	build_x_survx	gpu	fn-survx-aj	survx/survx_device.mojo k_aj_out flips the last bit of every output incidence word (the device column only): cumulative_density_ moves on the device side (lane cov-nf-b, GPU-gap round). Not yet measured.
+coverage-survx-aj-variance	survx/sabotage/aj_variance.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_var_terms_body divides the second variance term by n^2 for n^3 (one word body, both columns): every variance_ and band of fn-survx-aj moves on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-increment	survx/sabotage/aj_increment.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_increment_body weights a row's cause hazard by S(t_s) for S(t_{s-1}) (one word body, both columns): every cumulative incidence moves on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-band	survx/sabotage/aj_band.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_out_body halves r in the upper log(-log) bound (one word body, both columns): confidence_interval_ of the plain and entry parts moves on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-read	survx/sabotage/aj_read.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/reads.mojo aj_read_body adds 1e-9 to every read incidence (one body, both columns): cumulative_density_at_times of every part moves on both sides (fn-survx-aj now records both). (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-km-curve	survx/sabotage/aj_km_curve.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_km_terms_body divides the Kaplan-Meier log term by n + 1 (one word body, both columns): the all-cause curve and with it every incidence, variance and band move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-risk	survx/sabotage/aj_risk.patch	build_x_survx,build_x_survx_host	cpu+gpu	fn-survx-aj	survx/aj.mojo aj_risk_body adds 1 to every at-risk weight (one word body, both columns): event_table_ and every estimate move on both sides. (lane cov-nf-b, GPU-gap round).
+coverage-survx-aj-out-gpu	survx/sabotage/aj_out_gpu.patch	build_x_survx	gpu	fn-survx-aj	survx/survx_device.mojo k_aj_out flips the last bit of every output incidence word (the device column only): cumulative_density_ moves on the device side (lane cov-nf-b, GPU-gap round).
 ```

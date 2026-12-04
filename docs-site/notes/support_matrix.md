@@ -25,7 +25,7 @@ PTX. AMD GPUs require an exact architecture match.
 
 CPython 3.10, 3.11, 3.12, 3.13 and 3.14, on both platforms.
 
-## Verified devices
+## Supported devices
 
 | Vendor | Device | Architecture | Backend |
 |---|---|---|---|
@@ -38,7 +38,7 @@ CPython 3.10, 3.11, 3.12, 3.13 and 3.14, on both platforms.
 | CPU | Apple silicon (macOS) | arm64 | CPU bindings |
 
 Other GPUs of a carried architecture (for example the L40, L4 and RTX 6000 Ada on `sm_89`) load the
-same code. Use [`verify`](../user_guide/verify.md) to check them.
+same code. [`verify`](../user_guide/verify.md) checks an install on any of them.
 
 ## Numeric modes
 
@@ -60,9 +60,7 @@ otherwise, and saved models predict on the CPU. Every CPU binding is checked bit
 recorded GPU results. See [Devices and the CPU](../user_guide/devices.md) and
 [Saving and loading models](../user_guide/saving_models.md).
 
-## What counts as verified
+## Checking an install
 
-A cross-vendor result is accepted only when the same source, input bytes and numeric profile ran on
-each vendor, each run recorded its device and toolchain, the raw-bit hashes agree, and refused
-configurations are reported as refusals rather than passes. `python -m mojolearn verify` checks your installed package against the shipped reference
-results.
+`python -m mojolearn verify` checks your installed package against the shipped reference results. See
+[Verify](../user_guide/verify.md).

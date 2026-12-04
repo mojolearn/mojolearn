@@ -8,7 +8,7 @@ state, not trainable estimator or complete language-model APIs.
 
 | family | forward | decode/continuation | Python binding | backward |
 |---|---|---|---|---|
-| Mamba 1 | implemented | implemented | implemented | complete whole-pass validation for public gradients |
+| Mamba 1 | implemented | implemented | implemented | public gradients, whole pass |
 | Mamba 2 | implemented | implemented | implemented | all ten public prefill leaves; explicit incoming-state gradient; decode/window backward unsupported |
 | Mamba 3 | implemented | implemented | implemented | all ten public prefill leaves; decode/window backward unsupported |
 
@@ -31,12 +31,12 @@ tools/with_identical_mode.sh pixi run check-mamba2-block
 tools/with_identical_mode.sh pixi run check-mamba3-block
 ```
 
-## Contracts and evidence
+## Contracts
 
 - [Mamba 1 contract](IDENTICAL_MAMBA_CONTRACT.md)
 - [Mamba 2 contract](IDENTICAL_MAMBA2_CONTRACT.md)
 - [Mamba 3 contract](IDENTICAL_MAMBA3_CONTRACT.md)
-- [Corpus format and cross-check](corpus/README.md)
+- [Corpus format and cross-check](../checks/native_tests/fixtures/mamba/README.md)
 
 The contracts define the profile; executable checks are the status source.
 
@@ -64,12 +64,10 @@ pixi run -e skgpu mamba-grad-m3
 For an accelerator run, invoke the script through `pixi run -e skgpu python`
 and add `--device cuda`. The same spelling selects a ROCm device in a ROCm
 PyTorch build; the manifest records CUDA versus HIP. These are tolerance
-references. IDENTICAL validation is bitwise and separate. The Mamba-1 host
-backward oracle (`checks/mamba_backward_oracle.mojo`) did NOT match the device
-VJP until 2026-09-15: three of its readings were ones the plan had rejected
-(B7's fused silu', B18's two folds, T1's stored seed); since the fix
-`checks/mamba_backward_host_oracle_check.mojo` holds it to the device pass bit
-for bit on all 16 corpus cases, on the host. Mamba 2 and Mamba 3 have no host
+references. IDENTICAL validation is bitwise and separate.
+`checks/mamba_backward_host_oracle_check.mojo` compares the Mamba-1 host
+backward oracle (`checks/mamba_backward_oracle.mojo`) with the device pass bit
+for bit on the 16 corpus cases, on the host. Mamba 2 and Mamba 3 have no host
 backward oracle; their CPU backward is the device pass itself, compiled for
 the host column (`core/host_column.mojo`: every launch a host loop over the
 kernel's `_cell` body), and the CPU identity gate diffs it
@@ -133,41 +131,12 @@ comparison requires every semantic gate to be GREEN before comparing native
 bytes and provenance. Cross-device identity is established only when actual
 captures from the named hardware agree.
 
-**Mamba3 correction:** the L65 investigation found a missing
-`scale -> gamma -> dt/sigma` chain-rule contribution shared by the native
-backward join and its staged float32 reference. The historical Mamba3
-correctness claim below is superseded; byte equality alone did not catch it.
-At `eebd7c92`, corrected AMD and NVIDIA runs pass all five baseline gates and
-match all 54 native gradient tensors. Every public Mamba3 leaf additionally
-passes the independently differentiated whole float64 forward at unchanged
-tolerances. See the [corrected record](../bench/results/resume/2026-09-05-next-certification/corrected-backward-cross-device.json).
-Corrected Apple and installed-wheel qualification remain pending.
+Every public Mamba3 leaf is also checked against the independently
+differentiated whole float64 forward at unchanged tolerances; byte equality
+between devices alone does not establish a correct gradient.
 
-The separate `long-sequence-v1` profile adds Mamba1 L64 and Mamba3 L65.
-At `eebd7c92`, Mamba1 passed on both GPUs and all 21 public tensors matched,
-but 13 direct intermediate comparisons kept the full profile RED. Source
-`395d9421` now passes both complete profiles on AMD MI325X and NVIDIA RTX
-4090 under an explicit compositional arithmetic contract.
-All 54 baseline and 21 long-profile gradient tensors match by bits; the
-Mamba3 L65 diagnostic comparison additionally matches all 86 gradient tensors
-and nine forward operands. See the
-[retained record](../bench/results/resume/2026-09-06-ordered-mamba-knn/README.md). Every public gradient still requires the
-independent whole-forward float64 check. All 76 diagnostics remain required,
+The separate `long-sequence-v1` profile adds Mamba1 L64 and Mamba3 L65 under
+an explicit compositional arithmetic contract. Every public gradient requires
+the independent whole-forward float64 check. All 76 diagnostics are required,
 and the 13 sensitive outputs must match their independently checked operands'
-prescribed float32 arithmetic by bits. Direct reference misses remain logged.
-
-At source commit `718495cd`, Apple M4 and NVIDIA RTX 4090 (driver
-580.159.04) passed all five then-current gates and matched all 54 captured native
-gradient tensors bit for bit. The fixtures are Mamba1 `base_b2_l4_d8`,
-Mamba2 `m2_base_b2_l4_d32`, Mamba3 `m3_base_b2_l4_d32`, and the Mamba2
-`m2_base_b1_l257_d64` public/state gates. See the
-[comparison record](../bench/results/resume/2026-09-05/cross-device.json)
-and its linked certificates. This evidence is for these source fixtures,
-not arbitrary shapes or installed wheels.
-
-The subsequent AMD Instinct MI300X run on the ROCm 6.4 image also passed all
-five gates at `718495cd`. Its recovered certificate matches all 54 native
-gradient tensors from Apple and NVIDIA; see the
-[three-vendor record](../bench/results/e1g/2026-09-05_042552-amd-mamba/cross-device.json).
-The completed AMD pod was terminated and verified absent. Earlier runtime
-and inventory failures remain recorded as infrastructure failures.
+prescribed float32 arithmetic by bits. Direct reference misses are logged.

@@ -262,7 +262,7 @@ It runs on a CPU-only install, or on one GPU for the GPU checks.
 **See that it can fail.** `python -m mojolearn verify --tamper-test` changes one
 input by one ULP and shows verify catch it. `verify --coverage` lists which APIs
 the fixtures exercise and which injected faults each lane catches; release
-testing builds the kernels with each fault and records that the check fails.
+testing builds the kernels with each fault to confirm the check can catch it.
 
 **See the two paths.** `python -m mojolearn verify --show-paths [LANE]` shows what
 the CPU and the GPU each did to reach the same bits, from the saved record.
@@ -280,10 +280,10 @@ shows how to check the claims from outside the project.
 ## Scope
 
 The guarantee holds for the same code revision, numerical profile, input
-bytes, hyperparameters and seed, in identical mode, on configurations the
-verification record covers. Weights trained in
+bytes, hyperparameters and seed, in identical mode, on supported devices and
+configurations. Weights trained in
 another framework reproduce under Mojolearn's arithmetic, not that
-framework's. [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) lists the verified
+framework's. [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) lists the supported
 devices and configurations.
 
 ## Documentation

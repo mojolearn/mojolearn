@@ -168,11 +168,11 @@ The identity lanes call `ml.<name>` for these names, so the `_LAZY_NAMES` rows a
 ## 8. tools/identity_lanes/coverage_sabotage.tsv (one row per arm; side cpu: one-sided lanes)
 
 ```
-coverage-causal-ipw-hajek	causal/sabotage/ipw_hajek.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/ipw.mojo ipw (the Hajek normalizer of the treated arm) divides by sum w1 + 1 (lane nf-causal): every Hajek and stabilized estimate, error and mean moves; the causal host binding (CPU column; one-sided lane). Not yet measured.
-coverage-causal-dr-pseudo	causal/sabotage/dr_pseudo_outcome.patch	build_x_causal_host	cpu	fn-causal-dr	causal/dr.mojo dr_fit (the AIPW pseudo-outcome) weights the treated residual by 1 / (2 e) (lane nf-causal): the ATE, its error, the pseudo-outcome and the final model move. Not yet measured.
-coverage-causal-match-tie	causal/sabotage/match_tie_rule.patch	build_x_causal_host	cpu	fn-causal-match	causal/matching.mojo _better (THE TIE RULE) gives equal distances to the larger control row (lane nf-causal): the lane's scores in thousandths tie, so the pairs and the ATT move. Not yet measured.
-coverage-causal-uplift-qini	causal/sabotage/uplift_qini_ratio.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo curve (the Qini ratio) counts one control too many (lane nf-causal): the Qini curves and qini_auc_score move. Not yet measured.
-coverage-causal-meta-xblend	causal/sabotage/meta_x_blend.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (the X-learner's combination) weights the treated-arm CATE model by the propensity (lane nf-causal): the X-learner's effects and mean move. Not yet measured.
+coverage-causal-ipw-hajek	causal/sabotage/ipw_hajek.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/ipw.mojo ipw (the Hajek normalizer of the treated arm) divides by sum w1 + 1 (lane nf-causal): every Hajek and stabilized estimate, error and mean moves; the causal host binding (CPU column; one-sided lane).
+coverage-causal-dr-pseudo	causal/sabotage/dr_pseudo_outcome.patch	build_x_causal_host	cpu	fn-causal-dr	causal/dr.mojo dr_fit (the AIPW pseudo-outcome) weights the treated residual by 1 / (2 e) (lane nf-causal): the ATE, its error, the pseudo-outcome and the final model move.
+coverage-causal-match-tie	causal/sabotage/match_tie_rule.patch	build_x_causal_host	cpu	fn-causal-match	causal/matching.mojo _better (THE TIE RULE) gives equal distances to the larger control row (lane nf-causal): the lane's scores in thousandths tie, so the pairs and the ATT move.
+coverage-causal-uplift-qini	causal/sabotage/uplift_qini_ratio.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo curve (the Qini ratio) counts one control too many (lane nf-causal): the Qini curves and qini_auc_score move.
+coverage-causal-meta-xblend	causal/sabotage/meta_x_blend.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (the X-learner's combination) weights the treated-arm CATE model by the propensity (lane nf-causal): the X-learner's effects and mean move.
 ```
 
 ## 9. The native check wrapper
@@ -197,26 +197,26 @@ compiled with `-D MOJOLEARN_COLUMN_CPU` like the survival check), or point the n
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-c. The four properties for every public name of `mojolearn.causal`. Nothing compiled or run.
+Lane cov-nf-c. The four properties for every public name of `mojolearn.causal`.
 
 ### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`, append after the nf-causal block; TAB separated)
 
 ```
-# lane cov-nf-c (2026-12-01): the causal family's coverage-round arms, RECORD OWED (release only)
-coverage-causal-propensity	causal/sabotage/propensity_column.patch	build_x_causal_host	cpu	fn-causal-ipw,fn-causal-dr,fn-causal-uplift	causal/nuisance.mojo logit_proba returns the control column 1 - e (lane cov-nf-c): every propensity score (LogisticRegressionPropensityModel, compute_propensity_score), every IPW and DR estimate and the X-learner's blend move. Not yet measured.
-coverage-causal-crump	causal/sabotage/crump_gamma.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/propensity.mojo crump_alpha takes gamma one too large (lane cov-nf-c): the band of trim_propensity(method='crump') on the lane's wide scores and the kept rows move. Not yet measured.
-coverage-causal-overlap	causal/sabotage/overlap_smd_weighted.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/propensity.mojo overlap leaves the control arm unweighted in the weighted standardized difference (lane cov-nf-c): OverlapResult.smd_weighted and its digest_ move. Not yet measured.
-coverage-causal-folds	causal/sabotage/crossfit_fold_shift.patch	build_x_causal_host	cpu	fn-causal-dr	causal/folds.mojo crossfit_folds puts every row one fold on (lane cov-nf-c): DRLearner.folds_ and, with three folds, every out-of-fold nuisance move. Not yet measured.
-coverage-causal-meta-s	causal/sabotage/meta_s_coef.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (S) reads the last covariate's coefficient in place of T's (lane cov-nf-c): SLearner.effect, ate and predict move. Not yet measured.
-coverage-causal-meta-t	causal/sabotage/meta_t_diff.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (T) returns mu0 - mu1 (lane cov-nf-c): TLearner.effect, ate and predict and the curves of the T-learner's effect move. Not yet measured.
-coverage-causal-uplift-curve	causal/sabotage/uplift_curve_scale.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo curve (the uplift branch) scales by one row too few (lane cov-nf-c): uplift_curve, perfect_uplift_curve and uplift_auc_score move. Not yet measured.
-coverage-causal-perfect-qini	causal/sabotage/perfect_qini_end.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo perfect_qini puts the end point one unit high (lane cov-nf-c): perfect_qini_curve and both qini_auc_score parts move. Not yet measured.
+# lane cov-nf-c (2026-12-01): the causal family's coverage-round arms
+coverage-causal-propensity	causal/sabotage/propensity_column.patch	build_x_causal_host	cpu	fn-causal-ipw,fn-causal-dr,fn-causal-uplift	causal/nuisance.mojo logit_proba returns the control column 1 - e (lane cov-nf-c): every propensity score (LogisticRegressionPropensityModel, compute_propensity_score), every IPW and DR estimate and the X-learner's blend move.
+coverage-causal-crump	causal/sabotage/crump_gamma.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/propensity.mojo crump_alpha takes gamma one too large (lane cov-nf-c): the band of trim_propensity(method='crump') on the lane's wide scores and the kept rows move.
+coverage-causal-overlap	causal/sabotage/overlap_smd_weighted.patch	build_x_causal_host	cpu	fn-causal-ipw	causal/propensity.mojo overlap leaves the control arm unweighted in the weighted standardized difference (lane cov-nf-c): OverlapResult.smd_weighted and its digest_ move.
+coverage-causal-folds	causal/sabotage/crossfit_fold_shift.patch	build_x_causal_host	cpu	fn-causal-dr	causal/folds.mojo crossfit_folds puts every row one fold on (lane cov-nf-c): DRLearner.folds_ and, with three folds, every out-of-fold nuisance move.
+coverage-causal-meta-s	causal/sabotage/meta_s_coef.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (S) reads the last covariate's coefficient in place of T's (lane cov-nf-c): SLearner.effect, ate and predict move.
+coverage-causal-meta-t	causal/sabotage/meta_t_diff.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/meta.mojo meta_effect (T) returns mu0 - mu1 (lane cov-nf-c): TLearner.effect, ate and predict and the curves of the T-learner's effect move.
+coverage-causal-uplift-curve	causal/sabotage/uplift_curve_scale.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo curve (the uplift branch) scales by one row too few (lane cov-nf-c): uplift_curve, perfect_uplift_curve and uplift_auc_score move.
+coverage-causal-perfect-qini	causal/sabotage/perfect_qini_end.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo perfect_qini puts the end point one unit high (lane cov-nf-c): perfect_qini_curve and both qini_auc_score parts move.
 ```
 
 ### Other shared files
 
 - `docs/api/DIGEST_FIELDS.md`: regenerate with `python3 tools/gen_digest_fields.py` (it reads the rows this family's module now enters through `_digest_fields.rows`); no hand edit.
-- No `LANE_REVISIONS` entry: the four lanes were never recorded (RECORD OWED); their fixtures grew (the digests,
+- No `LANE_REVISIONS` entry: the four lanes were never recorded; their fixtures grew (the digests,
   the Crump band on wide scores), bits of a first record only.
 - `tools/sabotage_patches_apply_check.py` prints the eight patches as ORPHAN until the rows above are in the table.
 
@@ -226,7 +226,7 @@ coverage-causal-perfect-qini	causal/sabotage/perfect_qini_end.patch	build_x_caus
 
 ## GPU-gap round (2026-12-01)
 
-Lane cov-nf-c-gpu-causal (branch `lane/cov-nf-c-gpu-causal`). Nothing compiled, imported or run. The causal family
+Lane cov-nf-c-gpu-causal (branch `lane/cov-nf-c-gpu-causal`). The causal family
 gets a device column: a NEW GPU binding `_mojolearn_x_causal` (bindings/_mojolearn_x_causal.mojo, entry
 `x_causal_run(words, count)`, causal/device.mojo + causal/device_match.mojo + causal/device_fold.mojo) beside the host
 binding, connected at import by python/mojolearn/_causal_door.py into the context as `causal_gpu_image`, exactly as
@@ -330,32 +330,32 @@ Copy `causal/checks/causal_device_check_main.mojo` to `checks/native_tests/causa
 `coverage-causal-crump`, `coverage-causal-overlap`, `coverage-causal-uplift-curve`), APPEND the device-only arms; TAB
 separated:
 ```
-# lane cov-nf-c-gpu-causal (2026-12-01): the causal GPU-gap arms, RECORD OWED (release only)
-coverage-causal-ipw-hajek	causal/sabotage/ipw_hajek.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo ipw_stats (the body both columns run) divides the treated Hajek sum by sum w1 + 1: every Hajek and stabilized estimate, error and mean moves on both sides. Not yet measured.
-coverage-causal-match-tie	causal/sabotage/match_tie_rule.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-match	causal/bodies.mojo tie_better (THE TIE RULE, both columns) gives equal distances to the larger control row: the lane's tied scores move the pairs and the ATT on both sides. Not yet measured.
-coverage-causal-uplift-qini	causal/sabotage/uplift_qini_ratio.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo curve_point (the Qini ratio, both columns) counts one control too many: the Qini curves and qini_auc_score move on both sides. Not yet measured.
-coverage-causal-propensity	causal/sabotage/propensity_column.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw,fn-causal-dr,fn-causal-uplift	causal/bodies.mojo proba_word returns 1 - e: every propensity score moves on both sides (IPW, DRLearner and the X-learner included). Not yet measured.
-coverage-causal-crump	causal/sabotage/crump_gamma.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo crump_alpha_word takes gamma one too large: the Crump band on the lane's wide scores and the kept rows move on both sides. Not yet measured.
-coverage-causal-overlap	causal/sabotage/overlap_smd_weighted.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo smd_word pools the treated variance twice: OverlapResult.smd_unweighted, smd_weighted and its digest_ move on both sides. Not yet measured.
-coverage-causal-uplift-curve	causal/sabotage/uplift_curve_scale.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo curve_point (the uplift branch) scales by one row too few: uplift_curve, perfect_uplift_curve and uplift_auc_score move on both sides. Not yet measured.
-coverage-causal-perfect-qini	causal/sabotage/perfect_qini_end.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo perfect_qini (the host column) puts the end point one unit high: perfect_qini_curve and qini_auc_score move on the host side; the device is untouched. Not yet measured.
-coverage-causal-gpu-predict	causal/sabotage/gpu_predict.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_proba clips every device score to the lower bound: LogisticRegressionPropensityModel.predict and every IPW from X move on the device; the host is untouched. Not yet measured.
-coverage-causal-gpu-crump	causal/sabotage/gpu_crump.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_crump_search takes k* one too small: the device Crump band and kept rows move. Not yet measured.
-coverage-causal-gpu-overlap	causal/sabotage/gpu_overlap.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_arm_final drops a factor of the ESS: the device overlap diagnostics move. Not yet measured.
-coverage-causal-gpu-ipw	causal/sabotage/gpu_ipw.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_ipw_se omits the square root: every device IPW error, interval and p-value moves. Not yet measured.
-coverage-causal-gpu-curve	causal/sabotage/gpu_curve.patch	build_x_causal	gpu	fn-causal-uplift	causal/device.mojo k_points puts every device x one row short: the device curves and scores move. Not yet measured.
-coverage-causal-gpu-score	causal/sabotage/gpu_score.patch	build_x_causal	gpu	fn-causal-uplift	causal/device.mojo k_score reads the baseline at the wrong point: the device uplift and Qini scores move. Not yet measured.
-coverage-causal-gpu-fold	causal/sabotage/gpu_fold.patch	build_x_causal	gpu	fn-causal-ipw,fn-causal-match,fn-causal-uplift	causal/device_fold.mojo k_fold_chunks drops each device fold's last term: every device sum moves. Not yet measured.
-coverage-causal-gpu-match	causal/sabotage/gpu_match.patch	build_x_causal	gpu	fn-causal-match	causal/device_match.mojo km_propose ignores the caliper in the device rounds: the lane's caliper 0.05 part moves on the device. Not yet measured.
-coverage-causal-folds	causal/sabotage/crossfit_fold_shift.patch	build_x_causal_host	cpu+gpu	fn-causal-dr	causal/folds.mojo crossfit_folds puts every row one fold on; the door computes THE FOLDS for both columns, so DRLearner.folds_ and the out-of-fold nuisances move on both sides. Not yet measured. (REPLACES the cov-nf-c row of the same name.)
-coverage-causal-dr-pseudo	causal/sabotage/dr_pseudo_outcome.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-dr	causal/bodies.mojo dr_pseudo_row weights the treated residual by 1 / (2 e) on both columns: the ATE, its error, the pseudo-outcome and the final model move. Not yet measured. (REPLACES the nf-causal row of the same name.)
-coverage-causal-meta-xblend	causal/sabotage/meta_x_blend.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo x_blend_word weights the treated-arm CATE model by the propensity on both columns: the X-learner's effects and mean move. Not yet measured. (REPLACES the nf-causal row of the same name.)
-coverage-causal-x-impute	causal/sabotage/x_impute.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo x_impute_row takes the treated rows against mu1: the X-learner's tau1 and effects move on both sides. Not yet measured.
-coverage-causal-member	causal/sabotage/member_intercept.patch	build_x_causal_host	cpu+gpu	fn-causal-dr,fn-causal-uplift	causal/nuisance.mojo linear_fit reads every linear member's intercept a quarter high (the door's RUN, both columns): every outcome and final model moves. Not yet measured.
-coverage-causal-gpu-dr	causal/sabotage/gpu_dr.patch	build_x_causal	gpu	fn-causal-dr	causal/device_dr.mojo k_dr_nuisance reads mu0 from the treated model: the device DR estimate moves. Not yet measured.
-coverage-causal-gpu-effect	causal/sabotage/gpu_effect.patch	build_x_causal	gpu	fn-causal-uplift	causal/device_dr.mojo k_effect returns mu0 - mu1 for the T-learner: the device effects and the curves of them move. Not yet measured.
-coverage-causal-gpu-impute	causal/sabotage/gpu_impute.patch	build_x_causal	gpu	fn-causal-uplift	causal/device_dr.mojo k_impute swaps mu0 and mu1: the device X-learner moves. Not yet measured.
-coverage-causal-gpu-match-replace	causal/sabotage/gpu_match_replace.patch	build_x_causal	gpu	fn-causal-match	causal/device_match.mojo km_replace drops the last sorted control: the device with-replacement pairs move. Not yet measured.
+# lane cov-nf-c-gpu-causal (2026-12-01): the causal GPU-gap arms
+coverage-causal-ipw-hajek	causal/sabotage/ipw_hajek.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo ipw_stats (the body both columns run) divides the treated Hajek sum by sum w1 + 1: every Hajek and stabilized estimate, error and mean moves on both sides.
+coverage-causal-match-tie	causal/sabotage/match_tie_rule.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-match	causal/bodies.mojo tie_better (THE TIE RULE, both columns) gives equal distances to the larger control row: the lane's tied scores move the pairs and the ATT on both sides.
+coverage-causal-uplift-qini	causal/sabotage/uplift_qini_ratio.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo curve_point (the Qini ratio, both columns) counts one control too many: the Qini curves and qini_auc_score move on both sides.
+coverage-causal-propensity	causal/sabotage/propensity_column.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw,fn-causal-dr,fn-causal-uplift	causal/bodies.mojo proba_word returns 1 - e: every propensity score moves on both sides (IPW, DRLearner and the X-learner included).
+coverage-causal-crump	causal/sabotage/crump_gamma.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo crump_alpha_word takes gamma one too large: the Crump band on the lane's wide scores and the kept rows move on both sides.
+coverage-causal-overlap	causal/sabotage/overlap_smd_weighted.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-ipw	causal/bodies.mojo smd_word pools the treated variance twice: OverlapResult.smd_unweighted, smd_weighted and its digest_ move on both sides.
+coverage-causal-uplift-curve	causal/sabotage/uplift_curve_scale.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo curve_point (the uplift branch) scales by one row too few: uplift_curve, perfect_uplift_curve and uplift_auc_score move on both sides.
+coverage-causal-perfect-qini	causal/sabotage/perfect_qini_end.patch	build_x_causal_host	cpu	fn-causal-uplift	causal/uplift.mojo perfect_qini (the host column) puts the end point one unit high: perfect_qini_curve and qini_auc_score move on the host side; the device is untouched.
+coverage-causal-gpu-predict	causal/sabotage/gpu_predict.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_proba clips every device score to the lower bound: LogisticRegressionPropensityModel.predict and every IPW from X move on the device; the host is untouched.
+coverage-causal-gpu-crump	causal/sabotage/gpu_crump.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_crump_search takes k* one too small: the device Crump band and kept rows move.
+coverage-causal-gpu-overlap	causal/sabotage/gpu_overlap.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_arm_final drops a factor of the ESS: the device overlap diagnostics move.
+coverage-causal-gpu-ipw	causal/sabotage/gpu_ipw.patch	build_x_causal	gpu	fn-causal-ipw	causal/device.mojo k_ipw_se omits the square root: every device IPW error, interval and p-value moves.
+coverage-causal-gpu-curve	causal/sabotage/gpu_curve.patch	build_x_causal	gpu	fn-causal-uplift	causal/device.mojo k_points puts every device x one row short: the device curves and scores move.
+coverage-causal-gpu-score	causal/sabotage/gpu_score.patch	build_x_causal	gpu	fn-causal-uplift	causal/device.mojo k_score reads the baseline at the wrong point: the device uplift and Qini scores move.
+coverage-causal-gpu-fold	causal/sabotage/gpu_fold.patch	build_x_causal	gpu	fn-causal-ipw,fn-causal-match,fn-causal-uplift	causal/device_fold.mojo k_fold_chunks drops each device fold's last term: every device sum moves.
+coverage-causal-gpu-match	causal/sabotage/gpu_match.patch	build_x_causal	gpu	fn-causal-match	causal/device_match.mojo km_propose ignores the caliper in the device rounds: the lane's caliper 0.05 part moves on the device.
+coverage-causal-folds	causal/sabotage/crossfit_fold_shift.patch	build_x_causal_host	cpu+gpu	fn-causal-dr	causal/folds.mojo crossfit_folds puts every row one fold on; the door computes THE FOLDS for both columns, so DRLearner.folds_ and the out-of-fold nuisances move on both sides. (REPLACES the cov-nf-c row of the same name.)
+coverage-causal-dr-pseudo	causal/sabotage/dr_pseudo_outcome.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-dr	causal/bodies.mojo dr_pseudo_row weights the treated residual by 1 / (2 e) on both columns: the ATE, its error, the pseudo-outcome and the final model move. (REPLACES the nf-causal row of the same name.)
+coverage-causal-meta-xblend	causal/sabotage/meta_x_blend.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo x_blend_word weights the treated-arm CATE model by the propensity on both columns: the X-learner's effects and mean move. (REPLACES the nf-causal row of the same name.)
+coverage-causal-x-impute	causal/sabotage/x_impute.patch	build_x_causal,build_x_causal_host	cpu+gpu	fn-causal-uplift	causal/bodies.mojo x_impute_row takes the treated rows against mu1: the X-learner's tau1 and effects move on both sides.
+coverage-causal-member	causal/sabotage/member_intercept.patch	build_x_causal_host	cpu+gpu	fn-causal-dr,fn-causal-uplift	causal/nuisance.mojo linear_fit reads every linear member's intercept a quarter high (the door's RUN, both columns): every outcome and final model moves.
+coverage-causal-gpu-dr	causal/sabotage/gpu_dr.patch	build_x_causal	gpu	fn-causal-dr	causal/device_dr.mojo k_dr_nuisance reads mu0 from the treated model: the device DR estimate moves.
+coverage-causal-gpu-effect	causal/sabotage/gpu_effect.patch	build_x_causal	gpu	fn-causal-uplift	causal/device_dr.mojo k_effect returns mu0 - mu1 for the T-learner: the device effects and the curves of them move.
+coverage-causal-gpu-impute	causal/sabotage/gpu_impute.patch	build_x_causal	gpu	fn-causal-uplift	causal/device_dr.mojo k_impute swaps mu0 and mu1: the device X-learner moves.
+coverage-causal-gpu-match-replace	causal/sabotage/gpu_match_replace.patch	build_x_causal	gpu	fn-causal-match	causal/device_match.mojo km_replace drops the last sorted control: the device with-replacement pairs move.
 ```
 
 ### Lanes

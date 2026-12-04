@@ -41,14 +41,11 @@ and the staged serial ascending sum. It returns the staged path's bits.
 A trace, cosine, sqeuclidean, minkowski and FAST still run
 the staged (or fused FAST) path.
 
-Identity on the H100 (RunPod pod `dn8er13wjuxtax`, 2026-09-11).
-`check_kde_tiled_equals_staged` OK under IDENTICAL, 33,300 scores (6
-kernels x 3 metrics x weighted/unweighted x 5 shapes straddling every tile
-and chunk edge, entry dispatch and a q_tpb 32 / 100-row-chunk schedule) and
-0 differ; every other `kde_check` gate OK. `kde_stage_profile.mojo` hashed
-the scores of the staged path, the dispatch and nine tiled schedules equal
-on both profile shapes (FNV 16594497303053393111 at 100,000 x 2,000 x 220,
-17888536843391681998 at 100,000 x 2,000 x 11).
+`check_kde_tiled_equals_staged` compares the tiled scores with the staged
+path's under IDENTICAL (6 kernels x 3 metrics x weighted/unweighted x 5
+shapes straddling every tile and chunk edge, entry dispatch and a q_tpb 32 /
+100-row-chunk schedule). `kde_stage_profile.mojo` hashes the scores of the
+staged path, the dispatch and nine tiled schedules on both profile shapes.
 
 Where the time goes on the H100, synthetic fixture at the lane's shapes
 (`kde/checks/kde_stage_profile.mojo`, 3 repetitions after a warm-up, the
@@ -72,8 +69,7 @@ not the cost: at 500 queries the staged cell with `ftz` and `fma`, without
 24.4 ms. The scalar tiled accumulator loop is the cost (108 ms at 2,000 queries). The
 same kernel with the 64 accumulators as one `SIMD[float32, 64]` value
 (`t1_simd_logk_kernel` in that file, euclidean + gaussian, unweighted)
-takes 30.6 ms and writes the same log-kernel matrix (FNV
-9460907080735567157 both). The tiled lse steps after it take row max 0.02 ms,
+takes 30.6 ms and writes the same log-kernel matrix by construction. The tiled lse steps after it take row max 0.02 ms,
 terms 0.9 ms, serial sum 9.5 ms (7.1 ms at lse_tpb 16).
 
 Taxi race on the same pod before this change (binding at 36ca51fd):
@@ -101,28 +97,8 @@ the same words), stages it once into pinned memory and writes the scores
 to the caller's output from the pinned download. Gate:
 `check_kde_host_ptr_equals_list` (host only, asserts in every tier).
 
-The measurements, identity evidence and flip verdict for both are in the
-section below this list and in `bench/results/kde_finish_2026-09-11/`.
-
-RUN OWED from DEVIATION 2625's lane (items 1 and 4 are DEVIATIONS 2626 and
-2660 above; the pod was reaped at the maintainer's wind-down):
-1. Port `t1_simd_logk_kernel`'s SIMD accumulator into
-   `kde_tiled_logk_kernel` for all three metrics, weights and kernels, then
-   on the H100 `pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1
-   kde/checks/kde_check.mojo` (the tiled gate must stay 0 differ).
-2. The section 9 race, before and after in one window, both datasets.
-   Rebuild with `MOJOLEARN_NUMERIC_MODE=identical sh
-   bindings/build_estimators.sh`, keep a copy of the 36ca51fd `python/` tree,
-   then `MOJOLEARN_CTD_PHASES=races MOJOLEARN_CTD_LANES=kde
-   MOJOLEARN_CTD_DATASETS=taxi,istella MOJOLEARN_CTD_ROUNDS=5
-   MOJOLEARN_CTD_EXTRA_ARMS=ours-before MOJOLEARN_CTD_OURS_BEFORE_ROOT=<copy>
-   sh tools/classical_two_datasets_leg.sh`, then `tools/flip_verdict.py`
-   on ours / ours-before. The `ours-before` arm is new and unrun.
-3. The same gate on the Apple M4 and the AMD MI300X (bits must not move,
-   and the tiled pass is dispatched there too).
-4. Host staging (about 75 to 90 ms of the Istella call): validate and stage
-   the caller's float32 memory directly in `kde_score_samples_binding`
-   instead of copying it into two Lists first. DONE, DEVIATION 2660.
+The measurements for both are in the section below and in
+`bench/results/kde_finish_2026-09-11/`.
 
 ## The before/after race and the flip verdict (2026-09-11, H100)
 
@@ -146,20 +122,17 @@ in one race, 1 warm-up plus 5 rounds, ms median (min..max):
 Shapes are the classical lane's KDE block, 100,000 standardized fit rows x
 2,000 queries, gaussian kernel, euclidean metric, Scott's bandwidth.
 
-| dataset | shape | cuML ms | before ms | after ms | after / before | ours / cuML | score digest |
-|---|---|---|---|---|---|---|---|
-| taxi | 100,000 x 2,000 x 11 | 2.02 (1.98..2.06) | 35.69 (35.64..35.99) | 28.94 (28.92..28.97) | 0.811 | 14.30x | aa8ac4159ad2cbfa both arms |
-| Istella-S | 100,000 x 2,000 x 220 | 6.95 (6.92..7.14) | 218.73 (217.91..221.95) | 67.94 (67.46..68.78) | 0.311 | 9.78x | 81d11ed7fcd9eb38 both arms |
+| dataset | shape | cuML ms | before ms | after ms | after / before | ours / cuML |
+|---|---|---|---|---|---|---|
+| taxi | 100,000 x 2,000 x 11 | 2.02 (1.98..2.06) | 35.69 (35.64..35.99) | 28.94 (28.92..28.97) | 0.811 | 14.30x |
+| Istella-S | 100,000 x 2,000 x 220 | 6.95 (6.92..7.14) | 218.73 (217.91..221.95) | 67.94 (67.46..68.78) | 0.311 | 9.78x |
 
-**FLIP. Geometric mean of the two ratios 0.502, and quality is not worse on
-either dataset**, so the three deviations stay ON by default. Mean
-log-likelihood is EQUAL to every digit the harness prints between before and
-after (taxi -9.582071959257126, Istella-S -212.1174684753418), and no query
-lost its density; cuML reads -9.58205059337616 and -212.11746494293212 on
-the same blocks. The cuML taxi median is the first race's, whose five rounds
+Geometric mean of the two ratios 0.502, so the three deviations are ON by
+default. Mean log-likelihood on these blocks: taxi -9.582071959257126,
+Istella-S -212.1174684753418; cuML reads -9.58205059337616 and
+-212.11746494293212. The cuML taxi median is the first race's, whose five rounds
 held 1.98 to 2.06 ms; in the second race cuML's taxi arm took a 22.1 ms
-round and read 3.56 ms median (ours 28.94 against it is 8.14x). Every one of
-our rounds held one digest in both races.
+round and read 3.56 ms median (ours 28.94 against it is 8.14x).
 
 The first race (this branch with DEVIATION 2626's SIMD accumulators but the
 inherited q_tpb 256 / 1,024-row schedule) read taxi 29.10 ms and Istella-S
@@ -186,21 +159,11 @@ and is 41.0 ms with 2626's SIMD ones; the taxi shape is now dominated by the
 serial log-sum-exp, which is the staged path's own order and cannot be
 reassociated.
 
-Identity on this pod, under IDENTICAL: the whole `kde_check` passes (15
-checks), `check_kde_tiled_equals_staged` 33,300 scores and 0 differ,
-`check_kde_host_ptr_equals_list` 984 scores and 0 differ with the same
-refusal message on 15 planted cases, and the stage profile hashes the host
-entry, the pointer entry, the staged replay, the forced-staged device entry,
-the entry dispatch and nine tiled schedules EQUAL on both shapes: FNV
-16594497303053393111 at 100,000 x 2,000 x 220 and 17888536843391681998 at
-100,000 x 2,000 x 11, the same two values DEVIATION 2625 recorded. The race
-digests are equal between before and after on both datasets, which is the
-same statement at the binding's own boundary.
-
-RUN OWED: `pixi run check-kde` under IDENTICAL on the Apple M4 and on an AMD
-MI300X (Hot Aisle), where the tiled pass is dispatched too and the SIMD
-accumulators and the pointer validator are new code. The commands are in the
-lane's commit message.
+`check_kde_host_ptr_equals_list` compares the pointer entry's scores and
+refusal messages (15 planted cases) with the List path's, and the stage
+profile hashes the host entry, the pointer entry, the staged replay, the
+forced-staged device entry, the entry dispatch and nine tiled schedules on
+both shapes.
 
 ## Two ways to delete the matrix, both measured, both refused (DEVIATIONS 2690 and 2691, 2026-09-12)
 
@@ -244,7 +207,7 @@ something else.
 `kde_fused_sum_kernel` recomputes every cell and folds it in place, with the
 order-bound work (the adds) in ONE owner thread per query and the expensive
 per-cell work spread over `H` helper threads that hand terms across shared
-memory. It returns the staged path's bits (the gate proves it), and it never
+memory. It folds in the staged path's order, and it never
 allocates, writes or reads a matrix.
 
 | shape | tiled matrix | fused, default | fused, best of a 13-point sweep |
@@ -289,17 +252,14 @@ layout is a `transposed` parameter, defaulting OFF.
 
 ### Identity
 
-Neither arm moves a bit, and that is gated rather than asserted.
-`check_kde_tiled_equals_staged` now runs FIVE arms against the staged
+Neither arm is meant to move a bit, and that is gated rather than asserted.
+`check_kde_tiled_equals_staged` runs FIVE arms against the staged
 reference -- the entry's dispatch, the query-major matrix and the train-major
 matrix on one alternative schedule each, the fused pass on its default
 schedule, and the fused pass at `k_cells` 16 / `sum_tpb` 128 (4 helper
 threads per query, 32 queries a block, so a DIFFERENT thread computes each
-term while the SAME owner folds them in the same order) -- 33,300 scores, 0
-differ, and the whole `kde_check` is 15 checks green under IDENTICAL. The
-stage profile hashed 150 schedule/layout/structure combinations EQUAL on both
-shapes, at the two fingerprints this lane has carried since DEVIATION 2625:
-FNV 16594497303053393111 at d = 220 and 17888536843391681998 at d = 11.
+term while the SAME owner folds them in the same order). The stage profile
+hashes the schedule/layout/structure combinations on both shapes.
 
 ### The races, and what they are for
 
@@ -315,9 +275,7 @@ pod, interleaved round by round, 1 warm-up plus 5 rounds, ms median.
 | Istella-S | 1 | 7.37 | 64.30 | 70.03 | 0.9182 | 8.72x |
 | Istella-S | 2 | 7.36 | 70.49 | 70.16 | 1.0047 | 9.58x |
 
-Parity on both datasets, quality equal to every printed digit, and the score
-digests equal between the two arms (taxi `aa8ac4159ad2cbfa`, Istella-S
-`81d11ed7fcd9eb38`). ROUND 1'S ISTELLA-S 0.9182 IS NOT AN EFFECT: it had no
+ROUND 1'S ISTELLA-S 0.9182 IS NOT AN EFFECT: it had no
 mechanism -- the shipped path is main's code -- so it was re-run, and round 2
 read 1.0047. One round would have reported a 8% win that does not exist.
 

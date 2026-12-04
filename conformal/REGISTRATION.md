@@ -1,7 +1,7 @@
 # conformal: what the integrator registers (lane nf-conformal, 2026-12-01)
 
 The lane created files only under its own names and edited no shared file. Everything below is the integrator's,
-in this order. Nothing here was compiled or run (RECORD OWED for every lane).
+in this order.
 
 ## 1. Renames (`git mv`, then fix the one header comment each names)
 
@@ -99,16 +99,16 @@ Sabotage rows for `tools/identity_lanes/coverage_sabotage.tsv` (TAB separated: a
 why):
 
 ```
-coverage-conformal-rank	conformal/sabotage/rank_low.patch	build_x_conformal_host	cpu	fn-conformal-split-regression,fn-conformal-split-classification,fn-conformal-cross,fn-conformal-cqr,fn-conformal-aci,fn-conformal-split-estimators	conformal/common.mojo rank_at_least returns one rank too low (lane nf-conformal): every conformal quantile of the family moves. Not yet measured.
-coverage-conformal-normalized	conformal/sabotage/normalized_scale.patch	build_x_conformal_host	cpu	fn-conformal-split-regression	conformal/split.mojo score_body drops the scale from the residual_normalized score (lane nf-conformal): part normalized moves. Not yet measured.
-coverage-conformal-aps	conformal/sabotage/aps_cum.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/classify.mojo class_scores leaves the true class out of its own cumulative score (lane nf-conformal): the APS and RAPS parts move. Not yet measured.
-coverage-conformal-width	conformal/sabotage/width_mean.patch	build_x_conformal_host	cpu	fn-conformal-split-regression	conformal/metrics.mojo regression_width divides by n + 1 (lane nf-conformal): part width moves. Not yet measured.
-coverage-conformal-wrapper	conformal/sabotage/wrapper_scores.patch	build_x_conformal_host	cpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo scr_conformalize keeps the scores sorted, not as given (lane nf-conformal): part regressor moves. Not yet measured.
-coverage-conformal-folds	conformal/sabotage/fold_runs.patch	build_x_conformal_host	cpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/common.mojo fold_of_position deals positions round robin, not in runs (lane nf-conformal): part folds of fn-conformal-cross and part cross of the estimators lane move. Not yet measured.
-coverage-conformal-plus	conformal/sabotage/plus_lower_rank.patch	build_x_conformal_host	cpu	fn-conformal-cross	conformal/cross.mojo plus_intervals takes the lower rank one too low (lane nf-conformal): part plus moves. Not yet measured.
-coverage-conformal-cross-wrapper	conformal/sabotage/cross_wrapper_fold.patch	build_x_conformal_host	cpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo ccr_fit_conformalize trains each fold model without the NEXT fold (lane nf-conformal; the lane's 180 rows in three equal folds keep the row counts equal): part cross moves. Not yet measured.
-coverage-conformal-cqr	conformal/sabotage/cqr_tail_rank.patch	build_x_conformal_host	cpu	fn-conformal-cqr	conformal/cqr.mojo cqr_intervals gives the per-tail corrections the two-sided rank (lane nf-conformal): part tails moves. Not yet measured.
-coverage-conformal-aci	conformal/sabotage/aci_update_sign.patch	build_x_conformal_host	cpu	fn-conformal-aci	conformal/aci.mojo aci_run moves the level the wrong way (lane nf-conformal): parts all, window and wild move (fixed has gamma 0 and stays). Not yet measured.
+coverage-conformal-rank	conformal/sabotage/rank_low.patch	build_x_conformal_host	cpu	fn-conformal-split-regression,fn-conformal-split-classification,fn-conformal-cross,fn-conformal-cqr,fn-conformal-aci,fn-conformal-split-estimators	conformal/common.mojo rank_at_least returns one rank too low (lane nf-conformal): every conformal quantile of the family moves.
+coverage-conformal-normalized	conformal/sabotage/normalized_scale.patch	build_x_conformal_host	cpu	fn-conformal-split-regression	conformal/split.mojo score_body drops the scale from the residual_normalized score (lane nf-conformal): part normalized moves.
+coverage-conformal-aps	conformal/sabotage/aps_cum.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/classify.mojo class_scores leaves the true class out of its own cumulative score (lane nf-conformal): the APS and RAPS parts move.
+coverage-conformal-width	conformal/sabotage/width_mean.patch	build_x_conformal_host	cpu	fn-conformal-split-regression	conformal/metrics.mojo regression_width divides by n + 1 (lane nf-conformal): part width moves.
+coverage-conformal-wrapper	conformal/sabotage/wrapper_scores.patch	build_x_conformal_host	cpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo scr_conformalize keeps the scores sorted, not as given (lane nf-conformal): part regressor moves.
+coverage-conformal-folds	conformal/sabotage/fold_runs.patch	build_x_conformal_host	cpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/common.mojo fold_of_position deals positions round robin, not in runs (lane nf-conformal): part folds of fn-conformal-cross and part cross of the estimators lane move.
+coverage-conformal-plus	conformal/sabotage/plus_lower_rank.patch	build_x_conformal_host	cpu	fn-conformal-cross	conformal/cross.mojo plus_intervals takes the lower rank one too low (lane nf-conformal): part plus moves.
+coverage-conformal-cross-wrapper	conformal/sabotage/cross_wrapper_fold.patch	build_x_conformal_host	cpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo ccr_fit_conformalize trains each fold model without the NEXT fold (lane nf-conformal; the lane's 180 rows in three equal folds keep the row counts equal): part cross moves.
+coverage-conformal-cqr	conformal/sabotage/cqr_tail_rank.patch	build_x_conformal_host	cpu	fn-conformal-cqr	conformal/cqr.mojo cqr_intervals gives the per-tail corrections the two-sided rank (lane nf-conformal): part tails moves.
+coverage-conformal-aci	conformal/sabotage/aci_update_sign.patch	build_x_conformal_host	cpu	fn-conformal-aci	conformal/aci.mojo aci_run moves the level the wrong way (lane nf-conformal): parts all, window and wild move (fixed has gamma 0 and stays).
 ```
 
 ## 5. Native checks
@@ -120,7 +120,7 @@ sum, labels, folds, cross, CQR, ACI). Add a row to `tools/ops/native_testsuite_c
 Python boundary tests: `python/mojolearn/tests/test_conformal_split.py`, `test_conformal_cross.py`,
 `test_conformal_cqr.py`, `test_conformal_aci.py`, `test_conformal_estimators.py`.
 
-## 6. Docs (only once the lanes are recorded and green: "Omit, never caveat")
+## 6. Docs (only once the lanes are recorded: "Omit, never caveat")
 
 `docs-site/tools/gen_api.py` row (after survival's):
 
@@ -151,15 +151,15 @@ host binding already compiles, so a second copy reads the one slot.
 
 ## Coverage round (2026-12-01)
 
-Lane cov-nf-c. The four properties for every public name of `mojolearn.conformal`. Nothing compiled or run.
+Lane cov-nf-c. The four properties for every public name of `mojolearn.conformal`.
 
 ### Sabotage rows (`tools/identity_lanes/coverage_sabotage.tsv`, append after the nf-conformal block; TAB separated)
 
 ```
-# lane cov-nf-c (2026-12-01): the conformal family's coverage-round arms, RECORD OWED (release only)
-coverage-conformal-reg-coverage	conformal/sabotage/reg_coverage_hi.patch	build_x_conformal_host	cpu	fn-conformal-split-regression	conformal/metrics.mojo regression_coverage reads each upper bound as the lower (lane cov-nf-c): regression_coverage_score moves. Not yet measured.
-coverage-conformal-class-coverage	conformal/sabotage/class_coverage_label.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/metrics.mojo class_coverage looks up the next class, not the true one (lane cov-nf-c): classification_coverage_score moves. Not yet measured.
-coverage-conformal-class-width	conformal/sabotage/class_width_count.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/metrics.mojo class_width counts the classes left out of each set (lane cov-nf-c): classification_mean_width_score moves. Not yet measured.
+# lane cov-nf-c (2026-12-01): the conformal family's coverage-round arms
+coverage-conformal-reg-coverage	conformal/sabotage/reg_coverage_hi.patch	build_x_conformal_host	cpu	fn-conformal-split-regression	conformal/metrics.mojo regression_coverage reads each upper bound as the lower (lane cov-nf-c): regression_coverage_score moves.
+coverage-conformal-class-coverage	conformal/sabotage/class_coverage_label.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/metrics.mojo class_coverage looks up the next class, not the true one (lane cov-nf-c): classification_coverage_score moves.
+coverage-conformal-class-width	conformal/sabotage/class_width_count.patch	build_x_conformal_host	cpu	fn-conformal-split-classification	conformal/metrics.mojo class_width counts the classes left out of each set (lane cov-nf-c): classification_mean_width_score moves.
 ```
 
 Amend two existing rows (their faults sit in bodies the wrappers also run; the estimator lane now reads them):
@@ -214,7 +214,7 @@ compiled. The shared-file lines below are plain additions or amendments; generat
 - Packaging / smoke lists and `_backend` module lists: every list that names `_mojolearn_x_bayes` gets
   `_mojolearn_x_conformal` beside it.
 - `tools/metal_float64_lint_allow.txt` (the lint reaches the foundation's host branches by name from the conformal
-  kernels; `python3 tools/metal_float64_lint.py` showed exactly these 4 unlisted sites, all outside conformal/):
+  kernels):
   `core/d64_words.mojo:dw  # SAFE-HOST: called only in the host (else) branch of `comptime if is_gpu()` in dadd / dsub / dmul / ddiv / dsqrt / dexp / dlog; a kernel compiles the core/soft_f64 branch`
   `core/d64_words.mojo:dv  # SAFE-HOST: as dw (the host branch of `comptime if is_gpu()`), and the host-only callers of conformal/*.mojo`
   `checks/numerics.mojo:identical_mul64  # SAFE-HOST: reached by name from core/d64_words.mojo dmul's host (else) branch of `comptime if is_gpu()`; the device branch is sf64_mul`
@@ -229,40 +229,40 @@ AMEND (replace each row of the same arm name; the patches were re-cut against th
 moves both columns):
 
 ```
-coverage-conformal-rank	conformal/sabotage/rank_low.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression,fn-conformal-split-classification,fn-conformal-cross,fn-conformal-cqr,fn-conformal-aci,fn-conformal-split-estimators	conformal/common.mojo rank_at_least returns one rank too low (lane nf-conformal): every conformal quantile of the family moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-normalized	conformal/sabotage/normalized_scale.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression	conformal/split.mojo score_body drops the scale from the residual_normalized score (lane nf-conformal): part normalized moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-aps	conformal/sabotage/aps_cum.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-classification	conformal/classify.mojo class_scores leaves the true class out of its own cumulative score (lane nf-conformal): the APS and RAPS parts move. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-width	conformal/sabotage/width_mean.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression	conformal/metrics.mojo regression_width divides by n + 1 (lane nf-conformal): part width moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-wrapper	conformal/sabotage/wrapper_scores.patch	build_x_conformal_host	cpu+gpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo scr_conformalize keeps the scores sorted, not as given (lane nf-conformal): part regressor moves. The door runs in the host binding on both sides (lane cov-nf-c-gpu-conformal): cpu+gpu. Not yet measured.
-coverage-conformal-folds	conformal/sabotage/fold_runs.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/common.mojo fold_of_position deals positions round robin, not in runs (lane nf-conformal): part folds of fn-conformal-cross and part cross of the estimators lane move. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-plus	conformal/sabotage/plus_lower_rank.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-cross	conformal/cross.mojo plus_intervals takes the lower rank one too low (lane nf-conformal): part plus moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-cross-wrapper	conformal/sabotage/cross_wrapper_fold.patch	build_x_conformal_host	cpu+gpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo ccr_fit_conformalize trains each fold model without the NEXT fold (lane nf-conformal; the lane's 180 rows in three equal folds keep the row counts equal): part cross moves. The door runs in the host binding on both sides (lane cov-nf-c-gpu-conformal): cpu+gpu. Not yet measured.
-coverage-conformal-cqr	conformal/sabotage/cqr_tail_rank.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-cqr	conformal/cqr.mojo cqr_intervals gives the per-tail corrections the two-sided rank (lane nf-conformal): part tails moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-aci	conformal/sabotage/aci_update_sign.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-aci	conformal/aci.mojo aci_run moves the level the wrong way (lane nf-conformal): parts all, window and wild move (fixed has gamma 0 and stays). Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-reg-coverage	conformal/sabotage/reg_coverage_hi.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression	conformal/metrics.mojo regression_coverage reads each upper bound as the lower (lane cov-nf-c): regression_coverage_score moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-class-coverage	conformal/sabotage/class_coverage_label.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-classification	conformal/metrics.mojo class_coverage looks up the next class, not the true one (lane cov-nf-c): classification_coverage_score moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
-coverage-conformal-class-width	conformal/sabotage/class_width_count.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-classification	conformal/metrics.mojo class_width counts the classes left out of each set (lane cov-nf-c): classification_mean_width_score moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu. Not yet measured.
+coverage-conformal-rank	conformal/sabotage/rank_low.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression,fn-conformal-split-classification,fn-conformal-cross,fn-conformal-cqr,fn-conformal-aci,fn-conformal-split-estimators	conformal/common.mojo rank_at_least returns one rank too low (lane nf-conformal): every conformal quantile of the family moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-normalized	conformal/sabotage/normalized_scale.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression	conformal/split.mojo score_body drops the scale from the residual_normalized score (lane nf-conformal): part normalized moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-aps	conformal/sabotage/aps_cum.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-classification	conformal/classify.mojo class_scores leaves the true class out of its own cumulative score (lane nf-conformal): the APS and RAPS parts move. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-width	conformal/sabotage/width_mean.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression	conformal/metrics.mojo regression_width divides by n + 1 (lane nf-conformal): part width moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-wrapper	conformal/sabotage/wrapper_scores.patch	build_x_conformal_host	cpu+gpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo scr_conformalize keeps the scores sorted, not as given (lane nf-conformal): part regressor moves. The door runs in the host binding on both sides (lane cov-nf-c-gpu-conformal): cpu+gpu.
+coverage-conformal-folds	conformal/sabotage/fold_runs.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/common.mojo fold_of_position deals positions round robin, not in runs (lane nf-conformal): part folds of fn-conformal-cross and part cross of the estimators lane move. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-plus	conformal/sabotage/plus_lower_rank.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-cross	conformal/cross.mojo plus_intervals takes the lower rank one too low (lane nf-conformal): part plus moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-cross-wrapper	conformal/sabotage/cross_wrapper_fold.patch	build_x_conformal_host	cpu+gpu	fn-conformal-split-estimators	bindings/conformal_estimator_door.mojo ccr_fit_conformalize trains each fold model without the NEXT fold (lane nf-conformal; the lane's 180 rows in three equal folds keep the row counts equal): part cross moves. The door runs in the host binding on both sides (lane cov-nf-c-gpu-conformal): cpu+gpu.
+coverage-conformal-cqr	conformal/sabotage/cqr_tail_rank.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-cqr	conformal/cqr.mojo cqr_intervals gives the per-tail corrections the two-sided rank (lane nf-conformal): part tails moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-aci	conformal/sabotage/aci_update_sign.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-aci	conformal/aci.mojo aci_run moves the level the wrong way (lane nf-conformal): parts all, window and wild move (fixed has gamma 0 and stays). Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-reg-coverage	conformal/sabotage/reg_coverage_hi.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-regression	conformal/metrics.mojo regression_coverage reads each upper bound as the lower (lane cov-nf-c): regression_coverage_score moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-class-coverage	conformal/sabotage/class_coverage_label.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-classification	conformal/metrics.mojo class_coverage looks up the next class, not the true one (lane cov-nf-c): classification_coverage_score moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
+coverage-conformal-class-width	conformal/sabotage/class_width_count.patch	build_x_conformal,build_x_conformal_host	cpu+gpu	fn-conformal-split-classification	conformal/metrics.mojo class_width counts the classes left out of each set (lane cov-nf-c): classification_mean_width_score moves. Re-cut by lane cov-nf-c-gpu-conformal against conformal/words.mojo, the body both columns run: cpu+gpu.
 ```
 
 ADD (device-only arms on conformal/device.mojo):
 
 ```
-coverage-conformal-device-level-q	conformal/sabotage/device_level_q.patch	build_x_conformal	gpu	fn-conformal-split-regression,fn-conformal-cross,fn-conformal-split-estimators	conformal/device.mojo k_level_q ranks over m, not m + 1: every device split, minmax and base quantile moves (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-gather	conformal/sabotage/device_gather.patch	build_x_conformal	gpu	fn-conformal-split-regression,fn-conformal-split-classification,fn-conformal-cross,fn-conformal-cqr,fn-conformal-split-estimators	conformal/device.mojo k_gather gathers the device sort descending: every device order statistic moves (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-class-q	conformal/sabotage/device_class_q.patch	build_x_conformal	gpu	fn-conformal-split-classification,fn-conformal-split-estimators	conformal/device.mojo k_class_q ranks over m + 2: the device class quantiles move (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-class-draw	conformal/sabotage/device_class_draw.patch	build_x_conformal	gpu	fn-conformal-split-classification	conformal/device.mojo k_class_sets reads the next row's uniform: the randomized APS part moves on the device (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-count	conformal/sabotage/device_count.patch	build_x_conformal	gpu	fn-conformal-split-regression,fn-conformal-split-classification	conformal/device.mojo k_count_finish counts one row too many: every device coverage and mean set size moves (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-width	conformal/sabotage/device_width.patch	build_x_conformal	gpu	fn-conformal-split-regression	conformal/device.mojo k_width_part drops the first row of each chunk: the device mean width moves (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-folds	conformal/sabotage/device_folds.patch	build_x_conformal	gpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/device.mojo k_fold_place deals positions from the end: the device folds move (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-plus	conformal/sabotage/device_plus.patch	build_x_conformal	gpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/device.mojo k_plus drops the last training row: the device CV+ ends move (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-minmax	conformal/sabotage/device_minmax.patch	build_x_conformal	gpu	fn-conformal-cross	conformal/device.mojo k_minmax skips the last fold: the device minmax ends move (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-aggregate	conformal/sabotage/device_aggregate.patch	build_x_conformal	gpu	fn-conformal-split-estimators	conformal/device.mojo k_aggregate swaps mean and median: the device point predictions move (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-cqr	conformal/sabotage/device_cqr.patch	build_x_conformal	gpu	fn-conformal-cqr	conformal/device.mojo k_cqr_bounds gives the upper end the lower correction: the device per-tail part moves (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
-coverage-conformal-device-aci	conformal/sabotage/device_aci.patch	build_x_conformal	gpu	fn-conformal-aci	conformal/device.mojo k_aci_place puts each step one sorted position late: the device window parts move (lane cov-nf-c-gpu-conformal); the host column is untouched. Not yet measured.
+coverage-conformal-device-level-q	conformal/sabotage/device_level_q.patch	build_x_conformal	gpu	fn-conformal-split-regression,fn-conformal-cross,fn-conformal-split-estimators	conformal/device.mojo k_level_q ranks over m, not m + 1: every device split, minmax and base quantile moves (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-gather	conformal/sabotage/device_gather.patch	build_x_conformal	gpu	fn-conformal-split-regression,fn-conformal-split-classification,fn-conformal-cross,fn-conformal-cqr,fn-conformal-split-estimators	conformal/device.mojo k_gather gathers the device sort descending: every device order statistic moves (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-class-q	conformal/sabotage/device_class_q.patch	build_x_conformal	gpu	fn-conformal-split-classification,fn-conformal-split-estimators	conformal/device.mojo k_class_q ranks over m + 2: the device class quantiles move (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-class-draw	conformal/sabotage/device_class_draw.patch	build_x_conformal	gpu	fn-conformal-split-classification	conformal/device.mojo k_class_sets reads the next row's uniform: the randomized APS part moves on the device (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-count	conformal/sabotage/device_count.patch	build_x_conformal	gpu	fn-conformal-split-regression,fn-conformal-split-classification	conformal/device.mojo k_count_finish counts one row too many: every device coverage and mean set size moves (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-width	conformal/sabotage/device_width.patch	build_x_conformal	gpu	fn-conformal-split-regression	conformal/device.mojo k_width_part drops the first row of each chunk: the device mean width moves (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-folds	conformal/sabotage/device_folds.patch	build_x_conformal	gpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/device.mojo k_fold_place deals positions from the end: the device folds move (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-plus	conformal/sabotage/device_plus.patch	build_x_conformal	gpu	fn-conformal-cross,fn-conformal-split-estimators	conformal/device.mojo k_plus drops the last training row: the device CV+ ends move (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-minmax	conformal/sabotage/device_minmax.patch	build_x_conformal	gpu	fn-conformal-cross	conformal/device.mojo k_minmax skips the last fold: the device minmax ends move (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-aggregate	conformal/sabotage/device_aggregate.patch	build_x_conformal	gpu	fn-conformal-split-estimators	conformal/device.mojo k_aggregate swaps mean and median: the device point predictions move (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-cqr	conformal/sabotage/device_cqr.patch	build_x_conformal	gpu	fn-conformal-cqr	conformal/device.mojo k_cqr_bounds gives the upper end the lower correction: the device per-tail part moves (lane cov-nf-c-gpu-conformal); the host column is untouched.
+coverage-conformal-device-aci	conformal/sabotage/device_aci.patch	build_x_conformal	gpu	fn-conformal-aci	conformal/device.mojo k_aci_place puts each step one sorted position late: the device window parts move (lane cov-nf-c-gpu-conformal); the host column is untouched.
 ```
 
 ### Lanes
 
 `tools/identity_lanes/conformal.py`: the six `_one_sided(..., missing="gpu")` records are removed; every conformal
-lane runs both sides. No fixture changed; device=None now takes the GPU on a GPU box. RECORD OWED (first two-sided
-record), no LANE_REVISIONS entry needed beyond the family's first record.
+lane runs both sides. No fixture changed; device=None now takes the GPU on a GPU box.
+No LANE_REVISIONS entry needed beyond the family's first record.

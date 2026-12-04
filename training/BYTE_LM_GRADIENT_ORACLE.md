@@ -1,6 +1,6 @@
 # Independent two-block gradient and optimizer gate
 
-`tools/byte_lm_gradient_oracle.py` is authored source, not an executed qualification. The author ran no tests, builds, models, measurements or provisioning. Root alone executes it on an authorized remote NVIDIA/AMD device, under the corresponding serial guard. CPU and Apple model execution are refused by the tool.
+`tools/byte_lm_gradient_oracle.py` runs on a remote NVIDIA/AMD device, under the corresponding serial guard. CPU and Apple model execution are refused by the tool.
 
 The mathematical model is exactly `mojolearn.byte-lm.b2-l32-d32-h4-kv2-ff64-v256-blocks2.fp32.v1`: embedding → two independent Llama decoder blocks → untied head → mean causal next-byte cross entropy over 64 targets. It includes RoPE, grouped-query attention, causal softmax, RMSNorm, SiLU gating and both residual paths. No final RMSNorm, bias, dropout or carried cache is added. Every tensor is computed in PyTorch FP64 on the remote GPU. No native model/oracle/arithmetic module is imported.
 

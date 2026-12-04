@@ -1,6 +1,6 @@
 # Support matrix
 
-This page states what mojolearn supports: platforms, Python versions, devices,
+This page states what Mojolearn supports: platforms, Python versions, devices,
 numeric modes, the public API by family and what runs on a CPU. Release notes
 are in [CHANGELOG.md](CHANGELOG.md), and `mojolearn doctor` reports what the
 installed wheel supports on the machine it runs on.
@@ -23,10 +23,9 @@ match the packaged code.
 
 CPython 3.10, 3.11, 3.12, 3.13 and 3.14 on both wheels.
 
-## Verified devices
+## Supported devices
 
-The table lists devices with recorded identity results. The installation
-requirements above apply to the current wheel.
+The installation requirements above apply to the current wheel.
 
 | Vendor | Device | Architecture | Backend |
 |---|---|---|---|
@@ -236,17 +235,7 @@ does not list.
 | x_portfolio | `_mojolearn_x_portfolio_host.so` | `_mojolearn_x_portfolio` | fn-portfolio-qp, fn-portfolio-risk-parity | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |
 | x_survx_rsf | `_mojolearn_x_survx_rsf_host.so` | `_mojolearn_x_survx_rsf` | fn-survx-rsf | no | tools/identity_break.py (cpu-identity-gate.yml) | yes |<!--/fact-->
 
-## What counts as certification
-
-A cross-vendor result is accepted only when all of the following are recorded.
-
-1. The same source state, fixture bytes, numeric profile and card schema were
-   used on each claimed vendor.
-2. Each hardware leg actually ran and records device and toolchain provenance.
-3. Stage tags, dtypes, element counts and raw-bit hashes agree.
-4. A sabotage arm demonstrates that the check detects the numerical mechanism
-   it protects.
-5. Refused configurations are reported as refusals, not passes.
+## Checking an install
 
 `python -m mojolearn verify` checks the installed package against shipped
 reference cards. See [verification](docs/VERIFY.md) and
