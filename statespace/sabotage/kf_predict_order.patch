@@ -1,12 +1,13 @@
 diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
+index 12ada0e0dd..d0b4d215b5 100644
 --- a/statespace/kalman.mojo
 +++ b/statespace/kalman.mojo
-@@ -147,7 +147,7 @@
-     var fp = wmat(ws, nb, W_FP)
-     for i in range(n):
-         xp[i] = sadd(tdot[W](fb + i * n, 1, xf, 1, n), sload(bob, i))
--    mat_mul[W](fb, pf, fp, n, n, n)
-+    mat_mul[W](pf, fb, fp, n, n, n)  # SABOTAGE statespace-kf-predict (lane cov-nf-a): P F in place of F P in the predicted covariance, both columns
-     sym_mul_bt_add[W](fp, fb, qb, pp, n, n)
- 
- 
+@@ -203,7 +203,7 @@ def sqrt_predict[W: Int](n: Int, fb: SP, sf: SP, sq: SP, at: SP, refl: SP, sp: S
+     linear model's) or the Jacobian at x_f (the extended filter's)."""
+     for rr in range(n):
+         for i in range(n):
+-            at[rr * n + i] = tdot[W](fb + i * n, 1, sf + rr, n, n)
++            at[rr * n + i] = tdot[W](fb + i, n, sf + rr, n, n)  # SABOTAGE statespace-kf-predict (lane cov-nf-a; moved by fix-statespace-sqrt): F' S_f in place of F S_f in the square-root time update, both columns
+     for j in range(n):
+         for i in range(n):
+             at[(n + j) * n + i] = sq[i * n + j]

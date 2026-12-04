@@ -1,9 +1,9 @@
 diff --git a/statespace/host.mojo b/statespace/host.mojo
-index 2b90df2a16..6ab99e68f7 100644
+index efa25a6387..a4ac4decee 100644
 --- a/statespace/host.mojo
 +++ b/statespace/host.mojo
 @@ -157,7 +157,7 @@ def _host_run[W: Int](r: KalmanRequest) raises:
-                 s = kf_smooth_one[W](b, nt, n, W, f, f_per, mean, cov, pmp, pcp, wp)
+                 s = kf_smooth_one[W](b, nt, n, W, f, f_per, q, q_per, mean, cov, pmp, pcp, wp)
              st[b] = s
              if op == SS_OP_LOGLIK:
 -                kf_ll_one(b, nt, ltp, llp)

@@ -1,12 +1,13 @@
 diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
+index 12ada0e0dd..178509c92e 100644
 --- a/statespace/kalman.mojo
 +++ b/statespace/kalman.mojo
-@@ -289,7 +289,7 @@
-                 jt[k * n + i] = a[i * n + k]
-         chol_solve_cols[W](lp, n, jt, n)
+@@ -423,7 +423,7 @@ def kf_smooth_one[W: Int](
+                 jt[k * n + i] = tdot[W](fs + k * n, 1, sf + i * n, 1, n)
+         chol_solve_cols[W](sp1, n, jt, n)
          for i in range(n):
 -            dx[i] = ssub(xs1[i], xp1[i])
 +            dx[i] = sadd(xs1[i], xp1[i])  # SABOTAGE statespace-rts (lane cov-nf-a): the smoother adds the predicted mean to the smoothed one, both columns
-         for i in range(n * n):
-             d[i] = ssub(ps1[i], pp1[i])
+         # I - J F
          for i in range(n):
+             for l in range(n):
