@@ -385,7 +385,12 @@ comptime LD_KRINIT = 91
 comptime LD_KREFINE = 92
 comptime LD_KRAPPLY = 93
 comptime LD_KRS2 = 94
-comptime GP_NST = 95
+# fix-native-rest (2026-12-04): the KL move phase's communities split into connected parts (`_ld_kl_split`), after
+# every older id; only the KL drivers launch them
+comptime LD_KCINIT = 95
+comptime LD_KCPROP = 96
+comptime LD_KCSET = 97
+comptime GP_NST = 98
 
 comptime SN_W_JACCARD = 0
 """`sn_row_item`'s weight: Seurat's Jaccard index s / (|N(t)| + |N(j)| - s)."""
@@ -2192,6 +2197,46 @@ def _ld_kl_rs2(t: Int, g: GA):
     _lv_tadd_s(g, L_GLO, L_GHI, 3, d)
 
 
+# fix-native-rest (2026-12-04): the KL move phase's communities split into their connected parts (module note
+# "Leiden: Significance and Surprise", `_ld_kl_split`). L_PREV is the label: it is scratch once the sweeps end.
+@always_inline
+def _ld_kc_init(t: Int, g: GA):
+    """Node t's component label = t."""
+    _is(g, L_PREV).unsafe_store(t, Int32(t))
+
+
+@always_inline
+def _ld_kc_prop(t: Int, g: GA):
+    """One round of minimum-label propagation inside the communities on graph n3: node t takes the smallest label
+    of itself and of its neighbours (a nonzero edge) in its own community; a change sets IC[6] = 1. The labels fall
+    monotonically to the smallest node id of each connected part of each community whatever order the items run
+    in (a read may see a neighbour's label of this round or the last), so the fixed point is the same word on every
+    column."""
+    var ip = _gip(g, g.n3)
+    var col = _gcol(g, g.n3)
+    var val = _gval(g, g.n3)
+    var comm = _is(g, L_COMM)
+    var lab = _is(g, L_PREV)
+    var cu = comm.unsafe_load(t)
+    var own = lab.unsafe_load(t)
+    var best = own
+    for e in range(Int(ip.unsafe_load(t)), Int(ip.unsafe_load(t + 1))):
+        var v = Int(col.unsafe_load(e))
+        if v != t and val.unsafe_load(e) != Float32(0) and comm.unsafe_load(v) == cu:
+            var lv = lab.unsafe_load(v)
+            if lv < best:
+                best = lv
+    if best < own:
+        lab.unsafe_store(t, best)
+        _is(g, L_IC).unsafe_store(6, Int32(1))
+
+
+@always_inline
+def _ld_kc_set(t: Int, g: GA):
+    """comm[t] = its connected part's label (the part's smallest node id: distinct parts, distinct ids < n0)."""
+    _is(g, L_COMM).unsafe_store(t, _is(g, L_PREV).unsafe_load(t))
+
+
 # ------------------------------------------------------------------ shared-nearest-neighbor graph
 # (lane sc-graph-1, 2026-11-28; Seurat `FindNeighbors` / `ComputeSNN`). The
 # neighbor lists are a CSR in PageRank's CSR-entry slots (P_IP, P_IDX), and
@@ -2849,6 +2894,12 @@ def gp_item[S: Int](t: Int, g: GA):
         _ld_kl_rapply(t, g)
     elif S == LD_KRS2:
         _ld_kl_rs2(t, g)
+    elif S == LD_KCINIT:
+        _ld_kc_init(t, g)
+    elif S == LD_KCPROP:
+        _ld_kc_prop(t, g)
+    elif S == LD_KCSET:
+        _ld_kc_set(t, g)
 
 
 # ------------------------------------------------------------------ drivers (shared by both columns)
@@ -3505,6 +3556,30 @@ def _ld_kl_rebuild[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises:
         ex.run(LD_KS2ALL, nn, q)
 
 
+def _ld_kl_split[E: GExec](mut ex: E, g: GA, q: GA, nn: Int) raises:
+    """Significance / Surprise (fix-native-rest, 2026-12-04): every community of the moved partition on graph q.n3
+    becomes its connected parts, each labelled by its smallest node id, and the size totals, internal weights and
+    globals are rebuilt for the refinement. The move phase takes neighbour communities only, so when a node that
+    bridged two parts of its community leaves, the parts stay together with no edge between them; leidenalg's move
+    also offers each node an empty community (Optimiser consider_empty_community, on by default), which a node with
+    no edge into its community takes, since a KL term of a community sparser than p is negative. Without it the
+    80-node Significance fixture ended with a 2-node community and no edge (x_neighbors_leiden_check
+    kl_quality_of_labels). Splitting into connected parts gives the partition leidenalg's guarantee: every
+    community connected; the refinement and the aggregation keep it so on the original graph. The propagation runs
+    until a round changes no label (at most the largest part's diameter + 1 rounds)."""
+    ex.run(LD_KCINIT, nn, q)
+    var z = q
+    z.n1 = 6
+    while True:  # driver-loop: over the label-propagation rounds (each one launch and one flag read)
+        ex.run(LV_ICZ, 1, z)
+        ex.run(LD_KCPROP, nn, q)
+        if ex.get_i(L_IC, 6) == 0:
+            break
+    ex.run(LD_KCSET, nn, q)
+    _lv_rebuild(ex, g, nn)
+    _ld_kl_rebuild(ex, g, q, nn)
+
+
 def _ld_kl_quality[E: GExec](mut ex: E, g: GA, gb: Int, nn: Int) raises -> Float32:
     """Significance / Surprise of comm on graph gb (totals, internal weights and globals current) into FV[1],
     read: `_lv_modularity`'s fold over the KL quality items."""
@@ -3584,6 +3659,8 @@ def _ld_pass[E: GExec, //, KQ: Int = 0](mut ex: E, g: GA, n: Int, nnz: Int, res:
         # ---- refinement (the totals of the moved partition are current)
         var rounds = len(coff) - 1
         comptime if KQ != 0:
+            # fix-native-rest: the moved communities split into their connected parts first (`_ld_kl_split`)
+            _ld_kl_split(ex, g, q, nn)
             # lane ref-gaps-3: the KL refinement (its own items, the refined globals 2 and 3 zeroed first)
             var zr = g
             zr.n1 = 2
