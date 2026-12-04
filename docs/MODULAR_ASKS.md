@@ -109,8 +109,7 @@ default manager on one VF).
 **Where.** `python/mojolearn/_backend.py` `_bound_amd_memory_manager` (all AMD processes); `tools/gemm_remote_leg.sh` (AMD leg).
 
 **Meanwhile.** mojolearn sets `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD hosts with `setdefault`
-(a caller's own setting wins), which MAX supports: fresh processes 0.78 s instead of 5.9 s, concurrent processes pass, no
-bit changes (`verify --compare` against NVIDIA: 1747 agree, 0 differ). NVIDIA keeps MAX's defaults.
+(a caller's own setting wins), which MAX supports: fresh processes 0.78 s instead of 5.9 s, and concurrent processes run. NVIDIA keeps MAX's defaults.
 
 ## Reproducible gfx942 code generation with a cold cache (2026-10-20, lane amd-compile-speed)
 

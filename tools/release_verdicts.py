@@ -12,9 +12,9 @@ CHECK_CLASS below is the ONE table of which check decides what ships (hard) and 
 fixed in a later lane while the release continues (soft). tools/release.py and tools/release_identity_wheels.py
 judge every gate with it: a gate passes when its HARD parts passed, even when its box job exited non-zero because
 a SOFT part failed. Each SOFT failure is logged as "SOFT FAIL <vendor> <unit>: <reason>" the moment it is read,
-appended once to <release dir>/soft-failures.json, carried into the identity admission record and into the
-evidence set's SUMMARY.md ("Soft failures (fix lanes owed)"), and notified (tools/notify.sh when the repository
-has one; always ~/mojolearn-evidence/rel<ver>/SOFT-FAILURES.md, which the orchestrator's watcher reads).
+appended once to <release dir>/soft-failures.json (the machine record), carried into the identity admission
+record, and notified (tools/notify.sh when the repository has one). No text summary of them is written anywhere
+(AGENTS.md section 4, Andrew 2026-12-04).
 
 `tools/release.py --strict` makes every SOFT check HARD (the behavior before 2026-11-08). A name the table does
 not know is HARD: a new check stops the release until someone classifies it.
@@ -129,29 +129,9 @@ def record(rel, version, vendor, name, reason, log=None, say=print, evidence_roo
     return True
 
 
-def markdown(version, failures):
-    lines = ["# Soft failures of release %s (fix lanes owed)" % version, "",
-             "The release continued past each of these (tools/release_verdicts.py CHECK_CLASS); "
-             "`tools/release.py --strict` stops on them instead.", ""]
-    if not failures:
-        return "\n".join(lines + ["None.", ""])
-    lines += ["| vendor | unit | reason | log |", "|---|---|---|---|"]
-    for f in failures:
-        lines.append("| %s | %s | %s | %s |" % (f.get("vendor"), f.get("name"),
-                                              str(f.get("reason", "")).replace("|", "/").replace("\n", " ")[:300],
-                                              f.get("log") or ""))
-    return "\n".join(lines + [""])
-
-
 def notify(version, failures, entry, say=print, evidence_root=None):
-    """tools/notify.sh "<message>" when the repository has one; always the SOFT-FAILURES.md the watcher reads."""
-    root = Path(evidence_root or os.environ.get("MOJOLEARN_EVIDENCE_ROOT") or os.path.expanduser("~/mojolearn-evidence"))
-    md = root / rel_name(version) / "SOFT-FAILURES.md"
-    try:
-        md.parent.mkdir(parents=True, exist_ok=True)
-        md.write_text(markdown(version, failures))
-    except OSError as error:
-        say("SOFT FAIL notice not written to %s: %s" % (md, error))
+    """tools/notify.sh "<message>" when the repository has one. No text file is written (AGENTS.md section 4,
+    Andrew 2026-12-04): soft-failures.json is the record."""
     hook = ROOT / "tools" / "notify.sh"
     if hook.is_file():
         message = "SOFT FAIL %s %s %s: %s" % (version, entry.get("vendor"), entry.get("name"), entry.get("reason"))
@@ -159,4 +139,4 @@ def notify(version, failures, entry, say=print, evidence_root=None):
             subprocess.run(["bash", str(hook), message[:900]], timeout=60, capture_output=True)
         except (OSError, subprocess.SubprocessError) as error:
             say("SOFT FAIL notify hook failed: %s" % error)
-    return md
+    return None

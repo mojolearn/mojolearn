@@ -39,7 +39,7 @@ def test_a_soft_failure_is_recorded_once_logged_and_noticed(tmp_path):
     (entry,) = RV.load(tmp_path / "rel")
     assert entry["first_lines"] == ["first", "second"] and entry["vendor"] == "amd"
     assert lines == ["SOFT FAIL amd adapters: unit adapters did not pass"]
-    assert "| amd | adapters |" in (tmp_path / "ev" / "rel0866" / "SOFT-FAILURES.md").read_text()
+    assert not (tmp_path / "ev" / "rel0866" / "SOFT-FAILURES.md").exists()   # no text summary is written
 
 
 # ---------------------------------------------------------------- the one box job
@@ -72,7 +72,7 @@ def box_job(r, out, units, shard=True, smoke_ok=False, runtime_ok=False, monkeyp
 SOFT_UNITS = {"install-load": "passed", "autograd/linear-regression": "failed", "adapters": "failed"}
 
 
-def test_a_soft_failure_passes_the_gate_and_reaches_the_summary(tmp_path, monkeypatch):
+def test_a_soft_failure_passes_the_gate_and_is_recorded_once(tmp_path, monkeypatch):
     r = make(tmp_path, identity_on_wheels=True)
     out = tmp_path / "gate"
     box_job(r, out, SOFT_UNITS, monkeypatch=monkeypatch)
@@ -85,16 +85,13 @@ def test_a_soft_failure_passes_the_gate_and_reaches_the_summary(tmp_path, monkey
     names = sorted(f["name"] for f in RV.load(r.rel))
     assert names == ["adapters", "autograd/linear-regression", "measuresmoke", "runtime"]
     assert sum(l.startswith("SOFT FAIL amd ") for l in r.lines) == 4
-    assert (r.base / "rel0866" / "SOFT-FAILURES.md").is_file()   # a --state-dir run keeps the notice under it
     # read again (resume, status, the record): nothing is recorded twice
     assert r.single_gate_ok("amd", out)[0] and len(RV.load(r.rel)) == 4
     r.judge_measure_smoke("amd")
     assert len(RV.load(r.rel)) == 4
-    # the evidence set carries the failures and SUMMARY.md lists them
+    # the evidence set reads the machine record
     ctx = ES.Context(version=VERSION, commit=COMMIT, tooling_commit=COMMIT, date="2026-11-08", rel=r.rel,
                      staged=tmp_path / "staged", published=["linux", "amd"], single=True)
-    text = ES.derived_summary(ctx)
-    assert "## Soft failures (fix lanes owed)" in text and "| amd | measuresmoke |" in text
     assert ES.soft_missing(ctx, "gates/amd/measuresmoke.json") and not ES.soft_missing(ctx, "gates/amd/shardcheck.json")
 
 

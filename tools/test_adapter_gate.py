@@ -293,7 +293,7 @@ def test_gate_apple_records_a_failed_adapter_smoke_as_soft(tmp_path, monkeypatch
     assert "SOFT FAIL apple/adapters" in r.step_gate_apple()
     assert [f["name"] for f in RV.load(r.rel)] == ["apple/adapters"] and r.apple_adapters_soft_failed()
     assert any(l.startswith("SOFT FAIL apple apple/adapters: ") for l in lines)
-    assert (r.base / RV.rel_name(r.version) / "SOFT-FAILURES.md").is_file()   # the notice stays under the fake state
+    assert not (r.base / RV.rel_name(r.version) / "SOFT-FAILURES.md").exists()   # no text summary is written
 
 
 def test_gate_apple_is_skipped_when_no_adapters_ship(tmp_path, monkeypatch):

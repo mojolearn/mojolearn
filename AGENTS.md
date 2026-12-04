@@ -553,6 +553,11 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 - We run the checks. We maintain NO documentation of whether they passed or failed: no summary, README, status
   page, table, badge, changelog line or doc sentence saying verify, a release check, a gate or a column passed,
   failed, agreed or did not. Such text goes out of date and is wrong the day after it is written.
+- This covers every plain-text file in the repository: Markdown, text and docs pages, `CHANGELOG.md`,
+  `docs/MODULAR_ASKS.md` (a request to Modular states what we need and what it costs, never that a verify run
+  agreed), README files, release notes and generated files alike. No tool writes such a file either: the
+  release evidence set has no `SUMMARY.md`, and a SOFT failure leaves only `soft-failures.json` and a
+  notification, no text file.
 - The tools' own machine records (JSON, logs) may be kept as raw records. Nothing is written from them for people
   to read as a verdict, and no doc is updated to say a check passed or failed.
 - A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.

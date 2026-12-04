@@ -88,20 +88,11 @@
  "items": [
   {
    "against": [],
-   "bytes": 2746,
+   "bytes": 2495,
    "path": "README.md",
    "producer": "record",
    "required": true,
-   "sha256": "ef477f1a9721225ed29de934734afda2649b59afb2999603ce23f00d29940f62",
-   "source": "tools/release_evidence_set.py"
-  },
-  {
-   "against": [],
-   "bytes": 27096,
-   "path": "SUMMARY.md",
-   "producer": "record",
-   "required": true,
-   "sha256": "7812a2b4b8f318c1afd3c923a74fc5941a0cd842db115c95169789e35e81b7b6",
+   "sha256": "c6dbcc1620085f73c7e109949b71cfe5668c36a0ac7193f927b8f9a63335a2e9",
    "source": "tools/release_evidence_set.py"
   },
   {
