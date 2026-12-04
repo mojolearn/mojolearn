@@ -18,16 +18,13 @@ from bindings.scaler_door_unpack import _ptr, _input
 # Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
 # admission leaf and the PolynomialFeatures adapter import them without a module cycle).
 from bindings.prep_stateless_words_unpack import _repr
-# Lane pyout-w4g-L6: `_fam`, `_pt_flags` and `quantile_subsample_rows` moved unchanged to the same leaf.
-from bindings.prep_stateless_words_unpack import _fam, _pt_flags, quantile_subsample_rows
+# Lane pyout-w4g-L6: `_fam`, `_pt_flags` (and `quantile_subsample_rows`, now read by the admission leaf only) moved
+# unchanged to the same leaf.
+from bindings.prep_stateless_words_unpack import _fam, _pt_flags
 from core.preprocessing_program import prep_program_stage as _stage
 from x_prep.prep_stateless_native_run import (
     F32P,
     OP_GATHER_COLS,
-    OP_QT_APPLY,
-    OP_QT_INVERSE,
-    OP_RGATHER,
-    OP_PERM_ROWS,
     OP_PT_APPLY,
     OP_PT_INVERSE,
     OUT_MIN_WORDS,
@@ -35,7 +32,6 @@ from x_prep.prep_stateless_native_run import (
     _col_stats_run,
     _place_scratch,
     _variance_program,
-    _quantile_program,
     _power_program,
 )
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
@@ -54,6 +50,7 @@ from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end,
 from bindings.prep_scprep_native_door import scprep_dispatch, scprep_csr_like
 from providers.python.prep_binarizer_public_door import binarizer_public_fit, binarizer_public_transform
 from providers.python.prep_poly_public_door import poly_public_fit, poly_public_transform
+from providers.python.prep_quantile_public_door import quantile_public_fit, quantile_public_transform
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types
 
@@ -273,122 +270,6 @@ def _run_layout(var program: List[Int32], layout: PrepLayout, inputs: PythonObje
     return arena
 
 
-def _vector(value: Float64, context: PythonObject) raises -> PythonObject:
-    var out = classical_typed(Python.tuple(1), "<f4", context["output_context"])
-    _ptr(out)[0] = Float32(value)
-    _ = out  # keep the Python object alive through the native call above
-    return out
-
-
-def _quantile_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:
-    """QuantileTransformer.fit: the optional keyed row subsample (f2_perm_rows,
-    p2m_rgather), the reference grid (c2_grid), sort_cols, column statistics,
-    quantile and the p2m_transpose of quantiles_: the stages and order of the
-    Python program."""
-    var b = builtin_types()
-    var fields = py_fields(model)
-    var distribution = fields["output_distribution"]
-    if py_type(distribution) is not b[].t_str or (String(distribution) != "uniform" and String(distribution) != "normal"):
-        raise Error("mojolearn: invalid output_distribution " + _repr(distribution))
-    var n_all = Int(py=values[3])
-    var d = Int(py=values[4])
-    var n = n_all
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
-    var caps = stateless_caps(model, entries)
-    var subsample = quantile_subsample_rows(fields["subsample"])
-    var permute = subsample >= 0 and n_all > subsample
-    var seed = PythonObject(None)
-    if permute:
-        var state = fields["random_state"]
-        seed = PythonObject(0) if state is None else py_call(b[].t_int, state)
-        n = subsample
-    var nq = max(1, min(Int(py=py_call(b[].t_int, fields["n_quantiles"])), n))
-    var layout = PrepLayout(n_all * d, xprep_r3("work"))
-    var inputs = Python.list(Python.tuple(0, values))
-    var program = List[Int32]()
-    var xo = 0
-    var seed_words = PythonObject(None)
-    if permute:
-        var rows = layout.alloc(n)
-        var sample = layout.alloc(n * d)
-        var so = layout.alloc(2)
-        # The uint64 seed's (low, high) 32-bit words (`_seed_words`).
-        seed_words = classical_typed(Python.tuple(2), "<f4", context["output_context"])
-        var words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(seed_words)))
-        _ = seed_words  # keep the Python object alive through the native call above
-        var mask = PythonObject(0xFFFFFFFF)
-        words[0] = UInt32(Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask)))
-        _ = seed_words  # keep the Python object alive through the native call above
-        words[1] = UInt32(Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed, PythonObject(32)), mask)))
-        _ = seed_words  # keep the Python object alive through the native call above
-        _ = py_call(inputs.append, Python.tuple(so, Python.tuple(0, seed_words, PythonObject(None), 2, 1)))
-        _stage(program, OP_PERM_ROWS, n, so, n_all, rows)
-        _stage(program, OP_RGATHER, n * d, xo, d, rows, sample)
-        xo = sample
-    var placed = _quantile_program(program, layout, _fam(mode, entries), xo, n, d, nq)
-    var grid = placed[0]
-    var nb = placed[1]
-    var qo = placed[2]
-    var qt = placed[3]
-    var level = _vector(Float64(nq - 1), context)
-    _ = py_call(inputs.append, Python.tuple(nb, Python.tuple(0, level, PythonObject(None), 1, 1)))
-    var arena = _run_layout(program^, layout, inputs, entries, context, caps)
-    py_setitem(fields, "_q", xprep_take(arena[0], qo, nq * d, 0, context["output_context"]))
-    py_setitem(fields, "quantiles_", xprep_take(arena[0], qt, nq, d, context["output_context"]))
-    py_setitem(fields, "references_", xprep_take(arena[0], grid, nq, 0, context["output_context"]))
-    py_setitem(fields, "n_quantiles_", nq)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = seed_words^
-    _ = level^
-    _ = arena^
-
-
-def _quantile_apply(model: PythonObject, values: PythonObject, inverse: Bool, context: PythonObject) raises -> PythonObject:
-    """QuantileTransformer.transform / inverse_transform: one qt_apply or
-    qt_inverse stage over the fitted quantiles and references."""
-    var fields = py_fields(model)
-    if not py_contains(fields, "n_features_in_"):
-        raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
-    var entries = stateless_entries(model, fields["numeric_mode_"], context)
-    var caps = stateless_caps(model, entries)
-    var nq = Int(py=fields["n_quantiles_"])
-    var quantiles = prep_fitted_vector(fields["_q"], context)  # exact fitted Array: no re-admission (p3-prep)
-    var references = prep_fitted_vector(fields["references_"], context)
-    if Int(py=quantiles.size) != nq * d or Int(py=references.size) != nq:
-        raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
-    var normal = String(fields["output_distribution"]) == "normal"
-    var words = n * d
-    var qo = words
-    var ro = qo + nq * d
-    var out = ro + nq
-    # TOMBSTONE: MOJOLEARN_XPREP_FAST_OUT_OFF (NOISE: B kept large outputs as host words on a binding with an output region; A/B abn9 NVIDIA L40S, 48 cells 0.91-1.13 arm/base, median 1.00) deleted 2026-11-21 by lane/fx-verdicts7; code recoverable at 519388d23a.
-    # Restore: git apply experiments/removed/MOJOLEARN_XPREP_FAST_OUT_OFF.patch; record in docs/TOMBSTONES.md.
-    var dev_out = words >= OUT_MIN_WORDS and _has_out(caps, entries)
-    var host = out + (0 if dev_out else words)
-    if host + (words if dev_out else 0) > 2147483647:
-        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    var inputs = Python.list(Python.tuple(0, values),
-                             Python.tuple(qo, Python.tuple(0, quantiles, PythonObject(None), nq * d, 1)),
-                             Python.tuple(ro, Python.tuple(0, references, PythonObject(None), nq, 1)))
-    var program = List[Int32]()
-    _stage(program, OP_QT_INVERSE if inverse else OP_QT_APPLY, words, 0, n, d, qo, nq, ro, 1 if normal else 0, out)
-    var arena = xprep_storage(host, context)
-    var output_store = xprep_storage(words, context) if dev_out else PythonObject(None)
-    xprep_run_caps(arena, host, 0, output_store, words if dev_out else 0, program^, inputs, entries, context, caps, words if dev_out else 0)
-    var result = xprep_take(output_store[0] if dev_out else arena[0], 0 if dev_out else out, n, d, context["output_context"])
-    _ = quantiles^
-    _ = references^
-    _ = arena^
-    return result
-
-
 def _power_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:
     """PowerTransformer.fit: the host column's pt_fit, or the device's
     golden-section search as stages (staged, or speculated `spec` deep, with
@@ -521,12 +402,20 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
         result = normalizer_transform(model, args[0], context)
     elif (operation == "fit" or operation == "fit_transform") and kind == "normalizer":
         result = normalizer_fit(model, args[0], args[1], operation == "fit_transform", context)
-    elif operation == "inverse_transform" and (kind == "quantile" or kind == "power"):
+    elif kind == "quantile" and (operation == "fit" or operation == "fit_transform" or operation == "transform"
+                                 or operation == "inverse_transform"):
+        # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 5) on the view hold
+        # (providers/python/prep_quantile_public_door.mojo); the door's quantile programs moved into the member.
+        if operation == "transform" or operation == "inverse_transform":
+            result = quantile_public_transform(model, args[0], context, operation == "inverse_transform")
+        else:
+            result = quantile_public_fit(model, args[0], context, operation == "fit_transform")
+    elif operation == "inverse_transform" and kind == "power":
         var fields = py_fields(model)
         if not py_contains(fields, "n_features_in_"):
             raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
         var values = xprep_values(args[0], stateless_entries(model, fields["numeric_mode_"], context), context)
-        result = _quantile_apply(model, values, True, context) if kind == "quantile" else _power_apply(model, values, True, context)
+        result = _power_apply(model, values, True, context)
         _ = values^
     elif kind == "binarizer" and (operation == "fit" or operation == "fit_transform" or operation == "transform"):
         # Lane pyout-w4d-L6: the public adapter over the Prep member (kind 2) on the view hold
@@ -551,9 +440,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             mode = fields["numeric_mode_"]
         var values = xprep_values(args[0], stateless_entries(model, mode, context), context)
         var selector = kind == "variance_threshold" or kind == "selector"
-        if operation == "transform" and kind == "quantile":
-            result = _quantile_apply(model, values, False, context)
-        elif operation == "transform" and kind == "power":
+        if operation == "transform" and kind == "power":
             result = _power_apply(model, values, False, context)
         elif operation == "transform":
             if not selector:
@@ -564,8 +451,6 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
         else:
             if kind == "variance_threshold":
                 _variance_fit(model, values, context)
-            elif kind == "quantile":
-                _quantile_fit(model, values, context)
             elif kind == "power":
                 _power_fit(model, values, context)
             else:
@@ -573,9 +458,7 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             result = model
             if operation == "fit_transform":
                 # The X converted for the fit is the transform's input.
-                if kind == "quantile":
-                    result = _quantile_apply(model, values, False, context)
-                elif kind == "power":
+                if kind == "power":
                     result = _power_apply(model, values, False, context)
                 else:
                     result = _select_transform_routed(model, values, context)
