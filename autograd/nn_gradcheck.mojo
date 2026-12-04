@@ -303,7 +303,13 @@ def gradcheck_session[E: Exec & Movable & Deinitable](
         s.backward(loss, False)
         var rule = List[Int](capacity=len(floats))
         for j in range(len(floats)):  # driver-loop: over the float inputs (their rule gradients)
-            var g = s.grad_handle(inputs[floats[j]])
+            # the first-order backward above records nothing, so the gradient is copied as a constant (grad_handle
+            # reads a RECORDED backward's tensors and refused every case: "no recorded gradient"); the vjp's
+            # create_graph=False form (autograd/ops_api.mojo OpsSession.vjp)
+            var h = inputs[floats[j]]
+            var gshape = s.shape_nd(h)
+            var gbuf = s.tape.gradient(s.tensor(h))
+            var g = s._copy_constant_nd(gbuf, gshape)
             temps.append(g)
             rule.append(g)
         # 2. the comparisons, not recorded

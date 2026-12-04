@@ -544,7 +544,7 @@ def _refusals[E: Exec & Movable & Deinitable, KIND: Int](sid: Int) raises:
     _refused(s[], 141, x3, [9, 1, 0, 0, 1], "avg_pool1d: the window does not fit the padded input")
     _refused(s[], 142, x4, [0, 2, 1, 1, 0, 0, 1, 1, 0], "max_pool2d: kernel_size, stride and dilation must be positive")
     _refused(s[], 143, x4, [2, 2, 2, 2, 0, 0, 0, 1, -1], "avg_pool2d: divisor_override must be a positive integer")
-    _refused(s[], 146, x5, [-1, 2, 2], "adaptive_avg_pool3d: the output sizes must be positive")
+    _refused(s[], 146, x5, [-1, 2, 2], "adaptive_avg_pool3d: output_size must be positive")  # the session admission refuses first
     _refused(s[], 147, x3, [3, 1, 0], "the rank word must be 1 or 2")
     _refused(s[], 148, x4, [1, 2, 0], "adaptive_max_pool1d: x must be (N, C, L)")
     _refused(s[], 144, x5, [2, 2, 2, 2, 2], "takes 1 tensors, 13 integers")
