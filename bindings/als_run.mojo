@@ -153,10 +153,8 @@ def als_similar_run(mut kit: DKit, unit: Int, itemid: Int, count: Int) raises ->
 # typed words in one place (docs/plans/TYPED_CORE.md section 1). Each is the door's expression, unchanged.
 
 
-@always_inline
-def als_fit_unit(alpha: Float64) -> Bool:
-    """The confidence is the input itself when alpha is 1.0 (the door compared the Python value, `alpha == 1.0`)."""
-    return alpha == 1.0
+# The unit-confidence verdict stays in the door: it is Python's `alpha == 1.0` on the caller's object, and float(alpha)
+# is read only off the unit path (tc-audit-L3, 2026-12-04).
 
 
 @always_inline

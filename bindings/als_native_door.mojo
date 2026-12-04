@@ -9,10 +9,11 @@
 #
 # Typed core (lane typed-core-L3, 2026-12-04; docs/plans/TYPED_CORE.md): UNPACK reads typed words through the held
 # keys (bindings/als_keys_unpack.mojo, from tools/keys_tables/als.keys) and the operation code; every decision
-# (the unit confidence, the cg_steps and N refusals, the row checks, the skip row of recommend) is a RUN function in
+# (the cg_steps and N refusals, the row checks, the skip row of recommend) is a RUN function in
 # bindings/als_run.mojo; the error classes are the one ladder (bindings/py_error_raise.mojo).
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
+from bindings.decomp_scalar_compare_unpack import decomp_equal_admitted
 from std.python._cpython import PyObjectPtr
 from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type, py_get, py_item, py_fields, py_setitem, py_contains, _is_exact_dict
@@ -39,7 +40,7 @@ from bindings.decomp_kit_native_door import (
 )
 from bindings.decomp_kit_run import DKit
 from bindings.als_run import (
-    AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_fit_unit, als_fit_check_cg,
+    AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_fit_check_cg,
     als_count_refused, als_row_check, als_recommend_skip_row,
 )
 from core.fit_loop_clock import FitLoop
@@ -98,11 +99,15 @@ def als_fit(model: PythonObject, args: PythonObject, context: PythonObject, nk: 
     var kit = decomp_kit_unpack(entries)
     try:
         var r = decomp_door_input(door, kit, args[0], "user_items", context)
-        # `float(alpha)`, then RUN's `alpha == 1.0` (the door compared the Python value with operator.eq: the same
-        # verdict for every int, float and NumPy scalar alpha; the scale of the non-unit path is that float).
-        var alpha = decomp_float(py_item(fields, nk[].k_alpha))
-        var unit = als_fit_unit(alpha)
-        var scale = 1.0 if unit else alpha
+        # The unit verdict is Python's `alpha == 1.0` on the caller's value (PyObject_RichCompareBool, the truth of
+        # what operator.eq answered before), and `float(alpha)` is read only off the
+        # unit path: exactly the old door (an alpha whose float() raises or warns is never converted when it equals
+        # 1.0; tc-audit-L3 restored this after the typed-core lane had made float(alpha) unconditional).
+        var alpha = py_item(fields, nk[].k_alpha)
+        var unit = decomp_equal_admitted(alpha, PythonObject(1.0))
+        var scale = 1.0
+        if not unit:
+            scale = decomp_float(alpha)
         var seed = decomp_seed_word(decomp_seed(py_item(fields, nk[].k_random_state)))
         var f = decomp_int(py_item(fields, nk[].k_factors))
         var use_cg = Bool(py=py_item(fields, nk[].k_use_cg))
