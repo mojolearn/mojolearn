@@ -18,7 +18,6 @@
 # image), predict keeps the fitted model on the device in the model's native prepared record (`_rsf_resident_record`,
 # operations 4 and 5); the host image runs operation 3 over the host arrays in place.
 # Defines read here: none.
-from std.math import sqrt
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
@@ -31,7 +30,9 @@ from bindings.family_raw_attr_pack import family_raw_get_or
 from bindings.optimize_door import _opt_int, _opt_real, _opt_flag, _opt_admit, _python_error, _inf32
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
 from bindings.native_resident_capsule_pack import resident_capsule
-from checks.numerics import portable_log2_64
+from survx.rsf_run import (
+    RSF_WHO, RSF_FEATURES_ALL, rsf_features_word, rsf_features_fraction, rsf_features_count, rsf_features_real,
+)
 from core.function_device import function_device_default
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
@@ -57,7 +58,6 @@ comptime RSF_MAX_WORD = 2147483647
 #: n_streams=4, max_batch_size=4096).
 comptime RSF_STREAMS = 4
 comptime RSF_BATCH = 4096
-comptime RSF_WHO = "mojolearn.survx.RandomSurvivalForest"
 
 
 def _binding(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -153,29 +153,16 @@ def _column(source: PythonObject, n: Int, what: String, context: PythonObject) r
 
 
 def _features_fraction(v: PythonObject, d: Int, context: PythonObject) raises -> Float64:
-    """scikit-survival's max_features as the builder's fraction (bindings/forest_config_run.mojo
-    `forest_features_fraction`: 'sqrt' the correctly rounded root, 'log2' the pinned `portable_log2_64`)."""
+    """UNPACK of scikit-survival's max_features (None, 'sqrt', 'log2', an int or a float); RUN
+    (survx/rsf_run.mojo) codes the word, makes the fraction and the range refusals."""
     if v is None:
-        return 1.0
+        return rsf_features_fraction(RSF_FEATURES_ALL, d)
     if family_is_str(v):
-        var s = String(py=v)
-        if s == "sqrt":
-            return sqrt(Float64(d)) / Float64(d)
-        if s == "log2":
-            return portable_log2_64(Float64(max(2, d))) / Float64(d)
-        raise Error("ValueError: " + RSF_WHO + ": max_features must be 'sqrt', 'log2', None, an int or a float in "
-                    + "(0, 1], got '" + s + "'")
+        return rsf_features_fraction(rsf_features_word(String(py=v)), d)
     var b = native_loaded_module("builtins")
     if Bool(py=py_call(b.isinstance, v, b.int)) and not Bool(py=py_call(b.isinstance, v, b.bool)):
-        var k = _opt_int(v, "max_features", RSF_WHO, context)
-        if k < 1 or k > d:
-            raise Error("ValueError: " + RSF_WHO + ": max_features=" + String(k) + " is outside [1, " + String(d)
-                        + "]")
-        return Float64(k) / Float64(d)
-    var x = _opt_real(v, "max_features", RSF_WHO, context)
-    if not (x > Float64(0) and x <= Float64(1)):
-        raise Error("ValueError: " + RSF_WHO + ": max_features must be in (0, 1] as a float, got " + String(x))
-    return x
+        return rsf_features_count(_opt_int(v, "max_features", RSF_WHO, context), d)
+    return rsf_features_real(_opt_real(v, "max_features", RSF_WHO, context))
 
 
 def _copy_out(src_addr: Int, count: Int, typestr: String, context: PythonObject) raises -> PythonObject:
